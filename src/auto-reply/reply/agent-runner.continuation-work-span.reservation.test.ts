@@ -944,7 +944,7 @@ describe("runReplyAgent :: continuation.work span", () => {
     });
   });
 
-  it("tells the model which cap refused a lone continue_work: cost, and delivers it next turn", async () => {
+  it("names the cost cap for a lone continue_work and queues it for deferred delivery on the next turn", async () => {
     vi.useFakeTimers();
     const sessionKey = "agent:main:continuation-work-lone-cost-capped";
     const result = await runElectionsRefusedAtScheduling({
@@ -959,7 +959,8 @@ describe("runReplyAgent :: continuation.work span", () => {
     ]);
     expect(result.custody).toEqual([]);
     expect(result.notices).toEqual([notice]);
-    // Nothing was scheduled, so no wake follows: the next admitted turn's input carries it.
+    // Deferred delivery, not a wake proof: nothing was scheduled, so no wake follows. The
+    // session's next admitted turn, if one happens, formats its input through this same path.
     const nextTurnInput = await drainFormattedSystemEvents({
       cfg: {},
       agentId: "main",
@@ -973,6 +974,35 @@ describe("runReplyAgent :: continuation.work span", () => {
     ]);
     expect(peekSystemEvents(sessionKey)).toEqual([]);
   });
+
+  it.each([
+    { cap: "cost", continuationChainCount: 1, continuationChainTokens: 500_000 },
+    { cap: "chain", continuationChainCount: 2, continuationChainTokens: 10 },
+  ])(
+    "names the $cap cap when the pre-turn check refuses a lone continue_work call",
+    async ({ cap, continuationChainCount, continuationChainTokens }) => {
+      vi.useFakeTimers();
+      const sessionKey = `agent:main:continuation-work-pre-turn-${cap}-capped`;
+      const result = await runElectionsRefusedAtScheduling({
+        sessionKey,
+        reasons: [`lone election at the ${cap} cap before scheduling`],
+        sessionEntry: {
+          sessionId: "session",
+          updatedAt: Date.now(),
+          continuationChainCount,
+          continuationChainStartedAt: Date.now() - 10_000,
+          continuationChainTokens,
+          continuationChainId: "00000000-0000-4000-8000-000000015821",
+        },
+      });
+
+      expect(result.refusals).toEqual([]);
+      expect(result.custody).toEqual([]);
+      expect(peekSystemEvents(sessionKey)).toEqual([
+        `[continuation] continue_work election was not scheduled (${cap} cap).`,
+      ]);
+    },
+  );
 
   it("tells the model which cap refused a lone continue_work: chain", async () => {
     vi.useFakeTimers();
