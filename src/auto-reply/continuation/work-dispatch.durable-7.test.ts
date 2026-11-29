@@ -393,6 +393,7 @@ import {
 } from "../../agents/subagents/registry/subagent-session-cleanup.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
 import { runWithGatewayRootWorkAdmissionForTest as runWithGatewayRootWorkAdmission } from "../../process/gateway-work-admission.test-helpers.js";
+import { AsyncWorkScope } from "../../shared/async-work-scope.js";
 import { getReplyFromConfig } from "../reply/get-reply.js";
 import {
   DEFAULT_NO_OP_REARM_THRESHOLD,
@@ -430,6 +431,7 @@ import {
   workDispatchCustodyHooks,
 } from "./work-dispatch-flow-mock.test-support.js";
 import {
+  dispatchPendingContinuationWorkFromDetachedCallback,
   dispatchPendingContinuationWork,
   bucket1ReapVerdict,
   classifyContinuationWorkReason,
@@ -871,6 +873,32 @@ describe("durable continuation_work dispatch", () => {
   });
   it("does not inherit settled request authority into a detached wake", async () => {
     await runDetachedAuthorityFossil({ mockSessionStore, observedDetachedAuthority, turnGrants });
+  });
+
+  it("re-enters a fresh async-work scope after the arming request closes", async () => {
+    const sessionKey = "agent:main:closed-arming-scope";
+    mockSessionStore[sessionKey] = { sessionKey };
+    await enqueuePendingWork({
+      sessionKey,
+      hop: 1,
+      delayMs: 0,
+      electedAt: Date.now(),
+      dueAt: Date.now(),
+      maxChainLength: 8,
+      reason: "closed arming scope",
+    });
+    const requestWork = new AsyncWorkScope();
+    let wake: Promise<unknown> | undefined;
+    requestWork.run(() => {
+      setTimeout(() => {
+        wake = dispatchPendingContinuationWorkFromDetachedCallback({ sessionKey });
+      }, 0);
+    });
+    await requestWork.drain();
+
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(wake).resolves.toMatchObject({ dispatched: 1, failed: 0 });
+    expect(turnGrants).toHaveLength(1);
   });
 
   it.each([
