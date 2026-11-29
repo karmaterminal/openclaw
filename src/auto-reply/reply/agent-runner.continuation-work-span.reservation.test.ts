@@ -33,16 +33,20 @@ import { clearMemoryPluginState } from "../../plugins/memory-state.js";
 import { defaultRuntime } from "../../runtime.js";
 import { testing as sessionControllerTesting } from "../../sessions/session-controller.test-support.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../../state/openclaw-agent-db-lifecycle.js";
+import { updateContinuationRecords } from "../continuation/custody/custody-store.js";
 import {
   listCustodyRecordsForTest,
+  readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "../continuation/custody/custody.test-support.js";
 import { resetDelegateDispatchHedgesForTests } from "../continuation/delegate-dispatch.js";
 import { enqueuePendingDelegate } from "../continuation/delegate-store.js";
 import { resetContinuationWorkDispatchForTests } from "../continuation/work-dispatch.js";
+import { enqueuePendingWorkReplacing } from "../continuation/work-replacement-store.js";
 import type { TemplateContext } from "../templating.js";
 import { isContinuationChainPatch } from "./agent-runner-entry.test-support.js";
 import type { FollowupRun, QueueSettings } from "./queue.js";
+import { drainFormattedSystemEvents } from "./session-system-events.js";
 import { createMockTypingController } from "./test-helpers.js";
 
 const runEmbeddedAgentMock = vi.fn();
@@ -242,6 +246,17 @@ vi.mock("../../agents/subagents/registry/subagent-registry.js", () => ({
   markSubagentRunTerminated: () => 0,
 }));
 
+const staleRunningSnapshot = vi.hoisted(() => ({ active: false }));
+// mock-isolation: While active, the batch's running-owner snapshot misses a wake that started after it.
+vi.mock("../continuation/work-replacement-store.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../continuation/work-replacement-store.js")>();
+  return {
+    ...actual,
+    listRunningContinuationWorkIds: async (sessionKey: string) =>
+      staleRunningSnapshot.active ? [] : await actual.listRunningContinuationWorkIds(sessionKey),
+  };
+});
+
 import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
 import { runReplyAgent } from "./agent-runner-run.js";
 
@@ -362,6 +377,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   resetContinuationWorkDispatchForTests();
+  staleRunningSnapshot.active = false;
   vi.useRealTimers();
   clearRuntimeConfigSnapshot();
   clearMemoryPluginState();
@@ -479,11 +495,45 @@ async function runWorkTurn(
   });
 }
 
-// Tightens a live continuation limit when the turn reserves chain state, so the cap
-// refuses at scheduling, past the pre-turn cap check (which sends its own notice).
-async function runElectionsCappedAtScheduling(params: {
+// Seeds durable work, queued or already running (a wake in flight).
+async function seedWork(sessionKey: string, running = false): Promise<void> {
+  const now = Date.now();
+  const seeded = await enqueuePendingWorkReplacing({
+    work: {
+      sessionKey,
+      hop: 1,
+      delayMs: 60_000,
+      electedAt: now,
+      dueAt: now + 60_000,
+      maxChainLength: 2,
+      reason: "seeded work",
+      anchorFinalizedAt: now,
+    },
+    summary: "seeded work",
+    maxPendingWork: Number.MAX_SAFE_INTEGER,
+    replaceParkedWork: false,
+    expectedRunningFlowIds: [],
+  });
+  const record = seeded.applied ? await readCustodyRecordForTest(seeded.work.flowId ?? "") : null;
+  if (!record) {
+    throw new Error("expected seeded continuation work");
+  }
+  if (running) {
+    const patch = { status: "running" as const };
+    const { recordId, revision: expectedRevision } = record;
+    const update = await updateContinuationRecords(
+      [{ recordId, ownerSessionKey: sessionKey, expectedRevision, patch }],
+      { now },
+    );
+    expect(update.outcome).toBe("applied");
+  }
+}
+
+// Tightens live continuation limits when the turn reserves chain state, so a cap refuses
+// at scheduling, past the pre-turn cap check (which sends its own notice).
+async function runElectionsRefusedAtScheduling(params: {
   sessionKey: string;
-  limits: { maxChainLength?: number; costCapTokens?: number };
+  limits?: { maxChainLength?: number; costCapTokens?: number; maxPendingWork?: number };
   reasons: string[];
   sessionEntry?: SessionEntry;
 }) {
@@ -544,12 +594,21 @@ async function runElectionsCappedAtScheduling(params: {
   );
   return {
     notices: peekSystemEvents(run.sessionKey).filter((text) => text.includes("not scheduled")),
-    rejections: vi
+    // The scheduler's own record of why each election was refused.
+    refusals: vi
       .mocked(defaultRuntime.log)
       .mock.calls.map(([message]) => String(message))
-      .filter((message) => message.startsWith("[continuation:work-rejected]"))
-      .filter((message) => message.includes(` for ${run.sessionKey}:`)),
-    scheduled: (await listCustodyRecordsForTest({ ownerSessionKey: run.sessionKey })).length,
+      .filter((message) =>
+        /^\[continuation:work-(rejected|replacement-not-committed)\]/.test(message),
+      )
+      .filter(
+        (message) =>
+          message.includes(` for ${run.sessionKey}:`) ||
+          message.includes(`session=${run.sessionKey} `),
+      ),
+    custody: (await listCustodyRecordsForTest({ ownerSessionKey: run.sessionKey })).map(
+      (record) => record.status,
+    ),
   };
 }
 
@@ -885,27 +944,38 @@ describe("runReplyAgent :: continuation.work span", () => {
     });
   });
 
-  it("tells the model when a lone continue_work is refused by the cost cap at scheduling", async () => {
+  it("tells the model which cap refused a lone continue_work: cost, and delivers it next turn", async () => {
     vi.useFakeTimers();
-    const result = await runElectionsCappedAtScheduling({
-      sessionKey: "agent:main:continuation-work-lone-cost-capped",
+    const sessionKey = "agent:main:continuation-work-lone-cost-capped";
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
       limits: { costCapTokens: 1 },
       reasons: ["lone election over the live cost cap"],
     });
 
-    expect(result.rejections).toEqual([
-      "[continuation:work-rejected] cost-capped for agent:main:continuation-work-lone-cost-capped: 0/2",
+    const notice = "[continuation] continue_work election was not scheduled (cost cap).";
+    expect(result.refusals).toEqual([
+      `[continuation:work-rejected] cost-capped for ${sessionKey}: 0/2`,
     ]);
-    expect(result.scheduled).toBe(0);
-    expect(result.notices).toEqual([
-      "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
-    ]);
+    expect(result.custody).toEqual([]);
+    expect(result.notices).toEqual([notice]);
+    // Nothing was scheduled, so no wake follows: the next admitted turn's input carries it.
+    const nextTurnInput = await drainFormattedSystemEvents({
+      cfg: {},
+      agentId: "main",
+      sessionKey,
+      isMainSession: false,
+      isNewSession: false,
+    });
+    expect(nextTurnInput?.split("\n")).toContain(`System: ${notice}`);
+    expect(peekSystemEvents(sessionKey)).toEqual([]);
   });
 
-  it("tells the model when a lone continue_work is refused by the chain cap at scheduling", async () => {
+  it("tells the model which cap refused a lone continue_work: chain", async () => {
     vi.useFakeTimers();
-    const result = await runElectionsCappedAtScheduling({
-      sessionKey: "agent:main:continuation-work-lone-chain-capped",
+    const sessionKey = "agent:main:continuation-work-lone-chain-capped";
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
       limits: { maxChainLength: 1 },
       reasons: ["lone election past the live chain cap"],
       sessionEntry: {
@@ -918,29 +988,91 @@ describe("runReplyAgent :: continuation.work span", () => {
       },
     });
 
-    expect(result.rejections).toEqual([
-      "[continuation:work-rejected] chain-capped for agent:main:continuation-work-lone-chain-capped: 1/1",
+    expect(result.refusals).toEqual([
+      `[continuation:work-rejected] chain-capped for ${sessionKey}: 1/1`,
     ]);
-    expect(result.scheduled).toBe(0);
+    expect(result.custody).toEqual([]);
     expect(result.notices).toEqual([
-      "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
+      "[continuation] continue_work election was not scheduled (chain cap).",
     ]);
   });
 
-  it("sends one notice when one of two continue_work elections is capped at scheduling", async () => {
+  it("tells the model which cap refused a lone continue_work: pending work", async () => {
     vi.useFakeTimers();
-    const result = await runElectionsCappedAtScheduling({
-      sessionKey: "agent:main:continuation-work-batch-one-capped",
+    const sessionKey = "agent:main:continuation-work-lone-pending-capped";
+    await seedWork(sessionKey);
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
+      limits: { maxPendingWork: 1 },
+      reasons: ["lone election past the pending-work cap"],
+    });
+
+    expect(result.refusals).toEqual([]);
+    expect(result.custody).toEqual(["queued"]);
+    expect(result.notices).toEqual([
+      "[continuation] continue_work election was not scheduled (pending-work cap).",
+    ]);
+  });
+
+  it("sends no cap notice when a lone continue_work is refused by replacement, not a cap", async () => {
+    vi.useFakeTimers();
+    const sessionKey = "agent:main:continuation-work-lone-replacement-refused";
+    await seedWork(sessionKey, true);
+    // The wake started running after the batch read its running owners: running_owner, not a cap.
+    staleRunningSnapshot.active = true;
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
+      reasons: ["lone election behind a running owner"],
+    });
+
+    expect(result.refusals).toEqual([
+      `[continuation:work-replacement-not-committed] session=${sessionKey} reason=running_owner`,
+    ]);
+    expect(result.custody).toEqual(["running"]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it("names the cap in the one notice when one of two continue_work elections is capped", async () => {
+    vi.useFakeTimers();
+    const sessionKey = "agent:main:continuation-work-batch-one-capped";
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
       limits: { maxChainLength: 1 },
       reasons: ["first election within the live chain cap", "second election past it"],
     });
 
-    expect(result.rejections).toEqual([
-      "[continuation:work-rejected] chain-capped for agent:main:continuation-work-batch-one-capped: 1/1",
+    expect(result.refusals).toEqual([
+      `[continuation:work-rejected] chain-capped for ${sessionKey}: 1/1`,
     ]);
-    expect(result.scheduled).toBe(1);
+    expect(result.custody).toEqual(["queued"]);
     expect(result.notices).toEqual([
-      "[continuation] 1 of 2 continue_work elections were not scheduled (chain/cost/pending cap).",
+      "[continuation] 1 of 2 continue_work elections were not scheduled (chain cap).",
+    ]);
+  });
+
+  it("counts each cap in the one notice when two caps refuse a batch", async () => {
+    vi.useFakeTimers();
+    const sessionKey = "agent:main:continuation-work-batch-two-caps";
+    const result = await runElectionsRefusedAtScheduling({
+      sessionKey,
+      limits: { costCapTokens: 1 },
+      reasons: ["reserved election over the live cost cap", "election past the reservation"],
+      sessionEntry: {
+        sessionId: "session",
+        updatedAt: Date.now(),
+        continuationChainCount: 1,
+        continuationChainStartedAt: Date.now() - 10_000,
+        continuationChainTokens: 10,
+        continuationChainId: "00000000-0000-4000-8000-000000015820",
+      },
+    });
+
+    expect(result.refusals).toEqual([
+      `[continuation:work-rejected] cost-capped for ${sessionKey}: 1/2`,
+    ]);
+    expect(result.custody).toEqual([]);
+    expect(result.notices).toEqual([
+      "[continuation] 2 of 2 continue_work elections were not scheduled (cost cap: 1, chain cap: 1).",
     ]);
   });
 });
