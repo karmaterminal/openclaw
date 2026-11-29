@@ -1,2 +1,2 @@
-# A lone continue_work refused by the cost or chain cap at scheduling is told to the model (#1582): cost and chain RED cases plus an unchanged 2-election control, sharing one runner helper. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
-135
+# Continue_work cap refusals are told to the model, naming the cap (#1582): lone cost/chain/pending-work cases with next-turn delivery, a lone replacement (running_owner) refusal with no cap notice, and one-cap and two-cap batch notices, sharing one runner helper, a work seeder and a stale running-owner snapshot mock. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+270
