@@ -1,0 +1,2 @@
+# Continue_work cap refusals are told to the model, naming the cap (#1582): lone cost/chain/pending-work cases with deferred next-turn delivery, a lone replacement (running_owner) refusal with no cap notice, one-cap and two-cap batch notices, pre-turn cost/chain wording for tool calls, and the continue_work description's deferred-report sentence, sharing one runner helper, a work seeder and a stale running-owner snapshot mock. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+303

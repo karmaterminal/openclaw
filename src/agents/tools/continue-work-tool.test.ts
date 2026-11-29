@@ -165,6 +165,9 @@ describe("continue_work tool", () => {
     expect(tool.description).not.toContain("nothing else wakes you");
     expect(tool.description).toContain("right after this reply or delaySeconds later");
     expect(tool.description).toContain(
+      "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
+    );
+    expect(tool.description).toContain(
       "an external build's final receipt that no background command will wake you for",
     );
     const schema = JSON.stringify(tool.parameters);

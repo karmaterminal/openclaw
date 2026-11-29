@@ -60,7 +60,12 @@ async function enqueueContinuationWorkAtomically(params: {
   });
   if (!replacement.applied) {
     if (replacement.capped) {
-      return { scheduled: false, capped: true, chainState: params.schedule.chainState };
+      return {
+        scheduled: false,
+        capped: true,
+        cap: "pending",
+        chainState: params.schedule.chainState,
+      };
     }
     params.schedule.log?.(
       `[continuation:work-replacement-not-committed] session=${params.schedule.sessionKey} reason=${replacement.reason}${replacement.flowId ? ` flowId=${replacement.flowId}` : ""}`,
@@ -112,6 +117,7 @@ export function buildContinuationWorkBatchFailure(input: {
     scheduledCount: input.scheduledCount,
     cappedCount: input.requestCount - input.scheduledCount,
     capped: input.result.capped,
+    ...(input.result.cap ? { cap: input.result.cap } : {}),
     chainState: input.chainState,
     ...(input.result.replacementFailure
       ? { replacementFailure: input.result.replacementFailure }

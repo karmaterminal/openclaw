@@ -18,8 +18,15 @@ import {
 import type { ContinuationSignalExtraction } from "../continuation/signal.js";
 import { withContinuationOwner } from "../continuation/system-event-ownership.js";
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
-import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
-import { emitBracketContinuationRejected } from "./agent-runner-continuation-diag.js";
+import type {
+  ChainState,
+  ContinuationWorkCap,
+  ContinueWorkRequest,
+} from "../continuation/types.js";
+import {
+  emitBracketContinuationRejected,
+  formatContinueWorkCapNotice,
+} from "./agent-runner-continuation-diag.js";
 import type {
   PersistContinuationChainStateParams,
   ReplyContinuationController,
@@ -127,6 +134,11 @@ export async function handleContinuationSignal(context: {
     // Exact queued count: an unknown projection must not undercount the chain cap.
     const queuedCounts = await resolveQueuedDelegateCounts(sessionKey);
     const allocatedChainHop = currentChainCount + queuedCounts.pending;
+    // Tool continue_work calls get the scheduling seam's cap wording; bracket signals keep theirs.
+    const toolWorkCount =
+      effectiveContinuationSignal.kind === "work" && !continuationExtractionFromBracket
+        ? effectiveContinueWorkRequests.length
+        : 0;
 
     if (allocatedChainHop >= maxChainLength) {
       // No mint-on-reject: the chain never advanced for this signal, so
@@ -140,7 +152,9 @@ export async function handleContinuationSignal(context: {
         chainStepRemaining: Math.max(0, maxChainLength - allocatedChainHop),
         disabledReason: "cap.chain",
         logMessage: `Continuation chain capped at ${maxChainLength} for session ${sessionKey}`,
-        systemEventMessage: `[continuation] Bracket continuation rejected: chain length ${maxChainLength} reached.`,
+        systemEventMessage:
+          formatContinueWorkCapNotice([["chain", toolWorkCount]], toolWorkCount) ??
+          `[continuation] Bracket continuation rejected: chain length ${maxChainLength} reached.`,
       });
     } else {
       // Accumulate token usage for cost cap (input + output only, excludes
@@ -158,7 +172,9 @@ export async function handleContinuationSignal(context: {
           chainStepRemaining: Math.max(0, maxChainLength - allocatedChainHop),
           disabledReason: "cap.cost",
           logMessage: `Continuation cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}) for session ${sessionKey}`,
-          systemEventMessage: `[continuation] Bracket continuation rejected: cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}).`,
+          systemEventMessage:
+            formatContinueWorkCapNotice([["cost", toolWorkCount]], toolWorkCount) ??
+            `[continuation] Bracket continuation rejected: cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}).`,
         });
       } else {
         bracketTokensAccumulated = true;
@@ -455,6 +471,10 @@ export async function handleContinuationSignal(context: {
                 let batchResult:
                   | Awaited<ReturnType<typeof scheduleContinuationWorkBatch>>
                   | undefined;
+                // The chain length clamps the reservation, so unreserved elections are chain-capped.
+                const capRefusals: Array<readonly [ContinuationWorkCap, number]> = [
+                  ["chain", unreservedRequestCount],
+                ];
                 if (reservedWorkRequests.length === 0) {
                   batchResult = {
                     scheduledCount: 0,
@@ -481,6 +501,9 @@ export async function handleContinuationSignal(context: {
                       cappedCount: scheduledBatch.cappedCount + unreservedRequestCount,
                       capped: scheduledBatch.capped || unreservedRequestCount > 0,
                     };
+                    if (scheduledBatch.cap) {
+                      capRefusals.unshift([scheduledBatch.cap, scheduledBatch.cappedCount]);
+                    }
                   } catch (err) {
                     defaultRuntime.log(
                       `[continuation] continue_work scheduling failed after durable reservation for session ${sessionKey}: ${String(err)}`,
@@ -525,12 +548,12 @@ export async function handleContinuationSignal(context: {
                       },
                     });
                   }
-                  // Surface cap-dropped elections so a partial fan-out is not silent:
-                  // the tool already told the model each call was "scheduled". Only
-                  // emit for multi-election turns to keep single-work behavior intact.
-                  if (batchResult.cappedCount > 0 && workRequests.length > 1) {
+                  // Name the cap behind each cap-dropped election, one or many: the tool
+                  // already told the model each call was "scheduled" (#1582).
+                  const capNotice = formatContinueWorkCapNotice(capRefusals, workRequests.length);
+                  if (capNotice) {
                     enqueueSystemEvent(
-                      `[continuation] ${batchResult.cappedCount} of ${workRequests.length} continue_work elections were not scheduled (chain/cost/pending cap).`,
+                      capNotice,
                       withContinuationOwner({ sessionKey, trusted: true }, followupRun.run.agentId),
                     );
                   }
