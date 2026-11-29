@@ -15,7 +15,7 @@ import {
   withPluginRuntimeGatewayContextResolver,
   getPluginRuntimeGatewayRequestScope,
 } from "../../plugins/runtime/gateway-request-scope.js";
-import { runWithGatewayIndependentRootWorkAdmission } from "../../process/gateway-work-admission.js";
+import { runWithGatewayDetachedWorkAdmission } from "../../process/gateway-work-admission.js";
 import { clampDelayMs, resolveContinuationRuntimeConfig } from "./config.js";
 import {
   abortContinuationDispatchClaims,
@@ -93,8 +93,8 @@ type DispatchPendingContinuationWorkParams = {
   includeRunningIdleRetry?: boolean;
 };
 
-// Timer and idle-wait callbacks inherit the request context that armed them.
-// Re-enter at fire time so a released parent root cannot reject the new turn.
+// Same-session wake timers and idle waiters inherit the request context that armed them.
+// Re-enter at fire time so a closed parent async-work scope cannot reject the new turn.
 export function dispatchPendingContinuationWorkFromDetachedCallback(
   params: DispatchPendingContinuationWorkParams,
 ): Promise<{ dispatched: number; failed: number; reaped: number }> {
@@ -109,7 +109,7 @@ export function dispatchPendingContinuationWorkFromDetachedCallback(
       withPluginRuntimeGatewayContextResolver(
         resolveGatewayContext,
         () =>
-          runWithGatewayIndependentRootWorkAdmission(() =>
+          runWithGatewayDetachedWorkAdmission(() =>
             // Continuation (karmaterminal): admit on the plugin generation current at fire time.
             runOnCurrentPluginGeneration(() => dispatchPendingContinuationWork(params)),
           ),

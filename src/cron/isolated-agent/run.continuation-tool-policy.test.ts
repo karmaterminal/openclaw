@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withContinuationOpts } from "../../agents/agent-tools.options.js";
+import { createOpenClawContinuationTools } from "../../agents/openclaw-tools.continuation.js";
 import { makeIsolatedAgentJobFixture, makeIsolatedAgentParamsFixture } from "./job-fixtures.js";
 import { setupRunCronIsolatedAgentTurnSuite } from "./run.suite-helpers.js";
 import {
@@ -44,7 +45,18 @@ describe("runCronIsolatedAgentTurn continuation tool policy", () => {
       // The cron run's own parameters, read by the continuation tool gate that builds its tools.
       const runParams = runEmbeddedAgentMock.mock.calls[0]?.[0];
       expect(runParams).toMatchObject({ trigger, sessionKey: expect.stringContaining(sessionKey) });
-      expect(withContinuationOpts(runParams, {}).disableContinuationTools).toBe(true);
+      const continuationOpts = withContinuationOpts(runParams, {});
+      expect(continuationOpts.disableContinuationTools).toBe(true);
+      expect(
+        createOpenClawContinuationTools({
+          ...continuationOpts,
+          config: { agents: { defaults: { continuation: { enabled: true } } } },
+          agentSessionKey: runParams?.sessionKey,
+          runSessionKey: runParams?.runSessionKey,
+          sessionId: runParams?.sessionId,
+          runId: runParams?.runId,
+        }),
+      ).toEqual([]);
       // The same run outside the cron runner keeps its continuation tools.
       expect(
         withContinuationOpts({ ...runParams, trigger: "user" }, {}).disableContinuationTools,
