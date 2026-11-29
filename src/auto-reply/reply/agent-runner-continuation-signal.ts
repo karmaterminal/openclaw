@@ -134,6 +134,11 @@ export async function handleContinuationSignal(context: {
     // Exact queued count: an unknown projection must not undercount the chain cap.
     const queuedCounts = await resolveQueuedDelegateCounts(sessionKey);
     const allocatedChainHop = currentChainCount + queuedCounts.pending;
+    // Tool continue_work calls get the scheduling seam's cap wording; bracket signals keep theirs.
+    const toolWorkCount =
+      effectiveContinuationSignal.kind === "work" && !continuationExtractionFromBracket
+        ? effectiveContinueWorkRequests.length
+        : 0;
 
     if (allocatedChainHop >= maxChainLength) {
       // No mint-on-reject: the chain never advanced for this signal, so
@@ -147,7 +152,9 @@ export async function handleContinuationSignal(context: {
         chainStepRemaining: Math.max(0, maxChainLength - allocatedChainHop),
         disabledReason: "cap.chain",
         logMessage: `Continuation chain capped at ${maxChainLength} for session ${sessionKey}`,
-        systemEventMessage: `[continuation] Bracket continuation rejected: chain length ${maxChainLength} reached.`,
+        systemEventMessage:
+          formatContinueWorkCapNotice([["chain", toolWorkCount]], toolWorkCount) ??
+          `[continuation] Bracket continuation rejected: chain length ${maxChainLength} reached.`,
       });
     } else {
       // Accumulate token usage for cost cap (input + output only, excludes
@@ -165,7 +172,9 @@ export async function handleContinuationSignal(context: {
           chainStepRemaining: Math.max(0, maxChainLength - allocatedChainHop),
           disabledReason: "cap.cost",
           logMessage: `Continuation cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}) for session ${sessionKey}`,
-          systemEventMessage: `[continuation] Bracket continuation rejected: cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}).`,
+          systemEventMessage:
+            formatContinueWorkCapNotice([["cost", toolWorkCount]], toolWorkCount) ??
+            `[continuation] Bracket continuation rejected: cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}).`,
         });
       } else {
         bracketTokensAccumulated = true;
