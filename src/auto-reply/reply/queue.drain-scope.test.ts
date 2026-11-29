@@ -66,10 +66,7 @@ it.each([
     expect(contexts).toEqual([
       Object.keys(route).length === 0
         ? expect.stringContaining("preceding turn already delivered")
-        : "currentInboundEventKind" in route
-          ? // Frond (karmaterminal, #1579): a queued room message of the same room hears it.
-            expect.stringContaining("already posted a reply in this room")
-          : undefined,
+        : undefined,
       undefined,
     ]);
   } finally {

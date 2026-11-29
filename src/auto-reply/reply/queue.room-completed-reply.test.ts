@@ -1,5 +1,6 @@
-// Frond (karmaterminal, #1579): room messages queued behind a turn that posted its reply hear
-// that it was posted, so a burst of queued room turns answers the room's question once.
+// Frond (karmaterminal, #1579): room messages queued behind a turn that posted a message-tool
+// reply hear that it was posted, so a burst of queued room turns answers the room's question once
+// and still answers anything new.
 import { expect, it } from "vitest";
 import { createReplyOperation } from "../../sessions/session-controller.operation.js";
 import type { FollowupRun, QueueSettings } from "./queue.js";
@@ -15,9 +16,31 @@ const ROOM_KEY = `agent:main:discord:channel:${ROOM}`;
 const SESSION_ID = "room-session";
 // Room events queue as followups under every mode but a configured collect.
 const FOLLOWUP: QueueSettings = { mode: "followup", debounceMs: 0, cap: 50 };
-const POSTED = "already posted a reply in this room";
+// The note, pinned: it names the reply that was posted and keeps new questions answerable.
+const NOTE =
+  "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply; answer only what is new in this message, as you normally would.";
+// The completion evidence of a final message-tool reply to the room, and of a turn whose only
+// delivery was a current-channel show_widget receipt (also a completed source reply).
+const MESSAGE_TOOL_REPLY = {
+  sourceReplyDeliveryState: "delivered",
+  didDeliverSourceReplyViaMessageTool: true,
+  messagingToolSentTargets: [
+    {
+      tool: "message",
+      provider: "discord",
+      to: `channel:${ROOM}`,
+      text: "answer",
+      sourceReplyFinal: true,
+    },
+  ],
+} as const;
+const WIDGET_ONLY_REPLY = {
+  sourceReplyDeliveryState: "delivered",
+  didDeliverSourceReplyViaMessageTool: true,
+  messagingToolSentTargets: [],
+} as const;
 
-const countPosted = (context: string | undefined) => (context ?? "").split(POSTED).length - 1;
+const countNotes = (context: string | undefined) => (context ?? "").split(NOTE).length - 1;
 
 function roomRun(
   id: string,
@@ -46,28 +69,36 @@ function roomRun(
   );
 }
 
-// One busy thread: [id, quoted message, sender]. Each line quotes a different earlier message, or
-// none. Ids are per case, because queue admission drops a message id it has already seen.
+// One busy thread: [id, quoted message, sender, asks something new]. Each line quotes a different
+// earlier message, or none; n1 asks an unrelated question. Ids are per case, because queue
+// admission drops a message id it has already seen.
 const BURST = [
-  ["b1", "q", "cael"],
-  ["b2", "b1", "ronan"],
-  ["b3", undefined, "rune"],
-  ["b4", "q", "figs"],
-  ["b5", "b3", "silas"],
+  ["b1", "q", "cael", false],
+  ["b2", "b1", "ronan", false],
+  ["n1", undefined, "elliott", true],
+  ["b3", undefined, "rune", false],
+  ["b4", "q", "figs", false],
+  ["b5", "b3", "silas", false],
 ] as const;
 const createBurst = (tag: string) =>
-  BURST.map(([id, quoted, senderId]) =>
-    roomRun(`${tag}:${id}`, { originatingReplyToId: quoted && `${tag}:${quoted}` }, { senderId }),
+  BURST.map(([id, quoted, senderId, fresh]) =>
+    roomRun(
+      `${tag}:${id}`,
+      {
+        prompt: fresh ? `new question ${id}` : `room message ${id}`,
+        originatingReplyToId: quoted && `${tag}:${quoted}`,
+      },
+      { senderId },
+    ),
   );
 
 /**
- * The burst queues while the room session's turn runs. A scripted model answers the room's open
- * question unless its turn says it already posted one; a turn that posts reports its delivery the
- * way the runner does after a successful message-tool reply.
+ * The burst queues while the room session's turn runs. The scripted model follows the note: it
+ * answers a new question always, and the room's open question only when its turn does not say a
+ * reply was already posted. A turn that posts reports a message-tool reply, as the runner does.
  */
-async function drainBurst(activeTurnPosted: boolean) {
-  const tag = activeTurnPosted ? "active" : "queued";
-  const queued = createBurst(tag);
+async function drainBurst(activeTurn: "none" | "message" | "widget") {
+  const queued = createBurst(activeTurn);
   const operation = createReplyOperation({
     sessionKey: ROOM_KEY,
     sessionId: SESSION_ID,
@@ -79,13 +110,17 @@ async function drainBurst(activeTurnPosted: boolean) {
     for (const run of queued) {
       expect(enqueueFollowupRun(ROOM_KEY, run, FOLLOWUP)).toBe(true);
     }
-    if (activeTurnPosted) {
-      handoffCompletedSourceReply(operation, roomRun("q", {}, { senderId: "emeric" }));
+    if (activeTurn !== "none") {
+      handoffCompletedSourceReply(
+        operation,
+        roomRun("q", {}, { senderId: "emeric" }),
+        activeTurn === "message" ? MESSAGE_TOOL_REPLY : WIDGET_ONLY_REPLY,
+      );
     }
     scheduleFollowupDrain(ROOM_KEY, async (run) => {
       const context = run.currentInboundContext?.text;
       turns.push({ id: run.messageId, context });
-      if (countPosted(context) > 0) {
+      if (!run.prompt.startsWith("new question") && countNotes(context) > 0) {
         return;
       }
       posts.push(run.messageId);
@@ -97,7 +132,7 @@ async function drainBurst(activeTurnPosted: boolean) {
         mailboxClaim: source!.controllerInput!.claim!,
       });
       try {
-        handoffCompletedSourceReply(turn, run);
+        handoffCompletedSourceReply(turn, run, MESSAGE_TOOL_REPLY);
       } finally {
         turn.complete();
       }
@@ -110,22 +145,26 @@ async function drainBurst(activeTurnPosted: boolean) {
     operation.complete();
     clearFollowupQueue(ROOM_KEY);
   }
-  return { turns, posts, tag };
+  return { turns, posts };
 }
 
 it.each([
-  ["the active turn posted its reply", true, []],
-  ["the first queued room turn posts the reply", false, ["b1"]],
+  ["the active turn posted a message-tool reply", "message", [], ["n1"]],
+  ["the first queued room turn posts the reply", "none", ["b1"], ["b1", "n1"]],
+  // A widget is not a message-tool reply, so the first queued turn still answers the room.
+  ["the active turn delivered only a widget", "widget", ["b1"], ["b1", "n1"]],
 ] as const)(
-  "a burst of queued room messages answers once when %s",
-  async (_label, activeTurnPosted, expectedPosts) => {
-    const { turns, posts, tag } = await drainBurst(activeTurnPosted);
-    // Still one turn per message; later turns now know the reply was posted.
-    expect(turns.map((turn) => turn.id)).toEqual(BURST.map(([id]) => `${tag}:${id}`));
-    expect(posts).toEqual(expectedPosts.map((id) => `${tag}:${id}`));
-    for (const turn of turns.slice(expectedPosts.length)) {
+  "a burst of queued room messages answers once, and the new question too, when %s",
+  async (_label, activeTurn, unnoted, expectedPosts) => {
+    const { turns, posts } = await drainBurst(activeTurn);
+    const id = (name: string) => `${activeTurn}:${name}`;
+    // Still one turn per message.
+    expect(turns.map((turn) => turn.id)).toEqual(BURST.map(([name]) => id(name)));
+    expect(posts).toEqual(expectedPosts.map(id));
+    for (const turn of turns) {
       expect(turn.context).toContain(`Recent chat history for ${turn.id}`);
-      expect(countPosted(turn.context)).toBe(1);
+      const noted = !unnoted.some((name) => id(name) === turn.id);
+      expect(countNotes(turn.context)).toBe(noted ? 1 : 0);
     }
   },
 );
@@ -150,9 +189,9 @@ it.each([
   try {
     enqueueFollowupRun(ROOM_KEY, other, FOLLOWUP);
     enqueueFollowupRun(ROOM_KEY, same, FOLLOWUP);
-    handoffCompletedSourceReply(operation, roomRun("q"));
-    // A second posted reply before the drain does not repeat the fact.
-    handoffCompletedSourceReply(operation, roomRun("q2"));
+    handoffCompletedSourceReply(operation, roomRun("q"), MESSAGE_TOOL_REPLY);
+    // A second posted reply before the drain does not repeat the note.
+    handoffCompletedSourceReply(operation, roomRun("q2"), MESSAGE_TOOL_REPLY);
     scheduleFollowupDrain(ROOM_KEY, async (run) => {
       contexts.set(run.messageId, run.currentInboundContext?.text);
     });
@@ -160,7 +199,7 @@ it.each([
     await other.controllerInput!.settlement.promise;
     await same.controllerInput!.settlement.promise;
     expect(contexts.get(`${label}:o1`)).toBe(`Recent chat history for ${label}:o1`);
-    expect(countPosted(contexts.get(`${label}:s1`))).toBe(1);
+    expect(countNotes(contexts.get(`${label}:s1`))).toBe(1);
   } finally {
     operation.complete();
     clearFollowupQueue(ROOM_KEY);

@@ -1,5 +1,6 @@
-// Frond (karmaterminal, #1579): through the real runner, a posted room reply reaches every room
-// message queued behind it, so the queued room turns stop answering the same question again.
+// Frond (karmaterminal, #1579): through the real runner, a posted message-tool room reply reaches
+// every room message queued behind it, so the queued room turns stop answering the same question
+// again, still answer anything new, and are not told a widget-only turn posted a reply.
 import { expect, it, type Mock } from "vitest";
 import { createDeferred } from "../../../test/helpers/promise.js";
 import type { EmbeddedAgentRunResult } from "../../agents/embedded-agent-runner/types.js";
@@ -28,46 +29,62 @@ type RoomCompletedReplyFixture = {
 };
 
 const POSTED = "already posted a reply in this room";
+const ANSWER_NEW = "answer only what is new in this message";
+
+/** A final message-tool reply to the room. */
+function messageToolReply(text: string): EmbeddedAgentRunResult {
+  return {
+    payloads: [],
+    meta: { durationMs: 0 },
+    sourceReplyDeliveryState: "delivered",
+    didDeliverSourceReplyViaMessageTool: true,
+    messagingToolSentTargets: [
+      { tool: "message", provider: "discord", to: "channel:24680", text, sourceReplyFinal: true },
+    ],
+  };
+}
+
+/** A turn whose only delivery was a current-channel show_widget receipt. */
+const WIDGET_ONLY_REPLY: EmbeddedAgentRunResult = {
+  payloads: [],
+  meta: { durationMs: 0 },
+  sourceReplyDeliveryState: "delivered",
+  didDeliverSourceReplyViaMessageTool: true,
+};
 
 export function registerRoomCompletedReplyCases({
   state,
   createMinimalRun,
   requireScheduledFollowupRunner,
 }: RoomCompletedReplyFixture) {
-  it("hands a posted room reply to every room message queued behind it (#1579)", async () => {
+  /**
+   * While a room turn runs, peers post on the same topic (each quoting a different message) and
+   * one asks something unrelated. The scripted model follows the note: it answers a new question
+   * always, and the room's question only when its turn does not say a reply was already posted.
+   */
+  async function drainRoomBurst(firstTurn: "message" | "widget") {
     const started = createDeferred();
     const release = createDeferred();
     const requests: Array<{ prompt: string; context: string }> = [];
     const sent: string[] = [];
     state.runEmbeddedAgentMock.mockImplementation(async (params) => {
       const index = requests.length;
+      const prompt: string = params.prompt;
       const context: string = params.currentInboundContext?.text ?? "";
-      requests.push({ prompt: params.prompt, context });
+      requests.push({ prompt, context });
       if (index === 0) {
         started.resolve();
         await release.promise;
+        if (firstTurn === "widget") {
+          return WIDGET_ONLY_REPLY;
+        }
       }
-      // The scripted model answers the room's question unless its turn says it already did.
-      if (context.includes(POSTED)) {
+      if (!prompt.startsWith("new question") && context.includes(POSTED)) {
         return { payloads: [], meta: { durationMs: 0 } } satisfies EmbeddedAgentRunResult;
       }
       const text = `ROOM_ANSWER_${index}`;
       sent.push(text);
-      return {
-        payloads: [],
-        meta: { durationMs: 0 },
-        sourceReplyDeliveryState: "delivered",
-        didDeliverSourceReplyViaMessageTool: true,
-        messagingToolSentTargets: [
-          {
-            tool: "message",
-            provider: "discord",
-            to: "channel:24680",
-            text,
-            sourceReplyFinal: true,
-          },
-        ],
-      } satisfies EmbeddedAgentRunResult;
+      return messageToolReply(text);
     });
     const shared = {
       opts: { sourceReplyDeliveryMode: "message_tool_only" },
@@ -91,20 +108,25 @@ export function registerRoomCompletedReplyCases({
     } satisfies NonNullable<Parameters<typeof createMinimalRun>[0]>;
     const first = createMinimalRun(shared).run();
     await started.promise;
-    // Three peers answer on the same topic while the turn runs, each quoting a different message.
-    const queued = ["cael", "ronan", "rune"].map((sender, index) => {
+    const prompts = [
+      "cael on the same topic",
+      "new question from elliott",
+      "ronan on the same topic",
+      "rune on the same topic",
+    ];
+    const queued = prompts.map((prompt, index) => {
       const run = createMinimalRun({
         ...shared,
-        sessionCtx: { ...shared.sessionCtx, MessageSid: `room-${index}`, SenderId: sender },
+        sessionCtx: { ...shared.sessionCtx, MessageSid: `room-${firstTurn}-${index}` },
         isActive: true,
         bindActiveAuthority: false,
         isRunActive: () => true,
         shouldFollowup: true,
         resolvedQueueMode: "followup",
       });
-      run.followupRun.prompt = `${sender} on the same topic`;
+      run.followupRun.prompt = prompt;
       run.followupRun.originatingReplyToId = `quoted-${index}`;
-      run.followupRun.currentInboundContext = { text: `Room history for ${sender}` };
+      run.followupRun.currentInboundContext = { text: `Room history for message ${index}` };
       return run;
     });
     try {
@@ -118,24 +140,35 @@ export function registerRoomCompletedReplyCases({
       for (const run of queued) {
         await run.followupRun.controllerInput!.settlement.promise;
       }
-
-      // One answer for the room, one turn per queued message.
-      expect(sent).toEqual(["ROOM_ANSWER_0"]);
-      expect(requests.map(({ prompt }) => prompt)).toEqual([
-        "hello",
-        "cael on the same topic",
-        "ronan on the same topic",
-        "rune on the same topic",
-      ]);
-      expect(requests[0]!.context).not.toContain(POSTED);
-      for (const [index, request] of requests.slice(1).entries()) {
-        expect(request.context).toContain(`Room history for ${["cael", "ronan", "rune"][index]}`);
-        expect(request.context.split(POSTED)).toHaveLength(2);
-        expect(request.context).not.toContain("preceding turn already delivered");
-      }
     } finally {
       release.resolve();
       await first;
+    }
+    // Still one turn per message, in order.
+    expect(requests.map(({ prompt }) => prompt)).toEqual(["hello", ...prompts]);
+    for (const [index, request] of requests.slice(1).entries()) {
+      expect(request.context).toContain(`Room history for message ${index}`);
+      expect(request.context).not.toContain("preceding turn already delivered");
+    }
+    return { requests, sent };
+  }
+
+  it("hands a posted room reply to every room message queued behind it, which still answers a new question (#1579)", async () => {
+    const { requests, sent } = await drainRoomBurst("message");
+    expect(sent).toEqual(["ROOM_ANSWER_0", "ROOM_ANSWER_2"]);
+    for (const request of requests.slice(1)) {
+      expect(request.context.split(POSTED)).toHaveLength(2);
+      expect(request.context).toContain(ANSWER_NEW);
+    }
+  });
+
+  it("does not tell queued room messages that a widget-only turn posted a reply (#1579)", async () => {
+    const { requests, sent } = await drainRoomBurst("widget");
+    // The first queued turn answers the room; the turns behind it hear about that reply.
+    expect(sent).toEqual(["ROOM_ANSWER_1", "ROOM_ANSWER_2"]);
+    expect(requests[1]!.context).not.toContain(POSTED);
+    for (const request of requests.slice(2)) {
+      expect(request.context.split(POSTED)).toHaveLength(2);
     }
   });
 }
