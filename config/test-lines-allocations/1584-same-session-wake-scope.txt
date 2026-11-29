@@ -1,2 +1,2 @@
 # Same-session continue_work wake proof: production-path room-session election plus a closed-request-scope regression and detached cron/event/hook control. Exact measured net test LF growth; shared scalar unchanged.
-203
+208
