@@ -16,6 +16,7 @@ const ROOM_KEY = `agent:main:discord:channel:${ROOM}`;
 const SESSION_ID = "room-session";
 // Room events queue as followups under every mode but a configured collect.
 const FOLLOWUP: QueueSettings = { mode: "followup", debounceMs: 0, cap: 50 };
+const COLLECT: QueueSettings = { mode: "collect", debounceMs: 0, cap: 50 };
 // The note, pinned: it names the reply that was posted and keeps new questions answerable.
 const NOTE =
   "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply; answer only what is new in this message, as you normally would.";
@@ -168,6 +169,50 @@ it.each([
     }
   },
 );
+
+it("a collected burst carries the note once and still answers the new question", async () => {
+  const operation = createReplyOperation({
+    sessionKey: ROOM_KEY,
+    sessionId: SESSION_ID,
+    resetTriggered: false,
+  });
+  // Under a configured collect, one sender's lines in one room batch into a single turn.
+  const queued = [
+    roomRun("collect:c1", {}, { senderId: "cael" }),
+    roomRun("collect:c2", {}, { senderId: "cael" }),
+    roomRun("collect:n1", { prompt: "new question collect:n1" }, { senderId: "cael" }),
+    roomRun("collect:c3", {}, { senderId: "cael" }),
+  ];
+  const turns: Array<{ prompt: string; context?: string }> = [];
+  try {
+    for (const run of queued) {
+      expect(enqueueFollowupRun(ROOM_KEY, run, COLLECT)).toBe(true);
+    }
+    handoffCompletedSourceReply(
+      operation,
+      roomRun("q", {}, { senderId: "emeric" }),
+      MESSAGE_TOOL_REPLY,
+    );
+    scheduleFollowupDrain(ROOM_KEY, async (run) => {
+      turns.push({ prompt: run.prompt, context: run.currentInboundContext?.text });
+    });
+    operation.complete();
+    for (const run of queued) {
+      await run.controllerInput!.settlement.promise;
+    }
+  } finally {
+    operation.complete();
+    clearFollowupQueue(ROOM_KEY);
+  }
+  expect(turns).toHaveLength(1);
+  // The new question is in the one turn, every member keeps its own context, and the note
+  // that each member carried appears once.
+  expect(turns[0]!.prompt).toContain("new question collect:n1");
+  for (const run of queued) {
+    expect(turns[0]!.context).toContain(`Recent chat history for ${run.messageId}`);
+  }
+  expect(countNotes(turns[0]!.context)).toBe(1);
+});
 
 it.each([
   ["another channel", { originatingTo: "channel:other", originatingChatId: "other" }],
