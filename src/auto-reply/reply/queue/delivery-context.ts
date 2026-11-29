@@ -25,6 +25,7 @@ import {
   resolveReplyToolAuthorityContext,
 } from "../reply-tool-authority.js";
 import { isRoomAggregatePluginSurfaceAudited } from "./room-aggregate-plugin-gate.js";
+import { collectWithRoomReplyNoteOnce } from "./room-completed-reply.js";
 import {
   FollowupRunDeferredError,
   isFollowupRunAborted,
@@ -431,6 +432,15 @@ function resolveFollowupReplyAnchor(run: FollowupRun): string | undefined {
 
 export function collectCurrentInboundContext(
   items: FollowupRun[],
+): FollowupRun["currentInboundContext"] {
+  // Frond (karmaterminal, #1579): a collected turn carries the queued room note once.
+  return items.length > 1
+    ? collectWithRoomReplyNoteOnce(items, collectInboundContexts)
+    : collectInboundContexts(items);
+}
+
+function collectInboundContexts(
+  items: ReadonlyArray<Pick<FollowupRun, "currentInboundContext">>,
 ): FollowupRun["currentInboundContext"] {
   const contexts = items.flatMap((item, index) =>
     item.currentInboundContext ? [{ context: item.currentInboundContext, index }] : [],

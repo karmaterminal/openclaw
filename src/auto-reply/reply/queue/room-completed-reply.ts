@@ -1,7 +1,8 @@
 import { resolveExplicitFinalSourceReplyDeliveryEvidence } from "../../../agents/embedded-agent-runner/delivery-evidence.js";
+import { appendCurrentInboundContext } from "../../../agents/embedded-agent-runner/run/runtime-context-prompt.js";
 // Frond (karmaterminal, #1579): a room message queued behind a turn hears that the turn posted a
 // message-tool reply.
-import { appendCurrentInboundContext } from "../../../agents/embedded-agent-runner/run/runtime-context-prompt.js";
+import type { CurrentInboundPromptContext } from "../../../agents/internal-runtime-context.js";
 import { normalizeChatType } from "../../../channels/chat-type.js";
 import { channelRouteDedupeKey } from "../../../plugin-sdk/channel-route.js";
 import type {
@@ -18,6 +19,65 @@ export type RoomReplyDeliveryEvidence = Parameters<
 
 const ROOM_COMPLETED_REPLY_INSTRUCTION =
   "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply; answer only what is new in this message, as you normally would.";
+const ROOM_COMPLETED_REPLY_FRAGMENT = {
+  kind: "runtime-instruction",
+  text: ROOM_COMPLETED_REPLY_INSTRUCTION,
+} as const;
+
+/** Removes the note appendCurrentInboundContext added, with its joiner, from rendered text. */
+function withoutNoteText(text: string | undefined): string | undefined {
+  return text === undefined
+    ? undefined
+    : text
+        .replace(`${ROOM_COMPLETED_REPLY_INSTRUCTION}\n\n`, "")
+        .replace(`\n\n${ROOM_COMPLETED_REPLY_INSTRUCTION}`, "")
+        .replace(ROOM_COMPLETED_REPLY_INSTRUCTION, "") || undefined;
+}
+
+function withoutNote(
+  context: CurrentInboundPromptContext | undefined,
+): CurrentInboundPromptContext | undefined {
+  if (!context?.fragments?.some((fragment) => fragment.text === ROOM_COMPLETED_REPLY_INSTRUCTION)) {
+    return context;
+  }
+  const text = withoutNoteText(context.text);
+  if (text === undefined) {
+    return undefined;
+  }
+  const resumableText = withoutNoteText(context.resumableText);
+  return {
+    ...context,
+    text,
+    ...(resumableText !== undefined ? { resumableText } : {}),
+    fragments: context.fragments.filter(
+      (fragment) => fragment.text !== ROOM_COMPLETED_REPLY_INSTRUCTION,
+    ),
+  };
+}
+
+/**
+ * A collected turn renders every member's context, so the note each queued room message carries
+ * would repeat once per member. Collects the members without it and adds it once to the turn.
+ * Everything else collect merges is unchanged.
+ */
+export function collectWithRoomReplyNoteOnce(
+  items: ReadonlyArray<Pick<FollowupRun, "currentInboundContext">>,
+  collect: (
+    items: ReadonlyArray<Pick<FollowupRun, "currentInboundContext">>,
+  ) => CurrentInboundPromptContext | undefined,
+): CurrentInboundPromptContext | undefined {
+  const members = items.map((item) => ({
+    currentInboundContext: withoutNote(item.currentInboundContext),
+  }));
+  if (
+    members.every(
+      (member, index) => member.currentInboundContext === items[index]?.currentInboundContext,
+    )
+  ) {
+    return collect(items);
+  }
+  return appendCurrentInboundContext(collect(members), [ROOM_COMPLETED_REPLY_FRAGMENT]);
+}
 
 /** The room a reply lands in: route, conversation and chat type, without the reply anchor. */
 function resolveRoomKey(run: FollowupRun): string {
@@ -77,7 +137,7 @@ export function handoffCompletedRoomReply(
       continue;
     }
     next.currentInboundContext = appendCurrentInboundContext(next.currentInboundContext, [
-      { kind: "runtime-instruction", text: ROOM_COMPLETED_REPLY_INSTRUCTION },
+      ROOM_COMPLETED_REPLY_FRAGMENT,
     ]);
   }
 }
