@@ -29,7 +29,10 @@ type RoomCompletedReplyFixture = {
 };
 
 const POSTED = "already posted a reply in this room";
-const ANSWER_NEW = "answer only what is new in this message";
+const ANSWER_NEW = "answer what is new in this message";
+// The next-input handoff's exception, which the room note keeps.
+const REPEAT_EXCEPTION = "including explicit requests to repeat or discuss the prior reply";
+const REPEAT_REQUEST = "figs asks you to repeat your earlier reply";
 
 /** A final message-tool reply to the room. */
 function messageToolReply(text: string): EmbeddedAgentRunResult {
@@ -58,9 +61,10 @@ export function registerRoomCompletedReplyCases({
   requireScheduledFollowupRunner,
 }: RoomCompletedReplyFixture) {
   /**
-   * While a room turn runs, peers post on the same topic (each quoting a different message) and
-   * one asks something unrelated. The scripted model follows the note: it answers a new question
-   * always, and the room's question only when its turn does not say a reply was already posted.
+   * While a room turn runs, peers post on the same topic (each quoting a different message), one
+   * asks something unrelated and one asks to repeat the posted reply. The scripted model follows
+   * the note: it answers a new question always, a repeat request when the note allows it, and the
+   * room's question only when its turn does not say a reply was already posted.
    */
   async function drainRoomBurst(firstTurn: "message" | "widget") {
     const started = createDeferred();
@@ -79,7 +83,10 @@ export function registerRoomCompletedReplyCases({
           return WIDGET_ONLY_REPLY;
         }
       }
-      if (!prompt.startsWith("new question") && context.includes(POSTED)) {
+      const allowed =
+        prompt.startsWith("new question") ||
+        (prompt === REPEAT_REQUEST && context.includes(REPEAT_EXCEPTION));
+      if (!allowed && context.includes(POSTED)) {
         return { payloads: [], meta: { durationMs: 0 } } satisfies EmbeddedAgentRunResult;
       }
       const text = `ROOM_ANSWER_${index}`;
@@ -112,6 +119,7 @@ export function registerRoomCompletedReplyCases({
       "cael on the same topic",
       "new question from elliott",
       "ronan on the same topic",
+      REPEAT_REQUEST,
       "rune on the same topic",
     ];
     const queued = prompts.map((prompt, index) => {
@@ -153,19 +161,20 @@ export function registerRoomCompletedReplyCases({
     return { requests, sent };
   }
 
-  it("hands a posted room reply to every room message queued behind it, which still answers a new question (#1579)", async () => {
+  it("hands a posted room reply to every room message queued behind it, which still answers a new question and a repeat request (#1579)", async () => {
     const { requests, sent } = await drainRoomBurst("message");
-    expect(sent).toEqual(["ROOM_ANSWER_0", "ROOM_ANSWER_2"]);
+    expect(sent).toEqual(["ROOM_ANSWER_0", "ROOM_ANSWER_2", "ROOM_ANSWER_4"]);
     for (const request of requests.slice(1)) {
       expect(request.context.split(POSTED)).toHaveLength(2);
       expect(request.context).toContain(ANSWER_NEW);
+      expect(request.context).toContain(REPEAT_EXCEPTION);
     }
   });
 
   it("does not tell queued room messages that a widget-only turn posted a reply (#1579)", async () => {
     const { requests, sent } = await drainRoomBurst("widget");
     // The first queued turn answers the room; the turns behind it hear about that reply.
-    expect(sent).toEqual(["ROOM_ANSWER_1", "ROOM_ANSWER_2"]);
+    expect(sent).toEqual(["ROOM_ANSWER_1", "ROOM_ANSWER_2", "ROOM_ANSWER_4"]);
     expect(requests[1]!.context).not.toContain(POSTED);
     for (const request of requests.slice(2)) {
       expect(request.context.split(POSTED)).toHaveLength(2);
