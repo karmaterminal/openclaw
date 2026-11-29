@@ -59,14 +59,25 @@ import {
   updateFollowupRetryHeartbeats,
 } from "./lifecycle.js";
 import { deferRoomAggregateForUnauditedPlugins } from "./room-aggregate-plugin-gate.js";
+import {
+  handoffCompletedRoomReply,
+  type RoomReplyDeliveryEvidence,
+} from "./room-completed-reply.js";
 import { followupQueueSources, followupSourceRunners } from "./state.js";
 import { isFollowupRunAborted, type FollowupRun } from "./types.js";
 
 type AdmissionSessionRebind = { from: string; to: string };
 
 /** The queued input owns this fact through preparation retries and consumes it with its turn. */
-export function handoffCompletedSourceReply(operation: ReplyOperation, source: FollowupRun): void {
+export function handoffCompletedSourceReply(
+  operation: ReplyOperation,
+  source: FollowupRun,
+  // Frond (karmaterminal, #1579): the turn's completion evidence, read for queued room messages.
+  delivery?: RoomReplyDeliveryEvidence,
+): void {
   const mailbox = getSessionControllerEntryForOperation(operation).mailbox;
+  // Frond (karmaterminal, #1579): room messages queued in the same room hear a message-tool reply.
+  handoffCompletedRoomReply(operation, source, mailbox, delivery);
   const next = mailbox?.entries.find(
     (input) =>
       !input.claim &&

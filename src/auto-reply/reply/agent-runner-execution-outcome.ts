@@ -68,7 +68,9 @@ async function recordAgentTurnExecutionOutcome(
   const toolDelivered =
     outcome?.kind === "settled" && hasCompletedSourceReplyDeliveryEvidence(outcome.result);
   if (toolDelivered && executionStatus === "ok" && params.replyOperation) {
-    handoffCompletedSourceReply(params.replyOperation, params.followupRun);
+    // Frond (karmaterminal, #1579): the evidence tells queued room messages whether it was a
+    // message-tool reply.
+    handoffCompletedSourceReply(params.replyOperation, params.followupRun, outcome.result);
   }
   const values = {
     runId: result?.runId ?? params.opts?.runId ?? "unknown",
