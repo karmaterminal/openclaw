@@ -641,7 +641,12 @@ export async function scheduleContinuationWork(
     params.log?.(
       `[continuation:work-rejected] ${budgetCheck} for ${params.sessionKey}: ${params.chainState.currentChainCount}/${params.config.maxChainLength}`,
     );
-    return { scheduled: false, capped: true, chainState: params.chainState };
+    return {
+      scheduled: false,
+      capped: true,
+      cap: budgetCheck === "chain-capped" ? "chain" : "cost",
+      chainState: params.chainState,
+    };
   }
 
   const hop = params.chainState.currentChainCount + 1;

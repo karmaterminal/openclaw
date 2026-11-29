@@ -264,10 +264,22 @@ export type ContinuationWorkReplacementFailure =
   | "invalid_prior"
   | "running_owner";
 
+/** The cap that refused a continue_work election: chain length, chain token cost, or pending work. */
+export type ContinuationWorkCap = "chain" | "cost" | "pending";
+
 export type ContinuationWorkScheduleResult =
   | {
       scheduled: false;
-      capped: boolean;
+      capped: true;
+      cap: ContinuationWorkCap;
+      chainState: ChainState;
+      replacementFailure?: never;
+      replacementFailureFlowId?: never;
+    }
+  | {
+      scheduled: false;
+      capped: false;
+      cap?: never;
       chainState: ChainState;
       replacementFailure?: ContinuationWorkReplacementFailure;
       replacementFailureFlowId?: string;
@@ -281,8 +293,11 @@ export type ContinuationWorkScheduleResult =
 
 export type ContinuationWorkBatchResult = {
   scheduledCount: number;
+  /** Every unscheduled request, whatever refused it; `cap` says when a cap did. */
   cappedCount: number;
   capped: boolean;
+  /** The cap that refused the batch's first unscheduled request, when a cap refused it. */
+  cap?: ContinuationWorkCap;
   chainState: ChainState;
   replacementFailure?: ContinuationWorkReplacementFailure;
   replacementFailureFlowId?: string;

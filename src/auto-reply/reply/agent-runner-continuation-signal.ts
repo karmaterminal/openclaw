@@ -18,8 +18,15 @@ import {
 import type { ContinuationSignalExtraction } from "../continuation/signal.js";
 import { withContinuationOwner } from "../continuation/system-event-ownership.js";
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
-import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
-import { emitBracketContinuationRejected } from "./agent-runner-continuation-diag.js";
+import type {
+  ChainState,
+  ContinuationWorkCap,
+  ContinueWorkRequest,
+} from "../continuation/types.js";
+import {
+  emitBracketContinuationRejected,
+  formatContinueWorkCapNotice,
+} from "./agent-runner-continuation-diag.js";
 import type {
   PersistContinuationChainStateParams,
   ReplyContinuationController,
@@ -455,6 +462,10 @@ export async function handleContinuationSignal(context: {
                 let batchResult:
                   | Awaited<ReturnType<typeof scheduleContinuationWorkBatch>>
                   | undefined;
+                // The chain length clamps the reservation, so unreserved elections are chain-capped.
+                const capRefusals: Array<readonly [ContinuationWorkCap, number]> = [
+                  ["chain", unreservedRequestCount],
+                ];
                 if (reservedWorkRequests.length === 0) {
                   batchResult = {
                     scheduledCount: 0,
@@ -481,6 +492,9 @@ export async function handleContinuationSignal(context: {
                       cappedCount: scheduledBatch.cappedCount + unreservedRequestCount,
                       capped: scheduledBatch.capped || unreservedRequestCount > 0,
                     };
+                    if (scheduledBatch.cap) {
+                      capRefusals.unshift([scheduledBatch.cap, scheduledBatch.cappedCount]);
+                    }
                   } catch (err) {
                     defaultRuntime.log(
                       `[continuation] continue_work scheduling failed after durable reservation for session ${sessionKey}: ${String(err)}`,
@@ -525,13 +539,12 @@ export async function handleContinuationSignal(context: {
                       },
                     });
                   }
-                  // Surface cap-dropped elections, one or many: the tool already told
-                  // the model each call was "scheduled" (#1582).
-                  if (batchResult.cappedCount > 0) {
+                  // Name the cap behind each cap-dropped election, one or many: the tool
+                  // already told the model each call was "scheduled" (#1582).
+                  const capNotice = formatContinueWorkCapNotice(capRefusals, workRequests.length);
+                  if (capNotice) {
                     enqueueSystemEvent(
-                      workRequests.length > 1
-                        ? `[continuation] ${batchResult.cappedCount} of ${workRequests.length} continue_work elections were not scheduled (chain/cost/pending cap).`
-                        : "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
+                      capNotice,
                       withContinuationOwner({ sessionKey, trusted: true }, followupRun.run.agentId),
                     );
                   }
