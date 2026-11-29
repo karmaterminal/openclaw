@@ -967,7 +967,10 @@ describe("runReplyAgent :: continuation.work span", () => {
       isMainSession: false,
       isNewSession: false,
     });
-    expect(nextTurnInput?.split("\n")).toContain(`System: ${notice}`);
+    const timestamp = /^System: \[[^\]]+\] /;
+    expect(nextTurnInput?.split("\n").map((line) => line.replace(timestamp, "System: "))).toEqual([
+      `System: ${notice}`,
+    ]);
     expect(peekSystemEvents(sessionKey)).toEqual([]);
   });
 
