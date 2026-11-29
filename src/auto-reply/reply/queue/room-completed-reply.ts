@@ -1,4 +1,6 @@
-// Frond (karmaterminal, #1579): a room message queued behind a turn hears that the turn posted.
+import { resolveExplicitFinalSourceReplyDeliveryEvidence } from "../../../agents/embedded-agent-runner/delivery-evidence.js";
+// Frond (karmaterminal, #1579): a room message queued behind a turn hears that the turn posted a
+// message-tool reply.
 import { appendCurrentInboundContext } from "../../../agents/embedded-agent-runner/run/runtime-context-prompt.js";
 import { normalizeChatType } from "../../../channels/chat-type.js";
 import { channelRouteDedupeKey } from "../../../plugin-sdk/channel-route.js";
@@ -9,8 +11,13 @@ import type {
 import { isSessionControllerSourceQueued } from "../../../sessions/session-controller.mailbox-source.js";
 import type { FollowupRun } from "./types.js";
 
+/** The posting turn's completion evidence; only a final message-tool reply counts. */
+export type RoomReplyDeliveryEvidence = Parameters<
+  typeof resolveExplicitFinalSourceReplyDeliveryEvidence
+>[0];
+
 const ROOM_COMPLETED_REPLY_INSTRUCTION =
-  "While this room message waited in the queue, you already posted a reply in this room with the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is not in it. Do not post the same answer again; reply only if this message needs something your reply did not already cover.";
+  "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply; answer only what is new in this message, as you normally would.";
 
 /** The room a reply lands in: route, conversation and chat type, without the reply anchor. */
 function resolveRoomKey(run: FollowupRun): string {
@@ -29,16 +36,25 @@ function resolveRoomKey(run: FollowupRun): string {
 /**
  * A queued room message runs on the room history its channel read when it arrived, which never
  * shows this agent's own messages, so nothing in its turn says a reply was posted while it waited.
- * After a turn posts its reply, every room message still queued in the same room and session hears
- * so once. Unlike the next-input handoff, the reply anchor does not scope it: lines in one busy
- * thread quote different messages. It changes no batching, authority, or delivery.
+ * After a turn posts a final message-tool reply, every room message still queued in the same room
+ * and session hears so once. A completed source reply can also be a current-channel show_widget
+ * receipt, which is not the reply this note names, so only a final message-tool send counts.
+ * Unlike the next-input handoff, the reply anchor does not scope it: lines in one busy thread quote
+ * different messages. It changes no batching, authority, or delivery.
  */
 export function handoffCompletedRoomReply(
   operation: ReplyOperation,
   source: FollowupRun,
   mailbox: SessionControllerMailbox | undefined,
+  delivery: RoomReplyDeliveryEvidence | undefined,
 ): void {
-  if (!mailbox || operation.result || operation.abortSignal.aborted) {
+  if (
+    !mailbox ||
+    !delivery ||
+    resolveExplicitFinalSourceReplyDeliveryEvidence(delivery) !== true ||
+    operation.result ||
+    operation.abortSignal.aborted
+  ) {
     return;
   }
   const room = resolveRoomKey(source);
