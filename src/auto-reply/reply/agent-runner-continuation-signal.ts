@@ -525,12 +525,13 @@ export async function handleContinuationSignal(context: {
                       },
                     });
                   }
-                  // Surface cap-dropped elections so a partial fan-out is not silent:
-                  // the tool already told the model each call was "scheduled". Only
-                  // emit for multi-election turns to keep single-work behavior intact.
-                  if (batchResult.cappedCount > 0 && workRequests.length > 1) {
+                  // Surface cap-dropped elections, one or many: the tool already told
+                  // the model each call was "scheduled" (#1582).
+                  if (batchResult.cappedCount > 0) {
                     enqueueSystemEvent(
-                      `[continuation] ${batchResult.cappedCount} of ${workRequests.length} continue_work elections were not scheduled (chain/cost/pending cap).`,
+                      workRequests.length > 1
+                        ? `[continuation] ${batchResult.cappedCount} of ${workRequests.length} continue_work elections were not scheduled (chain/cost/pending cap).`
+                        : "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
                       withContinuationOwner({ sessionKey, trusted: true }, followupRun.run.agentId),
                     );
                   }
