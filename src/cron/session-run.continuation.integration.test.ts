@@ -77,7 +77,7 @@ it("runs continue_work elected by a room-session heartbeat in the same session",
       const cron = new CronService({ ...deps, scheduler: createTestGatewayScheduler() });
       const turns: Array<{ prompt: string; sessionKey?: string }> = [];
       const successorStarted = Promise.withResolvers<void>();
-      let scheduledResult: unknown;
+      let electedResult: unknown;
 
       runEmbeddedAgentMock.mockReset().mockImplementation(async (params) => {
         await admitModelTurn(params);
@@ -102,7 +102,7 @@ it("runs continue_work elected by a room-session heartbeat in the same session",
             ).find((candidate) => candidate.name === "continue_work"),
             "room-session heartbeat continue_work tool",
           );
-          scheduledResult = (
+          electedResult = (
             await tool.execute("heartbeat-continue", {
               reason: "verify the heartbeat successor turn",
               delaySeconds: 0,
@@ -131,7 +131,7 @@ it("runs continue_work elected by a room-session heartbeat in the same session",
         );
         running = cron.run(job.id, "force");
         await expect(withinTest(running, signal)).resolves.toMatchObject({ ok: true, ran: true });
-        expect(scheduledResult).toMatchObject({ status: "scheduled", delaySeconds: 0 });
+        expect(electedResult).toMatchObject({ status: "elected", delaySeconds: 0 });
         await withinTest(successorStarted.promise, signal);
 
         expect(turns).toHaveLength(2);

@@ -100,8 +100,8 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
       }),
     ).rejects.toThrow(/non-negative/);
 
-    // The tool should NOT have scheduled a continuation — negatives are
-    // refused at the boundary, not silently coerced into a valid schedule.
+    // The tool should NOT have elected a continuation — negatives are
+    // refused at the boundary, not silently coerced into a valid election.
     expect(requestContinuation).not.toHaveBeenCalled();
   });
 

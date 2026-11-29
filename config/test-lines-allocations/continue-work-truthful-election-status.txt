@@ -1,0 +1,2 @@
+# Preserve the three-line description assertion that pins the model-facing distinction between an in-turn continue_work election and post-turn scheduling admission. The existing tool and incognito regressions supply the revert proof; this record grants only the measured net test growth.
+3
