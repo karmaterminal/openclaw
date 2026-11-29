@@ -1,0 +1,2 @@
+# A lone continue_work refused by the cost or chain cap at scheduling is told to the model (#1582): cost and chain RED cases plus an unchanged 2-election control, sharing one runner helper. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+135
