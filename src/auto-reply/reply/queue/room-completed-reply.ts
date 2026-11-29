@@ -18,7 +18,7 @@ export type RoomReplyDeliveryEvidence = Parameters<
 >[0];
 
 const ROOM_COMPLETED_REPLY_INSTRUCTION =
-  "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply; answer only what is new in this message, as you normally would.";
+  "While this room message waited in the queue, you already posted a reply in this room to the earlier messages, using the message tool. The room history shown with this message was read when it arrived and never includes your own messages, so that reply is missing from it. Do not repeat that reply on your own; answer what is new in this message as you normally would, including explicit requests to repeat or discuss the prior reply.";
 const ROOM_COMPLETED_REPLY_FRAGMENT = {
   kind: "runtime-instruction",
   text: ROOM_COMPLETED_REPLY_INSTRUCTION,
@@ -98,7 +98,8 @@ function resolveRoomKey(run: FollowupRun): string {
  * shows this agent's own messages, so nothing in its turn says a reply was posted while it waited.
  * After a turn posts a final message-tool reply, every room message still queued in the same room
  * and session hears so once. A completed source reply can also be a current-channel show_widget
- * receipt, which is not the reply this note names, so only a final message-tool send counts.
+ * receipt, which is not the reply this note names, so only a final message-tool send counts. Like
+ * the next-input handoff, the note keeps explicit requests to repeat or discuss that reply.
  * Unlike the next-input handoff, the reply anchor does not scope it: lines in one busy thread quote
  * different messages. It changes no batching, authority, or delivery.
  */
