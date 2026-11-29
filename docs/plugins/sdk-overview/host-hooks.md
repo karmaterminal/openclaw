@@ -246,6 +246,7 @@ api.session.controls.registerControlUiDescriptor({
 Use the grouped namespaces for new plugin code:
 
 - `api.session.state.registerSessionExtension(...)`
+- `api.session.state.resolveLocalSessionRoute(sessionKey)`
 - `api.session.workflow.enqueueNextTurnInjection(...)`
 - `api.session.workflow.steerActiveRun(...)`
 - `api.session.workflow.registerSessionSchedulerJob(...)`
