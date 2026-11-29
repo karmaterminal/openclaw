@@ -54,6 +54,7 @@ import {
 import { registerFollowupDrainCases } from "./agent-runner.runreplyagent.followup-drain.cases.js";
 import { createReplyQueueFixture } from "./agent-runner.runreplyagent.queue.test-support.js";
 import { registerRequiredReplyCompletionCases } from "./agent-runner.runreplyagent.required-reply.cases.js";
+import { registerRoomCompletedReplyCases } from "./agent-runner.runreplyagent.room-completed-reply.cases.js";
 import { registerSteeringReceiptCases } from "./agent-runner.runreplyagent.steering-receipts.cases.js";
 import { registerWaitingStatusCases } from "./agent-runner.runreplyagent.waiting-status.cases.js";
 import { resolveActiveExplicitSteerSessionKey } from "./explicit-steer-routing.js";
@@ -2921,6 +2922,9 @@ describe("runReplyAgent typing", () => {
       await first;
     }
   });
+
+  // Frond (karmaterminal, #1579): the room-event counterpart of the handoff above.
+  registerRoomCompletedReplyCases({ state, createMinimalRun, requireScheduledFollowupRunner });
 
   it("delivers a queued provider error after a private settled-tool completion", async () => {
     const helperStarted = createDeferred();
