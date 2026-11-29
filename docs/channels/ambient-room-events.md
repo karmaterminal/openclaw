@@ -226,6 +226,10 @@ An owner message joins only when all of these hold:
 
 The combined turn names each sender but runs as the room, with no owner authority, owner tools, or owner memory audience. An owner message that runs alone keeps its owner authority. `agents.entries.*.groupChat.ambientOwnerAggregate` and `agents.entries.*.groupChat.ambientOwnerAggregatePeers` override the global values for that agent.
 
+<!-- Frond (karmaterminal, #1579): queued room messages hear a posted reply. -->
+
+A room event that waits in the queue keeps the room history its channel read when it arrived. On Discord that history never includes the agent's own messages. So when a turn posts a reply with the message tool, every room event still queued for the same room and session gets one note that a reply was already posted there, whichever message each one quotes. A burst of queued turns then does not post the same answer again. The note is prompt context only: turns are not combined, no delivery is suppressed, and the model can still reply.
+
 ## Visible reply modes
 
 `messages.groupChat.visibleReplies` defaults to `"automatic"` for normal group/channel user requests. Keep that default when final assistant text should post visibly without an explicit message-tool call.
