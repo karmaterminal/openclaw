@@ -548,8 +548,8 @@ export async function handleContinuationSignal(context: {
                       },
                     });
                   }
-                  // Name the cap behind each cap-dropped election, one or many: the tool
-                  // already told the model each call was "scheduled" (#1582).
+                  // Name the cap behind each cap-dropped election, one or many. The tool
+                  // receipt reports the pre-admission state as "elected" (#1586).
                   const capNotice = formatContinueWorkCapNotice(capRefusals, workRequests.length);
                   if (capNotice) {
                     enqueueSystemEvent(

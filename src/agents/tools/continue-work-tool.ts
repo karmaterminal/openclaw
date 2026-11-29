@@ -49,6 +49,7 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
       "Before ending with unfinished work, choose whether you will do it now, arm this next turn, or delegate a bounded independent part with continue_delegate. An unarmed intention will not wake you by itself; an inbound message or automation may, but not on your schedule.",
       "Do not use continue_work to wait, yield, stand by, park, or keep the session alive with nothing chosen to do.",
       'To wait for a delegate or sub-agent you already started, use sessions_yield, or give the delegate mode="silent-wake"; its result wakes you.',
+      'The tool receipt says "elected" because final scheduling admission happens after this turn ends.',
       "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
     ].join(" "),
     parameters: ContinueWorkToolSchema,
@@ -104,7 +105,7 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
       const resolvedDelaySeconds = Math.round(resolvedDelayMs / 1000);
 
       return jsonResult({
-        status: "scheduled",
+        status: "elected",
         delaySeconds: resolvedDelaySeconds,
         ...(resolvedDelaySeconds !== delaySeconds
           ? {
