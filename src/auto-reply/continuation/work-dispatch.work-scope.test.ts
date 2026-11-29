@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AsyncWorkScope, trackAsyncWork } from "../../shared/async-work-scope.js";
 
 const tracked: Array<PromiseSettledResult<string>> = [];
+// mock-isolation: Stand in for the successor dispatch with one tracked step; the wake timer and its async-work scope stay on their production paths.
 vi.mock("./detached-generation.js", () => ({
   // Stand in for dispatchPendingContinuationWork: the successor's first tracked step.
   runOnCurrentPluginGeneration: async () => {

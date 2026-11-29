@@ -21,8 +21,7 @@ import { abortActiveCronTaskRuns } from "./service/active-run-cancellation.js";
 import type { CronServiceDeps } from "./service/state.js";
 import { runCronSessionTurn } from "./session-run.js";
 
-// mock-isolation: Model I/O is synthetic; Cron routing, reply admission, continuation election,
-// durable custody and the successor turn all stay on their production paths.
+// mock-isolation: Model I/O is synthetic; Cron routing, reply admission, continuation election, durable custody and the successor turn all stay on their production paths.
 vi.mock("../agents/embedded-agent-runner/run.js", () => ({
   runEmbeddedAgent: vi.fn(),
 }));
