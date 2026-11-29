@@ -28,7 +28,9 @@ import {
   type StartSpanOptions,
   type Tracer,
 } from "../../infra/continuation-tracer.js";
+import { peekSystemEvents } from "../../infra/system-events.js";
 import { clearMemoryPluginState } from "../../plugins/memory-state.js";
+import { defaultRuntime } from "../../runtime.js";
 import { testing as sessionControllerTesting } from "../../sessions/session-controller.test-support.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../../state/openclaw-agent-db-lifecycle.js";
 import {
@@ -477,6 +479,80 @@ async function runWorkTurn(
   });
 }
 
+// Tightens a live continuation limit when the turn reserves chain state, so the cap
+// refuses at scheduling, past the pre-turn cap check (which sends its own notice).
+async function runElectionsCappedAtScheduling(params: {
+  sessionKey: string;
+  limits: { maxChainLength?: number; costCapTokens?: number };
+  reasons: string[];
+  sessionEntry?: SessionEntry;
+}) {
+  const run = createContinuationRun({
+    sessionKey: params.sessionKey,
+    ...(params.sessionEntry ? { sessionEntry: params.sessionEntry } : {}),
+  });
+  loadSessionEntryMock.mockReturnValue(run.sessionEntry);
+  let persistedEntry = run.sessionEntry;
+  let tightened = false;
+  patchSessionEntryMock.mockImplementation(
+    async (
+      _scope: unknown,
+      update: (entry: SessionEntry) => Partial<SessionEntry> | null,
+    ): Promise<SessionEntry | null> => {
+      const patch = update(persistedEntry);
+      if (!tightened && isContinuationChainPatch(patch)) {
+        tightened = true;
+        const config = run.followupRun.run.config;
+        setRuntimeConfigSnapshot({
+          ...config,
+          agents: {
+            ...config.agents,
+            defaults: {
+              ...config.agents?.defaults,
+              continuation: { ...config.agents?.defaults?.continuation, ...params.limits },
+            },
+          },
+        });
+      }
+      if (!patch) {
+        return null;
+      }
+      persistedEntry = { ...persistedEntry, ...patch };
+      return persistedEntry;
+    },
+  );
+  runEmbeddedAgentMock.mockImplementationOnce(async (args: unknown) => {
+    const options = args as {
+      continueWorkOpts?: {
+        requestContinuation?: (request: { reason: string; delaySeconds: number }) => void;
+      };
+    };
+    for (const reason of params.reasons) {
+      options.continueWorkOpts?.requestContinuation?.({ reason, delaySeconds: 1 });
+    }
+    return {
+      payloads: [{ text: "Working on it" }],
+      meta: { agentMeta: { usage: { input: 2, output: 3 } } },
+    };
+  });
+  await runWorkTurn(
+    run,
+    { [run.sessionKey]: run.sessionEntry },
+    "Working on it",
+    params.sessionEntry !== undefined,
+    testStorePath(`${params.sessionKey.replaceAll(":", "-")}.json`),
+  );
+  return {
+    notices: peekSystemEvents(run.sessionKey).filter((text) => text.includes("not scheduled")),
+    rejections: vi
+      .mocked(defaultRuntime.log)
+      .mock.calls.map(([message]) => String(message))
+      .filter((message) => message.startsWith("[continuation:work-rejected]"))
+      .filter((message) => message.includes(` for ${run.sessionKey}:`)),
+    scheduled: (await listCustodyRecordsForTest({ ownerSessionKey: run.sessionKey })).length,
+  };
+}
+
 describe("runReplyAgent :: continuation.work span", () => {
   it("preserves child-token updates committed while a work reservation is active", async () => {
     vi.useFakeTimers();
@@ -807,5 +883,64 @@ describe("runReplyAgent :: continuation.work span", () => {
         "chain.id": seededChainId,
       },
     });
+  });
+
+  it("tells the model when a lone continue_work is refused by the cost cap at scheduling", async () => {
+    vi.useFakeTimers();
+    const result = await runElectionsCappedAtScheduling({
+      sessionKey: "agent:main:continuation-work-lone-cost-capped",
+      limits: { costCapTokens: 1 },
+      reasons: ["lone election over the live cost cap"],
+    });
+
+    expect(result.rejections).toEqual([
+      "[continuation:work-rejected] cost-capped for agent:main:continuation-work-lone-cost-capped: 0/2",
+    ]);
+    expect(result.scheduled).toBe(0);
+    expect(result.notices).toEqual([
+      "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
+    ]);
+  });
+
+  it("tells the model when a lone continue_work is refused by the chain cap at scheduling", async () => {
+    vi.useFakeTimers();
+    const result = await runElectionsCappedAtScheduling({
+      sessionKey: "agent:main:continuation-work-lone-chain-capped",
+      limits: { maxChainLength: 1 },
+      reasons: ["lone election past the live chain cap"],
+      sessionEntry: {
+        sessionId: "session",
+        updatedAt: Date.now(),
+        continuationChainCount: 1,
+        continuationChainStartedAt: Date.now() - 10_000,
+        continuationChainTokens: 10,
+        continuationChainId: "00000000-0000-4000-8000-000000001582",
+      },
+    });
+
+    expect(result.rejections).toEqual([
+      "[continuation:work-rejected] chain-capped for agent:main:continuation-work-lone-chain-capped: 1/1",
+    ]);
+    expect(result.scheduled).toBe(0);
+    expect(result.notices).toEqual([
+      "[continuation] continue_work election was not scheduled (chain/cost/pending cap).",
+    ]);
+  });
+
+  it("sends one notice when one of two continue_work elections is capped at scheduling", async () => {
+    vi.useFakeTimers();
+    const result = await runElectionsCappedAtScheduling({
+      sessionKey: "agent:main:continuation-work-batch-one-capped",
+      limits: { maxChainLength: 1 },
+      reasons: ["first election within the live chain cap", "second election past it"],
+    });
+
+    expect(result.rejections).toEqual([
+      "[continuation:work-rejected] chain-capped for agent:main:continuation-work-batch-one-capped: 1/1",
+    ]);
+    expect(result.scheduled).toBe(1);
+    expect(result.notices).toEqual([
+      "[continuation] 1 of 2 continue_work elections were not scheduled (chain/cost/pending cap).",
+    ]);
   });
 });
