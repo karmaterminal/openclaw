@@ -34,6 +34,7 @@ import {
   ensureSessionInputCompletionsSchema,
   hasSessionPendingInputsSchema,
 } from "./openclaw-agent-pending-inputs-schema.js";
+import { RECIPIENT_AUTHORITY_TABLE } from "./openclaw-agent-recipient-authority-schema.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
 import {
   assertOpenClawMigrationWitnessPreserved,
@@ -82,6 +83,9 @@ async function stage(
   return receipt!;
 }
 const metadataSql = "SELECT schema_version, updated_at FROM schema_meta WHERE meta_key = 'primary'";
+// The fork's recipient-authority table arrives at its step 46; upstream's 42 has none, and the
+// fleet-42 bridge refuses a 42 store carrying both it and upstream's tool usage.
+const dropForkRecipientAuthority = `DROP TABLE ${RECIPIENT_AUTHORITY_TABLE};`;
 
 describe("pending input additive schema", () => {
   it("installs the completion cascade index once through first-use schema facts", () => {
@@ -119,6 +123,7 @@ describe("pending input additive schema", () => {
       ALTER TABLE session_pending_inputs DROP COLUMN end_cause;
       ALTER TABLE session_pending_inputs DROP COLUMN origin_source_json;
       ALTER TABLE session_nodes DROP COLUMN archive_undo_marker;
+      ${dropForkRecipientAuthority}
       PRAGMA user_version = 42;
       UPDATE schema_meta SET schema_version = 42 WHERE meta_key = 'primary';
     `);
@@ -207,6 +212,7 @@ describe("pending input additive schema", () => {
         ALTER TABLE session_members DROP COLUMN access;
         DROP TABLE session_pending_inputs;
         ALTER TABLE session_nodes DROP COLUMN archive_undo_marker;
+        ${dropForkRecipientAuthority}
         PRAGMA user_version = 42;
         UPDATE schema_meta SET schema_version = 42 WHERE meta_key = 'primary';
       `);
@@ -458,6 +464,7 @@ describe("pending input additive schema", () => {
         ALTER TABLE session_pending_inputs DROP COLUMN end_cause;
         ALTER TABLE session_pending_inputs DROP COLUMN origin_source_json;
         ALTER TABLE session_nodes DROP COLUMN archive_undo_marker;
+        ${dropForkRecipientAuthority}
         PRAGMA user_version = 42;
         UPDATE schema_meta SET schema_version = 42 WHERE meta_key = 'primary';
       `);

@@ -73,10 +73,8 @@ import {
   AGENT_MEMBER_ACCESS_SCHEMA_VERSION,
   getAgentMemberAccessMinReader,
 } from "./openclaw-agent-member-access-schema.js";
-import {
-  AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
-  OPENCLAW_AGENT_SCHEMA_VERSION,
-} from "./openclaw-schema-versions.js";
+import { AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION } from "./openclaw-agent-recipient-authority-schema.js";
+import { OPENCLAW_AGENT_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-state-db-contract.js";
 import {
   readStateSchemaContentVersionRow,
@@ -410,10 +408,12 @@ export function floorRaisingDatabases(targets: readonly DatabaseTarget[]): Datab
   return targets.filter((target) => {
     const supported = expectedVersion(target);
     // v44 and v45 add only nullable columns. Revisit this range when a later step raises the floor.
+    // Continuation (karmaterminal): v46 only adds the recipient-authority table, and its
+    // publication keeps a v43+ store's floor (finishAgentSchemaMigration), so it stays in range.
     const additive =
       target.kind === "agent" &&
       target.version >= AGENT_MEMBER_ACCESS_SCHEMA_VERSION - 1 &&
-      supported <= AGENT_ARCHIVE_UNDO_SCHEMA_VERSION &&
+      supported <= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION &&
       getAgentMemberAccessMinReader() < AGENT_MEMBER_ACCESS_SCHEMA_VERSION;
     return target.version < supported && !additive && supported > target.minReader;
   });
