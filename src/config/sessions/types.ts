@@ -48,6 +48,7 @@ import type { SessionSkillSnapshot } from "./session-prompt-types.js";
 import type { SessionSystemPromptReport } from "./session-system-prompt-report.js";
 import type { SessionToolOverrides } from "./session-tool-overrides.js";
 import type { PendingSessionWorktree } from "./session-worktree-intent.js";
+import type { ContinuationEntryFields, RestartRecoveryMarker } from "./types.continuation.js";
 
 export type { SessionToolOverrides } from "./session-tool-overrides.js";
 export type { SessionSystemPromptReport } from "./session-system-prompt-report.js";
@@ -266,7 +267,6 @@ export type {
 export type { SessionPostCompactionDelegate } from "./types.continuation.js";
 
 type SessionEntryCore = SessionEntryProvenance &
-  import("./types.continuation.js").ContinuationEntryFields &
   Pick<SessionRow, "permissionMode" | "sandboxMode" | "nativeRuntimeConsent" | "sessionRoot"> & {
     /** Collaboration mode. Missing legacy values are equivalent to "shared". */
     visibility?: NonNullable<SessionRow["visibility"]>;
@@ -684,7 +684,7 @@ type SessionEntryCore = SessionEntryProvenance &
     acp?: SessionAcpMeta;
   };
 
-export interface SessionEntry extends SessionEntryCore {}
+export interface SessionEntry extends SessionEntryCore, ContinuationEntryFields {}
 
 /** Internal durable fields excluded from public/plugin session projections. */
 export type SessionProfileInvolvement = {
@@ -706,7 +706,7 @@ export type SessionScheduledMemoryParent = {
   senderIsOwner: boolean;
 };
 
-export type InternalSessionEntryCore = SessionEntryCore & {
+export type InternalSessionEntryCore = SessionEntry & {
   /** A failed naming attempt released the transcript fallback; retries must not hide it. */
   titleFallbackReady?: true;
   /**
@@ -778,7 +778,7 @@ export type InternalSessionEntryCore = SessionEntryCore & {
     import("../../gateway/operator-run-recovery-source.codec.js").OperatorRunRecoverySnapshot
   >;
   /** Upgrade-only cycle; remove once stable includes the restart redesign (#185730). */
-  mainRestartRecovery?: import("./types.continuation.js").RestartRecoveryMarker;
+  mainRestartRecovery?: RestartRecoveryMarker;
 };
 
 export interface InternalSessionEntry extends InternalSessionEntryCore {}

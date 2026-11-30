@@ -10,10 +10,7 @@ import {
 
 type CollectorLaunch = Parameters<typeof createCollectorLaunchCallbacks>[0];
 
-export function activateSubagentCollectorSwarmRun(
-  groupId: string,
-  callbacks: CollectorLaunch,
-): void {
+function activateSubagentCollectorSwarmRun(groupId: string, callbacks: CollectorLaunch): void {
   const { gatewayContextResolver } = callbacks;
   activateSwarmRun({
     groupId,
