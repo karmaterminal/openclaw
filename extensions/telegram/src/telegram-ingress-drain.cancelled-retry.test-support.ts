@@ -4,7 +4,7 @@
 import { observeChannelIngressQueueWrite } from "openclaw/plugin-sdk/channel-ingress-test-runtime";
 import { DEFAULT_INGRESS_RETRY_MAX_ATTEMPTS } from "openclaw/plugin-sdk/channel-outbound";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { expect, vi } from "vitest";
+import { expect, vi, type Mock } from "vitest";
 import { createTelegramMessageProcessor } from "./bot-message.js";
 import {
   createTelegramSpooledReplayDeferredParticipant,
@@ -16,6 +16,11 @@ import { telegramSpooledUpdateLaneKey } from "./telegram-ingress-spool.test-supp
 
 type Queue = Parameters<typeof createTelegramIngressMonitor>[0]["queue"];
 type MockFn = ReturnType<typeof vi.fn>;
+type DispatchMock = Mock<
+  (
+    params: Parameters<typeof import("./bot-message-dispatch.js").dispatchTelegramMessage>[0],
+  ) => Promise<unknown>
+>;
 
 /** Received long before the dead-letter age floor, with one try left. */
 async function enqueueAgedRowWithOneTryLeft(
@@ -105,7 +110,7 @@ export async function runQueuedTurnCancelledScenario(params: {
   queue: Queue;
   cfg: OpenClawConfig;
   buildTelegramMessageContext: MockFn;
-  dispatchTelegramMessage: MockFn;
+  dispatchTelegramMessage: DispatchMock;
 }): Promise<void> {
   const { queue, cfg, buildTelegramMessageContext, dispatchTelegramMessage } = params;
   const eventId = "7".padStart(16, "0");
@@ -148,7 +153,7 @@ export async function runQueuedTurnCancelledScenario(params: {
       if (turnAdoptionLifecycle?.onCancelled) {
         void turnAdoptionLifecycle.onCancelled();
       } else {
-        turnAdoptionLifecycle?.onAbandoned?.();
+        void turnAdoptionLifecycle?.onAbandoned?.();
       }
       return { kind: "completed" };
     })
