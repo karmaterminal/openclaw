@@ -264,7 +264,7 @@ export function createContinueDelegateTool(opts: {
     // Tool Search and Code Mode never hide it behind a catalog.
     catalogMode: "direct-only",
     description: [
-      "You control your continuation tree: send a bounded, independent piece of work to run beside you or after this reply, and choose where its result returns. Call continue_delegate now; the gateway starts it after this response, after delaySeconds, or at compaction, without another user message.",
+      'You control your continuation tree: send a bounded, independent piece of work to run beside you or after this reply, and choose where its result returns. Call continue_delegate now; the gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction", without another user message.',
       'Where the result goes: the default returns to the dispatching session, you — mode="silent-wake" wakes a new turn for you to verify it and take the next step; mode="silent" enriches your next natural turn without waking you or posting to the channel. Or targetSessionKey returns to one other session; targetSessionKeys returns byte-identical enrichment to multiple sessions; fanoutMode=tree returns to all ancestors in the chain; fanoutMode=all returns to all known sessions on this host.',
       'By default (`mode="normal"`) the result is announced in the channel; `mode="silent"` returns it to you without posting.',
       "Unless crossSessionTargeting is enabled, the default return, targetSessionKey(s) naming only this session, and fanoutMode=tree are allowed; targeting another session and fanoutMode=all are refused.",
@@ -455,7 +455,7 @@ export function createContinueDelegateTool(opts: {
           ...targetingFields,
           ...modelField,
           note:
-            "Dispatch runs after your response completes (or after delaySeconds); " +
+            "Dispatch runs after your response completes and, if delayed, once delaySeconds has elapsed; " +
             "the chain, cost and spawn checks run then and can still refuse it.",
         });
       } catch (error) {

@@ -146,7 +146,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(description).toContain(
-      "the gateway starts it after this response, after delaySeconds, or at compaction, without another user message.",
+      'the gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction", without another user message.',
     );
     expect(description).toContain(
       "The delegate can elect further continue_work turns or branch with continue_delegate within chain limits;",
@@ -642,7 +642,7 @@ describe("continue_delegate tool", () => {
       status: "elected",
       delaySeconds: 5,
       mode: "silent",
-      note: "Dispatch runs after your response completes (or after delaySeconds); the chain, cost and spawn checks run then and can still refuse it.",
+      note: "Dispatch runs after your response completes and, if delayed, once delaySeconds has elapsed; the chain, cost and spawn checks run then and can still refuse it.",
     });
   });
 
