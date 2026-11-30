@@ -39,6 +39,7 @@ import type { AgentMessage } from "../runtime/index.js";
 import {
   collectReplayToolBlockFacts,
   collectReplayToolResultFacts,
+  sanitizeTranscriptToolCallBlock,
   type ReplayToolBlockFacts,
   type ReplayToolResultFacts,
 } from "../tool-call-shared.js";
@@ -84,6 +85,11 @@ export type ReplayBlockFact<S> = {
   silence: AssistantSilenceBlockFact;
   meaningful: boolean;
   assistantChars?: number;
+  /**
+   * Continuation (karmaterminal): assistantChars change when the transcript sanitizer redacts this
+   * continue_delegate call; undefined when the sanitized size could not be measured.
+   */
+  continueDelegateSanitizedCharsDelta?: number;
   contentChars?: number;
   hasContentText: boolean;
   omission?: string;
@@ -180,6 +186,19 @@ function collectBlock<S>(
   } catch {
     assistantChars = undefined;
   }
+  const tool = collectReplayToolBlockFacts({ role: message.role, stopReason: "toolUse" }, value);
+  // Continuation (karmaterminal): measure the redacted continue_delegate payload while it is here.
+  let continueDelegateSanitizedCharsDelta: number | undefined;
+  if (tool.continueDelegateRewrite && value?.type === "toolCall" && assistantChars !== undefined) {
+    try {
+      continueDelegateSanitizedCharsDelta =
+        estimateStringChars(
+          stringifyCompactionValue(sanitizeTranscriptToolCallBlock(value).arguments),
+        ) - estimateStringChars(stringifyCompactionValue(value.arguments));
+    } catch {
+      continueDelegateSanitizedCharsDelta = undefined;
+    }
+  }
   try {
     const projection = projectCompactionContentBlock(value);
     hasContentText = Boolean(projection.text);
@@ -226,7 +245,7 @@ function collectBlock<S>(
     nullish: value == null,
     hasTextSignature: record?.textSignature !== undefined,
     type,
-    tool: collectReplayToolBlockFacts({ role: message.role, stopReason: "toolUse" }, value),
+    tool,
     result: record ? collectReplayToolResultFacts(record) : { ids: {} },
     resultName: normalizeOptionalString(record?.toolName) ?? normalizeOptionalString(record?.name),
     thinkingSignature: signature(value),
@@ -239,6 +258,9 @@ function collectBlock<S>(
     silence: collectAssistantSilenceBlockFact(value),
     meaningful: collectMeaningfulConversationBlock(value),
     assistantChars,
+    ...(tool.continueDelegateRewrite && value?.type === "toolCall"
+      ? { continueDelegateSanitizedCharsDelta }
+      : {}),
     contentChars,
     hasContentText,
     omission,

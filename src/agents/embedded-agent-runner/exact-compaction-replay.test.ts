@@ -329,6 +329,50 @@ describe("exact detached compaction replay", () => {
     expect(JSON.stringify(actual.facts)).not.toContain("encrypted-checkpoint-secret");
   });
 
+  // Continuation (karmaterminal): ordinary replay redacts continue_delegate attachments, so the
+  // fact adapter must charge the sanitized payload rather than the stored one.
+  it("charges a completed continue_delegate call by its sanitized attachment payload", async () => {
+    const delegateResult: AgentMessage = {
+      role: "toolResult",
+      toolCallId: "call_delegate",
+      toolName: "continue_delegate",
+      content: [text("delegated")],
+      timestamp: 2,
+      isError: false,
+    };
+    const messages: AgentMessage[] = [
+      user("delegate the verification"),
+      assistant(
+        [
+          {
+            type: "toolCall",
+            id: "call_delegate",
+            name: "continue_delegate",
+            arguments: {
+              task: "verify the findings",
+              attachments: [
+                {
+                  name: "notes.md",
+                  mimeType: "text/markdown",
+                  content: "attachment body ".repeat(4_000),
+                },
+              ],
+            },
+          },
+        ],
+        "toolUse",
+      ),
+      delegateResult,
+      assistant([text("verification delegated")]),
+    ];
+    const config = options();
+    expect(config.observedTokenCount).toBeUndefined();
+    const expected = await prepareCompactionReplay([], config, messages);
+    const actual = await replay(messages, config);
+    expect(expected.beforeHookMetrics.tokenCountOriginal).toBeLessThan(1_000);
+    expect(actual.beforeHookMetrics).toEqual(expected.beforeHookMetrics);
+  });
+
   it("matches the array adapter across deterministic mixed histories", async () => {
     const templates = [
       user("question ".repeat(5)),

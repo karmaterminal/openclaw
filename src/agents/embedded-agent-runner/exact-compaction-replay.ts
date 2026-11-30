@@ -152,7 +152,7 @@ function generatedMessage<S>(
 }
 
 function toolAdapter<S>(): ToolReplayAdapter<ReplayMessageFact<S>, ReplayBlockFact<S>> {
-  return {
+  return withContinueDelegateSanitizeFacts({
     valid: () => true,
     role: (message) => message.role,
     content: (message) => message.content,
@@ -206,6 +206,36 @@ function toolAdapter<S>(): ToolReplayAdapter<ReplayMessageFact<S>, ReplayBlockFa
         result: { ids: { toolCallId: params.toolCallId }, name: params.toolName ?? "unknown" },
         resultName: params.toolName ?? "unknown",
         syntheticResult: true,
+      };
+    },
+  });
+}
+
+/**
+ * Continuation (karmaterminal): the repair kernel asks for the continue_delegate transcript
+ * sanitizer; ordinary replay then charges the redacted payload, so apply its measured size here.
+ */
+function withContinueDelegateSanitizeFacts<S>(
+  adapter: ToolReplayAdapter<ReplayMessageFact<S>, ReplayBlockFact<S>>,
+): ToolReplayAdapter<ReplayMessageFact<S>, ReplayBlockFact<S>> {
+  return {
+    ...adapter,
+    withBlock: (block, update) => {
+      const next = adapter.withBlock(block, update);
+      if (!update.sanitizeContinueDelegate || !block.tool.continueDelegateRewrite) {
+        return next;
+      }
+      const delta = block.continueDelegateSanitizedCharsDelta;
+      return {
+        ...next,
+        assistantChars:
+          block.type !== "toolCall"
+            ? next.assistantChars
+            : next.assistantChars === undefined || delta === undefined
+              ? undefined
+              : next.assistantChars + delta,
+        continueDelegateSanitizedCharsDelta: undefined,
+        tool: { ...next.tool, continueDelegateRewrite: false },
       };
     },
   };
