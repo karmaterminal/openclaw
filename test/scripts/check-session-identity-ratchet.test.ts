@@ -172,3 +172,181 @@ it("funds transfers only from pins removed at verified rename destinations", () 
   expect(main(root, ["--base", "HEAD"]), JSON.stringify(errors.mock.calls)).toBe(0);
   expect(errors).not.toHaveBeenCalled();
 });
+
+// Fork-only: the opt-in cont-v8 floor (scripts/lib/fork-floor.mts). A merge-base, a fork floor
+// adding one pin line to upstream's file plus a fork-only file, and a head carrying the floor file.
+function forkFloorFixture() {
+  const root = tempDirs.make("openclaw-session-fork-floor-");
+  const { write, read } = fixtureFiles(root);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd: root,
+      env: createNestedGitEnv(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  const pin = "entry.runId === runId;\n"; // 2 pins
+  const paths = {
+    shared: "src/feature/shared.ts",
+    forkOnly: "src/feature/fork-only.ts",
+    other: "src/feature/other.ts",
+    floor: "config/fork-floor/session-identity.tsv",
+    provenance: "config/fork-floor/session-identity.provenance.tsv",
+  };
+  write(paths.shared, pin);
+  write(paths.other, pin);
+  write("config/session-identity-allowlist.txt", `${paths.other}\t2\n${paths.shared}\t2\n`);
+  git("init");
+  git("add", ".");
+  git("commit", "-m", "merge-base");
+  const mergeBase = git("rev-parse", "HEAD");
+  write(paths.shared, pin + pin);
+  write(paths.forkOnly, pin);
+  git("add", ".");
+  git("commit", "-m", "fork floor");
+  const floor = git("rev-parse", "HEAD");
+  const header = `# floor: ${floor}\n# merge-base: ${mergeBase}\n`;
+  const writeFloor = (rows: string[]) =>
+    write(paths.floor, `${header}# provenance: ${paths.provenance}\n${rows.join("\n")}\n`);
+  const rows = {
+    forkOnly: `${paths.forkOnly}\t2\t-\t2\tfork-path`,
+    shared: `${paths.shared}\t2\t2\t4\tfork-pins`,
+  };
+  write(
+    paths.provenance,
+    `${header}${paths.shared}\t1\t2\tupstream\t${mergeBase}\t-\n${paths.shared}\t2\t2\tfork\t${floor}\t-\n`,
+  );
+  writeFloor([rows.forkOnly, rows.shared]);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const base = ["--base", mergeBase, "--no-merge-base"];
+  const withFloor = [...base, "--fork-floor", paths.floor];
+  const reported = () => errors.mock.calls.map((call) => String(call[0])).join("\n");
+  return {
+    root,
+    write,
+    read,
+    git,
+    pin,
+    paths,
+    rows,
+    writeFloor,
+    errors,
+    base,
+    withFloor,
+    reported,
+  };
+}
+
+it("adds the fork floor to upstream's allowance only when asked, and only for listed paths", () => {
+  const {
+    root,
+    write,
+    read,
+    git,
+    pin,
+    paths,
+    rows,
+    writeFloor,
+    errors,
+    base,
+    withFloor,
+    reported,
+  } = forkFloorFixture();
+  const log = vi.mocked(console.log);
+
+  // Before the floor is committed: an entry above count@floor - count@merge-base is refused.
+  writeFloor([rows.forkOnly, `${paths.shared}\t3\t2\t4\tfork-pins`]);
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(
+    `${paths.shared}: increment 3 exceeds count@floor - count@merge-base = 2`,
+  );
+  writeFloor([rows.forkOnly, rows.shared]);
+  git("add", ".");
+  git("commit", "-m", "head");
+
+  // Without the flag the floor file is ignored: upstream's ratchet and its exact output.
+  errors.mockClear();
+  expect(main(root, base)).toBe(1);
+  expect(errors.mock.calls[0]?.[0]).toBe(
+    [
+      "Session identity pins exceed the per-file allowlist:",
+      `  ${paths.forkOnly}: 2 > 0`,
+      `  ${paths.shared}: 4 > 2`,
+    ].join("\n"),
+  );
+
+  // With it, both listed paths are admitted at exactly upstream's allowance + their increment.
+  errors.mockClear();
+  log.mockClear();
+  expect(main(root, withFloor), reported()).toBe(0);
+  expect(errors).not.toHaveBeenCalled();
+  expect(log).toHaveBeenCalledWith(
+    expect.stringContaining(`Fork floor ${paths.floor}: 2 files, 4 pins over upstream's allowance`),
+  );
+  expect(log).toHaveBeenCalledWith("Session identity ratchet OK: 3 files, 8 grandfathered pins.");
+
+  // A path the floor does not list stays under upstream's rule alone.
+  write(paths.other, pin + pin);
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(`${paths.other}: 4 > 2`);
+  write(paths.other, pin);
+
+  // A listed path gets no more than its increment.
+  errors.mockClear();
+  write(paths.forkOnly, pin + pin);
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(`${paths.forkOnly}: 4 > 2`);
+  write(paths.forkOnly, pin);
+
+  // Pruning would write fork debt into upstream's allowlist.
+  errors.mockClear();
+  const allowlist = read("config/session-identity-allowlist.txt");
+  expect(main(root, ["--fork-floor", paths.floor, "--prune"])).toBe(1);
+  expect(reported()).toContain(`--prune cannot be combined with ${paths.floor}`);
+  expect(read("config/session-identity-allowlist.txt")).toBe(allowlist);
+});
+
+it("keeps the fork floor shrink-only and fails closed without its history", () => {
+  const { root, write, git, pin, paths, rows, writeFloor, errors, withFloor, reported } =
+    forkFloorFixture();
+  git("add", ".");
+  git("commit", "-m", "head");
+
+  // The fork pin goes away: its floor entry is stale and must shrink by itself.
+  write(paths.shared, pin);
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(
+    `Shrink ${paths.floor} entries one at a time:\n  ${paths.shared}: 0 < 2`,
+  );
+  writeFloor([rows.forkOnly]);
+  git("commit", "-am", "shrink the floor");
+  errors.mockClear();
+  expect(main(root, withFloor), reported()).toBe(0);
+
+  // Growing back is refused, uncommitted (against HEAD) and committed (against its parent).
+  write(paths.shared, pin + pin);
+  writeFloor([rows.forkOnly, rows.shared]);
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(
+    `${paths.shared}: not in the previous version; entries may only shrink`,
+  );
+  git("commit", "-am", "regrow the floor");
+  errors.mockClear();
+  expect(main(root, withFloor)).toBe(1);
+  expect(reported()).toContain(
+    `${paths.shared}: not in the previous version; entries may only shrink`,
+  );
+
+  // A shallow clone lacks the floor commit: refused, never skipped.
+  const shallow = tempDirs.make("openclaw-session-fork-floor-shallow-");
+  execFileSync("git", ["clone", "--quiet", "--depth", "1", `file://${root}`, shallow], {
+    env: createNestedGitEnv(),
+    stdio: "ignore",
+  });
+  errors.mockClear();
+  expect(main(shallow, withFloor)).toBe(1);
+  expect(reported()).toMatch(
+    /the floor commit [0-9a-f]{40} is not in this clone .*Failing closed/su,
+  );
+});

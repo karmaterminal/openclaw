@@ -1,0 +1,2 @@
+# Session-identity fork floor (cont-v9, per the ruling in room msg 1577029001426370711): two cases in the ratchet's existing test, on one git fixture with a merge-base, a fork floor and a head. They cover the flag off (upstream's exact output), admission at upstream's allowance plus the increment, an unlisted path, an over-increment entry, a stale entry, regrowth uncommitted and committed, --prune refused, and a shallow clone failing closed. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+178

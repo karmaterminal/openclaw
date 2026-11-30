@@ -1,0 +1,62 @@
+# Per-pin provenance for the fork-pins rows of config/fork-floor/session-identity.tsv.
+# floor: 798c89a88de00d2fb3b74e62e3dc6dec7f07a810
+# merge-base: 401a1de38b9a4c7ee3f1b19908df777a2f02506d
+# Every line the ratchet's counter counts in each path at the floor, from
+#   git blame --line-porcelain -M -C <floor> -- <path>.
+# Columns: path, line at the floor, pins, class, blamed commit, fork commit by blame -M.
+# upstream: the blamed commit is an ancestor of the merge-base. fork: it is not.
+#   Ancestry was read with full history (GitHub compare against openclaw/openclaw). A clone
+#   shallow at fa85b5b237 reads upstream commits older than that as non-ancestors.
+# fork-copy: -M -C followed generic text ("expectedSessionId?: string;") into another file, to
+#   upstream 7aaf3023fc. Blame -M, without cross-file copies, gives fork commit 2273ef64d5. The
+#   copied text is still in upstream's own files at the merge-base, where upstream's pins
+#   stay counted. The path has 0 pins at the merge-base and at upstream 7e596ee06d.
+# Each --fork-floor run checks every row's pins against the floor's line. It also checks that the
+#   upstream pins equal the merge-base count, that all pins equal the floor count, and that the
+#   fork and fork-copy pins cover the increment.
+src/agents/subagents/registry/subagent-registry-queries.ts	47	2	upstream	3d62d4e2a5e112bb0a558fa4ff1dca723074be1e	-
+src/agents/subagents/registry/subagent-registry-queries.ts	48	1	upstream	3d62d4e2a5e112bb0a558fa4ff1dca723074be1e	-
+src/agents/subagents/registry/subagent-registry-queries.ts	100	1	fork	a693ad23c21fbfa6ee0122c323b4616a302da41c	-
+src/agents/subagents/registry/subagent-registry-queries.ts	110	2	upstream	fa85b5b237a83db19b33576d50833b1569c0f4e0	-
+src/agents/subagents/registry/subagent-registry-queries.ts	325	2	upstream	b1ae6004fc2cbeea6a4ae8f7ad7027c17a6143e2	-
+src/agents/subagents/registry/subagent-registry-run-launch-record.ts	179	1	fork	18ee087c410ba50b9759ad391f985f14cc22c4a4	-
+src/agents/subagents/registry/subagent-registry-run-launch-record.ts	180	1	fork	18ee087c410ba50b9759ad391f985f14cc22c4a4	-
+src/agents/subagents/registry/subagent-registry-run-launch-record.ts	181	1	fork	18ee087c410ba50b9759ad391f985f14cc22c4a4	-
+src/agents/subagents/registry/subagent-registry-run-launch-record.ts	182	1	fork	18ee087c410ba50b9759ad391f985f14cc22c4a4	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	57	1	fork	2273ef64d54c10a4dffd07ebe87b89d775081637	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	58	1	fork	2273ef64d54c10a4dffd07ebe87b89d775081637	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	84	2	fork	bdb5ecb7724be2cc812b3b2dd3d85d8ed8d1c364	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	91	2	fork	bdb5ecb7724be2cc812b3b2dd3d85d8ed8d1c364	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	92	2	fork	bdb5ecb7724be2cc812b3b2dd3d85d8ed8d1c364	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	149	2	fork	bdb5ecb7724be2cc812b3b2dd3d85d8ed8d1c364	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	406	2	upstream	fd1467d466924a42f64cd00618e0f8e332b8e16f	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	422	2	upstream	fd1467d466924a42f64cd00618e0f8e332b8e16f	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	589	2	upstream	fef7992b3697b5f56a3f469ec951ec210b8918b4	-
+src/agents/subagents/registry/subagent-registry-run-manager.ts	643	2	upstream	fef7992b3697b5f56a3f469ec951ec210b8918b4	-
+src/agents/subagents/registry/subagent-registry.types.ts	160	1	fork-copy	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	2273ef64d54c10a4dffd07ebe87b89d775081637
+src/agents/subagents/registry/subagent-registry.types.ts	161	1	fork-copy	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	2273ef64d54c10a4dffd07ebe87b89d775081637
+src/agents/subagents/registry/subagent-registry.types.ts	169	1	fork-copy	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	2273ef64d54c10a4dffd07ebe87b89d775081637
+src/agents/subagents/registry/subagent-registry.types.ts	170	1	fork-copy	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	2273ef64d54c10a4dffd07ebe87b89d775081637
+src/agents/subagents/registry/subagent-session-cleanup.ts	52	1	upstream	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	53	1	upstream	7aaf3023fcc57bee963e6f7959300b6ce7cfb74c	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	152	3	fork	578de4c53cab4a9c4b0c98bd58e94999f705d314	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	153	2	fork	578de4c53cab4a9c4b0c98bd58e94999f705d314	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	169	2	upstream	5bb035be3ad95f3f094410df7bd6e8a81df93937	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	204	2	upstream	995b5ac506e2ecd359bd2a3f45ff2c16dda1c1d9	-
+src/agents/subagents/registry/subagent-session-cleanup.ts	205	2	upstream	995b5ac506e2ecd359bd2a3f45ff2c16dda1c1d9	-
+src/auto-reply/reply/agent-runner-execute.ts	339	1	fork	2273ef64d54c10a4dffd07ebe87b89d775081637	-
+src/auto-reply/reply/session-system-events.ts	300	4	fork	2273ef64d54c10a4dffd07ebe87b89d775081637	-
+src/gateway/server-methods/sessions-compact.ts	159	1	upstream	8e9ae9f2453217075dda52b1bd2d892333ce5cac	-
+src/gateway/server-methods/sessions-compact.ts	286	2	upstream	b4fb0436986d4943b3a9b631a9116698f7e2edd1	-
+src/gateway/server-methods/sessions-compact.ts	287	2	upstream	b4fb0436986d4943b3a9b631a9116698f7e2edd1	-
+src/gateway/server-methods/sessions-compact.ts	367	1	upstream	8e9ae9f2453217075dda52b1bd2d892333ce5cac	-
+src/gateway/server-methods/sessions-compact.ts	400	2	fork	049d5c58a48f921e4b59d8ec6024e8b73add1613	-
+src/gateway/server-methods/sessions-compact.ts	401	2	fork	049d5c58a48f921e4b59d8ec6024e8b73add1613	-
+src/gateway/server-methods/sessions-compact.ts	534	2	upstream	221cb55583d54d416f44fe0624ad6bdf8b7d238d	-
+src/gateway/server-methods/sessions-compact.ts	535	2	upstream	221cb55583d54d416f44fe0624ad6bdf8b7d238d	-
+src/gateway/server-methods/sessions-compact.ts	536	2	upstream	221cb55583d54d416f44fe0624ad6bdf8b7d238d	-
+src/gateway/server-methods/sessions-compact.ts	547	1	upstream	6df0fb818d67032c71eb885ac36febd540fbd10f	-
+src/gateway/server-restart-sentinel.ts	371	1	upstream	9b1d9c29ec2d9537a51c903a925054707162ffac	-
+src/gateway/server-restart-sentinel.ts	372	1	upstream	9b1d9c29ec2d9537a51c903a925054707162ffac	-
+src/gateway/server-restart-sentinel.ts	417	1	fork	b5141eb8f3ceffff727ccff32b084bd288a6a32c	-
+src/gateway/server-restart-sentinel.ts	433	1	fork	b5141eb8f3ceffff727ccff32b084bd288a6a32c	-

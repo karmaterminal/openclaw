@@ -290,12 +290,17 @@ export function reportRatchetFailures(
   return active.length > 0;
 }
 
+// Fork-only (karmaterminal): a verified per-file increment over upstream's allowance. Opt-in, so
+// a run without it is upstream's ratchet byte for byte; see scripts/lib/fork-floor.mts.
+export type RatchetForkFloor = { path: string; increments: ReadonlyMap<string, number> };
+
 type PerFileCountRatchetOptions = {
   baselinePath: string;
   baselineHeader: string;
   renameSourceRoots: string[];
   // Reviewed owner cutovers only; additions must be funded by a smaller total baseline.
   approvedTransfers?: ReadonlyMap<string, number>;
+  forkFloor?: RatchetForkFloor;
   collectCurrent: (options: { staged: boolean }) => ReadonlyMap<string, number>;
   // Throws when the file is missing at ref.
   countAtRef: (ref: string, filePath: string) => number;
@@ -367,6 +372,28 @@ function totalCount(counts: ReadonlyMap<string, number>) {
   return [...counts.values()].reduce((total, count) => total + count, 0);
 }
 
+function withForkFloor(allowed: ReadonlyMap<string, number>, floor: RatchetForkFloor) {
+  const raised = new Map(allowed);
+  for (const [filePath, increment] of floor.increments) {
+    raised.set(filePath, (raised.get(filePath) ?? 0) + increment);
+  }
+  return raised;
+}
+
+// A floor entry above what the file still needs over upstream's allowance must shrink, by itself.
+function staleForkFloor(
+  current: ReadonlyMap<string, number>,
+  allowed: ReadonlyMap<string, number>,
+  floor: RatchetForkFloor,
+) {
+  return [...floor.increments]
+    .flatMap(([entry, increment]): RatchetCountDelta[] => {
+      const needed = Math.max(0, (current.get(entry) ?? 0) - (allowed.get(entry) ?? 0));
+      return increment > needed ? [{ allowed: increment, current: needed, entry }] : [];
+    })
+    .toSorted((left, right) => compareEntries(left.entry, right.entry));
+}
+
 export function runPerFileCountRatchet(
   root: string,
   argv: string[],
@@ -380,6 +407,13 @@ export function runPerFileCountRatchet(
     const args = parseRatchetArgs(argv);
     if (args.staged && args.prune) {
       throw new Error("--prune cannot be combined with --staged");
+    }
+    const { forkFloor } = options;
+    if (forkFloor && args.prune) {
+      // Pruning with a floor would write fork debt into upstream's allowlist.
+      throw new Error(
+        `--prune cannot be combined with ${forkFloor.path}; shrink one entry at a time`,
+      );
     }
 
     const baseRef = resolveRatchetBase(root, args);
@@ -428,7 +462,10 @@ export function runPerFileCountRatchet(
       baseRef && allowedBaseline
         ? allowanceWithExistingBaseCounts(baseRef, baseline, allowedBaseline, options.countAtRef)
         : allowedBaseline;
-    const increases = compareRatchetCounts(current, currentAllowance).increased;
+    const increases = compareRatchetCounts(
+      current,
+      forkFloor ? withForkFloor(currentAllowance, forkFloor) : currentAllowance,
+    ).increased;
     const expanded = expansionAllowance
       ? compareRatchetCounts(baseline, expansionAllowance).increased
       : [];
@@ -466,8 +503,18 @@ export function runPerFileCountRatchet(
       reportRatchetFailures([
         {
           entries: formatDeltas(stale, "<"),
-          title: `Shrink ${baselinePath} entries (or run with --prune):`,
+          title: forkFloor
+            ? `Shrink ${baselinePath} entries one at a time:`
+            : `Shrink ${baselinePath} entries (or run with --prune):`,
         },
+        ...(forkFloor
+          ? [
+              {
+                entries: formatDeltas(staleForkFloor(current, currentAllowance, forkFloor), "<"),
+                title: `Shrink ${forkFloor.path} entries one at a time:`,
+              },
+            ]
+          : []),
       ])
     ) {
       return 1;

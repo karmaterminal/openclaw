@@ -465,7 +465,7 @@ src/agents/subagents/registry/subagent-registry-read.ts	8
 src/agents/subagents/registry/subagent-registry-requester-claim.ts	2
 src/agents/subagents/registry/subagent-registry-requester-wake-mutation.ts	1
 src/agents/subagents/registry/subagent-registry-requester-yield.ts	6
-src/agents/subagents/registry/subagent-registry-run-launch.ts	14
+src/agents/subagents/registry/subagent-registry-run-launch.ts	8
 src/agents/subagents/registry/subagent-registry-run-manager.ts	8
 src/agents/subagents/registry/subagent-registry-run-pause.ts	1
 src/agents/subagents/registry/subagent-registry-run-recovery.ts	30
@@ -1244,7 +1244,6 @@ src/infra/session-cost-usage-reporting.ts	8
 src/infra/session-cost-usage-worker-overview.ts	1
 src/infra/session-cost-usage-worker-refresh.ts	2
 src/infra/session-cost-usage-worker-report.ts	2
-src/infra/session-delivery-queue.records.ts	1
 src/infra/session-sqlite-migration-artifact.ts	1
 src/infra/sqlite-database-admission-descriptor.ts	1
 src/infra/sqlite-database-admission-read.ts	1

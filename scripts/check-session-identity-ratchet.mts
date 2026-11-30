@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { isDirectRunUrl } from "./lib/direct-run.mjs";
-import { runPerFileCountRatchet } from "./lib/shrink-ratchet.mts";
+import { loadForkFloor } from "./lib/fork-floor.mts";
+import { runPerFileCountRatchet, type RatchetForkFloor } from "./lib/shrink-ratchet.mts";
 
 // Nothing is stopped by inference. A chat is addressed by its key (ChatRef); a transcript id,
 // lifecycle revision, run id, generation or leaf id names one attempt and lives only in a
@@ -107,7 +108,39 @@ function collectCurrent(root: string, staged: boolean) {
 }
 
 export function main(root = process.cwd(), argv = process.argv.slice(2)) {
-  return runPerFileCountRatchet(root, argv, {
+  const countAtRef = (ref: string, filePath: string) =>
+    OWNER.test(filePath)
+      ? 0
+      : countSource(
+          execFileSync("git", ["show", `${ref}:${filePath}`], {
+            cwd: root,
+            encoding: "utf8",
+            maxBuffer: 256 * 1024 * 1024,
+            stdio: ["ignore", "pipe", "ignore"],
+          }),
+        );
+  // Fork-only: `--fork-floor <tsv>` adds the verified cont-v8 fork increment to upstream's
+  // allowance (scripts/lib/fork-floor.mts). Without it this is upstream's ratchet unchanged.
+  const floorAt = argv.indexOf("--fork-floor");
+  let forkFloor: RatchetForkFloor | undefined;
+  if (floorAt >= 0) {
+    const floorPath = argv[floorAt + 1];
+    try {
+      if (!floorPath || floorPath.startsWith("--")) {
+        throw new Error("--fork-floor requires a path");
+      }
+      const staged = argv.includes("--staged");
+      forkFloor = loadForkFloor(root, floorPath, {
+        staged,
+        countAtRef,
+        countLine: countSessionIdentityPins,
+      });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      return 1;
+    }
+  }
+  return runPerFileCountRatchet(root, floorAt >= 0 ? argv.toSpliced(floorAt, 2) : argv, {
     baselinePath: BASELINE_PATH,
     baselineHeader: BASELINE_HEADER,
     renameSourceRoots: ROOTS,
@@ -116,17 +149,8 @@ export function main(root = process.cwd(), argv = process.argv.slice(2)) {
       ["src/agents/subagents/registry/subagent-requester-turn-custody.ts", 2],
     ]),
     collectCurrent: ({ staged }) => collectCurrent(root, staged),
-    countAtRef: (ref, filePath) =>
-      OWNER.test(filePath)
-        ? 0
-        : countSource(
-            execFileSync("git", ["show", `${ref}:${filePath}`], {
-              cwd: root,
-              encoding: "utf8",
-              maxBuffer: 256 * 1024 * 1024,
-              stdio: ["ignore", "pipe", "ignore"],
-            }),
-          ),
+    countAtRef,
+    forkFloor,
     messages: {
       increaseTitle: "Session identity pins exceed the per-file allowlist:",
       expansionTitle: "The session identity allowlist may only shrink:",
