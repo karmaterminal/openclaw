@@ -4,7 +4,8 @@
 // docs/design/continue-work-signal-v2.md §5.4.4), so that row is the per-child custody receipt.
 // 1. A graceful shutdown stops an accepted delegate with an error outcome its requester is still
 //    owed (upstream #201544, 82e52b648c; 🌊's ruling on #201544 for openclaw/openclaw#129388). It is
-//    never a successful return, and the requester receives that one outcome after startup.
+//    never a successful return, and the requester receives that one outcome after startup through
+//    upstream's restart requester recovery, which re-admits the retired row's delivery.
 // 2. A delegate row the previous Gateway lifecycle left running has no execution owner; the
 //    next activation settles it to an explicit interrupted outcome. It is never relaunched and
 //    carries no completion text.
@@ -25,7 +26,7 @@ import {
   replaceSessionEntry,
 } from "../../../config/sessions/session-accessor.js";
 import type { GatewayRequestContext } from "../../../gateway/server-methods/types.js";
-import { createContext } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { createLiveGatewayHolder } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
 import {
   persistRunningSessionsForRestart,
   resumeMarkedSessions,
@@ -90,6 +91,8 @@ async function addRunningChild(
     childAgentId: "main",
     requesterSessionKey: parent,
     requesterDisplayKey: "main",
+    // Registration always records it; upstream's restart requester recovery selects by it.
+    requesterAgentId: "main",
     task: `[continuation:chain-hop:1] Delegated task (turn 1/5): ${runId}`,
     cleanup: "keep",
     expectsCompletionMessage: true,
@@ -128,6 +131,42 @@ async function shutDownGracefully(live: SubagentRunRecord[]) {
   }
 }
 
+/** The requester's own session row, which startup restart resume reads. */
+function writeParentSession() {
+  return writeSubagentSessionEntry({
+    stateDir: fixture.stateDir,
+    agentId: "main",
+    sessionKey: parent,
+    defaultSessionId: "sess-parent",
+  });
+}
+
+/** The root's resume input, accepted and consumed; its text is private to the resume owner. */
+function spyRestartInput() {
+  return vi.spyOn(sessionEventHandoff, "enqueueSessionEventForHost").mockImplementation(() => ({
+    id: "resume-event",
+    accepted: Promise.resolve({ ok: true as const }),
+    cancel: () => true,
+    settled: Promise.resolve({
+      status: "completed" as const,
+      executionStarted: true,
+      delivered: true,
+    }),
+  }));
+}
+
+/** Startup restart resume: requester recovery re-admits each retired row's owed delivery. */
+async function resumeAfterRestart() {
+  const warn = vi.fn();
+  await resumeMarkedSessions({
+    context: createLiveGatewayHolder()(),
+    signal: new AbortController().signal,
+    log: { warn },
+  });
+  await fixture.settle();
+  expect(warn).not.toHaveBeenCalled();
+}
+
 /** A new Gateway lifecycle on the same state: nothing in memory, a rotated generation. */
 async function restartGateway() {
   await fixture.settle();
@@ -160,6 +199,7 @@ function expectGracefullyStopped(row: SubagentRunRecord | undefined) {
 }
 
 it("1: a graceful shutdown stops an accepted delegate with one owed outcome, never a success return", async () => {
+  await writeParentSession();
   const child = await addRunningChild("graceful-delegate");
 
   await shutDownGracefully([child]);
@@ -170,8 +210,13 @@ it("1: a graceful shutdown stops an accepted delegate with one owed outcome, nev
   expect(fixture.announce).not.toHaveBeenCalled();
 
   await restartGateway();
+  // Restore retires the row's completion authority; the sweeper alone never delivers it.
   await testing.sweepOnceForTests();
   await fixture.settle();
+  expect(fixture.announce).not.toHaveBeenCalled();
+  // The settled requester owes no run marker, but startup recovery still finds the owed result.
+  spyRestartInput();
+  await resumeAfterRestart();
 
   // The next lifecycle never relaunches it, and its requester receives that one outcome.
   const delivered = loadSubagentRegistryFromSqlite().get("graceful-delegate");
@@ -267,11 +312,14 @@ it("2: an in-process restart settles the earlier lifecycle's delegate and keeps 
   expectInterrupted(durable.get("earlier-lifecycle"));
   expect(durable.get("current-lifecycle")?.execution.status).toBe("running");
   expect(durable.get("current-lifecycle")?.execution.endedAt).toBeUndefined();
-  // A retained row's pending kill still has its owner: the sweeper's durable kill reconcile.
-  expect(durable.get("earlier-lifecycle-killing")).toMatchObject({
-    killIntent,
-    execution: { status: "running" },
+  // A retained row's pending kill still has its owner, the sweeper's durable kill reconcile, which
+  // activation now schedules (upstream #206437): the kill settles as a kill, not an interruption.
+  const killed = durable.get("earlier-lifecycle-killing");
+  expect(killed).toMatchObject({
+    endedReason: "subagent-killed",
+    execution: { status: "terminal", outcome: { status: "error", error: killIntent.reason } },
   });
+  expect(killed?.killIntent).toBeUndefined();
   expect(fixture.gateway).not.toHaveBeenCalled();
 });
 
@@ -347,12 +395,7 @@ it("4: the parent inspects a crash-settled delegate as interrupted by the restar
 });
 
 it("3: the root's resume input does not stand in for a delegate's custody receipt", async () => {
-  const parentStorePath = await writeSubagentSessionEntry({
-    stateDir: fixture.stateDir,
-    agentId: "main",
-    sessionKey: parent,
-    defaultSessionId: "sess-parent",
-  });
+  const parentStorePath = await writeParentSession();
   const reached = await addRunningChild("resume-reached");
   // Accepted, but the bounded shutdown kill never reaches it: no execution was live for it in
   // this lifecycle (its run had not registered yet, or the kill did not settle in time).
@@ -365,32 +408,14 @@ it("3: the root's resume input does not stand in for a delegate's custody receip
       ?.entry.resumeAfterRestart,
   ).toEqual({});
 
-  const enqueue = vi
-    .spyOn(sessionEventHandoff, "enqueueSessionEventForHost")
-    .mockImplementation(() => ({
-      id: "resume-event",
-      accepted: Promise.resolve({ ok: true as const }),
-      cancel: () => true,
-      settled: Promise.resolve({
-        status: "completed" as const,
-        executionStarted: true,
-        delivered: true,
-      }),
-    }));
+  const enqueue = spyRestartInput();
   await restartGateway();
-  const warn = vi.fn();
-  await resumeMarkedSessions({
-    context: createContext(),
-    signal: new AbortController().signal,
-    log: { warn },
-  });
-  await fixture.settle();
+  await resumeAfterRestart();
 
   // The root got its one generic resume input (its text is private to the resume owner)...
   expect(enqueue.mock.calls.filter(([, options]) => options.source === "restart")).toEqual([
     [expect.any(String), expect.objectContaining({ sessionKey: parent, source: "restart" })],
   ]);
-  expect(warn).not.toHaveBeenCalled();
   // ...and every accepted delegate still has its own terminal custody receipt.
   const durable = loadSubagentRegistryFromSqlite();
   expectGracefullyStopped(durable.get("resume-reached"));

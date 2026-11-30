@@ -137,7 +137,7 @@ describe("continue_work tool", () => {
       operatorAuthority: {},
       assertCurrent: vi.fn(),
       release: vi.fn(),
-      run: <T>(run: () => T): T => run(),
+      runWithRequester: <T>(run: () => Promise<T>): Promise<T> => run(),
     };
     captureOperatorContinuation.mockReturnValue(Promise.resolve(custody));
     const requestContinuation = vi.fn();

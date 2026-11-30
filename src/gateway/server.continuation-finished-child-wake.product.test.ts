@@ -504,7 +504,8 @@ it("returns a bare CONTINUE_WORK child's next-turn answer to its parent, running
 it("keeps a restricted operator's agent-RPC continue_work custody through its wake", async () => {
   const id = randomUUID().slice(0, 8);
   const scopes: OperatorScope[] = ["operator.read", "operator.write"];
-  const roleError = 'Your operator role cannot create sessions for agent "forbidden"';
+  // Upstream reworded the operator-role refusal; the wake still runs under the restricted role.
+  const roleError = "Your role on this Gateway does not include this agent";
   const scenarios = (["retained", "revoked", "reassigned"] as const).map((gate, index) => ({
     gate,
     email: `wake-operator-${gate}-${id}@example.test`,

@@ -602,7 +602,7 @@ describe("clearSessionResetRuntimeState", () => {
       retainWorkOperatorContinuation(work.flowId!, sessionKey, {
         operatorAuthority: { scope: "operator" },
         assertCurrent: () => {},
-        run: (run) => run(),
+        runWithRequester: (run) => run(),
         release,
       });
       try {

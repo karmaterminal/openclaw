@@ -178,12 +178,18 @@ export function returnsPhaselessSubagentSpawnCancel(
 }
 
 /** Validation, then the registered-key refusal: the first error a keyed launch must return. */
-export async function resolveSubagentContinuationLaunchError(
+/**
+ * Undefined, synchronously, for a spawn with nothing to check: an ordinary spawn must reach
+ * upstream's requester acquisition without an extra await, so a source cancelled meanwhile is
+ * refused there as a requester read.
+ */
+export function resolveSubagentContinuationLaunchError(
   params: Parameters<typeof validateSubagentContinuationSpawnParams>[0] &
     Parameters<typeof refuseRegisteredSubagentContinuationLaunch>[0],
-): Promise<SpawnSubagentResult | undefined> {
-  return (
-    validateSubagentContinuationSpawnParams(params) ??
-    (await refuseRegisteredSubagentContinuationLaunch(params))
-  );
+): SpawnSubagentResult | Promise<SpawnSubagentResult | undefined> | undefined {
+  const invalid = validateSubagentContinuationSpawnParams(params);
+  if (invalid || params.continuationChildRunId === undefined) {
+    return invalid;
+  }
+  return refuseRegisteredSubagentContinuationLaunch(params);
 }

@@ -236,7 +236,8 @@ export type ContinueWorkRequest = {
   operatorContinuation?: {
     operatorAuthority?: unknown;
     assertCurrent: () => void;
-    run: <T>(run: () => T) => T;
+    /** Starts work under the retained source, admitted once against its current policy. */
+    runWithRequester: <T>(run: () => Promise<T>, agentId?: string) => Promise<T>;
     release: () => void;
   };
 };

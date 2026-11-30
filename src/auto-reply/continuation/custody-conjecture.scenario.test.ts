@@ -25,7 +25,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const spawnSubagentDirectMock = vi.hoisted(() => vi.fn());
 const getReplyFromConfigMock = vi.hoisted(() => vi.fn());
@@ -39,6 +39,14 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", () => ({
 vi.mock("../reply/get-reply.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../reply/get-reply.js")>()),
   getReplyFromConfig: (...args: unknown[]) => getReplyFromConfigMock(...args),
+}));
+// The state-ownership heartbeat checks its worker's epoch renewals against the
+// Date.now it bound at load, and no longer renews on the caller's thread when
+// they disagree (#197455). Mocking it unchanged keeps the copy loaded in
+// beforeAll, on the real clock, because vi.resetModules() keeps mocked modules;
+// faked continuation time then cannot read as overdue custody after a restart.
+vi.mock("../../infra/gateway-state-owner-heartbeat.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../infra/gateway-state-owner-heartbeat.js")>()),
 }));
 
 import { createLiveGatewayHolder } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
@@ -541,6 +549,11 @@ async function crashWhileClaimed(
     }),
   ]);
 }
+
+beforeAll(async () => {
+  // Before any fake Date exists; see the heartbeat mock above.
+  await import("../../infra/gateway-state-owner-heartbeat.js");
+});
 
 beforeEach(() => {
   vi.useFakeTimers({

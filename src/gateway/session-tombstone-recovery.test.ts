@@ -12,6 +12,7 @@ import { ensureOpenClawAgentDatabaseSchema } from "../state/openclaw-agent-db-sc
 import { openOpenClawAgentDatabase } from "../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../state/openclaw-agent-db.paths.js";
 import { readCapturedAgentSchema } from "../state/openclaw-agent-db.schema-bridge.test-support.js";
+import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../state/openclaw-schema-versions.js";
 import { seedVersion } from "../state/schema-migration.test-support.js";
 import { ensureProfileForEmail } from "../state/user-profiles.js";
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
@@ -33,7 +34,7 @@ const fleetTombstone = (extra: Record<string, unknown> = {}) => ({
 });
 type Seed = { key: string; entry: Record<string, unknown>; events: number };
 
-/** Writes a fleet-38 store, then runs the real 38→42 schema migration over it. */
+/** Writes a fleet-38 store, then runs the real schema migration from 38 to the current version. */
 async function seedFleet38(env: NodeJS.ProcessEnv, seeds: Seed[]) {
   const pathname = resolveOpenClawAgentSqlitePath({ agentId: "main", env });
   fs.mkdirSync(path.dirname(pathname), { recursive: true });
@@ -83,7 +84,9 @@ async function seedFleet38(env: NodeJS.ProcessEnv, seeds: Seed[]) {
   await withAgentDatabaseMaintenanceLease({ env }, async () => {
     using database = new DatabaseSync(pathname);
     ensureOpenClawAgentDatabaseSchema(database, { agentId: "main", path: pathname, env });
-    expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(42);
+    expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(
+      OPENCLAW_AGENT_SCHEMA_VERSION,
+    );
   });
   const db = openOpenClawAgentDatabase({ agentId: "main", env }).db;
   const read = (key: string) =>

@@ -396,9 +396,27 @@ describe("runReplyAgent :: post-compaction delegate survives same-turn auto-comp
 
 describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
   const WINDOW = 200_000;
+  /** Upstream #204210: the built-in trigger is 85% of the window (it was 75%, 150k). */
+  const BUILT_IN_TRIGGER = 170_000;
+  /**
+   * Reply maintenance keeps token compaction only beside a separate compaction model: upstream
+   * #204111 otherwise defers it to the embedded run's request boundary, which this suite mocks.
+   */
+  const MAINTENANCE_COMPACTION = { model: "anthropic/claude-compact" };
+  // A whole report: upstream's session replica interns each report subtree it persists.
+  const tool = (name: string) => ({ name, summaryChars: 0, schemaChars: 0 });
   const report = {
-    tools: { entries: [{ name: "continue_delegate" }, { name: "request_compaction" }] },
-  } as unknown as SessionEntry["systemPromptReport"];
+    source: "run",
+    generatedAt: 0,
+    systemPrompt: { chars: 0, projectContextChars: 0, nonProjectContextChars: 0 },
+    injectedWorkspaceFiles: [],
+    skills: { promptChars: 0, entries: [] },
+    tools: {
+      listChars: 0,
+      schemaChars: 0,
+      entries: [tool("continue_delegate"), tool("request_compaction")],
+    },
+  } satisfies SessionEntry["systemPromptReport"];
 
   afterEach(() => {
     resetSystemEventsForTest();
@@ -426,6 +444,7 @@ describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
       ...run.config.agents.defaults.continuation,
       contextPressureThreshold: 0.8,
     } as typeof run.config.agents.defaults.continuation;
+    Object.assign(run.config.agents.defaults, { compaction: MAINTENANCE_COMPACTION });
     Object.assign(run.sessionEntry, {
       contextTokens: WINDOW,
       totalTokens: trigger - 20_000,
@@ -447,7 +466,7 @@ describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
   }
 
   it.each([
-    { branch: "the 0.75 cap", reserveTokensFloor: undefined, trigger: 150_000 },
+    { branch: "the 0.85 cap", reserveTokensFloor: undefined, trigger: BUILT_IN_TRIGGER },
     { branch: "a memory plan's reserve", reserveTokensFloor: 90_000, trigger: 110_000 },
   ])(
     "warns, stages, compacts at $branch, then hands off",
@@ -561,16 +580,24 @@ describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
   const refused = { ok: false, compacted: false, reason: "fixture refused" };
 
   /** A session past the trigger, with a delegate staged and a refresh its workspace supplies. */
-  async function armPreflight(compaction?: object, inRunCompactions = 0) {
-    const armed = await createPressureRun(ARMED_KEY, 150_000);
+  async function armPreflight(
+    compaction?: object,
+    inRunCompactions = 0,
+    crossedTokens = BUILT_IN_TRIGGER,
+  ) {
+    const armed = await createPressureRun(ARMED_KEY, BUILT_IN_TRIGGER);
     const { run, sessionStore, storePath } = armed;
     Object.assign(run.config.agents.defaults, {
-      compaction: { postCompactionSections: ["Session Startup"], ...compaction },
+      compaction: {
+        ...MAINTENANCE_COMPACTION,
+        postCompactionSections: ["Session Startup"],
+        ...compaction,
+      },
     });
     const workspaceDir = (run.followupRun.run.workspaceDir = custodyState.stateDir());
     await fs.writeFile(path.join(workspaceDir, "AGENTS.md"), `## Session Startup\n\n${REFRESH}\n`);
     await stagePostCompactionDelegate(ARMED_KEY, { task: "lifeboat", createdAt: Date.now() });
-    const crossed = (await crossTrigger(storePath, ARMED_KEY, 150_000))!;
+    const crossed = (await crossTrigger(storePath, ARMED_KEY, crossedTokens))!;
     sessionStore[ARMED_KEY] = crossed;
     runEmbeddedAgentMock.mockReset().mockImplementation(async (attempt) => {
       attempt.onAutoCompactionSucceeded(inRunCompactions);
@@ -598,10 +625,16 @@ describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
 
   it.each([
     { outcome: "a benign skip", result: skipped, reply: "Reply" },
-    { outcome: "a required compaction's failure", result: refused, reply: "couldn't shorten it" },
+    {
+      outcome: "a required compaction's failure",
+      result: refused,
+      reply: "couldn't shorten it",
+      // Upstream #200714: only a request that cannot fit the window fails the turn.
+      tokens: WINDOW + 10_000,
+    },
     { outcome: "a context_bounded return", result: refused, reply: "Reply", byteLimit: "32kb" },
-  ])("keeps the delegate staged after $outcome", async ({ byteLimit, reply, result }) => {
-    const armed = await armPreflight({ maxActiveTranscriptBytes: byteLimit });
+  ])("keeps the delegate staged after $outcome", async ({ byteLimit, reply, result, tokens }) => {
+    const armed = await armPreflight({ maxActiveTranscriptBytes: byteLimit }, 0, tokens);
     compactState.compactEmbeddedAgentSessionMock.mockResolvedValueOnce(result);
 
     const replies = [await armed.turn()].flat();
@@ -665,7 +698,7 @@ describe("runReplyAgent :: pressure warning to post-compaction handoff", () => {
         await (await prepareCommandForegroundRun(command)).admission.finish();
         expect(countEvents(REFRESH)).toBe(1);
         expect(countEvents("Queued 1 post-compaction")).toBe(1);
-        await crossTrigger(storePath, ARMED_KEY, 150_000);
+        await crossTrigger(storePath, ARMED_KEY, BUILT_IN_TRIGGER);
       }
       const followupRun = createCommandMaintenanceFollowup({
         ...command,

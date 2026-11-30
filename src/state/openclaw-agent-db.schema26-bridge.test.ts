@@ -1,7 +1,8 @@
 // Agent schema 26 has two histories. Upstream's schema 26 promotes JSON predicates to
 // columns; the fleet's earlier (unreleased) schema 26 instead added session recipient
-// authority on top of upstream's schema 25. Schema 42 must tell them apart by shape,
-// migrate each to the same schema-42 database, and refuse a mix.
+// authority on top of upstream's schema 25. The current schema (the recipient-authority
+// step: 42 through cont-v8, 46 since cont-v9) must tell them apart by shape, migrate each
+// to the same current database, and refuse a mix.
 import { constants } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { cleanupTempDirs, makeTempDir } from "../../test/helpers/temp-dir.js";
@@ -11,6 +12,7 @@ import { withAgentDatabaseMaintenanceLease } from "./openclaw-agent-db-maintenan
 import {
   closeOpenClawAgentDatabasesForTest,
   ensureOpenClawAgentDatabaseSchema,
+  OPENCLAW_AGENT_SCHEMA_VERSION as CURRENT,
 } from "./openclaw-agent-db.js";
 import {
   AUTHORITY,
@@ -58,7 +60,7 @@ afterEach(() => {
   closeOpenClawStateDatabaseForTest();
 });
 
-describe("agent schema 26 → 42 bridge", () => {
+describe("agent schema 26 → current bridge", () => {
   it.each(["fleet-migrated", "fleet-fresh"] as const)(
     "migrates the fleet's %s recipient-authority schema 26 by backfilling JSON predicates, keeping authority and session rows",
     async (history) => {
@@ -74,8 +76,8 @@ describe("agent schema 26 → 42 bridge", () => {
       await migrateAgentDatabase(env, tempDirs);
 
       expect(readShape(databasePath)).toEqual({
-        userVersion: 42,
-        schemaVersion: 42,
+        userVersion: CURRENT,
+        schemaVersion: CURRENT,
         authorityTable: true,
         legacyTriggers: false,
         predicateColumns: "all",
@@ -88,7 +90,7 @@ describe("agent schema 26 → 42 bridge", () => {
       expect(readCapturedSessionStartedAt(databasePath)).toBe(
         CAPTURED_SESSION.entry.sessionStartedAt,
       );
-      expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(42);
+      expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(CURRENT);
     },
   );
 
@@ -104,8 +106,8 @@ describe("agent schema 26 → 42 bridge", () => {
     await migrateAgentDatabase(env, tempDirs);
 
     expect(readShape(databasePath)).toEqual({
-      userVersion: 42,
-      schemaVersion: 42,
+      userVersion: CURRENT,
+      schemaVersion: CURRENT,
       authorityTable: true,
       legacyTriggers: false,
       predicateColumns: "all",
@@ -115,7 +117,7 @@ describe("agent schema 26 → 42 bridge", () => {
       current_session_id: CAPTURED_SESSION.entry.sessionId,
       entry_json: JSON.stringify(CAPTURED_SESSION.entry),
     });
-    expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(42);
+    expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(CURRENT);
   });
 
   it("reopens a migrated fleet schema 26 database unchanged", async () => {
@@ -125,7 +127,7 @@ describe("agent schema 26 → 42 bridge", () => {
     const migrated = readShape(databasePath);
 
     await migrateAgentDatabase(env, tempDirs);
-    expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(42);
+    expect(readSqliteUserVersion(openAgentDatabase(env, tempDirs).db)).toBe(CURRENT);
     closeOpenClawAgentDatabasesForTest();
 
     expect(readShape(databasePath)).toEqual(migrated);
@@ -169,7 +171,7 @@ describe("agent schema 26 → 42 bridge", () => {
     let reachedPublication = false;
     // Fail at the final marker publication, after the predicate backfill has run.
     database.setAuthorizer((action, name, value) => {
-      if (action === constants.SQLITE_PRAGMA && name === "user_version" && value === "42") {
+      if (action === constants.SQLITE_PRAGMA && name === "user_version" && value === `${CURRENT}`) {
         reachedPublication = true;
         return constants.SQLITE_DENY;
       }

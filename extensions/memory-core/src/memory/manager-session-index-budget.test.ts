@@ -15,10 +15,11 @@ vi.mock("openclaw/plugin-sdk/memory-core-host-engine-sessions", async (importOri
     await importOriginal<typeof import("openclaw/plugin-sdk/memory-core-host-engine-sessions")>();
   return {
     ...actual,
-    // mock-isolation: record each prepared group; the real reader still builds every entry.
-    buildSessionEntries: async (inputs: Parameters<typeof actual.buildSessionEntries>[0]) => {
+    // mock-isolation: record each prepared group; the real reader still summarizes every entry.
+    // Upstream #196480 moved session indexing from buildSessionEntries to streamSessionEntries.
+    streamSessionEntries: async (inputs: Parameters<typeof actual.streamSessionEntries>[0]) => {
       preparedGroups.push(inputs.map(({ absPath }) => absPath));
-      return await actual.buildSessionEntries(inputs);
+      return await actual.streamSessionEntries(inputs);
     },
   };
 });

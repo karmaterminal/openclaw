@@ -117,6 +117,9 @@ function runtimeConfig(): OpenClawConfig {
     session: { mainKey: "main", scope: "per-sender" },
     agents: {
       defaults: {
+        // Upstream #203271 removed the implicit default model; spawn needs a configured one
+        // (as withSpawnTestModel supplies).
+        model: { primary: "openai/gpt-6-astra" },
         workspace: stateDir,
         continuation: { enabled: true, minDelayMs: 50, defaultDelayMs: 50 },
       },

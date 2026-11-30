@@ -470,13 +470,20 @@ const archiveUndoFixture = migrationFixture({
   },
 });
 
+const upgradeMessage = (from: number) =>
+  new RegExp(
+    `schema version ${from}.*upgrade it to schema version ${OPENCLAW_AGENT_SCHEMA_VERSION}`,
+    "u",
+  );
+
 it("upgrades v44 under maintenance custody without issuing or rewriting existing rows", async () => {
   await archiveUndoFixture("archive-undo.sqlite", async ({ database: db, migrate }) => {
     const before = nodes(db);
     const witness = agentWitness(db);
     expect(markerColumn(db)).toBeUndefined();
+    // The fork's recipient-authority step follows upstream's 45 as the current version.
     expect(() => assertCanonicalAgentPersistenceVersion(db, "archive-undo.sqlite")).toThrow(
-      /schema version 44.*upgrade it to schema version 45/u,
+      upgradeMessage(44),
     );
     expect(() => ensureOpenClawAgentSchema(db, "main", "archive-undo.sqlite", 45)).toThrow(
       /stopped-writer maintenance/u,
@@ -501,7 +508,10 @@ it("upgrades v44 under maintenance custody without issuing or rewriting existing
     expect(readRow(db, "SELECT access FROM session_members WHERE identity_id='reader'")).toEqual({
       access: "suggest",
     });
-    expect(() => assertCanonicalAgentPersistenceVersion(db, "archive-undo.sqlite")).not.toThrow();
+    // This fixture stops at upstream's archive-undo step; the fork's 46 is still owed.
+    expect(() => assertCanonicalAgentPersistenceVersion(db, "archive-undo.sqlite")).toThrow(
+      upgradeMessage(45),
+    );
     expect(nodes(db)).toEqual(
       before.map((node) => Object.assign(node, { archive_undo_marker: null })),
     );

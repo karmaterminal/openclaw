@@ -85,7 +85,8 @@ export async function spawnSubagentDirect(
   const label = params.label?.trim() || "";
   const requestThreadBinding = params.thread === true;
   const sandboxMode = params.sandbox === "require" ? "require" : "inherit";
-  const continuationLaunchError = await resolveSubagentContinuationLaunchError(params);
+  const launchCheck = resolveSubagentContinuationLaunchError(params);
+  const continuationLaunchError = launchCheck && (await launchCheck);
   if (continuationLaunchError) {
     return continuationLaunchError;
   }

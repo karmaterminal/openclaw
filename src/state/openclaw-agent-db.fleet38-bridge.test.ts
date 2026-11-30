@@ -160,8 +160,8 @@ const hotTranscript = (database: DatabaseSync) =>
   rows(database, "SELECT CAST(rowid AS TEXT) AS id, * FROM transcript_events WHERE seq = 1");
 /** Upstream's 45 adds a nullable session_nodes column; migrated rows otherwise match exactly. */
 const sessionRows = (database: DatabaseSync) =>
-  rows(database, "SELECT * FROM session_nodes").map((row) => {
-    const { archive_undo_marker: undoMarker, ...rest } = row;
+  rows(database, "SELECT * FROM session_nodes").map((session) => {
+    const { archive_undo_marker: undoMarker, ...rest } = session;
     expect(undoMarker ?? null).toBeNull();
     return rest;
   });

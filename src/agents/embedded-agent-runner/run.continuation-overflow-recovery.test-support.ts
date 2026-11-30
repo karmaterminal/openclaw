@@ -31,6 +31,30 @@ let overflowBaseRunParams: Awaited<
   ReturnType<typeof createSharedRunIntegrationSession>
 >["runParams"];
 
+/**
+ * The case's continuation config over the harness config. Upstream #203271 removed the implicit
+ * default model, so a case config must keep the harness's configured model.
+ */
+function withHarnessConfig<T extends { agents?: { defaults?: object } }>(config: T) {
+  const base = overflowBaseRunParams.config ?? {};
+  return {
+    ...base,
+    ...config,
+    agents: {
+      ...base.agents,
+      ...config.agents,
+      defaults: { ...base.agents?.defaults, ...config.agents?.defaults },
+    },
+  };
+}
+
+/**
+ * A provider limit under the declared 200k budget, in the first warning band below the built-in
+ * compaction trigger. Upstream #204210 moved that trigger from 75% (150k) to 85% (170k) of the
+ * window, so the overflow keeps its old place 15k under it.
+ */
+const UNDER_TRIGGER_OVERFLOW = "prompt is too long: 155000 tokens > 154000 maximum";
+
 /** Attempts report the case's own session id; the durable writer fence rejects any other. */
 function makeCaseAttemptResult(
   overrides?: Parameters<typeof makeAttemptResult>[0],
@@ -127,7 +151,7 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
 
     await runEmbeddedAgent({
       ...overflowBaseRunParams,
-      config,
+      config: withHarnessConfig(config),
     });
 
     expect(mockedCompactDirect).toHaveBeenCalledTimes(1);
@@ -164,7 +188,7 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
 
     await runEmbeddedAgent({
       ...overflowBaseRunParams,
-      config,
+      config: withHarnessConfig(config),
     });
 
     expect(
@@ -192,8 +216,7 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
     mockOverflowRetrySuccess({
       runEmbeddedAttempt: mockedRunEmbeddedAttempt,
       compactDirect: mockedCompactDirect,
-      // A provider limit under the declared budget overflows before the built-in trigger.
-      overflowMessage: "prompt is too long: 135000 tokens > 134000 maximum",
+      overflowMessage: UNDER_TRIGGER_OVERFLOW,
       beforeCompact: () => {
         sawCanonicalPressureEvent = peekSystemEventEntries(
           overflowBaseRunParams.sessionTarget.sessionKey,
@@ -201,7 +224,11 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
       },
     });
 
-    await runEmbeddedAgent({ ...overflowBaseRunParams, sessionKey: "", config });
+    await runEmbeddedAgent({
+      ...overflowBaseRunParams,
+      sessionKey: "",
+      config: withHarnessConfig(config),
+    });
 
     expect(sawCanonicalPressureEvent).toBe(true);
     expectLogExcludes(mockedLog.warn, "[session-key:missing] site=pi-runner.overflow-compaction");
@@ -211,14 +238,24 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
     const config = {
       agents: { defaults: { continuation: { enabled: true, contextPressureThreshold: 0.8 } } },
     };
-    const report = {
-      tools: { entries: [{ name: "continue_delegate" }] },
-    } as unknown as SessionSystemPromptReport;
+    // A whole report: upstream's session replica interns each report subtree it persists.
+    const report: SessionSystemPromptReport = {
+      source: "run",
+      generatedAt: 0,
+      systemPrompt: { chars: 0, projectContextChars: 0, nonProjectContextChars: 0 },
+      injectedWorkspaceFiles: [],
+      skills: { promptChars: 0, entries: [] },
+      tools: {
+        listChars: 0,
+        schemaChars: 0,
+        entries: [{ name: "continue_delegate", summaryChars: 0, schemaChars: 0 }],
+      },
+    };
     let warnings: string[] = [];
     mockOverflowRetrySuccess({
       runEmbeddedAttempt: mockedRunEmbeddedAttempt,
       compactDirect: mockedCompactDirect,
-      overflowMessage: "prompt is too long: 135000 tokens > 134000 maximum",
+      overflowMessage: UNDER_TRIGGER_OVERFLOW,
       overflowAttempt: { systemPromptReport: report },
       beforeCompact: () => {
         warnings = peekSystemEventEntries(overflowBaseRunParams.sessionKey)
@@ -227,7 +264,7 @@ describe("runEmbeddedAgent overflow recovery continuation", () => {
       },
     });
 
-    await runEmbeddedAgent({ ...overflowBaseRunParams, config });
+    await runEmbeddedAgent({ ...overflowBaseRunParams, config: withHarnessConfig(config) });
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("continue_delegate(mode='post-compaction'");
