@@ -202,6 +202,29 @@ describe("exact-run announcement results", () => {
     });
   });
 
+  // Continuation (karmaterminal): continuation items follow UP's Responses answer-item selection;
+  // other providers' text signatures (Gemini thought signatures) are not item ids.
+  it.each([
+    ["openai-responses", "msg_final", ["Final answer."]],
+    [
+      "google-generative-ai",
+      "Q2lNAQ==",
+      ["Draft. [[CONTINUE_DELEGATE: unsigned item +10s]]", "Final answer."],
+    ],
+  ] as const)(
+    "selects %s continuation items around a signed unphased answer",
+    async (api, signature, expected) => {
+      const child = completedChild("Final answer.");
+      const event = assistant(child.runId, "");
+      const content = [
+        { type: "text", text: "Draft. [[CONTINUE_DELEGATE: unsigned item +10s]]" },
+        { type: "text", text: "Final answer.", textSignature: signature },
+      ];
+      installTranscript([{ ...event, message: { ...event.message, api, content } }]);
+      await expect(readResult(child)).resolves.toMatchObject({ continuationParts: expected });
+    },
+  );
+
   it("recovers the complete multipart native answer beyond the terminal snapshot", async () => {
     const first = "long answer ".repeat(500).trim();
     const text = `${first}\nrequired-final-part`;

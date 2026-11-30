@@ -164,6 +164,9 @@ async function readSubagentRunFinalMessageUsing(
       content: typeof message.text === "string" ? message.text : message.content,
       stopReason: message.stopReason,
       phase: message.phase,
+      // Continuation (karmaterminal): signed unphased Responses items are the answer only when
+      // the source API is known; continuation hops must not read unsigned items beside them.
+      api: message.api,
     };
     const answer = display
       ? extractStoredAssistantText(message)
