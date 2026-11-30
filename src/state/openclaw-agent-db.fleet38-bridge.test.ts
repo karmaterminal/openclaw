@@ -137,6 +137,9 @@ function seedRows(database: DatabaseSync, authority: boolean): void {
 function seed(ddl: string, version: number, authority = false) {
   return (database: DatabaseSync) => {
     database.exec(ddl);
+    // Upstream #200533: a present AUTOINCREMENT session_pending_inputs table makes a crossing of 43
+    // keep a full image; these stores predate optional pending-input first use.
+    database.exec("DROP TABLE session_pending_inputs");
     seedVersion(database, version);
     seedRows(database, authority);
   };
@@ -155,10 +158,17 @@ const catalog = (database: DatabaseSync) =>
   rows(database, "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name");
 const hotTranscript = (database: DatabaseSync) =>
   rows(database, "SELECT CAST(rowid AS TEXT) AS id, * FROM transcript_events WHERE seq = 1");
+/** Upstream's 45 adds a nullable session_nodes column; migrated rows otherwise match exactly. */
+const sessionRows = (database: DatabaseSync) =>
+  rows(database, "SELECT * FROM session_nodes").map((row) => {
+    const { archive_undo_marker: undoMarker, ...rest } = row;
+    expect(undoMarker ?? null).toBeNull();
+    return rest;
+  });
 const snapshot = (database: DatabaseSync) => ({
   catalog: catalog(database),
   version: row(database, "PRAGMA user_version"),
-  sessions: rows(database, "SELECT * FROM session_nodes"),
+  sessions: sessionRows(database),
   transcript: hotTranscript(database),
 });
 
@@ -312,7 +322,7 @@ it.each([
       expect(authority).toHaveBeenCalledTimes(1);
       expect(tableSql(database, "session_recipient_authority")).toBe(authorityDefinition);
       expect(authorityRows(database)).toEqual([AUTHORITY]);
-      expect(rows(database, "SELECT * FROM session_nodes")).toEqual(before.sessions);
+      expect(sessionRows(database)).toEqual(before.sessions);
       expect(
         rows(
           database,
@@ -420,7 +430,7 @@ it("takes the jump-13 41 through upstream's 41 to 46 without losing recipient au
     expect(tableSql(database, "session_recipient_authority")).toBe(authorityDefinition);
     expect(tableSql(database, "session_creation_operations")).toBe(creation);
     expect(authorityRows(database)).toEqual([AUTHORITY]);
-    expect(rows(database, "SELECT * FROM session_nodes")).toEqual(before.sessions);
+    expect(sessionRows(database)).toEqual(before.sessions);
     expect(hotTranscript(database)).toEqual(before.transcript);
     expect(assertOpenClawMigrationWitnessPreserved(witness, agentWitness(database))).toEqual({
       warnings: [],

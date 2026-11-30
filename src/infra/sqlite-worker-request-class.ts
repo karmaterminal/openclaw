@@ -174,6 +174,9 @@ const coreCommands = new Set([
   "append",
   "appendChunk",
   "assistant",
+  // Continuation (karmaterminal): recipient-authority generations in the session sharing store.
+  "authority.capture",
+  "authority.read",
   "batch",
   "boards.applyOps",
   "boards.grant",
@@ -209,6 +212,8 @@ const coreCommands = new Set([
   "index.upgradeProviderKey",
   "index.writeEmbeddingRefusal",
   "index.writeMetadata",
+  // Frond (karmaterminal): #1536 worker-OOM reindex failure record.
+  "index.writeReindexFailure",
   "involvement",
   "list",
   "listPendingSessions",

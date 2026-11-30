@@ -334,8 +334,10 @@ describe("agent request reserved continuation run ids", () => {
   const cliClient = {
     connect: { client: { id: "cli", mode: "cli" }, scopes: ["operator.write"] },
   };
+  // Upstream: only an internal local or synthetic backend client is a backend caller.
   const backendClient = {
     connect: { client: { id: "gateway-client", mode: "backend" }, scopes: ["operator.write"] },
+    internal: { localBackendClient: true },
   };
 
   async function runReservedKeyPreflight(idempotencyKey: string, client: unknown) {

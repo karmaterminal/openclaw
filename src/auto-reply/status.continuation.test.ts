@@ -146,6 +146,8 @@ describe("buildStatusMessage", () => {
       queue: { mode: "collect", depth: 0 },
       pluginHealthLine: "🔌 Plugins: OK",
       subagentsLine: "🤖 Subagents: 1\n- active run",
+      // Upstream estimates cost asynchronously outside the builder and passes it in.
+      estimatedCostUsd: 0.002,
     });
     const normalized = normalizeTestText(text);
 

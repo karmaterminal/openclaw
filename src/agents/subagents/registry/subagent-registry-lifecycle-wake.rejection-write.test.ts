@@ -61,7 +61,12 @@ vi.mock("../requester-cron-authority.js", () => ({
 // the real pure helpers and replace only the process-wide run map.
 vi.mock("./subagent-registry-memory.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./subagent-registry-memory.js")>()),
-  subagentRuns: { confirmRetirement: vi.fn() },
+  subagentRuns: {
+    confirmRetirement: vi.fn(),
+    // Upstream's completion-authority helpers on the run map: one fixture row, one invocation.
+    selectCompletionAuthorityBatch: (observed: readonly unknown[]) => [...observed],
+    runWithCompletionAuthority: (_entry: unknown, run: () => unknown) => run(),
+  },
 }));
 // mock-isolation: Runtime log lines are dropped instead of writing to the terminal.
 vi.mock("../../../runtime.js", () => ({ defaultRuntime: { log: vi.fn() } }));

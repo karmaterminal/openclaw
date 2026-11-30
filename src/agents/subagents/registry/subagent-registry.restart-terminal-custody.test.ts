@@ -2,8 +2,9 @@
 // restart semantics (🌊's ruling, karmaterminal/openclaw-bootstrap#1727). A continuation
 // delegate hands custody to its `subagent_runs` row at admission (RFC
 // docs/design/continue-work-signal-v2.md §5.4.4), so that row is the per-child custody receipt.
-// 1. A graceful kill of an accepted delegate is terminal with a recorded interruption, and is
-//    never a successful return.
+// 1. A graceful shutdown stops an accepted delegate with an error outcome its requester is still
+//    owed (upstream #201544, 82e52b648c; 🌊's ruling on #201544 for openclaw/openclaw#129388). It is
+//    never a successful return, and the requester receives that one outcome after startup.
 // 2. A delegate row the previous Gateway lifecycle left running has no execution owner; the
 //    next activation settles it to an explicit interrupted outcome. It is never relaunched and
 //    carries no completion text.
@@ -19,7 +20,10 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import * as sessionEventHandoff from "../../../auto-reply/reply/session-event-handoff.js";
 import { getRuntimeConfig } from "../../../config/config.js";
-import { loadExactSessionEntry } from "../../../config/sessions/session-accessor.js";
+import {
+  loadExactSessionEntry,
+  replaceSessionEntry,
+} from "../../../config/sessions/session-accessor.js";
 import type { GatewayRequestContext } from "../../../gateway/server-methods/types.js";
 import { createContext } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
 import {
@@ -35,7 +39,6 @@ import { bindGatewayContextResolver } from "../../../plugins/runtime/gateway-req
 import { buildRuntimeFactsContext } from "../../runtime-facts-prompt.js";
 import { createSubagentsTool } from "../../tools/subagents-tool.js";
 import { resolveSubagentSessionAttachmentRootDir } from "../subagent-attachment-paths.js";
-import { PROVISIONAL_KILL_RECONCILIATION_MS } from "./subagent-registry-helpers.js";
 import { subagentRuns } from "./subagent-registry-memory.js";
 import { loadSubagentRegistryFromSqlite } from "./subagent-registry-state.fixture.test-support.js";
 import { writeSubagentSessionEntry } from "./subagent-registry.persistence.test-support.js";
@@ -63,12 +66,23 @@ async function addRunningChild(
   overrides: Partial<Omit<SubagentRunRecord, "runId">> = {},
 ): Promise<SubagentRunRecord> {
   const childSessionKey = `agent:main:subagent:${runId}`;
-  await writeSubagentSessionEntry({
+  const storePath = await writeSubagentSessionEntry({
     stateDir: fixture.stateDir,
     agentId: "main",
     sessionKey: childSessionKey,
     defaultSessionId: `sess-${runId}`,
   });
+  // Spawn records the child's lineage (createInitialSubagentSession); upstream #201970's
+  // restart root walk follows it from the child to its requester.
+  await replaceSessionEntry(
+    { storePath, sessionKey: childSessionKey },
+    {
+      sessionId: `sess-${runId}`,
+      updatedAt: Date.now(),
+      spawnedBy: parent,
+      parentSessionKey: parent,
+    },
+  );
   const startedAt = Date.now() - 1_000;
   await addSubagentRunForTests({
     runId,
@@ -130,40 +144,39 @@ function expectInterrupted(row: SubagentRunRecord | undefined) {
     outcome: { status: "error", error: expect.stringContaining("interrupted") },
   });
   expect(row?.completion?.resultText ?? undefined).toBeUndefined();
-  // Recorded as intentionally not delivered: nothing wakes or notifies the requester.
-  expect(row?.delivery).toMatchObject({ disposition: "intentional_non_delivery" });
+  // Nothing is delivered: nothing wakes or notifies the requester. Upstream #204260 retired the
+  // `intentional_non_delivery` disposition; the delivery state alone records it.
+  expect(row?.delivery).toEqual({ status: "not_required" });
 }
 
-function expectGracefullyKilled(row: SubagentRunRecord | undefined) {
+/** Upstream #201544: the shutdown's error outcome, still owed to the requester. */
+function expectGracefullyStopped(row: SubagentRunRecord | undefined) {
   expect(row?.execution).toMatchObject({
     status: "terminal",
     outcome: { status: "error", error: "Gateway stopped" },
   });
-  expect(row?.endedReason).toBe("subagent-killed");
+  expect(row?.endedReason).toBe("subagent-error");
   expect(row?.completion?.resultText ?? undefined).toBeUndefined();
 }
 
-it("1: a graceful kill of an accepted delegate is terminal with its interruption, never a success return", async () => {
+it("1: a graceful shutdown stops an accepted delegate with one owed outcome, never a success return", async () => {
   const child = await addRunningChild("graceful-delegate");
 
   await shutDownGracefully([child]);
-  const killed = loadSubagentRegistryFromSqlite().get("graceful-delegate");
-  expectGracefullyKilled(killed);
+  const stopped = loadSubagentRegistryFromSqlite().get("graceful-delegate");
+  expectGracefullyStopped(stopped);
+  // Owed, not delivered: the shutdown records the outcome and leaves delivery to startup.
+  expect(stopped?.delivery).toEqual({ status: "pending" });
+  expect(fixture.announce).not.toHaveBeenCalled();
 
   await restartGateway();
-  // The next lifecycle reconciles the kill, including after its reconciliation window passes.
-  vi.spyOn(Date, "now").mockReturnValue(
-    killed!.killReconciliation!.killedAt + PROVISIONAL_KILL_RECONCILIATION_MS + 1,
-  );
   await testing.sweepOnceForTests();
   await fixture.settle();
 
-  // Still the same interruption, inspectable by the parent, and its delivery is a recorded
-  // intentional non-delivery rather than a returned result.
-  const reconciled = loadSubagentRegistryFromSqlite().get("graceful-delegate");
-  expectGracefullyKilled(reconciled);
-  expect(reconciled?.delivery).toMatchObject({ disposition: "intentional_non_delivery" });
-  expect(fixture.announce).not.toHaveBeenCalled();
+  // The next lifecycle never relaunches it, and its requester receives that one outcome.
+  const delivered = loadSubagentRegistryFromSqlite().get("graceful-delegate");
+  expectGracefullyStopped(delivered);
+  expect(fixture.announce).toHaveBeenCalledTimes(1);
   expect(fixture.gateway).not.toHaveBeenCalled();
 });
 
@@ -346,10 +359,11 @@ it("3: the root's resume input does not stand in for a delegate's custody receip
   await addRunningChild("resume-unreached");
 
   await shutDownGracefully([reached]);
+  // Upstream #200533 moved queued-input custody to pending rows; the marker carries no ids.
   expect(
     loadExactSessionEntry({ agentId: "main", sessionKey: parent, storePath: parentStorePath })
       ?.entry.resumeAfterRestart,
-  ).toEqual({ queuedInputIds: [] });
+  ).toEqual({});
 
   const enqueue = vi
     .spyOn(sessionEventHandoff, "enqueueSessionEventForHost")
@@ -379,7 +393,7 @@ it("3: the root's resume input does not stand in for a delegate's custody receip
   expect(warn).not.toHaveBeenCalled();
   // ...and every accepted delegate still has its own terminal custody receipt.
   const durable = loadSubagentRegistryFromSqlite();
-  expectGracefullyKilled(durable.get("resume-reached"));
+  expectGracefullyStopped(durable.get("resume-reached"));
   expectInterrupted(durable.get("resume-unreached"));
   // On its resume turn the root reads each delegate's own outcome.
   const snapshot = await createSubagentsTool({ agentSessionKey: parent }).execute("wait", {
@@ -405,5 +419,7 @@ it("3: the root's resume input does not stand in for a delegate's custody receip
     ],
   });
   expect(fixture.gateway).not.toHaveBeenCalled();
-  expect(fixture.announce).not.toHaveBeenCalled();
+  // Only the stopped delegate owes its requester an outcome (upstream #201544); the unreached
+  // one settles quietly through this fork's restart custody.
+  expect(fixture.announce).toHaveBeenCalledTimes(1);
 });

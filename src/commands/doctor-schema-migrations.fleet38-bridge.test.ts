@@ -1,9 +1,9 @@
 // Frond (karmaterminal): fleet-38 bridge. Fork-only: Doctor's version phase takes the deployed
-// fleet's 38 (upstream's 38 plus recipient authority) and upstream's 39 to 42 inside their declared
+// fleet's 38 (upstream's 38 plus recipient authority) and upstream's 39 to 46 inside their declared
 // backup scopes, keeps authority rows, restores the exact predecessor, and leaves a bridged store
 // to the same cold-navigation backfill as any other. The fleet's 38 DDL stamped 39 (jump 9-F″) and
-// the jump-13 41 sit above their physical shape, so Doctor keeps an exact full image for them.
-// Every other 38-41 shape is refused before any write.
+// the jump-13 41 and the cont-v7/v8 fleet's 42 sit above their physical shape, so Doctor keeps an
+// exact full image for them. Every other 38-42 shape is refused before any write.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -37,6 +37,9 @@ const WITH_AUTHORITY = `${UPSTREAM}\n${AUTHORITY_DDL}`;
 const UPSTREAM40 = readCapturedAgentSchema("openclaw-agent-schema-v40.sql");
 const UPSTREAM41 = readCapturedAgentSchema("openclaw-agent-schema-v41.sql");
 const JUMP13 = readCapturedAgentSchema("openclaw-agent-schema-v41-jump13.sql");
+// Upstream's last 42 (6691acaed5) and the cont-v7/v8 fleet's 42 (64fcf01c06).
+const UPSTREAM42 = readCapturedAgentSchema("openclaw-agent-schema-v42.sql");
+const FLEET42 = readCapturedAgentSchema("openclaw-agent-schema-v42-fleet.sql");
 const AUTHORITY_ROW = {
   session_key: "agent:main:fleet-authority",
   epoch: "88888888-8888-4888-8888-888888888888",
@@ -95,7 +98,10 @@ function seedArchive(database: DatabaseSync, sessionId: string): void {
 function stage(pathname: string, ddl: string, version: number, authority: boolean): DatabaseSync {
   fs.mkdirSync(path.dirname(pathname), { recursive: true });
   const database = new DatabaseSync(pathname);
+  // Upstream #200533: a present AUTOINCREMENT session_pending_inputs table makes any crossing of
+  // 43 keep a full image; these stores predate optional pending-input first use.
   database.exec(`${ddl}
+    DROP TABLE session_pending_inputs;
     PRAGMA user_version = ${version};
     INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
       VALUES ('primary', 'agent', ${version}, 'main', 1, 1);
@@ -154,8 +160,12 @@ const SHAPES = [
     version: 38,
     authority: true,
     scope: [
+      "agent_tool_usage",
       "schema_meta",
       "session_creation_operations",
+      "session_members",
+      "session_nodes",
+      "session_pending_inputs",
       "session_recipient_authority",
       "session_transcript_active_event_facts",
       "transcript_events",
@@ -167,8 +177,12 @@ const SHAPES = [
     version: 39,
     authority: false,
     scope: [
+      "agent_tool_usage",
       "schema_meta",
       "session_creation_operations",
+      "session_members",
+      "session_nodes",
+      "session_pending_inputs",
       "session_recipient_authority",
       "session_transcript_active_event_facts",
     ],
@@ -199,7 +213,7 @@ async function runDoctor(env: NodeJS.ProcessEnv, pathname: string, foundVersion:
 }
 
 it.each(SHAPES)(
-  "takes the $shape store to 42 through Doctor and restores it from its declared backup",
+  "takes the $shape store to 46 through Doctor and restores it from its declared backup",
   async ({ ddl, version, authority, scope }) => {
     await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
       openOpenClawStateDatabase({ env: state.env });
@@ -251,7 +265,7 @@ it.each(SHAPES)(
       }
       expect(database.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
 
-      // A bridged store reaches the same Doctor backfill as any other 42.
+      // A bridged store reaches the same Doctor backfill as any other 46.
       const backfill = await migrateSessionColdNavigation({ env: state.env });
       expect(backfill.warnings).toEqual([]);
       expect(database.prepare("SELECT session_id, seq FROM transcript_events").all()).toEqual([
@@ -278,8 +292,9 @@ it.each(SHAPES)(
 it.each([
   { shape: "fleet-shaped 39", ddl: FLEET, version: 39 },
   { shape: "jump-13 41", ddl: JUMP13, version: 41 },
+  { shape: "cont-v7/v8 fleet 42", ddl: FLEET42, version: 42 },
 ] as const)(
-  "keeps an exact full image of the $shape store through Doctor, then migrates it to 42",
+  "keeps an exact full image of the $shape store through Doctor, then migrates it to 46",
   async ({ ddl, version }) => {
     await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
       openOpenClawStateDatabase({ env: state.env });
@@ -330,6 +345,9 @@ it.each([
   // Ronan's j14 ruling: an unknown same-version 41 is refused, never relabelled.
   ["a 41 with authority and active event facts", `${UPSTREAM41}\n${AUTHORITY_DDL}`, 41],
   ["a 41 without authority or active event facts", UPSTREAM40, 41],
+  // cont-v9: an unknown same-version 42 is refused, never relabelled.
+  ["a 42 with authority and tool usage", `${UPSTREAM42}\n${AUTHORITY_DDL}`, 42],
+  ["a 42 without authority or tool usage", UPSTREAM41, 42],
 ] as const)("refuses %s before any write", async (_shape, ddl, version) => {
   await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
     openOpenClawStateDatabase({ env: state.env });

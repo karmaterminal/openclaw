@@ -249,7 +249,7 @@ describe("memory search config", () => {
       searchSources: ["memory"],
     });
     expect(FIELD_HELP["memory.search.sources"]).toContain(
-      "transcripts stay indexed for private cross-conversation recall even when this list omits",
+      "chats stay indexed for private cross-conversation recall even when this list omits",
     );
   });
 

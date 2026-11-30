@@ -113,7 +113,9 @@ describe("spawnSubagentDirect continuation launch key at the Gateway boundary", 
       `${JSON.stringify({
         session: { mainKey: "main", scope: "per-sender" },
         agents: {
-          defaults: { workspace: stateDir },
+          // Upstream #203271 removed the implicit default model; spawn needs a configured one
+          // (as withSpawnTestModel supplies).
+          defaults: { model: { primary: "openai/gpt-6-astra" }, workspace: stateDir },
           entries: { main: { workspace: stateDir } },
         },
       })}\n`,

@@ -416,6 +416,7 @@ export const createTelegramMessageProcessor = (
                 ? dropped.error
                 : new Error("telegram spooled queue drop was not completed");
             }
+            await drainLifecycle?.onDropped?.(reason);
           },
         });
         if (adopted) {

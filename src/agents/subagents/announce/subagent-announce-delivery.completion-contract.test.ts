@@ -366,11 +366,12 @@ describe("deliverSubagentAnnouncement completion delivery", () => {
       }),
     });
 
+    // The gate holds: the suppressed final is not counted as delivered. Upstream #204178 and
+    // #204260 retired the `visible_reply_missing` reason and its fixed error text.
     expectRecordFields(result, {
       delivered: false,
       path: "direct",
-      reason: "visible_reply_missing",
-      error: "completion agent did not produce a visible reply",
+      reason: undefined,
     });
   });
 

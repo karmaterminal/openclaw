@@ -15,6 +15,7 @@ import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import { createTestGatewayScheduler } from "../test-utils/gateway-scheduler-clock.js";
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { makeCronJob } from "./delivery.test-helpers.js";
+import { admitScheduledOccurrence } from "./execution-context-admission.js";
 import { CronService } from "./service.js";
 import { createNoopLogger } from "./service.test-harness.js";
 import { abortActiveCronTaskRuns } from "./service/active-run-cancellation.js";
@@ -58,6 +59,9 @@ it("runs continue_work elected by a room-session heartbeat in the same session",
       const deps: Omit<CronServiceDeps, "scheduler"> = {
         storePath,
         cronEnabled: true,
+        // Upstream #205297: a scheduled run starts only on its admitted occurrence.
+        admitScheduledOccurrence: ({ job }) =>
+          admitScheduledOccurrence({ cfg: config, job, agentId: scope.agentId, trigger: "cron" }),
         defaultAgentId: scope.agentId,
         log: createNoopLogger(),
         resolveSessionEventTarget: () => scope,

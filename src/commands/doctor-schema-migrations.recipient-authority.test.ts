@@ -15,7 +15,8 @@ import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../state/openclaw-agent-db-contra
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import { ensureOpenClawAgentDatabaseSchema } from "../state/openclaw-agent-db-schema.js";
 import { closeOpenClawAgentDatabasesAsync } from "../state/openclaw-agent-db.js";
-import { withoutSessionRecipientAuthoritySchema } from "../state/openclaw-agent-recipient-authority-schema.js";
+import { sessionRecipientAuthoritySchemaSql } from "../state/openclaw-agent-recipient-authority-schema.js";
+import { getOpenClawAgentMigrationSchema } from "../state/openclaw-agent-schema-history.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "../state/openclaw-agent-schema.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "../state/openclaw-state-db-contract.js";
 import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
@@ -44,15 +45,24 @@ function stageAgentDatabase(pathname: string, version: number, authority: boolea
   fs.mkdirSync(path.dirname(pathname), { recursive: true });
   const database = new DatabaseSync(pathname);
   // Both 38 histories predate upstream's 39 transcript payload constraint, 40 receipt table and 41
-  // active-event-facts companion.
-  const upstream40 = withoutAgentActiveEventFacts(OPENCLAW_AGENT_SCHEMA_SQL);
-  const schema =
+  // active-event-facts companion. cont-v9: shapes derive from upstream's 41, since the current
+  // schema now carries upstream's 42-45; the jump-8 candidate's 38 adds the authority table.
+  const upstream41 = getOpenClawAgentMigrationSchema(41);
+  const upstream40 = withoutAgentActiveEventFacts(upstream41);
+  const historical =
     version < 40
       ? withoutAgentColdNavigation(withoutAgentCreationOperations(upstream40))
       : version < 41
         ? upstream40
-        : OPENCLAW_AGENT_SCHEMA_SQL;
-  database.exec(authority ? schema : withoutSessionRecipientAuthoritySchema(schema));
+        : upstream41;
+  database.exec(
+    authority
+      ? `${historical}\n${sessionRecipientAuthoritySchemaSql(OPENCLAW_AGENT_SCHEMA_SQL)}`
+      : historical,
+  );
+  // Upstream #200533: a present AUTOINCREMENT session_pending_inputs table makes any crossing of
+  // 43 keep a full image; these stores predate optional pending-input first use.
+  database.exec("DROP TABLE session_pending_inputs");
   database.exec(`
     PRAGMA user_version = ${version};
     INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
@@ -98,7 +108,7 @@ function readStore(database: DatabaseSync) {
 }
 
 it.each(SHAPES)(
-  "takes the $shape agent store to 42 through Doctor, re-runs as a no-op, and restores it",
+  "takes the $shape agent store to 46 through Doctor, re-runs as a no-op, and restores it",
   async ({ version, authority }) => {
     await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
       const stateDatabase = openOpenClawStateDatabase({ env: state.env });

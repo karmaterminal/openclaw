@@ -21,6 +21,7 @@ import {
 } from "../../src/state/openclaw-agent-db-schema-helpers.js";
 import {
   getAgentFleet38MigrationSchema,
+  getAgentFleet42MigrationSchema,
   getAgentJump13Schema41MigrationSchema,
 } from "../../src/state/openclaw-agent-fleet38-bridge.js";
 import {
@@ -261,8 +262,10 @@ export function listSqliteSchemaInputs(): SqliteSchemaInput[] {
   add("agent-fleet-version-26", "agent", getOpenClawAgentFleetSchema26MigrationSchema());
   // Frond (karmaterminal): fleet-38 bridge. The fleet's own 38 is upstream's 38 plus authority.
   add("agent-fleet-version-38", "agent", getAgentFleet38MigrationSchema());
-  // The jump-13 candidate's 41 is upstream's 40 plus authority; it migrates to 42 by its markers.
+  // The jump-13 candidate's 41 is upstream's 40 plus authority; it migrates to 46 by its markers.
   add("agent-jump13-version-41", "agent", getAgentJump13Schema41MigrationSchema());
+  // The cont-v7/v8 fleet's 42 is upstream's 41 plus authority; it migrates to 46 by its markers.
+  add("agent-fleet-version-42", "agent", getAgentFleet42MigrationSchema());
   for (const [id, sql] of [
     ["agent-v14-core", AGENT_V14_CORE_SCHEMA_SQL],
     ["agent-v14-session-sharing", AGENT_V14_SESSION_SHARING_SCHEMA_SQL],
