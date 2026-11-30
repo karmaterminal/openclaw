@@ -34,6 +34,7 @@ import {
 } from "./user-turn-transcript-admission.js";
 import { registerUserTurnInputDispatch } from "./user-turn-transcript-input-run.js";
 import { persistUserTurnInput, stageUserTurnPendingInput } from "./user-turn-transcript-media.js";
+import { createUserTurnPersistenceErrorHandler } from "./user-turn-transcript-persistence-error.js";
 import { createUserTurnProcessingCompletion } from "./user-turn-transcript-processing.js";
 import {
   capturePersistedModelPromptProjection,
@@ -131,22 +132,13 @@ export function createUserTurnTranscriptRecorder(
       }
     },
   );
-  const deliveryAcks = createSessionDeliveryAckReplacement(message);
-  const replaceSessionDeliveryAckIds = (deliveryIds: readonly string[]): boolean => {
-    if (
-      pendingInput ||
-      staging ||
-      selfPersistencePromise ||
-      runtimePersistencePromise ||
-      runtimePersisted ||
-      committedInput ||
-      persistedResult
-    ) {
-      return false;
-    }
-    deliveryAcks.replace(deliveryIds);
-    return true;
-  };
+  // Continuation: ack replacement closes once staging or any persistence has begun.
+  const deliveryAcks = createSessionDeliveryAckReplacement(
+    message,
+    () =>
+      [pendingInput, staging, selfPersistencePromise, runtimePersistencePromise].some(Boolean) ||
+      [runtimePersisted, committedInput, persistedResult].some(Boolean),
+  );
 
   const adoptPendingInput = (receipt: NonNullable<typeof pendingInput>) => {
     pendingInput = receipt;
@@ -170,23 +162,7 @@ export function createUserTurnTranscriptRecorder(
       : next;
   };
 
-  const handlePersistenceError = (error: unknown) => {
-    if (params.onPersistenceError) {
-      try {
-        params.onPersistenceError(error);
-      } catch {
-        // Diagnostics cannot change an already committed transcript outcome.
-      }
-      return;
-    }
-    void import("../globals.js")
-      .then(({ logVerbose }) => {
-        logVerbose(
-          `failed to persist ${params.errorContext ?? "user turn transcript"}: ${String(error)}`,
-        );
-      })
-      .catch(() => undefined);
-  };
+  const handlePersistenceError = createUserTurnPersistenceErrorHandler(params);
 
   const resolveMessageForPersistence = async (): Promise<PersistedUserTurnMessage | undefined> => {
     if (!params.message && params.resolveInput && !resolvedMessagePromise) {
@@ -632,7 +608,7 @@ export function createUserTurnTranscriptRecorder(
     get validateCommittedReplay() {
       return pendingInput?.validateCommittedReplay;
     },
-    replaceSessionDeliveryAckIds,
+    replaceSessionDeliveryAckIds: deliveryAcks.replaceIfOpen,
     replaceTextBeforePersistence: (text) => {
       if (pendingInput || persistedResult || runtimePersisted || sentToProvider) {
         return;

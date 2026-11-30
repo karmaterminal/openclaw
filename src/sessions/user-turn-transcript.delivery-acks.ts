@@ -5,7 +5,10 @@ import type { PersistedUserTurnMessage } from "./user-turn-input.types.js";
  * fully replaces the message's ids before persistence (an empty set removes them).
  * The recorder decides when replacement is still allowed.
  */
-export function createSessionDeliveryAckReplacement(initial: PersistedUserTurnMessage | undefined) {
+export function createSessionDeliveryAckReplacement(
+  initial: PersistedUserTurnMessage | undefined,
+  isClosed: () => boolean = () => false,
+) {
   const ids = new Set<string>();
   let replaced = false;
   const add = (deliveryIds: readonly unknown[]) => {
@@ -21,11 +24,20 @@ export function createSessionDeliveryAckReplacement(initial: PersistedUserTurnMe
     replaced = true;
     add(initialIds);
   }
+  const replace = (deliveryIds: readonly string[]) => {
+    replaced = true;
+    ids.clear();
+    add(deliveryIds);
+  };
   return {
-    replace(deliveryIds: readonly string[]) {
-      replaced = true;
-      ids.clear();
-      add(deliveryIds);
+    replace,
+    /** The recorder's replaceSessionDeliveryAckIds: false once `isClosed` reports staging or persistence. */
+    replaceIfOpen: (deliveryIds: readonly string[]): boolean => {
+      if (isClosed()) {
+        return false;
+      }
+      replace(deliveryIds);
+      return true;
     },
     apply(candidate: PersistedUserTurnMessage | undefined): PersistedUserTurnMessage | undefined {
       if (!candidate || !replaced) {

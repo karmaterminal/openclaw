@@ -41,6 +41,18 @@ export function buildNativeSpawnAcceptance(params: {
   };
 }
 
+/** Continuation delegate admission, checked at registry acceptance and after publication. */
+export function buildDelegateAdmissionChecks(
+  ctx: SpawnSubagentContext,
+): Pick<PipelineParams, "assertRegistrationAdmission" | "assertPostPublicationAdmission"> {
+  return {
+    assertRegistrationAdmission: () =>
+      ctx.continuationDelegateAdmission?.assertCurrent("registry-acceptance"),
+    assertPostPublicationAdmission: () =>
+      ctx.continuationDelegateAdmission?.assertCurrent("final-acceptance"),
+  };
+}
+
 /**
  * Registration rollback wiring. The accepted child run id and session identity are read
  * when a rollback is recorded, since both advance after the pipeline starts.

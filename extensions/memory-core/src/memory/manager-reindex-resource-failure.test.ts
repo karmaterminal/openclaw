@@ -10,6 +10,7 @@ import {
   createManagerIndexFixture,
   memoryIndexFixtureWriter,
 } from "./manager-index.test-support.js";
+import { reindexFailureWriter } from "./manager-reindex-failure-writer.js";
 import type { MemoryIndexManager } from "./manager.js";
 
 const memory = await import("./index.js");
@@ -125,9 +126,7 @@ describe("memory reindex worker memory failures", () => {
 
   it("keeps blocking when the worker OOM also loses its record write, then records it", async () => {
     const { manager, time, openShadow } = await failingRebuild();
-    vi.spyOn(MemoryIndexDatabase.prototype, "writeReindexFailure").mockRejectedValueOnce(
-      workerHeapOutOfMemory(),
-    );
+    vi.spyOn(reindexFailureWriter, "write").mockRejectedValueOnce(workerHeapOutOfMemory());
 
     await expect(manager.sync()).rejects.toThrow("JS heap out of memory");
     expect(readPersistedFailure(manager)).toBeNull();

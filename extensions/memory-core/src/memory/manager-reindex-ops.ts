@@ -26,6 +26,7 @@ import {
   publishPostgresMemoryStage,
   withPostgresMemoryReindex,
 } from "./manager-postgres-reindex.js";
+import { reindexFailureWriter } from "./manager-reindex-failure-writer.js";
 import {
   describeMemoryReindexResourceFailure,
   nextMemoryReindexResourceFailure,
@@ -138,7 +139,7 @@ export abstract class MemoryManagerReindexOps extends MemoryManagerSourceSyncOps
       return;
     }
     try {
-      await this.publishedDatabase.writeReindexFailure(failure);
+      await reindexFailureWriter.write(this.publishedDatabase, failure);
     } catch (err) {
       log.warn(`failed to record memory reindex resource failure: ${formatErrorMessage(err)}`);
     }

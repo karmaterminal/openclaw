@@ -50,6 +50,7 @@ import {
   prepareAgentRestartRecovery,
   resumeMarkedSessions,
 } from "./session-restart-resume.js";
+import { expectRetainedRestartTombstone } from "./session-restart-resume.tombstone.test-support.js";
 import * as systemTurnAuthority from "./session-sharing-authorization-async.js";
 
 it("requests original recorded custody only at the actual marked restart admission", () =>
@@ -900,13 +901,7 @@ it("resumes recent interrupted legacy cycles once and settles crash inputs", () 
           .get(`agent:main:${name}`);
         expect(JSON.parse(String(persisted?.entry_json))).not.toHaveProperty("mainRestartRecovery");
       }
-      const retired = database.db
-        .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
-        .get("agent:main:retired");
-      expect(JSON.parse(String(retired?.entry_json)).mainRestartRecovery).toMatchObject({
-        cycleId: "retired",
-        tombstone: { reason: "stopped" },
-      });
+      expectRetainedRestartTombstone(database, "retired", { reason: "stopped" });
       expect(dispatch).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
     } finally {

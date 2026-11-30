@@ -14,7 +14,6 @@ import {
   quoteSqliteIdentifier,
 } from "../infra/sqlite-schema-sql.js";
 import { AGENT_COLD_NAVIGATION_SCHEMA_VERSION as target } from "./openclaw-agent-db-contract.js";
-import { agentDatabaseIntegrityBeforeMutationSteps } from "./openclaw-agent-db-schema-admission.js";
 import {
   assertOpenClawAgentSchemaContains,
   getOpenClawAgentMigrationSchema,
@@ -230,7 +229,7 @@ it("checks pending-input mutation integrity before crossing from v38 to the curr
     const observer = observeSqliteReadSql(requireNodeSqlite().StatementSync.prototype);
     try {
       // Continuation (karmaterminal): the startup gate's crossing to the current schema also
-      // includes recipient authority (41), so this checks the v39 crossing's own gate.
+      // includes recipient authority (46), so this checks the v39 crossing's own gate.
       for (const check of sqliteIntegrityCheckSteps(
         database,
         database.location()!,

@@ -702,4 +702,3 @@ export async function preflightDiscordMessage(
     canDetectMention,
   };
 }
-/* oxlint-disable max-lines -- TODO: split this grandfathered oversized file. */

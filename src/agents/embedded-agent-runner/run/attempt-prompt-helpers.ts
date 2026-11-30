@@ -138,6 +138,24 @@ export function resolveAttemptPromptMode(
     : promptMode;
 }
 
+/**
+ * Continuation (karmaterminal): host dispatch's prompt mode for the attempt it hands every
+ * harness, resolved against the dispatch's canonical session key.
+ */
+export function resolveDispatchPromptMode(
+  attempt: Parameters<typeof resolveAttemptPromptMode>[0],
+  sessionKey: string | undefined,
+): PromptMode {
+  return resolveAttemptPromptMode({
+    promptMode: attempt.promptMode,
+    modelRun: attempt.modelRun,
+    sessionKey,
+    toolsAllow: attempt.toolsAllow,
+    trigger: attempt.trigger,
+    inputProvenance: attempt.inputProvenance,
+  });
+}
+
 /** User-visible runs warn when transcript repair had to merge an orphaned user turn. */
 export function shouldWarnOnOrphanedUserRepair(
   trigger: EmbeddedRunAttemptParams["trigger"],

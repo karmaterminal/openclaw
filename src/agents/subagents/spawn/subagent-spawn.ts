@@ -8,7 +8,6 @@ import { hasDeliveryTargetFields } from "../../../utils/delivery-context.shared.
 import { runWithAgentToolSourceExecutionScope } from "../../agent-tool-source-execution-guard.js";
 import { prepareNativeDelegatedToolPolicy } from "../../delegated-tool-policy.js";
 import { runSpawnPipeline, type SpawnBackendAdapter } from "../../spawn-pipeline.js";
-import { withGatewayToolOperatorContinuation } from "../../tools/gateway-caller-context.js";
 import {
   buildContinuationSessionPatch,
   type ContinuationSpawnParams,
@@ -23,7 +22,7 @@ import {
   cleanupFailedSpawnBeforeAgentStart,
   cleanupProvisionalSession,
 } from "./subagent-spawn-cleanup.js";
-import { activateSubagentCollectorSwarmRun } from "./subagent-spawn-collector-activation.js";
+import { activateCollectorAfterRegistration } from "./subagent-spawn-collector-activation.js";
 import {
   createCollectorPreparationHold,
   type CollectorCleanupOptions,
@@ -597,61 +596,40 @@ export async function spawnSubagentDirect(
           };
         },
         ...acceptance.buildNativeSpawnAcceptance({ collect: params.collect === true, ctx }),
-        assertRegistrationAdmission: () =>
-          ctx.continuationDelegateAdmission?.assertCurrent("registry-acceptance"),
-        assertPostPublicationAdmission: () =>
-          ctx.continuationDelegateAdmission?.assertCurrent("final-acceptance"),
+        ...acceptance.buildDelegateAdmissionChecks(ctx),
         onAcceptanceConfirmed: () =>
           notifyHomeOfAcceptedSubagentSession(cfg, childEntry, childSessionKey, targetAgentId),
         afterRegistration: async (state, runId, registrationScope) => {
           ctx.continuationDelegateAdmission?.assertCurrent("lifecycle-publication");
-          if (params.collect && swarmGroupId && swarmSchedulerGroupKey) {
-            for (
-              let claim = registrationScope?.waitForClaim();
-              claim;
-              claim = registrationScope?.waitForClaim()
-            ) {
-              await claim;
-            }
-            const canLaunch = registrationScope?.canLaunch() !== false;
-            if (swarmReservation?.isCurrent() !== false) {
-              // The scheduler also settles registrations that have lost launch authority.
-              const selection = { operatorAuthority, requesterOrigin: requester?.requesterOrigin };
-              // Run activation under the named requester's retained operator authority (d0dcc9dedd).
-              withGatewayToolOperatorContinuation(selection, () =>
-                activateSubagentCollectorSwarmRun(swarmSchedulerGroupKey, {
-                  childRunId: runId,
-                  childSessionKey,
-                  requesterSessionKey: requesterInternalKey,
-                  gatewayContextResolver,
-                  // Queued launch requires BOTH live operator authority and live
-                  // registration/continuation ownership. Authority is
-                  // threaded here, not derived from chain state.
-                  operatorAuthority,
-                  releaseOperatorAuthority: preparationHold.releaseAuthority,
-                  cleanupOwner,
-                  registrationScope,
-                  preparation: state.contextEnginePreparation,
-                  provisionalSessionIdentity,
-                  launchChildRun,
-                  recordParticipant: recordRequesterParticipation,
-                  emitSpawnLifecycleHooks: spawnLifecycle.spawned,
-                  cleanupFailedSpawn,
-                }),
-              );
-            } else {
-              if (canRetireReservation?.() !== false) {
-                swarmReservation?.withdraw();
-              }
-              await settlePreparedContextEngine(
-                contextEnginePreparation,
-                !canLaunch && canCleanupCreatedSession?.() !== false,
-              );
-            }
-            contextEnginePreparation = undefined;
-          } else {
+          if (!(params.collect && swarmGroupId && swarmSchedulerGroupKey)) {
             await spawnLifecycle.spawned(runId);
+            return;
           }
+          await activateCollectorAfterRegistration({
+            groupKey: swarmSchedulerGroupKey,
+            registrationScope,
+            reservation: swarmReservation,
+            canRetireReservation,
+            canCleanupCreatedSession,
+            contextEnginePreparation,
+            requesterOrigin: requester?.requesterOrigin,
+            launch: {
+              childRunId: runId,
+              childSessionKey,
+              requesterSessionKey: requesterInternalKey,
+              gatewayContextResolver,
+              operatorAuthority,
+              releaseOperatorAuthority: preparationHold.releaseAuthority,
+              cleanupOwner,
+              preparation: state.contextEnginePreparation,
+              provisionalSessionIdentity,
+              launchChildRun,
+              recordParticipant: recordRequesterParticipation,
+              emitSpawnLifecycleHooks: spawnLifecycle.spawned,
+              cleanupFailedSpawn,
+            },
+          });
+          contextEnginePreparation = undefined;
         },
         ...acceptance.buildRegistrationRollback(() => ({
           gatewayRunId: acceptedChildRunId,

@@ -55,9 +55,15 @@ function bridgedWitnessMissingTable(witness: WitnessShape): string | undefined {
     : undefined;
 }
 
-/** Whether a bridged witness lacks upstream's additive table under its marker. */
-export function isBridgedWitnessWithoutTable(witness: WitnessShape, table: string): boolean {
-  return bridgedWitnessMissingTable(witness) === table;
+/** Upstream's additive tables a witness holds at its version; a bridged witness lacks one. */
+export function expectedAdditiveAgentTables(
+  witness: WitnessShape,
+  additive: ReadonlyMap<string, number>,
+): string[] {
+  const missing = bridgedWitnessMissingTable(witness);
+  return [...additive]
+    .filter(([table, version]) => witness.schemaVersion >= version && table !== missing)
+    .map(([table]) => table);
 }
 
 /**

@@ -31,7 +31,7 @@ import { assertMigrationWitnessRegistryPreserved } from "./openclaw-migration-wi
 import {
   AGENT_WITNESS_SCHEMA_VERSIONS,
   assertAgentWitnessHistoricalSchema,
-  isBridgedWitnessWithoutTable,
+  expectedAdditiveAgentTables,
   omitAddedRecipientAuthority,
   RECIPIENT_AUTHORITY_TABLE,
 } from "./openclaw-migration-witness.continuation.js";
@@ -121,12 +121,7 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
           "transcript_events",
           "session_key_contract",
           "session_canonical_validation_pending",
-          ...[...ADDITIVE_AGENT_TABLES]
-            .filter(
-              ([table, version]) =>
-                witness.schemaVersion >= version && !isBridgedWitnessWithoutTable(witness, table),
-            )
-            .map(([table]) => table),
+          ...expectedAdditiveAgentTables(witness, ADDITIVE_AGENT_TABLES),
         ]
       : witness.role === "global"
         ? ["schema_meta", "config_machine_state"]
