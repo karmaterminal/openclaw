@@ -4,10 +4,13 @@ import { asNullableRecord } from "../../packages/normalization-core/src/record-c
 import { normalizeControlUiBuildInfo } from "../../ui/src/build-info-normalizers.ts";
 import { normalizeBuildTimestamp, resolveBuildInfo, type BuildInfo } from "../write-build-info.ts";
 
+// Frond (karmaterminal): a host that declares no capability list passes through without one.
+type VitestWorkerBuildInfo = Omit<BuildInfo, "capabilities"> & { capabilities?: string[] };
+
 export function resolveVitestWorkerBuildInfo(
   rootDir: string,
   env: NodeJS.ProcessEnv = process.env,
-): BuildInfo {
+): VitestWorkerBuildInfo {
   let contents: string;
   try {
     contents = fs.readFileSync(path.join(rootDir, "dist/build-info.json"), "utf8");
@@ -41,12 +44,15 @@ export function resolveVitestWorkerBuildInfo(
       commit: normalized.commit,
       builtAt: value.builtAt,
       buildId: value.buildId,
-      // Frond (karmaterminal): workers report the parent build's declared capabilities.
-      capabilities: Array.isArray(value.capabilities)
-        ? value.capabilities.filter(
-            (capability): capability is string => typeof capability === "string",
-          )
-        : [],
+      // Frond (karmaterminal): workers report the parent build's declared capabilities, and
+      // declare none when it declares none, so the inherited identity stays the host's own.
+      ...(Array.isArray(value.capabilities)
+        ? {
+            capabilities: value.capabilities.filter(
+              (capability): capability is string => typeof capability === "string",
+            ),
+          }
+        : {}),
     };
   } catch {
     throw new Error("Invalid host dist/build-info.json for compiled test workers");

@@ -42,7 +42,22 @@ it("keeps source-only build synthesis when host metadata is absent", async ({ on
       commit: overrides.GIT_COMMIT,
       builtAt: overrides.OPENCLAW_BUILD_TIMESTAMP,
       buildId: overrides.OPENCLAW_CONTROL_UI_BUILD_ID,
+      // Frond (karmaterminal): source synthesis declares this checkout's build capabilities.
+      capabilities: ["continuation-turn-start-fence"],
     });
+  });
+});
+
+// Frond (karmaterminal): a host's declared capabilities are part of the identity workers inherit.
+it("inherits the host's declared build capabilities", async ({ onTestFinished }) => {
+  const lifetime = createFixtureLifetime();
+  onTestFinished(() => lifetime.cleanup());
+  await lifetime.run(async () => {
+    const root = lifetime.createTempDir("worker-build-info-", os.tmpdir());
+    const declared = { ...host, capabilities: ["continuation-turn-start-fence"] };
+    fs.mkdirSync(path.join(root, "dist"));
+    fs.writeFileSync(path.join(root, "dist/build-info.json"), JSON.stringify(declared));
+    expect(resolveVitestWorkerBuildInfo(root, overrides)).toEqual(declared);
   });
 });
 
