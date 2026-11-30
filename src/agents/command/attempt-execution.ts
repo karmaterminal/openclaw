@@ -71,11 +71,12 @@ import {
 } from "./attempt-auth-selection.js";
 import { startAttemptContinuation } from "./attempt-execution.continuation.js";
 import {
-  resolveClaudeCliFallbackPrelude,
+  buildClaudeCliFallbackContextPrelude,
   resolveCompletionToolPolicy,
   claudeCliSessionTranscriptHasContent,
   resolveFallbackRetryPrompt,
   rebaseExecApprovalContinuationPromptRange,
+  resolveExecApprovalContinuationTranscript,
 } from "./attempt-execution.helpers.js";
 import type { AgentAttemptParams } from "./attempt-execution.types.js";
 import { buildCommonCommandRunParams } from "./attempt-run-params.js";
@@ -164,7 +165,15 @@ export async function runAgentAttempt(params: AgentAttemptParams) {
     completionToolPolicies !== undefined &&
     isToolAllowedByPolicies("message", Object.values(completionToolPolicies)) &&
     isRuntimeToolAllowed("message", params.opts.toolsAllow);
-  const claudeCliFallbackPrelude = await resolveClaudeCliFallbackPrelude(params, isRawModelRun);
+  const claudeCliFallbackPrelude =
+    !isRawModelRun &&
+    params.isFallbackRetry &&
+    isClaudeCliProvider(params.originalProvider) &&
+    !isClaudeCliProvider(params.providerOverride)
+      ? await buildClaudeCliFallbackContextPrelude({
+          cliSessionId: getCliSessionBinding(params.sessionEntry, "claude-cli")?.sessionId,
+        })
+      : "";
   const resolvedPrompt = resolveFallbackRetryPrompt({
     body: params.body,
     isFallbackRetry: params.isFallbackRetry,
@@ -179,12 +188,8 @@ export async function runAgentAttempt(params: AgentAttemptParams) {
     prompt: effectivePrompt,
     range: params.opts.execApprovalContinuationPromptRange,
   });
-  const continuationTranscriptBody = params.opts.execApprovalContinuationPromptRange
-    ? (params.transcriptBody ?? params.body)
-    : params.transcriptBody;
-  const continuationTranscriptPromptRange =
-    params.opts.execApprovalContinuationTranscriptPromptRange ??
-    params.opts.execApprovalContinuationPromptRange;
+  const { continuationTranscriptBody, continuationTranscriptPromptRange } =
+    resolveExecApprovalContinuationTranscript(params);
   const bootstrapPromptWarningSignaturesSeen = resolveBootstrapWarningSignaturesSeen(
     params.sessionEntry?.systemPromptReport,
   );

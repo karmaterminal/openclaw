@@ -35,7 +35,6 @@ import {
   isClaudeToolUseBlockType,
 } from "../cli-output-records.js";
 import { cliBackendLog } from "../cli-runner/log.js";
-import { getCliSessionBinding } from "../cli-session.js";
 import { resolveClaudeCliProjectDirForWorkspace } from "./claude-cli-project-dir.js";
 import type { AgentCommandOpts } from "./types.js";
 
@@ -348,10 +347,7 @@ function formatFallbackTurns(
   return lines.join("\n");
 }
 
-/**
- * Prefer the harvested summary, then retain recent turns within the fallback prompt budget.
- * @internal Directly tested; production calls it in this module.
- */
+/** Prefer the harvested summary, then retain recent turns within the fallback prompt budget. */
 export async function buildClaudeCliFallbackContextPrelude(params: {
   cliSessionId: string | undefined;
 }): Promise<string> {
@@ -394,26 +390,6 @@ export async function buildClaudeCliFallbackContextPrelude(params: {
     return "";
   }
   return sections.join("\n");
-}
-
-/** Claude CLI context prelude for a fallback retry that moves off claude-cli. */
-export async function resolveClaudeCliFallbackPrelude(
-  params: {
-    isFallbackRetry: boolean;
-    originalProvider: string;
-    providerOverride: string;
-    sessionEntry: SessionEntry | undefined;
-  },
-  isRawModelRun: boolean,
-): Promise<string> {
-  return !isRawModelRun &&
-    params.isFallbackRetry &&
-    isClaudeCliProvider(params.originalProvider) &&
-    !isClaudeCliProvider(params.providerOverride)
-    ? await buildClaudeCliFallbackContextPrelude({
-        cliSessionId: getCliSessionBinding(params.sessionEntry, "claude-cli")?.sessionId,
-      })
-    : "";
 }
 
 /** Withholds only a possible exact leading control line while ACP is producing output. */
@@ -478,6 +454,25 @@ export function rebaseExecApprovalContinuationPromptRange(params: {
   return {
     start: offset + params.range.start,
     end: offset + params.range.end,
+  };
+}
+
+/** Transcript body and prompt range an exec-approval continuation records for its run. */
+export function resolveExecApprovalContinuationTranscript(params: {
+  body: string;
+  transcriptBody?: string;
+  opts: Pick<
+    AgentCommandOpts,
+    "execApprovalContinuationPromptRange" | "execApprovalContinuationTranscriptPromptRange"
+  >;
+}) {
+  return {
+    continuationTranscriptBody: params.opts.execApprovalContinuationPromptRange
+      ? (params.transcriptBody ?? params.body)
+      : params.transcriptBody,
+    continuationTranscriptPromptRange:
+      params.opts.execApprovalContinuationTranscriptPromptRange ??
+      params.opts.execApprovalContinuationPromptRange,
   };
 }
 
