@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { abortEmbeddedAgentRun } from "../../agents/embedded-agent-runner/runs.js";
 import { testing as embeddedRunTesting } from "../../agents/embedded-agent-runner/runs.test-support.js";
+import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../config/config.js";
 import type { SessionEntry } from "../../config/sessions.js";
 import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
@@ -30,6 +31,7 @@ import {
 import { resetDelegateDispatchHedgesForTests } from "../continuation/delegate-dispatch.js";
 import type { TemplateContext } from "../templating.js";
 import type { FollowupRun, QueueSettings } from "./queue.js";
+import { drainFormattedSystemEvents } from "./session-system-events.js";
 import { createMockTypingController } from "./test-helpers.js";
 
 const runEmbeddedAgentMock = vi.fn();
@@ -339,6 +341,7 @@ function createContinuationRun(params?: {
 async function runDelegateTurn(
   run: ReturnType<typeof createContinuationRun>,
   sessionStore: Record<string, SessionEntry>,
+  isContinuationWake = false,
 ): Promise<unknown> {
   await upsertSessionEntryCore(
     {
@@ -369,6 +372,7 @@ async function runDelegateTurn(
     resolvedBlockStreamingBreak: "message_end",
     shouldInjectGroupIntro: false,
     typingMode: "instant",
+    isContinuationWake,
   });
 }
 
@@ -585,4 +589,73 @@ describe("runReplyAgent :: continuation-delegate rejection observability", () =>
       expect.objectContaining({ sessionKey, reason: "continuation-delegate-spawn-interrupted" }),
     );
   });
+
+  // #1589: the chain and cost caps run at dispatch, after the turn, so the tool receipt says
+  // "elected". A refusal there reaches the session's next turn; no wake is requested just to
+  // say so (the no-notice-only-wake rule #1585 applies to continue_work).
+  it.each([
+    { cap: "cost", refusal: "cost-capped", costCapTokens: 1, continuationChainCount: 0 },
+    { cap: "chain", refusal: "chain-capped", costCapTokens: 0, continuationChainCount: 4 },
+  ])(
+    "tells the next turn, without a wake, that the $cap cap refused an elected continue_delegate",
+    async ({ refusal, costCapTokens, continuationChainCount }) => {
+      const sessionKey = `agent:main:continuation-delegate-${refusal}-at-dispatch`;
+      const continuationWake = continuationChainCount > 0;
+      const config = createContinuationRun().followupRun.run.config;
+      const continuation = config.agents?.defaults?.continuation;
+      const run = createContinuationRun({
+        sessionKey,
+        config: {
+          ...config,
+          agents: { defaults: { continuation: { ...continuation, costCapTokens } } },
+        },
+        sessionEntry: {
+          sessionId: "session",
+          updatedAt: Date.now(),
+          ...(continuationWake
+            ? {
+                continuationChainCount,
+                continuationChainStartedAt: Date.now() - 10_000,
+                continuationChainTokens: 0,
+                continuationChainId: "00000000-0000-4000-8000-000000015891",
+              }
+            : {}),
+        },
+      });
+      let receipt: unknown;
+      runEmbeddedAgentMock.mockImplementationOnce(async (args: unknown) => {
+        const { runId } = args as { runId: string };
+        const tool = createContinueDelegateTool({ agentSessionKey: sessionKey, runId });
+        receipt = (await tool.execute("delegate-call", { task: "audit the ledger" }))?.details;
+        return {
+          payloads: [{ text: "Delegated." }],
+          meta: { agentMeta: { usage: { input: 1, output: 1 } } },
+        };
+      });
+
+      await runDelegateTurn(run, { [sessionKey]: run.sessionEntry }, continuationWake);
+
+      expect(receipt).toMatchObject({ status: "elected", mode: "normal", delaySeconds: 0 });
+      expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+      expect(await listCustodyRecordsForTest({ ownerSessionKey: sessionKey })).toMatchObject([
+        {
+          kind: "delegate",
+          status: "failed",
+          failureReason: `Tool delegate rejected: ${refusal}.`,
+        },
+      ]);
+      expect(requestContinuationWakeMock).not.toHaveBeenCalled();
+      const nextTurnInput = await drainFormattedSystemEvents({
+        cfg: {},
+        agentId: "main",
+        sessionKey,
+        isMainSession: false,
+        isNewSession: false,
+      });
+      const timestamp = /^System: \[[^\]]+\] /;
+      expect(nextTurnInput?.split("\n").map((line) => line.replace(timestamp, "System: "))).toEqual(
+        [`System: [continuation] Tool delegate rejected: ${refusal}. Task: audit the ledger`],
+      );
+    },
+  );
 });

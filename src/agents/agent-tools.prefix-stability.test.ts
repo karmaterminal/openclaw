@@ -1,5 +1,6 @@
 // Prompt-cache invariant: per-turn facts must not change tool definitions.
 import path from "node:path";
+import { expectDefined } from "@openclaw/normalization-core";
 import { afterAll, afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../config/io.js";
@@ -31,10 +32,9 @@ vi.mock("./openclaw-plugin-tools.js", async (importOriginal) => ({
 type ToolOptions = NonNullable<Parameters<typeof createOpenClawCodingTools>[0]>;
 
 const config: OpenClawConfig = {
-  agents: { entries: { main: {} } },
+  agents: { defaults: { continuation: { enabled: true } }, entries: { main: {} } },
   tools: { codeMode: false, toolSearch: false },
 };
-
 const session: ToolOptions = {
   config,
   agentId: "main",
@@ -45,6 +45,7 @@ const session: ToolOptions = {
   trigger: "user",
   senderIsOwner: false,
   sourceReplyDeliveryMode: "automatic",
+  continueWorkOpts: { requestContinuation: vi.fn() },
 };
 
 function completionTurn(sourceTool: string): ToolOptions {
@@ -260,6 +261,23 @@ it.each<[string, ToolOptions]>([
   expect(surface(createOpenClawCodingTools(options))).toEqual(
     surface(createOpenClawCodingTools(userTurn)),
   );
+});
+// The receipt boundary lives in the cached prefix, so it must not vary by turn kind (#1589).
+it("offers one continue_delegate definition, with its elected-receipt boundary, on every turn kind", () => {
+  const delegate = (options: ToolOptions) =>
+    expectDefined(
+      createOpenClawCodingTools(options).find((tool) => tool.name === "continue_delegate"),
+      "continue_delegate offered while continuation is enabled",
+    );
+  const expected = delegate(userTurn);
+  for (const options of [
+    completionTurn("subagent_announce"),
+    { ...session, trigger: "cron" as const, jobId: "scheduled-continuation" },
+    { ...session, trigger: "heartbeat" as const },
+  ]) {
+    expect(surface([delegate(options)])).toEqual(surface([expected]));
+  }
+  expect(expected.description).toContain('The tool receipt says "elected"');
 });
 it("offers the same message definition on a source-bound completion turn", () => {
   const assemble = (sourceReplyOnly: boolean) =>

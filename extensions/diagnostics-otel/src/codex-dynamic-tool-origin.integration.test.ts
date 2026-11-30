@@ -332,7 +332,7 @@ test("exports Codex dynamic continuation origins through the production tool bou
         expectProtocolResponse(delegateResponse);
         expect(delegateResponse.success).toBe(true);
         expect(JSON.parse(delegateResponse.contentItems[0]?.text ?? "{}")).toMatchObject({
-          status: "scheduled",
+          status: "elected",
           mode: "silent-wake",
         });
 

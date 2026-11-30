@@ -89,7 +89,7 @@ describe("continue_delegate per-turn admission", () => {
           guard: "maxDelegatesPerTurn",
           delegatesThisTurn: 2,
           limit: 2,
-          reason: "would exceed maxDelegatesPerTurn cap (2/2 already scheduled this turn)",
+          reason: "would exceed maxDelegatesPerTurn cap (2/2 already elected this turn)",
         });
       }
       expect(await readDurable()).toHaveLength(2);
@@ -110,7 +110,7 @@ describe("continue_delegate per-turn admission", () => {
     );
 
     await expect(executeTool(tool, 1, { task: "after failure" })).resolves.toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delegateIndex: 1,
       delegatesThisTurn: 1,
     });
@@ -139,7 +139,7 @@ describe("continue_delegate per-turn admission", () => {
     await writeEntered;
     resetContinueDelegateTurnBudget("test-session");
     await expect(executeTool(tool, 1, { task: "next turn" })).resolves.toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delegatesThisTurn: 1,
     });
 
