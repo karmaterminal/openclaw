@@ -218,9 +218,7 @@ export async function deliverQueuedSessionDeliveryCore(params: {
   const isContinuationReturn = params.entry.idempotencyKey?.startsWith("continuation-return:");
   // A continuation return settles only on prompt adoption, whether or not it
   // carries recipient authority; rows written before that rule replay the same way.
-  const isRestartSentinelEvent =
-    params.entry.idempotencyKey?.startsWith("restart-sentinel:") ||
-    params.entry.idempotencyKey?.startsWith("restart-sentinel-wake:");
+  const isRestartSentinelEvent = params.entry.idempotencyKey?.startsWith("restart-sentinel:");
   const awaitsTurnAdoption = params.entry.awaitPromptAdoption === true || isContinuationReturn;
   if (isRestartSentinelEvent) {
     const cfg = getRuntimeConfig();

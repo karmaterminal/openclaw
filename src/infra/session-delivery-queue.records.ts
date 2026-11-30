@@ -48,7 +48,6 @@ export function isContinuationSessionDelivery(entry: QueuedSessionDelivery): boo
     (entry.kind === "systemEvent" &&
       (entry.awaitPromptAdoption === true ||
         entry.idempotencyKey?.startsWith("continuation-return:") === true ||
-        entry.idempotencyKey?.startsWith("restart-sentinel-wake:") === true ||
         entry.idempotencyKey?.startsWith("restart-sentinel:") === true))
   );
 }

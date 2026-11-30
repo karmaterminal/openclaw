@@ -356,10 +356,8 @@ async function loadRestartSentinelStartupTask(params: {
     const route = target.kind === "route" ? target.route : undefined;
     const continuation = sessionKey ? payload.continuation : undefined;
     let continuationQueueId: string | undefined;
-    let diagnosticWakeQueueId: string | undefined;
     let noticeQueueId: string | undefined;
     let noticeQueueCreated = false;
-    let noticeDelivered = updateRun?.verification.noticeDelivered === true;
 
     if (!updateRun?.verification.noticeDelivered && target.kind === "internal") {
       const { agentId, entry: internalEntry, storePath } = target.session;
@@ -379,7 +377,6 @@ async function loadRestartSentinelStartupTask(params: {
       }).catch((error: unknown) => ({ ok: false as const, reason: formatErrorMessage(error) }));
       if (notice.ok && updateRunId) {
         await recordUpdateRunVerification(updateRunId, { noticeDelivered: true }, { env });
-        noticeDelivered = true;
       }
       if (!notice.ok) {
         log.warn(`${summary}: internal restart notice append failed: ${notice.reason}`, {
@@ -408,6 +405,8 @@ async function loadRestartSentinelStartupTask(params: {
     if (!sessionKey && payload.continuation) {
       log.warn(`${summary}: continuation skipped: restart sentinel sessionKey unavailable`);
     }
+    // Only an explicit, already-authorized continuation resumes agent work. A plain
+    // restart publishes its passive notice and never manufactures a diagnostic turn.
     if (continuation) {
       continuationQueueId = await enqueueSessionDelivery(
         buildQueuedRestartContinuation({
@@ -415,22 +414,6 @@ async function loadRestartSentinelStartupTask(params: {
           continuation,
           revision: sentinelRevision,
           ...(route ? { route } : {}),
-          expectedSessionId: entry?.sessionId,
-          deliveryContext: payload.deliveryContext,
-        }),
-        queueContext,
-      );
-    }
-    // A restart without an explicit continuation still needs one diagnostic
-    // session turn, except when an update notice fully accounts for the outcome.
-    if (!continuation && !(payload.kind === "update" && (noticeDelivered || route))) {
-      diagnosticWakeQueueId = await enqueueSessionDelivery(
-        buildQueuedRestartContinuation({
-          sessionKey: canonicalKey,
-          agentId: sessionTarget.agentId,
-          continuation: { kind: "systemEvent", text: message },
-          revision: sentinelRevision,
-          idempotencyKey: `restart-sentinel-wake:${canonicalKey}:${sentinelRevision}`,
           expectedSessionId: entry?.sessionId,
           deliveryContext: payload.deliveryContext,
         }),
@@ -470,13 +453,6 @@ async function loadRestartSentinelStartupTask(params: {
       log.info(`${summary}: durable restart notice already owned`, { sessionKey: canonicalKey });
     }
 
-    if (diagnosticWakeQueueId) {
-      await drainRestartContinuationQueue({
-        deps: params.deps,
-        entryId: diagnosticWakeQueueId,
-        queueContext,
-      });
-    }
     if (continuationQueueId) {
       await drainRestartContinuationQueue({
         deps: params.deps,
