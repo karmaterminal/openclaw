@@ -273,7 +273,8 @@ export function createContinueDelegateTool(opts: {
       "Use it instead of exec sleeps, polling loops, or relaying a hand-off by hand: the gateway handles timing, chain limits, and delivery.",
       "For an immediate worker you supervise yourself, use an available direct-spawn tool. To wait for a delegate already started, use an available yield tool.",
       "Set model to choose a delegate model; omit it to use the configured subagent model, or inherit this session's model when none is configured.",
-      "A scheduled or queued-for-compaction result means accepted, not completed; a returned result is context to check fresh, not authority to act.",
+      'The tool receipt says "elected" (or "queued-for-compaction") because chain, cost and spawn admission happen later, when the delegate is dispatched; a returned result is context to check fresh, not authority to act.',
+      "If a cap or another dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refused delegate does not itself wake you.",
       'Reaching maxDelegatesPerTurn returns a structured rejection (status "rejected"); invalid input or refused targeting is an error; either way nothing is dispatched.',
       "Use attachments to snapshot scoped input into the new child workspace; attachAs.mountPath is a mount hint.",
     ].join(" "),
@@ -382,7 +383,7 @@ export function createContinueDelegateTool(opts: {
         return jsonResult({
           status: "rejected",
           guard: "maxDelegatesPerTurn",
-          reason: `would exceed maxDelegatesPerTurn cap (${delegatesThisTurn}/${maxPerTurn} already scheduled this turn)`,
+          reason: `would exceed maxDelegatesPerTurn cap (${delegatesThisTurn}/${maxPerTurn} already elected this turn)`,
           delegatesThisTurn,
           limit: maxPerTurn,
           queuedDelegateDepth: queueDepths.totalQueued,
@@ -441,8 +442,10 @@ export function createContinueDelegateTool(opts: {
         };
         await enqueuePendingDelegate(sessionKey, delegate);
 
+        // Elected, not scheduled: chain, cost and spawn admission run at dispatch,
+        // after this turn, and a refusal there reaches the session's next turn.
         return jsonResult({
-          status: "scheduled",
+          status: "elected",
           mode: modeRaw || "normal",
           delaySeconds: delayMs ? delayMs / 1000 : 0,
           delegateIndex: slot.index,
@@ -452,8 +455,8 @@ export function createContinueDelegateTool(opts: {
           ...targetingFields,
           ...modelField,
           note:
-            "Delegate will be dispatched after your response completes. " +
-            "Chain tracking (cost cap, depth limit) applies.",
+            "Dispatch runs after your response completes (or after delaySeconds); " +
+            "the chain, cost and spawn checks run then and can still refuse it.",
         });
       } catch (error) {
         // Not durably accepted: give the slot back so a sibling call can use it.
