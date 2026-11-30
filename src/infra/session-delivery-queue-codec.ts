@@ -116,26 +116,36 @@ type QueuedSessionDeliveryGenericPayload =
        */
       continuationSourceRunId?: string;
     } & QueuedSessionDeliveryPayloadMetadata)
+  | ({ kind: "agentTurn"; reviewedTaskId?: string } & QueuedProducedSessionDeliveryPayload)
+  /** Held candidates use an inert kind so older binaries neither send nor execute them. */
   | ({
-      kind: "agentTurn";
-      sessionKey: string;
-      /** Legacy inference text is readable but never executed by the delivery queue. */
-      message?: string;
-      messageId: string;
-      expectedSessionId?: string;
-      requesterBinding?: SessionDeliveryRequesterBinding;
-      route?: SessionDeliveryRoute;
-      deliveryContext?: SessionDeliveryContext;
-      inputProvenance?: InputProvenance;
-      sourceReplyDeliveryMode?: SourceReplyDeliveryMode;
-      continuationTrigger?: ContinuationTrigger;
-      expectedMediaUrls?: string[];
-      expectedMediaAttachments?: Record<string, ReplyMediaAttachment>;
-      preparedMediaBlocks?: Record<string, Array<Record<string, unknown>>>;
-      suppressTextDelivery?: true;
-      idempotencyKey?: string;
-      owner?: SessionDeliveryOwnerReference;
-    } & QueuedSessionDeliveryPayloadMetadata);
+      kind: "mediaCandidate";
+      taskId: string;
+      disposition: "review_pending" | "superseded";
+      /** Original generation details, including any sandbox inspection references; never inference input. */
+      inspectionContext?: string;
+    } & QueuedProducedSessionDeliveryPayload);
+
+/** Produced-result fields shared by an agent turn and a held media candidate. */
+type QueuedProducedSessionDeliveryPayload = {
+  sessionKey: string;
+  /** Legacy inference text is readable but never executed by the delivery queue. */
+  message?: string;
+  messageId: string;
+  expectedSessionId?: string;
+  requesterBinding?: SessionDeliveryRequesterBinding;
+  route?: SessionDeliveryRoute;
+  deliveryContext?: SessionDeliveryContext;
+  inputProvenance?: InputProvenance;
+  sourceReplyDeliveryMode?: SourceReplyDeliveryMode;
+  continuationTrigger?: ContinuationTrigger;
+  expectedMediaUrls?: string[];
+  expectedMediaAttachments?: Record<string, ReplyMediaAttachment>;
+  preparedMediaBlocks?: Record<string, Array<Record<string, unknown>>>;
+  suppressTextDelivery?: true;
+  idempotencyKey?: string;
+  owner?: SessionDeliveryOwnerReference;
+} & QueuedSessionDeliveryPayloadMetadata;
 
 /**
  * The sole durable queue payload permitted to retain raw inline attachments.
@@ -179,6 +189,14 @@ export type QueuedSessionDeliveryPayload = (
 
 type QueuedSessionDeliveryPayloadWithRetry = QueuedSessionDeliveryPayload &
   SessionDeliveryRetryPolicy;
+
+export type SessionDeliveryCandidateMedia = {
+  expectedMediaUrls: string[];
+  expectedMediaAttachments?: Extract<
+    QueuedSessionDeliveryPayload,
+    { kind: "agentTurn" }
+  >["expectedMediaAttachments"];
+};
 
 export type QueuedSessionDelivery = QueuedSessionDeliveryPayloadWithRetry & {
   id: string;
@@ -370,6 +388,7 @@ const QueuedAgentTurnSchema = z
     deliveryContext: QueuedGenericDeliveryContextSchema.optional(),
     inputProvenance: QueuedInputProvenanceSchema.optional(),
     sourceReplyDeliveryMode: z.enum(["automatic", "message_tool_only"]).optional(),
+    reviewedTaskId: z.string().optional(),
     continuationTrigger: z.enum(["work-wake", "delegate-return", "subagent-return"]).optional(),
     expectedMediaUrls: z.array(z.string()).optional(),
     expectedMediaAttachments: z
@@ -412,7 +431,20 @@ const QueuedAgentTurnSchema = z
   })
   .strict();
 
-const QueuedGenericDeliverySchema = z.union([QueuedPlainSystemEventSchema, QueuedAgentTurnSchema]);
+// Upstream's held media candidate: the agent turn's produced fields under an inert kind. A
+// superseded candidate keeps the turn's fields, so the candidate admits each of them.
+const QueuedMediaCandidateSchema = QueuedAgentTurnSchema.extend({
+  kind: z.literal("mediaCandidate"),
+  taskId: z.string(),
+  disposition: z.enum(["review_pending", "superseded"]),
+  inspectionContext: z.string().optional(),
+}).strict();
+
+const QueuedGenericDeliverySchema = z.union([
+  QueuedPlainSystemEventSchema,
+  QueuedAgentTurnSchema,
+  QueuedMediaCandidateSchema,
+]);
 
 const QueuedPostCompactionDelegateSchema = z
   .object({

@@ -1,5 +1,6 @@
 // Frond (karmaterminal, #1415): which room events may join a cross-sender room aggregate.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createTestOperatorAuthority } from "../../../agents/admitted-run-context.test-support.js";
 import type { GroupChatConfig } from "../../../config/types.messages.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { clearCurrentPluginMetadataSnapshot } from "../../../plugins/current-plugin-metadata-state.js";
@@ -8,7 +9,6 @@ import { setActivePluginRegistry } from "../../../plugins/runtime.js";
 import { resolveReplyExecOverrides } from "../get-reply-exec-overrides.js";
 import { createQueueTestRun } from "../queue.test-helpers.js";
 import {
-  createOverflowSummaryRetrySource,
   resolveFollowupBatchKey,
   resolveFollowupDeliveryStorageKey,
   resolveRoomAggregateExecution,
@@ -80,7 +80,7 @@ const exclusions: [string, Patch][] = [
   ["an addressed request", { source: { currentInboundEventKind: "user_request" } }],
   [
     "operator authority",
-    { source: { operatorAuthority: { profileId: "op", scopes: [], assertCurrent: () => {} } } },
+    { source: { operatorAuthority: createTestOperatorAuthority({ profileId: "op", scopes: [] }) } },
   ],
   ["cron-creator authority", { source: { createChannelCronAuthority: () => undefined } }],
   ["an owner memory audience", { source: { memoryAudienceSenderIsOwner: true } }],
@@ -193,10 +193,6 @@ describe("ambient owner room aggregate eligibility (#1415)", () => {
       resolveFollowupBatchKey(member("alice", { run: { config: ambient } })),
     );
     expect(joins(owner("peer-a", { source: { memoryAudienceSenderIsOwner: true } }))).toBe(true);
-    // An overflow-compacted copy keeps its source's batch identity.
-    expect(resolveFollowupBatchKey(createOverflowSummaryRetrySource(owner("peer-a")))).toBe(
-      resolveFollowupBatchKey(owner("peer-a")),
-    );
   });
 
   it.each<[string, OpenClawConfig]>([

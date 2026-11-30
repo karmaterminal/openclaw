@@ -149,6 +149,7 @@ afterEach(() => {
 const replySessionKey = "agent:main:slack:room:1";
 async function clearArchived(keys = [replySessionKey, "old-session"]) {
   await clearSessionResetRuntimeState(keys, {
+    cause: "reset",
     agentId: "main",
     reason: "reset",
     sessionKey: replySessionKey,
@@ -186,6 +187,7 @@ describe("clearSessionResetRuntimeState", () => {
       await writeSettings(35_000);
 
       await clearSessionResetRuntimeState([archivedSessionId], {
+        cause: "reset",
         agentId: "main",
         reason: "reset",
         sessionKey: "agent:main:settings-reset",
@@ -234,6 +236,7 @@ describe("clearSessionResetRuntimeState", () => {
     enqueueSystemEvent("fresh gamma", withSystemEventOwner({ sessionKey: "gamma" }, "main"));
 
     await clearSessionResetRuntimeState([" alpha ", undefined, " ", "alpha", "beta"], {
+      cause: "reset",
       agentId: "main",
       reason: "reset",
       sessionKey: "alpha",
@@ -251,6 +254,7 @@ describe("clearSessionResetRuntimeState", () => {
     enqueueSystemEvent("beta", withSystemEventOwner({ sessionKey: "global" }, "beta"));
 
     await clearSessionResetRuntimeState(["global", "agent:beta:global"], {
+      cause: "reset",
       agentId: " Alpha ",
       reason: "reset",
       sessionKey: "global",
@@ -486,6 +490,7 @@ describe("clearSessionResetRuntimeState", () => {
             expect(hasLiveContinuationTimerRefs(sessionKey)).toBe(true);
 
             await clearSessionResetRuntimeState([sessionKey], {
+              cause: reason === "delete" ? "deleted" : "reset",
               agentId: "main",
               reason,
               sessionKey,
@@ -602,6 +607,7 @@ describe("clearSessionResetRuntimeState", () => {
       });
       try {
         await clearSessionResetRuntimeState([sessionKey], {
+          cause: reason === "delete" ? "deleted" : "reset",
           agentId: "main",
           reason,
           sessionKey,
@@ -639,6 +645,7 @@ it("keeps reset cleanup current through metadata writes and refuses a replacemen
       enqueueSystemEvent("replacement work", withSystemEventOwner({ sessionKey }, agentId));
       await expect(
         clearSessionResetRuntimeState([sessionKey, entry.sessionId], {
+          cause: "reset",
           agentId,
           reason: "reset",
           sessionKey,

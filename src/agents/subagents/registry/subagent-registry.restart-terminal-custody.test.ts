@@ -318,6 +318,8 @@ it("4: the parent inspects a crash-settled delegate as interrupted by the restar
       capabilityToolNames: new Set(["sessions_spawn", "subagents", "continue_delegate"]),
       sessionKey: parent,
       agentId: "main",
+      // A fresh request carries no earlier runtime-facts snapshot.
+      sentHistory: [],
     })
   )
     .map((fragment) => fragment.text)

@@ -1,3 +1,4 @@
+import { asFiniteNumber } from "@openclaw/normalization-core/number-coercion";
 import { asOptionalObjectRecord, isRecord } from "@openclaw/normalization-core/record-coerce";
 import { isIncognitoSessionKey } from "../../../routing/session-key.js";
 import { resolveRawAssistantAnswerParts } from "../../../shared/assistant-answer-text.js";
@@ -12,7 +13,10 @@ import { wrapPromptDataBlock } from "../../sanitize-for-prompt.js";
 import { extractStoredAssistantText } from "../../tools/chat-history-text.js";
 import { resolveSubagentCompletionResultText } from "../completion/subagent-completion-result.js";
 import { resolveSubagentChildAgentId } from "../registry/subagent-child-owner-match.js";
-import { SUBAGENT_ENDED_REASON_KILLED } from "../registry/subagent-lifecycle-events.js";
+import {
+  SUBAGENT_ENDED_REASON_GATEWAY_RESTART,
+  SUBAGENT_ENDED_REASON_KILLED,
+} from "../registry/subagent-lifecycle-events.js";
 import type { SubagentRunRecord } from "../registry/subagent-registry.types.js";
 import { isSameSubagentRunOwner } from "../registry/subagent-run-generation.js";
 import { withSubagentSessionSource } from "../spawn/subagent-session-source.js";
@@ -92,7 +96,11 @@ export async function readSubagentRunAnnounceResultUsing(
       isCurrent,
     };
   }
-  return { text: answer, isCurrent, ...(continuationParts?.length ? { continuationParts } : {}) };
+  return {
+    text: answer.text,
+    isCurrent,
+    ...(continuationParts?.length ? { continuationParts } : {}),
+  };
 }
 
 /**
@@ -103,7 +111,7 @@ export async function readSubagentRunFinalAnswerUsing(
   child: SubagentRunRecord,
   deps: SubagentFinalAnswerDeps,
   assertCurrent?: () => void,
-): Promise<string | undefined> {
+): Promise<{ text: string; completedAt?: number } | undefined> {
   return (await readSubagentRunFinalMessageUsing(child, deps, assertCurrent)).answer;
 }
 
@@ -111,7 +119,10 @@ async function readSubagentRunFinalMessageUsing(
   child: SubagentRunRecord,
   deps: SubagentFinalAnswerDeps,
   assertCurrent?: () => void,
-): Promise<{ answer?: string; continuationParts?: string[] }> {
+): Promise<{
+  answer?: { text: string; completedAt?: number };
+  continuationParts?: string[];
+}> {
   const runId = child.runId;
   const childAgentId = resolveSubagentChildAgentId(child);
   if (!childAgentId) {
@@ -148,26 +159,40 @@ async function readSubagentRunFinalMessageUsing(
     const message = isRecord(event) ? asOptionalObjectRecord(event.message) : undefined;
     // Explicit delivery records already own their display text, including literal NO_REPLY.
     // Parent review keeps media references as data rather than extracting channel attachments.
-    if (message?.display === true || readTerminalSourceReplyDeliveryMirror(message)) {
-      return { answer: extractStoredAssistantText(message) || undefined };
-    }
+    const display = message?.display === true || readTerminalSourceReplyDeliveryMirror(message);
     const assistant = message && {
       content: typeof message.text === "string" ? message.text : message.content,
       stopReason: message.stopReason,
       phase: message.phase,
     };
-    const answer = stripInlineDirectiveTagsForDelivery(
-      parseInlineDirectives(prepareTerminalAssistantReply(assistant).text).text,
-    ).text;
+    const answer = display
+      ? extractStoredAssistantText(message)
+      : stripInlineDirectiveTagsForDelivery(
+          parseInlineDirectives(prepareTerminalAssistantReply(assistant).text).text,
+        ).text;
     return {
-      answer: answer || undefined,
-      continuationParts: resolveRawAssistantAnswerParts(assistant),
+      answer: answer
+        ? {
+            text: answer,
+            // An ordinary stop can be a checkpoint or a CLI diagnostic, not the run's final.
+            completedAt:
+              message?.stopReason === "stop" &&
+              asOptionalObjectRecord(message["__openclaw"])?.runTerminal === true
+                ? asFiniteNumber(message.timestamp)
+                : undefined,
+          }
+        : undefined,
+      // Continuation (karmaterminal): explicit delivery records carry no raw answer items.
+      ...(display ? {} : { continuationParts: resolveRawAssistantAnswerParts(assistant) }),
     };
   });
 }
 
 function describeSubagentOutcome(child: ChildCompletionRow): string {
   const outcome = child.execution.outcome;
+  if (child.endedReason === SUBAGENT_ENDED_REASON_GATEWAY_RESTART) {
+    return outcome?.error ?? "Gateway tracking interrupted; worker outcome unknown";
+  }
   if (child.endedReason === SUBAGENT_ENDED_REASON_KILLED) {
     const error = outcome?.error?.trim();
     return error ? `cancelled: ${error}` : "cancelled";

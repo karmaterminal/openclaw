@@ -2,7 +2,7 @@ import {
   ErrorCodes,
   validateSessionsRecoverParams,
 } from "../../../packages/gateway-protocol/src/index.js";
-import { captureGatewayOperatorRunAuthority } from "../operator-run-authority.js";
+import { prepareGatewayOperatorRunAuthority } from "../operator-run-authority.js";
 import { ADMIN_SCOPE } from "../operator-scopes.js";
 import { recoverGatewaySessionTombstone } from "../session-tombstone-recovery.js";
 import { respondError } from "./response.js";
@@ -28,7 +28,8 @@ export const sessionRecoverHandlers: GatewayRequestHandlers = {
     if (!key) {
       return;
     }
-    const captured = await captureGatewayOperatorRunAuthority({
+    // Upstream #202513 admits the requester once; the request lifetime stays the live check.
+    const captured = await prepareGatewayOperatorRunAuthority({
       client,
       context,
       hasCurrentClientAuthority,
@@ -47,14 +48,12 @@ export const sessionRecoverHandlers: GatewayRequestHandlers = {
         );
         return;
       }
-      const authority = captured.authority;
       const result = await recoverGatewaySessionTombstone({
         key,
         ...(params.agentId ? { agentId: params.agentId } : {}),
         expectedSessionId: params.expectedSessionId,
         assertCurrent: () => {
           signal?.throwIfAborted();
-          authority.assertCurrent();
           sessionMutationAuthorization?.assertCurrent();
         },
       });

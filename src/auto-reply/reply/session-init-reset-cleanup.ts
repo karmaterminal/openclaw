@@ -38,6 +38,7 @@ export async function clearReplacedSessionRuntimeState(params: {
       : "reset";
   try {
     await clearSessionResetRuntimeState([sessionKey, previousSessionEntry.sessionId], {
+      cause: "reset",
       activeReplySessionId: previousSessionEntry.sessionId,
       controllerTarget: captureSessionTarget({
         storeScope: storePath,

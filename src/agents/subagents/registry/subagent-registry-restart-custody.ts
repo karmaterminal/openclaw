@@ -11,7 +11,6 @@ import { isAgentEventLifecycleGenerationCurrent } from "../../../infra/agent-eve
 import { createSubsystemLogger } from "../../../logging/subsystem.js";
 import { withSubagentOutcomeTiming } from "../announce/subagent-announce-output.js";
 import { resolveSubagentChildAuthority } from "./subagent-child-owner-match.js";
-import { ensureDeliveryState } from "./subagent-delivery-state.js";
 import { SUBAGENT_ENDED_REASON_ERROR } from "./subagent-lifecycle-events.js";
 import {
   safeRemoveAttachmentsDir,
@@ -89,8 +88,8 @@ export async function settleOwnerlessContinuationChildren(
         // A kill the earlier lifecycle never finished has no owner either. Recording it as a
         // kill would retire the row at cleanup; the interruption keeps it inspectable.
         entry.killIntent = undefined;
+        // Upstream #204260 retired delivery dispositions; suppression alone withholds delivery.
         entry.suppressCompletionDelivery = true;
-        ensureDeliveryState(entry).disposition = "intentional_non_delivery";
         postimages.set(entry.runId, entry);
       }
       return { value: [...postimages.values()], postimages };

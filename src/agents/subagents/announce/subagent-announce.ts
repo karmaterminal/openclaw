@@ -8,6 +8,7 @@ import { waitForSessionRunEnd } from "../../../sessions/session-controller.nativ
 import { isSessionRunActive } from "../../../sessions/session-controller.queries.js";
 import { isCronSessionKey } from "../../../sessions/session-key-utils.js";
 import { createLazyPromise } from "../../../shared/lazy-promise.js";
+import { subagentCompletionForOutcome } from "../../../shared/subagent-completion.js";
 import { normalizeDeliveryContext } from "../../../utils/delivery-context.shared.js";
 import {
   isDeliverableMessageChannel,
@@ -18,7 +19,7 @@ import {
   buildAnnounceIdempotencyKey,
 } from "../../announce-idempotency.js";
 import { buildSubagentAnnounceMessages } from "../../subagent-announce-message.js";
-import { SUBAGENT_ENDED_REASON_KILLED } from "../registry/subagent-lifecycle-events.js";
+import { subagentWorkerOutcomeStatus } from "../registry/subagent-lifecycle-events.js";
 import { subagentRuns } from "../registry/subagent-registry-memory.js";
 import {
   countPendingDescendantRuns,
@@ -32,12 +33,7 @@ import { getSubagentTerminalReplySummary } from "../registry/subagent-run-payloa
 import { deleteSubagentSessionForCleanup } from "../registry/subagent-session-cleanup.js";
 import { getSubagentDepthFromSessionStoreInWorker } from "../spawn/subagent-depth.js";
 import type { SubagentRunOutcome } from "../subagent-run-outcome.types.js";
-import {
-  hasAnnounceSendEvidence,
-  isPermanentAnnounceDeliveryError,
-  SourceOwnerChangedError,
-  summarizeDeliveryError,
-} from "./subagent-announce-delivery-retry.js";
+import { summarizeDeliveryError } from "./subagent-announce-delivery-retry.js";
 import {
   deliverSubagentAnnouncement,
   loadSessionEntryByKey,
@@ -47,10 +43,8 @@ import {
   withSubagentRequesterSource,
 } from "./subagent-announce-delivery.runtime.js";
 import { runDescendantWake } from "./subagent-announce-descendant-wake.js";
-import {
-  sourceOwnerChangedResult,
-  type SubagentAnnounceDeliveryResult,
-} from "./subagent-announce-dispatch.js";
+import { createSubagentAnnounceObligation } from "./subagent-announce-obligation-lifecycle.js";
+import type { SubagentAnnounceFlowOutcome } from "./subagent-announce-obligation.js";
 import {
   resolveAnnounceOrigin,
   resolveSubagentCompletionOrigin,
@@ -76,10 +70,7 @@ import {
   getRuntimeConfig,
   resolveContinuationRuntimeConfig,
 } from "./subagent-announce.runtime.js";
-import type {
-  SubagentAnnounceFlowOutcome,
-  SubagentAnnounceFlowParams,
-} from "./subagent-announce.types.js";
+import type { SubagentAnnounceFlowParams } from "./subagent-announce.types.js";
 
 const loadSubagentRegistryRuntime = createLazyPromise(
   () => import("../registry/subagent-registry.js"),
@@ -89,10 +80,9 @@ const loadSubagentContinuationRuntime = createLazyPromise(
 );
 
 export { captureSubagentCompletionReply } from "./subagent-announce-output.js";
-export type {
-  SubagentAnnounceFlowOutcome,
-  SubagentAnnounceFlowParams,
-} from "./subagent-announce.types.js";
+
+export type { SubagentAnnounceFlowOutcome } from "./subagent-announce-obligation.js";
+export type { SubagentAnnounceFlowParams } from "./subagent-announce.types.js";
 
 export async function runSubagentAnnounceFlow(
   params: SubagentAnnounceFlowParams,
@@ -107,19 +97,9 @@ export async function runSubagentAnnounceFlow(
 async function runSubagentAnnounceFlowBound(
   params: SubagentAnnounceFlowParams,
 ): Promise<SubagentAnnounceFlowOutcome> {
-  let announceOutcome: SubagentAnnounceFlowOutcome = "retryable";
+  const obligation = createSubagentAnnounceObligation(params.onDeliveryResult);
+  const reportDeliveryResult = obligation.report;
   let failureStage = "session-owner-resolution";
-  let deliveryResultReported = false;
-  const reportDeliveryResult = async (delivery: SubagentAnnounceDeliveryResult) => {
-    if (deliveryResultReported) {
-      return;
-    }
-    deliveryResultReported = true;
-    // A receipt observer may fail after handoff. Keep the transport outcome
-    // authoritative so cleanup does not replay work the requester already consumed.
-    announceOutcome = delivery.disposition ?? (delivery.delivered ? "delivered" : "retryable");
-    await params.onDeliveryResult?.(delivery);
-  };
   const expectsCompletionMessage = params.expectsCompletionMessage === true;
   let shouldDeleteChildSession = params.cleanup === "delete";
   const childSessionEffectsAllowed = () =>
@@ -173,14 +153,15 @@ async function runSubagentAnnounceFlowBound(
       const settled = await waitForSessionRunEnd(childSessionId, settleTimeoutMs);
       if (!settled && isSessionRunActive(childSessionId)) {
         shouldDeleteChildSession = false;
-        // Keep delete cleanup retryable until the active child can be removed.
+        // Keep the child session until the active child can be removed.
         if (outcome.status !== "timeout" || params.cleanup === "delete") {
-          return "retryable";
+          return "undelivered";
         }
       }
     }
     const failedTerminalOutcome = outcome.status === "error";
-    const killed = params.endedReason === SUBAGENT_ENDED_REASON_KILLED;
+    const workerStatus = subagentWorkerOutcomeStatus(params.endedReason, outcome);
+    const killed = workerStatus === "killed";
     const allowFailedOutputCapture =
       !killed && (!failedTerminalOutcome || (!params.roundOneReply && !params.fallbackReply));
     if (failedTerminalOutcome && !params.terminalReply) {
@@ -229,7 +210,7 @@ async function runSubagentAnnounceFlowBound(
           if (!hasUsableSessionEntry(await readSessionEntryByKey(targetRequesterSessionKey))) {
             if (params.completionTarget === "parent") {
               shouldDeleteChildSession = false;
-              return "retryable";
+              return "undelivered";
             }
             const fallback = await resolveRequesterForChildSession(
               targetRequesterSessionKey,
@@ -237,7 +218,7 @@ async function runSubagentAnnounceFlowBound(
             );
             if (!fallback?.requesterSessionKey) {
               shouldDeleteChildSession = false;
-              return "retryable";
+              return "undelivered";
             }
             targetRequesterSessionKey = fallback.requesterSessionKey;
             targetRequesterAgentId = fallback.requesterAgentId;
@@ -255,20 +236,26 @@ async function runSubagentAnnounceFlowBound(
       }
 
       const childSessionCurrent = await prepareChildSessionEffects();
+      const assertChildSessionCurrent = () => {
+        if (!childSessionEffectsAllowed()) {
+          throw new Error("Subagent child-session effects are no longer current.");
+        }
+      };
       const pendingChildDescendantRuns =
         !childSessionCurrent || !childSessionEffectsAllowed()
           ? 0
-          : Math.max(
-              0,
-              await countPendingDescendantRuns(params.childSessionKey, () => {
-                if (!childSessionEffectsAllowed()) {
-                  throw new Error("Subagent child-session effects are no longer current.");
-                }
-              }),
-            );
+          : await countPendingDescendantRuns(params.childSessionKey, assertChildSessionCurrent);
       if (pendingChildDescendantRuns > 0) {
+        // Settled descendant delivery may retain cleanup but cannot hold this completion.
         shouldDeleteChildSession = false;
-        return "retryable";
+        const unsettledDescendantRuns = await countPendingDescendantRuns(
+          params.childSessionKey,
+          assertChildSessionCurrent,
+          { excludeSettledDelivery: true },
+        );
+        if (unsettledDescendantRuns > 0) {
+          return "undelivered";
+        }
       }
 
       if (
@@ -334,92 +321,21 @@ async function runSubagentAnnounceFlowBound(
       }
     }
 
-    let skipAnnounceDelivery = false;
-    const fallbackReply =
-      params.terminalReply || failedTerminalOutcome ? undefined : params.fallbackReply?.trim();
-    const visibleFallback =
-      fallbackReply && !isSilentReplyText(fallbackReply) ? fallbackReply : undefined;
-
-    const childRun = subagentRuns.get(params.childRunId);
-    if (childRun?.childSessionKey === params.childSessionKey && completionDeliveryAllowed()) {
-      ownResult = await readSubagentRunAnnounceResult(childRun);
-      reply = ownResult.text;
+    const preparedReply = await prepareChildAnnounceReply(params, {
+      reply,
+      outcome,
+      legacySilent,
+      allowFailedOutputCapture,
+      completionDeliveryAllowed,
+      prepareChildSessionEffects,
+      childSessionEffectsAllowed,
+    });
+    if (preparedReply.silent) {
+      return "delivered";
     }
-
-    if (params.terminalReply?.disposition === "silent") {
-      if (!expectsCompletionMessage) {
-        return "delivered";
-      }
-      reply = undefined;
-    }
-    if (
-      params.terminalReply?.disposition === "empty" &&
-      outcome.status === "timeout" &&
-      (await prepareChildSessionEffects()) &&
-      childSessionEffectsAllowed()
-    ) {
-      const timeoutProgress = await readSubagentTimeoutProgress(
-        params.childSessionKey,
-        params.timeoutMs,
-        outcome,
-        params.childAgentId,
-      );
-      // Empty remains the authoritative terminal fact. Transcript text is a
-      // timeout-only progress hint and must never reclassify silence as output.
-      if (timeoutProgress) {
-        reply = timeoutProgress;
-      }
-    }
-    if (
-      !params.terminalReply &&
-      (!ownResult || !childRun || !getSubagentTerminalReplySummary(childRun))
-    ) {
-      if (
-        !legacySilent &&
-        !reply &&
-        allowFailedOutputCapture &&
-        (await prepareChildSessionEffects()) &&
-        childSessionEffectsAllowed()
-      ) {
-        reply = await readSubagentOutput(params.childSessionKey, outcome, {
-          childAgentId: params.childAgentId,
-        });
-      }
-      if (
-        !legacySilent &&
-        !reply?.trim() &&
-        allowFailedOutputCapture &&
-        (await prepareChildSessionEffects()) &&
-        childSessionEffectsAllowed()
-      ) {
-        reply = await readLatestSubagentOutputWithRetry({
-          sessionKey: params.childSessionKey,
-          childAgentId: params.childAgentId,
-          maxWaitMs: params.timeoutMs,
-          outcome,
-        });
-      }
-      if (!reply?.trim() && visibleFallback) {
-        reply = visibleFallback;
-      }
-      if (legacySilent && !reply?.trim() && !expectsCompletionMessage) {
-        // Continuation coordination still runs for a silent child; it decides
-        // whether the suppressed completion is delivered at all.
-        skipAnnounceDelivery = true;
-      }
-    }
-
-    const childSessionCurrent = await prepareChildSessionEffects();
-    if (!ownResult && (!childSessionCurrent || !childSessionEffectsAllowed())) {
-      reply =
-        params.terminalReply?.disposition === "visible"
-          ? (params.roundOneReply ?? params.terminalReply.text)
-          : params.terminalReply
-            ? undefined
-            : legacySilent
-              ? visibleFallback
-              : (params.roundOneReply ?? visibleFallback);
-    }
+    reply = preparedReply.reply;
+    ownResult = preparedReply.ownResult;
+    const { childSessionCurrent, skipAnnounceDelivery } = preparedReply;
 
     const cfg = getRuntimeConfig();
     const announceSessionId =
@@ -464,16 +380,21 @@ async function runSubagentAnnounceFlowBound(
       continuation.originDelegateFlowStatus === "running" ||
       ((await prepareChildSessionEffects()) &&
         childSessionEffectsAllowed() &&
-        (await countPendingDescendantRuns(params.childSessionKey, () => {
-          if (!childSessionEffectsAllowed()) {
-            throw new Error("Subagent child-session effects are no longer current.");
-          }
-        })) > 0)
+        (await countPendingDescendantRuns(
+          params.childSessionKey,
+          () => {
+            if (!childSessionEffectsAllowed()) {
+              throw new Error("Subagent child-session effects are no longer current.");
+            }
+          },
+          { excludeSettledDelivery: true },
+        )) > 0)
     ) {
       // Coordination can admit a child after the earlier descendant check.
       // Recheck now so cleanup cannot retire the orchestrator before its return.
+      // A settled descendant cannot hold this completion (upstream #197323, #203102).
       shouldDeleteChildSession = false;
-      return "retryable";
+      return "undelivered";
     }
     if (continuation.skipAnnounceDelivery) {
       return "delivered";
@@ -541,7 +462,7 @@ async function runSubagentAnnounceFlowBound(
           childSessionId: announceSessionId,
           taskLabel,
           outcome,
-          killed,
+          workerStatus,
           findings,
           noVisibleResult: !childResultText && findings === "(no output)",
           statsLine,
@@ -581,7 +502,8 @@ async function runSubagentAnnounceFlowBound(
           },
         });
         if (returnRoute.handled) {
-          announceOutcome = "delivered";
+          // The continuation router owns this return; settle it as delivered.
+          obligation.consume();
           return;
         }
 
@@ -594,6 +516,12 @@ async function runSubagentAnnounceFlowBound(
           requesterAgentId: targetRequesterAgentId,
           triggerMessage,
           internalEvents,
+          subagentCompletions: [
+            subagentCompletionForOutcome(
+              { runId: params.childRunId, sessionKey: params.childSessionKey, label: params.label },
+              workerStatus,
+            ),
+          ].filter((completion) => completion !== undefined),
           requesterSessionOrigin: targetRequesterOrigin,
           completionDirectOrigin,
           directOrigin,
@@ -607,8 +535,6 @@ async function runSubagentAnnounceFlowBound(
           requesterIsSubagent,
           expectsCompletionMessage,
           completionTarget: params.completionTarget,
-          completionRequesterSessionId: params.completionRequesterSessionId,
-          completionRequesterLifecycleRevision: params.completionRequesterLifecycleRevision,
           directIdempotencyKey,
           onDeliveryResult: reportDeliveryResult,
           signal: params.signal,
@@ -637,21 +563,11 @@ async function runSubagentAnnounceFlowBound(
         error: err,
       }),
     );
-    if (!deliveryResultReported) {
-      await reportDeliveryResult(
-        err instanceof SourceOwnerChangedError
-          ? sourceOwnerChangedResult()
-          : {
-              delivered: false,
-              path: "none",
-              error: summarizeDeliveryError(err),
-              disposition:
-                hasAnnounceSendEvidence(err) || isPermanentAnnounceDeliveryError(err)
-                  ? "permanent_failure"
-                  : "retryable",
-            },
-      );
-    }
+    await reportDeliveryResult({
+      delivered: false,
+      path: "none",
+      error: summarizeDeliveryError(err),
+    });
   } finally {
     if (params.controllerInput && !params.controllerInput.custody.rpcAdopted) {
       retireSessionControllerInput(params.controllerInput);
@@ -676,5 +592,120 @@ async function runSubagentAnnounceFlowBound(
       });
     }
   }
-  return announceOutcome;
+  return obligation.outcome;
+}
+
+/** Read one authoritative child result; legacy transcript recovery stays confined here. */
+async function prepareChildAnnounceReply(
+  params: SubagentAnnounceFlowParams,
+  context: {
+    reply: string | undefined;
+    outcome: SubagentRunOutcome;
+    legacySilent: boolean;
+    allowFailedOutputCapture: boolean;
+    completionDeliveryAllowed: () => boolean;
+    prepareChildSessionEffects: () => Promise<boolean>;
+    childSessionEffectsAllowed: () => boolean;
+  },
+) {
+  let { reply } = context;
+  const {
+    outcome,
+    legacySilent,
+    allowFailedOutputCapture,
+    completionDeliveryAllowed,
+    prepareChildSessionEffects,
+    childSessionEffectsAllowed,
+  } = context;
+  const failedTerminalOutcome = outcome.status === "error";
+  const expectsCompletionMessage = params.expectsCompletionMessage === true;
+  let ownResult: PreparedAnnounceResult | undefined;
+  let skipAnnounceDelivery = false;
+  const fallbackReply =
+    params.terminalReply || failedTerminalOutcome ? undefined : params.fallbackReply?.trim();
+  const visibleFallback =
+    fallbackReply && !isSilentReplyText(fallbackReply) ? fallbackReply : undefined;
+
+  const childRun = subagentRuns.get(params.childRunId);
+  if (childRun?.childSessionKey === params.childSessionKey && completionDeliveryAllowed()) {
+    ownResult = await readSubagentRunAnnounceResult(childRun);
+    reply = ownResult.text;
+  }
+
+  if (params.terminalReply?.disposition === "silent") {
+    if (!expectsCompletionMessage) {
+      return { silent: true as const };
+    }
+    reply = undefined;
+  }
+  if (
+    params.terminalReply?.disposition === "empty" &&
+    outcome.status === "timeout" &&
+    (await prepareChildSessionEffects()) &&
+    childSessionEffectsAllowed()
+  ) {
+    const timeoutProgress = await readSubagentTimeoutProgress(
+      params.childSessionKey,
+      params.timeoutMs,
+      outcome,
+      params.childAgentId,
+    );
+    // Empty remains the authoritative terminal fact. Transcript text is a
+    // timeout-only progress hint and must never reclassify silence as output.
+    if (timeoutProgress) {
+      reply = timeoutProgress;
+    }
+  }
+  if (
+    !params.terminalReply &&
+    (!ownResult || !childRun || !getSubagentTerminalReplySummary(childRun))
+  ) {
+    if (
+      !legacySilent &&
+      !reply &&
+      allowFailedOutputCapture &&
+      (await prepareChildSessionEffects()) &&
+      childSessionEffectsAllowed()
+    ) {
+      reply = await readSubagentOutput(params.childSessionKey, outcome, {
+        childAgentId: params.childAgentId,
+      });
+    }
+    if (
+      !legacySilent &&
+      !reply?.trim() &&
+      allowFailedOutputCapture &&
+      (await prepareChildSessionEffects()) &&
+      childSessionEffectsAllowed()
+    ) {
+      reply = await readLatestSubagentOutputWithRetry({
+        sessionKey: params.childSessionKey,
+        childAgentId: params.childAgentId,
+        maxWaitMs: params.timeoutMs,
+        outcome,
+      });
+    }
+    if (!reply?.trim() && visibleFallback) {
+      reply = visibleFallback;
+    }
+    if (legacySilent && !reply?.trim() && !expectsCompletionMessage) {
+      // Continuation (karmaterminal): coordination still runs for a silent child; it
+      // decides whether the suppressed completion is delivered at all.
+      skipAnnounceDelivery = true;
+    }
+  }
+
+  const childSessionCurrent = await prepareChildSessionEffects();
+  if (!ownResult && (!childSessionCurrent || !childSessionEffectsAllowed())) {
+    reply =
+      params.terminalReply?.disposition === "visible"
+        ? (params.roundOneReply ?? params.terminalReply.text)
+        : params.terminalReply
+          ? undefined
+          : legacySilent
+            ? visibleFallback
+            : (params.roundOneReply ?? visibleFallback);
+  }
+
+  return { silent: false as const, reply, ownResult, childSessionCurrent, skipAnnounceDelivery };
 }

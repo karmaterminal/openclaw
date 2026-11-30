@@ -90,7 +90,8 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
             triggerCompaction: async (request: RequestCompactionInvocation) => {
               const assertCompactionSourceActive = () => {
                 params.opts.abortSignal?.throwIfAborted();
-                params.opts.operatorAuthority?.assertCurrent();
+                // Upstream #204249: authority is checked once at start; Stop reads its own signal.
+                params.opts.operatorAuthority?.signal?.throwIfAborted();
               };
               try {
                 const { compactQueuedEmbeddedAgentSession: compactEmbeddedAgentSession } =

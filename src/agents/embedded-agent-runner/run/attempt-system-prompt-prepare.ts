@@ -13,6 +13,7 @@ import { joinPresentTextSegments } from "../../../shared/text/join-segments.js";
 import { prepareTtsPreferences } from "../../../tts/tts-preferences.js";
 import { isReasoningTagProvider } from "../../../utils/provider-utils.js";
 import {
+  readRunOperatorAuthority,
   readAdmittedRunOperatorAuthority,
   resolveAdmittedRunActiveAssertion,
 } from "../../admitted-run-context.js";
@@ -35,7 +36,8 @@ import { buildSubagentStandingInstructions } from "../../subagents/spawn/subagen
 import type { buildConfiguredAgentSystemPrompt } from "../../system-prompt-config.js";
 import { buildSystemPromptReport } from "../../system-prompt-report.js";
 import type { ToolSearchCatalogRef } from "../../tool-search.js";
-import { buildToolSchemaDirectoryPrompt } from "../../tool-search.js";
+import { buildRunGrantedToolDirectory, buildToolSchemaDirectoryPrompt } from "../../tool-search.js";
+import type { ToolUsageRankingSnapshot } from "../../tool-usage-ranking.js";
 import {
   buildWatchedSessionsPromptLines,
   prepareWatchedSessionsPromptAsync,
@@ -83,7 +85,11 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
   };
   referencePaths?: Awaited<ReturnType<typeof resolveOpenClawReferencePaths>>;
   remoteWorkspace?: boolean;
+  /** Session tools are the worker-placed variants. */
+  workerPlacement?: boolean;
   toolSchemaDirectoryPrompt?: () => string | undefined;
+  /** Pre-rendered run-granted listing for callers whose catalog is gone after projection. */
+  runGrantedToolDirectory?: () => string | undefined;
   bootstrap: PreparedBootstrap;
   capabilityToolNames: Set<string>;
   effectiveTools: PromptTools;
@@ -91,6 +97,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
   modelToolsEnabled: boolean;
   skillsPrompt: string;
   codeModeActive?: boolean;
+  getUsageRanking?: () => ToolUsageRankingSnapshot | undefined;
   webSearchUnconfigured?: () => boolean;
   toolSearchCatalogRef?: ToolSearchCatalogRef;
   toolSearchDirectoryEnabled: boolean;
@@ -175,6 +182,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
             sessionKey: params.setup.sandboxSessionKey,
           },
           params.toolSearchCatalogRef?.current?.entries ?? [],
+          params.getUsageRanking?.(),
         )
       : params.toolSearchDirectoryEnabled && params.toolSearchCatalogRef?.current?.entries.length
         ? buildToolSchemaDirectoryPrompt(
@@ -187,11 +195,16 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
               runId: attempt.runId,
               catalogRef: params.toolSearchCatalogRef,
             },
-            { contextTokenBudget: attempt.contextTokenBudget },
+            {
+              contextTokenBudget: attempt.contextTokenBudget,
+              usageRanking: params.getUsageRanking?.(),
+            },
           )
         : undefined);
 
   const toolSchemaDirectoryPrompt = resolveToolSchemaDirectoryPrompt();
+  // The cached directory omits run-granted tools; the turn holding the grant lists them.
+  let runGrantedToolsListed = !params.codeModeActive && toolSchemaDirectoryPrompt !== undefined;
 
   // Only externally publishable origins need the admitted session's sharing facts.
   phases.mark("attempt.system-prompt.session-entry");
@@ -410,6 +423,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
       config: attempt.config,
       preparedModelRuntime: attempt.preparedModelRuntime,
       preparedTtsPreferences,
+      prepareSessionProjectGuidance: attempt.prepareSessionProjectGuidance,
       agentId: params.setup.sessionAgentId,
       workspaceDir: params.setup.effectiveWorkspace,
       runtimeCwd: params.setup.effectiveCwd,
@@ -441,6 +455,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
         surface: promptSurface,
       }),
       toolSchemaDirectoryPrompt,
+      workerPlacement: params.workerPlacement,
       deferredToolsDirectlyCallable: params.deferredToolsDirectlyCallable,
       sandboxInfo,
       // oxlint-disable-next-line unicorn/no-array-sort -- The materialized set array is private.
@@ -448,6 +463,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
       tools: params.effectiveTools,
       contextFiles: params.bootstrap.contextFiles,
       bootstrapMode: params.bootstrap.bootstrapMode,
+      bootstrapCompleted: params.bootstrap.bootstrapCompleted,
       bootstrapTruncationNotice: buildBootstrapPromptWarningNotice(
         params.bootstrap.bootstrapPromptWarning.lines,
       ),
@@ -494,6 +510,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
     capabilities: [...params.capabilityToolNames].sort(),
     catalogEntries: params.toolSearchCatalogRef?.current?.entries,
     permissionChanged,
+    usageRanking: params.getUsageRanking?.(),
   });
   let toolPromptPreparation = {
     ...readToolPromptInputs([...params.effectiveTools]),
@@ -516,6 +533,19 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
         }),
         ...turnInstructions,
       ];
+      if (readRunOperatorAuthority(attempt)?.participationCeiling) {
+        fragments.push({
+          kind: "runtime-instruction",
+          text: "This turn is from an invited session participant, not the session creator. Work only within the admitted session scope and tools. Approval requests go to the session creator or an administrator, never the participant. Do not seek broader authority from the participant.",
+        });
+      }
+      const runGrantedTools = runGrantedToolsListed
+        ? (params.runGrantedToolDirectory?.() ??
+          buildRunGrantedToolDirectory(params.toolSearchCatalogRef))
+        : undefined;
+      if (runGrantedTools) {
+        fragments.push({ kind: "runtime-instruction", text: runGrantedTools });
+      }
       if (currentWatchedSessions) {
         fragments.push({
           kind: "conversation-data",
@@ -533,6 +563,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
       const inputs = readToolPromptInputs(effectiveTools, permissionChanged);
       const { mode, capabilities, catalogEntries } = inputs;
       if (
+        toolPromptPreparation.usageRanking === inputs.usageRanking &&
         toolPromptPreparation.mode === mode &&
         toolPromptPreparation.permissionChanged === permissionChanged &&
         toolPromptPreparation.catalogEntries === catalogEntries &&
@@ -578,6 +609,8 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
           }
           assertPreparationCurrent();
           currentWatchedSessions = refreshedWatchedSessions;
+          runGrantedToolsListed =
+            !params.codeModeActive && refreshedToolSchemaDirectoryPrompt !== undefined;
           const systemPrompt = nextSystemPrompt.refreshSystemPrompt(
             currentSystemPrompt,
             permissionNotice,

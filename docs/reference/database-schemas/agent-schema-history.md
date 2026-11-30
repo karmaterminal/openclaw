@@ -58,7 +58,11 @@ backup and its matching build, not just reinstalling the older package.
 | 39      | Retained cold transcript navigation for bounded history reads without restoration                                                                                                                                                                      | `Unreleased` |
 | 40      | Durable session creation receipts bound to the original session incarnation                                                                                                                                                                            | `Unreleased` |
 | 41      | Active transcript byte and dependency facts in an initially empty companion table                                                                                                                                                                      | `Unreleased` |
-| 42      | Continuation: durable session-key recipient-authority generations for delayed named returns                                                                                                                                                            | `Unreleased` |
+| 42      | Opt-in aggregate successful tool usage scores, without transcript backfill                                                                                                                                                                             | `Unreleased` |
+| 43      | Pending-input terminal causes and original-source storage; legacy user Stop and dismissal facts become `user-stop` without changing accepted message bytes                                                                                             | `Unreleased` |
+| 44      | Optional `session_members.access` invitation levels; existing memberships retain null access                                                                                                                                                           | `Unreleased` |
+| 45      | Private nullable archive occurrence marker on the logical session node; no historical issuance                                                                                                                                                         | `Unreleased` |
+| 46      | Continuation: durable session-key recipient-authority generations for delayed named returns (the cont-v7/v8 fleet's 42)                                                                                                                                | `Unreleased` |
 
 Schema 1 first appeared in `v2026.5.30-beta.1` and was also written by the
 extended-stable `v2026.7.35`. Versions 2, 4, 5–6, and 7 were development-only
@@ -78,6 +82,23 @@ including shared agent registration. Run `openclaw doctor --fix` with OpenClaw
 be verified, follow the explicit agent-restoration instructions it reports, then
 rerun Doctor before upgrading the copy. Schema-8 and later session migrations
 remain supported.
+
+### Agent schema 45
+
+SQLite and PostgreSQL append one nullable `TEXT` column, `session_nodes.archive_undo_marker`.
+It stores a private occurrence verifier, not the Undo token, a pin rank, or session entry JSON.
+Neither creation nor migration issues a verifier. The version step updates schema metadata but
+performs no node backfill or index build. SQLite's scoped backup copies `session_nodes` and
+`schema_meta`; PostgreSQL keeps its exact-predecessor backup. Existing integrity checks still apply.
+
+Upgrade with all writers stopped under maintenance custody. Older builds refuse a newly opened
+v45 store; the version number cannot revoke an already-open connection. Concurrent writers from
+older builds are unsupported. Rollback requires the verified pre-upgrade backup and matching build;
+do not lower the version markers manually.
+
+An earlier development preview used the same version 44 for the marker without invitation levels.
+That is not the canonical v44 predecessor. Automatic upgrade is unsupported: keep writers stopped,
+preserve the preview store, and restore a verified pre-preview backup with its matching build.
 
 ### Session deletion indexes (same-version additive index, lead-approved 2026-10-31)
 
@@ -438,82 +459,6 @@ the verified pre-upgrade backup with its matching older build and loses later
 writes; manually lowering version markers is unsupported. Published updaters use
 the existing [schema migration handoff](/reference/database-schemas/versioning#schema-bumps-and-older-updaters).
 
-### Session recipient authority
-
-Agent schema **42** (continuation) adds `session_recipient_authority`, one durable
-recipient-authority generation per canonical logical `sessionKey` for delayed named
-returns, on top of upstream's schema 41. The generation survives session materialization
-and deletion; the table has no `session_nodes` foreign key because deletion is one of
-its generation edges.
-
-The existing startup/Doctor schema owner creates the table in the same transaction
-that advances both schema markers. Some databases written before schema 42 already
-carry the table; creation is idempotent and retains their rows. Some earlier
-databases also stored the epoch inside `session_nodes.entry_json`; the migration
-imports only valid UUID-v4 values and removes the field from valid JSON. Invalid
-values never create authority, and malformed Doctor-owned session entries remain
-unchanged for Doctor repair. Transcript bytes, retention, and permissions are
-unchanged.
-
-Older builds refuse schema 42; rollback requires the pre-upgrade database backup and
-matching build, not lower version markers. A continuation lane build briefly numbered
-this step 27; those unreleased databases are not recognised (upstream's schema 27 is
-the outbox sequence) and must be recreated or restored from their pre-upgrade backup.
-Earlier continuation candidates numbered this step 32, then 35, then 36, then 38, then
-39, then 40, then 41; upstream's 32–36 and 38 now name PostgreSQL-only steps, upstream's 39
-widens the transcript payload CHECK, upstream's 40 adds `session_creation_operations`, and
-upstream's 41 adds `session_transcript_active_event_facts`. On
-SQLite a database at one of the candidate numbers below 38 is upstream's same-numbered
-schema plus this table, because those upstream steps advance SQLite metadata only, so
-upstream's later steps run (below 37 the schema-37 step adds the empty cold-archive chunk
-table) and the idempotent authority step admits the database and keeps its rows. The 39
-candidate is upstream's 38 plus this table, and the 40 candidate is upstream's 39 plus
-this table; neither is admitted. The 41 candidate is classified by the bridge below. A
-PostgreSQL agent database at any candidate's number, including the 41 candidate's, fails
-closed before upstream's next step; restore it from its pre-upgrade backup or re-port it
-from SQLite.
-
-Some fleet databases carry this table under earlier version markers, because the
-fleet received recipient authority as an unreleased schema 25 and then 26:
-
-- The fleet's schema 25 kept the legacy entry-validity and canonical-pending triggers
-  instead of upstream's schema 25. The schema 42 owner tells the two schema-25 shapes
-  apart by their physical schema (authority table plus legacy triggers, or neither).
-  For the fleet shape it runs the canonical-writer validation, JSON predicate, upstream's
-  schema 27–41 steps, and the idempotent authority migration in one transaction.
-- The fleet's schema 26 is upstream's schema 25 plus the authority table, without
-  upstream's schema-26 JSON predicate columns. The owner tells the two schema-26 shapes
-  apart by the authority table and the predicate columns on `session_nodes` and
-  `transcript_events` (all or none). For the fleet shape it runs the JSON predicate
-  backfill and upstream's schema 27–41 steps and keeps the authority rows; for upstream's
-  shape it runs the same upstream steps and adds the table.
-
-<!-- Frond (karmaterminal): fleet-38 bridge. Fork-only; omitted from the upstream presentation. -->
-
-The deployed fleet's schema 38 is upstream's schema 38 plus the authority table, and the
-jump-13 candidate's schema 41 is upstream's schema 40 plus the authority table (it numbered
-this step 41 before upstream's 41 added active event facts). Before a migration reaches
-schema 42, a fork-only bridge classifies a database stamped 38, 39, 40 or 41 by the
-authority table, the `session_creation_operations` and
-`session_transcript_active_event_facts` tables, and the transcript payload CHECK; the
-version number alone never admits a shape. It admits upstream's own 38–41, the fleet's 38
-(authority table, prior CHECK, no creation receipts or active event facts) and the jump-13
-41 (authority table, widened CHECK, creation receipts, no active event facts). For the
-fleet's 38 the owner runs upstream's schema-39, schema-40 and schema-41 steps and the
-idempotent authority step in one transaction and stamps 42; for the jump-13 41 it runs
-upstream's schema-41 step and the idempotent authority step and stamps 42. Both keep the
-authority table and its rows. Doctor backs up `transcript_events`,
-`session_creation_operations`, `session_transcript_active_event_facts` and the authority
-table first for the fleet's 38, and keeps a full image for the jump-13 41, whose crossing of
-upstream's step 41 under a 41 marker has no declared backup scope. Every other shape is
-refused before any write, including a 38 with the widened CHECK, creation receipts or
-active event facts, a 39 with the authority table, a 40 with the authority table or without
-creation receipts, and a 41 with both the authority table and active event facts, with
-neither, or with any other marker combination.
-
-Any other mixed shape is refused. Existing authority rows are kept. Rolling back means
-restoring the pre-migration backup with its matching build.
-
 ### Session hot facts and snapshots
 
 Agent schema **24** keeps exact hot session facts in `session_nodes.entry_json`
@@ -797,6 +742,6 @@ Before upgrading existing data, take a verified, WAL-aware backup and stop the G
 
 Membership and recorded contribution aggregates survive. Historical profile timestamps are unknown because earlier source promotion could contaminate them even when a contribution count was present. Supported agent and channel-only observation times remain; an unresolved historical channel domain stays unresolved. Migration does not invent missing channel rows or inspect transcripts to reconstruct identities. New observations do not turn an unknown first input time into a claimed first-ever time.
 
-The rebuild is structure-gated: a database whose markers already read 18 but still carries the old key is rebuilt too. The rebuild, data copy, version markers, and foreign-key validation commit atomically. Unknown table shapes or database-local dependents are refused. A failed migration rolls back rather than leaving a partial replacement table. Older builds refuse schema 18; do not decrement either version marker or restore the old unique key. Downgrade recovery requires the verified pre-migration backup.
+The rebuild, data copy, version markers, and foreign-key validation commit atomically. Unknown table shapes or database-local dependents are refused. A failed migration rolls back rather than leaving a partial replacement table. Older builds refuse schema 18; do not decrement either version marker or restore the old unique key. Downgrade recovery requires the verified pre-migration backup.
 
 Normal admission remains bounded at 32 identities. Same-store alias repair sums aggregates; retryable cross-store copies retain the larger recorded aggregate. Repairs preserve already-retained histories above the admission bound. Reset retains logical-session participation, while deletion removes it with the session node.

@@ -10,7 +10,7 @@ import {
 import { isBunRuntime } from "../daemon/runtime-binary.js";
 import { resolveOpenClawPackageRootSync } from "./openclaw-root.js";
 import { resolveExternalPackageRuntimeEntrypointUrl } from "./runtime-process-url.js";
-import { resolveRuntimeArgs, resolveRuntimeWorkerArgv } from "./runtime-worker-url.js";
+import { resolveRuntimeArgs, runtimeNeedsTypeScriptLoader } from "./runtime-worker-url.js";
 import { tryProcessCwd } from "./safe-cwd.js";
 
 const requireFromHere = createRequire(import.meta.url);
@@ -55,10 +55,11 @@ function buildPackageRootCliArgs(packageRoot: string, execPath: string): string[
   const sourceEntry = fileURLToPath(sourceEntryUrl);
   if (fs.existsSync(sourceEntry)) {
     try {
-      return filterOpenClawChildExecArgv(
-        resolveRuntimeWorkerArgv(sourceEntryUrl, execPath),
-        packageRoot,
-      );
+      // The parent's reviewed compiler flags precede the loader (#1546).
+      const loader = runtimeNeedsTypeScriptLoader(sourceEntry, execPath)
+        ? ["--import", import.meta.resolve("tsx")]
+        : [];
+      return [...resolveRuntimeArgs(execPath), ...loader, sourceEntry];
     } catch {
       // A checkout without TSX can still use its built package launcher.
     }

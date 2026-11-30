@@ -817,6 +817,7 @@ describe("durable continuation_work dispatch", () => {
         agentId: "main",
         sessionKey,
         assertCurrent: () => {},
+        cause: "deleted",
         reason: "delete",
         activeReplySessionId: "reset-persist-failure-session",
       }),
@@ -831,6 +832,7 @@ describe("durable continuation_work dispatch", () => {
       agentId: "main",
       sessionKey,
       assertCurrent: () => {},
+      cause: "deleted",
       reason: "delete",
       activeReplySessionId: "reset-persist-failure-session",
     });
@@ -860,6 +862,7 @@ describe("durable continuation_work dispatch", () => {
       agentId: "main",
       sessionKey,
       assertCurrent: () => {},
+      cause: "deleted",
       reason: "delete",
       activeReplySessionId: sessionId,
     });

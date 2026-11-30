@@ -10,6 +10,7 @@ import {
   createCompactSplitTimingGeneration as splitGeneration,
   parseCompactSplitTimingKey as parseSplitKey,
 } from "../../scripts/lib/vitest-shard-metadata.mts";
+import { createAutoReplyReplyVitestConfig } from "../vitest/vitest.auto-reply-reply.config.ts";
 import { createCommandsVitestConfig } from "../vitest/vitest.commands.config.ts";
 import { fullSuiteVitestShards } from "../vitest/vitest.test-shards.mjs";
 import { listMatchedTestFiles } from "./ci-node-test-plan.test-support.js";
@@ -330,4 +331,20 @@ it("keeps Doctor session SQLite owners complete and isolated", () => {
   } finally {
     fullSuiteVitestShards.splice(0, fullSuiteVitestShards.length, ...originalShards);
   }
+});
+
+// Frond (karmaterminal, #1475): ported from the retired ci-node-test-plan.test.ts.
+it("schedules every tracked file the reply subtree include collects", () => {
+  // The reply config is only run as include-pattern splits, never whole, so any
+  // subtree file missing from every split would silently never run in CI.
+  const scheduled = new Set(
+    createNodeTestShards({ includeReleaseOnlyPluginShards: true }).flatMap(
+      (shard) => shard.includePatterns ?? [],
+    ),
+  );
+  // Files the reply config actually runs; the include also matches files other
+  // configs own (unit-fast, end-to-end), which those configs schedule.
+  const collected = listMatchedTestFiles(createAutoReplyReplyVitestConfig({}));
+  expect(collected.some((file) => file.startsWith("src/auto-reply/continuation/"))).toBe(true);
+  expect(collected.filter((file) => !scheduled.has(file))).toEqual([]);
 });

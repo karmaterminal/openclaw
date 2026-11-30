@@ -1,11 +1,12 @@
 // Frond (karmaterminal): fleet-38 bridge. Fork-only: the deployed fleet build (3d3364ddc5) numbered
 // recipient authority 38, so fleet agent databases at 38 hold upstream's 38 plus the authority
-// table; fork builds jump 9-F″ wrote the same DDL stamped 39, and the jump-13 candidate numbered it
-// 41 over upstream's 40. Authority is now 42, above upstream's 39, 40 and 41 (active event facts).
-// Only upstream's own 38-41, the fleet's 38 DDL (at 38 or 39) and the jump-13 41 migrate: each
+// table; fork builds jump 9-F″ wrote the same DDL stamped 39, the jump-13 candidate numbered it
+// 41 over upstream's 40, and the cont-v7/v8 fleet numbered it 42 over upstream's 41. Authority is
+// now 46, above upstream's 39-45 (cold navigation through archive undo). Only upstream's own 38-42,
+// the fleet's 38 DDL (at 38 or 39), the jump-13 41 and the cont-v7/v8 fleet's 42 migrate: each
 // upstream step above the physical shape runs once beside the authority step, authority rows
-// survive, every other 38-41 shape is refused unchanged (the version number alone admits nothing),
-// an interrupted run leaves the predecessor at every step, older targets refuse 42, and Doctor's
+// survive, every other 38-42 shape is refused unchanged (the version number alone admits nothing),
+// an interrupted run leaves the predecessor at every step, older targets refuse 46, and Doctor's
 // declared backup restores the fleet's 38.
 import { constants, type DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ import * as sessionMigrations from "./openclaw-agent-db-session-migrations.js";
 import { readCapturedAgentSchema } from "./openclaw-agent-db.schema-bridge.test-support.js";
 import {
   getAgentFleet38MigrationSchema,
+  getAgentFleet42MigrationSchema,
   getAgentJump13Schema41MigrationSchema,
   readAgentBridgedShapeVersion,
   readAgentFleet38HistoricalSchema,
@@ -54,6 +56,11 @@ const SCHEMA = {
   upstream41: readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
   // The jump-13 candidate's authority 41 as d15065f6a6 writes it fresh: upstream's 40 plus authority.
   jump13: readCapturedAgentSchema("openclaw-agent-schema-v41-jump13.sql"),
+  // Upstream's tool-usage 42 as 6691acaed5 (703c82d20c^, the last 42) writes it fresh.
+  upstream42: readCapturedAgentSchema("openclaw-agent-schema-v42.sql"),
+  // The cont-v7/v8 fleet's authority 42 as 64fcf01c06 (cont-v8) writes it fresh: upstream's 41 plus
+  // authority (blob 3e98615835, unchanged from the jump-14 prep e4a55624fc).
+  fleet42: readCapturedAgentSchema("openclaw-agent-schema-v42-fleet.sql"),
 };
 const AUTHORITY_DDL = sessionRecipientAuthoritySchemaSql(OPENCLAW_AGENT_SCHEMA_SQL);
 const AGENT_ACTIVE_FACTS_DDL = AGENT_ACTIVE_EVENT_FACTS_SQL;
@@ -78,14 +85,25 @@ const runNavigation = coldNavigation.migrateAgentColdNavigationInTransaction;
 const runAuthority = sessionMigrations.migrateSessionRecipientAuthorityInTransaction;
 const WIDENED_CLAUSE = /event_json IS NULL AND event_zstd IS NULL\s+AND event_utf8_bytes/gu;
 const ACTIVE_FACTS = "session_transcript_active_event_facts";
-const FLEET_SCOPE = [
+const TOOL_USAGE = "agent_tool_usage";
+// Upstream's 42-45 back up their own tables; every crossing to 46 from 41 or below takes them.
+// Scopes are listed in resolveSchemaMigrationBackupTables order (sorted by name).
+const UPSTREAM_42_45_SCOPE = [
+  TOOL_USAGE,
+  "session_members",
+  "session_nodes",
+  "session_pending_inputs",
+];
+const scopeOf = (...tables: string[]) => [...UPSTREAM_42_45_SCOPE, ...tables].toSorted();
+const FLEET_SCOPE = scopeOf(
   "schema_meta",
   "session_creation_operations",
   "session_recipient_authority",
   ACTIVE_FACTS,
   "transcript_events",
-];
-const JUMP13_SCOPE = ["schema_meta", "session_recipient_authority", ACTIVE_FACTS];
+);
+const JUMP13_SCOPE = scopeOf("schema_meta", "session_recipient_authority", ACTIVE_FACTS);
+const FLEET42_SCOPE = scopeOf("schema_meta", "session_recipient_authority");
 
 function seedRows(database: DatabaseSync, authority: boolean): void {
   database.exec(`
@@ -144,7 +162,7 @@ const snapshot = (database: DatabaseSync) => ({
   transcript: hotTranscript(database),
 });
 
-/** Asserts a migrated 42: upstream's 39, 40 and 41 shapes and the authority table. */
+/** Asserts a migrated 46: upstream's 39-45 shapes and the authority table. */
 function expectMigrated(database: DatabaseSync) {
   expectVersion(database, target);
   expect(String(tableSql(database, "transcript_events")).match(WIDENED_CLAUSE)).toHaveLength(1);
@@ -152,6 +170,8 @@ function expectMigrated(database: DatabaseSync) {
   expect(rows(database, "SELECT * FROM session_creation_operations")).toEqual([]);
   expect(tableSql(database, ACTIVE_FACTS)).toBeDefined();
   expect(rows(database, `SELECT * FROM ${ACTIVE_FACTS}`)).toEqual([]);
+  expect(tableSql(database, TOOL_USAGE)).toBeDefined();
+  expect(rows(database, `SELECT * FROM ${TOOL_USAGE}`)).toEqual([]);
   expect(tableSql(database, "session_recipient_authority")).toBeDefined();
   expect(() =>
     assertOpenClawAgentSchemaContains(database, "migrated", OPENCLAW_AGENT_SCHEMA_SQL),
@@ -172,7 +192,7 @@ const fleet38 = (ddl = SCHEMA.fleet38, predecessor = 38) =>
     scope: FLEET_SCOPE,
   });
 
-it("keeps a fleet-38 restart tombstone and its recorded successor through the 42 cut", async () => {
+it("keeps a fleet-38 restart tombstone and its recorded successor through the 46 cut", async () => {
   await fleet38()("fleet38-tombstone.sqlite", async ({ database, migrate }) => {
     const sessionKey = "agent:main:retained";
     const tombstone = {
@@ -220,11 +240,14 @@ it("recognizes the captured fleet 38 as the bridge's historical schema, not upst
   expect(getOpenClawAgentMigrationSchema(40)).not.toContain("session_recipient_authority");
   expect(getOpenClawAgentMigrationSchema(41)).not.toContain("session_recipient_authority");
   expect(getOpenClawAgentMigrationSchema(41)).toContain(ACTIVE_FACTS);
+  expect(getOpenClawAgentMigrationSchema(45)).not.toContain("session_recipient_authority");
+  expect(getOpenClawAgentMigrationSchema(42)).toContain(TOOL_USAGE);
   expect(getOpenClawAgentMigrationSchema(target)).toContain("session_recipient_authority");
 });
 
 // Ronan's j14 ruling: the fleet's 38 DDL stamped 39 and the jump-13 41 are bridged histories whose
-// physical shape sits below their marker; upstream's own shapes are not bridged.
+// physical shape sits below their marker; upstream's own shapes are not bridged. cont-v9 adds the
+// cont-v7/v8 fleet's 42 (upstream's 41 plus authority) on the same rule.
 it("classifies each bridged history by its markers, never by its number", () => {
   const shapeOf = (ddl: string, version: number) => {
     using database = openNodeSqliteDatabase(":memory:");
@@ -249,6 +272,16 @@ it("classifies each bridged history by its markers, never by its number", () => 
   expect(shapeOf(SCHEMA.upstream39, 39)).toEqual({ shape: undefined, history: undefined });
   expect(shapeOf(SCHEMA.upstream40, 40)).toEqual({ shape: undefined, history: undefined });
   expect(shapeOf(SCHEMA.upstream41, 41)).toEqual({ shape: undefined, history: undefined });
+  expect(shapeOf(SCHEMA.fleet42, 42)).toEqual({
+    shape: 41,
+    history: getAgentFleet42MigrationSchema(),
+  });
+  expect(shapeOf(SCHEMA.upstream42, 42)).toEqual({ shape: undefined, history: undefined });
+  using fleet42 = openNodeSqliteDatabase(":memory:");
+  fleet42.exec(SCHEMA.fleet42);
+  expect(() =>
+    assertOpenClawAgentSchemaContains(fleet42, "fleet42", getAgentFleet42MigrationSchema()),
+  ).not.toThrow();
   using jump13 = openNodeSqliteDatabase(":memory:");
   jump13.exec(SCHEMA.jump13);
   expect(() =>
@@ -264,7 +297,7 @@ it.each([
   ["captured fleet build stamped 39", SCHEMA.fleet38, 39],
   ["bridge fleet-shape SQL stamped 39", getAgentFleet38MigrationSchema(), 39],
 ] as const)(
-  "takes the fleet's 38 DDL (%s) through upstream's 39, 40 and 41 once each to 42, keeping authority",
+  "takes the fleet's 38 DDL (%s) through upstream's 39-45 once each to 46, keeping authority",
   async (_source, ddl, predecessor) => {
     const navigation = vi.spyOn(coldNavigation, "migrateAgentColdNavigationInTransaction");
     const authority = vi.spyOn(sessionMigrations, "migrateSessionRecipientAuthorityInTransaction");
@@ -290,7 +323,7 @@ it.each([
         warnings: [],
       });
       expectWritableColdRow(database);
-      // The stamped 42 is current: no step runs again. Its admission only adds upstream's
+      // The stamped 46 is current: no step runs again. Its admission only adds upstream's
       // same-version 39 indexes, which version crossings leave to admission.
       ensureOpenClawAgentSchema(database, "main", database.location()!, target);
       expectVersion(database, target);
@@ -301,7 +334,7 @@ it.each([
   },
 );
 
-// (b) and (c): upstream's own 38, 40 and 41 gain an empty authority table.
+// (b) and (c): upstream's own 38, 40, 41 and 42 gain an empty authority table.
 it.each([
   {
     shape: "upstream's 38",
@@ -324,10 +357,23 @@ it.each([
     shape: "upstream's 41",
     seed: seed(SCHEMA.upstream41, 41),
     predecessor: 41,
-    scope: ["schema_meta", "session_recipient_authority"],
+    scope: FLEET42_SCOPE,
     navigationRuns: 0,
   },
-])("takes $shape to 42 by creating the authority table", async (shape) => {
+  {
+    shape: "upstream's 42",
+    seed: seed(SCHEMA.upstream42, 42),
+    predecessor: 42,
+    scope: [
+      "schema_meta",
+      "session_members",
+      "session_nodes",
+      "session_pending_inputs",
+      "session_recipient_authority",
+    ],
+    navigationRuns: 0,
+  },
+])("takes $shape to 46 by creating the authority table", async (shape) => {
   const navigation = vi.spyOn(coldNavigation, "migrateAgentColdNavigationInTransaction");
   await migrationFixture({ ...shape, target })(
     "fleet38-upstream.sqlite",
@@ -349,11 +395,11 @@ it.each([
   );
 });
 
-// (d) A fresh database: openclaw-agent-db.recipient-authority-migration.test.ts creates one at 42.
+// (d) A fresh database: openclaw-agent-db.recipient-authority-migration.test.ts creates one at 46.
 
 // (d′) Ronan's j14 ruling: a store the jump-13 candidate already stamped 41 (upstream's 40 plus
-// authority) runs upstream's 41 once and keeps its authority table and rows at 42.
-it("takes the jump-13 41 through upstream's 41 to 42 without losing recipient authority", async () => {
+// authority) runs upstream's 41 once and keeps its authority table and rows at 46.
+it("takes the jump-13 41 through upstream's 41 to 46 without losing recipient authority", async () => {
   const navigation = vi.spyOn(coldNavigation, "migrateAgentColdNavigationInTransaction");
   const authority = vi.spyOn(sessionMigrations, "migrateSessionRecipientAuthorityInTransaction");
   await migrationFixture({
@@ -387,7 +433,42 @@ it("takes the jump-13 41 through upstream's 41 to 42 without losing recipient au
   });
 });
 
-// (e) Every other shape at 38-41 is refused before any write, and so is its witness.
+// (d″) cont-v9: a store the cont-v7/v8 fleet stamped 42 (upstream's 41 plus authority) runs
+// upstream's 42-45 once each and keeps its authority table and rows at 46.
+it("takes the cont-v7/v8 fleet's 42 through upstream's 42-45 to 46 without losing recipient authority", async () => {
+  const navigation = vi.spyOn(coldNavigation, "migrateAgentColdNavigationInTransaction");
+  const authority = vi.spyOn(sessionMigrations, "migrateSessionRecipientAuthorityInTransaction");
+  await migrationFixture({
+    seed: seed(SCHEMA.fleet42, 42, true),
+    predecessor: 42,
+    target,
+    scope: FLEET42_SCOPE,
+  })("fleet42.sqlite", async ({ database, migrate }) => {
+    expect(tableSql(database, TOOL_USAGE)).toBeUndefined();
+    const witness = agentWitness(database);
+    const before = snapshot(database);
+    const authorityDefinition = tableSql(database, "session_recipient_authority");
+    const activeFacts = tableSql(database, ACTIVE_FACTS);
+    await migrate();
+    expectMigrated(database);
+    expect(navigation).not.toHaveBeenCalled();
+    expect(authority).toHaveBeenCalledTimes(1);
+    expect(tableSql(database, "session_recipient_authority")).toBe(authorityDefinition);
+    expect(tableSql(database, ACTIVE_FACTS)).toBe(activeFacts);
+    expect(authorityRows(database)).toEqual([AUTHORITY]);
+    expect(hotTranscript(database)).toEqual(before.transcript);
+    expect(assertOpenClawMigrationWitnessPreserved(witness, agentWitness(database))).toEqual({
+      warnings: [],
+    });
+    expectWritableColdRow(database);
+    ensureOpenClawAgentSchema(database, "main", database.location()!, target);
+    expectVersion(database, target);
+    expect(authority).toHaveBeenCalledTimes(1);
+    expect(authorityRows(database)).toEqual([AUTHORITY]);
+  });
+});
+
+// (e) Every other shape at 38-42 is refused before any write, and so is its witness.
 it.each([
   ["38 with upstream's widened CHECK", SCHEMA.upstream39, 38],
   ["38 with the widened CHECK and authority", `${SCHEMA.upstream39}\n${AUTHORITY_DDL}`, 38],
@@ -416,6 +497,11 @@ it.each([
     `${SCHEMA.upstream39}\n${AGENT_ACTIVE_FACTS_DDL}`,
     41,
   ],
+  // cont-v9: an unknown same-version 42 is refused, never relabelled.
+  ["42 with authority and tool usage", `${SCHEMA.upstream42}\n${AUTHORITY_DDL}`, 42],
+  ["42 without authority or tool usage", SCHEMA.upstream41, 42],
+  ["42 holding the jump-13 41", SCHEMA.jump13, 42],
+  ["41 holding the cont-v7/v8 fleet's 42", SCHEMA.fleet42, 41],
 ] as const)("refuses %s, unchanged", async (_shape, ddl, version) => {
   await migrationFixture({ seed: seed(ddl, version), predecessor: version, target, scope: [] })(
     "fleet38-refused.sqlite",
@@ -429,7 +515,7 @@ it.each([
   );
 });
 
-it("refuses a database above 42, unchanged", async () => {
+it("refuses a database above 46, unchanged", async () => {
   await migrationFixture({
     seed: seed(OPENCLAW_AGENT_SCHEMA_SQL, target + 1),
     predecessor: target + 1,
@@ -491,14 +577,14 @@ it.each([
   });
 });
 
-// (g) Older targets refuse 42, and Doctor's declared backup restores the fleet's exact 38.
-it("refuses 42 at the jump-13 (41), j12′ (40) and fleet (38) targets", async () => {
+// (g) Older targets refuse 46, and Doctor's declared backup restores the fleet's exact 38.
+it("refuses 46 at the cont-v7/v8 (42), jump-13 (41), j12′ (40) and fleet (38) targets", async () => {
   await fleet38()("fleet38-older.sqlite", async ({ database, migrate }) => {
     await migrate();
     const migrated = snapshot(database);
     // Older runtimes refuse with the same `userVersion > OPENCLAW_AGENT_SCHEMA_VERSION` check
     // (a22bd9c05c and 3d3364ddc5, openclaw-agent-db-schema-read.ts).
-    for (const older of [41, 40, 38]) {
+    for (const older of [42, 41, 40, 38]) {
       expect(() =>
         ensureOpenClawAgentSchema(database, "main", database.location()!, older),
       ).toThrow(new RegExp(`uses schema version ${target}; expected at most ${older}`, "u"));

@@ -145,8 +145,9 @@ const ownerModules = [
   ...schemaModulesSource.matchAll(/^export \* from "\.\/schema\/([^"]+)\.js";$/gmu),
 ].map(([, moduleName = ""]) => moduleName);
 check(
-  ownerModules.length === 77 && new Set(ownerModules).size === ownerModules.length,
-  "schema-modules.ts must contain one unique 77-module owner list",
+  // Frond (karmaterminal): 77 upstream owner modules plus the fork's sessions-recover.
+  ownerModules.length === 78 && new Set(ownerModules).size === ownerModules.length,
+  "schema-modules.ts must contain one unique 78-module owner list",
 );
 check(
   schemaModulesSource.split("\n").filter(Boolean).length === ownerModules.length,

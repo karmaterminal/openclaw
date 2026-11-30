@@ -4,7 +4,11 @@
 import { randomUUID } from "node:crypto";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { prepareContinuationResetRetention } from "../continuation/session-reset-retention.js";
-import { stopSessionResetSubagents } from "./session-reset-cleanup.js";
+import {
+  stopSessionResetProcesses,
+  stopSessionResetWork,
+  type stopSessionResetSubagents,
+} from "./session-reset-cleanup.js";
 
 type ResetSuccessor = { nextLifecycleRevision?: string };
 
@@ -22,14 +26,24 @@ export function prepareResetRetention(
       })
     : undefined;
   return {
-    /** Upstream's reset kill; an explicit reset first marks the runs it retains. */
-    stopSubagents: (
+    /**
+     * Upstream's reset stop (subagents, then the session's processes); an explicit reset first
+     * marks the runs it retains.
+     */
+    stopSubagents: async (
       fromRevision: string | undefined,
       params: Parameters<typeof stopSessionResetSubagents>[0],
-    ) =>
-      retention
-        ? retention.stopResetSubagents(fromRevision, params)
-        : stopSessionResetSubagents(params),
+    ) => {
+      if (!retention) {
+        return await stopSessionResetWork(params);
+      }
+      const stopped = await retention.stopResetSubagents(fromRevision, params);
+      await stopSessionResetProcesses({
+        scopeKeys: [params.sessionKey],
+        assertCurrent: params.assertCurrent,
+      });
+      return stopped;
+    },
     /** The commit's lifecycle identity, carrying the successor revision the marks name. */
     withSuccessor: <T extends object>(identity: T): T & ResetSuccessor =>
       retention ? { ...identity, nextLifecycleRevision: retention.successorRevision } : identity,

@@ -2,8 +2,9 @@
 import type { SessionEntry } from "../../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { notifyHomeOfSessionCreated } from "../../../sessions/session-created.js";
-import { summarizeSpawnError, type runSpawnPipeline } from "../../spawn-pipeline.js";
+import type { runSpawnPipeline } from "../../spawn-pipeline.js";
 import {
+  buildSubagentSpawnFailureResult,
   isSpawnSubagentAdmissionCancelledError,
   type SpawnSubagentResult,
 } from "./subagent-spawn-contract.js";
@@ -62,24 +63,21 @@ export function buildSubagentSpawnPipelineFailureResult(
   },
 ): SpawnSubagentResult {
   const { phase, error } = pipelineResult;
-  const spawnStatus =
-    error && typeof error === "object" && "spawnStatus" in error ? error.spawnStatus : undefined;
-  return {
-    status: isSpawnSubagentAdmissionCancelledError(error)
-      ? "cancelled"
-      : spawnStatus === "forbidden"
-        ? "forbidden"
-        : "error",
-    error: [
-      phase === "register" && spawnStatus !== "forbidden"
-        ? `Failed to register subagent run: ${summarizeSpawnError(error)}`
-        : summarizeSpawnError(error),
-      acceptedRunCleanupError,
-    ]
-      .filter(Boolean)
-      .join(" "),
+  const result = buildSubagentSpawnFailureResult({
+    failure: pipelineResult,
     childSessionKey,
-    ...(phase === "initialize" ? {} : { runId: pipelineResult.runId ?? childIdem }),
+    childIdem,
+    acceptedRunCleanupError,
+  });
+  // Upstream's builder only reports "forbidden" or "error"; continuation adds "cancelled".
+  const status = isSpawnSubagentAdmissionCancelledError(error)
+    ? ("cancelled" as const)
+    : result.status === "forbidden"
+      ? ("forbidden" as const)
+      : ("error" as const);
+  return {
+    ...result,
+    status,
     context: undefined,
     ...(reportFailurePhase ? { failurePhase: phase } : {}),
   };

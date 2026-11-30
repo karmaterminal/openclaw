@@ -6,55 +6,58 @@ import {
   readOpenClawAgentHistoricalSchema,
 } from "./openclaw-agent-db-schema-helpers.js";
 import {
+  AGENT_RECIPIENT_AUTHORITY_FLEET42_SCHEMA_VERSION,
   AGENT_RECIPIENT_AUTHORITY_JUMP13_SCHEMA_VERSION,
   AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
   RECIPIENT_AUTHORITY_TABLE,
 } from "./openclaw-agent-recipient-authority-schema.js";
+import { agentSchemaVersions } from "./openclaw-migration-witness.schema.js";
+import { AGENT_ARCHIVE_UNDO_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 
 export { RECIPIENT_AUTHORITY_TABLE };
 
-/** Agent schemas a witness admits: upstream's 24..41 and continuation's authority step. */
+/**
+ * Agent schemas a witness admits: upstream's 24..45 and continuation's authority step. Upstream's
+ * set names its own current schema, which here is the authority step, so its 45 is added back.
+ */
 export const AGENT_WITNESS_SCHEMA_VERSIONS: ReadonlySet<number> = new Set([
-  24,
-  25,
-  26,
-  27,
-  28,
-  29,
-  30,
-  31,
-  32,
-  33,
-  34,
-  35,
-  36,
-  37,
-  38,
-  39,
-  40,
+  ...agentSchemaVersions,
   AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION,
+  AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
   AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
 ]);
 
-const ACTIVE_EVENT_FACTS_TABLE = "session_transcript_active_event_facts";
-
 /**
- * Jump 13 numbered the authority step 41, so its witness reads 41 while holding upstream's 40
- * plus the authority table, without upstream's active event facts. The schema owner admits only
- * that marker pair at 41 besides upstream's own (openclaw-agent-fleet38-bridge.ts); the number
- * alone never implies which tables a witness holds.
+ * Bridged witnesses hold the authority table under a marker upstream gave an additive step: jump
+ * 13's 41 holds upstream's 40 without upstream's active event facts, and the cont-v7/v8 fleet's 42
+ * holds upstream's 41 without upstream's tool usage. The schema owner admits only those marker
+ * pairs besides upstream's own (openclaw-agent-fleet38-bridge.ts); the number alone never implies
+ * which tables a witness holds.
  */
-export function isJump13AuthorityWitness(witness: {
+const BRIDGED_WITNESS_MISSING_TABLE: ReadonlyMap<number, string> = new Map([
+  [AGENT_RECIPIENT_AUTHORITY_JUMP13_SCHEMA_VERSION, "session_transcript_active_event_facts"],
+  [AGENT_RECIPIENT_AUTHORITY_FLEET42_SCHEMA_VERSION, "agent_tool_usage"],
+]);
+
+type WitnessShape = {
   role: string;
   schemaVersion: number;
   tables: readonly { name: string }[];
-}): boolean {
-  return (
-    witness.role === "agent" &&
-    witness.schemaVersion === AGENT_RECIPIENT_AUTHORITY_JUMP13_SCHEMA_VERSION &&
+};
+
+function bridgedWitnessMissingTable(witness: WitnessShape): string | undefined {
+  const missing =
+    witness.role === "agent" ? BRIDGED_WITNESS_MISSING_TABLE.get(witness.schemaVersion) : undefined;
+  return missing !== undefined &&
     witness.tables.some((table) => table.name === RECIPIENT_AUTHORITY_TABLE) &&
-    !witness.tables.some((table) => table.name === ACTIVE_EVENT_FACTS_TABLE)
-  );
+    !witness.tables.some((table) => table.name === missing)
+    ? missing
+    : undefined;
+}
+
+/** Whether a bridged witness lacks upstream's additive table under its marker. */
+export function isBridgedWitnessWithoutTable(witness: WitnessShape, table: string): boolean {
+  return bridgedWitnessMissingTable(witness) === table;
 }
 
 /**
@@ -72,22 +75,20 @@ export function assertAgentWitnessHistoricalSchema(
 }
 
 /**
- * The authority step creates its table; a migration crossing it may leave the table empty. Jump
- * 13's 41 also crosses upstream's step 41, whose companion table it gains empty.
+ * The authority step creates its table; a migration crossing it may leave the table empty. A
+ * bridged witness also crosses the upstream step its marker names, whose additive table it gains
+ * empty.
  */
 export function omitAddedRecipientAuthority(
   currentTables: Map<string, { rowCount: number }>,
   crossing: boolean,
-  original: Parameters<typeof isJump13AuthorityWitness>[0],
+  original: WitnessShape,
 ): void {
   if (crossing && currentTables.get(RECIPIENT_AUTHORITY_TABLE)?.rowCount === 0) {
     currentTables.delete(RECIPIENT_AUTHORITY_TABLE);
   }
-  if (
-    crossing &&
-    isJump13AuthorityWitness(original) &&
-    currentTables.get(ACTIVE_EVENT_FACTS_TABLE)?.rowCount === 0
-  ) {
-    currentTables.delete(ACTIVE_EVENT_FACTS_TABLE);
+  const missing = crossing ? bridgedWitnessMissingTable(original) : undefined;
+  if (missing !== undefined && currentTables.get(missing)?.rowCount === 0) {
+    currentTables.delete(missing);
   }
 }

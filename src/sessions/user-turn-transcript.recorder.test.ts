@@ -15,10 +15,10 @@ import {
   persistSessionTranscriptTurn,
   replaceSessionEntry,
 } from "../config/sessions/session-accessor.js";
+import type { UserTurnInput } from "./user-turn-input.types.js";
 import {
   buildLateMediaAttachedProjection,
   createUserTurnTranscriptRecorder,
-  type UserTurnInput,
 } from "./user-turn-transcript.js";
 import { persistUserTurnTranscript } from "./user-turn-transcript.test-support.js";
 
@@ -319,7 +319,7 @@ describe("createUserTurnTranscriptRecorder", () => {
         __openclaw: { sessionDeliveryAckIds: ["delivery-approved"] },
       });
     } finally {
-      recorder.finishPendingInput?.("interrupted");
+      recorder.finishPendingInput?.("interrupted", "failed");
     }
   });
 

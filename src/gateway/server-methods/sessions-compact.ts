@@ -34,8 +34,7 @@ import {
 } from "../../sessions/session-controller.lifecycle.js";
 import { recordSessionCompacted } from "../../sessions/session-state-events.js";
 import { deliveryContextFromSession } from "../../utils/delivery-context.read.js";
-import { hasPreparedGatewayDeviceAuthority } from "../device-revocation.js";
-import { captureGatewayOperatorRunAuthority } from "../operator-run-authority.js";
+import { prepareGatewayOperatorRunAuthority } from "../operator-run-authority.js";
 import {
   resolveRequestedSessionAgentId as resolveRequestedGlobalAgentId,
   tryResolveSessionCompatibilityOwnerAgentId,
@@ -109,11 +108,15 @@ async function sessionHasPostCompactionDelegates(params: {
   );
 }
 
-async function releaseManualPostCompactionDelegatesIfNeeded(params: {
+async function releaseManualPostCompactionDelegatesIfNeeded({
+  model,
+  ...params
+}: {
   cfg: OpenClawConfig;
   compactionCount: number | undefined;
   entry: SessionEntry;
-  model: { provider: string; model: string };
+  /** Upstream #203271: no configured model resolves to undefined. */
+  model: { provider: string; model: string } | undefined;
   sessionFile: string;
   sessionId: string;
   sessionKey: string;
@@ -125,13 +128,20 @@ async function releaseManualPostCompactionDelegatesIfNeeded(params: {
   if (!(await sessionHasPostCompactionDelegates(params))) {
     return;
   }
+  if (!model) {
+    // Staged delegates stay durable for the next release point; a run needs a model.
+    log.warn(
+      `[sessions.compact:post-compaction-release-skipped] session=${params.sessionKey} reason=no model configured`,
+    );
+    return;
+  }
   try {
     const { releasePostCompactionDelegatesAfterCompaction } =
       await import("../../auto-reply/reply/agent-runner-post-compaction-release.js");
     await releasePostCompactionDelegatesAfterCompaction({
       activeSessionStore: params.store,
       compactionCount: params.compactionCount,
-      followupRun: buildManualCompactionReleaseFollowupRun(params),
+      followupRun: buildManualCompactionReleaseFollowupRun({ ...params, model }),
       sessionEntry: params.entry,
       sessionKey: params.sessionKey,
       storePath: params.storePath,
@@ -168,11 +178,8 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
     }
     const requestedAgentId = requestedAgent.agentId;
     const compatibilityDefaultAgentId = tryResolveSessionCompatibilityOwnerAgentId(cfg, key);
-    let capturedOperator: Awaited<ReturnType<typeof captureGatewayOperatorRunAuthority>>;
-    const assertRequestCurrent = () => {
-      requestAuthority.assertCurrent();
-      capturedOperator?.authority.assertCurrent();
-    };
+    let capturedOperator: Awaited<ReturnType<typeof prepareGatewayOperatorRunAuthority>>;
+    const assertRequestCurrent = () => requestAuthority.assertCurrent();
     try {
       const target = await resolveGatewaySessionStoreTargetInWorker({
         cfg,
@@ -182,7 +189,7 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
       });
       const storePath = target.storePath;
       if (maxLines === undefined) {
-        capturedOperator = await captureGatewayOperatorRunAuthority({
+        capturedOperator = await prepareGatewayOperatorRunAuthority({
           client,
           context,
           hasCurrentClientAuthority,
@@ -199,7 +206,15 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
       const respondNotCompacted = (details: { ok?: boolean; kept?: number; reason?: string }) => {
         respond(
           true,
-          { ok: true, key: target.canonicalKey, compacted: false, ...details },
+          {
+            ok: true,
+            key: target.canonicalKey,
+            compacted: false,
+            ...details,
+            ...(details.reason === "no transcript"
+              ? { reason: "No chat history to compact." }
+              : {}),
+          },
           undefined,
         );
       };
@@ -360,9 +375,6 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
                   requestAuthority.assertCurrent,
                 assertHostCurrent: () => {
                   signal?.throwIfAborted();
-                  if (!hasPreparedGatewayDeviceAuthority(client, hasCurrentClientAuthority)) {
-                    throw new Error("Gateway requester authority changed");
-                  }
                 },
                 expectedLifecycleRevision: lifecycleRevision,
                 expectedSource: target.capturedReadSource,
@@ -500,6 +512,11 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
                       }
                     : undefined,
                 sourceAuthority: { assertActive, operatorAuthority: capturedOperator?.authority },
+                // The same owner chat runs record: Stop authorizes other devices against it.
+                requester: {
+                  connectionId: normalizeOptionalString(client?.connId),
+                  deviceId: normalizeOptionalString(client?.connect?.device?.id),
+                },
                 onCommitted: (accepted) => {
                   expectedEntry = accepted.entry;
                 },

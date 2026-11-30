@@ -88,6 +88,7 @@ export async function cleanupSessionBeforeMutation(params: {
     sessionId: params.entry?.sessionId,
     sessionLifecycleRevision: params.entry?.lifecycleRevision,
     reason: params.reason === "session-reset" ? "reset" : "delete",
+    cause: params.reason === "session-delete" ? "deleted" : undefined,
     assertCurrent: params.assertCurrent,
   });
   if (cleanupError) {

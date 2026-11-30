@@ -76,8 +76,8 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
       return { action: action.toLowerCase(), recordIds };
     },
     // Listing only reads; ending an election the session's agent made is the owner's call.
+    // Upstream #204673 retired silentUnauthorized; command-gates owns every denial outcome.
     ownerOnly: (_params, match) => match.action === "cancel",
-    silentUnauthorized: true,
   },
   async (params, { action, recordIds }) => {
     const sessionKey = resolveCommandSourceSessionKey(params);

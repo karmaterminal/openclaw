@@ -17,6 +17,8 @@ import {
 } from "../../../sessions/input-provenance.js";
 import { joinPresentTextSegments } from "../../../shared/text/join-segments.js";
 import { truncateUtf16Safe } from "../../../utils.js";
+import { readAdmittedRunOperatorAuthority } from "../../admitted-run-context.js";
+import { isHostSystemTurn } from "../../agent-tools.turn-authority.js";
 import { listActiveProcessSessionReferences } from "../../bash-process-references.js";
 import { resolveProcessToolScopeKey } from "../../bash-process-scope.js";
 import { wrapPluginSystemContextSection } from "../../hook-system-context-boundary.js";
@@ -30,6 +32,7 @@ import { buildEmbeddedCompactionRuntimeContext } from "../compaction-runtime-con
 import { resolveContextEngineCapabilities } from "../context-engine-capabilities.js";
 import { log } from "../logger.js";
 import type { DecisionPromptBuildFields } from "./attempt-decision-prefilter.js";
+import { attachCompactionAccountingRecorder } from "./compaction-accounting-bridge.js";
 import type { EmbeddedRunAttemptParams } from "./types.js";
 
 export type ResolvedPromptBuildHookResult = PluginHookBeforePromptBuildResult & {
@@ -114,14 +117,23 @@ function resolvePromptModeForSession(sessionKey?: string): "minimal" | "full" {
  * shrinks a full prompt to minimal. Host dispatch hands the result to the embedded runner and
  * every harness, which build their prompts from the attempt's `promptMode`; resolving a
  * resolved attempt again returns the same mode.
+ *
+ * A host system turn (an exec or child completion wake) inherits its producer's tool ceiling.
+ * That ceiling gates calls; it does not make the session a narrowly scoped run, so the session's
+ * prompt mode is kept and the cached prefix survives the wake.
  */
 export function resolveAttemptPromptMode(
-  attempt: Pick<EmbeddedRunAttemptParams, "promptMode" | "modelRun" | "sessionKey" | "toolsAllow">,
+  attempt: Pick<
+    EmbeddedRunAttemptParams,
+    "promptMode" | "modelRun" | "sessionKey" | "toolsAllow" | "trigger" | "inputProvenance"
+  >,
 ): PromptMode {
   const promptMode =
     attempt.promptMode ??
     (attempt.modelRun === true ? "none" : resolvePromptModeForSession(attempt.sessionKey));
-  return promptMode === "full" && toolPolicyRestrictsTools({ allow: attempt.toolsAllow })
+  return promptMode === "full" &&
+    !isHostSystemTurn(attempt) &&
+    toolPolicyRestrictsTools({ allow: attempt.toolsAllow })
     ? "minimal"
     : promptMode;
 }
@@ -392,6 +404,7 @@ type AfterTurnRuntimeContextAttempt = Pick<
   | "runtimePlan"
   | "userTurnTranscriptRecorder"
 > & {
+  admittedRunContext?: EmbeddedRunAttemptParams["admittedRunContext"];
   sessionId?: EmbeddedRunAttemptParams["sessionId"];
 };
 
@@ -422,7 +435,7 @@ export function buildAfterTurnRuntimeContext(params: {
       : undefined;
   const tokenBudget = floorPositiveFiniteNumber(params.tokenBudget);
   const currentTokenCount = floorPositiveFiniteNumber(params.currentTokenCount);
-  return {
+  const runtimeContext: ContextEngineRuntimeContext = {
     ...buildEmbeddedCompactionRuntimeContext(
       {
         sessionKey: params.attempt.sessionKey,
@@ -478,6 +491,10 @@ export function buildAfterTurnRuntimeContext(params: {
     transcriptStorage: { kind: "sqlite" },
     ...(sessionTarget ? { sessionTarget } : {}),
   };
+  attachCompactionAccountingRecorder(runtimeContext, {
+    operatorAuthority: readAdmittedRunOperatorAuthority(params.attempt.admittedRunContext),
+  });
+  return runtimeContext;
 }
 
 export function buildAfterTurnRuntimeContextFromUsage(

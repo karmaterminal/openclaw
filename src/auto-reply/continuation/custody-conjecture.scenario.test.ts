@@ -282,6 +282,7 @@ async function bootGateway() {
     async resetOwnerSession(reason: "reset" | "delete" = "reset"): Promise<void> {
       await Promise.resolve(
         resetCleanup.clearSessionResetRuntimeState([OWNER], {
+          cause: reason === "delete" ? "deleted" : "reset",
           agentId: "main",
           sessionKey: OWNER,
           assertCurrent: () => {},

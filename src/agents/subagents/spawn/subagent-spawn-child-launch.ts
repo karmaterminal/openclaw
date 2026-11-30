@@ -8,6 +8,7 @@ import type { SpawnSubagentContext } from "./subagent-spawn-contract.js";
 import { withSubagentGatewayExecutionIdentity } from "./subagent-spawn-execution-identity.js";
 import type { buildSubagentSpawnGatewayIdentity } from "./subagent-spawn-gateway-identity.js";
 import {
+  type bindSubagentSpawnOperatorAuthority,
   callNativeSubagentGateway,
   type captureSubagentSpawnGatewayContext,
   readGatewayRunId,
@@ -25,6 +26,8 @@ export function createSubagentChildRunLauncher(launch: {
   requester: ReturnType<typeof captureSubagentSpawnGatewayContext>["requester"];
   /** Child session committed by spawn preparation; fences dispatch to that exact session. */
   preparedLaunch: ReturnType<typeof buildSubagentLaunchRequest>["preparedLaunch"];
+  /** Upstream's participant operator-authority binding (`bindSubagentSpawnOperatorAuthority`). */
+  withOperatorAuthority: ReturnType<typeof bindSubagentSpawnOperatorAuthority>;
   cleanupOwner: ReturnType<typeof bindSubagentSpawnCleanup> | undefined;
   onAccepted: (acceptedChildRunId: string) => void;
 }) {
@@ -38,23 +41,25 @@ export function createSubagentChildRunLauncher(launch: {
       sessionKey: childSessionKey,
       traceparent: launch.traceparent,
     });
-    const result = await runWithAgentToolSourceExecutionScope(assertDispatchCurrent, () =>
-      callNativeSubagentGateway(
-        withSubagentGatewayExecutionIdentity(
+    const result = await launch.withOperatorAuthority(() =>
+      runWithAgentToolSourceExecutionScope(assertDispatchCurrent, () =>
+        callNativeSubagentGateway(
+          withSubagentGatewayExecutionIdentity(
+            {
+              method: "agent",
+              assertDispatchCurrent,
+              params: childLaunch.request,
+              timeoutMs: childLaunch.timeoutMs,
+            },
+            launch.gatewayIdentity(),
+          ),
           {
-            method: "agent",
-            assertDispatchCurrent,
-            params: childLaunch.request,
-            timeoutMs: childLaunch.timeoutMs,
+            authorization: childLaunch.authorization,
+            gatewayContextResolver: launch.gatewayContextResolver,
+            requester: launch.requester,
+            preparedLaunch: launch.preparedLaunch,
           },
-          launch.gatewayIdentity(),
         ),
-        {
-          authorization: childLaunch.authorization,
-          gatewayContextResolver: launch.gatewayContextResolver,
-          requester: launch.requester,
-          preparedLaunch: launch.preparedLaunch,
-        },
       ),
     );
     const acceptedChildRunId = readGatewayRunId(result.response) ?? childIdem;

@@ -23,10 +23,10 @@ import { runMemoryStatus } from "./manager-cpu-worker-runtime.js";
 import { captureMemoryDatabaseWriteOptions } from "./manager-database-admission.js";
 import { MemoryIndexDatabase } from "./manager-database-context.js";
 import { isMemoryEmbeddingOperationError } from "./manager-embedding-errors.js";
+import type { MemoryEmbeddingProviderRequirement } from "./manager-embedding-refusal-ops.js";
 import {
   resolveEffectiveMemorySearchSettings,
   resolveMemoryEmbeddingProviderRequirement,
-  type MemoryEmbeddingProviderRequirement,
 } from "./manager-provider-lifecycle.js";
 import { getLocalEmbeddingRuntimeFacts } from "./manager-provider-runtime-facts.js";
 import type { MemoryProviderLifecycleState } from "./manager-provider-state.js";
@@ -394,13 +394,13 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
       }
       try {
         const joinedWatchGeneration = this.syncingMemoryWatchGeneration;
-        await this.syncing;
+        await this.joinIndexSync(this.syncing, options?.background);
         if (!this.closing && !this.closed) {
           // MemoryManagerSessionSyncOps resumes yielded work via syncBackground after idle.
           // Join only newer watch generations; another waiter may already own that pass.
           const nextSync = this.syncing;
           if (nextSync !== null && this.syncingMemoryWatchGeneration > joinedWatchGeneration) {
-            return await nextSync;
+            return await this.joinIndexSync(nextSync, options?.background);
           }
           if (this.dirty && this.memoryWatchGeneration > joinedWatchGeneration) {
             return await this.syncAdmitted(params, options);
@@ -423,7 +423,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
     }
     this.syncingMemoryWatchGeneration = this.memoryWatchGeneration;
     const run = async () => {
-      this.syncIsBackground = options?.background ?? false;
+      this.setSyncBackground(options?.background);
       let outcome: MemorySyncOutcome;
       await this.publishedDatabase.withPublicationGeneration(async () => {
         const hadBootstrapFailure = this.embeddingBootstrapFailure !== undefined;
@@ -528,6 +528,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
       return outcome;
     };
     this.syncing = this.syncOutcomes.track(run).finally(() => {
+      this.setSyncBackground(false);
       this.syncing = null;
     });
     return this.syncing;
@@ -567,7 +568,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
         throw new Error("Memory status requires its captured database target");
       }
       const snapshot = await runMemoryStatus({ agentId, databasePath }, this.statusQuery());
-      return this.publishedStatus(snapshot);
+      return this.publishedStatus(await this.withStatusRefusalIdentity(snapshot));
     });
   }
 
@@ -583,7 +584,10 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
     snapshot?: ReturnType<typeof collectMemoryStatusSnapshot>,
   ): MemoryProviderStatus {
     const aggregateState = snapshot?.aggregate;
-    if (this.embeddingBootstrapFailure) {
+    // A current recorded refusal means search runs keyword-only, as after a bootstrap failure.
+    const refusal = this.projectStatusEmbeddingRefusal(snapshot?.embeddingRefusal);
+    const keywordOnly = Boolean(this.embeddingBootstrapFailure || (refusal && !this.provider));
+    if (keywordOnly) {
       this.refreshKeywordFallbackIndexIdentity();
     } else {
       this.refreshIndexIdentityDirty({
@@ -593,8 +597,8 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
     // Status projects the effective keyword-only search mode while degraded.
     // Sync generations still snapshot this.provider so recovery can rebuild vectors.
     const providerInfo = resolveStatusProviderInfo({
-      provider: this.embeddingBootstrapFailure ? null : this.provider,
-      providerInitialized: this.embeddingBootstrapFailure ? true : this.providerInitialized,
+      provider: keywordOnly ? null : this.provider,
+      providerInitialized: keywordOnly ? true : this.providerInitialized,
       requestedProvider: this.settings.provider,
       resolveConfiguredModel: () =>
         this.resolveConfiguredIndexIdentity()?.provider.model || this.settings.model,
@@ -657,6 +661,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
         indexIdentity: this.indexIdentityState,
         automaticRebuildNotice: this.automaticRebuildNotice,
         reindexFailure: this.reindexResourceFailure ?? undefined,
+        embeddingRefusal: refusal,
       },
     };
   }
@@ -704,7 +709,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
   }
 
   private async closeOnce(): Promise<void> {
-    this.closing = true;
+    this.beginClosing();
     this.sessionSyncQueue.clear();
     await this.awaitManagerIdle();
     this.closed = true;

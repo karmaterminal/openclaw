@@ -135,6 +135,7 @@ async function resetWithGuard(scope: { agentId: string; sessionKey: string; stor
   try {
     await clearSessionResetRuntimeState([scope.sessionKey, retiring.sessionId], {
       agentId: scope.agentId,
+      cause: "reset",
       reason: "reset",
       sessionKey: scope.sessionKey,
       activeReplySessionId: retiring.sessionId,
@@ -160,6 +161,7 @@ it("negative: a replacement committed before cleanup keeps every runtime and cus
       await expect(
         clearSessionResetRuntimeState([scope.sessionKey, retiring.sessionId], {
           agentId: scope.agentId,
+          cause: "reset",
           reason: "reset",
           sessionKey: scope.sessionKey,
           activeReplySessionId: retiring.sessionId,
@@ -243,6 +245,7 @@ it("negative: an agent-scoped reset never cancels another agent's custody, claim
 
     await clearSessionResetRuntimeState(["global", foreignKey], {
       agentId: "alpha",
+      cause: "reset",
       reason: "reset",
       sessionKey: "global",
       assertCurrent: () => {},
@@ -273,6 +276,7 @@ it("negative: an agent-scoped reset leaves another agent's queued follow-up in i
 
     await clearSessionResetRuntimeState([ownKey, foreignKey], {
       agentId: "alpha",
+      cause: "reset",
       reason: "reset",
       sessionKey: ownKey,
       assertCurrent: () => {},

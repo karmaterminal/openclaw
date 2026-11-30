@@ -26,11 +26,12 @@ import {
 import { AGENT_JSON_PREDICATE_COLUMNS } from "./openclaw-agent-json-predicate-schema.js";
 import { LEGACY_MEMORY_REVISION_TRIGGER_NAMES } from "./openclaw-agent-memory-revision-migration.js";
 import { withoutOutboxEnqueueSequence } from "./openclaw-agent-outbox-sequence-migration.js";
+import { AGENT_TOOL_USAGE_SCHEMA_VERSION } from "./openclaw-agent-tool-usage-schema.js";
 import { assertMigrationWitnessRegistryPreserved } from "./openclaw-migration-witness-registry.js";
 import {
   AGENT_WITNESS_SCHEMA_VERSIONS,
   assertAgentWitnessHistoricalSchema,
-  isJump13AuthorityWitness,
+  isBridgedWitnessWithoutTable,
   omitAddedRecipientAuthority,
   RECIPIENT_AUTHORITY_TABLE,
 } from "./openclaw-migration-witness.continuation.js";
@@ -47,11 +48,21 @@ import { resolveOpenClawRegisteredAgentDatabasePath } from "./openclaw-state-db.
 
 type OpenClawMigrationWitnessOwner = { role: "agent"; agentId: string } | { role: "global" };
 
+const ADDITIVE_AGENT_TABLES = new Map([
+  ["session_transcript_cold_archive_chunks", AGENT_COLD_ARCHIVE_CHUNKS_SCHEMA_VERSION],
+  ["session_creation_operations", AGENT_CREATION_OPERATIONS_SCHEMA_VERSION],
+  ["session_transcript_active_event_facts", AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION],
+  ["agent_tool_usage", AGENT_TOOL_USAGE_SCHEMA_VERSION],
+]);
+
 const derivedMigrationColumns = new Map<string, ReadonlySet<string>>(
   Object.entries({
     ...AGENT_JSON_PREDICATE_COLUMNS,
+    session_nodes: [...AGENT_JSON_PREDICATE_COLUMNS.session_nodes, "archive_undo_marker"],
     session_windows: ["row_transcript_json", "row_transcript_updated_at"],
     trajectory_runtime_events: ["event_utf8_bytes", "event_payload", "event_codec"],
+    session_pending_inputs: ["end_cause", "origin_source_json"],
+    session_members: ["access"],
   }).map(([table, columns]) => [table, new Set<string>(columns)]),
 );
 
@@ -110,16 +121,12 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
           "transcript_events",
           "session_key_contract",
           "session_canonical_validation_pending",
-          ...(witness.schemaVersion >= AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION &&
-          !isJump13AuthorityWitness(witness)
-            ? ["session_transcript_active_event_facts"]
-            : []),
-          ...(witness.schemaVersion >= AGENT_CREATION_OPERATIONS_SCHEMA_VERSION
-            ? ["session_creation_operations"]
-            : []),
-          ...(witness.schemaVersion >= AGENT_COLD_ARCHIVE_CHUNKS_SCHEMA_VERSION
-            ? ["session_transcript_cold_archive_chunks"]
-            : []),
+          ...[...ADDITIVE_AGENT_TABLES]
+            .filter(
+              ([table, version]) =>
+                witness.schemaVersion >= version && !isBridgedWitnessWithoutTable(witness, table),
+            )
+            .map(([table]) => table),
         ]
       : witness.role === "global"
         ? ["schema_meta", "config_machine_state"]
@@ -130,14 +137,13 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
   return witness;
 }
 
-// Schemas 25 and 26 change these derived facts only. persistAgentSchemaMetadata also
-// publishes the target app version and timestamp; payload and creation time stay exact.
-
+// Versioned projections and new additive facts may change across migration.
+// Metadata also publishes the target app version/time; accepted payload bytes stay exact.
 function migrationColumn(role: OpenClawMigrationWitness["role"], table: string, column: string) {
   return !(
     role === "agent" &&
     ((table === "schema_meta" &&
-      ["schema_version", "app_version", "updated_at"].includes(column)) ||
+      ["schema_version", "min_reader", "app_version", "updated_at"].includes(column)) ||
       (table === "session_key_contract" && column === "canonical_ready") ||
       derivedMigrationColumns.get(table)?.has(column))
   );
@@ -224,6 +230,16 @@ function captureTable(
       !(role === "agent" && table === "memory_entry_origins" && !withoutRowid && index === 0) &&
       migrationColumn(role, table, name),
   );
+  // Added nullable authority fields carry no historical intent. Missing and NULL are
+  // equivalent across the migration, but a stored grant or verifier must match.
+  const authorityIndex =
+    role !== "agent"
+      ? -1
+      : table === "session_nodes"
+        ? names.indexOf("archive_undo_marker")
+        : table === "session_members"
+          ? names.indexOf("access")
+          : -1;
   const sha256 = createHash("sha256").update(JSON.stringify(names));
   const migrationSha256 =
     retained.every(Boolean) && !registry
@@ -322,7 +338,10 @@ function captureTable(
       if (registryRowHash) {
         hashCell(registryRowHash, row[`type_${index}`], row[`value_${index}`]);
       }
-      if (retained[index] && migrationSha256) {
+      if (
+        migrationSha256 &&
+        (retained[index] || (index === authorityIndex && row[`value_${index}`] !== null))
+      ) {
         if (
           migratingRegistration &&
           ["schema_version", "last_seen_at", "size_bytes"].includes(names[index]!)
@@ -490,17 +509,10 @@ export function captureOpenClawMigrationWitness(
         continue;
       }
       schemaHash.update(JSON.stringify(object)).update("\n");
-      // Schemas 37, 40 and 41 add empty companion tables. Admission validates their canonical
+      // Additive migrations create empty companion tables. Admission validates their canonical
       // definitions; the crossing comparison below still rejects added rows.
-      if (
-        role === "agent" &&
-        ((schemaVersion >= AGENT_COLD_ARCHIVE_CHUNKS_SCHEMA_VERSION &&
-          object.tbl_name === "session_transcript_cold_archive_chunks") ||
-          (schemaVersion >= AGENT_CREATION_OPERATIONS_SCHEMA_VERSION &&
-            object.tbl_name === "session_creation_operations") ||
-          (schemaVersion >= AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION &&
-            object.tbl_name === "session_transcript_active_event_facts"))
-      ) {
+      const introducedAt = ADDITIVE_AGENT_TABLES.get(object.tbl_name);
+      if (role === "agent" && introducedAt !== undefined && schemaVersion >= introducedAt) {
         continue;
       }
       // Admission validates canonical objects before migration-only normalization.
@@ -536,7 +548,8 @@ export function captureOpenClawMigrationWitness(
       if (
         role === "agent" &&
         object.type === "table" &&
-        (object.name === "session_key_contract" ||
+        (object.name === "schema_meta" ||
+          object.name === "session_key_contract" ||
           object.name === "memory_entry_origins" ||
           derivedMigrationColumns.has(object.name))
       ) {
@@ -679,19 +692,15 @@ export function assertOpenClawMigrationWitnessPreserved(
   const projected = (witness: OpenClawMigrationWitness) =>
     witness.tables
       .filter((table) => !crossing || table.name !== "session_canonical_validation_pending")
-      .filter(
-        (table) =>
-          !(
-            crossing &&
-            ((original.schemaVersion < AGENT_COLD_ARCHIVE_CHUNKS_SCHEMA_VERSION &&
-              table.name === "session_transcript_cold_archive_chunks") ||
-              (original.schemaVersion < AGENT_CREATION_OPERATIONS_SCHEMA_VERSION &&
-                table.name === "session_creation_operations") ||
-              (original.schemaVersion < AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION &&
-                table.name === "session_transcript_active_event_facts")) &&
-            table.rowCount === 0
-          ),
-      )
+      .filter((table) => {
+        const introducedAt = ADDITIVE_AGENT_TABLES.get(table.name);
+        return !(
+          crossing &&
+          introducedAt !== undefined &&
+          original.schemaVersion < introducedAt &&
+          table.rowCount === 0
+        );
+      })
       .map((table) => ({
         name: table.name,
         columns: crossing

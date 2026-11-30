@@ -14,6 +14,8 @@ export async function clearSessionScopeRuntimeState(
     target: { canonicalKey: string; storeKeys: readonly string[] };
     sessionId?: string;
     reason: "new" | "reset" | "delete";
+    /** Upstream's stop cause for retained sends; a reset unless the chat is deleted. */
+    cause?: "deleted";
   },
   runtime: {
     agentId: string;
@@ -34,6 +36,7 @@ export async function clearSessionScopeRuntimeState(
   runtime.clearFinishedSessionsForScopes([...queueKeys, params.key]);
   try {
     await clearSessionResetRuntimeState(queueKeys, {
+      cause: params.cause ?? "reset",
       controllerTarget: runtime.controllerTarget,
       activeReplySessionId: params.sessionId,
       agentId: runtime.agentId,

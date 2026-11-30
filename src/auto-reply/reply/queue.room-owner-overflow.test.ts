@@ -8,8 +8,8 @@ import type { ChannelIngressDispatchLifecycle } from "../../channels/message/ing
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { testing as controllerTesting } from "../../sessions/session-controller.test-support.js";
 import { AgentDatabaseExecutionAdmissionClosedError } from "../../state/agent-database-admission-error.js";
-import { isConfiguredCommandOwner, isSenderInOwnerAllowFromList } from "../command-auth.js";
 import { bindCommandOwnerAuthority, getCommandOwnerAuthority } from "../command-owner-authority.js";
+import { isConfiguredCommandOwner, isSenderInOwnerAllowFromList } from "../command-owner-facts.js";
 import { createQueueCase } from "./queue.case.test-support.js";
 import {
   enqueueFollowupRun,

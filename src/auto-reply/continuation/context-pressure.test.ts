@@ -1,5 +1,5 @@
+import { resolveCompactionThreshold } from "@openclaw/ai/internal/shared";
 import { describe, expect, it } from "vitest";
-import { resolveCompactionThreshold } from "../../../packages/agent-core/src/harness/compaction/compaction-threshold.js";
 import {
   type PressureBand,
   resolveContextPressureBand,
@@ -40,10 +40,11 @@ describe("resolveTriggerPressureBand", () => {
   // Bands at each boundary of a trigger from upstream's resolver: first warning at trigger - 20k,
   // second at trigger - 10k, nothing from the trigger on.
   it.each([
-    { branch: "the 0.75 cap", window: 200_000, reserve: 20_000, trigger: 150_000 },
+    // Upstream #204210: one trigger at min(0.85 × window, window − reserve) on every route.
+    { branch: "the 0.85 cap", window: 200_000, reserve: 20_000, trigger: 170_000 },
     { branch: "a reserve below the cap", window: 200_000, reserve: 60_000, trigger: 140_000 },
     {
-      branch: "a reserve pulling it under 60%",
+      branch: "a large reserve",
       window: 200_000,
       reserve: 90_000,
       trigger: 110_000,
