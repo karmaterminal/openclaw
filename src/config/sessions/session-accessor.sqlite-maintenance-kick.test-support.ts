@@ -25,7 +25,7 @@ export async function settleSessionEntryMaintenanceForTest(timeoutMs = 15_000): 
     if (Date.now() > deadline) {
       throw new Error("Automatic session maintenance did not settle");
     }
-    await Promise.allSettled(owners.map((owner) => owner.active));
+    await Promise.allSettled(owners.flatMap((owner) => owner.active ?? []));
     await delay(25);
   }
 }
