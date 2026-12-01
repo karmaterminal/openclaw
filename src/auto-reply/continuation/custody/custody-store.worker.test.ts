@@ -1,6 +1,7 @@
 // Store-level transaction proofs for the continuation custody worker kernel.
 // Faults are injected with SQLite triggers inside the real state database, so
 // the production write path runs unchanged and fails exactly between steps.
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../../../test/helpers/temp-dir.js";
 import type { EngineConnection } from "../../../infra/sql-connection.js";
@@ -21,6 +22,7 @@ import type {
 } from "./custody-store.types.js";
 import {
   claimContinuationSpawnAttemptInDatabase,
+  continuationCustodyOperations,
   ensureContinuationCustodySchema,
   createContinuationRecordInDatabase,
   deleteContinuationRecordInDatabase,
@@ -877,5 +879,27 @@ describe("list-by-owner, scrub and retention", () => {
       ).outcome,
     ).toBe("deleted");
     expect(list(options).map((record) => record.recordId)).toEqual(["owed", "recent"]);
+  });
+});
+
+describe("boot read", () => {
+  // A background maintenance pass can start it while the owner thread runs a synchronous
+  // state write, so it must read without that write lock (mention-inbox, Mode-B 46491089202).
+  it("reads the live set while another connection holds the state write lock", () => {
+    const options = stateOptions();
+    write(options, (db) => createContinuationRecordInDatabase(db, work("live")));
+    const database = openOpenClawStateDatabase(options);
+    const holder = new DatabaseSync(database.path);
+    holder.exec("BEGIN IMMEDIATE");
+    try {
+      const facts = continuationCustodyOperations["continuationCustody.readBootFacts"](
+        {},
+        { open: () => database, stateOptions: () => ({ path: database.path, env: options.env }) },
+      );
+      expect(facts.live.map((record) => record.recordId)).toEqual(["live"]);
+    } finally {
+      holder.exec("ROLLBACK");
+      holder.close();
+    }
   });
 });

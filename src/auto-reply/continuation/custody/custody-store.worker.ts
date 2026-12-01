@@ -7,6 +7,7 @@
 import { executeSqliteQuerySync } from "../../../infra/kysely-sync.js";
 import type { EngineConnection } from "../../../infra/sql-connection.js";
 import { createSqliteSchemaEnsurer } from "../../../infra/sqlite-schema-ensure.js";
+import { runSqliteReadSnapshotSync } from "../../../infra/sqlite-transaction.js";
 import { requestSqliteWorkerOperationAdmission } from "../../../infra/sqlite-worker-operation-admission.js";
 import {
   formatContinuationChildRunId,
@@ -383,7 +384,7 @@ export function pruneContinuationRecordsInDatabase(
 /** Commands that read or delete only, so they never create the first-use table. */
 const SCHEMALESS_COMMANDS: ReadonlySet<keyof ContinuationCustodyWorkerOperations> = new Set<
   keyof ContinuationCustodyWorkerOperations
->(["continuationCustody.list", "continuationCustody.prune", "continuationCustody.readBootFacts"]);
+>(["continuationCustody.list", "continuationCustody.prune"]);
 
 type ContinuationCustodyOperationHandlers = {
   [Type in keyof ContinuationCustodyWorkerOperations]: (
@@ -456,8 +457,13 @@ export const continuationCustodyOperations: ContinuationCustodyOperationHandlers
     runCustodyCommand("continuationCustody.list", context, ({ db }) =>
       listContinuationRecordsInDatabase(db, input),
     ),
-  "continuationCustody.readBootFacts": (_input, context) =>
-    runCustodyCommand("continuationCustody.readBootFacts", context, ({ db }) => ({
+  // The boot read is one snapshot, like UP's state-worker reads. A background
+  // maintenance pass can start it; as a write transaction its owner round-trips
+  // waited on an owner thread that could itself wait for that write lock.
+  "continuationCustody.readBootFacts": (_input, { open }) => {
+    const { db } = open();
+    return runSqliteReadSnapshotSync(db, () => ({
       live: listContinuationRecordsInDatabase(db, { statuses: ["queued", "running"] }),
-    })),
+    }));
+  },
 };
