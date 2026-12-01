@@ -316,6 +316,11 @@ function readManifest(dir: string, ctx: LoadContext, expectedGeneration: string 
     return refuse("manifest_invalid", details);
   }
   const manifest = result.data;
+  // Session-identity ratchet exception (#1001 O3, 🌊's ruling): the generation check below and
+  // the pointer recheck in loadSovereignPromptSnapshot are this file's only two pins. Both
+  // compare sovereign prompt generation ids (GENERATION_ID: the `generations/` directory name
+  // CURRENT selects, and the manifest's own id), never a session, transcript, run or
+  // lifecycle id, and no session state depends on them.
   if (
     manifest.agentId !== ctx.agentId ||
     (expectedGeneration !== undefined && manifest.generation !== expectedGeneration) ||
@@ -520,6 +525,8 @@ export function loadSovereignPromptSnapshot(params: {
         throw error;
       }
     }
+    // Ratchet exception #1001 O3 (see readManifest): CURRENT still names the generation id
+    // whose files were read, so the snapshot is one generation, never a torn read of two.
     if (current === generation) {
       return snapshot;
     }
