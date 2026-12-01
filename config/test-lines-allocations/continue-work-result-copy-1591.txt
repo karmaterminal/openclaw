@@ -1,0 +1,2 @@
+# openclaw#1591: continue_work elections kept across run-entry's result copy. RED cases through the real run-entry (message-tool-only, silent, raw bracket, chain-cap refusal, fallback switch), the settled metadata at the execution boundary, a tool-delegate control, selector units, and the shared entry mock copying like production. Exact measured net test LF growth against 0831309ed1; not a cap. Pending review; no approval claimed.
+373

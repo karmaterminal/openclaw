@@ -526,6 +526,39 @@ describe("runReplyAgent :: continuation.delegate.fire span", () => {
     });
   });
 
+  // #1591 control: continue_delegate enqueues durably inside the tool, so a turn that answers
+  // only through the message tool still dispatches it. Only continue_work relied on the
+  // fallback cycle's per-attempt record.
+  it("dispatches a tool delegate elected in a message-tool-only turn", async () => {
+    vi.useFakeTimers();
+    const { tracer, spans } = createRecordingTracer();
+    setContinuationTracer(tracer);
+    const sessionKey = "continuation-delegate-fire-tool-message-only";
+    const run = createContinuationRun({ sessionKey });
+    runEmbeddedAgentMock.mockImplementationOnce(async () => {
+      const tool = createContinueDelegateTool({ agentSessionKey: sessionKey });
+      await tool.execute("call-message-only-delegate", { task: "poll change status" });
+      return {
+        payloads: undefined,
+        didSendViaMessagingTool: true,
+        didDeliverSourceReplyViaMessageTool: true,
+        messagingToolSentTexts: ["Spawning a delegate to handle this."],
+        messagingToolSentTargets: [
+          { tool: "message", provider: "discord", to: "channel:1", sourceReplyFinal: true },
+        ],
+        meta: { agentMeta: { usage: { input: 1, output: 1 } } },
+      };
+    });
+
+    await runDelegateTurn(run, { [sessionKey]: run.sessionEntry });
+
+    expect(spans.filter((span) => span.name === "continuation.delegate.dispatch")).toHaveLength(1);
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+    const spawnArgs = spawnSubagentDirectMock.mock.calls[0]?.[0] as { task?: string } | undefined;
+    expect(spawnArgs?.task).toContain("poll change status");
+    expect(pendingDelegateCount(sessionKey)).toBe(0);
+  });
+
   it("tool-delegate immediate dispatch preserves singular targetSessionKey into spawned continuation run", async () => {
     const sessionKey = "continuation-delegate-targeted-tool";
     const targetSessionKey = "agent:main:test:channel:CHANNEL_A";

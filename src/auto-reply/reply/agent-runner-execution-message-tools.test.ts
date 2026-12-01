@@ -17,6 +17,15 @@ import type {
 } from "./agent-runner-execution.test-support.js";
 import type { InternalGetReplyOptions } from "./get-reply.types.js";
 
+// mock-isolation: A requested compaction answers at once; the real queue loads the session transcript.
+vi.mock("../../agents/embedded-agent-runner/compact.queued.js", () => ({
+  compactQueuedEmbeddedAgentSession: async () => ({
+    ok: true,
+    compacted: false,
+    reason: "test-compaction-not-run",
+  }),
+}));
+
 const state = await setupAgentRunnerExecutionTestState();
 const executeAgentTurn = await getExecuteAgentTurnForTest();
 const completedMessage = { name: "message", phase: "end", status: "completed" };
@@ -126,6 +135,64 @@ it("suppresses progress callbacks after message-tool-only delivery completes", a
   expect(state.recordMessageToolRunOutcomeMock).toHaveBeenCalledWith(
     expect.objectContaining({ outcome: "tool_delivered", runStatus: "completed" }),
   );
+});
+
+// #1591: run-entry settles a copy of the selected result. A turn with no payloads and no
+// error still settles the continue_work elections, raw continuation text and compaction
+// traceparent its own attempt recorded.
+it.each([
+  [
+    "a Discord message-tool-only turn",
+    {
+      didSendViaMessagingTool: true,
+      didDeliverSourceReplyViaMessageTool: true,
+      messagingToolSentTexts: ["Visible reply"],
+      messagingToolSentTargets: [
+        { tool: "message", provider: "discord", to: "channel:1", sourceReplyFinal: true },
+      ],
+    },
+  ],
+  ["a silent turn", {}],
+])("settles the continuation metadata of %s", async (_name, delivery) => {
+  const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+  const turn = messageTurn();
+  turn.followupRun.run.config = { agents: { defaults: { continuation: { enabled: true } } } };
+  state.runEmbeddedAgentMock.mockImplementationOnce(async (params: unknown) => {
+    const { continueWorkOpts, requestCompactionOpts } = params as {
+      continueWorkOpts?: {
+        requestContinuation: (request: { reason: string; delaySeconds: number }) => void;
+      };
+      requestCompactionOpts?: {
+        triggerCompaction: (request: Record<string, unknown>) => Promise<unknown>;
+      };
+    };
+    continueWorkOpts?.requestContinuation({ reason: "check the build receipt", delaySeconds: 5 });
+    await requestCompactionOpts?.triggerCompaction({
+      sessionKey: "main",
+      sessionId: "session",
+      diagId: "cmp-test",
+      trigger: "volitional",
+      reason: "context is full",
+      contextUsage: 0.9,
+      requestedAtMs: Date.now(),
+      traceparent,
+    });
+    return {
+      payloads: undefined,
+      ...delivery,
+      meta: {
+        terminalReply: { disposition: "silent" as const },
+        finalAssistantRawText: "Checked the build.\n[[CONTINUE_WORK:5]]",
+      },
+    };
+  });
+
+  await expect(executeAgentTurn(turn)).resolves.toMatchObject({
+    kind: "success",
+    continueWorkRequests: [{ reason: "check the build receipt", delaySeconds: 5 }],
+    compactionTraceparent: traceparent,
+    rawContinuationText: "Checked the build.\n[[CONTINUE_WORK:5]]",
+  });
 });
 
 it("settles failed recording without replaying the turn", async () => {

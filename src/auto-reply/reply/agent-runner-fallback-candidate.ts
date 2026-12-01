@@ -57,21 +57,73 @@ import {
 
 type FallbackContinuationMetadata = Omit<ContinuationWrappedRunResult, "result">;
 
+/** One embedded candidate attempt. Only its object identity is meaningful. */
+type FallbackContinuationAttempt = Readonly<Record<string, never>>;
+
 type FallbackContinuationRecord = FallbackContinuationMetadata & {
+  attempt?: FallbackContinuationAttempt;
   result: EmbeddedAgentRunResult;
 };
 
+// The attempt rides on its result under a symbol key. Object spread copies own enumerable
+// symbol keys, so it survives each copy made of the selected result before selection:
+// run-entry's mergeRunEntryExecutionTrace, abort and usage merges, and the thinking-clamp
+// copy below. A symbol stays out of JSON and every wire shape.
+const FALLBACK_CONTINUATION_ATTEMPT = Symbol("openclaw.fallbackContinuationAttempt");
+
+type AttemptStampedRunResult = EmbeddedAgentRunResult & {
+  [FALLBACK_CONTINUATION_ATTEMPT]?: FallbackContinuationAttempt;
+};
+
+/**
+ * Records one embedded attempt's continuation metadata and returns its result stamped with
+ * that attempt. The attempt is a fresh object per call, so no two attempts share it.
+ */
+export function recordFallbackContinuationAttempt(
+  records: FallbackContinuationRecord[],
+  candidate: FallbackContinuationMetadata & { result: EmbeddedAgentRunResult },
+): EmbeddedAgentRunResult {
+  const attempt: FallbackContinuationAttempt = Object.freeze({});
+  const result: AttemptStampedRunResult = {
+    ...candidate.result,
+    [FALLBACK_CONTINUATION_ATTEMPT]: attempt,
+  };
+  records.push({
+    attempt,
+    result,
+    continueWorkRequests: candidate.continueWorkRequests,
+    compactionTraceparent: candidate.compactionTraceparent,
+    rawContinuationText: candidate.rawContinuationText,
+  });
+  return result;
+}
+
 export function selectFallbackContinuationMetadata(
-  selectedResult: EmbeddedAgentRunResult,
+  selectedResult: AttemptStampedRunResult,
   records: readonly FallbackContinuationRecord[],
 ): FallbackContinuationMetadata {
+  const attempt = selectedResult[FALLBACK_CONTINUATION_ATTEMPT];
   const selectedRecord =
-    records.findLast((record) => record.result === selectedResult) ??
+    // Payloads and errors are each attempt's own objects. An exhausted fallback presents an
+    // earlier preferred attempt's payloads and error on the latest attempt's result, and the
+    // continuation follows the attempt whose content is presented.
     (selectedResult.payloads
       ? records.findLast((record) => record.result.payloads === selectedResult.payloads)
       : undefined) ??
     (selectedResult.meta.error
       ? records.findLast((record) => record.result.meta.error === selectedResult.meta.error)
+      : undefined) ??
+    // A message-tool-only or silent turn has neither (#1591), so it is found by the attempt
+    // stamped on it. The attempt must present this same terminal content: an exhausted merge
+    // carries the latest attempt's stamp under another attempt's reply, and never borrows it.
+    (attempt
+      ? records.find(
+          (record) =>
+            record.attempt === attempt &&
+            !record.result.payloads &&
+            !record.result.meta.error &&
+            record.result.meta.terminalReply === selectedResult.meta.terminalReply,
+        )
       : undefined);
   return {
     continueWorkRequests: selectedRecord?.continueWorkRequests,
@@ -468,13 +520,7 @@ export async function runAgentFallbackCandidates(params: AgentFallbackCycleParam
             params.state.compactionRequestBudget = candidate.compactionRequestBudget;
             // Continuation metadata is selected per winning candidate after all
             // candidates settle, so record this attempt's before returning it.
-            continuationRecords.push({
-              result: candidate.result,
-              continueWorkRequests: candidate.continueWorkRequests,
-              compactionTraceparent: candidate.compactionTraceparent,
-              rawContinuationText: candidate.rawContinuationText,
-            });
-            result = candidate.result;
+            result = recordFallbackContinuationAttempt(continuationRecords, candidate);
           }
           const thinking = result.meta.requestShaping?.thinking ?? candidateThinkLevel;
           const thinkingClamp = formatThinkingLevelClampNotice({

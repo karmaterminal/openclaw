@@ -1,4 +1,6 @@
+import { mergeRunEntryExecutionTrace } from "../../agents/embedded-agent-runner/run-entry-terminal.js";
 import type { EmbeddedAgentRunResult } from "../../agents/embedded-agent-runner/types.js";
+import type { FallbackAttempt } from "../../agents/model-fallback.types.js";
 
 type TestFallbackResult = {
   outcome?: "completed" | "exhausted";
@@ -84,10 +86,23 @@ export function createSuccessfulEmbeddedAgentEntryMock(
           onContextEngineTurnCandidate: () => {},
         }),
     });
+    // Like run-entry, return a copy of the selected result, never the candidate's own
+    // object: identity-keyed lookups pass on the original and fail in production (#1591).
+    const result = mergeRunEntryExecutionTrace({
+      result: fallback.result,
+      config: {},
+      terminalStatus: "ok",
+      provider: fallback.provider,
+      model: fallback.model,
+      requestedProvider: provider,
+      requestedModel: model,
+      fallbackAttempts: fallback.attempts as FallbackAttempt[],
+    });
     const releaseAcceptedTerminalWork = await params.onAcceptedTerminal?.();
     try {
       return {
         ...fallback,
+        result,
         outcome: "completed" as const,
         terminal: {
           outcome: { reason: "completed" as const, status: "ok" as const },
