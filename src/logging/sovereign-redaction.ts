@@ -24,6 +24,8 @@ const MAX_VALUE_DEPTH = 16;
  * fixed, content-free text: never the original, never a copy.
  */
 const CIRCULAR_MARKER = "[Circular]";
+/** What an object past `MAX_VALUE_DEPTH` becomes, unwalked, so never the original. */
+const MAX_DEPTH_MARKER = "[MaxDepth]";
 /** Marks an object whose walk has started and not ended: a cycle back to it is an ancestor. */
 const IN_PROGRESS = Symbol("sovereign redaction in progress");
 
@@ -85,8 +87,11 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
   if (typeof value === "string") {
     return redactSovereignText(value);
   }
-  if (typeof value !== "object" || value === null || depth > MAX_VALUE_DEPTH) {
+  if (typeof value !== "object" || value === null) {
     return value;
+  }
+  if (depth > MAX_VALUE_DEPTH) {
+    return MAX_DEPTH_MARKER;
   }
   // A shared reference reuses its finished result; a cycle back to an ancestor is a marker.
   if (memo.has(value)) {
@@ -123,8 +128,9 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
 
 /**
  * Redacts strings inside objects and arrays, returning the input itself when nothing
- * matched. An object that held a sovereign span comes back as a plain copy, and an edge
- * back to an ancestor as `[Circular]`, so no original object is reachable from a copy.
+ * matched. An object that held a sovereign span comes back as a plain copy, an edge back
+ * to an ancestor as `[Circular]` and an object past the depth bound as `[MaxDepth]`, so
+ * no original object is reachable from a copy.
  */
 export function redactSovereignValue<T>(value: T): T {
   // A changed object becomes a plain copy of its own data properties, which is what every

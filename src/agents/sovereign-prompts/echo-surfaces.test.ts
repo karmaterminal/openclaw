@@ -170,10 +170,17 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
     expect(hasRegisteredSecretValuesForRedaction()).toBe(false);
   });
 
-  // Every edge back to an ancestor must leave as a content-free marker: the original object
-  // there still holds the span (#1001 O6).
+  // Every edge back to an ancestor, and every object past the walk's depth bound, must leave as
+  // a content-free marker: the original object there still holds the span (#1001 O6).
   describe("diagnostic payloads fail closed", () => {
     const serialized = (value: unknown) => JSON.stringify(redactAgentDiagnosticPayload(value));
+    const nested = (levels: number) => {
+      let value: Record<string, unknown> = { system: prompt };
+      for (let level = 0; level < levels; level++) {
+        value = { next: value };
+      }
+      return value;
+    };
 
     it("on a self-referential payload", () => {
       const self: Record<string, unknown> = { system: prompt };
@@ -193,7 +200,18 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
       expect(out).toContain('"error":"[Circular]"');
     });
 
-    it("and keeps shared-reference payloads (control)", () => {
+    it("past the depth bound", () => {
+      const out = serialized(nested(24));
+      expect(out).not.toContain(SENTINEL);
+      expect(out).toContain('"next":"[MaxDepth]"');
+    });
+
+    it("and keeps acyclic and shared-reference payloads (controls)", () => {
+      // At the bound an acyclic payload keeps its marker and gains no bound marker.
+      const bound = serialized(nested(15));
+      expect(bound).not.toContain(SENTINEL);
+      expect(bound).toMatch(MARKER);
+      expect(bound).not.toContain("[MaxDepth]");
       // A reference two members share is not a cycle: the sovereign walk hands both the same
       // redacted copy (the diagnostic projection after it marks the repeat on its own).
       const shared = { system: prompt };
