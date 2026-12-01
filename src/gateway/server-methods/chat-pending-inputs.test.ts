@@ -34,6 +34,7 @@ import {
   closeOpenClawAgentDatabasesForTest,
   openOpenClawAgentDatabase,
 } from "../../state/openclaw-agent-db.js";
+import { RECIPIENT_AUTHORITY_TABLE } from "../../state/openclaw-agent-recipient-authority-schema.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
 import * as userProfileList from "../../state/user-profile-list.js";
 import { setAvatar } from "../../state/user-profile-writes.worker.js";
@@ -612,10 +613,13 @@ describe("pending input read boundary", () => {
       fs.renameSync(`${filename}.previous`, filename);
       {
         using old = new DatabaseSync(filename);
+        // The fork's recipient-authority table arrives at its step 46; upstream's 42 has none, and
+        // the fleet-42 bridge refuses a 42 store carrying both it and upstream's tool usage.
         old.exec(`
           ALTER TABLE session_members DROP COLUMN access;
           ALTER TABLE session_pending_inputs DROP COLUMN end_cause;
           ALTER TABLE session_pending_inputs DROP COLUMN origin_source_json;
+          DROP TABLE ${RECIPIENT_AUTHORITY_TABLE};
           PRAGMA user_version = 42;
           UPDATE schema_meta SET schema_version = 42 WHERE meta_key = 'primary';
         `);

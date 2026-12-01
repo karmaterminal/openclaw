@@ -10,6 +10,7 @@ import { readAgentDeletionRecoveryHoldsInWorker } from "../state/agent-deletion-
 import { completeDeletion } from "../state/agent-deletion-journal.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../state/openclaw-agent-db-contract.js";
 import { openOpenClawAgentDatabase } from "../state/openclaw-agent-db.js";
+import { RECIPIENT_AUTHORITY_TABLE } from "../state/openclaw-agent-recipient-authority-schema.js";
 import { assertOpenClawDatabasesReady } from "../state/openclaw-database-preflight.js";
 import { runOpenClawStateWriteTransaction } from "../state/openclaw-state-db.js";
 import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
@@ -128,8 +129,10 @@ it.each(["recovery-hold", "retained-deletion"] as const)(
     }
     {
       using database = openNodeSqliteDatabase(pathname);
+      // The fork's recipient-authority table arrives at its step 46; upstream's 41 has none, and
+      // the fleet-38 bridge refuses a 41 store carrying both it and upstream's active event facts.
       database.exec(
-        "DROP TABLE agent_tool_usage; DROP TABLE session_pending_inputs; ALTER TABLE session_nodes DROP COLUMN archive_undo_marker; ALTER TABLE session_members DROP COLUMN access; PRAGMA user_version=41; UPDATE schema_meta SET schema_version=41",
+        `DROP TABLE agent_tool_usage; DROP TABLE session_pending_inputs; ALTER TABLE session_nodes DROP COLUMN archive_undo_marker; ALTER TABLE session_members DROP COLUMN access; DROP TABLE ${RECIPIENT_AUTHORITY_TABLE}; PRAGMA user_version=41; UPDATE schema_meta SET schema_version=41`,
       );
     }
     const original = await fs.readFile(pathname);
