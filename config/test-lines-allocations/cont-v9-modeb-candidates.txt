@@ -1,0 +1,2 @@
+# cont-v9 Mode-B 46491089202 CANDIDATE fixes: upstream tests' synthetic v41/v42 stores drop the fork's step-46 table (3 files), the timeout-cap case configures UP's test model, and one custody-store.worker case proves the boot read needs no state write lock. Exact measured net test LF growth against 151019db; not a cap. Pending review; no approval claimed.
+38
