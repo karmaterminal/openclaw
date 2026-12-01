@@ -1,12 +1,19 @@
 /** Covers the injection-start admission fence and steer finalize audit honesty. */
+import { randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { MAX_IMAGE_BYTES } from "@openclaw/media-core/constants";
 import { expectDefined } from "@openclaw/normalization-core";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createSolidPngBuffer } from "../../../test/helpers/image-fixtures.js";
 import {
   awaitGateBeforeSettlement,
   createDeferred,
   withinTest,
 } from "../../../test/helpers/promise.js";
 import { createTestOperatorAuthority } from "../../agents/admitted-run-context.test-support.js";
+import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
+import { detectAndLoadPromptImages } from "../../agents/embedded-agent-runner/run/images.js";
 import { bindReplyInputChannel } from "../../agents/harness/host-private-capabilities.js";
 import { resolveRequesterPrincipalKey } from "../../agents/requester-origin.js";
 import { emitInboundMessageAuditTerminal } from "../../auto-reply/reply/dispatch-from-config.audit.js";
@@ -23,6 +30,8 @@ import {
 } from "../../config/sessions/session-accessor.js";
 import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.sqlite-entry.js";
 import { logMessageProcessed } from "../../logging/diagnostic.js";
+import { getAgentScopedMediaLocalRoots } from "../../media/local-roots.js";
+import { getMediaDir } from "../../media/store.js";
 import {
   replyMessageInjectionTargetOwner,
   type ReplyBackendMessageInjectionV2,
@@ -856,6 +865,82 @@ describe("createChatSendMessageInjectionStarter", () => {
     ).toBeUndefined();
     expect(beginReplyMessageInjectionTarget).not.toHaveBeenCalled();
   });
+
+  // A gateway worktree session records its checkout as spawnedCwd beside the binding. The steer
+  // hands the active turn the managed originals; Codex hydrates them with session-scoped roots.
+  it.each(["worktree", "canonical"] as const)(
+    "stages a %s session's image steer in its own workspace and hydrates it",
+    async (kind) => {
+      const stateDir = path.dirname(getMediaDir());
+      const inbound = path.join(getMediaDir(), "inbound");
+      await fs.mkdir(inbound, { recursive: true });
+      const name = `steer-${randomUUID()}.png`;
+      const original = path.join(inbound, name);
+      await fs.writeFile(original, createSolidPngBuffer(1, 1, { r: 0, g: 0, b: 255 }));
+      const parent = path.join(stateDir, "worktrees", "repo");
+      await fs.mkdir(parent, { recursive: true });
+      const worktree = await fs.mkdtemp(path.join(parent, "session-a-"));
+      const canonical = resolveAgentWorkspaceDir({}, "main");
+      onTestFinished(async () => {
+        await fs.rm(original, { force: true });
+        await fs.rm(worktree, { recursive: true, force: true });
+      });
+      const sessionWorkspace = kind === "worktree" ? worktree : canonical;
+      const fact = { path: original, url: `media://inbound/${name}`, contentType: "image/png" };
+      const params = makeSteerStarterParams({ body: "inspect this", media: [fact] });
+      params.session.entry = {
+        sessionId: "session-1",
+        updatedAt: Date.now(),
+        ...(kind === "worktree"
+          ? {
+              spawnedCwd: worktree,
+              sessionRoot: worktree,
+              worktree: {
+                id: "wt-1",
+                branch: "b",
+                repoRoot: parent,
+                canonicalWorkspaceDir: canonical,
+              },
+            }
+          : {}),
+      } as never;
+      params.turn = { ...params.turn, replyOptionMedia: [fact] };
+      params.imageOrder = ["offloaded"];
+
+      const attempt = await createChatSendMessageInjectionStarter(params)();
+      await expect(attempt?.acceptance).resolves.toBe(true);
+      const staged = params.turn.ctx.media?.[0];
+      expect(staged?.staged).toBe(true);
+      expect(path.relative(sessionWorkspace, staged!.path!).startsWith("media/inbound/")).toBe(
+        true,
+      );
+      const options = vi.mocked(beginReplyMessageInjectionTarget).mock.calls[0]![2]!;
+      // The Codex active-turn steer's own call: its session workspace and session-scoped roots.
+      const hydrate = (
+        media: typeof options.media,
+        recorder?: typeof options.userTurnTranscriptRecorder,
+      ) =>
+        detectAndLoadPromptImages({
+          prompt: "inspect this",
+          workspaceDir: sessionWorkspace,
+          agentWorkspaceDir: sessionWorkspace,
+          model: { input: ["text", "image"] },
+          media,
+          imageOrder: ["offloaded"],
+          userTurnTranscriptRecorder: recorder,
+          maxBytes: MAX_IMAGE_BYTES,
+          workspaceOnly: false,
+          localRoots: getAgentScopedMediaLocalRoots({}, "main", sessionWorkspace),
+        });
+      const loaded = { loadedCount: 1, failedMediaCount: 0 };
+      // The transcript's managed original is what the steer hydrates.
+      expect(await hydrate(options.media, options.userTurnTranscriptRecorder)).toMatchObject(
+        loaded,
+      );
+      // The staged copy for host readers sits inside those same session-scoped roots.
+      expect(await hydrate([staged!])).toMatchObject(loaded);
+    },
+  );
 });
 
 it("retains failed-acknowledgment steering custody until its native outcome actually settles", async () => {
