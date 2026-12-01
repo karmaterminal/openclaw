@@ -1,11 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  countExceptedSessionIdentityPins,
-  countSessionIdentityPins,
-  main,
-} from "../../scripts/check-session-identity-ratchet.mts";
+import { countSessionIdentityPins, main } from "../../scripts/check-session-identity-ratchet.mts";
 import { useAutoCleanupTempDirTracker } from "../helpers/temp-dir.js";
 import { createNestedGitEnv } from "../helpers/temp-repo.js";
 import { fixtureFiles } from "./script-fixture-files.test-support.js";
@@ -358,11 +354,11 @@ it("keeps the fork floor shrink-only and fails closed without its history", () =
 
 // #1001 O3 (🌊, 2026-12-01 10:43Z): exactly the loader's two generation-id checks are excepted,
 // each by its fingerprint; any third check, copy, edit or other file still turns the ratchet red.
+// Driven only through the ratchet's own entry (`main`, as the CLI runs it) on a fixture repo
+// holding the real loader.ts bytes, so the verdicts are the ratchet's, before and after.
 it("excepts exactly the two fingerprinted loader generation-id checks", () => {
   const loaderPath = "src/agents/sovereign-prompts/loader.ts";
   const loader = fs.readFileSync(loaderPath, "utf8");
-  expect(countExceptedSessionIdentityPins(loaderPath, loader)).toBe(2);
-  expect(countExceptedSessionIdentityPins("src/feature/copy.ts", loader)).toBe(0);
   const root = tempDirs.make("openclaw-session-identity-exception-");
   const { write } = fixtureFiles(root);
   write("config/session-identity-allowlist.txt", "");
@@ -374,9 +370,10 @@ it("excepts exactly the two fingerprinted loader generation-id checks", () => {
       stdio: "ignore",
     });
   }
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const run = (source: string, file = loaderPath) => {
+    logs.mockClear();
     errors.mockClear();
     write(file, source);
     // The ratchet greps tracked files only.
@@ -390,6 +387,8 @@ it("excepts exactly the two fingerprinted loader generation-id checks", () => {
 
   // The loader as shipped: both checks excepted, nothing else pinned.
   expect(run(loader), JSON.stringify(errors.mock.calls)).toBe(0);
+  expect(errors).not.toHaveBeenCalled();
+  expect(logs).toHaveBeenCalledWith(expect.stringContaining("Session identity ratchet OK"));
   // A third session-identity check in the loader still counts.
   const third = "export const sameSession = (a: string, b: string) => a === b;\n";
   expectRed(loader + third.replace("a === b", "a.sessionId === b"), `${loaderPath}: 1 > 0`);
