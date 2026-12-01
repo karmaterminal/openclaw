@@ -18,6 +18,15 @@ export const SOVEREIGN_REDACTION_MARKER_PREFIX = "<!-- openclaw:sovereign";
 
 const MAX_VALUE_DEPTH = 16;
 
+/**
+ * What an edge back to an ancestor becomes. The ancestor's original object still holds its
+ * spans and its redacted copy does not exist until its walk ends, so the edge leaves as this
+ * fixed, content-free text: never the original, never a copy.
+ */
+const CIRCULAR_MARKER = "[Circular]";
+/** Marks an object whose walk has started and not ended: a cycle back to it is an ancestor. */
+const IN_PROGRESS = Symbol("sovereign redaction in progress");
+
 // Native and source module copies share one instance set.
 const state = resolveGlobalSingleton<{
   markers: Map<string, string>;
@@ -79,14 +88,15 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
   if (typeof value !== "object" || value === null || depth > MAX_VALUE_DEPTH) {
     return value;
   }
-  // A shared reference reuses its result; a cycle back to an ancestor keeps the edge.
+  // A shared reference reuses its finished result; a cycle back to an ancestor is a marker.
   if (memo.has(value)) {
-    return memo.get(value);
+    const done = memo.get(value);
+    return done === IN_PROGRESS ? CIRCULAR_MARKER : done;
   }
   if (ArrayBuffer.isView(value) || value instanceof Date || value instanceof RegExp) {
     return value;
   }
-  memo.set(value, value);
+  memo.set(value, IN_PROGRESS);
   let result: unknown;
   if (Array.isArray(value)) {
     let changed = false;
@@ -113,7 +123,8 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
 
 /**
  * Redacts strings inside objects and arrays, returning the input itself when nothing
- * matched. An object that held a sovereign span comes back as a plain copy.
+ * matched. An object that held a sovereign span comes back as a plain copy, and an edge
+ * back to an ancestor as `[Circular]`, so no original object is reachable from a copy.
  */
 export function redactSovereignValue<T>(value: T): T {
   // A changed object becomes a plain copy of its own data properties, which is what every

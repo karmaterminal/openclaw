@@ -6,7 +6,10 @@ import {
   getSecretRedactionRegistryRevision,
   hasRegisteredSecretValuesForRedaction,
 } from "../../logging/secret-redaction-registry.js";
-import { resetSovereignRedactionForTests } from "../../logging/sovereign-redaction.js";
+import {
+  redactSovereignValue,
+  resetSovereignRedactionForTests,
+} from "../../logging/sovereign-redaction.js";
 import * as runtimeStoreWriter from "../../trajectory/runtime-store-writer.js";
 import { createTrajectoryRuntimeRecorder } from "../../trajectory/runtime.js";
 import { redactAgentDiagnosticPayload } from "../diagnostic-redaction.js";
@@ -165,5 +168,41 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
     // Sovereign instances never enter, or evict from, the credential registry.
     expect(getSecretRedactionRegistryRevision()).toBe(secretRevision);
     expect(hasRegisteredSecretValuesForRedaction()).toBe(false);
+  });
+
+  // Every edge back to an ancestor must leave as a content-free marker: the original object
+  // there still holds the span (#1001 O6).
+  describe("diagnostic payloads fail closed", () => {
+    const serialized = (value: unknown) => JSON.stringify(redactAgentDiagnosticPayload(value));
+
+    it("on a self-referential payload", () => {
+      const self: Record<string, unknown> = { system: prompt };
+      self.self = self;
+      const out = serialized(self);
+      expect(out).not.toContain(SENTINEL);
+      expect(out).toMatch(MARKER);
+      expect(out).toContain('"self":"[Circular]"');
+    });
+
+    it("on an Error whose cause cycles back to it", () => {
+      const error = new Error(`request rejected: ${prompt}`);
+      error.cause = { request: { system: prompt }, error };
+      const out = serialized({ error });
+      expect(out).not.toContain(SENTINEL);
+      expect(out).toMatch(MARKER);
+      expect(out).toContain('"error":"[Circular]"');
+    });
+
+    it("and keeps shared-reference payloads (control)", () => {
+      // A reference two members share is not a cycle: the sovereign walk hands both the same
+      // redacted copy (the diagnostic projection after it marks the repeat on its own).
+      const shared = { system: prompt };
+      const out = redactSovereignValue({ first: shared, second: shared });
+      expect(out.second).toBe(out.first);
+      expect(out.first.system).toMatch(MARKER);
+      expect(JSON.stringify(out)).not.toContain(SENTINEL);
+      expect(JSON.stringify(out)).not.toContain("[Circular]");
+      expect(serialized({ first: shared, second: shared })).not.toContain(SENTINEL);
+    });
   });
 });
