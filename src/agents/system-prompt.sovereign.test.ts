@@ -24,6 +24,7 @@ import {
 } from "./sovereign-prompts/sovereign-fixture.test-support.js";
 import { buildConfiguredAgentSystemPrompt } from "./system-prompt-config.js";
 import { buildAgentHarnessBasePrompt } from "./system-prompt-harness-base.js";
+import { SYSTEM_PROMPT_SECTIONS } from "./system-prompt-manifest.js";
 
 const tempDirs = useSovereignTempDirs(afterEach);
 afterEach(() => {
@@ -127,6 +128,22 @@ describe.skipIf(process.platform === "win32")("sovereign slots in the main rende
     expect(prompt).not.toContain(text("tool-section.d/tooling.md"));
     // A render is a pure function of the snapshot and the run's facts.
     expect(await render(config, "main")).toBe(prompt);
+  });
+
+  // Manifest section budgets gate the measured stock installs. They never truncate a sovereign
+  // body, which only the loader's own caps bound.
+  it("renders a sovereign body whole past its manifest section budget", async () => {
+    const identity = `${SENTINEL} ${"Synthetic identity prose. ".repeat(12)}${SENTINEL}\n`;
+    const agentDir = writeAgent("main", { ...FULL, "identity-section.md": identity });
+    const config = configFor({ main: { agentDir, mode: "enforce" } });
+    const budget = SYSTEM_PROMPT_SECTIONS.find((section) => section.id === "identity")?.budgetBytes;
+    expect(Buffer.byteLength(identity.trim(), "utf8")).toBeGreaterThan(budget ?? Infinity);
+
+    const prompt = await render(config, "main");
+    expect(prompt.split("\n")[0]).toBe(identity.trim());
+    expect(
+      buildAgentHarnessBasePrompt({ config, agentId: "main", toolNames: ["exec"] }).split("\n")[0],
+    ).toBe(identity.trim());
   });
 
   it("omits an absent optional section and leaves an off agent's prompt untouched", async () => {
