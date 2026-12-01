@@ -10,13 +10,11 @@ import {
   stripCompactionReplayCheckpoint,
 } from "@openclaw/ai/transports";
 import type { ModelCompatConfig } from "../../../config/zod-schema.model-compat.js";
-import type { ContextEngineInfo } from "../../../context-engine/types.js";
 import { formatErrorMessage } from "../../../infra/errors.js";
 import { withGuardedFetchBeforeRequest } from "../../../infra/net/fetch-request-authority.js";
 import { createOpenAIServiceTierObservationWrapper } from "../../../llm/providers/stream-wrappers/openai-service-tier-observation.js";
 import { createCodexNativeWebSearchWrapper } from "../../../llm/providers/stream-wrappers/openai.js";
 import { getAgentScopedMediaLocalRoots } from "../../../media/local-roots.js";
-import type { ProviderRuntimePluginHandle } from "../../../plugins/provider-hook-runtime.js";
 import { resolveProviderTextTransforms } from "../../../plugins/provider-runtime.js";
 import { resolveAdmittedRunActiveAssertion } from "../../admitted-run-context.js";
 import type { AgentRunAttemptFailureSource } from "../../agent-run-terminal-outcome.js";
@@ -27,8 +25,7 @@ import { configuredModelSupportsNativeVideo } from "../../model-input.js";
 import { wrapStreamFnTextTransforms } from "../../plugin-text-transforms.js";
 import { registerProviderStreamForModel } from "../../provider-stream.js";
 import { resolveModelCallUrgency } from "../../run-trigger.js";
-import type { SandboxContext } from "../../sandbox/types.js";
-import type { AgentSession, SessionManager, SettingsManager } from "../../sessions/index.js";
+import type { AgentSession, SessionManager } from "../../sessions/index.js";
 import { withSessionManagerAppend } from "../../sessions/session-manager-append-admission.js";
 import { wrapStreamFnWithSovereignRequestCheck } from "../../sovereign-prompts/provider-request.js";
 import { withPreparedSessionCapabilityRead } from "../../subagents/spawn/subagent-session-store.js";
@@ -47,7 +44,6 @@ import { createAttemptModelRequestTransformer } from "../model-request-hook.js";
 import type { PromptCacheRequestObservation } from "../prompt-cache-request-observer.js";
 import { resolveCacheRetention } from "../prompt-cache-retention.js";
 import {
-  type ProviderPromptState,
   readSettledTurnRequest,
   wrapStreamFnWithProviderPromptState,
 } from "../provider-prompt-state.js";
@@ -58,7 +54,6 @@ import {
   resolveEmbeddedAgentBaseStreamFn,
   selectEmbeddedAgentStream,
 } from "../stream-resolution.js";
-import type { ProviderThinkLevel } from "../utils.js";
 import { joinWithRunLivenessDeadline, RUN_LIVENESS_JOIN_TIMEOUT_MS } from "./abortable.js";
 import { prepareEmbeddedAccessProgramGuard } from "./access-program.js";
 import {
@@ -70,6 +65,7 @@ import {
 import type { AttemptNestedToolActivityState } from "./attempt-nested-tool-activity.js";
 import { appendAttemptCacheTtlIfNeeded } from "./attempt-thread-helpers.js";
 import { normalizeCompactionRecoveryTranscriptTail } from "./attempt-transcript-helpers.js";
+import type { EmbeddedAttemptTransportInput } from "./attempt-transport-input.types.js";
 import {
   hasActiveCompactionRetryWork,
   waitForCompactionRetryWithAggregateTimeout,
@@ -347,33 +343,6 @@ export async function settleEmbeddedAttemptStream(input: {
     successfulNestedToolNames: [...input.nestedToolActivityState.successfulToolNames],
   };
 }
-
-// The sovereign check reads the applied render's spans and reports its result.
-type EmbeddedAttemptTransportInput = Parameters<typeof wrapStreamFnWithSovereignRequestCheck>[1] & {
-  assertCronRootCurrent?: () => void;
-  attempt: EmbeddedRunAttemptParams;
-  contextEngineInfo?: ContextEngineInfo;
-  session: AgentSession;
-  settingsManager: SettingsManager;
-  providerThinkingLevel: ProviderThinkLevel | undefined;
-  onCurrentTurnImageFailure?: (count: number) => void;
-  sessionAgentId: string;
-  workspaceDir: string;
-  workspaceOnly: boolean;
-  agentDir: string;
-  abortSignal: AbortSignal;
-  getProviderRuntimeHandle: () => ProviderRuntimePluginHandle;
-  sandboxSessionKey: string;
-  sandbox?: SandboxContext | null;
-  codeModeControlsEnabled: boolean;
-  /** Hidden catalog entries that a direct call hydrates in this run (directory or on-demand). */
-  getDeferredToolEntries?: () => readonly { name: string }[] | undefined;
-  providerPromptState: {
-    state: ProviderPromptState;
-    effectiveContextTokenBudget: number;
-    recordEvent?: (type: string, data?: Record<string, unknown>) => void;
-  };
-};
 
 export async function prepareEmbeddedAttemptTransport(input: EmbeddedAttemptTransportInput) {
   const attempt = input.attempt;

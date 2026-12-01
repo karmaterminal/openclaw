@@ -181,6 +181,12 @@ export type CliSecretInput = SpawnSecretInput & {
   fingerprint: string;
 };
 
+/** What the prepare stage reads (cli-runner/prepare.ts). */
+export type RunCliAgentPrepareParams = RunCliAgentParams & {
+  /** Ring-zero tool transport supplied only by the OpenClaw orchestrator. */
+  systemAgentTool?: import("../tools/system-agent-tool.js").SystemAgentToolOptions;
+};
+
 type CliPreparedBackend = Awaited<ReturnType<typeof prepareCliBundleMcpConfig>> & {
   /** Per-run resets happen before prepared overlays; they are not credential exclusions. */
   resetEnv?: readonly string[];

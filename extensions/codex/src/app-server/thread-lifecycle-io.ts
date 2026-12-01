@@ -24,7 +24,6 @@ import {
   attestCodexThreadToolSurface,
   discardUnattestedCodexPluginThread,
 } from "./plugin-thread-attestation.js";
-import type { CodexPluginThreadConfig } from "./plugin-thread-config.js";
 import {
   assertCodexThreadAcceptsDirectInput,
   assertCodexThreadStartResponse,
@@ -59,13 +58,13 @@ import {
   prepareCodexThreadFinalConfigPatch,
   resolveCodexThreadAgentDir,
   withCodexThreadWriteCurrent,
-  type CodexThreadRequestContext,
 } from "./thread-lifecycle-preflight.js";
 import { recordCodexThreadReady } from "./thread-lifecycle-timing.js";
 import type {
   CodexAppServerThreadLifecycleBinding,
+  CodexResumeThreadContext,
   CodexStartOrResumeThreadParams,
-  CodexThreadFinalConfigPatchResult,
+  CodexStartThreadContext,
   CodexThreadResumePreparation,
 } from "./thread-lifecycle-types.js";
 import { resolveCodexAppServerModelProvider } from "./thread-model-selection.js";
@@ -77,27 +76,6 @@ import {
 } from "./thread-restricted-resume.js";
 import { resumeCodexAppServerThread } from "./thread-resume.js";
 import { hasCodexAppServerSiblingRouteWork } from "./turn-router.js";
-
-export type CodexResumeThreadContext = CodexThreadRequestContext & {
-  binding: CodexAppServerThreadBinding;
-  requireRestrictedThreadConfigFingerprint?: boolean;
-  stageBindingReplacement: (operation: string) => void;
-  prebuiltPluginThreadConfig?: CodexPluginThreadConfig;
-  buildLoadedPluginThreadConfig?: (
-    binding: CodexAppServerThreadBinding,
-  ) => Promise<CodexPluginThreadConfig | undefined>;
-  prebuiltFinalConfigPatch?: CodexThreadFinalConfigPatchResult;
-  prepareResume: () => Promise<CodexThreadResumePreparation>;
-  /** Returns whether release acknowledged this physical connection’s subscription. */
-  releaseRetainedThread: (assertCurrent: () => void) => Promise<boolean>;
-};
-
-export type CodexStartThreadContext = CodexThreadRequestContext & {
-  prebuiltPluginThreadConfig?: CodexPluginThreadConfig;
-  preserveExistingBinding: boolean;
-  rotatedContextEngineBinding: boolean;
-  replacementPredecessor?: CodexAppServerThreadBinding;
-};
 
 export async function resumeExistingCodexThread(
   params: CodexStartOrResumeThreadParams,

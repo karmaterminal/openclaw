@@ -74,6 +74,11 @@ import {
   resetDiagnosticTracePropagationForTest,
   shouldPrepareDiagnosticTracePropagation,
 } from "./diagnostic-trace-propagation.js";
+import type {
+  DiagnosticWebhookErrorEvent,
+  DiagnosticWebhookProcessedEvent,
+  DiagnosticWebhookReceivedEvent,
+} from "./diagnostic-webhook-types.js";
 import { recordDiagnosticModelUsageTimeline } from "./diagnostics-timeline.js";
 import {
   MAX_DIAGNOSTIC_WORKER_SLOTS,
@@ -170,29 +175,6 @@ export type DiagnosticSecurityEventInput = Omit<
   "eventId" | "seq" | "ts" | "type"
 > & {
   eventId?: string;
-};
-
-type DiagnosticWebhookReceivedEvent = DiagnosticBaseEvent & {
-  type: "webhook.received";
-  channel: string;
-  updateType?: string;
-  chatId?: number | string;
-};
-
-type DiagnosticWebhookProcessedEvent = DiagnosticBaseEvent & {
-  type: "webhook.processed";
-  channel: string;
-  updateType?: string;
-  chatId?: number | string;
-  durationMs?: number;
-};
-
-type DiagnosticWebhookErrorEvent = DiagnosticBaseEvent & {
-  type: "webhook.error";
-  channel: string;
-  updateType?: string;
-  chatId?: number | string;
-  error: string;
 };
 
 type DiagnosticMessageQueuedEvent = DiagnosticSessionEvent & {

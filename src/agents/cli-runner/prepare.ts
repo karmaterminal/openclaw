@@ -169,6 +169,7 @@ import {
   type CliSecretInput,
   type PreparedCliRunContext,
   type RunCliAgentParams,
+  type RunCliAgentPrepareParams,
 } from "./types.js";
 
 const CALLER_SURFACE_TOOL_NAMES = new Set([
@@ -181,11 +182,6 @@ const CALLER_SURFACE_TOOL_NAMES = new Set([
 type PrivateCliBackendPreparedExecution = CliBackendPreparedExecution & {
   isolatedCompletionEnforced?: true;
   secretInput?: CliSecretInput;
-};
-
-type RunCliAgentPrepareParams = RunCliAgentParams & {
-  /** Ring-zero tool transport supplied only by the OpenClaw orchestrator. */
-  systemAgentTool?: import("../tools/system-agent-tool.js").SystemAgentToolOptions;
 };
 
 export async function prepareCliRunContext(

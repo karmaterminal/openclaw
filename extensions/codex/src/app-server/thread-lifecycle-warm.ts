@@ -27,18 +27,13 @@ import {
   wasCodexAppServerThreadClosed,
 } from "./client-thread-closure.js";
 import { createCodexEphemeralThreadPolicy } from "./client-thread-owner.js";
-import type { CodexAppServerClient } from "./client.js";
 import {
   getCodexInferenceThread,
   getCodexInferenceThreadQualification,
 } from "./inference-routing.js";
 import { attestCodexThreadToolSurface } from "./plugin-thread-attestation.js";
-import {
-  buildCodexPluginAppsConfigPatchFromPolicyContext,
-  type CodexPluginThreadConfig,
-} from "./plugin-thread-config.js";
+import { buildCodexPluginAppsConfigPatchFromPolicyContext } from "./plugin-thread-config.js";
 import { isJsonObject, type CodexThread } from "./protocol.js";
-import type { CodexAppServerThreadBinding } from "./session-binding.js";
 import { retainSharedCodexAppServerClientByInstanceId } from "./shared-client.js";
 import {
   checkCodexThreadHandoff,
@@ -54,13 +49,11 @@ import { CodexThreadBindingConflictError } from "./thread-lifecycle-errors.js";
 import {
   buildCodexThreadRequestConfig,
   prepareCodexThreadFinalConfigPatch,
-  type CodexThreadRequestContext,
 } from "./thread-lifecycle-preflight.js";
-import type { CodexThreadLifecycleTimingTracker } from "./thread-lifecycle-timing.js";
 import type {
-  CodexAppServerThreadLifecycleBinding,
-  CodexStartOrResumeThreadParams,
-  CodexThreadFinalConfigPatchResult,
+  CodexLiveThreadReleaseParams,
+  CodexWarmThreadReuseParams,
+  CodexWarmThreadReuseResult,
 } from "./thread-lifecycle-types.js";
 import {
   isSameCodexAppServerThreadOwner,
@@ -73,35 +66,6 @@ import {
   refreshCodexThreadInstructions,
 } from "./thread-policy.js";
 import { buildCodexThreadGenericInstructions } from "./thread-requests.js";
-
-type CodexWarmThreadReuseParams = CodexThreadRequestContext & {
-  params: CodexStartOrResumeThreadParams;
-  binding: CodexAppServerThreadBinding;
-  clientId?: string;
-  requireRestrictedThreadConfigFingerprint?: boolean;
-  buildLoadedPluginThreadConfig: (
-    binding: CodexAppServerThreadBinding,
-  ) => Promise<CodexPluginThreadConfig | undefined>;
-};
-
-type CodexWarmThreadReuseResult =
-  | {
-      kind: "ready";
-      binding: CodexAppServerThreadLifecycleBinding;
-      cleanupOnFailure?: () => Promise<void>;
-    }
-  | { kind: "rotate" }
-  | { kind: "resume"; prebuiltFinalConfigPatch?: CodexThreadFinalConfigPatchResult };
-
-type CodexLiveThreadReleaseParams = {
-  client: CodexAppServerClient;
-  abandonClient?: () => Promise<void>;
-  lifecycleTiming: CodexThreadLifecycleTimingTracker;
-  threadId: string;
-  assertCurrent?: () => void;
-  withCurrent?: (write: () => void) => Promise<void>;
-  signal?: AbortSignal;
-};
 
 /** Preserves the caller's abort reason across thread ownership transitions. */
 export function throwIfCodexThreadLifecycleAborted(signal?: AbortSignal): void {

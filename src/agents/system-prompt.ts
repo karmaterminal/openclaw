@@ -23,7 +23,6 @@ import { normalizeChatType } from "../channels/chat-type.js";
 import { CHANNEL_IDS } from "../channels/ids.js";
 import type { SubagentDelegationMode } from "../config/types.agent-defaults.js";
 import type { MemoryCitationsMode } from "../config/types.memory.js";
-import { pruneMapToMaxSize } from "../infra/map-size.js";
 import { isOpenClawMainPromptSurface } from "../plugins/agent-prompt-surface-kind.js";
 import {
   buildMemoryPromptSection,
@@ -43,6 +42,12 @@ import { filterProjectScopedCuratedContextFiles } from "./project-memory-bootstr
 import { buildPromisedWorkPromptSection } from "./promised-work-prompt.js";
 import { sanitizeForPromptLiteral } from "./sanitize-for-prompt.js";
 import type { SovereignPromptRender } from "./sovereign-prompts/runtime.js";
+import {
+  blindSovereignPrompt,
+  cacheStablePromptPrefix,
+  joinPromptLines,
+  type PromptLine,
+} from "./system-prompt-assembly.js";
 import {
   buildProjectContextSection,
   isBootstrapContextFile,
@@ -78,7 +83,7 @@ import {
   buildToolCallStyleSection,
   normalizeProviderPromptBlock,
 } from "./system-prompt-policy-sections.js";
-import { blindRuntime, blindWorkspace, buildRuntimeLine } from "./system-prompt-runtime.js";
+import { blindRuntime, buildRuntimeLine } from "./system-prompt-runtime.js";
 import { buildSkillsSection } from "./system-prompt-skills.js";
 import {
   buildSystemPromptToolLines,
@@ -98,33 +103,6 @@ import {
   buildWatchedSessionsPromptLines,
   type PreparedWatchedSessionsPrompt,
 } from "./watched-sessions-prompt.js";
-
-type PromptLine = string | false | undefined | PromptLine[];
-
-function joinPromptLines(lines: readonly PromptLine[]): string {
-  return lines
-    .map((line) => (Array.isArray(line) ? joinPromptLines(line) : line))
-    .filter(Boolean)
-    .join("\n");
-}
-
-const SYSTEM_PROMPT_STABLE_PREFIX_CACHE_LIMIT = 64;
-
-const stablePromptPrefixCache = new Map<string, string>();
-
-function cacheStablePromptPrefix(key: string, build: () => string): string {
-  const cached = stablePromptPrefixCache.get(key);
-  if (cached !== undefined) {
-    stablePromptPrefixCache.delete(key);
-    stablePromptPrefixCache.set(key, cached);
-    return cached;
-  }
-
-  const value = build();
-  stablePromptPrefixCache.set(key, value);
-  pruneMapToMaxSize(stablePromptPrefixCache, SYSTEM_PROMPT_STABLE_PREFIX_CACHE_LIMIT);
-  return value;
-}
 
 function buildMessageChannelOptions(runtimeChannel?: string): string | undefined {
   const externalChannels = normalizePromptCapabilityIds(listDeliverableMessageChannels()).filter(
@@ -771,17 +749,6 @@ export function buildAgentSystemPrompt(params: AgentSystemPromptParams): string 
     joinPromptLines([stablePrefix, ...renderRegion("dynamic"), ...renderRegion("runtime")]),
     params,
   );
-}
-
-/** Blinds workspace paths and re-registers sovereign instances as they then ship. */
-function blindSovereignPrompt(
-  prompt: string,
-  params: Parameters<typeof blindWorkspace>[1] & { sovereign?: SovereignPromptRender },
-): string {
-  if (params.runtimeInfo?.blind) {
-    params.sovereign?.rewrite((text) => blindWorkspace(text, params));
-  }
-  return blindWorkspace(prompt, params);
 }
 
 /** @internal UTF-8 bytes each manifest section renders; the budget gate test measures with it. */
