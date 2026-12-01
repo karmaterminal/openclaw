@@ -137,9 +137,9 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
  */
 export function redactSovereignValue<T>(value: T): T {
   // A changed object becomes a plain copy of its own data properties, which is what every
-  // diagnostic and trajectory sink serializes anyway.
-  // SAFETY: The result keeps the input's shape except where a cycle edge or an object past
-  // the depth bound became a marker string; callers only serialize it.
+  // diagnostic and trajectory sink serializes anyway; a cycle edge or an object past the
+  // depth bound becomes a marker string there, so the input's shape holds everywhere else.
+  // SAFETY: Callers only serialize the result; its type names the input's for them.
   return state.markers.size === 0 ? value : (redactValue(value, 0, new Map()) as T);
 }
 
