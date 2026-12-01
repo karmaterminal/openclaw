@@ -250,9 +250,12 @@ native error text, or names outside the registry.
   unverified: the request it builds, and the parent-local inference relay, the
   only carrier of the personal `USER.md` line.
   Codex threads that carry no OpenClaw base are not checked: web-search or media
-  workers run code-owned prompts, as compaction summaries do, and forks or
-  attached threads keep their source's base until the next resume hands the
-  agent's.
+  workers run code-owned prompts, as compaction summaries do, and attached
+  threads keep their source's base until the next resume hands the agent's. A
+  native Codex fork (`sessions.fork` of a Codex-linked session, canonical or
+  imported) copies its source thread, so it refuses with `route_unconverted`
+  (`codex:session-fork`) before OpenClaw opens a connection or writes a thread
+  or session.
 - **Never echoed.** Plugin hook payloads (`llm_input`, `before_agent_run`), session
   extension `before_agent_start` payloads and `getSystemPrompt()`, trajectory
   records, diagnostics, model-call content capture, debug proxy capture and
