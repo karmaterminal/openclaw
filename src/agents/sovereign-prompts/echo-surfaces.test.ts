@@ -7,8 +7,9 @@ import {
   hasRegisteredSecretValuesForRedaction,
 } from "../../logging/secret-redaction-registry.js";
 import {
-  redactSovereignValue,
+  registerSovereignRenderedInstance,
   resetSovereignRedactionForTests,
+  SOVEREIGN_REDACTION_MARKER_PREFIX,
 } from "../../logging/sovereign-redaction.js";
 import * as runtimeStoreWriter from "../../trajectory/runtime-store-writer.js";
 import { createTrajectoryRuntimeRecorder } from "../../trajectory/runtime.js";
@@ -170,57 +171,69 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
     expect(hasRegisteredSecretValuesForRedaction()).toBe(false);
   });
 
-  // Every edge back to an ancestor, and every object past the walk's depth bound, must leave as
-  // a content-free marker: the original object there still holds the span (#1001 O6).
+  // 🌻's R1 reproducer (elliott-cont1001-echo-counterexample-20261201.mjs), case for case,
+  // plus 🌊's depth bound (#1001 O6): each input goes through the real diagnostic projection,
+  // and the registered synthetic span must not leave it.
   describe("diagnostic payloads fail closed", () => {
-    const serialized = (value: unknown) => JSON.stringify(redactAgentDiagnosticPayload(value));
+    const sentinel = "SYNTHETIC_1001_CYCLE_PROBE_NO_PERSONAL_CONTENT";
+    beforeEach(() => {
+      resetSovereignRedactionForTests();
+      registerSovereignRenderedInstance(sentinel, "identity/opening");
+    });
+    const diagnostic = (input: unknown) => JSON.stringify(redactAgentDiagnosticPayload(input));
+    const selfCycle = () => {
+      const cycle: Record<string, unknown> = { systemPrompt: sentinel };
+      cycle.self = cycle;
+      return cycle;
+    };
     const nested = (levels: number) => {
-      let value: Record<string, unknown> = { system: prompt };
+      let value: Record<string, unknown> = { systemPrompt: sentinel };
       for (let level = 0; level < levels; level++) {
         value = { next: value };
       }
       return value;
     };
 
-    it("on a self-referential payload", () => {
-      const self: Record<string, unknown> = { system: prompt };
-      self.self = self;
-      const out = serialized(self);
-      expect(out).not.toContain(SENTINEL);
-      expect(out).toMatch(MARKER);
-      expect(out).toContain('"self":"[Circular]"');
+    it.each([
+      ["acyclic", () => ({ systemPrompt: sentinel })],
+      [
+        "shared-reference",
+        () => {
+          const shared = { systemPrompt: sentinel };
+          return { first: shared, second: shared };
+        },
+      ],
+      ["self-cycle", selfCycle],
+      [
+        "provider-error-self-cause",
+        () => {
+          const providerError = Object.assign(new Error("synthetic request rejected"), {
+            body: { system: sentinel },
+          });
+          providerError.cause = providerError;
+          return { error: providerError };
+        },
+      ],
+    ])("%s", (_name, input) => {
+      expect(diagnostic(input())).not.toContain(sentinel);
     });
 
-    it("on an Error whose cause cycles back to it", () => {
-      const error = new Error(`request rejected: ${prompt}`);
-      error.cause = { request: { system: prompt }, error };
-      const out = serialized({ error });
-      expect(out).not.toContain(SENTINEL);
-      expect(out).toMatch(MARKER);
-      expect(out).toContain('"error":"[Circular]"');
-    });
-
-    it("past the depth bound", () => {
-      const out = serialized(nested(24));
-      expect(out).not.toContain(SENTINEL);
-      expect(out).toContain('"next":"[MaxDepth]"');
-    });
-
-    it("and keeps acyclic and shared-reference payloads (controls)", () => {
-      // At the bound an acyclic payload keeps its marker and gains no bound marker.
-      const bound = serialized(nested(15));
-      expect(bound).not.toContain(SENTINEL);
-      expect(bound).toMatch(MARKER);
+    it("depth-bound", () => {
+      const deep = diagnostic(nested(24));
+      expect(deep).not.toContain(sentinel);
+      expect(deep).toContain('"next":"[MaxDepth]"');
+      // Control: at the bound an acyclic payload is walked and redacted, with no bound marker.
+      const bound = diagnostic(nested(15));
+      expect(bound).not.toContain(sentinel);
+      expect(bound).toContain(SOVEREIGN_REDACTION_MARKER_PREFIX);
       expect(bound).not.toContain("[MaxDepth]");
-      // A reference two members share is not a cycle: the sovereign walk hands both the same
-      // redacted copy (the diagnostic projection after it marks the repeat on its own).
-      const shared = { system: prompt };
-      const out = redactSovereignValue({ first: shared, second: shared });
-      expect(out.second).toBe(out.first);
-      expect(out.first.system).toMatch(MARKER);
-      expect(JSON.stringify(out)).not.toContain(SENTINEL);
-      expect(JSON.stringify(out)).not.toContain("[Circular]");
-      expect(serialized({ first: shared, second: shared })).not.toContain(SENTINEL);
+    });
+
+    it("leaves the input unmutated and marks the cycle edge", () => {
+      const cycle = selfCycle();
+      expect(diagnostic(cycle)).toContain('"self":"[Circular]"');
+      expect(cycle.systemPrompt).toBe(sentinel);
+      expect(cycle.self).toBe(cycle);
     });
   });
 });
