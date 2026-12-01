@@ -448,10 +448,10 @@ describe("runCodexAppServerAttempt dynamic tools", () => {
     ).toEqual(["tool.execution.started", "tool.execution.completed"]);
   });
 
-  it("reports a scheduled continuation as completed through the app-server request boundary", async () => {
+  it("reports an elected continuation as completed through the app-server request boundary", async () => {
     const continuationTool = createRuntimeDynamicTool("continue_delegate");
     // Upstream validates dynamic tool arguments at the app-server request boundary, so the
-    // continuation fixture must declare the schema its scheduled-delegate call sends.
+    // continuation fixture must declare the schema its elected-delegate call sends.
     continuationTool.parameters = {
       type: "object",
       properties: {
@@ -461,8 +461,8 @@ describe("runCodexAppServerAttempt dynamic tools", () => {
       additionalProperties: false,
     };
     continuationTool.execute = vi.fn(async () => ({
-      content: [{ type: "text" as const, text: "Delegate scheduled." }],
-      details: { status: "scheduled", mode: "silent-wake" },
+      content: [{ type: "text" as const, text: "Delegate elected." }],
+      details: { status: "elected", mode: "silent-wake" },
     }));
 
     const diagnosticEvents: DiagnosticEventPayload[] = [];
@@ -509,7 +509,7 @@ describe("runCodexAppServerAttempt dynamic tools", () => {
       };
 
       expect(toolResult).toEqual({
-        contentItems: [{ type: "inputText", text: "Delegate scheduled." }],
+        contentItems: [{ type: "inputText", text: "Delegate elected." }],
         success: true,
       });
 
@@ -521,7 +521,7 @@ describe("runCodexAppServerAttempt dynamic tools", () => {
           item: {
             id: "assistant-1",
             type: "agentMessage",
-            text: "Delegate scheduled.",
+            text: "Delegate elected.",
             status: "completed",
           },
         },

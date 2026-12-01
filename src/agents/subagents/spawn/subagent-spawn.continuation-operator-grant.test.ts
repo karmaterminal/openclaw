@@ -228,7 +228,7 @@ async function operatorConnection(
 async function electDelegate(delaySeconds: number): Promise<string> {
   const tool = createContinueDelegateTool({ agentSessionKey: OWNER, runId: "electing-run" });
   const accepted = await tool.execute("call-1", { task: "fold the next crane", delaySeconds });
-  expect(accepted.details).toMatchObject({ status: "scheduled" });
+  expect(accepted.details).toMatchObject({ status: "elected" });
   const [record] = await listContinuationRecords({ ownerSessionKey: OWNER, kinds: ["delegate"] });
   await dispatchQueued(OWNER);
   return expectDefined(record, "elected delegate record").recordId;

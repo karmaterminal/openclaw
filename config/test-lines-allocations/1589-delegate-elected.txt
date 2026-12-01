@@ -1,0 +1,2 @@
+# continue_delegate's receipt says "elected", not "scheduled" (#1589): the description's two boundary sentences and receipt-note pin, the cost and chain cap dispatch-refusal cases with next-turn delivery and no wake in the reject-obs suite (one shared case body plus a continuation-wake flag on its turn helper), and a prefix-stability case pinning one continue_delegate definition across turn kinds with continuation enabled. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+96

@@ -88,8 +88,8 @@ export function buildContinuationLines(
       "A delegate can elect its own continue_work turns or further delegates; its eventual return can wake this session, target another session, fan out to chain ancestors, or reach all known sessions on this host when policy allows.",
       ...(availableTools.has("continue_delegate")
         ? [
-            "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response, after a delay,",
-            "or when this session compacts. The gateway owns their timing and delivery.",
+            "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response completes and, if delayed, once the delay has elapsed,",
+            "or, in post-compaction mode, when this session compacts. The gateway owns their timing and delivery.",
             "",
             "Tool parameters:",
             "  task (required) — the delegated sub-agent's task; include scope, context, and desired return shape",

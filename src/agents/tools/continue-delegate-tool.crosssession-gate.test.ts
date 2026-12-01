@@ -99,7 +99,7 @@ describe("continue_delegate cross-session targeting gate", () => {
       crossSessionTargeting: "disabled",
       args: { fanoutMode: "tree" },
     });
-    expect(result).toMatchObject({ status: "scheduled", fanoutMode: "tree" });
+    expect(result).toMatchObject({ status: "elected", fanoutMode: "tree" });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
       expect.objectContaining({ fanoutMode: "tree" }),
     ]);
@@ -117,7 +117,7 @@ describe("continue_delegate cross-session targeting gate", () => {
 
   it("case 5: disabled allows no targeting", async () => {
     const result = await executeContinueDelegate({ crossSessionTargeting: "disabled" });
-    expect(result).toMatchObject({ status: "scheduled" });
+    expect(result).toMatchObject({ status: "elected" });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
       expect.objectContaining({ task: "delegate task" }),
     ]);
@@ -129,7 +129,7 @@ describe("continue_delegate cross-session targeting gate", () => {
       args: { targetSessionKey: ` ${DISPATCHING_SESSION} ` },
     });
     expect(selfKeyResult).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       targetSessionKey: DISPATCHING_SESSION,
     });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
@@ -142,7 +142,7 @@ describe("continue_delegate cross-session targeting gate", () => {
       args: { targetSessionKeys: [DISPATCHING_SESSION, ` ${DISPATCHING_SESSION} `] },
     });
     expect(selfKeysResult).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       targetSessionKeys: [DISPATCHING_SESSION],
     });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
@@ -166,7 +166,7 @@ describe("continue_delegate cross-session targeting gate", () => {
     ).rejects.toThrow("cross-session continuation targeting is disabled");
     await expect(
       executeContinueDelegate({ crossSessionTargeting: "disabled", args: { fanoutMode: "tree" } }),
-    ).resolves.toMatchObject({ status: "scheduled", fanoutMode: "tree" });
+    ).resolves.toMatchObject({ status: "elected", fanoutMode: "tree" });
   });
   it("case 8: enabled allows targetSessionKey for another session", async () => {
     const result = await executeContinueDelegate({
@@ -174,7 +174,7 @@ describe("continue_delegate cross-session targeting gate", () => {
       args: { targetSessionKey: "agent:main:other" },
     });
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       targetSessionKey: "agent:main:other",
     });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
@@ -187,7 +187,7 @@ describe("continue_delegate cross-session targeting gate", () => {
       crossSessionTargeting: "enabled",
       args: { fanoutMode: "all" },
     });
-    expect(result).toMatchObject({ status: "scheduled", fanoutMode: "all" });
+    expect(result).toMatchObject({ status: "elected", fanoutMode: "all" });
     expect(await consumePendingDelegates(DISPATCHING_SESSION)).toEqual([
       expect.objectContaining({ fanoutMode: "all" }),
     ]);

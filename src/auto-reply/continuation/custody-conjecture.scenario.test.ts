@@ -1022,7 +1022,7 @@ it("continue_delegate receipt precedes child spawn at turn end", async () => {
     const receipt = await gateway
       .delegateTool("accepted-run")
       .execute("accepted-call", { task: "audit the ledger" });
-    expect(receipt?.details).toMatchObject({ status: "scheduled" });
+    expect(receipt?.details).toMatchObject({ status: "elected" });
     expect(spawnedTasks()).toEqual([]);
     await gateway.completeTurn({ runId: "accepted-run", finalText: "turn done" });
     expect(spawnedTasks()).toEqual([expect.stringContaining("audit the ledger")]);

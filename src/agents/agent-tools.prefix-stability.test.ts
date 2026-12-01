@@ -1,5 +1,6 @@
 // Prompt-cache invariant: per-turn facts must not change tool definitions.
 import path from "node:path";
+import { expectDefined } from "@openclaw/normalization-core";
 import { afterAll, afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../config/io.js";
@@ -320,6 +321,23 @@ it("offers the human turn's skill authoring definitions on an internal turn", as
   await expect(
     library.execute("personal-list", { action: "list", target: "personal" }),
   ).rejects.toThrow("fresh message");
+});
+// The receipt boundary lives in the cached prefix, so it must not vary by turn kind (#1589).
+it("offers one continue_delegate definition, with its elected-receipt boundary, on every turn kind", () => {
+  const delegate = (options: ToolOptions) =>
+    expectDefined(
+      createOpenClawCodingTools(options).find((tool) => tool.name === "continue_delegate"),
+      "continue_delegate offered while continuation is enabled",
+    );
+  const expected = delegate(userTurn);
+  for (const options of [
+    completionTurn("subagent_announce"),
+    { ...session, trigger: "cron" as const, jobId: "scheduled-continuation" },
+    { ...session, trigger: "heartbeat" as const },
+  ]) {
+    expect(surface([delegate(options)])).toEqual(surface([expected]));
+  }
+  expect(expected.description).toContain('The tool receipt says "elected"');
 });
 it("offers the same message definition on a source-bound completion turn", () => {
   const assemble = (sourceReplyOnly: boolean) =>
