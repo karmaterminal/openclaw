@@ -14,16 +14,21 @@ import type { ContinuationRuntimeConfig } from "./types.js";
 
 const DEFAULT_CONTINUATION_DELAY_MS = 15_000;
 const DEFAULT_CONTINUATION_MIN_DELAY_MS = 5_000;
-const DEFAULT_CONTINUATION_MAX_DELAY_MS = 300_000;
+// 24 h. Bounds how far ahead a turn may arm its next one; an unspecified delay still
+// fires after DEFAULT_CONTINUATION_DELAY_MS.
+const DEFAULT_CONTINUATION_MAX_DELAY_MS = 86_400_000;
 const DEFAULT_CONTINUATION_MAX_CHAIN_LENGTH = 10;
 const DEFAULT_CONTINUATION_COST_CAP_TOKENS = 500_000;
 const DEFAULT_CONTINUATION_MAX_DELEGATES_PER_TURN = 5;
 const DEFAULT_CONTINUATION_MAX_PENDING_WORK = 32;
 const DEFAULT_EARLY_WARNING_BAND = 0.3125;
 // busy-skip exp-backoff defaults (preserve pre-config behavior: 1s base,
-// ×2 per consecutive busy-skip, capped at maxDelayMs).
+// ×2 per consecutive busy-skip, capped at 300 s or maxDelayMs when that is lower).
 const DEFAULT_BUSY_SKIP_BACKOFF_BASE_MS = 1_000;
 const DEFAULT_BUSY_SKIP_BACKOFF_FACTOR = 2;
+// Pinned apart from maxDelayMs: the 24 h scheduling ceiling must not stretch the
+// busy-skip re-arm rate-cap, which is also the idle-retry hedge.
+const DEFAULT_BUSY_SKIP_BACKOFF_CEILING_MS = 300_000;
 
 function clampPositiveInt(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -72,11 +77,14 @@ function resolveBusySkipBackoff(
   backoff: { baseMs?: number; ceilingMs?: number; factor?: number } | undefined,
   maxDelayMs: number,
 ): { baseMs: number; ceilingMs: number; factor: number } {
-  // Default ceiling is maxDelayMs (the scheduling ceiling) — preserves the
-  // pre-config rate-cap. baseMs/factor default to the prior flat 1s ×2.
+  // Default ceiling is 300 s, or maxDelayMs when that is lower, so a longer scheduling
+  // ceiling never stretches the busy-skip rate-cap. baseMs/factor default to 1s ×2.
   return {
     baseMs: clampPositiveInt(backoff?.baseMs, DEFAULT_BUSY_SKIP_BACKOFF_BASE_MS),
-    ceilingMs: clampPositiveInt(backoff?.ceilingMs, maxDelayMs),
+    ceilingMs: clampPositiveInt(
+      backoff?.ceilingMs,
+      Math.min(DEFAULT_BUSY_SKIP_BACKOFF_CEILING_MS, maxDelayMs),
+    ),
     factor: clampFactor(backoff?.factor, DEFAULT_BUSY_SKIP_BACKOFF_FACTOR),
   };
 }

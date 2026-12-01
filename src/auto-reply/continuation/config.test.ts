@@ -24,7 +24,7 @@ describe("resolveContinuationRuntimeConfig", () => {
 
       defaultDelayMs: 15_000,
       minDelayMs: 5_000,
-      maxDelayMs: 300_000,
+      maxDelayMs: 86_400_000,
       maxChainLength: 10,
       costCapTokens: 500_000,
       maxDelegatesPerTurn: 5,
@@ -33,6 +33,20 @@ describe("resolveContinuationRuntimeConfig", () => {
       earlyWarningBand: 0.3125,
     });
     expect(config.contextPressureThreshold).toBeUndefined();
+  });
+
+  it("clamps an unconfigured delay at 24 h and a configured 300 s ceiling at 300 s", () => {
+    const unconfigured = resolveContinuationRuntimeConfig({} as never);
+    expect(clampDelayMs(undefined, unconfigured)).toBe(15_000);
+    expect(clampDelayMs(1_000, unconfigured)).toBe(5_000);
+    expect(clampDelayMs(3_600_000, unconfigured)).toBe(3_600_000);
+    expect(clampDelayMs(100_000_000, unconfigured)).toBe(86_400_000);
+
+    const fiveMinutes = resolveContinuationRuntimeConfig({
+      agents: { defaults: { continuation: { maxDelayMs: 300_000 } } },
+    } as never);
+    expect(fiveMinutes.maxDelayMs).toBe(300_000);
+    expect(clampDelayMs(3_600_000, fiveMinutes)).toBe(300_000);
   });
 
   it("resolves configured values with clamping", () => {
@@ -135,10 +149,16 @@ describe("resolveContinuationRuntimeConfig", () => {
     expect("generationGuardTolerance" in config).toBe(false);
   });
 
-  it("defaults busySkipBackoff to 1s base ×2 capped at maxDelayMs", () => {
+  it("defaults busySkipBackoff to 1s base ×2 capped at 300 s, or maxDelayMs when lower", () => {
     const config = resolveContinuationRuntimeConfig({} as never);
+    // The 24 h scheduling ceiling does not stretch the busy-skip rate-cap.
+    expect(config.maxDelayMs).toBe(86_400_000);
     expect(config.busySkipBackoff).toEqual({ baseMs: 1_000, ceilingMs: 300_000, factor: 2 });
-    // ceiling tracks a configured maxDelayMs.
+    const dayLong = resolveContinuationRuntimeConfig({
+      agents: { defaults: { continuation: { maxDelayMs: 86_400_000 } } },
+    } as never);
+    expect(dayLong.busySkipBackoff?.ceilingMs).toBe(300_000);
+    // ceiling tracks a configured maxDelayMs below 300 s.
     const tight = resolveContinuationRuntimeConfig({
       agents: { defaults: { continuation: { maxDelayMs: 60_000 } } },
     } as never);

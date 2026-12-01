@@ -1,0 +1,2 @@
+# continuation maxDelayMs default 24 h: config tests pin the new default, a 300 s override, and the busy-skip ceiling staying at 300 s. Exact measured net test LF growth against the #1591 commit; not a cap. Pending review; no approval claimed.
+20

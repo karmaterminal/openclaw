@@ -1035,7 +1035,7 @@ agents:
       maxChainLength: 10
       defaultDelayMs: 15000
       minDelayMs: 5000
-      maxDelayMs: 300000
+      maxDelayMs: 86400000 # 24 h
       costCapTokens: 500000
       maxDelegatesPerTurn: 5
       crossSessionTargeting: disabled
@@ -1043,7 +1043,7 @@ agents:
       earlyWarningBand: 0.3125 # multiplier against contextPressureThreshold; 0 disables early warning
       busySkipBackoff: # optional; busy-skip re-arm rate-cap (NOT a safety invariant)
         baseMs: 1000 # first re-arm delay; default 1000
-        ceilingMs: 300000 # give-up rate-cap; default = maxDelayMs (flow never dropped, just slows)
+        ceilingMs: 300000 # give-up rate-cap; default 300000, or maxDelayMs when lower (flow never dropped, just slows)
         factor: 2 # exponential growth per consecutive busy-skip; default 2, must be > 1
       orphanReapStaleCutoffMs: 7200000 # optional; orphan-reap confidence-gate floor; default = subagent stale cutoff (2h)
 ```
@@ -1056,7 +1056,7 @@ Operational notes:
 - `crossSessionTargeting: disabled` is the default-deny gate for explicit cross-session delegate return targeting.
 - `contextPressureThreshold` is optional and must be `> 0` and `<= 1` when configured.
 - `earlyWarningBand` is shipped, defaults to `0.3125`, accepts `0` as opt-out, and is schema-validated as a unit-interval value.
-- `busySkipBackoff` tunes the consecutive busy-skip re-arm: a continuation wake that finds its session busy (`requests-in-flight`/`draining`, or `admission-refused` when reply admission finds it busy, §5.4.2) re-arms after `baseMs`, growing by `factor` per consecutive busy-skip up to `ceilingMs`. This is a RATE-cap (give-up = rate-cap-forever): the flow is never dropped, it just polls more slowly and delivers the instant the session quiets. All three fields are optional positive values (`factor > 1`); defaults are `1000` / `maxDelayMs` / `2`. It is not a safety invariant.
+- `busySkipBackoff` tunes the consecutive busy-skip re-arm: a continuation wake that finds its session busy (`requests-in-flight`/`draining`, or `admission-refused` when reply admission finds it busy, §5.4.2) re-arms after `baseMs`, growing by `factor` per consecutive busy-skip up to `ceilingMs`. This is a RATE-cap (give-up = rate-cap-forever): the flow is never dropped, it just polls more slowly and delivers the instant the session quiets. All three fields are optional positive values (`factor > 1`); defaults are `1000` / `300000` (or `maxDelayMs` when lower) / `2`. The ceiling default is pinned apart from `maxDelayMs`, so the 24 h scheduling ceiling does not stretch it. It is not a safety invariant.
 - `orphanReapStaleCutoffMs` is the orphan-reap confidence-gate floor: a busy-deferred delegate flow whose parent subagent run is CONFIDENT-terminal (explicit `endedAt`, or unended past this cutoff) is reaped rather than rate-capped forever. Unset uses the subagent-registry stale cutoff (2h); a per-run explicit timeout is always respected, so a run is never reaped before its own timeout plus grace. The safety invariants are fixed and NOT tunable: same-session work never reaps (delegate-flow-gate), uncertain liveness always quiesces, and a wrongful reap never happens.
 - There is no `generationGuardTolerance` setting. Delayed work is not cancelled by unrelated channel noise.
 - tool-path delegate durability is unconditional; there is no delegate-store switch.
@@ -1089,7 +1089,7 @@ agents:
       contextPressureThreshold: 0.8
       earlyWarningBand: 0.3125
       minDelayMs: 5000
-      maxDelayMs: 300000
+      maxDelayMs: 86400000
 ```
 
 This defaults to opt-in behavior with strict interruption semantics and a conservative per-chain budget.
@@ -1107,7 +1107,7 @@ agents:
       crossSessionTargeting: enabled
       defaultDelayMs: 15000
       minDelayMs: 5000
-      maxDelayMs: 300000
+      maxDelayMs: 86400000
       contextPressureThreshold: 0.8
       earlyWarningBand: 0.3125
     subagents:
@@ -1715,14 +1715,14 @@ A single integration test that traces a 3-hop chain across one cross-session tar
 
 The continuation feature is intentionally conservative by default.
 
-| Constraint            | Default  | Purpose                              |
-| --------------------- | -------- | ------------------------------------ |
-| `enabled`             | `false`  | explicit deployment consent required |
-| `maxChainLength`      | `10`     | prevents runaway recursion           |
-| `costCapTokens`       | `500000` | bounds cost per chain                |
-| `minDelayMs`          | `5000`   | prevents tight loops                 |
-| `maxDelayMs`          | `300000` | bounds scheduling horizon            |
-| `maxDelegatesPerTurn` | `5`      | prevents unbounded fan-out           |
+| Constraint            | Default    | Purpose                              |
+| --------------------- | ---------- | ------------------------------------ |
+| `enabled`             | `false`    | explicit deployment consent required |
+| `maxChainLength`      | `10`       | prevents runaway recursion           |
+| `costCapTokens`       | `500000`   | bounds cost per chain                |
+| `minDelayMs`          | `5000`     | prevents tight loops                 |
+| `maxDelayMs`          | `86400000` | bounds scheduling horizon (24 h)     |
+| `maxDelegatesPerTurn` | `5`        | prevents unbounded fan-out           |
 
 Additional deployment note: delegate returns rely on an internal announce path. In channels configured with `requireMention: true`, the internal delivery path still bypasses mention gating, which preserves the continuation wake semantics.
 

@@ -25,7 +25,8 @@ const ContinueWorkToolSchema = Type.Object({
       minimum: 0,
       description:
         "Seconds to wait before the next turn fires. 0 or omitted = right after this reply ends. " +
-        "Positive delays are clamped to continuation.minDelayMs / maxDelayMs from config.",
+        "Positive delays are clamped to continuation.minDelayMs / maxDelayMs from config " +
+        "(by default 5 seconds to 24 hours).",
     }),
   ),
 });
