@@ -207,9 +207,12 @@ describe("runEmbeddedAgent timeout recovery composition", () => {
 
   it("keeps the timeout compaction cap across auth-profile rotation", async () => {
     const session = await createSession();
+    // UP's harness now configures a model (an unconfigured run refuses). At UP's 85% trigger
+    // (170,000 of 200,000), UP's 150,000 input is the first, stage-only pressure band.
     const config = {
       agents: {
         defaults: {
+          model: { primary: "anthropic/test-model" },
           continuation: {
             enabled: true,
             contextPressureThreshold: 0.8,
@@ -227,7 +230,7 @@ describe("runEmbeddedAgent timeout recovery composition", () => {
     }));
     mockedRunEmbeddedAttempt.mockResolvedValue(
       session.makeAttemptResult({
-        ...timeoutAttempt(135_000),
+        ...timeoutAttempt(150_000),
         aborted: true,
       }),
     );
