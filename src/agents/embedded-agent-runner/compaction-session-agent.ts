@@ -94,6 +94,7 @@ async function prepareCompactionSessionAgent(params: {
       contextTokenBudget: params.contextTokenBudget,
     },
     "compaction",
+    params.config,
   );
   const providerTextTransforms = resolveProviderTextTransforms({
     provider: params.provider,
