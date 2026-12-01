@@ -171,9 +171,10 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
     expect(hasRegisteredSecretValuesForRedaction()).toBe(false);
   });
 
-  // 🌻's R1 reproducer (elliott-cont1001-echo-counterexample-20261201.mjs), case for case,
-  // plus 🌊's depth bound (#1001 O6): each input goes through the real diagnostic projection,
-  // and the registered synthetic span must not leave it.
+  // 🌻's R1 reproducers (elliott-cont1001-echo-counterexample-20261201.mjs and its depth
+  // extension), case for case (#1001 O6): each input goes through the real diagnostic
+  // projection, and the registered synthetic span must not leave it. A cycle edge and an
+  // object past the depth bound leave as content-free markers.
   describe("diagnostic payloads fail closed", () => {
     const sentinel = "SYNTHETIC_1001_CYCLE_PROBE_NO_PERSONAL_CONTENT";
     beforeEach(() => {
@@ -186,24 +187,25 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
       cycle.self = cycle;
       return cycle;
     };
-    const nested = (levels: number) => {
+    const nested = (depth: number) => {
       let value: Record<string, unknown> = { systemPrompt: sentinel };
-      for (let level = 0; level < levels; level++) {
-        value = { next: value };
+      for (let level = 0; level < depth; level++) {
+        value = { child: value };
       }
       return value;
     };
 
-    it.each([
-      ["acyclic", () => ({ systemPrompt: sentinel })],
+    it.each<[string, () => unknown, string | undefined]>([
+      ["acyclic", () => ({ systemPrompt: sentinel }), undefined],
       [
         "shared-reference",
         () => {
           const shared = { systemPrompt: sentinel };
           return { first: shared, second: shared };
         },
+        undefined,
       ],
-      ["self-cycle", selfCycle],
+      ["self-cycle", selfCycle, '"self":"[Circular]"'],
       [
         "provider-error-self-cause",
         () => {
@@ -213,25 +215,26 @@ describe.skipIf(process.platform === "win32")("sovereign echo surfaces", () => {
           providerError.cause = providerError;
           return { error: providerError };
         },
+        '"cause":"[Circular]"',
       ],
-    ])("%s", (_name, input) => {
-      expect(diagnostic(input())).not.toContain(sentinel);
+      ["depth-16", () => nested(16), undefined],
+      ["depth-17", () => nested(17), '"child":"[MaxDepth]"'],
+    ])("%s", (_name, input, marker) => {
+      const out = diagnostic(input());
+      expect(out).not.toContain(sentinel);
+      if (marker) {
+        expect(out).toContain(marker);
+      } else {
+        // Walked and redacted in place. (The projection after the redaction marks a repeated
+        // shared reference on its own; that is upstream's and not this walk's.)
+        expect(out).toContain(SOVEREIGN_REDACTION_MARKER_PREFIX);
+        expect(out).not.toContain('"[MaxDepth]"');
+      }
     });
 
-    it("depth-bound", () => {
-      const deep = diagnostic(nested(24));
-      expect(deep).not.toContain(sentinel);
-      expect(deep).toContain('"next":"[MaxDepth]"');
-      // Control: at the bound an acyclic payload is walked and redacted, with no bound marker.
-      const bound = diagnostic(nested(15));
-      expect(bound).not.toContain(sentinel);
-      expect(bound).toContain(SOVEREIGN_REDACTION_MARKER_PREFIX);
-      expect(bound).not.toContain("[MaxDepth]");
-    });
-
-    it("leaves the input unmutated and marks the cycle edge", () => {
+    it("never mutates its input", () => {
       const cycle = selfCycle();
-      expect(diagnostic(cycle)).toContain('"self":"[Circular]"');
+      diagnostic(cycle);
       expect(cycle.systemPrompt).toBe(sentinel);
       expect(cycle.self).toBe(cycle);
     });
