@@ -127,15 +127,19 @@ function redactValue(value: unknown, depth: number, memo: Map<object, unknown>):
 }
 
 /**
- * Redacts strings inside objects and arrays, returning the input itself when nothing
- * matched. An object that held a sovereign span comes back as a plain copy, an edge back
- * to an ancestor as `[Circular]` and an object past the depth bound as `[MaxDepth]`, so
- * no original object is reachable from a copy.
+ * Redacts sovereign spans inside objects and arrays:
+ * - each string leaf is redacted, at any depth;
+ * - an edge back to an ancestor becomes the string `[Circular]`;
+ * - an object past the depth bound becomes the string `[MaxDepth]`, unwalked;
+ * - an object with any such change comes back as a plain copy of its own data properties.
+ * No original object that still holds a registered span in a string is returned. An input
+ * that needs no change comes back as itself; binary views, dates and regexps pass unwalked.
  */
 export function redactSovereignValue<T>(value: T): T {
   // A changed object becomes a plain copy of its own data properties, which is what every
   // diagnostic and trajectory sink serializes anyway.
-  // SAFETY: Only string leaves change, so the result serializes with the input's shape.
+  // SAFETY: The result keeps the input's shape except where a cycle edge or an object past
+  // the depth bound became a marker string; callers only serialize it.
   return state.markers.size === 0 ? value : (redactValue(value, 0, new Map()) as T);
 }
 
