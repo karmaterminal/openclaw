@@ -54,6 +54,7 @@ import {
 import { assertSessionForkRunSucceeded } from "./session-fork-result.js";
 import { resolveSessionModelRef } from "./session-model-ref.js";
 import { SessionManager } from "./sessions/session-manager.js";
+import { assertSovereignPromptRoute } from "./sovereign-prompts/runtime.js";
 import { resolveIngressWorkspaceOverrideForSessionRun } from "./spawned-context.js";
 
 /**
@@ -190,6 +191,9 @@ export function resolveSessionForkModel(params: {
 /**
  * Admits a fork before any model call: every fork tool must pass the source session's policy.
  * Returns the session's durable workspace (never a throwaway worktree), or undefined to refuse.
+ * A sovereign prompt agent's fork throws a content-free refusal first: a fork replays the
+ * source's checkpointed prefix and live request, and neither is proved to carry the loaded
+ * generation's text (openclaw#1321).
  */
 export async function prepareSessionFork(params: {
   config: OpenClawConfig;
@@ -201,6 +205,11 @@ export async function prepareSessionFork(params: {
   requester?: SessionForkRequester;
   runtimePluginToolGrant?: RuntimePluginToolGrant;
 }): Promise<{ workspaceDir: string } | undefined> {
+  assertSovereignPromptRoute({
+    config: params.config,
+    agentId: params.source.agentId,
+    route: "openclaw:session-fork",
+  });
   // exec is not on the owner-only list: a fork runs it only for a caller with owner authority.
   if (params.tools.includes("exec") && params.requester?.senderIsOwner !== true) {
     return undefined;
