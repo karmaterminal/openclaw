@@ -41,9 +41,18 @@ export type SovereignCodexHandoffSite = (typeof SOVEREIGN_CODEX_HANDOFF_SITES)[n
 
 export const SOVEREIGN_CODEX_HANDOFF_BOUNDARY = "app_server_handoff";
 
+/**
+ * The embedded runtime's prompt/tool series checkpoints the rendered prefix, so an enforce
+ * agent's run on it refuses with this route (🌊's Q2 ruling). Every embedded run that renders
+ * a prompt uses the series, so the embedded route carries no sovereign text in this build.
+ */
+export const SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE = "openclaw:system-prompt-series";
+
 const SOVEREIGN_ROUTE_VERIFICATION = [
   {
     route: "openclaw",
+    // The check is declared, but no enforce run reaches it while the series refuses.
+    refusal: { code: "route_unconverted", route: SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE },
     check: "final-payload",
     boundary: "provider_request",
     sites: SOVEREIGN_PROVIDER_REQUEST_APIS,
@@ -51,6 +60,7 @@ const SOVEREIGN_ROUTE_VERIFICATION = [
   },
   {
     route: "codex",
+    refusal: undefined,
     check: "handoff",
     boundary: SOVEREIGN_CODEX_HANDOFF_BOUNDARY,
     sites: SOVEREIGN_CODEX_HANDOFF_SITES,
@@ -64,15 +74,22 @@ export const SOVEREIGN_CONVERTED_ROUTES: ReadonlySet<string> = new Set(
   SOVEREIGN_ROUTE_VERIFICATION.map(({ route }) => route),
 );
 
-/** The declarations as `openclaw sovereign slots` publishes them: no result, no load. */
+/**
+ * The declarations as `openclaw sovereign slots` publishes them: no result, no load. A route
+ * whose every enforce run refuses is `supported: false` with that refusal.
+ */
 export function describeSovereignRouteVerification() {
-  return SOVEREIGN_ROUTE_VERIFICATION.map(({ route, check, boundary, sites, unverified }) => ({
-    route,
-    check,
-    boundary,
-    sites: [...sites],
-    unverified: [...unverified],
-  }));
+  return SOVEREIGN_ROUTE_VERIFICATION.map(
+    ({ route, refusal, check, boundary, sites, unverified }) => ({
+      route,
+      supported: !refusal,
+      ...(refusal ? { refusal: { ...refusal } } : {}),
+      check,
+      boundary,
+      sites: [...sites],
+      unverified: [...unverified],
+    }),
+  );
 }
 
 export function finalPayloadVerified(

@@ -18,6 +18,7 @@ import {
   sessionManagerReadTranscriptBranch,
 } from "../../sessions/session-manager-view-types.js";
 import { assertSovereignPromptRoute } from "../../sovereign-prompts/runtime.js";
+import { SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE } from "../../sovereign-prompts/verification.js";
 import { resolveToolSearchConfig } from "../../tool-search-config.js";
 import {
   readToolUsageRankingSnapshot,
@@ -128,7 +129,7 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
     assertSovereignPromptRoute({
       config: attempt.config,
       agentId: sessionAgentId,
-      route: "openclaw:system-prompt-series",
+      route: SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE,
     });
   }
   const { catalogToolHookContext, effectiveTools } = input.toolCatalog;

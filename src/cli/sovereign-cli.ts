@@ -137,8 +137,10 @@ export function registerSovereignCli(program: Command) {
               `${slot} phase=${phase}${required ? " required" : ""}${converted ? " converted" : ""}: ${files.join(", ")}`,
           ),
           ...routes.map(
-            ({ route, check, boundary, sites, unverified }) =>
-              `route ${route}: declared ${check} check at ${boundary} (${sites.join(", ")})` +
+            ({ route, refusal, check, boundary, sites, unverified }) =>
+              `route ${route}: ` +
+              (refusal ? `unsupported (refuses ${refusal.code} at ${refusal.route}); ` : "") +
+              `declared ${check} check at ${boundary} (${sites.join(", ")})` +
               (unverified.length ? `; unverified: ${unverified.join(", ")}` : ""),
           ),
         ].join("\n"),

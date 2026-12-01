@@ -139,9 +139,14 @@ native error text, or names outside the registry.
   the personal `USER.md` line there comes from `project-context-section.d/personal-user.md`.
   Other declared files are checked and listed in receipts while their positions still
   render built-in text. Provider overrides of these sections are ignored for the agent.
-- **Routes.** Only the embedded OpenClaw runtime and ordinary Codex threads carry
-  the files (Codex as `baseInstructions`, or as developer text behind an authored
-  Codex base). CLI backends, worker and node placements, other harnesses, Codex
+- **Routes.** In this build only ordinary Codex threads carry the files (as
+  `baseInstructions`, or as developer text behind an authored Codex base). The
+  embedded OpenClaw runtime checkpoints every rendered prompt in its prompt/tool
+  series, and rebuilding a checkpoint from the loaded generation is not proved,
+  so each embedded run that renders a prompt refuses with `route_unconverted`
+  (`openclaw:system-prompt-series`) before its session opens or anything is
+  written, and an embedded session fork (`openclaw:session-fork`) refuses too.
+  `slots` lists route `openclaw` as unsupported for that reason. CLI backends, worker and node placements, other harnesses, Codex
   ring-zero and `none` threads, harness side questions (`/btw` on Codex), and
   `openclaw infer model run --local` on the ChatGPT Responses API (it sends the
   built-in identity line there) refuse with `route_unconverted`. So do a
@@ -260,8 +265,8 @@ native error text, or names outside the registry.
   extension `before_agent_start` payloads and `getSystemPrompt()`, trajectory
   records, diagnostics, model-call content capture, debug proxy capture and
   `/export-session` carry `<!-- openclaw:sovereign <slot> sha256:<12 hex> bytes:<n> -->`
-  in place of each sovereign span. The session prompt pin and fork checkpoints are
-  not used for the agent.
+  in place of each sovereign span. No run of the agent writes a prompt checkpoint
+  or replays a fork's: those runs refuse (see **Routes**).
 - **Receipts.** The Gateway logs `[SOVEREIGN_PROMPTS_LOADED]` or
   `[SOVEREIGN_PROMPTS_REFUSED]` per agent at start, the `status` method reports each
   agent's generation and digest or refusal code, and each session's prompt report
@@ -270,8 +275,11 @@ native error text, or names outside the registry.
   with the API builder read (route `openclaw`, boundary `provider_request`), or
   `handoff-verified` with the handoff checked (route `codex`, boundary
   `app_server_handoff`); a refused request removes it. `slots --json` lists each
-  route's declared check under `routes`, with what stays `unverified`; listing runs
-  no check and never reports a result. None holds content.
+  route's declared check under `routes`, with what stays `unverified`, and
+  `supported: false` with its `refusal` for a route whose every `enforce` run
+  refuses (route `openclaw` in this build, so no run earns
+  `final-payload-verified` yet); listing runs no check and never reports a result.
+  None holds content.
 
 | Run-time code               | Raised when                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------- |
