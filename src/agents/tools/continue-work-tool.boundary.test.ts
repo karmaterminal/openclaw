@@ -100,8 +100,8 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
       }),
     ).rejects.toThrow(/non-negative/);
 
-    // The tool should NOT have scheduled a continuation — negatives are
-    // refused at the boundary, not silently coerced into a valid schedule.
+    // The tool should NOT have elected a continuation — negatives are
+    // refused at the boundary, not silently coerced into a valid election.
     expect(requestContinuation).not.toHaveBeenCalled();
   });
 
@@ -137,9 +137,9 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
       delaySeconds: 600,
     });
     // The tool's details payload reports the CLAMPED value (300s) plus a
-    // `note` so the model can see what actually got scheduled.
+    // `note` so the model can see the elected delay if admission succeeds.
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 300,
       note: expect.stringContaining("clamped"),
     });
@@ -174,7 +174,7 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
     // Identical clamp result as the over-max case above — proves the clamp
     // is saturating, not scaling.
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 300,
       note: expect.stringContaining("clamped"),
     });
@@ -210,9 +210,9 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
     });
     // Compute: 0s → 0ms → clampDelayMs short-circuits `requested <= 0 → 0` = 0s.
     // Because resolvedDelaySeconds === the requested 0, NO clamp note is emitted —
-    // the immediate schedule passes through unchanged (the contract).
+    // the immediate election passes through unchanged (the contract).
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
   });

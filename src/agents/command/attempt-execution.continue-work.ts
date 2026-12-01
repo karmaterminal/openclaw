@@ -68,7 +68,7 @@ type SpawnInitContinueWorkWakeParams = {
 };
 
 /**
- * Tell the session that a continue_work election it was told is "scheduled"
+ * Tell the session that a continue_work election reported as "elected"
  * has no confirmed wake. Used when post-run scheduling throws before a more
  * specific notice was enqueued.
  */
@@ -90,7 +90,7 @@ export function notifyContinueWorkElectionsDropped(sessionKey: string, because: 
 /**
  * Durably schedules spawn-init continue_work elections after the run settles.
  *
- * The tool already answered "scheduled" in-turn, so every outcome that ends
+ * The tool already answered "elected" in-turn, so every outcome that ends
  * without a durable wake (other than cancellation of the electing turn) must
  * reach the session as a system event, never only a log line.
  */

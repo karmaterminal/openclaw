@@ -34,10 +34,9 @@ vi.mock("./openclaw-plugin-tools.js", async (importOriginal) => ({
 type ToolOptions = NonNullable<Parameters<typeof createOpenClawCodingTools>[0]>;
 
 const config: OpenClawConfig = {
-  agents: { entries: { main: {} } },
+  agents: { defaults: { continuation: { enabled: true } }, entries: { main: {} } },
   tools: { codeMode: false, toolSearch: false },
 };
-
 const session: ToolOptions = {
   config,
   agentId: "main",
@@ -48,6 +47,7 @@ const session: ToolOptions = {
   trigger: "user",
   senderIsOwner: false,
   sourceReplyDeliveryMode: "automatic",
+  continueWorkOpts: { requestContinuation: vi.fn() },
 };
 
 function completionTurn(sourceTool: string): ToolOptions {
@@ -143,7 +143,7 @@ it.each(["browser", "cli", "acp"] as const)(
       () => render(operator),
     );
     expect(expected.names).toContain("message");
-    expect(expected.names).toContain("sessions_create");
+    expect(expected.names).toEqual(expect.arrayContaining(["sessions_create", "continue_work"]));
     expect(expected.names.includes("ask_user")).toBe(clientKind !== "acp");
     expect(createOpenClawCodingTools(operator).some((tool) => tool.name === "screen")).toBe(
       clientKind === "browser",

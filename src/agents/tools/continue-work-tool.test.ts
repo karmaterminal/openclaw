@@ -112,7 +112,7 @@ describe("continue_work tool", () => {
     expect(schema).not.toContain('"attachAs"');
   });
 
-  it("schedules another turn with the default delay and forwards the reason", async () => {
+  it("elects another turn without claiming post-turn scheduling has completed", async () => {
     const requestContinuation = vi.fn();
     const tool = makeTool({ requestContinuation });
 
@@ -127,7 +127,7 @@ describe("continue_work tool", () => {
       delaySeconds: 0,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
   });
@@ -162,6 +162,9 @@ describe("continue_work tool", () => {
     expect(tool.description).toContain("Do not use continue_work to wait, yield, stand by, park");
     expect(tool.description).toContain("use sessions_yield");
     expect(tool.description).toContain("An unarmed intention will not wake you by itself");
+    expect(tool.description).toContain(
+      'The tool receipt says "elected" because final scheduling admission happens after this turn ends.',
+    );
     expect(tool.description).not.toContain("nothing else wakes you");
     expect(tool.description).toContain("right after this reply or delaySeconds later");
     expect(tool.description).toContain(
@@ -196,7 +199,7 @@ describe("continue_work tool", () => {
       delaySeconds: 0,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");
@@ -218,7 +221,7 @@ describe("continue_work tool", () => {
       delaySeconds: 15,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 15,
     });
   });
@@ -239,7 +242,7 @@ describe("continue_work tool", () => {
       delaySeconds: 5,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 5,
     });
   });
@@ -273,7 +276,7 @@ describe("continue_work tool", () => {
       traceparent: ACTIVE_TRACEPARENT,
     });
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");
@@ -323,7 +326,7 @@ describe("continue_work tool", () => {
       traceparent: ACTIVE_TRACEPARENT,
     });
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");

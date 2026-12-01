@@ -216,7 +216,7 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
       );
 
       if (continuationEnabled && params.sessionKey) {
-        // True while a tool election that was answered "scheduled" has no
+        // True while a tool election that was answered "elected" has no
         // owner for its session notice; the wake scheduler takes it over.
         let unsignaledWorkElection = false;
         try {

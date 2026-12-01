@@ -768,7 +768,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
 
   it("schedules durable wait-shaped continuation work instead of refusing it by reason (repair, not quiesce)", async () => {
     // made scheduleContinuationWork refuse any wait-shaped reason and made
-    // the tool's `scheduled` result untrue. The contract is the opposite: reason
+    // the tool's `elected` result misleading. The contract is the opposite: reason
     // is diagnostic only, the durable work is created, and it actually fires.
     const sessionKey = "agent:main:wait-shaped-schedules";
     mockSessionStore[sessionKey] = { sessionKey };

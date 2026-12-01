@@ -885,7 +885,7 @@ describe("runAgentAttempt spawn-init continueWorkOpts plumbing", () => {
     expect(sessionStore[sessionKey]?.continuationChainCount).toBe(1);
   });
 
-  // continue_work already told the model "scheduled", so a lone capped election
+  // continue_work told the model "elected", so a lone capped election
   // must be surfaced too; silence leaves the model waiting for a turn that
   // never comes.
   it("surfaces a single capped continue_work election on spawn-init", async () => {
