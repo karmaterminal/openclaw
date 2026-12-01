@@ -83,7 +83,7 @@ export function describeSovereignRouteVerification() {
     ({ route, refusal, check, boundary, sites, unverified }) => ({
       route,
       supported: !refusal,
-      ...(refusal ? { refusal: { ...refusal } } : {}),
+      refusal: refusal && { code: refusal.code, route: refusal.route },
       check,
       boundary,
       sites: [...sites],

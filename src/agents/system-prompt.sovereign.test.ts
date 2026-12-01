@@ -368,9 +368,9 @@ describe.skipIf(process.platform === "win32")(
     // case: an identity body START + N newlines + END, loaded in enforce, through both builders,
     // the real handoff check and exact-span redaction (#1001 O7). N=2 is the control.
     it.each([2, 3])("keeps a loader-accepted identity body with %i newlines whole", async (n) => {
-      const body = `SYNTHETIC_BYTE_SENTINEL_START${"\n".repeat(n)}SYNTHETIC_BYTE_SENTINEL_END`;
+      const file = `SYNTHETIC_BYTE_SENTINEL_START${"\n".repeat(n)}SYNTHETIC_BYTE_SENTINEL_END`;
       const agentDir = writeAgent("main", {
-        "identity-section.md": body,
+        "identity-section.md": file,
         "safety-section.md": "synthetic safety",
         "tool-section.md": "synthetic tool",
         "tool-section.d/tooling.md": null,
@@ -378,7 +378,7 @@ describe.skipIf(process.platform === "win32")(
       const config = configFor({ main: { agentDir, mode: "enforce" } });
       const quiet = { info: () => {}, warn: () => {} };
       const loaded = loadSovereignPromptsForProcess(config, { log: quiet }).get("main");
-      expect(loaded?.state === "loaded" && loaded.snapshot.body("identity-section.md")).toBe(body);
+      expect(loaded?.state === "loaded" && loaded.snapshot.body("identity-section.md")).toBe(file);
       const main = await buildConfiguredAgentSystemPrompt({
         config,
         agentId: "main",
@@ -394,8 +394,8 @@ describe.skipIf(process.platform === "win32")(
           spans = placed;
         },
       });
-      expect(main).toContain(body);
-      expect(harness).toContain(body);
+      expect(main).toContain(file);
+      expect(harness).toContain(file);
       const site = "thread/start";
       const receipt = checkSovereignPromptHandoff({
         config,

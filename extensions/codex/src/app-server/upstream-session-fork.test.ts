@@ -56,7 +56,10 @@ vi.mock("./transcript-mirror.js", async (importOriginal) => ({
   importCodexThreadHistoryToTranscript: transcriptMocks.importHistory,
 }));
 
-vi.mock("./canonical-session-fork.js", () => ({ forkCanonicalCodexSession: canonicalMocks.fork }));
+vi.mock("./canonical-session-fork.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./canonical-session-fork.js")>()),
+  forkCanonicalCodexSession: canonicalMocks.fork,
+}));
 
 vi.mock("./upstream-fork-boundary.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./upstream-fork-boundary.js")>()),
