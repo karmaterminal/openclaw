@@ -3,6 +3,10 @@ import { readPersistedMediaFacts } from "../../media/media-facts.js";
 import type { EmbeddedRunAttemptParams } from "../embedded-agent-runner/run/types.js";
 import { resolveEffectiveToolFsWorkspaceOnly } from "../tool-fs-policy.js";
 import type { AgentHarnessHostCapabilities } from "./host-capability-types.js";
+import {
+  hasHarnessFullFilesystemAccess,
+  resolveHarnessSessionMediaLocalRoots,
+} from "./media-local-roots.js";
 import { bindHarnessReplyMedia } from "./reply-media.js";
 
 /** Bind media capabilities to the same captured attempt policy and host lifetime. */
@@ -110,6 +114,16 @@ export function bindHarnessMedia(params: {
       return result;
     };
   }
+  const resolveMediaLocalRoots: AgentHarnessHostCapabilities["resolveMediaLocalRoots"] = (
+    request,
+  ) => {
+    assertActive();
+    return resolveHarnessSessionMediaLocalRoots({
+      ...request,
+      config,
+      fullAccess: hasHarnessFullFilesystemAccess(attempt, config),
+    });
+  };
   const prepareReplyMedia = bindHarnessReplyMedia(params);
   const fitCurrentInput: AgentHarnessHostCapabilities["fitCurrentInput"] = async (request) => {
     assertActive();
@@ -119,6 +133,7 @@ export function bindHarnessMedia(params: {
   return {
     capabilities: {
       resolveInputAttachmentMedia,
+      resolveMediaLocalRoots,
       fitCurrentInput,
       ...(prepareContextMedia ? { prepareContextMedia } : {}),
       ...(prepareInputAttachments ? { prepareInputAttachments } : {}),

@@ -140,6 +140,14 @@ export type AgentHarnessHostCapabilities = Readonly<{
     maxChars: number;
     stageAttachment?: import("./current-input-budget.js").StageCurrentInputAttachment;
   }) => Promise<string>;
+  /**
+   * Host roots for media a session running in `workspaceDir` reads, under this host's captured
+   * filesystem policy and run authority.
+   */
+  resolveMediaLocalRoots?: (request: {
+    agentId: string;
+    workspaceDir: string;
+  }) => readonly string[];
   /** Rebuilds retained attachments under this host's captured media policy and run authority. */
   prepareContextMedia?: (
     request: AgentHarnessContextMediaRequest,
