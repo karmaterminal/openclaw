@@ -20,8 +20,8 @@ import {
   runCapability,
   runCapabilityWithParentAgent,
   runModelAuthWithAgent,
-  ttsProfileHydrationCases,
 } from "./capability-cli.test-harness.js";
+import { ttsProfileHydrationCases } from "./capability-cli.tts-profile.test-support.js";
 import { registerVideoOutputCapabilityCliTests } from "./capability-cli.video-output.test-support.js";
 import { ExpectedCliError } from "./expected-cli-error.js";
 
