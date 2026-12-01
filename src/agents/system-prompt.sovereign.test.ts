@@ -7,9 +7,11 @@ import {
   redactSovereignText,
   resetSovereignRedactionForTests,
 } from "../logging/sovereign-redaction.js";
+import { checkSovereignPromptHandoff } from "./sovereign-prompts/handoff.js";
 import {
   loadSovereignPromptsForProcess,
   resetSovereignPromptRuntimeForTests,
+  type SovereignPromptSpans,
 } from "./sovereign-prompts/runtime.js";
 import { SovereignPromptRefusal } from "./sovereign-prompts/snapshot.js";
 import {
@@ -324,6 +326,42 @@ describe.skipIf(process.platform === "win32")(
       const plain = buildAgentHarnessBasePrompt({ config, agentId: "plain", toolNames });
       expect(plain.split("\n")[0]).toBe("You are a personal assistant running inside OpenClaw.");
       expect(plain).not.toContain(SENTINEL);
+    });
+
+    // The harness base collapses blank-line runs in its own text (upstream #191344). A body the
+    // loader accepted is placed byte for byte, so the real handoff check finds its span and
+    // exact-span redaction catches it (#1001 O7). Two newlines are the control.
+    it.each([
+      ["three", "\n\n\n"],
+      ["two", "\n\n"],
+    ])("places a body with %s consecutive newlines byte for byte", async (_count, gap) => {
+      const tool = `${SENTINEL} first paragraph.${gap}second paragraph. ${SENTINEL}\n`;
+      const agentDir = writeAgent("main", { ...FULL, "tool-section.md": tool });
+      const config = configFor({ main: { agentDir, mode: "enforce" } });
+      const span = `## Tool Call Style\n${tool.trim()}`;
+      const configured = await render(config, "main");
+      expect(configured).toContain(span);
+      expect(redactSovereignText(configured)).not.toContain(SENTINEL);
+
+      let spans: SovereignPromptSpans | undefined;
+      const base = buildAgentHarnessBasePrompt({
+        config,
+        agentId: "main",
+        toolNames,
+        onRenderedSovereignSpans: (placed) => {
+          spans = placed;
+        },
+      });
+      const receipt = checkSovereignPromptHandoff({
+        config,
+        agentId: "main",
+        spans,
+        site: "thread/start",
+        carriers: [base, null],
+      });
+      expect(receipt?.verification).toMatchObject({ result: "handoff-verified" });
+      expect(redactSovereignText(base)).not.toContain(SENTINEL);
+      expect(base).toContain(span);
     });
 
     it("refuses a refused enforce agent before rendering", async () => {

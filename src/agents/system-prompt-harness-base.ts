@@ -36,6 +36,29 @@ import { listToolPromptGuidance } from "./tool-prompt-guidance.js";
 
 const HARNESS_IDENTITY = "You are a personal assistant running inside OpenClaw.";
 
+const collapseBlankLines = (text: string) => text.replace(/\n{3,}/g, "\n\n");
+
+/**
+ * Joins the base's lines, collapsing blank-line runs in OpenClaw's own text only. Each line
+ * in `spans` is a sovereign body the renderer placed, and keeps its bytes: the handoff
+ * check and exact-span redaction look for that body as the loader accepted it (#1001 O7).
+ * With no spans this is `lines.join("\n")` collapsed whole, as before.
+ */
+function joinBaseLines(lines: readonly string[], spans: ReadonlySet<string>): string {
+  let joined = "";
+  let open = "";
+  lines.forEach((line, index) => {
+    const separator = index === 0 ? "" : "\n";
+    if (spans.has(line)) {
+      joined += collapseBlankLines(open + separator) + line;
+      open = "";
+    } else {
+      open += separator + line;
+    }
+  });
+  return joined + collapseBlankLines(open);
+}
+
 export function buildAgentHarnessBasePrompt(params: {
   config?: OpenClawConfig;
   /** The agent whose thread this is; selects its sovereign prompt files when it has any. */
@@ -134,12 +157,9 @@ export function buildAgentHarnessBasePrompt(params: {
       availableTools,
     ),
   ];
-  return placed(
-    sections
-      .flat()
-      .filter((line): line is string => line !== undefined && line !== false)
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
-  );
+  const lines = sections
+    .flat()
+    .filter((line): line is string => line !== undefined && line !== false);
+  // A loaded body is trimmed, so the final trim only reaches OpenClaw's own text.
+  return placed(joinBaseLines(lines, new Set(sovereign?.instances)).trim());
 }
