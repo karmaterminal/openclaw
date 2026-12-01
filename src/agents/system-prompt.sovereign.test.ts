@@ -364,6 +364,52 @@ describe.skipIf(process.platform === "win32")(
       expect(base).toContain(span);
     });
 
+    // 🌻's R2 render-byte probe (elliott-cont1001-render-byte-probe-20261201.mjs), case for
+    // case: an identity body START + N newlines + END, loaded in enforce, through both builders,
+    // the real handoff check and exact-span redaction (#1001 O7). N=2 is the control.
+    it.each([2, 3])("keeps a loader-accepted identity body with %i newlines whole", async (n) => {
+      const body = `SYNTHETIC_BYTE_SENTINEL_START${"\n".repeat(n)}SYNTHETIC_BYTE_SENTINEL_END`;
+      const agentDir = writeAgent("main", {
+        "identity-section.md": body,
+        "safety-section.md": "synthetic safety",
+        "tool-section.md": "synthetic tool",
+        "tool-section.d/tooling.md": null,
+      });
+      const config = configFor({ main: { agentDir, mode: "enforce" } });
+      const quiet = { info: () => {}, warn: () => {} };
+      const loaded = loadSovereignPromptsForProcess(config, { log: quiet }).get("main");
+      expect(loaded?.state === "loaded" && loaded.snapshot.body("identity-section.md")).toBe(body);
+      const main = await buildConfiguredAgentSystemPrompt({
+        config,
+        agentId: "main",
+        workspaceDir: "/synthetic/workspace",
+        toolNames: ["exec"],
+      });
+      let spans: SovereignPromptSpans | undefined;
+      const harness = buildAgentHarnessBasePrompt({
+        config,
+        agentId: "main",
+        toolNames: ["exec"],
+        onRenderedSovereignSpans: (placed) => {
+          spans = placed;
+        },
+      });
+      expect(main).toContain(body);
+      expect(harness).toContain(body);
+      const site = "thread/start";
+      const receipt = checkSovereignPromptHandoff({
+        config,
+        agentId: "main",
+        spans,
+        site,
+        carriers: [harness],
+      });
+      expect(receipt?.verification).toMatchObject({ result: "handoff-verified", site });
+      for (const echo of [main, harness]) {
+        expect(redactSovereignText(echo)).not.toContain("SYNTHETIC_BYTE_SENTINEL");
+      }
+    });
+
     it("refuses a refused enforce agent before rendering", async () => {
       const broken = writeAgent("broken", { "identity-section.md": "" });
       const config = configFor({ broken: { agentDir: broken, mode: "enforce" } });
