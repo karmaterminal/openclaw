@@ -33,6 +33,7 @@ import { isOutOfTurnHistoryEntry } from "../../sessions/session-manager-codec.js
 import { sessionManagerOpenTranscriptCohort } from "../../sessions/session-manager-core.js";
 import { sessionManagerReadInitialContext } from "../../sessions/session-manager-current-turn.js";
 import { SessionManager } from "../../sessions/session-manager.js";
+import { assertSovereignPromptNotReplaced } from "../../sovereign-prompts/runtime.js";
 import { runContextEngineMaintenance } from "../context-engine-maintenance.js";
 import { buildEmbeddedExtensionFactories } from "../extensions.js";
 import { log } from "../logger.js";
@@ -187,6 +188,8 @@ export async function prepareEmbeddedAttemptAgentSession(input: {
       enabled: isAgentToolRepeatGuardEnabled(attempt.config, input.sessionAgentId),
       onVerdict: toolRepeatDiagnostics({ ...attempt, agentId: input.sessionAgentId }),
     },
+    assertSystemPromptReplacementAllowed: () =>
+      assertSovereignPromptNotReplaced(attempt.config, input.sessionAgentId, "before_agent_start"),
   });
   // Publish ownership before post-construction hooks. Outer cleanup must dispose
   // the session if prompt or terminal-hook installation fails.

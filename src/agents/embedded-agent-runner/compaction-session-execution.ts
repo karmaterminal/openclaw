@@ -158,13 +158,16 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
       workspaceDir: effectiveWorkspace,
       apiRegistry: getModelRegistryRuntime(modelRegistry).apiRegistry,
     });
-    const initialSystemPromptText = await buildSystemPromptText();
+    // Rendered once: every attempt and transport below carries this render's sovereign spans.
+    const { text: initialSystemPromptText, sovereignSpans } = await buildSystemPromptText();
     const initialTransport = await prepareCompactionSessionStream(
       runtime,
       settingsManager,
       assertActive,
       thinkLevel,
       providerStreamFn,
+      undefined,
+      sovereignSpans,
     );
     const initialSummaryOutputPolicy: CompactionSummaryOutputPolicy =
       params.summaryRefusal === "floor"
@@ -332,6 +335,7 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
               thinkLevel,
               providerStreamFn,
               session,
+              sovereignSpans,
             );
         const compactionReplayEnabled = resolveCompactionReplayEligibility(effectiveModel, {
           extraParams: effectiveExtraParams,

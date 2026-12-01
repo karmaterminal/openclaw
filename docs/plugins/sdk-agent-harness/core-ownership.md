@@ -526,3 +526,15 @@ Call it for each turn, after the final tool surface is known. Pass
 is unavailable. Carry the result through the native runtime's existing
 per-turn application or developer context instead of appending it to stable
 thread instructions.
+
+### Sovereign prompt handoffs
+
+Sovereign prompt agents (`sovereignPrompts.mode: "enforce"`) run only on
+OpenClaw's embedded runtime and the bundled Codex harness. Any other harness is
+refused with `route_unconverted` before its attempt, so a harness plugin needs
+no sovereign prompt API, and the SDK publishes none. `buildAgentHarnessBasePrompt`
+reports the sovereign spans of each render through `onRenderedSovereignSpans`;
+the bundled Codex harness checks every app-server handoff that carries those
+instructions before writing it. See
+[Sovereign prompts CLI](/cli/sovereign#what-enforce-does) for what the check
+covers and what stays unverified.

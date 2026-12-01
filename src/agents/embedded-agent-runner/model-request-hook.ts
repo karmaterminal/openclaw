@@ -2,10 +2,12 @@ import { isResponsesCompactRequest } from "@openclaw/ai/internal/openai";
 import { sanitizeSurrogates } from "@openclaw/ai/internal/shared";
 import { getRuntimeContextDataRanges, getRuntimeContextDataText } from "@openclaw/llm-core/types";
 import type { Context, Model } from "openclaw/plugin-sdk/llm";
+import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import type { PluginHookModelRequestKind } from "../../plugins/hook-model.types.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import type { PluginHookAgentContext } from "../../plugins/hook-types.js";
 import type { StreamFn } from "../runtime/index.js";
+import { assertSovereignPromptNotReplaced } from "../sovereign-prompts/runtime.js";
 import { wrapStreamFnWithProviderPromptState } from "./provider-prompt-state.js";
 import { buildEmbeddedAgentHookContext } from "./run/agent-hook-context.js";
 import type { EmbeddedRunAttemptParams } from "./run/types.js";
@@ -75,6 +77,7 @@ function collectContextSpans(messages: Context["messages"]) {
 function createModelRequestTransformer(
   hookContext: PluginHookAgentContext,
   requestKind: PluginHookModelRequestKind,
+  config: OpenClawConfig | undefined,
 ) {
   return async (
     payload: unknown,
@@ -86,6 +89,10 @@ function createModelRequestTransformer(
     if (!hooks?.hasHooks("before_model_request")) {
       return payload;
     }
+    // Handlers receive the final payload by reference, so a sovereign prompt agent's text would
+    // reach them unredacted and editable. No verified safe adapter exists yet, so the request
+    // refuses before any handler runs (openclaw#1321).
+    assertSovereignPromptNotReplaced(config, hookContext.agentId, "before_model_request");
     // Snapshot before dispatch: handlers receive the payload by reference and may mutate it.
     const admitted = readProtectedFields(payload);
     const contextSpans = collectContextSpans(context.messages);
@@ -120,6 +127,7 @@ export function wrapStreamFnWithModelRequestGate(
   streamFn: StreamFn,
   hookContext: PluginHookAgentContext,
   requestKind: PluginHookModelRequestKind,
+  config: OpenClawConfig | undefined,
 ): StreamFn {
   if (!getGlobalHookRunner()?.hasHooks("before_model_request")) {
     return streamFn;
@@ -129,7 +137,7 @@ export function wrapStreamFnWithModelRequestGate(
     // Private state: no caller reads it for context-retry admission.
     state: {},
     effectiveContextTokenBudget: hookContext.contextTokenBudget ?? 0,
-    transformPayload: createModelRequestTransformer(hookContext, requestKind),
+    transformPayload: createModelRequestTransformer(hookContext, requestKind, config),
   });
 }
 
@@ -148,5 +156,6 @@ export function createAttemptModelRequestTransformer(
       modelId: attempt.model.id,
     },
     attempt.sessionForkRequest ? "side_question" : "turn",
+    attempt.config,
   );
 }

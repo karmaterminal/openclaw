@@ -89,6 +89,7 @@ import {
 } from "../runtime-capabilities.js";
 import { createUnrecordedScheduledAccountRefusal } from "../scheduled-unrecorded-account.js";
 import { waitForSessionMaintenance } from "../session-maintenance/coordinator.js";
+import { assertSovereignPromptRoute } from "../sovereign-prompts/runtime.js";
 import { resolveStableCliSkillAuthoring } from "../stable-skill-authoring.js";
 import { buildSystemPromptReport } from "../system-prompt-report.js";
 import { normalizeToolPolicyName } from "../tool-policy.js";
@@ -168,6 +169,7 @@ import {
   type CliSecretInput,
   type PreparedCliRunContext,
   type RunCliAgentParams,
+  type RunCliAgentPrepareParams,
 } from "./types.js";
 
 const CALLER_SURFACE_TOOL_NAMES = new Set([
@@ -180,11 +182,6 @@ const CALLER_SURFACE_TOOL_NAMES = new Set([
 type PrivateCliBackendPreparedExecution = CliBackendPreparedExecution & {
   isolatedCompletionEnforced?: true;
   secretInput?: CliSecretInput;
-};
-
-type RunCliAgentPrepareParams = RunCliAgentParams & {
-  /** Ring-zero tool transport supplied only by the OpenClaw orchestrator. */
-  systemAgentTool?: import("../tools/system-agent-tool.js").SystemAgentToolOptions;
 };
 
 export async function prepareCliRunContext(
@@ -376,6 +373,9 @@ async function prepareCliRunContextWithinReadFence(
     config: params.config,
     agentId: sessionOwner,
   });
+  // The agent the prompt renders for. No test proves a CLI transport carries sovereign text,
+  // and a node-host placement would send it off the Gateway host (openclaw#1321).
+  assertSovereignPromptRoute({ config: params.config, agentId: sessionAgentId, route: "cli" });
   const agentDir = params.agentDir ?? resolveAgentDir(params.config ?? {}, sessionAgentId);
   const requestedAuthProfileId = params.authProfileId?.trim() || undefined;
   let effectiveAuthProfileId =

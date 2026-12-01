@@ -148,6 +148,7 @@ async function resolveSideQuestionStream(input: SideQuestionStreamInput & { agen
       ...buildAgentHookContextIdentityFields(params),
     },
     "side_question",
+    params.cfg,
   );
 }
 
