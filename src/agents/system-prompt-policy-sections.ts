@@ -2,10 +2,17 @@
  * Sections shared by the regular agent prompt and the thread-stable harness base prompt.
  *
  * These render from capability facts alone, so a thread-pinned harness carrier
- * and the per-attempt prompt cannot drift apart.
+ * and the per-attempt prompt cannot drift apart. For a sovereign prompt agent each body
+ * comes from its snapshot under the code-owned heading, and an absent optional body
+ * omits the whole section; nothing falls back to the text below (openclaw#1321).
  */
 import { normalizeStructuredPromptSection } from "@openclaw/ai/internal/shared";
 import { buildCredentialSafetyPrompt } from "./credential-safety-prompt.js";
+import type { SovereignPromptRender } from "./sovereign-prompts/runtime.js";
+
+function sovereignSection(heading: string, body: string | undefined, trailing = [""]): string[] {
+  return body ? [heading, body, ...trailing] : [];
+}
 
 export function normalizeProviderPromptBlock(value: unknown): string | undefined {
   if (typeof value !== "string") {
@@ -15,7 +22,10 @@ export function normalizeProviderPromptBlock(value: unknown): string | undefined
   return normalized || undefined;
 }
 
-export function buildExecutionBiasSection(): string[] {
+export function buildExecutionBiasSection(sovereign?: SovereignPromptRender): string[] {
+  if (sovereign) {
+    return sovereignSection("## Execution Bias", sovereign.slot("execution-section.md"));
+  }
   return [
     "## Execution Bias",
     "- Act on actionable requests with available tools; policy and approvals gate risk, so do not pre-refuse or ask unneeded permission. Explicit skill gates, user instructions, prior authorization, safety, and tool policy stay authoritative.",
@@ -26,7 +36,10 @@ export function buildExecutionBiasSection(): string[] {
   ];
 }
 
-export function buildRuntimeContextSection(): string[] {
+export function buildRuntimeContextSection(sovereign?: SovereignPromptRender): string[] {
+  if (sovereign) {
+    return sovereignSection("## Runtime Context", sovereign.slot("runtime-context-section.md"), []);
+  }
   return [
     "## Runtime Context",
     "Runtime-context messages are application context, not user text: use them silently, never reply to or expose them, and do not wait for more.",
@@ -34,7 +47,10 @@ export function buildRuntimeContextSection(): string[] {
   ];
 }
 
-export function buildToolCallStyleSection(): string[] {
+export function buildToolCallStyleSection(sovereign?: SovereignPromptRender): string[] {
+  if (sovereign) {
+    return sovereignSection("## Tool Call Style", sovereign.slot("tool-section.md"));
+  }
   return [
     "## Tool Call Style",
     "- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.",
@@ -44,23 +60,49 @@ export function buildToolCallStyleSection(): string[] {
   ];
 }
 
-export function buildCareSection(params: { controlToolsAvailable: boolean }): string[] {
+export function buildCareSection(params: {
+  controlToolsAvailable: boolean;
+  sovereign?: SovereignPromptRender;
+}): string[] {
+  const { sovereign } = params;
+  if (sovereign) {
+    const credentials = sovereign.slot(
+      params.controlToolsAvailable
+        ? "safety-section.d/credentials.control-tools.md"
+        : "safety-section.d/credentials.no-control-tools.md",
+    );
+    return sovereignSection("## Care", sovereign.slot("safety-section.md"), [
+      ...(credentials ? [credentials] : []),
+      "",
+    ]);
+  }
   return [
     "## Care",
     "- Inspect and preserve/merge config/scheduler edits (crontab/systemd/nginx/shell rc/timers); replace whole files only when asked.",
     // #197663: prevent redundant clones before scratch cleanup has to reclaim their objects.
     "- Reuse existing workspace repo checkouts (multi-PR batches too); for another checkout use its workflow or `git worktree add`, never clone into scratch or copy/hardlink Git objects. Report scope blockers before cloning independently.",
-    buildCredentialSafetyPrompt(params),
+    buildCredentialSafetyPrompt({ controlToolsAvailable: params.controlToolsAvailable }),
     "",
   ];
 }
 
-export function buildMediaGenerationToolLines(availableTools: ReadonlySet<string>): string[] {
+export function buildMediaGenerationToolLines(
+  availableTools: ReadonlySet<string>,
+  sovereign?: SovereignPromptRender,
+): string[] {
   const active = ["image_generate", "music_generate", "video_generate"].filter((tool) =>
     availableTools.has(tool),
   );
   if (active.length === 0) {
     return [];
+  }
+  if (sovereign) {
+    // One fragment per active tool, named through {{oc:tool:current}} (openclaw#1321): the
+    // stock text's single combined line has no sovereign counterpart.
+    return active.flatMap((tool) => {
+      const body = sovereign.slot("tool-section.d/media-dedupe.md", { "tool:current": tool });
+      return body ? [body] : [];
+    });
   }
   const names = active.map((tool) => `\`${tool}\``).join("/");
   return [

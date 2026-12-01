@@ -8,6 +8,7 @@ import {
   MIN_SECRET_VALUE_LENGTH,
   redactRegisteredSecretValues,
 } from "../logging/secret-redaction-registry.js";
+import { redactSovereignText } from "../logging/sovereign-redaction.js";
 import { isLikelySensitiveModelProviderHeaderName } from "../secrets/model-provider-header-policy.js";
 
 export const REDACTED_CAPTURE_HEADER_VALUE = "[REDACTED]";
@@ -20,7 +21,11 @@ export function redactCaptureText(
   redactShort?: CaptureShortValueRedactor,
   truncated = false,
 ): string {
-  const registered = redactRegisteredSecretValues(value, () => REDACTED_CAPTURE_HEADER_VALUE);
+  // Sovereign prompt text leaves as its marker before secret redaction (openclaw#1321).
+  const registered = redactRegisteredSecretValues(
+    redactSovereignText(value),
+    () => REDACTED_CAPTURE_HEADER_VALUE,
+  );
   return redactShort ? redactShort(registered, truncated) : registered;
 }
 

@@ -1,13 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as loader from "../agents/sovereign-prompts/loader.js";
+import { describeSovereignPromptStatus } from "../agents/sovereign-prompts/runtime.js";
 import {
   capture,
   expectNoSentinel,
-  expectNoSentinelFilesSince,
   GENERATION,
+  SENTINEL,
+  useSovereignTempDirs,
   writeGeneration,
   writeRoot,
 } from "../agents/sovereign-prompts/sovereign-fixture.test-support.js";
@@ -21,9 +23,7 @@ vi.mock("../config/config.js", async (importOriginal) => ({
   captureRuntimeConfigAsyncReader: () => async () => state.config,
 }));
 
-const startedAt = Date.now();
-const tempDirs = useAutoCleanupTempDirTracker(afterEach);
-afterAll(() => expectNoSentinelFilesSince(startedAt));
+const tempDirs = useSovereignTempDirs(afterEach);
 
 let agentDir = "";
 let root = "";
@@ -36,8 +36,6 @@ beforeEach(() => {
 });
 
 function configure(mode: "off" | "enforce") {
-  // The mocked reader skips config validation, which refuses "enforce" on this build
-  // (sovereign-cli.config.integration.test.ts); here it reaches the loader directly.
   state.config = { agents: { entries: { main: { agentDir, sovereignPrompts: { mode } } } } };
 }
 
@@ -58,30 +56,95 @@ async function run(args: string[], forbidden: string[] = []) {
 }
 
 describe.skipIf(process.platform === "win32")("openclaw sovereign", () => {
-  it("paths reports the agent-dir root and the off state", async () => {
-    const result = await run(["paths", "--agent", "main", "--json"]);
+  it.each(["off", "enforce"] as const)(
+    "paths reports the agent-dir root and the %s switch without reading a file",
+    async (mode) => {
+      configure(mode);
+      const result = await run(["paths", "--agent", "main", "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect(result.json()).toEqual({
+        ok: true,
+        agentId: "main",
+        mode,
+        root,
+        current: path.join(root, "CURRENT"),
+        generations: path.join(root, "generations"),
+      });
+    },
+  );
+
+  it("slots --json publishes the registry: names, flags and reserved tokens, no text", async () => {
+    const result = await run(["slots", "--json"]);
     expect(result.exitCode).toBe(0);
-    expect(result.json()).toEqual({
-      ok: true,
-      agentId: "main",
-      mode: "off",
-      state: "off",
-      root,
-      current: path.join(root, "CURRENT"),
-      generations: path.join(root, "generations"),
-    });
+    const json = result.json() as {
+      ok: boolean;
+      slots: { slot: string; files: string[]; required: boolean; converted: boolean }[];
+      reserved: { markers: string[]; headings: string[] };
+    };
+    expect(json.ok).toBe(true);
+    expect(json.slots.filter((slot) => slot.required).map((slot) => slot.files)).toEqual([
+      ["identity-section.md"],
+      ["tool-section.md"],
+      ["safety-section.md"],
+    ]);
+    // The slots this build renders: the shared builders, both identities and the framing.
+    expect(json.slots.filter((slot) => slot.converted).map((slot) => slot.slot)).toEqual([
+      "identity/opening",
+      "execution/bias",
+      "tool/call-style",
+      "tool/media-dedupe",
+      "safety/care",
+      "safety/credentials",
+      "runtime-context/main",
+      "project-context/main",
+      "project-context/personal-user",
+      "project-context/precedence-soul",
+      "project-context/precedence-memory",
+      "project-context/precedence-user",
+    ]);
+    expect(json.reserved.headings).toContain("# Project Context");
+    expect(json.reserved.markers).toContain("<!-- openclaw:sovereign");
   });
 
-  it("paths reports a loader refusal (enforce_unwired) with a nonzero exit", async () => {
+  it("slots --json declares each route's verification boundary and executes none", async () => {
     configure("enforce");
-    const result = await run(["paths", "--agent", "main", "--json"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.json()).toMatchObject({
-      ok: false,
-      agentId: "main",
-      code: "enforce_unwired",
-      root,
-    });
+    writeRoot(root);
+    const result = await run(["slots", "--json"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.json().routes).toEqual([
+      {
+        route: "openclaw",
+        check: "final-payload",
+        boundary: "provider_request",
+        sites: [
+          "anthropic-messages",
+          "openai-completions",
+          "mistral-conversations",
+          "openai-responses",
+          "azure-openai-responses",
+          "openai-chatgpt-responses",
+          "google-generative-ai",
+          "google-vertex",
+          "google-interactions",
+        ],
+        unverified: [],
+      },
+      {
+        route: "codex",
+        check: "handoff",
+        boundary: "app_server_handoff",
+        sites: ["thread/start", "thread/resume", "thread/inject_items", "live_thread_reuse"],
+        unverified: ["codex_binary", "inference_relay"],
+      },
+    ]);
+    // A declaration is not a receipt: no executed result, no load, no diagnostic line.
+    expect(result.output).not.toMatch(/-verified|"result"|SOVEREIGN_PROMPTS_/);
+    expect(describeSovereignPromptStatus()).toBeUndefined();
+    const text = await run(["slots"]);
+    expect(text.output).toContain(
+      "route codex: declared handoff check at app_server_handoff (thread/start, thread/resume, thread/inject_items, live_thread_reuse); unverified: codex_binary, inference_relay",
+    );
+    expect(text.output).not.toMatch(/-verified/);
   });
 
   it("check loads CURRENT's generation into content-free JSON", async () => {
@@ -95,6 +158,26 @@ describe.skipIf(process.platform === "win32")("openclaw sovereign", () => {
       generation: GENERATION,
       files: expect.arrayContaining([expect.objectContaining({ path: "identity-section.md" })]),
     });
+  });
+
+  it("check reports an unexpected load failure as io_error, never its native message", async () => {
+    writeRoot(root);
+    const load = vi.spyOn(loader, "loadSovereignPromptSnapshot").mockImplementation(() => {
+      throw new TypeError(`cannot read ${root}: ${SENTINEL}`);
+    });
+    try {
+      const result = await run(["check", "--agent", "main", "--json"], [root, "cannot read"]);
+      expect(result.exitCode).toBe(1);
+      expect(result.json()).toEqual({
+        ok: false,
+        event: "sovereign_prompts.refused",
+        agentId: "main",
+        code: "io_error",
+        errno: "EUNKNOWN",
+      });
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it("check refuses a candidate generation with its code and a nonzero exit", async () => {

@@ -17,6 +17,7 @@ import {
   sessionManagerReadToolResultProjectionEntries,
   sessionManagerReadTranscriptBranch,
 } from "../../sessions/session-manager-view-types.js";
+import { assertSovereignPromptRoute } from "../../sovereign-prompts/runtime.js";
 import { resolveToolSearchConfig } from "../../tool-search-config.js";
 import {
   readToolUsageRankingSnapshot,
@@ -115,6 +116,21 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
     sandboxSessionKey,
     sessionAgentId,
   } = input.setup;
+  // Every session pins its system prompt and tool definitions on every route; see
+  // prepareSessionSystemPrompt for the closed set of rebuild points.
+  const usesSystemPromptSeries =
+    !input.isRawModelRun && attempt.operation !== "settled-tool-finalization";
+  // The series checkpoints the rendered prefix and appends changed sections to history. A
+  // sovereign prompt agent's text must not be persisted, and rebuilding a checkpoint from
+  // the verified generation is not proved, so such a run refuses here, before the session
+  // opens or anything is written (openclaw#1321). Other agents keep the series.
+  if (usesSystemPromptSeries) {
+    assertSovereignPromptRoute({
+      config: attempt.config,
+      agentId: sessionAgentId,
+      route: "openclaw:system-prompt-series",
+    });
+  }
   const { catalogToolHookContext, effectiveTools } = input.toolCatalog;
   const { clientTools, uncompactedEffectiveTools } = input.bundleTools;
   const {
@@ -166,10 +182,6 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
   const promptStateLease = retainEmbeddedSessionPromptState(attempt.sessionId);
   resources.promptStateLease = promptStateLease;
   const sessionPromptState = promptStateLease.state;
-  // Every session pins its system prompt and tool definitions on every route; see
-  // prepareSessionSystemPrompt for the closed set of rebuild points.
-  const usesSystemPromptSeries =
-    !input.isRawModelRun && attempt.operation !== "settled-tool-finalization";
   const toolSurface = codeModeControlsEnabledForRun
     ? "code-mode"
     : toolBase.toolSearchControlsEnabledForRun
@@ -677,6 +689,12 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
       input.toolCatalog.deferredDirectoryToolsCallable
         ? toolSearchCatalogRef?.current?.entries
         : toolSearchCatalogRef?.current?.entries.filter((entry) => entry.onDemand),
+    sovereignSpans: systemPrompt.sovereignSpans,
+    onSovereignVerification: (verification) => {
+      if (systemPromptReport?.sovereign) {
+        systemPromptReport.sovereign.verification = verification;
+      }
+    },
     providerPromptState: {
       state: getProviderPromptState(attempt.runId),
       effectiveContextTokenBudget: Math.max(

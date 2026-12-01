@@ -2,15 +2,17 @@ import path from "node:path";
 import type { Command } from "commander";
 import { theme } from "../../packages/terminal-core/src/theme.js";
 import {
-  loadAgentSovereignPrompts,
   loadSovereignPromptSnapshot,
   resolveSovereignPromptTarget,
+  toSovereignPromptRefusal,
 } from "../agents/sovereign-prompts/loader.js";
+import { describeSovereignPromptRegistry } from "../agents/sovereign-prompts/registry.js";
 import {
   describeSovereignPromptsLoaded,
   describeSovereignPromptsRefused,
   SovereignPromptRefusal,
 } from "../agents/sovereign-prompts/snapshot.js";
+import { describeSovereignRouteVerification } from "../agents/sovereign-prompts/verification.js";
 import { captureRuntimeConfigAsyncReader } from "../config/config.js";
 import { defaultRuntime } from "../runtime.js";
 import { formatDocsHelp, formatHelpExamples } from "./help-format.js";
@@ -32,15 +34,14 @@ async function runSovereignCommand(
 ): Promise<void> {
   let agentId = opts.agent;
   let result: SovereignResult;
+  const config = await captureRuntimeConfigAsyncReader()();
   try {
-    const target = resolveSovereignPromptTarget(await captureRuntimeConfigAsyncReader()(), agentId);
+    const target = resolveSovereignPromptTarget(config, agentId);
     agentId = target.agentId;
     result = run(target);
   } catch (error) {
-    if (!(error instanceof SovereignPromptRefusal)) {
-      throw error;
-    }
-    result = refusedResult(agentId, error);
+    // An unexpected failure is io_error too (§ 5.2), so native error text never prints.
+    result = refusedResult(agentId, toSovereignPromptRefusal(error));
   }
   if (opts.json) {
     defaultRuntime.writeJson(result.payload);
@@ -71,6 +72,7 @@ export function registerSovereignCli(program: Command) {
             "openclaw sovereign check --agent main --generation <dir> --json",
             "Check a candidate generation before publishing it.",
           ],
+          ["openclaw sovereign slots --json", "List the slots this build declares and renders."],
         ])}\n${formatDocsHelp("/cli/sovereign")}`,
     );
 
@@ -80,24 +82,11 @@ export function registerSovereignCli(program: Command) {
     .requiredOption("--agent <id>", "Agent id")
     .option("--json", "Print JSON", false)
     .action(async (opts: SovereignOptions) => {
-      await runSovereignCommand(opts, (target) => {
-        const { agentId, mode, root, current, generations } = target;
-        const startup = loadAgentSovereignPrompts(target);
-        const lines = [`agent: ${agentId}`, `mode: ${mode}`, `root: ${root}`];
-        if (startup.state === "refused") {
-          const refused = refusedResult(agentId, startup.refusal);
-          return {
-            ok: false,
-            payload: { ...refused.payload, mode, root, current, generations },
-            lines: [...lines, ...refused.lines],
-          };
-        }
-        return {
-          ok: true,
-          payload: { ok: true, agentId, mode, state: startup.state, root, current, generations },
-          lines,
-        };
-      });
+      await runSovereignCommand(opts, ({ agentId, mode, root, current, generations }) => ({
+        ok: true,
+        payload: { ok: true, agentId, mode, root, current, generations },
+        lines: [`agent: ${agentId}`, `mode: ${mode}`, `root: ${root}`],
+      }));
     });
 
   sovereign
@@ -125,5 +114,34 @@ export function registerSovereignCli(program: Command) {
         const { line, fields } = describeSovereignPromptsLoaded(snapshot);
         return { ok: true, payload: { ok: true, ...fields }, lines: [line] };
       });
+    });
+
+  sovereign
+    .command("slots")
+    .description(
+      "List the slots, files, reserved tokens and route checks this build declares; reads no file",
+    )
+    .option("--json", "Print JSON", false)
+    .action((opts: { json?: boolean }) => {
+      const registry = describeSovereignPromptRegistry();
+      // Declared boundaries only: listing runs no check, so it never reports a result.
+      const routes = describeSovereignRouteVerification();
+      if (opts.json) {
+        defaultRuntime.writeJson({ ok: true, ...registry, routes });
+        return;
+      }
+      defaultRuntime.log(
+        [
+          ...registry.slots.map(
+            ({ slot, files, required, phase, converted }) =>
+              `${slot} phase=${phase}${required ? " required" : ""}${converted ? " converted" : ""}: ${files.join(", ")}`,
+          ),
+          ...routes.map(
+            ({ route, check, boundary, sites, unverified }) =>
+              `route ${route}: declared ${check} check at ${boundary} (${sites.join(", ")})` +
+              (unverified.length ? `; unverified: ${unverified.join(", ")}` : ""),
+          ),
+        ].join("\n"),
+      );
     });
 }

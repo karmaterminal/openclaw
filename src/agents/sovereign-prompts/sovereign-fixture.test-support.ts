@@ -1,13 +1,20 @@
 // Synthetic sovereign prompt generations and the sentinel check every case runs.
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
+import net from "node:net";
 import path from "node:path";
+import tls from "node:tls";
 import { inspect } from "node:util";
 import { expect, vi } from "vitest";
+import { createTempDirTracker } from "../../../test/helpers/temp-dir.js";
 
 /** Every fixture body carries this token; no captured surface may ever show it. */
 export const SENTINEL = `sovereign-sentinel-${randomUUID()}`;
+
+// Roots and generation directories the fixture wrote, whose files carry the sentinel by
+// design. Keyed by device and inode, so a test that renames one keeps it a source.
+const sourceDirs = new Set<string>();
+const inodeKey = (stat: fs.Stats) => `${stat.dev}:${stat.ino}`;
 export const GENERATION = "20261107T120000Z-0123456789ab";
 const COMMIT = "0123456789ab".padEnd(40, "c");
 
@@ -54,6 +61,7 @@ export function writeGeneration(dir: string, spec: GenerationSpec = {}): void {
     ...spec.files,
   };
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  sourceDirs.add(inodeKey(fs.statSync(dir)));
   const entries: ManifestFile[] = [];
   for (const [file, content] of Object.entries(files)) {
     if (content === null) {
@@ -84,7 +92,38 @@ export function writeRoot(root: string, spec: GenerationSpec = {}): string {
   const dir = path.join(root, "generations", generation);
   writeGeneration(dir, spec);
   fs.writeFileSync(path.join(root, "CURRENT"), `${generation}\n`, { mode: 0o600 });
+  sourceDirs.add(inodeKey(fs.statSync(root)));
   return dir;
+}
+
+/** Writes one generation for `agentId` at the default root under `agentDir` (§ 3.2). */
+export function writeAgentGeneration(agentDir: string, agentId: string, spec: GenerationSpec = {}) {
+  const root = path.join(agentDir, "sovereign", "systemprompts");
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  const dir = writeRoot(root, {
+    ...spec,
+    manifest: (manifest) => {
+      manifest.agentId = agentId;
+      spec.manifest?.(manifest);
+    },
+  });
+  return { root, dir };
+}
+
+/** Config whose `agents.entries` set each agent's dir and sovereign switch. */
+export function sovereignAgentsConfig(
+  entries: Record<string, { agentDir: string; mode?: "off" | "enforce" }>,
+) {
+  return {
+    agents: {
+      entries: Object.fromEntries(
+        Object.entries(entries).map(([id, { agentDir, mode }]) => [
+          id,
+          { agentDir, ...(mode ? { sovereignPrompts: { mode } } : {}) },
+        ]),
+      ),
+    },
+  };
 }
 
 type Outcome = { value?: unknown; error?: unknown; logs: string[] };
@@ -149,40 +188,119 @@ export function expectNoSentinel(outcome: Outcome, forbidden: readonly string[] 
 }
 
 /**
- * Run once per file after fixtures are cleaned up: no file under the system temp root
- * written since `since` carries the sentinel. The token is unique per run, so the
- * one-minute margin for coarse file clocks costs nothing.
+ * The file-surface assertion: no file under `dirs` carries the sentinel, outside the roots
+ * and generations the fixture wrote. It reads `dirs` only and follows no symlink, so it
+ * never opens a file outside them (another test's, or another user's).
  */
-export function expectNoSentinelFilesSince(since: number): void {
+export function expectNoSentinelFilesIn(dirs: Iterable<string>): void {
   const leaked: string[] = [];
-  const walk = (dir: string, depth: number) => {
-    let entries: fs.Dirent[];
+  const walk = (dir: string) => {
+    let stat: fs.Stats;
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      stat = fs.lstatSync(dir);
     } catch {
+      // A case may remove its own fixture directory.
       return;
     }
-    for (const entry of entries) {
+    if (!stat.isDirectory() || sourceDirs.has(inodeKey(stat))) {
+      return;
+    }
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory() && depth < 8) {
-        walk(full, depth + 1);
-        continue;
-      }
-      try {
-        const stat = fs.lstatSync(full);
-        if (
-          stat.isFile() &&
-          stat.mtimeMs >= since - 60_000 &&
-          stat.size < 1 << 20 &&
-          fs.readFileSync(full, "utf8").includes(SENTINEL)
-        ) {
-          leaked.push(full);
-        }
-      } catch {
-        // Entries owned by concurrent tests can disappear mid-walk.
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && fs.readFileSync(full).includes(SENTINEL)) {
+        leaked.push(full);
       }
     }
   };
-  walk(fs.realpathSync(os.tmpdir()), 0);
-  expect(leaked).toEqual([]);
+  for (const dir of dirs) {
+    walk(dir);
+  }
+  if (leaked.length > 0) {
+    throw new Error(`Files carry the sovereign sentinel:\n${leaked.join("\n")}`);
+  }
+}
+
+/**
+ * Temp dirs for one test file. After each test, before they are removed, every file a
+ * product path wrote under them must be free of the sentinel (`expectNoSentinelFilesIn`).
+ */
+export function useSovereignTempDirs(registerCleanup: (cleanup: () => void) => unknown): {
+  readonly dirs: ReadonlySet<string>;
+  make(prefix: string, root?: string): string;
+} {
+  const tracker = createTempDirTracker();
+  registerCleanup(() => {
+    try {
+      expectNoSentinelFilesIn(tracker.dirs);
+    } finally {
+      tracker.cleanup();
+      // Removed directories free their inodes for reuse.
+      sourceDirs.clear();
+    }
+  });
+  return tracker;
+}
+
+/** Where a denied connection was headed: options, `(port, host)`, a socket path or a URL. */
+function describeTarget(args: unknown[]): string {
+  const text = (value: unknown) =>
+    typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+  // `net.connect` hands `Socket#connect` its normalized arguments as one array.
+  const [first, second] = Array.isArray(args[0]) ? (args[0] as unknown[]) : args;
+  if (first && typeof first === "object" && !(first instanceof URL)) {
+    const target = first as Record<string, unknown>;
+    return (
+      text(target.path) ??
+      `${text(target.host) ?? text(target.servername) ?? "localhost"}:${text(target.port)}`
+    );
+  }
+  return typeof first === "number"
+    ? `${text(second) ?? "localhost"}:${first}`
+    : (text(first) ?? (first instanceof URL ? first.href : "?"));
+}
+
+/**
+ * Denies network connections while each case runs, then asserts none was attempted. Provider
+ * fixtures use real provider hosts (Google admits native video only on AI Studio), so a request
+ * a fetch capture missed must fail here instead of reaching the provider. On Node every TCP and
+ * TLS connection passes through `node:net` and `node:tls`. Bun's native clients do not: its
+ * global `WebSocket` is denied here and its global `fetch` is each file's capture, but its native
+ * `node:http` client and DNS lookups stay outside this guard.
+ */
+export function useDeniedNetworkEgress(
+  registerSetup: (setup: () => void) => unknown,
+  registerCleanup: (cleanup: () => void) => unknown,
+): void {
+  let attempts: string[] = [];
+  let restores: (() => void)[] = [];
+  registerSetup(() => {
+    attempts = [];
+    const deny =
+      (kind: string) =>
+      (...args: unknown[]): never => {
+        attempts.push(`${kind} ${describeTarget(args)}`);
+        throw new Error(`sovereign fixture: ${kind} egress denied`);
+      };
+    const denyWebSocket = deny("websocket");
+    const webSocket: unknown = Reflect.get(globalThis, "WebSocket");
+    Reflect.set(globalThis, "WebSocket", function DeniedWebSocket(url: unknown) {
+      denyWebSocket(url);
+    });
+    const spies = [
+      vi.spyOn(net.Socket.prototype, "connect").mockImplementation(deny("tcp")),
+      vi.spyOn(tls, "connect").mockImplementation(deny("tls")),
+    ];
+    restores = [
+      ...spies.map((spy) => () => spy.mockRestore()),
+      () => Reflect.set(globalThis, "WebSocket", webSocket),
+    ];
+  });
+  registerCleanup(() => {
+    for (const restore of restores) {
+      restore();
+    }
+    expect(attempts).toEqual([]);
+  });
 }
