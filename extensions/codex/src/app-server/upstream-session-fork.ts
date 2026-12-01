@@ -1,7 +1,7 @@
-import {
-  assertSovereignPromptRoute,
-  type AgentHarnessV2,
-  type AgentHarnessSessionForkResult,
+import { assertSovereignPromptRoute } from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
+import type {
+  AgentHarnessV2,
+  AgentHarnessSessionForkResult,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
 import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";

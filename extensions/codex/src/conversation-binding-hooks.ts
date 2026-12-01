@@ -25,7 +25,7 @@ import type { resumeCodexCliSessionOnNode } from "./node-cli-sessions.js";
 
 const loadSandboxGuard = createLazyRuntimeModule(() => import("./app-server/sandbox-guard.js"));
 const loadHarnessRuntime = createLazyRuntimeModule(
-  () => import("openclaw/plugin-sdk/agent-harness-runtime"),
+  () => import("openclaw/plugin-sdk/agent-harness-attempt-runtime"),
 );
 const loadBindingInspection = createLazyRuntimeModule(
   () => import("openclaw/plugin-sdk/conversation-binding-inspection-runtime"),

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { inspect } from "node:util";
+import type * as AgentHarnessAttemptRuntime from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
 import type * as AgentHarnessRuntime from "openclaw/plugin-sdk/agent-harness-runtime";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { retainCodexAppServerLiveThread } from "./client-runtime.js";
@@ -77,6 +78,13 @@ vi.mock("openclaw/plugin-sdk/agent-harness-runtime", async (importOriginal) => {
         ? text.replaceAll("Synthetic fixture prose", "Altered prose")
         : text;
     },
+  };
+});
+
+vi.mock("openclaw/plugin-sdk/agent-harness-attempt-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof AgentHarnessAttemptRuntime>();
+  return {
+    ...actual,
     checkSovereignPromptHandoff: (
       params: Parameters<typeof actual.checkSovereignPromptHandoff>[0],
     ) => (seams.unchecked ? undefined : actual.checkSovereignPromptHandoff(params)),

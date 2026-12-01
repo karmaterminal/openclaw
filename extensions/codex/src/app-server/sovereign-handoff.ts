@@ -11,7 +11,7 @@ import {
   checkSovereignPromptHandoff,
   type SovereignPromptHandoffReceipt,
   type SovereignPromptSpans,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
+} from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
 import { isOwnedCodexAppServerProcess } from "./auth-start-options.js";
 import type { CodexAppServerRuntimeOptions } from "./config-contracts.js";
 

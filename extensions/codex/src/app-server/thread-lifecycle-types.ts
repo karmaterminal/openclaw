@@ -1,4 +1,4 @@
-import type { SovereignPromptHandoffReceipt } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { SovereignPromptHandoffReceipt } from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
 import type { AgentHarnessSessionRuntimeParamsV1 } from "openclaw/plugin-sdk/codex-mcp-projection";
 import type {
   CodexAppServerLiveThreadOwnership,

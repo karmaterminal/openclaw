@@ -1,3 +1,4 @@
+import type { SovereignPromptSpans } from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
 import {
   buildAgentHarnessBasePrompt,
   buildAgentRuntimePlan,
@@ -8,7 +9,6 @@ import {
   listToolPromptGuidance,
   resolveMainSessionDelegationMode,
   type EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams,
-  type SovereignPromptSpans,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { listRegisteredPluginAgentPromptGuidance } from "openclaw/plugin-sdk/plugin-runtime";
 import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
