@@ -84,7 +84,8 @@ type SessionEntryMaintenanceRequest = {
 };
 type SessionEntryMaintenanceOwner = SessionEntryMaintenanceRequest & SessionEntryMaintenanceState;
 
-const maintenanceByStore = new Map<string, SessionEntryMaintenanceOwner>();
+/** @internal Exported only for settleSessionEntryMaintenanceForTest (its test-support). */
+export const maintenanceByStore = new Map<string, SessionEntryMaintenanceOwner>();
 const MAINTENANCE_WRITE_QUIET_MS = 1_000;
 const MAX_MAINTENANCE_REJECTIONS = 3;
 const MAX_AUTOMATIC_CAP_ENTRIES = 64;

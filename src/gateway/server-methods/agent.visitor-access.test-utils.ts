@@ -14,6 +14,7 @@ import { callInProcessGatewayTool } from "../../agents/tools/in-process-gateway.
 import { setRuntimeConfigSnapshot } from "../../config/runtime-snapshot.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
+import { settleSessionEntryMaintenanceForTest } from "../../config/sessions/session-accessor.sqlite-maintenance-kick.test-support.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { hasAgentRunContextExecutionOwner } from "../../infra/agent-run-registry.js";
 import * as mutationAdmission from "../../infra/sqlite-worker-operation-admission.js";
@@ -448,6 +449,9 @@ describe("visitor access admitted caller", () => {
         await previousGateway.stop();
         await previousSdkResources.close();
       }
+      // A process restart ends the previous lifetime's maintenance pass. Here the pass
+      // would otherwise straddle the simulated close and retry in the next lifetime.
+      await settleSessionEntryMaintenanceForTest();
       await closeOpenClawStateDatabaseAsync();
 
       const restrictedConfig: OpenClawConfig = {

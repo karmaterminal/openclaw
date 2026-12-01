@@ -1,0 +1,2 @@
+# cont-v9 C4 (🌊's option A, test-only): settleSessionEntryMaintenanceForTest, the test-support that lets agent.visitor-access's in-process restart fixture wait out the previous lifetime's session maintenance before closing the state database. Exact measured net test LF growth against the maxDelayMs commit; not a cap. Pending review; no approval claimed.
+31
