@@ -103,9 +103,12 @@ import {
 } from "./selection.js";
 import { registerSelectionQueueInputCases } from "./selection.queue-input.cases.js";
 import {
+  agentModelRuntimeConfig,
   createHarnessAttemptParams,
   createAttemptResult,
   createHarnessCompactionFixture,
+  groupDenyAllConfig,
+  groupSenderDenyAllConfig,
   privateHarnessParamCases,
   withOwnedHarnessGeneration,
 } from "./selection.test-support.js";
@@ -351,68 +354,10 @@ function registerSuccessfulCodexHarness(): void {
   });
 }
 
-function groupSenderDenyAllConfig(): OpenClawConfig {
-  // Mirrors Telegram sender policy shape used when selection must preserve
-  // channel/group sender tool constraints across fallback attempts.
-  return {
-    channels: {
-      telegram: {
-        groups: {
-          "test-deny-room": {
-            toolsBySender: {
-              "id:test-denied-sender": { deny: ["*"] },
-            },
-          },
-        },
-      },
-    },
-  } as OpenClawConfig;
-}
-
-function groupDenyAllConfig(): OpenClawConfig {
-  return {
-    channels: {
-      telegram: {
-        groups: {
-          "test-deny-room": {
-            tools: { deny: ["*"] },
-          },
-        },
-      },
-    },
-  } as OpenClawConfig;
-}
-
 function providerRuntimeConfig(provider: string, runtime: string): OpenClawConfig {
   return configFor(provider, "https://api.openai.com/v1", {
     agentRuntime: { id: runtime },
   });
-}
-
-function agentModelRuntimeConfig(
-  modelRef: string,
-  runtime: string,
-  agentId?: string,
-): OpenClawConfig {
-  if (agentId) {
-    return {
-      agents: {
-        entries: {
-          main: {},
-          [agentId]: { models: { [modelRef]: { agentRuntime: { id: runtime } } } },
-        },
-      },
-    } as OpenClawConfig;
-  }
-  return {
-    agents: {
-      defaults: {
-        models: {
-          [modelRef]: { agentRuntime: { id: runtime } },
-        },
-      },
-    },
-  } as OpenClawConfig;
 }
 
 const maybeCompactAgentHarnessSession = createHarnessCompactionFixture(() => ({
