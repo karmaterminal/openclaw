@@ -43,7 +43,7 @@ it("keeps source-only build synthesis when host metadata is absent", async ({ on
       builtAt: overrides.OPENCLAW_BUILD_TIMESTAMP,
       buildId: overrides.OPENCLAW_CONTROL_UI_BUILD_ID,
       // Frond (karmaterminal): source synthesis declares this checkout's build capabilities.
-      capabilities: ["continuation-turn-start-fence"],
+      capabilities: ["continuation-turn-start-fence", "sovereign-prompts-enforce"],
     });
   });
 });
