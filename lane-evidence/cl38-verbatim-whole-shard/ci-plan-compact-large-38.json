@@ -1,0 +1,182 @@
+{
+ "kind": "node-core",
+ "shard_group": "node-core",
+ "artifact_prefix": "node",
+ "check_name": "checks-node-compact-large-38",
+ "shard_name": "compact-large-38",
+ "configs": [
+  "test/vitest/vitest.auto-reply-reply.config.ts",
+  "test/vitest/vitest.gateway-server.config.ts",
+  "test/vitest/vitest.commands-light.config.ts",
+  "test/vitest/vitest.daemon.config.ts"
+ ],
+ "includePatterns": null,
+ "requires_dist": false,
+ "planner_runner": "blacksmith-8vcpu-ubuntu-2404",
+ "planner_env": null,
+ "pretest_build_mode": null,
+ "plan_concurrency": 1,
+ "predicted_seconds": 210,
+ "predicted_test_seconds": 210,
+ "timeout_minutes": 120,
+ "groups": [
+  {
+   "configs": [
+    "test/vitest/vitest.auto-reply-reply.config.ts"
+   ],
+   "env": {
+    "OPENCLAW_VITEST_MAX_WORKERS": "2"
+   },
+   "includePatterns": [
+    "src/auto-reply/reply/dispatch-from-config.test.ts"
+   ],
+   "shard_name": "auto-reply-reply-dispatch-core",
+   "timing_key": "auto-reply-reply-dispatch-core-parallel-2"
+  },
+  {
+   "configs": [
+    "test/vitest/vitest.gateway-server.config.ts"
+   ],
+   "env": {
+    "OPENCLAW_VITEST_MAX_WORKERS": "2"
+   },
+   "includePatterns": [
+    "src/gateway/server.acp-session-cwd.test.ts",
+    "src/gateway/server.app-sdk-composed-resources.test.ts",
+    "src/gateway/server.approval-forwarding.test.ts",
+    "src/gateway/server.approval-request-lifetime.test.ts",
+    "src/gateway/server.avatar-generation-e2e.test.ts",
+    "src/gateway/server.beam-owned-view.test.ts",
+    "src/gateway/server.board-generated-identity.test.ts",
+    "src/gateway/server.board-named-query.session-scopes.test.ts",
+    "src/gateway/server.browser-pair.test.ts",
+    "src/gateway/server.canvas-host-recovery.test.ts",
+    "src/gateway/server.catalog-sharing.test.ts",
+    "src/gateway/server.catalog-startup.test.ts",
+    "src/gateway/server.channels-start-outcomes.test.ts",
+    "src/gateway/server.channels.test.ts",
+    "src/gateway/server.client-upload-policy.test.ts",
+    "src/gateway/server.config-record-keys.test.ts",
+    "src/gateway/server.config-security-policy.test.ts",
+    "src/gateway/server.config-service-context.test.ts",
+    "src/gateway/server.config-write-reread.test.ts",
+    "src/gateway/server.context-prewarm.remote-proof.test.ts",
+    "src/gateway/server.continuation-finished-child-wake.product.test.ts",
+    "src/gateway/server.delegated-administration.product.test.ts",
+    "src/gateway/server.delegated-creator.product.test.ts",
+    "src/gateway/server.diagnostics-policy.test.ts",
+    "src/gateway/server.e2e-ws-harness.test.ts",
+    "src/gateway/server.guest-aggregate-access.test.ts",
+    "src/gateway/server.guest-collaboration.test.ts",
+    "src/gateway/server.guest-events.test.ts",
+    "src/gateway/server.guest-interactions.test.ts",
+    "src/gateway/server.guest-resource-access.test.ts",
+    "src/gateway/server.guest-session-access.test.ts",
+    "src/gateway/server.heartbeat-store-lifecycle.product-proof.test.ts",
+    "src/gateway/server.incognito-lifetime.test.ts",
+    "src/gateway/server.incognito-transcript-reconcile.test.ts",
+    "src/gateway/server.invite-scope-matrix.test.ts",
+    "src/gateway/server.logs-tail.test.ts",
+    "src/gateway/server.mcp-app-discovery.test.ts",
+    "src/gateway/server.mcp-request-shutdown.test.ts",
+    "src/gateway/server.mcp-session-owner.test.ts",
+    "src/gateway/server.member-access-policy.test.ts",
+    "src/gateway/server.mentions-committed.test.ts",
+    "src/gateway/server.model-discovery-mock-fork.test.ts",
+    "src/gateway/server.native-hook-request-lifetime.test.ts",
+    "src/gateway/server.openclaw-id-keys.test.ts",
+    "src/gateway/server.openclaw-id-member-suspension.test.ts",
+    "src/gateway/server.openclaw-id-rebind.test.ts",
+    "src/gateway/server.openclaw-id-role-reload.test.ts",
+    "src/gateway/server.openclaw-id-session-invite.test.ts",
+    "src/gateway/server.openclaw-id-sign-in.test.ts",
+    "src/gateway/server.operator-observer-lifetime.test.ts",
+    "src/gateway/server.operator-role-scope-matrix.test.ts",
+    "src/gateway/server.participation-access-loss.test.ts",
+    "src/gateway/server.participation-admission.test.ts",
+    "src/gateway/server.participation-approval-delivery.test.ts",
+    "src/gateway/server.participation-children.test.ts",
+    "src/gateway/server.participation-configured-tools.test.ts",
+    "src/gateway/server.participation-descendant-restart.test.ts",
+    "src/gateway/server.participation-recovery.test.ts",
+    "src/gateway/server.participation-restart-control.test.ts",
+    "src/gateway/server.participation-spawn.test.ts",
+    "src/gateway/server.participation-wake-publication.test.ts",
+    "src/gateway/server.participation.test.ts",
+    "src/gateway/server.pending-input-media-custody.test.ts",
+    "src/gateway/server.personal-instructions-worktree.test.ts",
+    "src/gateway/server.personal-instructions.session-scopes.test.ts",
+    "src/gateway/server.portals.session.test.ts",
+    "src/gateway/server.private-completion.test.ts",
+    "src/gateway/server.public-worker-ingress.test.ts",
+    "src/gateway/server.qa-lab-rpc-replay.test.ts",
+    "src/gateway/server.request-lifetime.test.ts",
+    "src/gateway/server.required-placement-scopes.test.ts",
+    "src/gateway/server.required-worker-profile.public.test.ts",
+    "src/gateway/server.required-worker-profile.test.ts",
+    "src/gateway/server.rpc-wire-contracts.test.ts",
+    "src/gateway/server.session-row-baselines.integration.test.ts",
+    "src/gateway/server.session-row-deltas-unsubscribe.integration.test.ts",
+    "src/gateway/server.session-row-deltas.integration.test.ts",
+    "src/gateway/server.skills-library-import-cold.test.ts",
+    "src/gateway/server.sovereign-startup.test.ts",
+    "src/gateway/server.spawn-broker.test.ts",
+    "src/gateway/server.sqlite-capability.test.ts",
+    "src/gateway/server.startup-defaults-reload.test.ts",
+    "src/gateway/server.startup-fixture-lifetime.test.ts",
+    "src/gateway/server.startup-websocket-race.test.ts",
+    "src/gateway/server.state-owner.test.ts",
+    "src/gateway/server.subagent-announce-owner.product.test.ts",
+    "src/gateway/server.subagent-live-requester-expiry.product.test.ts",
+    "src/gateway/server.subagent-queued-cleanup.product.test.ts",
+    "src/gateway/server.subagent-result-verbatim.product.test.ts",
+    "src/gateway/server.subagent-settle-turnover.product.test.ts",
+    "src/gateway/server.subagent-stop-followup.product.test.ts",
+    "src/gateway/server.subagent-stop-settlement.product.test.ts",
+    "src/gateway/server.subagent-transcript-conflict.test.ts",
+    "src/gateway/server.subagent-yield-wait-scope.product.test.ts",
+    "src/gateway/server.tools-effective.global-agent-gateway.test.ts",
+    "src/gateway/server.tools-effective.session-access.test.ts",
+    "src/gateway/server.usage-cost-agent-scope.test.ts",
+    "src/gateway/server.users-preferences.test.ts",
+    "src/gateway/server.visitor-welcome.test.ts",
+    "src/gateway/server.worker-placement-startup-context.test.ts",
+    "src/gateway/server.worktree-owner-restore.test.ts",
+    "src/gateway/server.worktree-preparation.test.ts"
+   ],
+   "shard_name": "agentic-control-plane-runtime-state-hosted-2",
+   "timing_key": "agentic-control-plane-runtime-state-parallel-native-serial-stripes#selector-103-bb3285006ba3#generation-645c8ca6c4ef#part-2-of-2#include-102-6cf380c3bd34"
+  },
+  {
+   "configs": [
+    "test/vitest/vitest.commands-light.config.ts",
+    "test/vitest/vitest.daemon.config.ts"
+   ],
+   "env": null,
+   "includePatterns": null,
+   "shard_name": "agentic-command-support"
+  }
+ ],
+ "compact_sources": [
+  {
+   "check_name": "checks-node-agentic-command-support",
+   "shard_name": "agentic-command-support",
+   "units": 127
+  },
+  {
+   "check_name": "checks-node-agentic-control-plane-runtime-state",
+   "shard_name": "agentic-control-plane-runtime-state",
+   "units": 102
+  },
+  {
+   "check_name": "checks-node-auto-reply-reply-dispatch-core",
+   "shard_name": "auto-reply-reply-dispatch-core",
+   "units": 1
+  }
+ ],
+ "execution_class": "hosted",
+ "lane": "hosted",
+ "capability_class": "hermetic",
+ "weight_class": "large",
+ "weight_seconds": 210
+}

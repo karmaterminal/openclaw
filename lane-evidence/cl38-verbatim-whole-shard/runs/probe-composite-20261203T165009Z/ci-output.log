@@ -1,0 +1,136 @@
+[shard:resources] logicalCpuCount=3 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:resource-snapshot] {"phase":"start","uptimeSeconds":3449381.06,"cpuModel":"unknown","loadAverage":[3.91,6.04,5.19],"freeMemoryBytes":83818807296,"availableMemoryBytes":83818807296,"constrainedMemoryBytes":18446744073709552000,"pressure":{"cpu":"some avg10=6.69 avg60=2.17 avg300=4.41 total=53463759555\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=2.92 avg60=0.98 avg300=2.49 total=25824302065\nfull avg10=2.92 avg60=0.98 avg300=2.44 total=23869977470","io":"some avg10=3.44 avg60=1.38 avg300=3.39 total=77050581284\nfull avg10=3.02 avg60=1.23 avg300=2.90 total=69982119074"}}
+[shard:probe-gateway-server] begin
+[shard:probe-gateway-server] [test] inner parallelism 1
+[shard:probe-gateway-server] [test] starting test/vitest/vitest.gateway-server.config.ts
+[shard:probe-gateway-server] 
+[shard:probe-gateway-server]  RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard
+[shard:probe-gateway-server] 
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[shard:probe-gateway-server] [vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+[vitest-workers] prepared e2147f6a4d6e in 53049ms (16242 inputs, 26397 outputs)
+[shard:probe-gateway-server] [vitest] still running with no output for 30000ms.
+[shard:probe-gateway-server] [gateway] startup phase: gateway.server-start-import starting total=88097.7ms
+[shard:probe-gateway-server] [gateway] startup phase: gateway.server-start-import 3376.0ms total=91473.7ms start=88097.7ms rssMb=620.2 heapUsedMb=450.2 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+[shard:probe-gateway-server] [vitest] still running with no output for 30000ms.
+[shard:probe-gateway-server]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-result-verbatim.product.test.ts > relays a child's completion result to its requester with the original characters 37117ms
+[shard:probe-gateway-server] [gateway] startup phase: gateway.server-start-import starting total=123951.9ms
+[shard:probe-gateway-server] [gateway] startup phase: gateway.server-start-import 0.1ms total=123952.0ms start=123951.9ms rssMb=2061.6 heapUsedMb=937.0 workers=1 workerHeapSamples=1/1 workerHeapMb=11.9 workerHeapSource=cached
+[shard:probe-gateway-server] stderr | unknown test
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.databaseProcessRole
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseReaders
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateSnapshotOwners
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateReadWorkers
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sqliteWorkerBroker
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.pluginStatePublication
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.devicePairingPublications
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionStateNotices
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionGroupCatalog
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.devicePairSetupChanges
+[shard:probe-gateway-server] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+[shard:probe-gateway-server] 
+[shard:probe-gateway-server]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's data block 8218ms
+[shard:probe-gateway-server] 
+[shard:probe-gateway-server]  Test Files  1 passed (1)
+[shard:probe-gateway-server]       Tests  2 passed (2)
+[shard:probe-gateway-server]    Start at  08:50:11
+[shard:probe-gateway-server]    Duration  132.28s (transform 62%, tests 34%, import 3%, worker 1%)
+[shard:probe-gateway-server] 
+[shard:probe-gateway-server] [test] passed 1 Vitest shard in 134.14s
+[shard:probe-gateway-server] end (exit 0)
+[shard:probe-daemon] begin
+[shard:probe-daemon] [test] inner parallelism 1
+[shard:probe-daemon] [test] starting test/vitest/vitest.daemon.config.ts
+[shard:probe-daemon] 
+[shard:probe-daemon]  RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard
+[shard:probe-daemon] 
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > stays quiet when the service Node owns the install 76ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports a live split between the service Node and the installed package 11ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports a missing package path while the other Node binary still exists 6ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > leaves a missing Node binary to the runtime audit 6ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports a missing package behind an entrypoint symlink in the service Node version 8ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > selects the executable in a Windows fnm installation 4ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > ignores package paths outside a version manager 7ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > treats a symlink back to the service Node's version as the same install 9ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports fnm installs split across node-versions directories 5ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports a live .fnm split and a missing package under that root 10ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports a live fnm split and a missing package under that root 6ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > reports an unreadable version directory instead of failing the audit 9ms
+[shard:probe-daemon]  ✓ |daemon| src/daemon/node-version-prefix.test.ts > gateway node version prefix > tells a startup warning to select the install Node explicitly 3ms
+[shard:probe-daemon] 
+[shard:probe-daemon]  Test Files  1 passed (1)
+[shard:probe-daemon]       Tests  13 passed (13)
+[shard:probe-daemon]    Start at  08:52:26
+[shard:probe-daemon]    Duration  4.79s (transform 53%, worker 38%, setup 5%, tests 4%)
+[shard:probe-daemon] 
+[shard:probe-daemon] [test] passed 1 Vitest shard in 6.39s
+[shard:probe-daemon] end (exit 0)
+[vitest-workers] verifying completed generation before cleanup
+[shard:resource-snapshot] {"phase":"end","uptimeSeconds":3449523.66,"cpuModel":"unknown","loadAverage":[6.34,6.52,5.51],"freeMemoryBytes":87391461376,"availableMemoryBytes":87391461376,"constrainedMemoryBytes":18446744073709552000,"pressure":{"cpu":"some avg10=10.82 avg60=5.75 avg300=4.91 total=53472736885\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=7.75 avg60=3.56 avg300=3.05 total=25830696082\nfull avg10=7.75 avg60=3.53 avg300=3.01 total=23876280425","io":"some avg10=1.22 avg60=2.92 avg300=3.68 total=77057514482\nfull avg10=1.22 avg60=2.69 avg300=3.23 total=69988475169"}}
+[shard:completion] {"version":1,"planned":2,"completed":2,"invocations":2,"failedInvocations":0}
+=== RESULT rc=0 seconds=143 ===

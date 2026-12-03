@@ -1,0 +1,1 @@
+[{"configs":["test/vitest/vitest.gateway-server.config.ts"],"env":{"OPENCLAW_VITEST_MAX_WORKERS":"2"},"includePatterns":["src/gateway/server.subagent-result-verbatim.product.test.ts"],"shard_name":"probe-gateway-server"},{"configs":["test/vitest/vitest.daemon.config.ts"],"env":null,"includePatterns":["src/daemon/node-version-prefix.test.ts"],"shard_name":"probe-daemon"}]

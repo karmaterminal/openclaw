@@ -1,0 +1,17 @@
+label=probe-composite
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard
+head=abd870c50122a64683c2ed2924db77a3bb0bd600
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/probe-groups.json
+groups_sha256=42d9a6605c9e5508ddf7319e523267957b196372f10eecd190d000e4ea7b370c
+runtime_root=/tmp/cl38-rt.probe-composite.JgEF6A
+extra_node_options=--import=file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/tools/runtime-probe.mjs
+started_utc=2026-12-03T16:50:09Z
+loadavg_start=3.91 6.04 5.19 8/2157 2208962
+nproc=20
+host=ronan arch=aarch64 kernel=7.0.0-1019-nvidia
+git_status_before=0 tracked changes
+ended_utc=2026-12-03T16:52:32Z
+loadavg_end=6.34 6.52 5.51 8/2205 2216053
+rc=0
+git_status_after=0 tracked changes
+head_after=abd870c50122a64683c2ed2924db77a3bb0bd600

@@ -1,0 +1,49 @@
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	delivers exactly one successor after retiring an active source	11702
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	treats a subagent's waitFor yield for its own children as a child wait, not a pause	12015
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	delivers exactly one successor after retiring an paused source	7200
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)	7085
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)	7218
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	delivers exactly one successor after retiring an delete source	7798
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)	7565
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	delivers exactly one successor after retiring an stop source	7323
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)	7867
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	resolves a yielded parent's only child after child stop with 1 continuation	8011
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	resolves a yielded parent's only child after active child stop with 1 continuation	8011
+✓	gateway-server-parallel	src/gateway/server.subagent-yield-wait-scope.product.test.ts	closes a claimed child's message wait when its requester task finishes through an adopted run	8973
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	resolves a yielded parent's only child after child delete with 1 continuation	6909
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after followup during requester synthesis	10237
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	resolves a yielded parent's only child after parent stop with 0 continuation	7178
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after steer during requester synthesis	6946
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	tells a parent 1 time(s) when the user stops the child of an awaited child	6763
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after conflict during requester synthesis	7078
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	tells a parent 0 time(s) when the user stops the parent of an awaited child	7107
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after replaced during requester synthesis	6821
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-followup.product.test.ts	confirms a stopped child's kill without losing either of two overlapping confirmations	6738
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	discovers a new worktree source once while preserving its nested cwd	3000
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after revoked during requester synthesis	6677
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	finishes the sandbox worktree before exposing its prompt	2801
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	finishes the configured bootstrap worktree before exposing its prompt	2415
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after effect during requester synthesis	6707
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	finishes the family bootstrap listener worktree before exposing its prompt	2217
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	shares source waiting through preparation and final binding without charging protected work	2324
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	cancels final workspace binding on caller loss before its writer releases	3305
+✓	gateway-server-parallel	src/gateway/server.subagent-transcript-conflict.test.ts	settles a completed child safely after send during requester synthesis	6682
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	cancels final workspace binding on source loss before its writer releases	3147
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	settles a started workspace binding before releasing source custody (cancel=false)	2078
+✓	gateway-server-parallel	src/gateway/server.worktree-preparation.test.ts	settles a started workspace binding before releasing source custody (cancel=true)	2134
+✓	gateway-server-parallel	src/gateway/server.subagent-settle-turnover.product.test.ts	a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none	9316
+✓	gateway-server-parallel	src/gateway/server.visitor-welcome.test.ts	a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message	5789
+✓	gateway-server-parallel	src/gateway/server.users-preferences.test.ts	named preferences stay profile-scoped over authenticated multi-agent Gateway RPC	5012
+✓	gateway-server-parallel	src/gateway/server.subagent-settle-turnover.product.test.ts	a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset	8931
+✓	gateway-server-parallel	src/gateway/server.tools-effective.session-access.test.ts	authenticated session readers can preview only accessible sessions and lose access before egress	4372
+✓	gateway-server-parallel	src/gateway/server.subagent-settle-turnover.product.test.ts	a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop	8267
+✓	gateway-server-parallel	src/gateway/server.subagent-result-verbatim.product.test.ts	relays a child's completion result to its requester with the original characters	7647
+✓	gateway-server-parallel	src/gateway/server.subagent-settle-turnover.product.test.ts	a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error	8141
+×	gateway-server-parallel	src/gateway/server.subagent-result-verbatim.product.test.ts	keeps a child result from closing or reopening the requester's data block	5086
+✓	gateway-server-parallel	src/gateway/server.worker-placement-startup-context.test.ts	profiles-disabled startup exposes core worker placement through real session RPCs	5513
+✓	gateway-server-parallel	src/gateway/server.subagent-stop-settlement.product.test.ts	bounds public child Stop when the accepted agent source never settles	6963
+✓	gateway-server-parallel	src/gateway/server.worker-placement-startup-context.test.ts	an ordinary token client keeps issuing requests across an unrelated config write	4028
+✓	gateway-server-parallel	src/gateway/server.usage-cost-agent-scope.test.ts	gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors	3042
+✓	gateway-server-parallel	src/gateway/server.usage-cost-agent-scope.test.ts	gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence	2970
+✓	gateway-server-parallel	src/gateway/server.tools-effective.global-agent-gateway.test.ts	tools.effective rejects a mismatched configured agent for a non-global session key	2036
+✓	gateway-server-parallel	src/gateway/server.worktree-owner-restore.test.ts	lets the session owner restore its removed worktree and refuses other members	7567

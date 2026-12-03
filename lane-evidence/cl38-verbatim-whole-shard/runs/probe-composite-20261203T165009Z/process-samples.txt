@@ -1,0 +1,31 @@
+--- 16:51:09Z loadavg=6.94 6.57 5.43 13/2266 246
+    PID    PPID %CPU   RSS ELAPSED COMMAND         COMMAND
+      1       0  0.0  2972      60 bash            bash -c      set -e     uid=$1; gid=$2; wd=$3; shift 3     mount -t tmpfs tmpfs /run/systemd     mount -t tmpfs tmpfs /run/user/$uid     [ -d /run/dbus ] && mount -t tmp
+      7       1  0.0  3024      60 bash            bash /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/tools/run-shard-inner.sh /home/figs/fl
+     32       7  0.0  2136      60 bash            bash /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/tools/run-shard-inner.sh /home/figs/fl
+     35       7  2.9 250808     60 node-MainThread node --import ./scripts/tsx.mjs scripts/ci-run-node-test-shard.mts
+     43      35  0.3 15404      59 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+     60      35  2.5 384964     59 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --import tsx /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/scripts/lib/vitest-wor
+     68      60  0.3 16072      59 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+     91      60  8.3 250632     58 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --no-maglev --no-concurrent-sparkplug --js-base-64 --expose-gc /home/figs/flesh_beast_best_beast/source/WORKTREES/opencla
+    118      91  2.2 138500     57 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --experimental-import-meta-resolve --require /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-wh
+    126     118  0.1 14696      57 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+    247      32  0.0  3564       0 ps              ps -eo pid,ppid,pcpu,rss,etimes,comm,args --sort=pid
+    248      32  0.0  1548       0 cut             cut -c1-220
+--- 16:52:09Z loadavg=6.72 6.59 5.51 4/2326 329
+    PID    PPID %CPU   RSS ELAPSED COMMAND         COMMAND
+      1       0  0.0  2972     120 bash            bash -c      set -e     uid=$1; gid=$2; wd=$3; shift 3     mount -t tmpfs tmpfs /run/systemd     mount -t tmpfs tmpfs /run/user/$uid     [ -d /run/dbus ] && mount -t tmp
+      7       1  0.0  3024     120 bash            bash /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/tools/run-shard-inner.sh /home/figs/fl
+     32       7  0.0  2136     120 bash            bash /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/lane-evidence/cl38-verbatim-whole-shard/tools/run-shard-inner.sh /home/figs/fl
+     35       7  1.4 250824    120 node-MainThread node --import ./scripts/tsx.mjs scripts/ci-run-node-test-shard.mts
+     43      35  0.1 15404     119 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+     60      35  2.3 316932    119 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --import tsx /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/scripts/lib/vitest-wor
+     68      60  0.2 16072     119 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+     91      60 49.0 1083452   118 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --no-maglev --no-concurrent-sparkplug --js-base-64 --expose-gc /home/figs/flesh_beast_best_beast/source/WORKTREES/opencla
+    118      91 23.8 1986260   117 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --experimental-import-meta-resolve --require /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-wh
+    126     118  0.6 16252     117 esbuild         /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-shard/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bi
+    250     118  0.8 85656      29 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --no-maglev --no-concurrent-sparkplug /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-sha
+    257     118  0.2 49308      25 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --no-maglev --no-concurrent-sparkplug /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-sha
+    321     250  6.8 97788       3 node-MainThread /home/figs/.nvm/versions/node/v26.12.1/bin/node --no-maglev --no-concurrent-sparkplug /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-verbatim-whole-sha
+    330      32  0.0  3584       0 ps              ps -eo pid,ppid,pcpu,rss,etimes,comm,args --sort=pid
+    331      32  0.0  1536       0 cut             cut -c1-220

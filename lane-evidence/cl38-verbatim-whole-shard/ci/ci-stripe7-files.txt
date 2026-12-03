@@ -1,0 +1,14 @@
+src/gateway/server.subagent-stop-followup.product.test.ts
+src/gateway/server.subagent-yield-wait-scope.product.test.ts
+src/gateway/server.subagent-transcript-conflict.test.ts
+src/gateway/server.worktree-preparation.test.ts
+src/gateway/server.subagent-settle-turnover.product.test.ts
+src/gateway/server.visitor-welcome.test.ts
+src/gateway/server.users-preferences.test.ts
+src/gateway/server.tools-effective.session-access.test.ts
+src/gateway/server.subagent-result-verbatim.product.test.ts
+src/gateway/server.worker-placement-startup-context.test.ts
+src/gateway/server.subagent-stop-settlement.product.test.ts
+src/gateway/server.usage-cost-agent-scope.test.ts
+src/gateway/server.tools-effective.global-agent-gateway.test.ts
+src/gateway/server.worktree-owner-restore.test.ts
