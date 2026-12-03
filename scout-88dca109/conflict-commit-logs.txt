@@ -1,0 +1,485 @@
+=== config/knip-dynamic-consumers.mjs
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    de7bd41028 j14 prep C8: dispose fork-only static findings at C7; allocate measured test lines [UNAPPROVED]
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    0932072594 fix(ci): track native system inspector consumer (#209096)
+=== config/max-lines-baseline.txt
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    c0a3011010 fix(absorb): prune the stale message-handler.preflight max-lines baseline entry
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+    72a44f99ab fix(ci): clear three Gateway lint errors on main (#210873)
+    e9d7b2bcf7 feat: observe tool execution attempts and automatic exec reviews (#210409)
+    270252f128 fix: keep forwarded Discord messages with their notes in a burst (#209126)
+=== docs/.generated/config-baseline.counts.json
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b91e4d3ca1 docs(queue): document the owner queue protection accounts setting
+    8ee79ee166 feat(config): per-agent sovereignPrompts.mode with help, docs and the sovereign CLI page
+    5c1d69db6b refactor(process): carry the child scope opt-in in adapter construction
+    3f0913d825 docs(queue): document the ambient owner peers allowlist
+    177948eb0f feat(queue): opt-in ambient owner room aggregate for unaddressed owner prose
+    bc573d272d chore(config): regenerate config baseline hashes and counts on the 10334ec913 merge
+    1a137df685 fix(absorb): repair the consequences of absorbing b1c68b936f
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    2dc51bb77d refactor(openclaw-id): move the Access page into core Control UI (#211104)
+    916b49dea0 feat(acpx): select Google Antigravity models in native chat (#210487)
+    ecef59f3db feat(talk): let Talk choose its own speech-to-text provider (#204674)
+=== docs/.generated/config-baseline.sha256
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    adf33dc44c feat(agents): wire sovereign prompts into prompt building (phase A, WIP)
+    b91e4d3ca1 docs(queue): document the owner queue protection accounts setting
+    562315ec84 fix(config): keep the accepted sovereign mode an enum; type the loader entry
+    1a4254847d fix(config): refuse sovereignPrompts.mode "enforce" until the wiring slice
+    8ee79ee166 feat(config): per-agent sovereignPrompts.mode with help, docs and the sovereign CLI page
+    19e7c6dc88 docs(memory): describe the worker-OOM rebuild stop, shadow cleanup and session byte bound
+    5c1d69db6b refactor(process): carry the child scope opt-in in adapter construction
+    3f0913d825 docs(queue): document the ambient owner peers allowlist
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    41baedb2f2 feat: support account-qualified command owners (#210600)
+    2dc51bb77d refactor(openclaw-id): move the Access page into core Control UI (#211104)
+    a7709e4423 feat(chat): show generation speed for local models (#209827)
+    916b49dea0 feat(acpx): select Google Antigravity models in native chat (#210487)
+    074c90554b feat: let read-all guests work in sessions they are invited to (#210195)
+    b38f948113 fix(talk): apply Talk thinking level and Fast mode to STT/TTS replies (#204683)
+    ecef59f3db feat(talk): let Talk choose its own speech-to-text provider (#204674)
+=== docs/reference/database-schemas/worker-access-inventory.md
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    bdc9542828 fix(absorb): allocate continuation's plugin SDK declarations and regenerate the worker inventory
+    0f920da884 docs: regenerate database worker access inventory
+    7aaf675ad9 docs(continuation): every compaction seam releases; regenerate the worker inventory
+    2b52192652 docs(state): regenerate the worker-access inventory for the fence count's read
+    1af3e6e54c test(state): continuation's PostgreSQL ladder to 40; un-export the fork-39 classifier; regenerate the inventory doc
+    6e54864188 docs(state): regenerate the worker access inventory after the pgdesc merge
+    119ee0240c docs(state): regenerate the worker access inventory at jump 9
+    ecded55edc docs(db): regenerate the worker-access inventory after the merge's port-descriptor edits
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    8b106b1b9b refactor(gateway): remove shadowed update handler (#211509)
+    1c18859013 fix: archive cold session history on delete and remove owned files on reset (#209293)
+    efdc8f3908 fix(knowledge): distinguish new saves from redelivered tool calls (#208849)
+=== extensions/codex/src/app-server/thread-lifecycle-io.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    9a1810bffb refactor: extract sibling modules so the O2 production files return to their caps (#1001 O2, 1/2)
+    3cff94d01a fix(codex): admit an enforce agent's handoffs only to an app-server it owns
+    73dad7890e refactor(codex): keep the shared-server resume refusal in the sovereign handoff module
+    9ab2024104 fix(codex): refuse an enforce resume on an app-server other clients can reach
+    f3b1d3e23d fix(codex): vouch for a reused thread by the checked handoff that loaded it
+    394ca3546d feat(agents): check sovereign spans at Codex app-server handoffs; record executed results
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1084d22f8e fix: let scheduled automations read their complete checkpoint (#208783)
+=== extensions/codex/src/app-server/thread-lifecycle-types.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    9a1810bffb refactor: extract sibling modules so the O2 production files return to their caps (#1001 O2, 1/2)
+    01dff638cd refactor(plugin-sdk): carry the sovereign prompt checks to Codex through a private SDK entrypoint (#1001 O5)
+    b07520e7c7 fix(codex): a busy-thread wait refuses inside the startup budget (#1575)
+    394ca3546d feat(agents): check sovereign spans at Codex app-server handoffs; record executed results
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1084d22f8e fix: let scheduled automations read their complete checkpoint (#208783)
+=== extensions/codex/src/app-server/thread-prompt.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    01dff638cd refactor(plugin-sdk): carry the sovereign prompt checks to Codex through a private SDK entrypoint (#1001 O5)
+    394ca3546d feat(agents): check sovereign spans at Codex app-server handoffs; record executed results
+    adf33dc44c feat(agents): wire sovereign prompts into prompt building (phase A, WIP)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    39f5823436 refactor(agents): keep one model profile through prompt and tool preparation (#211164)
+=== extensions/discord/src/monitor/message-dispatcher.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    4e40164e32 fix(discord): decide account provenance from the gateway frame before ingress policies
+    892f2288a6 fix(discord): own the room-history watermark in the message dispatcher
+    f0a12e4c6a fix(discord): fail stale ambient gateway backlog before it claims a turn
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    2ff32dbd6c docs: keep current instructions actionable without historical incident citations (#210940)
+    b3fa57f66f fix(discord): keep bot replies on the standalone mention (#209839)
+    dba031d8de fix(discord): keep requests separate from mentions aimed at others (#209237)
+=== extensions/discord/src/monitor/message-handler.context.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    4e40164e32 fix(discord): decide account provenance from the gateway frame before ingress policies
+    c7ac22aa95 fix(queue): protect the owner's room message only on channel-verified account provenance
+    355286c60b feat(queue): fold only allowlisted bot owners into the ambient owner aggregate
+    b154c0626a refactor(discord): keep room-history turn settlement in the watermark owner
+    d11157c756 fix(discord): mark room history already seen or new per agent session
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    06d71378e1 fix(media): label voice transcripts without calling the sender untrusted (#211451)
+    270252f128 fix: keep forwarded Discord messages with their notes in a burst (#209126)
+    82c6df86fd fix(discord): leave lone messages unquoted in batched reply mode (#208923)
+=== extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    0305368e86 test(discord): prove a debounced batch keeps account provenance only when every message has it
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    b3fa57f66f fix(discord): keep bot replies on the standalone mention (#209839)
+=== extensions/discord/src/monitor/message-handler.preflight-history.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    9de1d824d3 refactor(discord): move preflight history media into preflight-history
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    270252f128 fix: keep forwarded Discord messages with their notes in a burst (#209126)
+=== extensions/muse/harness.test.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    01315ca9d3 fix(continuation): the Copilot, Agents API, ACPX and Muse builders carry the guide and wire the tools (#1575)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    f9bfc8c583 test(muse): pin prompt refresh on the bound session (#211521)
+=== extensions/slack/src/monitor/message-handler/prepare.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b3d1948a46 refactor: extract sibling modules to clear the line-cap ratchet
+    f2c2deb7ec docs(queue): name the owner room-message protection and its supported channels
+    4597c41965 refactor(slack): drop the user check implied by the sender guard
+    c7ac22aa95 fix(queue): protect the owner's room message only on channel-verified account provenance
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    e7c3449a7d fix(slack): let plain thread replies reach a running mentioned turn (#211261)
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+    ebe3cf1b46 fix(slack): deliver queued DM answers once without reopening the conversation (#209105)
+    32237cfe8f fix(slack): keep follow-ups in threads the bot started (#209278)
+=== package.json
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    151019dbc9 fix(absorb): session-identity fork floor at cont-v8, opt-in and shrink-only
+    5687df54f2 fix(update): declare agent schema 42 in package metadata
+    697d5dabc8 fix(absorb): declare agent schema 40 in the package's openclaw.schemaVersions
+    a1482d75d0 fix(update): advertise agent schema 26 in the package manifest
+    2a8566340d chore(cut): move the return-covenant fixture harness to fork-only
+    3d16958a5a chore(cut): drop the guard call-site check wiring from check.mts and package.json
+    599e2b8d34 fix(state): give session recipient authority its own agent schema step
+    1a91b04af5 feat(continuation): custody boot order and complete TaskFlow cutover for continuation (#1408 L4)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+    c9256e5866 feat(models): resolve Tool Search defaults from model profiles (#210863)
+    9c5a3fa806 fix: keep the existing browser test command working on protected runners (#210991)
+    2d2a838063 fix: reduce file matching during Docker seed packaging (#210446)
+    a9eedf83fc chore(release): close out 2026.12.1 on main (#210593)
+    861e52fc3e test(update): read the 2026.12.1 updater's own config backup in the published-driver lane (#210691)
+    2dd098fdb0 ci: fail PRs that raise a schema reader floor (#209950)
+    94c51f8191 chore(release): close out 2026.11.13 on main (#209725)
+    66264e8784 improve(ui): align noVNC observer handoff (#195469)
+    bc8357351e chore(update): keep src/update from growing (#209739)
+    63b6a394f4 fix(ci): bootstrap timing refits from installed tooling (#209198)
+=== packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    a047b9afed fix(sessions): retain restart tombstones and recover one in place
+    17d81d6309 fix(protocol): regenerate gateway validators with the continuation schema fields
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a503a06803 fix: apply permission changes to the requesting session (#211256)
+    3e634ace56 refactor(android): refresh older chat messages without a special Gateway request (#211096)
+    a3ef1374fa fix: restore the Gateway validator check for guest profiles (#211053)
+    d062ee44ec fix(android): refresh older Claude Code chat messages in batches (#209979)
+    b3cb9dc9a9 fix(ui): show the owning session name in Worktrees (#207318)
+    23c10c1397 fix: show saved MCP sign-ins in Settings (#210166)
+    e9d7b2bcf7 feat: observe tool execution attempts and automatic exec reviews (#210409)
+    36cd4ef7f3 feat: report worker-local model calls and HTTP attempts to Gateway observers (#210419)
+    24c68d5834 fix(sessions): recover pending transcript exports on delete retry (#209378)
+    892fa9ed68 fix: reopen the completed Template chat after a disconnect during setup
+    b643d28bad feat: notify about agent replies only in sessions involving you, and never into the conversation they came from (#209039)
+    50656e4d8d feat: let members link their own chat accounts with a code from their profile (#207812)
+=== scripts/check-protocol-registry.mts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    a047b9afed fix(sessions): retain restart tombstones and recover one in place
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    23c10c1397 fix: show saved MCP sign-ins in Settings (#210166)
+=== scripts/plugin-sdk-surface-report.mts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    e01b080e0f fix(continuation): account the harness continuation guide in the plugin SDK budgets (#1575)
+    7de42120dd fix(gates): restore upstream plugin-sdk budget comment verbatim [UNAPPROVED j14 prep]
+    1185086f57 chore(plugin-sdk): record surface budgets measured on the 10334ec913 merge
+    0bc1e1ee2f chore(continuation): state invariants directly in comments
+    1a137df685 fix(absorb): repair the consequences of absorbing b1c68b936f
+    aed08b92ef fix(absorb): repair the consequences of absorbing 2167eab4cf, and regenerate the measured baselines
+    6584efb2c6 docs: correct the review-flagged comment claims
+    65c03ff794 fix(continuation): resolve review findings on the owner threading
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    88dca10913 refactor(openai): move GPT-5 generation defaults into profiles (#211188)
+    41baedb2f2 feat: support account-qualified command owners (#210600)
+    6d6b1a8fef improve: speed up Discord thread resets and plugin session lookups (#211273)
+=== src/agents/agent-tools.before-tool-call.wrapper.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    7df9f83f62 fix(agents): prevent early recovery aborts of foreground exec (#148959)
+    3203237bd7 fix: close continuation CI residuals
+    3d23d84204 Preserve tool trace context during continuation
+    4c9bde5c58 fix: stop GPT Live caption repeats and honor spoken confirmations (#146370)
+    1a9533f6f0 feat: refresh plugin tools within active agent conversations (#145648)
+    1a853fe034 fix(gateway): reduce allocation and keep busy control requests responsive (#145795)
+    d12357eaa4 feat(update): repair installations with configured inference (#138673)
+    9eb32506fb fix(tools): release terminal summaries after nested calls settle (#135398)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    e9d7b2bcf7 feat: observe tool execution attempts and automatic exec reviews (#210409)
+    eb301f8c3d fix(agents): honor progress from running tools (#209325)
+=== src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    0fd72e277f wip(agents): review fixes for the dispatch prompt mode (#1575)
+    86bc7a1a48 refactor(agents): pass compaction params straight to the prompt-mode owner (#1575)
+    1ee22b1104 fix(agents): resolve the attempt prompt mode once in host dispatch for every runtime (#1575)
+    1915f4f4fd feat(agents): check sovereign spans in the settled provider request
+    de6c570a98 fix(agents): check sovereign spans after the compaction prompt transform
+    50593f183a fix(absorb): restore upstream content the fork was dragging (Gate 2.7, batch 2)
+    010155281f fix(skills): load manual personal skills with workspace-only reads (#144954)
+    5f17f893af fix(models): share model support checks across selection and spawn (#150128)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    d3c7fccf40 fix: name the shell in headless agent prompts (#209106)
+=== src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    cb447155bc test: extract test support so the O2 test files return to their caps (#1001 O2, 2/2)
+    394ca3546d feat(agents): check sovereign spans at Codex app-server handoffs; record executed results
+    bec47ec164 test(agents): sovereign agents never pin or replay a prompt checkpoint
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    c9256e5866 feat(models): resolve Tool Search defaults from model profiles (#210863)
+=== src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    0a13b4fca6 fix(cli): `sovereign slots` publishes the embedded route as unsupported while its series refuses (#1001 Q2 label)
+    394ca3546d feat(agents): check sovereign spans at Codex app-server handoffs; record executed results
+    1915f4f4fd feat(agents): check sovereign spans in the settled provider request
+    adf33dc44c feat(agents): wire sovereign prompts into prompt building (phase A, WIP)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    ae69e77302 fix: keep pinned tool definitions on every listing surface (#211458)
+    c9256e5866 feat(models): resolve Tool Search defaults from model profiles (#210863)
+    2ff32dbd6c docs: keep current instructions actionable without historical incident citations (#210940)
+    657f86cfb8 fix: keep cache prewarms on the session’s pinned tools (#209801)
+=== src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    1ee22b1104 fix(agents): resolve the attempt prompt mode once in host dispatch for every runtime (#1575)
+    1915f4f4fd feat(agents): check sovereign spans in the settled provider request
+    ae58f97ca1 refactor(agents): simplify the sovereign runtime and its tests
+    adf33dc44c feat(agents): wire sovereign prompts into prompt building (phase A, WIP)
+    5f17f893af fix(models): share model support checks across selection and spawn (#150128)
+    2273ef64d5 feat: restore continuation substrate on current upstream
+    31d03f7822 fix: stop injecting Git co-author attribution into every turn (#143198)
+    a73940d8ba refactor: remove unused prompt action discovery (#141659)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    39f5823436 refactor(agents): keep one model profile through prompt and tool preparation (#211164)
+    c9256e5866 feat(models): resolve Tool Search defaults from model profiles (#210863)
+    d3c7fccf40 fix: name the shell in headless agent prompts (#209106)
+=== src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    5f4d1cfe1c fix(agents): re-read media staged in a session's own worktree
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    aad2f59672 fix: explain why a prompt image could not be loaded (#210568)
+    5c745f1a49 perf(agents): resize each managed history image once instead of on every model request (#210269)
+=== src/agents/harness/selection.test.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    cb447155bc test: extract test support so the O2 test files return to their caps (#1001 O2, 2/2)
+    f2137379cb test(agents): sovereign route admission at each dispatch point
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+=== src/agents/openclaw-tools.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    da6dbd51b9 refactor(agents): restore upstream inline hook context in openclaw-tools (fable finding 2)
+    af20e22105 chore(agents): restore upstream openclaw-tools comment region
+    fff0b2f504 chore(cut): move the delegate-artifacts subsystem out of the continuation presentation
+    a2568d076b fix(split): keep openclaw-tools -> openclaw-tools.continuation a direct edge
+    2afd4c429b refactor: split 14 over-budget files so the type-aware lint's max-lines rule passes
+    e0b369081d fix(sandbox): isolate subagent attachment staging (#146600)
+    5f17f893af fix(models): share model support checks across selection and spawn (#150128)
+    e3e3a349b9 fix: restore scheduled reads for operator jobs (#150166)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    95fba4f96a fix: let Claude CLI plugins recognize direct requests from their owner (#209262)
+    f71e961cd5 fix: preserve the Codex parent thread when a chat resumes after a Gateway restart (#206821)
+=== src/agents/subagents/announce/subagent-announce-result.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    dca0575ff9 fix(absorb): subagent result projection keeps the source API for Responses item selection
+    fdbfa20765 fix(continuation): pick the announce bracket per raw answer item, like the child's turn
+    1658a393f7 fix(continuation): parse a subagent's bracket from its recorded raw answer at announce
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    3fa8f28564 fix(ci): clear two unused exports from the dependency check (#211161)
+    afe8426b50 fix(memory): preserve network provenance on subagent results (#209842)
+=== src/agents/subagents/announce/subagent-announce.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    fdbfa20765 fix(continuation): pick the announce bracket per raw answer item, like the child's turn
+    1658a393f7 fix(continuation): parse a subagent's bracket from its recorded raw answer at announce
+    1b7a58cc08 refactor(cut): restore upstream announce seam and descendant wake
+    fff0b2f504 chore(cut): move the delegate-artifacts subsystem out of the continuation presentation
+    ed8ced4b49 wip(continuation): run delegate-artifact SQL as shared-state worker ops (#1417 step 5)
+    2ea6bae388 L5: fix merge-born lint, broker-lane routing and an upstream voice-flag regression
+    ac0f382edc fix(continuation): L5 absorb test fallout in announce and diagnostics-otel (#1408)
+    2afd4c429b refactor: split 14 over-budget files so the type-aware lint's max-lines rule passes
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    afe8426b50 fix(memory): preserve network provenance on subagent results (#209842)
+=== src/agents/subagents/registry/subagent-registry-sweeper.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    4a2f7c5f2a fix(subagents): keep accepted-spawn custody rows in the sweep's work index
+    92983f5bf1 refactor(subagents): bring the sweeper, launch manager and registry facade under max-lines
+    56075bc5bd fix(subagents): stop a collector group's cleanup once any member changes
+    18ee087c41 fix(subagents): armed registration custody for accepted spawns (H1 v4)
+    7c13e34399 refactor(cut): restore upstream sweeper and drop accepted steer custody
+    fff0b2f504 chore(cut): move the delegate-artifacts subsystem out of the continuation presentation
+    79cbd4d7cb chore(cut): drop the resurrected subagent sweep session-store cache
+    80e6902856 fix(continuation): align absorb b51feb98 reds — retired agentRuntime fixture, live-only sweeper artifact purge
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    b653ab694d fix: keep subagent cleanup running when one requester transcript is archived (#209887)
+=== src/auto-reply/reply/agent-runner-execute.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    8d4fc92cd8 fix(continuation): the context-pressure cue names the callable handoff tools on every runtime (#1575)
+    337c01f8a5 fix(continuation): built-in pressure warnings derive from the resolved compaction trigger
+    b99a9d3166 fix(continuation): retire heartbeat-only branches after the jump-3 merge
+    e638fa30db fix(continuation): carry the system-event owner through context pressure
+    9c90d0e598 fix(absorb): land the merge-resolution type repairs that were left unstaged
+    2273ef64d5 feat: restore continuation substrate on current upstream
+    aa0f0c0f9e fix(auto-reply): queue late input after terminal delivery (#129001)
+    31d03f7822 fix: stop injecting Git co-author attribution into every turn (#143198)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    eb99c06a7f fix: show a stopped Slack turn as Stopped, not Completed (#211321)
+    674ae3e14b fix: goals stop after native child-result handoffs (#193024)
+=== src/auto-reply/reply/agent-runner-execution-outcome.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    52d674a95f fix(queue): only a final message-tool reply adds the room note, which keeps new questions answerable (#1579)
+    681d92235a fix(continuation): stamp the consuming run as correlation, outside the commit it follows
+    e51ea3ee63 fix(continuation): stamp the consuming run per delegate delivery on the woken input row
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a78b27ec84 fix: stop a removed member’s work across paired workers (#211257)
+    eb99c06a7f fix: show a stopped Slack turn as Stopped, not Completed (#211321)
+=== src/auto-reply/reply/agent-runner-result-accounting.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    7aa8b40566 fix(continuation): count custody-staged lifeboats in compaction.released
+    ae376dc3f3 refactor(continuation): move accountAgentTurn's continuation accounting to a sibling under the line cap
+    d71e6bcd3d wip(continuation): re-home delegate and work custody onto the custody store (#1408 L4)
+    2273ef64d5 feat: restore continuation substrate on current upstream
+    2db9999b67 fix(auto-reply): preserve final answers after failed streamed blocks (#145428)
+    181ce3baf6 fix: keep new-session model display and routing aligned (#131805)
+    56da574752 fix(agents): preserve per-turn settings and diagnostics (#138695)
+    e4e230510c feat(multi-user): add provider-neutral connected accounts (#134970)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    aceab11c69 fix(whatsapp): quote the first queued swipe-reply answer (#208791)
+=== src/auto-reply/reply/dispatch-from-config.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b5141eb8f3 Preserve fleet restart recovery and sentinel continuations
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a9366d6c27 fix: recover queued work under its original requester (#211255)
+=== src/auto-reply/reply/get-reply-run-execute.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b3d1948a46 refactor: extract sibling modules to clear the line-cap ratchet
+    c7ac22aa95 fix(queue): protect the owner's room message only on channel-verified account provenance
+    355286c60b feat(queue): fold only allowlisted bot owners into the ambient owner aggregate
+    177948eb0f feat(queue): opt-in ambient owner room aggregate for unaddressed owner prose
+    b7407cf43c fix(absorb): fit continuation's fork lines under upstream's grown caps after jump 12
+    e51ea3ee63 fix(continuation): stamp the consuming run per delegate delivery on the woken input row
+    f55bb07109 refactor(continuation): move fork code out of four max-lines files and fix a shadowed binding
+    ca68b16d4e fix(continuation): bind the managed-delivery hold only once the run is assembled
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    2ff32dbd6c docs: keep current instructions actionable without historical incident citations (#210940)
+    ebe3cf1b46 fix(slack): deliver queued DM answers once without reopening the conversation (#209105)
+    95fba4f96a fix: let Claude CLI plugins recognize direct requests from their owner (#209262)
+    aceab11c69 fix(whatsapp): quote the first queued swipe-reply answer (#208791)
+=== src/auto-reply/reply/queue/cleanup.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    38e8d20474 fix(reply): carry queued-turn cancellation through the reply terminal lifecycle
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    7182d5b264 fix(gateway): every run cancellation names its cause and logs it once (#209944)
+=== src/auto-reply/reply/queue/delivery-context.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    582a53c4ca fix(queue): a collected turn carries the queued room note once (#1579)
+    c7ac22aa95 fix(queue): protect the owner's room message only on channel-verified account provenance
+    355286c60b feat(queue): fold only allowlisted bot owners into the ambient owner aggregate
+    b57de88415 fix(queue): the room baseline drops an owner's command-owner check
+    177948eb0f feat(queue): opt-in ambient owner room aggregate for unaddressed owner prose
+    1796c2279f fix(queue): room aggregate trusts the tool inventory only for its own workspace
+    3123b3ce51 fix(queue): key exec permission mode in the delivery key, not the authorization key
+    0dd36a2641 fix(queue): room aggregate runs only over audited bundled plugin surfaces
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    ebe3cf1b46 fix(slack): deliver queued DM answers once without reopening the conversation (#209105)
+=== src/auto-reply/reply/queue/state.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    0f0f5fb080 fix: carry terminal queue drops across channel ingress
+    38e8d20474 fix(reply): carry queued-turn cancellation through the reply terminal lifecycle
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    7182d5b264 fix(gateway): every run cancellation names its cause and logs it once (#209944)
+=== src/auto-reply/reply/reply-turn-admission.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b5141eb8f3 Preserve fleet restart recovery and sentinel continuations
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a9366d6c27 fix: recover queued work under its original requester (#211255)
+=== src/auto-reply/reply/session-initialization-admission.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b5141eb8f3 Preserve fleet restart recovery and sentinel continuations
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    61d4eff0c4 fix: let a chat paused on provider review be reset (#211035)
+=== src/auto-reply/reply/session-reset-cleanup.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    1d9b17abd6 refactor(continuation): one owner releases an ended election's operator custody
+    4f7d753b43 fix(continuation): /new and /reset keep the elections the head has not driven
+    e15a64e318 fix(continuation): reset clears only the resetting agent's own keys
+    cb55af6ccb fix(continuation): fence each reset custody write with the incarnation check
+    fa97e597b1 refactor(absorb): settle the jump merge's lead markers
+    d71e6bcd3d wip(continuation): re-home delegate and work custody onto the custody store (#1408 L4)
+    4d8bac8804 style: run oxfmt on the eight files upstream CI flagged
+    2273ef64d5 feat: restore continuation substrate on current upstream
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    7182d5b264 fix(gateway): every run cancellation names its cause and logs it once (#209944)
+=== src/auto-reply/reply/session.test.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    6f1062141d fix(absorb): fit cont-v9 under upstream's line caps and re-pin the fork's state layouts
+    3d62ea68ea test(continuation): keep the fork's custody hooks under the line-cap ratchet
+    50593f183a fix(absorb): restore upstream content the fork was dragging (Gate 2.7, batch 2)
+    8a60ff717a test: keep lane F cases out of over-cap test files (line-cap ratchet)
+    e157ce73d3 fix(reply): report committed resets as successful while a refused run retires
+    13bdb562b1 L6: bring continuation growth under upstream's line-cap growth ratchet
+    2e29f06a38 L5: fix merge-born regressions from upstream's subagent and doctor changes
+    42e100895a test(continuation): move reply-side continuation suites onto real custody (#1408 L4-G4)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a9366d6c27 fix: recover queued work under its original requester (#211255)
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+=== src/auto-reply/reply/session.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    b5141eb8f3 Preserve fleet restart recovery and sentinel continuations
+    3c272a0833 refactor(continuation): move reply-session reset retention behind one-line hooks
+    fec7f79aba wip(continuation): resolve reset retention inside the lifecycle mutation
+    75a8a22164 wip(continuation): await reply-path rollover in try/finally for lint
+    0a2db35e18 wip(continuation): resolve reply-path reset retention with promise finally
+    a72e959d5a wip(continuation): F4 reset retention scope, resolution and call sites
+    fa97e597b1 refactor(absorb): settle the jump merge's lead markers
+    a2a6ef200c fix(reply): restore upstream reset semantics for reply runs
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    a9366d6c27 fix: recover queued work under its original requester (#211255)
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+    61d4eff0c4 fix: let a chat paused on provider review be reset (#211035)
+    2ff32dbd6c docs: keep current instructions actionable without historical incident citations (#210940)
+    f71e961cd5 fix: preserve the Codex parent thread when a chat resumes after a Gateway restart (#206821)
+=== src/config/sessions/store-maintenance-preserve.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    9d720faf36 fix(continuation): memory-store maintenance never opens the state database; custody reads the maintained store's root
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    c2adeab284 fix(sessions): keep unfinished GitHub publications active during maintenance (#210518)
+=== src/gateway/methods/core-descriptors.appended.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    1d823ecb64 Remove repository line-count limits and let the fork transport enforce file size (#210294)
+    b3cb9dc9a9 fix(ui): show the owning session name in Worktrees (#207318)
+    23c10c1397 fix: show saved MCP sign-ins in Settings (#210166)
+    892fa9ed68 fix: reopen the completed Template chat after a disconnect during setup
+=== src/gateway/worker-environments/worker-turn-prompt.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    adf33dc44c feat(agents): wire sovereign prompts into prompt building (phase A, WIP)
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    9ce520c995 fix: preserve worker input timestamps across replay (#209638)
+=== src/infra/diagnostic-trace-context.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    6f33b49bef refactor(cut): restore upstream diagnostic trace context
+    1a137df685 fix(absorb): repair the consequences of absorbing b1c68b936f
+    2de99fbe69 fix: close continuation integration gaps
+    2273ef64d5 feat: restore continuation substrate on current upstream
+    068ef71bd2 feat(diagnostics): measure gateway RPC latency phases (#138015)
+    d1684f48a3 refactor: delete dead infra and config exports (#106019)
+    6b95f98fe7 fix(core): make indexed access explicit across remaining src (NUIA phase 3b) (#104773)
+    6851dc9505 docs: document infra config helpers
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    2df5c33c20 improve: reduce tracing overhead for incoming Gateway frames (#209333)
+=== src/sessions/session-controller.mailbox-cleanup.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    7182d5b264 fix(gateway): every run cancellation names its cause and logs it once (#209944)
+=== src/state/state-upgrade-databases.ts
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    ac2237d04c fix(absorb): keep v43+ agent stores additive through the fork's step 46
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    463dcc4337 fix: shorten PostgreSQL Gateway restarts without extending cron deadlines (#209609)
+    22b62949e3 fix(startup): require legacy evidence before preserving a model (#210299)
+    61ad09191d improve: shorten PostgreSQL Gateway restarts during legacy checks (#210008)
+    d0befc6ffe fix(state): keep the Gateway's state database lock during startup classification (#208920)
+=== test/vitest/vitest.unit-fast-paths.mjs
+  [fork commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..abd870c50122a64683c2ed2924db77a3bb0bd600]
+    13bdb562b1 L6: bring continuation growth under upstream's line-cap growth ratchet
+    2ea6bae388 L5: fix merge-born lint, broker-lane routing and an upstream voice-flag regression
+    6caadadb67 fix(codex): recover admitted native completions after restart (#147903)
+    6a21be4206 perf(test): prune unit-fast glob candidates (#150031)
+    12fa7d44cd fix(tts): hold a trailing lone bracket across stream chunks (#144161)
+    6f147b0abc refactor(plugins): read installed metadata through the shared worker (#148017)
+    d20490a46c fix: keep session delivery persistence from blocking the Gateway (#147887)
+    2de99fbe69 fix: close continuation integration gaps
+  [upstream commits 7e596ee06d73f1f11fa12886d4c11f9507e66c86..88dca10913d01df29f87f77db45ddf7bef10077d]
+    41397ed894 improve(ci): batch broad test inventory planning (#210403)
+    2915cfc4ce fix(ci): avoid sibling lookup for explicit test files (#210389)
+    a142f196aa improve: avoid Gateway setup for the client callsite check (#210063)
+    1fba1127d8 fix(ci): remove real-time wait from ClawRouter search test (#209843)
+    516a2b43fe perf(ci): avoid runtime builds for locale tests (#209787)

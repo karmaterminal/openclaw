@@ -1,0 +1,490 @@
+ef4ddd601e5a48a36674ba6db9b2c246f77e9dbe
+100644 02f08848f311d982078cae283dbc25d702e47746 1	config/knip-dynamic-consumers.mjs
+100644 96ef319726cfbfd5aff5bd148d4f004222450f95 2	config/knip-dynamic-consumers.mjs
+100644 a1104aca1d2ea4f8519571592540bb8da17b278b 3	config/knip-dynamic-consumers.mjs
+100644 6b05f35cb3b11c990e5300e42fc4d20c95537cab 1	config/max-lines-baseline.txt
+100644 f645efccbea8c1d6205f4eefe85c68666caffdca 2	config/max-lines-baseline.txt
+100644 9661a960f53abf25386f37b3b5c5b63a6e1fdb4e 1	docs/.generated/config-baseline.counts.json
+100644 b63f54d9393eaa00355ca78b76b7dad294e40263 2	docs/.generated/config-baseline.counts.json
+100644 26a4bbc0670a3fb9fcc9f5d28feacaf1af27fb8d 3	docs/.generated/config-baseline.counts.json
+100644 8864141f61c80dc8410f0841d010546eb7af6a16 1	docs/.generated/config-baseline.sha256
+100644 9174abdf82b89cb9b85d521f855280d173fdf64a 2	docs/.generated/config-baseline.sha256
+100644 aa8f0f070ab6034cfb5bdab84d30ed5a181ed19d 3	docs/.generated/config-baseline.sha256
+100644 1b63586dda44ed25b81eaf4b0dc7711a4130de5f 1	docs/reference/database-schemas/worker-access-inventory.md
+100644 79907719e91acae61a8d797c1358c576d1fa7c89 2	docs/reference/database-schemas/worker-access-inventory.md
+100644 34982c833071c773c11b8bf4d851ba97cdcedccf 3	docs/reference/database-schemas/worker-access-inventory.md
+100644 23663f16ade06bd07caa55de84a3095b0f4e7df0 1	extensions/codex/src/app-server/thread-lifecycle-io.ts
+100644 809af199bef458bf7e51bc6ced7fb8dc0768ac25 2	extensions/codex/src/app-server/thread-lifecycle-io.ts
+100644 9083e9af69337853e8523eb183463bf7b1782c9f 3	extensions/codex/src/app-server/thread-lifecycle-io.ts
+100644 9624bf1eb3954be4c1b85f36282c4fbc4c70bace 1	extensions/codex/src/app-server/thread-lifecycle-types.ts
+100644 d8d1c45198d96f69b0064d24d7af551abea39c41 2	extensions/codex/src/app-server/thread-lifecycle-types.ts
+100644 ccdc4d1f5e6c5a94a40108584d2370c89b9fcd67 3	extensions/codex/src/app-server/thread-lifecycle-types.ts
+100644 6f4eabee086339ea05e2cad346f3d869ee6f9d6f 1	extensions/codex/src/app-server/thread-prompt.ts
+100644 56966e673bd2b024a9f65c4bd18dd0ae5f0f1ae8 2	extensions/codex/src/app-server/thread-prompt.ts
+100644 d9c883b85cf23b5170a8369bbc9ad150fef1bf43 3	extensions/codex/src/app-server/thread-prompt.ts
+100644 d48cb7ace4d609dda2b644802c6176d80ceb8b57 1	extensions/discord/src/monitor/message-dispatcher.ts
+100644 039a8909b0e4eca630f0af565d0fe94354538d8f 2	extensions/discord/src/monitor/message-dispatcher.ts
+100644 c89a807f8e9dcf918bac8ddbe0751ff42ff0f220 3	extensions/discord/src/monitor/message-dispatcher.ts
+100644 ba2709cc606bd0b995257321b4ee3dca2b43897a 1	extensions/discord/src/monitor/message-handler.context.ts
+100644 c895c4ffa58204870f11f2bdb794bb7b3ae41a8c 2	extensions/discord/src/monitor/message-handler.context.ts
+100644 c4a81afeb8d713209831082d656d10793dd73bce 3	extensions/discord/src/monitor/message-handler.context.ts
+100644 7e42224dfa362c85dd4c0a7100ec859f5a0adc6d 1	extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+100644 b50b5af533936a698db266c77bac7c338c6662ca 2	extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+100644 ee76661bf3f2d0cd615fe2004c173816314ad9ce 3	extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+100644 50fdbc9f56b4c2bee33da9e24b3b5a37bc0090c6 1	extensions/discord/src/monitor/message-handler.preflight-history.ts
+100644 18c68bf47ea332eb2203c7475d3f2fb41d3a88d2 2	extensions/discord/src/monitor/message-handler.preflight-history.ts
+100644 de25317d22f6f14e9ad82b5288aac2bc691e2401 3	extensions/discord/src/monitor/message-handler.preflight-history.ts
+100644 aab7e2f4cbb77aec5123c603f8b5466b92dfea48 1	extensions/muse/harness.test.ts
+100644 357b5f7b03418a31348a4d18c75330211d22aacd 2	extensions/muse/harness.test.ts
+100644 190af43bdbb749b993cc66202ee2e083a61c6496 3	extensions/muse/harness.test.ts
+100644 8fca95ea7a8d1122bab5b3bd26ebd43e837c50fc 1	extensions/slack/src/monitor/message-handler/prepare.ts
+100644 5fc3e40c2794b8ae0f001a8fa9fa542d4ce2dea7 2	extensions/slack/src/monitor/message-handler/prepare.ts
+100644 be059cab206809f16fa6bb59dd9fd52f6b460b1f 3	extensions/slack/src/monitor/message-handler/prepare.ts
+100644 1f89bc5a3fae7b1f458d2edf69f9f239fffbfb02 1	package.json
+100644 9d6f39c8b17af10350dfaa1bc0b1826ea67bce1b 2	package.json
+100644 8661eb5ec06d393e0843e1d1a083710ca3eb5c72 3	package.json
+100644 2ca8b03a3cb082b688cb78a6908e0b4595140f95 1	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+100644 b0841d8129e63159d10211de6ca1412b7d6d2245 2	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+100644 814716ee7b246532c28388869851438d0f8988ed 3	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+100644 d1695d2d908b0660d3a1c421cc6852034ede84af 1	scripts/check-protocol-registry.mts
+100644 69f453b906856957f5a1c6957ef7e8fa20b247aa 2	scripts/check-protocol-registry.mts
+100644 dd778267f527d991638919ff046c6545e3888b66 3	scripts/check-protocol-registry.mts
+100644 c3bff91aad051a9ceb3b448d394e5dcc4cbf5088 1	scripts/plugin-sdk-surface-report.mts
+100644 50b3788369beda0c988d7fcdd5ec675131eb4d0a 2	scripts/plugin-sdk-surface-report.mts
+100644 67a8d5b96f5663d55433f0386a3aaa68958d8e33 3	scripts/plugin-sdk-surface-report.mts
+100644 f9546aca8f359c241f7df3b847311895046bcebb 1	src/agents/agent-tools.before-tool-call.wrapper.ts
+100644 b7021648b58729849017cd65ff90f8d0963212d2 2	src/agents/agent-tools.before-tool-call.wrapper.ts
+100644 cf8fc672deb2f3b9e901f23886df6af6689ce2c9 3	src/agents/agent-tools.before-tool-call.wrapper.ts
+100644 a350bc37984f2106d897e64449163617ae779b94 1	src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+100644 898f59dc236e58365019a485c120a2d808e4261d 2	src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+100644 2e066de226dfd406e3e6aa3a70604a25f03dcd8b 3	src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+100644 2e7dadb3289886d988bcbaae63dcad648f0224b2 1	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+100644 4ff7440c7dd0ad47c63d5b070c727791ab8f0475 2	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+100644 4b6f3d5a464e7283594f3f13abe9d053aed63641 3	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+100644 9d89ba27a9a4fcead7cbee56d3b6d32ae6326845 1	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+100644 77305ca7aa231b30ddbc9bcc3a99dd795e2c182e 2	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+100644 aec8ff7701cecb7853d7876411508ad39336512f 3	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+100644 6b5df1ed49e736bef767a4144c4ddba2136eeb6d 1	src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+100644 72c49d533a8766ca556059b1a38abf894ad3702a 2	src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+100644 02c5fd1e26dea1e8fdefc1fcd7ab3f5fa526ed38 3	src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+100644 845b8463ea0c4a5b3fe5fe034aacadade60d5da7 1	src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+100644 9e2e3390be449cb798aad338e5a47f315f9060ab 2	src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+100644 eb173628503a6a3330282a42298e8a8f6df77100 3	src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+100644 c93315ec32e953619c70e7207efc315437cc40ee 1	src/agents/harness/selection.test.ts
+100644 eb8fe661e47bc3870d38f0c6948f5456e6eef694 2	src/agents/harness/selection.test.ts
+100644 6c07b76cc8fabd3ffb9d4a6e2e9a63fb73e4ff03 3	src/agents/harness/selection.test.ts
+100644 c9868ff3f635d87bd6b79697a52cb6b074a28e6f 1	src/agents/openclaw-tools.ts
+100644 a10efbabd23a25c63804d0e9f6d32254a6f1eacd 2	src/agents/openclaw-tools.ts
+100644 bcd99de72bc6a1abb2404af18298ca768ed23cc4 3	src/agents/openclaw-tools.ts
+100644 2ff93d3df086c76ac69a706b035ad4f04b4aa8bb 1	src/agents/subagents/announce/subagent-announce-result.ts
+100644 6c42c5f5ca5ebc99e55cd9a272d92d8ac933dd84 2	src/agents/subagents/announce/subagent-announce-result.ts
+100644 91392c1b3634212cf10f272831782dd7308d0dc3 3	src/agents/subagents/announce/subagent-announce-result.ts
+100644 00c92d97b805cc915ccb2e5284748ad3399c7633 1	src/agents/subagents/announce/subagent-announce.ts
+100644 6caccbb1fd8acc60aadbedf9290be8880e5301ee 2	src/agents/subagents/announce/subagent-announce.ts
+100644 1a83d765b545257eebefd4f511c8fa25da7c1c81 3	src/agents/subagents/announce/subagent-announce.ts
+100644 2f9554c941e1fca2c7fa84aef098d3d32bdc083d 1	src/agents/subagents/registry/subagent-registry-sweeper.ts
+100644 0433658c3aac4c3d13aa7f40649ce87ad5534cb9 2	src/agents/subagents/registry/subagent-registry-sweeper.ts
+100644 aa7b7fc531ce5ffa537d4bfe6e64dc4215778128 3	src/agents/subagents/registry/subagent-registry-sweeper.ts
+100644 1da4eacffadf306e439eb971eb4ad13746c3dcac 1	src/auto-reply/reply/agent-runner-execute.ts
+100644 f0e9c19f80635ce86c761096fec7190bcbcbabb7 2	src/auto-reply/reply/agent-runner-execute.ts
+100644 1d31cee0ebcb443bfccbfd2cd4368dd4f6a80e63 3	src/auto-reply/reply/agent-runner-execute.ts
+100644 723c6f00cdf6500e54fc4952eb6d8f30ad795f4a 1	src/auto-reply/reply/agent-runner-execution-outcome.ts
+100644 da8ab0ba296f91fb10d6ac6fb10707bc5b06f19d 2	src/auto-reply/reply/agent-runner-execution-outcome.ts
+100644 24bfa2b08e73336374c3581d105af891218aefdd 3	src/auto-reply/reply/agent-runner-execution-outcome.ts
+100644 57d77ebe287fffb38c826a3ea29521929483778e 1	src/auto-reply/reply/agent-runner-result-accounting.ts
+100644 d682a16e0578c80424e8ba0c025f677360b8754b 2	src/auto-reply/reply/agent-runner-result-accounting.ts
+100644 dd51b2c4d616a059205693451f6954f0b9db497d 3	src/auto-reply/reply/agent-runner-result-accounting.ts
+100644 e4629f034e4f5238993af64ff104ea3434394ed8 1	src/auto-reply/reply/dispatch-from-config.ts
+100644 6fc49a40f664f084a4229ff540b81afb748fa888 2	src/auto-reply/reply/dispatch-from-config.ts
+100644 c2ffdbc528b2b44f052c0241c0f3e9a1a0a35dac 3	src/auto-reply/reply/dispatch-from-config.ts
+100644 d7e389961d2ef63ba51c71aad42bb6fe2f78e6f5 1	src/auto-reply/reply/get-reply-run-execute.ts
+100644 e75b81d261935b819697b1ce84384f5cf71417e8 2	src/auto-reply/reply/get-reply-run-execute.ts
+100644 47c28a817b8208aa5636fbab498343fb11b12e80 3	src/auto-reply/reply/get-reply-run-execute.ts
+100644 6304aa297a2d130132bef533bd302e3aab0aefb5 1	src/auto-reply/reply/queue/cleanup.ts
+100644 ebf9ec4df3ebfa856c2304fcb5ccbb7eedf015e5 2	src/auto-reply/reply/queue/cleanup.ts
+100644 12b1c5388dc39563732f0ca5c56e4e7c4c865bf3 3	src/auto-reply/reply/queue/cleanup.ts
+100644 1e974ac6cd3f3bb94b5f641c0dd80f5192abff05 1	src/auto-reply/reply/queue/delivery-context.ts
+100644 d21f4c9457088c0e3a87702a886c3c234198f63e 2	src/auto-reply/reply/queue/delivery-context.ts
+100644 a2cbda5849347e3ed2b29ceb30fd4318b7d2319e 3	src/auto-reply/reply/queue/delivery-context.ts
+100644 3c1b4bbafed95d6cda5bd3ed7182f4e4d53ffac9 1	src/auto-reply/reply/queue/state.ts
+100644 af255df2a36209cdfacaadd53a81274e933af89e 2	src/auto-reply/reply/queue/state.ts
+100644 2031f31e7785fbc625409d40fec04fa2d8cda3e0 3	src/auto-reply/reply/queue/state.ts
+100644 603063067799ced7a3771728bbcdf2dae6bfd6be 1	src/auto-reply/reply/reply-turn-admission.ts
+100644 ec20990756a2207532058c0f7f8aedf34925a617 2	src/auto-reply/reply/reply-turn-admission.ts
+100644 387d106f76b524faf92209f1212e62012e782266 3	src/auto-reply/reply/reply-turn-admission.ts
+100644 d4fbe380142675470b959215d4eede357a4cd466 1	src/auto-reply/reply/session-initialization-admission.ts
+100644 0c1dd1772b7ceae8551e39cd43cb986140791e93 2	src/auto-reply/reply/session-initialization-admission.ts
+100644 b2e41143698f04e1f40d4e004451845f69e05aaa 3	src/auto-reply/reply/session-initialization-admission.ts
+100644 da93f69bb20dd12423f830c45d50e40129888a28 1	src/auto-reply/reply/session-reset-cleanup.ts
+100644 8e9c1b29551f51aea9448ff18e2b8743e44dfaff 2	src/auto-reply/reply/session-reset-cleanup.ts
+100644 c3da4af5a1d7e42a8a495c1aba94d7539b138137 3	src/auto-reply/reply/session-reset-cleanup.ts
+100644 d4bc0e0462a9b8e26661b257eed0295ae2a0e6fe 1	src/auto-reply/reply/session.test.ts
+100644 8683f1a5f25df48151167474b44c69ef9a5defe3 2	src/auto-reply/reply/session.test.ts
+100644 a7afd6d7727b31c0ec486f65fdea9b99027d3b2c 3	src/auto-reply/reply/session.test.ts
+100644 13afaeffa7cd438149f4466aca17d2143528fc9c 1	src/auto-reply/reply/session.ts
+100644 5224ec9545045e0195af4dbe2c9eb153fc87346e 2	src/auto-reply/reply/session.ts
+100644 649403e23c62b15bd8379467b3b35da14218a453 3	src/auto-reply/reply/session.ts
+100644 65147f9a5a6b5942c83b84c8ec7b795c76167174 1	src/config/sessions/store-maintenance-preserve.ts
+100644 609faf46fa59f9b3acb9751d6ab4b0cc05ebb7a2 2	src/config/sessions/store-maintenance-preserve.ts
+100644 9740181e5ac9278189f21e7747f9a10a0efb62ec 3	src/config/sessions/store-maintenance-preserve.ts
+100644 69c5714711d257b8226c7c0d5bb2c66a16cadb53 1	src/gateway/methods/core-descriptors.appended.ts
+100644 12c38597401078142a1f211270e474bde2eeb18f 2	src/gateway/methods/core-descriptors.appended.ts
+100644 26c680eb6808b870747bebb4262fc3d7567b07fd 3	src/gateway/methods/core-descriptors.appended.ts
+100644 6a082f9b59e8bcd12930181117c10fc1b030bc05 1	src/gateway/worker-environments/worker-turn-prompt.ts
+100644 a4fb3357ddda9414d3998953cb0a5ff286b76c8f 2	src/gateway/worker-environments/worker-turn-prompt.ts
+100644 d3ed83a40621c4311cdb4664e945e16e9e7ec219 3	src/gateway/worker-environments/worker-turn-prompt.ts
+100644 ecf7dacc274b58cdfe5999a11239f34846061252 1	src/infra/diagnostic-trace-context.ts
+100644 d5c06e83c9e393e3dedbfee748916f8a617d270d 2	src/infra/diagnostic-trace-context.ts
+100644 4e2a57964789fc7be14324f7775769f916960dc1 3	src/infra/diagnostic-trace-context.ts
+100644 a920df144f0033b6323f2025d357f63c788f6b1b 1	src/sessions/session-controller.mailbox-cleanup.ts
+100644 afab73814ba593029819251a014c5c61e6247639 2	src/sessions/session-controller.mailbox-cleanup.ts
+100644 7ebaf924a24dca37bc2c8f0fca26d765877dbc4a 3	src/sessions/session-controller.mailbox-cleanup.ts
+100644 75757a859221b52441feb945858f13e31ba8bf4f 1	src/state/state-upgrade-databases.ts
+100644 a0b8b9f197ec55554693831b3e6faad9c18dd901 2	src/state/state-upgrade-databases.ts
+100644 87169053d5012f1a8c6d9deff65549c3e008cec0 3	src/state/state-upgrade-databases.ts
+100644 cf480483a3834970dbb489920ed7e12886486406 1	test/vitest/vitest.unit-fast-paths.mjs
+100644 73ad03affa8b5674f4c8b0d6da4984c3c07306a2 2	test/vitest/vitest.unit-fast-paths.mjs
+100644 85cf66550805067beab78eb55f7409e6f8603dff 3	test/vitest/vitest.unit-fast-paths.mjs
+
+Auto-merging apps/.i18n/native-source.json
+Auto-merging apps/shared/OpenClawKit/Sources/OpenClawKit/Resources/tool-display.json
+Auto-merging config/assertion-safety-baseline.txt
+Auto-merging config/knip-dynamic-consumers.mjs
+CONFLICT (content): Merge conflict in config/knip-dynamic-consumers.mjs
+Auto-merging config/knip.config.ts
+CONFLICT (modify/delete): config/max-lines-baseline.txt deleted in 88dca10913d01df29f87f77db45ddf7bef10077d and modified in abd870c50122a64683c2ed2924db77a3bb0bd600.  Version abd870c50122a64683c2ed2924db77a3bb0bd600 of config/max-lines-baseline.txt left in tree.
+Auto-merging config/session-identity-allowlist.txt
+Auto-merging config/test-mock-exports-baseline.txt
+Auto-merging docs/.generated/config-baseline.counts.json
+CONFLICT (content): Merge conflict in docs/.generated/config-baseline.counts.json
+Auto-merging docs/.generated/config-baseline.sha256
+CONFLICT (content): Merge conflict in docs/.generated/config-baseline.sha256
+Auto-merging docs/automation/cron-jobs/managing-jobs.md
+Auto-merging docs/channels/discord/messaging.md
+Auto-merging docs/cli/memory.md
+Auto-merging docs/concepts/messages.md
+Auto-merging docs/concepts/queue-steering.md
+Auto-merging docs/docs.json
+Auto-merging docs/gateway/background-process.md
+Auto-merging docs/gateway/doctor/config-migrations.md
+Auto-merging docs/gateway/protocol/rpc-session-control.md
+Auto-merging docs/gateway/restart-recovery.md
+Auto-merging docs/logging.md
+Auto-merging docs/plugins/codex-harness.md
+Auto-merging docs/plugins/sdk-channel-outbound.md
+Auto-merging docs/reference/database-schemas/versioning.md
+Auto-merging docs/reference/database-schemas/worker-access-inventory.md
+CONFLICT (content): Merge conflict in docs/reference/database-schemas/worker-access-inventory.md
+Auto-merging docs/tools/slash-commands.md
+Auto-merging extensions/agentsapi/agentsapi-tools.ts
+Auto-merging extensions/autoreview/src/tool.test.ts
+Auto-merging extensions/autoreview/src/tool.ts
+Auto-merging extensions/codex/src/app-server/attempt-startup.test.ts
+Auto-merging extensions/codex/src/app-server/attempt-startup.ts
+Auto-merging extensions/codex/src/app-server/dynamic-tool-build.ts
+Auto-merging extensions/codex/src/app-server/side-question.ts
+Auto-merging extensions/codex/src/app-server/thread-lifecycle-io.ts
+CONFLICT (content): Merge conflict in extensions/codex/src/app-server/thread-lifecycle-io.ts
+Auto-merging extensions/codex/src/app-server/thread-lifecycle-run.ts
+Auto-merging extensions/codex/src/app-server/thread-lifecycle-types.ts
+CONFLICT (content): Merge conflict in extensions/codex/src/app-server/thread-lifecycle-types.ts
+Auto-merging extensions/codex/src/app-server/thread-lifecycle.adoption.test.ts
+Auto-merging extensions/codex/src/app-server/thread-policy.ts
+Auto-merging extensions/codex/src/app-server/thread-prompt.test.ts
+Auto-merging extensions/codex/src/app-server/thread-prompt.ts
+CONFLICT (content): Merge conflict in extensions/codex/src/app-server/thread-prompt.ts
+Auto-merging extensions/codex/src/app-server/thread-supervision.ts
+Auto-merging extensions/copilot/src/tool-bridge.test.ts
+Auto-merging extensions/copilot/src/tool-bridge.ts
+Auto-merging extensions/discord/src/monitor/message-dispatcher.ts
+CONFLICT (content): Merge conflict in extensions/discord/src/monitor/message-dispatcher.ts
+Auto-merging extensions/discord/src/monitor/message-handler.context.test.ts
+Auto-merging extensions/discord/src/monitor/message-handler.context.ts
+CONFLICT (content): Merge conflict in extensions/discord/src/monitor/message-handler.context.ts
+Auto-merging extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+CONFLICT (content): Merge conflict in extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+Auto-merging extensions/discord/src/monitor/message-handler.hydration.ts
+Auto-merging extensions/discord/src/monitor/message-handler.preflight-history.ts
+CONFLICT (content): Merge conflict in extensions/discord/src/monitor/message-handler.preflight-history.ts
+Auto-merging extensions/discord/src/monitor/message-handler.preflight.ts
+Auto-merging extensions/discord/src/monitor/message-handler.preflight.types.ts
+Auto-merging extensions/discord/src/monitor/message-handler.process-reply-runtime.ts
+Auto-merging extensions/discord/src/monitor/message-handler.process.ts
+Auto-merging extensions/discord/test-api.ts
+Auto-merging extensions/feishu/src/monitor.message-handler.ingress.test.ts
+Auto-merging extensions/feishu/src/monitor.message-handler.ts
+Auto-merging extensions/google/transport-stream.ts
+Auto-merging extensions/memory-core/src/memory/manager-session-sync-ops.ts
+Auto-merging extensions/memory-core/src/memory/manager-sync-base.ts
+Auto-merging extensions/memory-core/src/memory/manager.ts
+Auto-merging extensions/muse/harness.test.ts
+CONFLICT (content): Merge conflict in extensions/muse/harness.test.ts
+Auto-merging extensions/slack/src/monitor/ingress.test.ts
+Auto-merging extensions/slack/src/monitor/ingress.types.ts
+Auto-merging extensions/slack/src/monitor/message-handler.test.ts
+Auto-merging extensions/slack/src/monitor/message-handler.ts
+Auto-merging extensions/slack/src/monitor/message-handler/prepare.ts
+CONFLICT (content): Merge conflict in extensions/slack/src/monitor/message-handler/prepare.ts
+Auto-merging extensions/telegram/src/bot-message-context.session.ts
+Auto-merging extensions/tsconfig.package-boundary.paths.json
+Auto-merging extensions/xai/tsconfig.json
+Auto-merging node-compile-cache.mjs
+Auto-merging package.json
+CONFLICT (content): Merge conflict in package.json
+Auto-merging packages/ai/src/providers/google-interactions.ts
+Auto-merging packages/ai/src/providers/openai-chatgpt-responses.ts
+Auto-merging packages/ai/src/transports/model-request-body.ts
+Auto-merging packages/gateway-protocol/src/compiled/protocol.generated/predicates.d.ts
+Auto-merging packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+CONFLICT (content): Merge conflict in packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+Auto-merging packages/gateway-protocol/src/schema-modules.ts
+Auto-merging packages/gateway-protocol/src/schema/agent.ts
+Auto-merging scripts/build-all.mts
+Auto-merging scripts/check-protocol-registry.mts
+CONFLICT (content): Merge conflict in scripts/check-protocol-registry.mts
+Auto-merging scripts/check-session-identity-ratchet.mts
+Auto-merging scripts/database-worker-inventory.mjs
+Auto-merging scripts/lib/ci-node-test-plan.mts
+Auto-merging scripts/lib/ci-proof-test-inventory.mts
+Auto-merging scripts/lib/plugin-sdk-entrypoints.json
+Auto-merging scripts/lib/plugin-sdk-private-local-only-subpaths.json
+Auto-merging scripts/lib/shrink-ratchet.mts
+Auto-merging scripts/lib/tsgo-core-test-shards.mts
+Auto-merging scripts/plugin-sdk-surface-report.mts
+CONFLICT (content): Merge conflict in scripts/plugin-sdk-surface-report.mts
+Auto-merging scripts/pr-lib/wrapper-components.txt
+Auto-merging scripts/protocol-gen-swift.ts
+Auto-merging src/agents/agent-scope-config.ts
+Auto-merging src/agents/agent-tools.assembly.ts
+Auto-merging src/agents/agent-tools.before-tool-call.wrapper.ts
+CONFLICT (content): Merge conflict in src/agents/agent-tools.before-tool-call.wrapper.ts
+Auto-merging src/agents/agent-tools.options.ts
+Auto-merging src/agents/agent-tools.policy.ts
+Auto-merging src/agents/agent-tools.prefix-stability.test.ts
+Auto-merging src/agents/bash-tools.exec-runtime.ts
+Auto-merging src/agents/btw-stream.ts
+Auto-merging src/agents/cli-runner/execute-process.ts
+Auto-merging src/agents/cli-runner/helpers.ts
+Auto-merging src/agents/cli-runner/prepare.test.ts
+Auto-merging src/agents/cli-runner/prepare.ts
+Auto-merging src/agents/cli-runner/types.ts
+Auto-merging src/agents/command/attempt-execution.helpers.ts
+Auto-merging src/agents/command/attempt-execution.ts
+Auto-merging src/agents/embedded-agent-runner/cli-backend-dispatch-transcript.test.ts
+Auto-merging src/agents/embedded-agent-runner/cli-backend-dispatch-transcript.ts
+Auto-merging src/agents/embedded-agent-runner/compact-reasons.ts
+Auto-merging src/agents/embedded-agent-runner/compact.hooks.test.ts
+Auto-merging src/agents/embedded-agent-runner/compaction-session-execution.ts
+Auto-merging src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+CONFLICT (content): Merge conflict in src/agents/embedded-agent-runner/prepared-compaction-runtime.ts
+Auto-merging src/agents/embedded-agent-runner/run-orchestrator.ts
+Auto-merging src/agents/embedded-agent-runner/run.overflow-compaction.harness.ts
+Auto-merging src/agents/embedded-agent-runner/run.timeout-triggered-compaction.test-support.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-prompt-phase.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-prompt-submit.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-session-prepare.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+CONFLICT (content): Merge conflict in src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+CONFLICT (content): Merge conflict in src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-setup.test.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-setup.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+CONFLICT (content): Merge conflict in src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts
+Auto-merging src/agents/embedded-agent-runner/run/attempt-tool-prepare.ts
+Auto-merging src/agents/embedded-agent-runner/run/images.test.ts
+Auto-merging src/agents/embedded-agent-runner/run/images.ts
+Auto-merging src/agents/embedded-agent-runner/run/overflow-context-recovery.ts
+Auto-merging src/agents/embedded-agent-runner/run/payloads.ts
+Auto-merging src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+CONFLICT (content): Merge conflict in src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+Auto-merging src/agents/embedded-agent-runner/run/run-attempt-dispatch.ts
+Auto-merging src/agents/embedded-agent-runner/run/timeout-context-recovery.ts
+Auto-merging src/agents/embedded-agent-runner/server-endpoint-compaction.ts
+Auto-merging src/agents/embedded-agent-runner/types.ts
+Auto-merging src/agents/embedded-agent-subscribe.handlers.messages.lifecycle.ts
+Auto-merging src/agents/embedded-agent-subscribe.handlers.messages.update.ts
+Auto-merging src/agents/embedded-agent-subscribe.stream-rendering.ts
+Auto-merging src/agents/embedded-agent-utils.ts
+Auto-merging src/agents/harness/native-hook-relay.test.ts
+Auto-merging src/agents/harness/selection.test-support.ts
+Auto-merging src/agents/harness/selection.test.ts
+CONFLICT (content): Merge conflict in src/agents/harness/selection.test.ts
+Auto-merging src/agents/openclaw-tools.ts
+CONFLICT (content): Merge conflict in src/agents/openclaw-tools.ts
+Auto-merging src/agents/openclaw-tools.types.ts
+Auto-merging src/agents/session-fork-run.ts
+Auto-merging src/agents/subagents/announce/subagent-announce-delivery.ts
+Auto-merging src/agents/subagents/announce/subagent-announce-direct-delivery.ts
+Auto-merging src/agents/subagents/announce/subagent-announce-result.ts
+CONFLICT (content): Merge conflict in src/agents/subagents/announce/subagent-announce-result.ts
+Auto-merging src/agents/subagents/announce/subagent-announce.ts
+CONFLICT (content): Merge conflict in src/agents/subagents/announce/subagent-announce.ts
+Auto-merging src/agents/subagents/registry/subagent-registry-lifecycle-announce-cleanup.ts
+Auto-merging src/agents/subagents/registry/subagent-registry-lifecycle-wake.ts
+Auto-merging src/agents/subagents/registry/subagent-registry-run-launch.ts
+Auto-merging src/agents/subagents/registry/subagent-registry-sweeper-lifecycle.test.ts
+Auto-merging src/agents/subagents/registry/subagent-registry-sweeper.ts
+CONFLICT (content): Merge conflict in src/agents/subagents/registry/subagent-registry-sweeper.ts
+Auto-merging src/agents/subagents/registry/subagent-registry.test.ts
+Auto-merging src/agents/subagents/spawn/subagent-spawn-context.ts
+Auto-merging src/agents/subagents/spawn/subagent-spawn-request.ts
+Auto-merging src/agents/subagents/spawn/subagent-spawn.test.ts
+Auto-merging src/agents/system-prompt-policy-sections.ts
+Auto-merging src/agents/system-prompt.ts
+Auto-merging src/agents/tool-display-config.ts
+Auto-merging src/auto-reply/command-owner-facts.ts
+Auto-merging src/auto-reply/commands-registry.shared.ts
+Auto-merging src/auto-reply/get-reply-options.types.ts
+Auto-merging src/auto-reply/reply-payload.ts
+Auto-merging src/auto-reply/reply/agent-lifecycle-terminal.ts
+Auto-merging src/auto-reply/reply/agent-runner-embedded-candidate.ts
+Auto-merging src/auto-reply/reply/agent-runner-error-handler.ts
+Auto-merging src/auto-reply/reply/agent-runner-execute.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/agent-runner-execute.ts
+Auto-merging src/auto-reply/reply/agent-runner-execution-lifecycle.test.ts
+Auto-merging src/auto-reply/reply/agent-runner-execution-outcome.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/agent-runner-execution-outcome.ts
+Auto-merging src/auto-reply/reply/agent-runner-execution-results.test.ts
+Auto-merging src/auto-reply/reply/agent-runner-execution.ts
+Auto-merging src/auto-reply/reply/agent-runner-execution.types.ts
+Auto-merging src/auto-reply/reply/agent-runner-failure-reply.ts
+Auto-merging src/auto-reply/reply/agent-runner-fallback-candidate.ts
+Auto-merging src/auto-reply/reply/agent-runner-fallback-settlement.ts
+Auto-merging src/auto-reply/reply/agent-runner-memory.ts
+Auto-merging src/auto-reply/reply/agent-runner-result-accounting.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/agent-runner-result-accounting.ts
+Auto-merging src/auto-reply/reply/agent-runner-result-payloads.ts
+Auto-merging src/auto-reply/reply/agent-runner-result.ts
+Auto-merging src/auto-reply/reply/agent-runner.runreplyagent.e2e.test.ts
+Auto-merging src/auto-reply/reply/agent-runner.stalled-turn.test.ts
+Auto-merging src/auto-reply/reply/commands-system-prompt.test.ts
+Auto-merging src/auto-reply/reply/commands-system-prompt.ts
+Auto-merging src/auto-reply/reply/dispatch-from-config.ingress-retry.test.ts
+Auto-merging src/auto-reply/reply/dispatch-from-config.lifecycle.ts
+Auto-merging src/auto-reply/reply/dispatch-from-config.prepare-context.ts
+Auto-merging src/auto-reply/reply/dispatch-from-config.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/dispatch-from-config.ts
+Auto-merging src/auto-reply/reply/followup-runner.heartbeat-drain.test.ts
+Auto-merging src/auto-reply/reply/followup-runner.ts
+Auto-merging src/auto-reply/reply/get-reply-run-context.ts
+Auto-merging src/auto-reply/reply/get-reply-run-execute.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/get-reply-run-execute.ts
+Auto-merging src/auto-reply/reply/get-reply-run.media-only.test.ts
+Auto-merging src/auto-reply/reply/get-reply.types.ts
+Auto-merging src/auto-reply/reply/queue.drain-generation.test.ts
+Auto-merging src/auto-reply/reply/queue/cleanup.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/queue/cleanup.ts
+Auto-merging src/auto-reply/reply/queue/delivery-context.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/queue/delivery-context.ts
+Auto-merging src/auto-reply/reply/queue/enqueue.ts
+Auto-merging src/auto-reply/reply/queue/envelope.ts
+Auto-merging src/auto-reply/reply/queue/followup-run-payload.types.ts
+Auto-merging src/auto-reply/reply/queue/lifecycle.test.ts
+Auto-merging src/auto-reply/reply/queue/state.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/queue/state.ts
+Auto-merging src/auto-reply/reply/reply-agent-turn-preparation.ts
+Auto-merging src/auto-reply/reply/reply-source-binding.ts
+Auto-merging src/auto-reply/reply/reply-turn-admission.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/reply-turn-admission.ts
+Auto-merging src/auto-reply/reply/reply-turn-admission.types.ts
+Auto-merging src/auto-reply/reply/session-event-automation.ts
+Auto-merging src/auto-reply/reply/session-event-contract.ts
+Auto-merging src/auto-reply/reply/session-initialization-admission.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/session-initialization-admission.ts
+Auto-merging src/auto-reply/reply/session-reset-cleanup.test.ts
+Auto-merging src/auto-reply/reply/session-reset-cleanup.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/session-reset-cleanup.ts
+Auto-merging src/auto-reply/reply/session-rollover-mutation.ts
+Auto-merging src/auto-reply/reply/session.test.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/session.test.ts
+Auto-merging src/auto-reply/reply/session.ts
+CONFLICT (content): Merge conflict in src/auto-reply/reply/session.ts
+Auto-merging src/auto-reply/reply/source-reply-delivery-mode.ts
+Auto-merging src/auto-reply/templating.ts
+Auto-merging src/channels/inbound-event/context.ts
+Auto-merging src/channels/message/ingress-drain.watchdog.test.ts
+Auto-merging src/cli/capability-cli.test.ts
+Auto-merging src/cli/capability-cli/model.ts
+Auto-merging src/cli/command-catalog.ts
+Auto-merging src/cli/update-cli/update-command-post-core.ts
+Auto-merging src/config/schema.help.core.ts
+Auto-merging src/config/schema.help.models.ts
+Auto-merging src/config/schema.labels.ts
+Auto-merging src/config/sessions/session-accessor.sqlite-entry-mutation.ts
+Auto-merging src/config/sessions/session-accessor.sqlite-lifecycle.ts
+Auto-merging src/config/sessions/session-accessor.sqlite-transcript-store.test.ts
+Auto-merging src/config/sessions/session-entry-projection.ts
+Auto-merging src/config/sessions/session-entry-public-patch.ts
+Auto-merging src/config/sessions/session-entry-write-policy.ts
+Auto-merging src/config/sessions/session-history-read-operation-kind.ts
+Auto-merging src/config/sessions/session-history-read-operation.worker.ts
+Auto-merging src/config/sessions/session-run-lifecycle-projection.ts
+Auto-merging src/config/sessions/session-transcript-rewrite-effects.ts
+Auto-merging src/config/sessions/session-transcript-worker-readers.ts
+Auto-merging src/config/sessions/session-transcript-worker.types.ts
+Auto-merging src/config/sessions/session-work-start.ts
+Auto-merging src/config/sessions/store-entry-shape.ts
+Auto-merging src/config/sessions/store-maintenance-preserve.ts
+CONFLICT (content): Merge conflict in src/config/sessions/store-maintenance-preserve.ts
+Auto-merging src/config/sessions/types.ts
+Auto-merging src/cron/isolated-agent/delivery-dispatch.double-announce.test.ts
+Auto-merging src/flows/doctor-health-contributions-initial.ts
+Auto-merging src/gateway/agent-turn/agent-request-preflight.ts
+Auto-merging src/gateway/agent-turn/agent-run-execution-phase.ts
+Auto-merging src/gateway/config-reload-plan.ts
+Auto-merging src/gateway/mcp-http.runtime.ts
+Auto-merging src/gateway/mcp-http.test.ts
+Auto-merging src/gateway/methods/core-descriptors.appended.ts
+CONFLICT (content): Merge conflict in src/gateway/methods/core-descriptors.appended.ts
+Auto-merging src/gateway/server-methods/agent.sessions-and-models.test-utils.ts
+Auto-merging src/gateway/server-methods/agent.test.ts
+Auto-merging src/gateway/server-methods/chat-pending-inputs.test.ts
+Auto-merging src/gateway/server-methods/core-handlers.ts
+Auto-merging src/gateway/server-methods/sessions-compact.ts
+Auto-merging src/gateway/server-methods/sessions-sharing.ts
+Auto-merging src/gateway/server-restart-sentinel.ts
+Auto-merging src/gateway/session-reset-service.ts
+Auto-merging src/gateway/test/server-sessions.test-helpers.ts
+Auto-merging src/gateway/tool-resolution.ts
+Auto-merging src/gateway/worker-environments/worker-turn-execution.test.ts
+Auto-merging src/gateway/worker-environments/worker-turn-prompt.ts
+CONFLICT (content): Merge conflict in src/gateway/worker-environments/worker-turn-prompt.ts
+Auto-merging src/gateway/worker-environments/worker-turn-user-message.ts
+Auto-merging src/hooks/bundled/session-memory/handler.ts
+Auto-merging src/infra/diagnostic-events.ts
+Auto-merging src/infra/diagnostic-trace-context.test.ts
+Auto-merging src/infra/diagnostic-trace-context.ts
+CONFLICT (content): Merge conflict in src/infra/diagnostic-trace-context.ts
+Auto-merging src/infra/node-sqlite.worker.test.ts
+Auto-merging src/infra/sqlite-worker-request-class.ts
+Auto-merging src/infra/system-events.ts
+Auto-merging src/infra/update-managed-service-handoff-lifecycle.test.ts
+Auto-merging src/logging/diagnostic-stability.ts
+Auto-merging src/logging/diagnostic.ts
+Auto-merging src/plugin-sdk/agent-harness-runtime.ts
+Auto-merging src/plugin-sdk/channel-ingress-test-runtime.ts
+Auto-merging src/plugins/session-entry-slot-keys.ts
+Auto-merging src/process/supervisor/adapters/child.ts
+Auto-merging src/process/supervisor/types.ts
+Auto-merging src/sessions/session-controller.mailbox-cleanup.ts
+CONFLICT (content): Merge conflict in src/sessions/session-controller.mailbox-cleanup.ts
+Auto-merging src/sessions/session-controller.mailbox-source.ts
+Auto-merging src/sessions/user-turn-transcript.ts
+Auto-merging src/state/openclaw-agent-db-schema-helpers.ts
+Auto-merging src/state/state-upgrade-databases.ts
+CONFLICT (content): Merge conflict in src/state/state-upgrade-databases.ts
+Auto-merging src/status/status-message.ts
+Auto-merging src/trajectory/runtime.ts
+Auto-merging src/tui/tui-pty-local.e2e.test.ts
+Auto-merging test/scripts/check-deadcode-exports.test.ts
+Auto-merging test/scripts/check-session-identity-ratchet.test.ts
+Auto-merging test/scripts/ci-node-test-plan.commands.test.ts
+Auto-merging test/scripts/control-ui-performance.test.ts
+Auto-merging test/scripts/lint-suppressions.test.ts
+Auto-merging test/sqlite-domain-command-classification.contract.test.ts
+Auto-merging test/vitest-projects-config.test.ts
+Auto-merging test/vitest/vitest.database-worker-core-paths.mjs
+Auto-merging test/vitest/vitest.gateway-server-paths.mjs
+Auto-merging test/vitest/vitest.unit-fast-paths.mjs
+CONFLICT (content): Merge conflict in test/vitest/vitest.unit-fast-paths.mjs

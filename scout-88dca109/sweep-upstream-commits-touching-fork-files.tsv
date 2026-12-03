@@ -1,0 +1,304 @@
+88dca10913	2	1	refactor(openai): move GPT-5 generation defaults into profiles (#211188)	scripts/plugin-sdk-surface-report.mts src/status/status-message.ts
+f6f331a48e	2	0	fix(channels): decide a channel sender's linked operator state once (#211417)	src/auto-reply/reply/get-reply.types.ts test/vitest/vitest.database-worker-core-paths.mjs
+f9bfc8c583	1	1	test(muse): pin prompt refresh on the bound session (#211521)	extensions/muse/harness.test.ts
+bf6f1dcb31	2	0	fix: let plugins uninstall promptly after Windows Gateway shutdown (#211158)	src/process/supervisor/adapters/child.ts src/process/supervisor/types.ts
+8b106b1b9b	4	1	refactor(gateway): remove shadowed update handler (#211509)	config/test-mock-exports-baseline.txt docs/reference/database-schemas/worker-access-inventory.md scripts/database-worker-inventory.mjs scripts/lib/ci-proof-test-inventory.mts
+7525df65b7	1	0	fix(macos): launch alert shows the CLI's schema refusal instead of generic credential steps (#201741)	apps/.i18n/native-source.json
+ae69e77302	2	1	fix: keep pinned tool definitions on every listing surface (#211458)	src/agents/agent-tools.prefix-stability.test.ts src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+a356ee8002	1	0	fix(sessions): keep the message tool definition when a session alternates sources (#211440)	src/agents/agent-tools.prefix-stability.test.ts
+6d08076b28	1	0	fix: let Doctor finish config repair after a plugin refresh (#211459)	docs/gateway/doctor/config-migrations.md
+a03c1b954f	1	0	fix(gateway): reload plugins when a provider selection moves the plugin set (#211449)	config/test-mock-exports-baseline.txt
+06d71378e1	1	1	fix(media): label voice transcripts without calling the sender untrusted (#211451)	extensions/discord/src/monitor/message-handler.context.ts
+b758f9eadb	1	0	fix: report access revocation and process Stop accurately (#211258)	config/session-identity-allowlist.txt
+41baedb2f2	4	2	feat: support account-qualified command owners (#210600)	docs/.generated/config-baseline.sha256 docs/tools/slash-commands.md scripts/plugin-sdk-surface-report.mts src/auto-reply/command-owner-facts.ts
+a78b27ec84	7	1	fix: stop a removed member’s work across paired workers (#211257)	config/session-identity-allowlist.txt src/agents/bash-tools.exec-runtime.ts src/agents/embedded-agent-runner/run-orchestrator.ts src/auto-reply/reply/agent-runner-execution-outcome.ts src/gateway/server-methods/sessions-sharing.ts src/sessions/session-controller.mailbox-source.ts test/vitest/vitest.gateway-server-paths.mjs
+a503a06803	5	1	fix: apply permission changes to the requesting session (#211256)	config/session-identity-allowlist.txt extensions/codex/src/app-server/attempt-startup.test.ts extensions/codex/src/app-server/attempt-startup.ts packages/gateway-protocol/src/compiled/protocol.generated/predicates.js test/vitest/vitest.database-worker-core-paths.mjs
+a9366d6c27	8	4	fix: recover queued work under its original requester (#211255)	src/agents/subagents/registry/subagent-registry-run-launch.ts src/auto-reply/reply/dispatch-from-config.lifecycle.ts src/auto-reply/reply/dispatch-from-config.ts src/auto-reply/reply/reply-agent-turn-preparation.ts src/auto-reply/reply/reply-turn-admission.ts src/auto-reply/reply/reply-turn-admission.types.ts src/auto-reply/reply/session.test.ts src/auto-reply/reply/session.ts
+2dc51bb77d	11	2	refactor(openclaw-id): move the Access page into core Control UI (#211104)	config/knip.config.ts config/session-identity-allowlist.txt docs/.generated/config-baseline.counts.json docs/.generated/config-baseline.sha256 docs/docs.json docs/gateway/doctor/config-migrations.md scripts/pr-lib/wrapper-components.txt src/flows/doctor-health-contributions-initial.ts src/gateway/config-reload-plan.ts test/scripts/check-deadcode-exports.test.ts test/scripts/control-ui-performance.test.ts
+e059b788da	2	0	fix(autoreview): keep prepared pass values out of host CLI options (#211353)	extensions/autoreview/src/tool.test.ts extensions/autoreview/src/tool.ts
+19a43f1589	1	0	fix: stop late update notices from older runs (#211260)	src/gateway/server-restart-sentinel.ts
+eb99c06a7f	6	2	fix: show a stopped Slack turn as Stopped, not Completed (#211321)	src/auto-reply/get-reply-options.types.ts src/auto-reply/reply/agent-runner-execute.ts src/auto-reply/reply/agent-runner-execution-lifecycle.test.ts src/auto-reply/reply/agent-runner-execution-outcome.ts src/auto-reply/reply/dispatch-from-config.lifecycle.ts src/auto-reply/reply/dispatch-from-config.prepare-context.ts
+ae8c16d297	1	0	fix: let configured OpenAI server compaction own its threshold (#211301)	src/agents/embedded-agent-runner/run/attempt-prompt-phase.ts
+46e37e6b7f	1	0	fix: keep a linked sender's role when they forward more than 16 messages at once (#211304)	test/vitest/vitest.database-worker-core-paths.mjs
+6d6b1a8fef	2	1	improve: speed up Discord thread resets and plugin session lookups (#211273)	scripts/plugin-sdk-surface-report.mts scripts/pr-lib/wrapper-components.txt
+49e02348d1	3	0	fix: show model retries in channel progress instead of going silent (#211285)	src/agents/embedded-agent-runner/run.timeout-triggered-compaction.test-support.ts src/agents/embedded-agent-runner/run/timeout-context-recovery.ts test/vitest/vitest.database-worker-core-paths.mjs
+bb3c19bf1b	2	0	fix(macos): update the bundled Gateway through the release launcher	apps/.i18n/native-source.json src/cli/command-catalog.ts
+e7c3449a7d	1	1	fix(slack): let plain thread replies reach a running mentioned turn (#211261)	extensions/slack/src/monitor/message-handler/prepare.ts
+3e634ace56	2	1	refactor(android): refresh older chat messages without a special Gateway request (#211096)	docs/gateway/protocol/rpc-session-control.md packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+731c973d1c	1	0	perf(agents): reuse skill read roots across tool assemblies (#211231)	src/agents/agent-tools.assembly.ts
+233aa67784	2	0	perf(agents): reuse historical token estimates during mid-turn compaction (#211198)	config/assertion-safety-baseline.txt src/agents/embedded-agent-runner/run/attempt-session-prepare.ts
+7ae3ae95fb	1	0	refactor: define GPT-5 prompt defaults in model profiles (#211177)	extensions/codex/src/app-server/thread-prompt.test.ts
+7127ef7833	1	0	fix: find hosted CI proof missing from GitHub run lists (#210922)	scripts/pr-lib/wrapper-components.txt
+797e841ecb	2	0	fix: preserve update outcomes and completion notices (#211125)	config/test-mock-exports-baseline.txt src/gateway/server-restart-sentinel.ts
+3fa8f28564	1	1	fix(ci): clear two unused exports from the dependency check (#211161)	src/agents/subagents/announce/subagent-announce-result.ts
+39f5823436	9	2	refactor(agents): keep one model profile through prompt and tool preparation (#211164)	extensions/codex/src/app-server/attempt-startup.ts extensions/codex/src/app-server/thread-lifecycle.adoption.test.ts extensions/codex/src/app-server/thread-prompt.test.ts extensions/codex/src/app-server/thread-prompt.ts extensions/codex/src/app-server/thread-supervision.ts extensions/copilot/src/tool-bridge.ts src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts src/agents/embedded-agent-runner/run/attempt-tool-prepare.ts src/agents/embedded-agent-runner/run/run-attempt-dispatch.ts
+9448865250	1	0	fix: show the original config backup after Doctor repairs (#210955)	config/test-mock-exports-baseline.txt
+1d823ecb64	34	7	Remove repository line-count limits and let the fork transport enforce file size (#210294)	config/knip.config.ts config/max-lines-baseline.txt extensions/codex/src/app-server/side-question.ts extensions/slack/src/monitor/message-handler/prepare.ts package.json packages/ai/src/providers/openai-chatgpt-responses.ts scripts/lib/ci-proof-test-inventory.mts scripts/lib/shrink-ratchet.mts scripts/lib/tsgo-core-test-shards.mts scripts/protocol-gen-swift.ts src/agents/cli-runner/prepare.test.ts src/agents/cli-runner/prepare.ts src/agents/embedded-agent-runner/compact.hooks.test.ts src/agents/embedded-agent-runner/run.overflow-compaction.harness.ts src/agents/harness/native-hook-relay.test.ts src/agents/harness/selection.test.ts src/agents/subagents/registry/subagent-registry.test.ts src/auto-reply/reply/agent-runner-memory.ts src/auto-reply/reply/agent-runner.runreplyagent.e2e.test.ts src/auto-reply/reply/get-reply-run.media-only.test.ts src/auto-reply/reply/session.test.ts src/auto-reply/reply/session.ts src/cli/capability-cli.test.ts src/cron/isolated-agent/delivery-dispatch.double-announce.test.ts src/gateway/mcp-http.test.ts src/gateway/methods/core-descriptors.appended.ts src/gateway/server-methods/agent.sessions-and-models.test-utils.ts src/gateway/session-reset-service.ts src/infra/diagnostic-events.ts src/logging/diagnostic-stability.ts src/logging/diagnostic.ts src/status/status-message.ts src/tui/tui-pty-local.e2e.test.ts test/scripts/lint-suppressions.test.ts
+a4e529481f	2	0	fix: recover once when a provider rejects earlier history (#211105)	src/agents/embedded-agent-runner/compaction-session-execution.ts src/agents/embedded-agent-runner/run/overflow-context-recovery.ts
+29096a8a26	1	0	fix: keep scheduled reminder notices across Gateway restarts (#210795)	src/infra/system-events.ts
+61d4eff0c4	7	2	fix: let a chat paused on provider review be reset (#211035)	docs/plugins/codex-harness.md extensions/codex/src/app-server/thread-lifecycle-run.ts extensions/codex/src/app-server/thread-policy.ts src/auto-reply/reply/session-initialization-admission.ts src/auto-reply/reply/session.ts src/config/sessions/session-work-start.ts src/gateway/session-reset-service.ts
+c9256e5866	10	4	feat(models): resolve Tool Search defaults from model profiles (#210863)	config/knip.config.ts extensions/copilot/src/tool-bridge.test.ts extensions/copilot/src/tool-bridge.ts package.json src/agents/agent-tools.assembly.ts src/agents/agent-tools.options.ts src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts src/agents/embedded-agent-runner/run/attempt-tool-prepare.ts
+2ff32dbd6c	36	4	docs: keep current instructions actionable without historical incident citations (#210940)	config/knip.config.ts extensions/discord/src/monitor/message-dispatcher.ts extensions/telegram/src/bot-message-context.session.ts packages/gateway-protocol/src/schema/agent.ts scripts/check-session-identity-ratchet.mts src/agents/agent-scope-config.ts src/agents/agent-tools.policy.ts src/agents/btw-stream.ts src/agents/command/attempt-execution.helpers.ts src/agents/embedded-agent-runner/compact.hooks.test.ts src/agents/embedded-agent-runner/compaction-session-execution.ts src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts src/agents/embedded-agent-runner/run/payloads.ts src/agents/embedded-agent-subscribe.handlers.messages.update.ts src/agents/embedded-agent-utils.ts src/agents/subagents/spawn/subagent-spawn-request.ts src/agents/subagents/spawn/subagent-spawn.test.ts src/agents/system-prompt-policy-sections.ts src/agents/system-prompt.ts src/auto-reply/reply/agent-runner-execution.ts src/auto-reply/reply/agent-runner-result-payloads.ts src/auto-reply/reply/agent-runner.runreplyagent.e2e.test.ts src/auto-reply/reply/dispatch-from-config.lifecycle.ts src/auto-reply/reply/get-reply-run-execute.ts src/auto-reply/reply/session.ts src/auto-reply/reply/source-reply-delivery-mode.ts src/cli/capability-cli/model.ts src/cli/update-cli/update-command-post-core.ts src/gateway/session-reset-service.ts src/hooks/bundled/session-memory/handler.ts src/infra/update-managed-service-handoff-lifecycle.test.ts src/plugin-sdk/agent-harness-runtime.ts src/process/supervisor/adapters/child.ts src/sessions/user-turn-transcript.ts src/state/openclaw-agent-db-schema-helpers.ts test/scripts/check-deadcode-exports.test.ts
+bade89ab57	1	0	fix: stop Doctor warning about healthy npm plugins in mixed profiles (#210373)	scripts/pr-lib/wrapper-components.txt
+dca228d93e	2	0	fix(chat): stop saying saved credentials were rejected after access was removed (#211131)	src/auto-reply/reply/agent-lifecycle-terminal.ts src/auto-reply/reply/session-event-automation.ts
+ab8e3b8139	1	0	fix(ci): avoid schema and benchmark false alarms for comment edits (#211074)	docs/reference/database-schemas/versioning.md
+d75d777269	1	0	fix: recognize two runtime-loaded test files in the unused-file scan (#211113)	config/knip.config.ts
+2d0c06ae54	1	0	fix(ui): local performance base comparison reports false plugin UI growth after a full build (#194905)	test/scripts/control-ui-performance.test.ts
+afe8426b50	3	2	fix(memory): preserve network provenance on subagent results (#209842)	src/agents/subagents/announce/subagent-announce-delivery.ts src/agents/subagents/announce/subagent-announce-result.ts src/agents/subagents/announce/subagent-announce.ts
+0cfb46a7c0	1	0	fix(ui): split files exceeding lint line caps (#210882)	config/test-mock-exports-baseline.txt
+950b947f8b	1	0	chore(models): capture the baseline for model profile migrations (#210861)	config/knip.config.ts
+a3ef1374fa	1	1	fix: restore the Gateway validator check for guest profiles (#211053)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+51d7571134	1	0	fix(startup): preserve launcher IPC with inherited compile cache (#211065)	node-compile-cache.mjs
+d062ee44ec	2	1	fix(android): refresh older Claude Code chat messages in batches (#209979)	docs/gateway/protocol/rpc-session-control.md packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+9c5a3fa806	2	1	fix: keep the existing browser test command working on protected runners (#210991)	package.json scripts/pr-lib/wrapper-components.txt
+decf962f80	1	0	fix(auto-reply): a typed /acp cancel stops the running ACP turn (#211037)	src/auto-reply/commands-registry.shared.ts
+b3cb9dc9a9	4	2	fix(ui): show the owning session name in Worktrees (#207318)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.d.ts packages/gateway-protocol/src/compiled/protocol.generated/predicates.js scripts/pr-lib/wrapper-components.txt src/gateway/methods/core-descriptors.appended.ts
+661415cd35	1	0	fix(google): fail Interactions turns that end with an unknown status (#210982)	packages/ai/src/providers/google-interactions.ts
+9de9fef23b	4	0	fix(slack): run agent button taps as the tapper's message (#210953)	extensions/slack/src/monitor/ingress.test.ts extensions/slack/src/monitor/ingress.types.ts extensions/slack/src/monitor/message-handler.test.ts extensions/slack/src/monitor/message-handler.ts
+9c75960a81	1	0	fix: preview updates after a global npm install moves to releases (#210775)	config/test-mock-exports-baseline.txt
+c7198c5c94	1	0	fix(cron): automations come back by themselves when their account returns (#210871)	src/auto-reply/reply/agent-lifecycle-terminal.ts
+a7709e4423	2	1	feat(chat): show generation speed for local models (#209827)	docs/.generated/config-baseline.sha256 src/config/schema.help.models.ts
+7dc97742ee	2	0	fix: keep attachment analysis notices out of chat bubbles (#210988)	src/auto-reply/reply/get-reply-run-context.ts src/auto-reply/templating.ts
+f75319d182	1	0	fix: avoid false context overflow in screenshot-heavy GPT-6 Astra chats (#210969)	src/agents/embedded-agent-runner/server-endpoint-compaction.ts
+f4926eede7	1	0	docs: remove tracker references from comments and skill guides (#210946)	extensions/autoreview/src/tool.ts
+1c18859013	3	1	fix: archive cold session history on delete and remove owned files on reset (#209293)	docs/reference/database-schemas/worker-access-inventory.md scripts/database-worker-inventory.mjs src/config/sessions/session-accessor.sqlite-lifecycle.ts
+e78ef9fbf1	1	0	fix(sessions): run a goal started as the first message of a new session (#210972)	test/vitest/vitest.gateway-server-paths.mjs
+72a44f99ab	1	1	fix(ci): clear three Gateway lint errors on main (#210873)	config/max-lines-baseline.txt
+d92d48b623	1	0	fix: keep automatic resets working after a placed background result (#210822)	config/assertion-safety-baseline.txt
+3ecdf29fde	1	0	fix(agents): an overload's stated wait no longer reads as an elapsed retry window (#210884)	src/auto-reply/reply/agent-runner-failure-reply.ts
+1d62ecb861	3	0	improve(agents): reduce tool preparation memory during embedded runs (#210968)	src/agents/agent-tools.assembly.ts src/agents/agent-tools.options.ts src/agents/embedded-agent-runner/run/attempt-tool-prepare.ts
+11a524887d	1	0	fix: exit the agent CLI when a yielded session is stopped (#210762)	config/session-identity-allowlist.txt
+e242d8545d	1	0	refactor: keep setup activation tests within the lint limit (#210975)	test/vitest/vitest.database-worker-core-paths.mjs
+4da1b1e1ce	1	0	fix: load less code when opening Chat or New Session (#209103)	config/assertion-safety-baseline.txt
+763bc60e59	6	0	fix(memory): keep recalled untrusted notes out of trusted memory (#209328)	config/assertion-safety-baseline.txt extensions/copilot/src/tool-bridge.ts scripts/pr-lib/wrapper-components.txt src/agents/cli-runner/types.ts src/agents/embedded-agent-runner/cli-backend-dispatch-transcript.test.ts src/agents/embedded-agent-runner/cli-backend-dispatch-transcript.ts
+2d2a838063	1	1	fix: reduce file matching during Docker seed packaging (#210446)	package.json
+2a3ee5b1f2	3	0	fix: keep accepted steering in forked Claude CLI sessions (#210843)	config/session-identity-allowlist.txt src/agents/cli-runner/prepare.ts src/agents/subagents/spawn/subagent-spawn-context.ts
+0ec7a8ed6b	1	0	fix: keep active Vitest runs alive during compilation (#210849)	scripts/pr-lib/wrapper-components.txt
+8a85547fbe	3	0	fix(auto-reply): explicitly separate recent history from the current request (#198092)	docs/concepts/messages.md src/auto-reply/reply/get-reply-run-context.ts src/auto-reply/reply/get-reply-run.media-only.test.ts
+12d7616d3a	1	0	fix(agents): run shell snapshot capture under the agent exec cgroup	config/test-mock-exports-baseline.txt
+ca01711736	1	0	fix(wear): resend or edit a message when delivery is uncertain (#210408)	apps/.i18n/native-source.json
+c2adeab284	1	1	fix(sessions): keep unfinished GitHub publications active during maintenance (#210518)	src/config/sessions/store-maintenance-preserve.ts
+09784b75db	1	0	fix: return from CLI agent turns after a subagent yield (#210267)	src/agents/command/attempt-execution.ts
+1d4e8601a4	1	0	docs(google): pull the Google AI Ultra plan pages for now (#210889)	docs/docs.json
+0a4051225f	1	0	fix(memory): backfill restored session messages only once (#208840)	docs/cli/memory.md
+1e989f3749	1	0	fix(macos): ask for Local Network and notifications only when they are needed (#210564)	apps/.i18n/native-source.json
+df0b81df93	1	0	fix: keep AWS Linux builds off undersized CrabBox leases (#210848)	scripts/pr-lib/wrapper-components.txt
+5bb94a1698	1	0	feat(ios): share documents and suggest agent conversations on iPhone (#210687)	apps/.i18n/native-source.json
+4944afffdc	1	0	fix(macos): tell a missing Claude Code login from an expired one and open its sign-in (#210565)	apps/.i18n/native-source.json
+84d721e7a9	1	0	improve(update): reduce POSIX package backup cleanup overhead (#188479)	scripts/database-worker-inventory.mjs
+23c10c1397	6	3	fix: show saved MCP sign-ins in Settings (#210166)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.d.ts packages/gateway-protocol/src/compiled/protocol.generated/predicates.js packages/gateway-protocol/src/schema-modules.ts scripts/check-protocol-registry.mts src/gateway/methods/core-descriptors.appended.ts src/gateway/server-methods/core-handlers.ts
+463dcc4337	2	1	fix: shorten PostgreSQL Gateway restarts without extending cron deadlines (#209609)	scripts/pr-lib/wrapper-components.txt src/state/state-upgrade-databases.ts
+b9464e6284	1	0	feat(skills): lint an agent’s installed skill references (#209691)	src/cli/command-catalog.ts
+b3fa57f66f	2	2	fix(discord): keep bot replies on the standalone mention (#209839)	extensions/discord/src/monitor/message-dispatcher.ts extensions/discord/src/monitor/message-handler.debounce-reply-target.test.ts
+17611a9121	1	0	fix(discord): quote the last message in queued reply batches (#210492)	extensions/discord/src/monitor/message-handler.process.ts
+efdc8f3908	3	1	fix(knowledge): distinguish new saves from redelivered tool calls (#208849)	docs/reference/database-schemas/worker-access-inventory.md scripts/database-worker-inventory.mjs src/agents/embedded-agent-runner/run/attempt-tool-prepare.ts
+c5d1c168e6	1	0	fix: keep rejected Claude drafts out of chat history (#210018)	src/agents/cli-runner/execute-process.ts
+a9eedf83fc	4	1	chore(release): close out 2026.12.1 on main (#210593)	extensions/codex/src/app-server/thread-lifecycle-run.ts extensions/codex/src/app-server/thread-policy.ts package.json src/agents/subagents/announce/subagent-announce-direct-delivery.ts
+e08b2abd4d	1	0	fix(ios): send large videos from Photos when a compressed copy fits (#210621)	apps/.i18n/native-source.json
+a3e55b7436	1	0	fix(ios): remove the subagent wait line from the chat transcript (#210812)	apps/.i18n/native-source.json
+2d17c8f696	1	0	feat(ios): follow the active chat from the Dynamic Island and Lock Screen (#210649)	apps/.i18n/native-source.json
+14470e6aea	1	0	fix: keep edited automations on time after a failed run (#210614)	docs/reference/database-schemas/versioning.md
+2e80440be9	1	0	feat(ios): browse linked pull requests without leaving the chat sheet (#210594)	apps/.i18n/native-source.json
+86e3c91fab	1	0	fix: keep Skill Workshop reviews when a later reply changes (#210187)	src/agents/session-fork-run.ts
+ac0aa51209	1	0	improve(ios): make plugins and skills easier to identify and manage (#210675)	apps/.i18n/native-source.json
+911eeb169f	1	0	fix(macos): stop showing process IDs and install paths during setup (#210561)	apps/.i18n/native-source.json
+efa2bfb4be	1	0	feat(ios): review system-agent changes without leaving chat (#210697)	apps/.i18n/native-source.json
+f0d57d2637	1	0	feat(ios): simplify the suggestion sheet's actions (#210637)	apps/.i18n/native-source.json
+800a67a594	1	0	fix(ios): match the web session tree in the sidebar and Sessions page (#210798)	apps/.i18n/native-source.json
+861e52fc3e	1	1	test(update): read the 2026.12.1 updater's own config backup in the published-driver lane (#210691)	package.json
+81c4ff9f26	1	0	fix(mcp): one-reply MCP sign-in as a button, without the taint gate (#210653)	config/assertion-safety-baseline.txt
+5ffa077a46	1	0	feat(ios): change a member's access level from Share (#210571)	apps/.i18n/native-source.json
+b0f5aa3f0a	1	0	feat(ios): share a chat and invite people from the header (#210552)	apps/.i18n/native-source.json
+1ed1e5b7c3	1	0	feat(ios): open the people in a shared chat from its header (#210432)	apps/.i18n/native-source.json
+7a989c709e	1	0	feat(ios): pick people to mention from the composer (#210579)	apps/.i18n/native-source.json
+1260d9db13	1	0	feat(ios): decide a suggestion from its sheet (#210440)	apps/.i18n/native-source.json
+79f8b54963	1	0	feat(ios): show when someone's suggestion waits for the owner (#210438)	apps/.i18n/native-source.json
+897971099a	1	0	feat(ios): show whom a reply answers in shared chats (#210412)	apps/.i18n/native-source.json
+9c41e5673e	1	0	feat(ios): show when a turn waits for the session creator’s approval (#210557)	apps/.i18n/native-source.json
+a68c8830af	1	0	feat(ios): show who wrote each message in shared chats (#210422)	apps/.i18n/native-source.json
+2dd098fdb0	3	1	ci: fail PRs that raise a schema reader floor (#209950)	docs/reference/database-schemas/versioning.md package.json scripts/pr-lib/wrapper-components.txt
+12e77204c0	1	0	feat(ios): show who is typing in shared chats (#210426)	apps/.i18n/native-source.json
+bc20f20cf6	1	0	perf(channels): select bundled metadata before projecting it (#210688)	config/test-mock-exports-baseline.txt
+238a23be11	1	0	refactor(ios): remove the retired offline Settings menu (#208976)	apps/.i18n/native-source.json
+9d020c3ecd	1	0	feat(ios): hide merged and closed pull request pills together (#210606)	apps/.i18n/native-source.json
+816a267d57	2	0	fix: keep plugin reloads from timing out during background memory maintenance (#209389)	extensions/memory-core/src/memory/manager-sync-base.ts extensions/memory-core/src/memory/manager.ts
+0e2a878439	1	0	fix(ios): offer Archive instead of Delete in chat actions (#210510)	apps/.i18n/native-source.json
+cddf2b55e6	1	0	fix(ios): keep images with their captions in assistant replies (#210522)	apps/.i18n/native-source.json
+29d3e4765b	1	0	fix: keep unrelated config saves from choosing a chat model (#210589)	docs/gateway/doctor/config-migrations.md
+65c6ae053c	1	0	fix(ios): show sub-sessions under their parent in the sidebar and Sessions page (#210551)	apps/.i18n/native-source.json
+aad2f59672	4	1	fix: explain why a prompt image could not be loaded (#210568)	src/agents/cli-runner/helpers.ts src/agents/embedded-agent-runner/run/images.test.ts src/agents/embedded-agent-runner/run/images.ts src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+94c51f8191	1	1	chore(release): close out 2026.11.13 on main (#209725)	package.json
+66264e8784	5	1	improve(ui): align noVNC observer handoff (#195469)	extensions/tsconfig.package-boundary.paths.json extensions/xai/tsconfig.json package.json scripts/lib/plugin-sdk-entrypoints.json scripts/lib/plugin-sdk-private-local-only-subpaths.json
+e59ea7f29d	1	0	improve(gateway): reduce CPU work for worker transcript checks (#210535)	config/knip.config.ts
+916b49dea0	2	2	feat(acpx): select Google Antigravity models in native chat (#210487)	docs/.generated/config-baseline.counts.json docs/.generated/config-baseline.sha256
+71330d4fbe	1	0	fix(exec): a model timeout below the default returns a handle instead of killing (#210504)	docs/gateway/background-process.md
+e9d7b2bcf7	4	3	feat: observe tool execution attempts and automatic exec reviews (#210409)	config/max-lines-baseline.txt packages/gateway-protocol/src/compiled/protocol.generated/predicates.js scripts/pr-lib/wrapper-components.txt src/agents/agent-tools.before-tool-call.wrapper.ts
+6adcc28c4b	2	0	fix: keep explicitly chosen runtimes when resetting chats (#210480)	src/config/sessions/types.ts src/plugins/session-entry-slot-keys.ts
+3872dc702e	4	0	fix: show chat names in message search	src/config/sessions/session-history-read-operation-kind.ts src/config/sessions/session-history-read-operation.worker.ts src/config/sessions/session-transcript-worker-readers.ts src/config/sessions/session-transcript-worker.types.ts
+08a1e0af76	1	0	fix(discord): let Bun run the Gateway transcript capture test (#210452)	extensions/discord/test-api.ts
+36cd4ef7f3	2	1	feat: report worker-local model calls and HTTP attempts to Gateway observers (#210419)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js scripts/pr-lib/wrapper-components.txt
+27546d25c8	1	0	docs: add 2026.12.1 release notes (#207965)	docs/docs.json
+0b45eee64b	1	0	fix(ios): open approval reviews on the first tap (#210128)	apps/.i18n/native-source.json
+391dbfc190	2	0	fix(agents): name the stored reason when auth profiles are in cooldown (#209991)	src/auto-reply/reply/agent-lifecycle-terminal.ts src/auto-reply/reply/agent-runner-failure-reply.ts
+41397ed894	1	1	improve(ci): batch broad test inventory planning (#210403)	test/vitest/vitest.unit-fast-paths.mjs
+fd0eca6050	1	0	fix: let long chats resume after compaction in small context windows (#209731)	src/agents/embedded-agent-runner/run/overflow-context-recovery.ts
+22b62949e3	2	1	fix(startup): require legacy evidence before preserving a model (#210299)	docs/gateway/doctor/config-migrations.md src/state/state-upgrade-databases.ts
+2915cfc4ce	1	1	fix(ci): avoid sibling lookup for explicit test files (#210389)	test/vitest/vitest.unit-fast-paths.mjs
+3d0e232d5a	1	0	feat(macos): unify the onboarding AI picker and sign-in (#201296)	apps/.i18n/native-source.json
+622184b937	1	0	improve: call the account sign-in list Signed-in devices and move node pairing out of the account menu (#210273)	apps/.i18n/native-source.json
+5c745f1a49	4	1	perf(agents): resize each managed history image once instead of on every model request (#210269)	scripts/pr-lib/wrapper-components.txt src/agents/embedded-agent-runner/run/attempt-setup.ts src/agents/embedded-agent-runner/run/images.ts src/agents/embedded-agent-runner/run/prompt-image-preparation.ts
+9fcbd555b9	1	0	improve(macos): set up this Mac in fewer steps on first launch (#202613)	apps/.i18n/native-source.json
+f8cae8c5f3	1	0	fix: avoid blocking SQLite reads during async startup (#210308)	src/infra/node-sqlite.worker.test.ts
+ee25306612	1	0	feat(minimax): add native H3 image parity for size, output format, and validation (#210123)	src/cli/capability-cli.test.ts
+fd91ec8b51	1	0	feat(minimax): add native MiniMax H3 V2 video generation support (#210127)	config/assertion-safety-baseline.txt
+6ca38b50c4	1	0	fix(clawrouter): bind OpenCode conversation headers to proxy sessions (#192243)	config/assertion-safety-baseline.txt
+60b13de868	1	0	fix(compaction): keep a CLI session's runtime off the configured compaction model (#210185)	src/agents/embedded-agent-runner/compact.hooks.test.ts
+bf8bec5636	1	0	fix: enable plugins installed again after uninstall	test/vitest/vitest.database-worker-core-paths.mjs
+7fa54a9b61	1	0	fix(openclaw-id): link a first account from a device sign-in only when its verified email matches the sign-in (#206978)	test/vitest/vitest.gateway-server-paths.mjs
+fce1484e69	2	0	fix: count skills read through the CLI MCP bridge (#209509)	src/agents/cli-runner/prepare.ts src/agents/cli-runner/types.ts
+021568e908	1	0	fix: bring the unpacked npm package back under 320 MiB (#210199)	config/assertion-safety-baseline.txt
+5e1751fe40	1	0	fix(ci): honor retry and worker budgets in test plans (#210245)	scripts/lib/ci-node-test-plan.mts
+ebe3cf1b46	11	3	fix(slack): deliver queued DM answers once without reopening the conversation (#209105)	extensions/agentsapi/agentsapi-tools.ts extensions/slack/src/monitor/message-handler/prepare.ts src/agents/embedded-agent-subscribe.handlers.messages.lifecycle.ts src/agents/embedded-agent-subscribe.stream-rendering.ts src/auto-reply/reply/agent-runner-embedded-candidate.ts src/auto-reply/reply/followup-runner.ts src/auto-reply/reply/get-reply-run-execute.ts src/auto-reply/reply/queue/delivery-context.ts src/auto-reply/reply/queue/envelope.ts src/auto-reply/reply/reply-agent-turn-preparation.ts src/channels/inbound-event/context.ts
+05e493e03d	1	0	fix(cron): catch up edited cron schedules after a Gateway crash (#210020)	docs/reference/database-schemas/versioning.md
+074c90554b	2	1	feat: let read-all guests work in sessions they are invited to (#210195)	docs/.generated/config-baseline.sha256 src/config/schema.help.core.ts
+aab9037827	1	0	fix: finish progress-card refreshes after their tools settle (#209998)	src/agents/embedded-agent-runner/run/attempt-session-prepare.ts
+492ecbcbf4	4	0	fix: mark memory writes after OpenAI hosted search as untrusted (#209312)	packages/ai/src/providers/openai-chatgpt-responses.ts src/agents/embedded-agent-runner/run/attempt-setup.test.ts src/agents/embedded-agent-runner/run/attempt-setup.ts test/vitest/vitest.database-worker-core-paths.mjs
+24c68d5834	2	1	fix(sessions): recover pending transcript exports on delete retry (#209378)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js src/config/sessions/session-accessor.sqlite-lifecycle.ts
+977c6f8213	1	0	fix(agents): keep configured owners on session relay turns (#208879)	src/agents/command/attempt-execution.ts
+98d4a2de86	6	0	fix(discord): quote only the first chunk of a batched answer (#209181)	docs/channels/discord/messaging.md extensions/discord/src/monitor/message-handler.process-reply-runtime.ts extensions/discord/src/monitor/message-handler.process.ts extensions/discord/test-api.ts src/auto-reply/reply-payload.ts test/vitest/vitest.database-worker-core-paths.mjs
+0a49f93c93	1	0	fix: let read-only viewers unpin chats outside the loaded sidebar page (#209838)	config/assertion-safety-baseline.txt
+61ad09191d	1	1	improve: shorten PostgreSQL Gateway restarts during legacy checks (#210008)	src/state/state-upgrade-databases.ts
+f205ea2700	1	0	fix(wear): keep watch drafts with the chat where they started (#209568)	apps/.i18n/native-source.json
+0114889dc9	2	0	fix(gateway): stop a preparing message when its sender loses write access (#209423)	src/gateway/server-methods/sessions-sharing.ts src/sessions/session-controller.mailbox-source.ts
+fad341a76a	1	0	improve: reduce startup work for config writes and dashboard handoffs (#209282)	scripts/pr-lib/wrapper-components.txt
+606b0af650	3	0	fix(cli): keep waiting while Gateway inference produces output (#209408)	src/cli/capability-cli/model.ts src/gateway/agent-turn/agent-run-execution-phase.ts src/gateway/server-methods/agent.test.ts
+f45252aea9	4	0	fix: keep stopped turns in Claude forks after a message-tool reply (#209790)	config/session-identity-allowlist.txt src/agents/cli-runner/execute-process.ts src/config/sessions/session-accessor.sqlite-transcript-store.test.ts src/config/sessions/session-transcript-rewrite-effects.ts
+ffa1dd3690	1	0	fix(doctor): keep automations on their saved account when Doctor renames it (#209628)	docs/gateway/doctor/config-migrations.md
+c327a5c434	5	0	fix(agents): include the spawning prompt in Claude CLI forks (#209909)	src/agents/cli-runner/prepare.ts src/agents/subagents/spawn/subagent-spawn-context.ts src/config/sessions/session-entry-projection.ts src/config/sessions/session-entry-public-patch.ts src/plugins/session-entry-slot-keys.ts
+c85c4b0c26	2	0	fix: deliver the chat reply after repeated Gateway restarts (#210130)	src/auto-reply/reply/session-event-contract.ts test/vitest/vitest.database-worker-core-paths.mjs
+eb6807a421	1	0	fix: keep stopped turns in Claude forks after compaction (#209281)	src/config/sessions/types.ts
+777c1bd415	1	0	fix: apply config and automation migrations after an upgrade (#209939)	docs/gateway/doctor/config-migrations.md
+066ceba68e	1	0	feat(clawrouter): consume qualified xAI web search offers (#191971)	test/vitest/vitest.database-worker-core-paths.mjs
+7182d5b264	22	4	fix(gateway): every run cancellation names its cause and logs it once (#209944)	src/agents/subagents/registry/subagent-registry-lifecycle-announce-cleanup.ts src/auto-reply/reply/agent-runner-execution-lifecycle.test.ts src/auto-reply/reply/agent-runner.runreplyagent.e2e.test.ts src/auto-reply/reply/agent-runner.stalled-turn.test.ts src/auto-reply/reply/dispatch-from-config.ingress-retry.test.ts src/auto-reply/reply/followup-runner.heartbeat-drain.test.ts src/auto-reply/reply/get-reply-run.media-only.test.ts src/auto-reply/reply/queue.drain-generation.test.ts src/auto-reply/reply/queue/cleanup.ts src/auto-reply/reply/queue/lifecycle.test.ts src/auto-reply/reply/queue/state.ts src/auto-reply/reply/session-reset-cleanup.test.ts src/auto-reply/reply/session-reset-cleanup.ts src/auto-reply/reply/session-rollover-mutation.ts src/channels/message/ingress-drain.watchdog.test.ts src/gateway/server-methods/agent.sessions-and-models.test-utils.ts src/gateway/server-methods/chat-pending-inputs.test.ts src/gateway/server-methods/sessions-compact.ts src/gateway/session-reset-service.ts src/gateway/test/server-sessions.test-helpers.ts src/sessions/session-controller.mailbox-cleanup.ts src/sessions/session-controller.mailbox-source.ts
+521a22711b	2	0	fix(feishu): let follow-up messages reach a running turn (#210140)	extensions/feishu/src/monitor.message-handler.ingress.test.ts extensions/feishu/src/monitor.message-handler.ts
+9164cb739b	1	0	fix: avoid rebuilding the Codex conversation list when an unrelated agent is added	docs/plugins/codex-harness.md
+892fa9ed68	3	2	fix: reopen the completed Template chat after a disconnect during setup	packages/gateway-protocol/src/compiled/protocol.generated/predicates.d.ts packages/gateway-protocol/src/compiled/protocol.generated/predicates.js src/gateway/methods/core-descriptors.appended.ts
+57fe010dd2	2	0	fix: release child results when queued turns finish with a pending tool (#210102)	src/auto-reply/reply/agent-runner-execution.types.ts src/auto-reply/reply/agent-runner-fallback-candidate.ts
+95dcfc1ef8	1	0	fix(auto-reply): keep chain billing guidance ahead of the last provider's copy (#210116)	src/auto-reply/reply/agent-runner-failure-reply.ts
+a142f196aa	2	1	improve: avoid Gateway setup for the client callsite check (#210063)	test/vitest-projects-config.test.ts test/vitest/vitest.unit-fast-paths.mjs
+a07ac0cda4	2	0	fix(google): bind explicit router continuation to its original request (#192147)	extensions/google/transport-stream.ts packages/ai/src/transports/model-request-body.ts
+8e127bfbb0	1	0	feat(macos): sign in with my Tailscale account on a saved Serve Gateway (#210053)	apps/.i18n/native-source.json
+b364ffc183	7	0	fix: show a steered person the missing-answer or failure notice when an automatic turn ends silent (#209929)	src/auto-reply/reply/agent-runner-error-handler.ts src/auto-reply/reply/agent-runner-execution-results.test.ts src/auto-reply/reply/agent-runner-execution.ts src/auto-reply/reply/agent-runner-fallback-settlement.ts src/auto-reply/reply/agent-runner-result-payloads.ts src/auto-reply/reply/agent-runner-result.ts src/auto-reply/reply/source-reply-delivery-mode.ts
+864c7aa621	1	0	feat(ios): sign in with my Tailscale account on a Serve Gateway (#163765)	apps/.i18n/native-source.json
+b8d1ead8fc	1	0	fix(agents): keep a nested tool's real result when recording it fails (#209967)	test/vitest/vitest.database-worker-core-paths.mjs
+634f2ceeac	1	0	feat: receive OpenClaw notifications in Telegram, with a clear reason when Telegram refuses (#209743)	docs/plugins/sdk-channel-outbound.md
+1e22660c17	1	0	fix(agents): show the requested route in fallback failure cards (#209947)	src/auto-reply/reply/agent-runner-failure-reply.ts
+32d69da9c5	1	0	fix(sessions): name the after-answer step in reply watchdog logs (#209906)	docs/logging.md
+bc8357351e	2	1	chore(update): keep src/update from growing (#209739)	config/knip.config.ts package.json
+b643d28bad	3	1	feat: notify about agent replies only in sessions involving you, and never into the conversation they came from (#209039)	config/assertion-safety-baseline.txt packages/gateway-protocol/src/compiled/protocol.generated/predicates.js src/auto-reply/reply/agent-runner-execution.ts
+50656e4d8d	2	1	feat: let members link their own chat accounts with a code from their profile (#207812)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js test/vitest/vitest.database-worker-core-paths.mjs
+a4faa9f2a3	2	0	fix(ci): scan sealed worker entries from the build manifest (#209859)	config/knip.config.ts test/scripts/check-deadcode-exports.test.ts
+e5f4725694	1	0	refactor(doctor): remove the gemini pilot migration (#209893)	docs/gateway/doctor/config-migrations.md
+d55ddb60fd	1	0	fix: count batched messages a channel drops for a Stop (#209875)	src/auto-reply/templating.ts
+b653ab694d	2	1	fix: keep subagent cleanup running when one requester transcript is archived (#209887)	src/agents/subagents/registry/subagent-registry-sweeper-lifecycle.test.ts src/agents/subagents/registry/subagent-registry-sweeper.ts
+c30587a9c6	1	0	fix: start turns faster in long sessions that have compacted (#209869)	scripts/database-worker-inventory.mjs
+e7c798838f	1	0	perf(ci): reuse full-volume baseline summaries (#209750)	scripts/lib/ci-node-test-plan.mts
+087a5680dc	1	0	fix(skills): keep the configured skills catalog in sandboxes and worker environments (#209797)	src/auto-reply/reply/commands-system-prompt.test.ts
+26edc989b1	1	0	fix(subagents): settle a Stop-retired result through the kernel's requester-batch rule (#209824)	src/agents/subagents/registry/subagent-registry-lifecycle-wake.ts
+45de3e4e68	1	0	feat: richer chat app and push notifications with brief summaries at Detailed (#208573)	scripts/pr-lib/wrapper-components.txt
+deeea1863d	7	0	fix: deliver the answer before an unfinished-plan follow-up turn (#209592)	src/agents/embedded-agent-runner/types.ts src/agents/harness/selection.test-support.ts src/auto-reply/reply/agent-runner-result.ts src/auto-reply/reply/followup-runner.ts src/auto-reply/reply/queue/enqueue.ts src/auto-reply/reply/queue/followup-run-payload.types.ts src/auto-reply/reply/reply-agent-turn-preparation.ts
+1fba1127d8	1	1	fix(ci): remove real-time wait from ClawRouter search test (#209843)	test/vitest/vitest.unit-fast-paths.mjs
+657f86cfb8	1	1	fix: keep cache prewarms on the session’s pinned tools (#209801)	src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts
+b42810fe87	1	0	improve(ci): avoid repeated checks in test planning (#209834)	scripts/lib/ci-node-test-plan.mts
+2d91e2bd57	1	0	fix(config): report billing-route changes from the config commit (#209819)	scripts/pr-lib/wrapper-components.txt
+adde168753	1	0	fix: package transcript reads in sealed worker deployments (#209639)	scripts/pr-lib/wrapper-components.txt
+c3721fde1a	1	0	fix(agents): keep long provider tool-call ids in nested tool activity (#209816)	src/trajectory/runtime.ts
+10b618c8bc	1	0	fix(ci): preserve hourly tooling capacity during final packing (#209807)	scripts/lib/ci-node-test-plan.mts
+b5c5cdb525	1	1	feat(notifications): alert OpenClaw ID owners in Web Push and chat apps (#208525)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+516a2b43fe	1	1	perf(ci): avoid runtime builds for locale tests (#209787)	test/vitest/vitest.unit-fast-paths.mjs
+c52fb7d3d8	1	0	fix(subagents): record a committed result as delivered when a Stop retires its wake (#209796)	src/agents/subagents/registry/subagent-registry-lifecycle-wake.ts
+584d0dc626	1	0	test(agents): retain a readable image after an unreadable prompt path (#209698)	src/agents/embedded-agent-runner/run/images.test.ts
+490aa86c2b	1	0	fix(ci): keep hourly test planning within capacity (#209768)	scripts/lib/ci-node-test-plan.mts
+63305d14c8	1	0	fix(auth): stop credential saves from writing the auth order (#209753)	config/test-mock-exports-baseline.txt
+bf8be600d2	1	0	docs: add 2026.11.13 patch release notes (#209758)	docs/docs.json
+fa15eca2e0	1	0	fix(feishu): keep native topic-group conversations in one session (#209722)	config/test-mock-exports-baseline.txt
+bb6351e45e	1	1	feat: link chat accounts to people when approving DM access or setting up your operator account (#207784)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+bb019d6984	1	0	feat: let channel plugins map a user ID to a direct-message target (#207777)	docs/plugins/sdk-channel-outbound.md
+cd16e2f37f	1	0	fix(knip): model abort.runtime's lazy-loaded reply dispatch consumer (#209738)	config/knip.config.ts
+b38f948113	3	2	fix(talk): apply Talk thinking level and Fast mode to STT/TTS replies (#204683)	docs/.generated/config-baseline.sha256 packages/gateway-protocol/src/compiled/protocol.generated/predicates.js src/config/schema.help.core.ts
+d4a119dd64	2	0	fix(agents): attach an image named by its path and file URL once (#209715)	src/agents/embedded-agent-runner/run/images.test.ts src/agents/embedded-agent-runner/run/images.ts
+8dfaf6f55b	2	0	fix: say what a Stop actually stopped (#209660)	config/test-mock-exports-baseline.txt docs/gateway/protocol/rpc-session-control.md
+b64d86516c	1	0	improve(ios): tidy the Task progress sheet (#209063)	apps/.i18n/native-source.json
+9ce520c995	2	1	fix: preserve worker input timestamps across replay (#209638)	src/gateway/worker-environments/worker-turn-prompt.ts src/gateway/worker-environments/worker-turn-user-message.ts
+09d98ca4ff	2	0	fix: avoid reading the indexing backlog for transcript searches (#209614)	src/infra/sqlite-worker-request-class.ts test/sqlite-domain-command-classification.contract.test.ts
+2a9fc67da2	4	0	fix(gateway): select Stop and withdrawal work by chat membership (#209497)	config/session-identity-allowlist.txt scripts/check-session-identity-ratchet.mts src/gateway/server-methods/sessions-compact.ts test/scripts/check-session-identity-ratchet.test.ts
+d180f5981a	1	0	docs: rename Liquid Inference to Architect Inference (#205280)	docs/docs.json
+deeba719e7	1	0	fix(talk): keep accepted agent work running when Gateway or Control UI Talk ends or drops (#206321)	config/session-identity-allowlist.txt
+55b160c675	1	0	fix: keep every Claude CLI reply in chat history after the CLI session changes (#196092)	src/agents/cli-runner/execute-process.ts
+95fba4f96a	6	2	fix: let Claude CLI plugins recognize direct requests from their owner (#209262)	src/agents/openclaw-tools.ts src/auto-reply/reply/get-reply-run-execute.ts src/gateway/agent-turn/agent-request-preflight.ts src/gateway/mcp-http.runtime.ts src/gateway/tool-resolution.ts src/plugin-sdk/channel-ingress-test-runtime.ts
+cc308fdcef	1	0	fix: show when SQLite maintenance temporarily hides update progress (#209295)	config/test-mock-exports-baseline.txt
+01b517acfc	1	0	fix: keep quiet automation checks from bumping their chat (#209453)	src/auto-reply/reply/agent-runner-execution.ts
+9766233a75	2	0	fix(ci): keep hosted timings out of native partitions (#209513)	scripts/lib/ci-node-test-plan.mts test/scripts/ci-node-test-plan.commands.test.ts
+cdd1fb5b09	1	0	fix(build): keep the plugin SDK artifact check out of user builds (#209456)	scripts/build-all.mts
+051819edd3	1	0	fix(apple): keep accepted work running after End Talk (#206329)	apps/.i18n/native-source.json
+2b70bc7704	1	0	fix(ci): keep dead-code tests stable when imports move (#209445)	test/scripts/check-deadcode-exports.test.ts
+ecef59f3db	4	2	feat(talk): let Talk choose its own speech-to-text provider (#204674)	docs/.generated/config-baseline.counts.json docs/.generated/config-baseline.sha256 src/config/schema.help.core.ts src/config/schema.labels.ts
+ad2aa39368	1	0	feat(apple): add Talk status chimes (#204362)	apps/.i18n/native-source.json
+d5a326705d	1	0	fix(ci): let measured hosted plans fit the job budget (#209414)	scripts/lib/ci-node-test-plan.mts
+cdf46ecc64	1	0	fix(models): honor disabled fallbacks when the primary is excluded (#198202)	scripts/pr-lib/wrapper-components.txt
+eb301f8c3d	1	1	fix(agents): honor progress from running tools (#209325)	src/agents/agent-tools.before-tool-call.wrapper.ts
+babdd477cb	1	0	fix: reveal saved progress updates selected in chat search (#208832)	docs/gateway/protocol/rpc-session-control.md
+75bcc478e0	1	0	fix: stop posting images the agent only looked at when it stays silent (#204647)	docs/concepts/messages.md
+87215ed1db	1	0	fix: an automation turn in a chat is that chat's run (#209357)	src/auto-reply/reply/agent-runner-execution.ts
+b07f30a39b	1	0	fix(gateway): explain credential placeholders that block a goal (#209364)	src/config/sessions/session-run-lifecycle-projection.ts
+ddf89d0942	1	0	fix(gateway): only an admin, the session creator or the starter stops unowned work (#208792)	src/auto-reply/reply/reply-source-binding.ts
+2df5c33c20	2	1	improve: reduce tracing overhead for incoming Gateway frames (#209333)	src/infra/diagnostic-trace-context.test.ts src/infra/diagnostic-trace-context.ts
+61d50e8563	1	0	fix(cron): preserve one-shot retries across pause and Run now (#209215)	docs/automation/cron-jobs/managing-jobs.md
+32237cfe8f	1	1	fix(slack): keep follow-ups in threads the bot started (#209278)	extensions/slack/src/monitor/message-handler/prepare.ts
+a479b3def9	1	0	fix: explain Codex workspace sandbox failures and preserve Ubuntu host policy (#209017)	src/flows/doctor-health-contributions-initial.ts
+5d27d7da0c	1	0	fix: show Linux Quick Chat errors after reconnecting (#209253)	config/knip.config.ts
+dba031d8de	5	1	fix(discord): keep requests separate from mentions aimed at others (#209237)	config/assertion-safety-baseline.txt extensions/discord/src/monitor/message-dispatcher.ts extensions/discord/src/monitor/message-handler.hydration.ts extensions/discord/src/monitor/message-handler.preflight.ts extensions/discord/src/monitor/message-handler.preflight.types.ts
+c3a1671154	1	0	docs(google): add Google AI Ultra plan guide (#209331)	docs/docs.json
+a54e58b0ef	1	1	fix: show what an MCP server is asking you to approve (#208154)	packages/gateway-protocol/src/compiled/protocol.generated/predicates.js
+4e486fd917	1	0	fix(ci): remove unused internal exports (#209241)	src/config/sessions/types.ts
+63b6a394f4	1	1	fix(ci): bootstrap timing refits from installed tooling (#209198)	package.json
+d7604801b6	3	0	fix(whatsapp): honor quote modes on immediate and queued media replies (#208864)	src/auto-reply/get-reply-options.types.ts src/auto-reply/reply-payload.ts src/auto-reply/reply/queue/followup-run-payload.types.ts
+1070a357d8	1	0	refactor: read paths find a run's chat through its controller owner (#209171)	config/session-identity-allowlist.txt
+a295f17a20	2	0	fix: keep stopped turns in forked Claude chats (#209000)	config/session-identity-allowlist.txt src/agents/cli-runner/types.ts
+24b3c49201	3	0	fix: keep later parent turns out of forked Claude chats (#209083)	config/test-mock-exports-baseline.txt src/agents/command/attempt-execution.helpers.ts src/agents/command/attempt-execution.ts
+d083478c45	1	0	feat(doctor): move Google AI Ultra plan pilot state to the google provider (#208966)	docs/gateway/doctor/config-migrations.md
+7b3164cb3a	1	0	fix: unpin group chats dropped back onto Groups	config/assertion-safety-baseline.txt
+270252f128	4	3	fix: keep forwarded Discord messages with their notes in a burst (#209126)	config/max-lines-baseline.txt extensions/discord/src/monitor/message-handler.context.ts extensions/discord/src/monitor/message-handler.preflight-history.ts extensions/discord/src/monitor/message-handler.preflight.ts
+f996c4c1ee	1	0	fix(ci): retain measured costs when splitting PR tooling (#209179)	scripts/lib/ci-node-test-plan.mts
+2a36e52f0d	1	0	fix(ci): keep Gateway test suites within file limits (#209150)	src/gateway/worker-environments/worker-turn-execution.test.ts
+d3c7fccf40	5	2	fix: name the shell in headless agent prompts (#209106)	config/test-mock-exports-baseline.txt src/agents/embedded-agent-runner/prepared-compaction-runtime.ts src/agents/embedded-agent-runner/run/attempt-system-prompt-prepare.ts src/auto-reply/reply/commands-system-prompt.test.ts src/auto-reply/reply/commands-system-prompt.ts
+f71e961cd5	11	2	fix: preserve the Codex parent thread when a chat resumes after a Gateway restart (#206821)	src/agents/agent-tools.assembly.ts src/agents/embedded-agent-runner/run/run-attempt-dispatch.ts src/agents/openclaw-tools.ts src/agents/openclaw-tools.types.ts src/auto-reply/reply/session.ts src/config/sessions/session-accessor.sqlite-entry-mutation.ts src/config/sessions/session-entry-projection.ts src/config/sessions/session-entry-write-policy.ts src/config/sessions/store-entry-shape.ts src/config/sessions/types.ts src/plugins/session-entry-slot-keys.ts
+777300b442	1	0	fix(cron): wait for provider resets before retrying one-shot jobs (#209107)	docs/automation/cron-jobs/managing-jobs.md
+420078fac4	2	0	feat(google): sign in with Google AI Ultra plan (#208947)	extensions/google/transport-stream.ts packages/ai/src/providers/google-interactions.ts
+670e02ebeb	1	0	fix(ios): show the Automations tip with a native close button (#209048)	apps/.i18n/native-source.json
+3cc4367696	1	0	feat(ios): check usage and plan limits without leaving the app (#207462)	apps/.i18n/native-source.json
+d3fcd80775	1	0	fix(ios): open linked sessions from chat messages (#209098)	apps/.i18n/native-source.json
+fcba24911f	1	0	fix(memory): skip startup size scans for unindexed sessions (#209073)	extensions/memory-core/src/memory/manager-session-sync-ops.ts
+a194edaf29	5	0	fix: show the wait state of every steer you send into a busy chat (#209070)	config/session-identity-allowlist.txt docs/concepts/queue-steering.md src/auto-reply/reply/queue/enqueue.ts src/gateway/server-methods/chat-pending-inputs.test.ts src/sessions/session-controller.mailbox-source.ts
+1084d22f8e	3	2	fix: let scheduled automations read their complete checkpoint (#208783)	extensions/codex/src/app-server/dynamic-tool-build.ts extensions/codex/src/app-server/thread-lifecycle-io.ts extensions/codex/src/app-server/thread-lifecycle-types.ts
+0932072594	2	1	fix(ci): track native system inspector consumer (#209096)	config/knip-dynamic-consumers.mjs test/scripts/check-deadcode-exports.test.ts
+d0befc6ffe	1	1	fix(state): keep the Gateway's state database lock during startup classification (#208920)	src/state/state-upgrade-databases.ts
+2e4acbefd6	1	0	fix(ci): model the exec approvals conflict helper as a Knip entry (#209042)	config/knip.config.ts
+e37f62296a	2	0	fix(doctor): honor explicit macOS Gateway stops during recovery (#208597)	config/test-mock-exports-baseline.txt docs/gateway/restart-recovery.md
+00e45b0355	1	0	chore: reduce gateway startup and session test maintenance (#209015)	config/test-mock-exports-baseline.txt
+4666164900	1	0	fix(codex): keep remote workers when only the OpenClaw version changes (#206231)	extensions/codex/src/app-server/thread-lifecycle-run.ts
+18fa3692c9	1	0	fix: let agents reuse the model shown in Claude CLI prompts (#208999)	src/agents/cli-runner/prepare.ts
+399bf1f4c8	1	0	fix(agents): report an unkeepable compaction as an unshrinkable request (#208918)	src/agents/embedded-agent-runner/compact-reasons.ts
+4f15f4ed85	1	0	fix(update): use the running release when updating from another checkout (#208822)	test/vitest/vitest.database-worker-core-paths.mjs
+82c6df86fd	2	1	fix(discord): leave lone messages unquoted in batched reply mode (#208923)	extensions/discord/src/monitor/message-handler.context.test.ts extensions/discord/src/monitor/message-handler.context.ts
+dbf2924e58	1	0	fix: explain when a required account cannot serve a model route (#208739)	src/auto-reply/reply/agent-runner-error-handler.ts
+f7ccd91410	1	0	refactor(ios): remove unreachable settings and automation controls (#208958)	apps/.i18n/native-source.json
+cd0a36cacb	1	0	improve(ci): avoid unused adaptive scoring work (#208926)	config/knip.config.ts
+aceab11c69	6	2	fix(whatsapp): quote the first queued swipe-reply answer (#208791)	src/auto-reply/get-reply-options.types.ts src/auto-reply/reply/agent-runner-result-accounting.ts src/auto-reply/reply/agent-runner-result.ts src/auto-reply/reply/get-reply-run-execute.ts src/auto-reply/reply/queue/followup-run-payload.types.ts test/vitest/vitest.database-worker-core-paths.mjs
+85c1339062	1	0	feat(ios): show build details at the bottom of Settings (#208944)	apps/.i18n/native-source.json
+674ae3e14b	2	1	fix: goals stop after native child-result handoffs (#193024)	src/auto-reply/reply/agent-runner-execute.ts src/auto-reply/reply/followup-runner.ts
+59b9268bbe	1	0	fix: price the warm compaction summary on the turn's measured context (#208893)	src/agents/embedded-agent-runner/run/attempt-prompt-submit.ts
+11fcd2cfdb	1	0	fix(history): one message over the 8 MiB page limit no longer makes a session unreadable (#203444)	scripts/pr-lib/wrapper-components.txt
+fb0c3c12ca	2	0	fix: show why a chat request exceeds the provider’s token limit (#208868)	src/agents/embedded-agent-runner/run/overflow-context-recovery.ts src/auto-reply/reply/agent-runner-fallback-settlement.ts
+c5c1dc278a	1	0	fix(ci): include provider rejection text in PR tooling (#208891)	scripts/pr-lib/wrapper-components.txt
+5f8a700891	2	0	fix: use the same clock icon for Automations (#208539)	apps/shared/OpenClawKit/Sources/OpenClawKit/Resources/tool-display.json src/agents/tool-display-config.ts

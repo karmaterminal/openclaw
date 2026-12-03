@@ -1,0 +1,123 @@
+88dca10913	1	1	refactor(openai): move GPT-5 generation defaults into profiles (#211188)	src/plugin-sdk/plugin-entry.ts
+f6f331a48e	2	1	fix(channels): decide a channel sender's linked operator state once (#211417)	src/auto-reply/reply/get-reply.ts src/auto-reply/reply/get-reply.types.ts
+bf6f1dcb31	1	0	fix: let plugins uninstall promptly after Windows Gateway shutdown (#211158)	src/process/supervisor/types.ts
+00ddf417dc	1	1	fix: keep the first gateway status query available across rollback (#210713)	src/state/openclaw-state-read.types.ts
+ae69e77302	1	1	fix: keep pinned tool definitions on every listing surface (#211458)	src/agents/embedded-agent-runner/session-prompt-state.ts
+a5f4d872c1	2	2	fix(agents): keep collector test workers isolated and log failed final-answer reads (#211448)	src/agents/subagents/spawn/subagent-spawn.plugin-disk-profile.test-support.ts src/agents/tools/agents-wait-tool.ts
+b686e9c820	1	1	fix: identify update restarts in Gateway shutdown notices (#211413)	packages/gateway-protocol/src/schema/frames.ts
+41baedb2f2	1	1	feat: support account-qualified command owners (#210600)	src/auto-reply/reply/command-gates.ts
+fa0f0f4725	1	1	refactor(agents): remove per-call Gateway URL and token from agent tools (#211406)	src/agents/tools/gateway.ts
+a78b27ec84	9	8	fix: stop a removed member’s work across paired workers (#211257)	src/agents/bash-process-control.ts src/agents/bash-process-registry.ts src/agents/embedded-agent-runner/run-orchestrator.ts src/config/sessions/session-accessor.types.ts src/gateway/server-methods/chat-abort-authorization.ts src/gateway/session-sharing-policy.ts src/infra/exec-request-context.ts src/sessions/session-controller.identity.ts src/state/user-profile-writes.ts
+a503a06803	5	5	fix: apply permission changes to the requesting session (#211256)	src/agents/tools/gateway-caller-context.ts src/auto-reply/reply/commands-plugin.ts src/gateway/server-in-process-dispatch.ts src/gateway/server-methods.ts src/gateway/server-plugin-in-process-dispatch.ts
+a9366d6c27	7	4	fix: recover queued work under its original requester (#211255)	src/agents/subagents/registry/subagent-registry-run-launch.ts src/agents/subagents/registry/subagent-registry-run-recovery.ts src/agents/subagents/spawn/subagent-spawn.request-custody-completed.test-support.ts src/auto-reply/reply/reply-turn-admission.ts src/auto-reply/reply/session.ts src/gateway/operator-run-recovery.test-support.ts src/gateway/operator-run-recovery.ts
+ed1b39fff2	1	1	test: assert exact Stop outcomes (follow-up to #211205) (#211293)	src/agents/subagents/spawn/subagent-spawn.request-custody-completed.test-support.ts
+19a43f1589	1	0	fix: stop late update notices from older runs (#211260)	src/gateway/server-restart-sentinel.ts
+eb99c06a7f	1	0	fix: show a stopped Slack turn as Stopped, not Completed (#211321)	src/auto-reply/get-reply-options.types.ts
+433dd75593	1	1	fix(agents): preserve explicit runtime choice across catalog publication (#210949)	src/agents/model-runtime-choice.ts
+d75578a91b	1	1	fix: keep legacy SDK shims pending migration proof (#210943)	src/plugin-sdk/agent-scope-runtime.ts
+6d6b1a8fef	2	2	improve: speed up Discord thread resets and plugin session lookups (#211273)	src/config/sessions/session-entry-read-runtime.ts src/plugin-sdk/session-store-runtime.ts
+561532df41	1	1	fix(agents): resolve tool gatewayUrl for the configured remote like the default connection (#211276)	src/agents/tools/gateway.ts
+731c973d1c	1	1	perf(agents): reuse skill read roots across tool assemblies (#211231)	src/agents/agent-tools.async.ts
+73ed4d9266	2	2	fix(gateway): Stop reaches runs without a chat source and reports what it stopped (#211205)	src/agents/bash-process-control.ts src/gateway/server-methods/chat-abort-handler.ts
+0947c34f88	1	1	fix: refuse resume-later tools in one-shot cron runs (#211200)	src/config/sessions/transcript.ts
+6b452323c4	1	1	fix(mcp): keep configured MCP tools working in spawned agent runs (#211136)	src/agents/tools/gateway-caller-context.ts
+797e841ecb	1	0	fix: preserve update outcomes and completion notices (#211125)	src/gateway/server-restart-sentinel.ts
+3fa8f28564	1	0	fix(ci): clear two unused exports from the dependency check (#211161)	src/agents/subagents/announce/subagent-announce-result.ts
+1d823ecb64	14	11	Remove repository line-count limits and let the fork transport enforce file size (#210294)	extensions/memory-core/src/dreaming-phases.ts extensions/memory-core/src/memory/manager-embedding-ops.ts extensions/memory-core/src/rem-evidence.ts src/agents/embedded-agent-runner/runs.ts src/agents/worktrees/service.ts src/auto-reply/reply/get-reply.ts src/auto-reply/reply/session.ts src/channels/streaming.ts src/gateway/call.ts src/gateway/managed-image-attachments.ts src/gateway/session-reset-service.ts src/infra/diagnostic-events.ts src/logging/redact.ts src/plugins/hooks.ts
+a4e529481f	1	1	fix: recover once when a provider rejects earlier history (#211105)	src/agents/embedded-agent-runner/run/compaction-runtime.ts
+29096a8a26	1	0	fix: keep scheduled reminder notices across Gateway restarts (#210795)	src/infra/system-events.ts
+7a17662dd0	2	2	fix: let a fallback model finish after a browser page read (#207976)	src/agents/tool-effect-receipt.ts src/plugins/registry-types.ts
+61d4eff0c4	3	0	fix: let a chat paused on provider review be reset (#211035)	src/auto-reply/reply/session.ts src/config/sessions/session-work-start.ts src/gateway/session-reset-service.ts
+c9256e5866	2	2	feat(models): resolve Tool Search defaults from model profiles (#210863)	src/agents/tool-search-config.ts src/agents/tool-search.ts
+2ff32dbd6c	25	18	docs: keep current instructions actionable without historical incident citations (#210940)	extensions/memory-core/src/dreaming-dreams-file.ts extensions/memory-core/src/memory-budget.ts extensions/memory-core/src/memory/manager-search.ts extensions/memory-core/src/short-term-promotion-apply.ts extensions/memory-core/src/short-term-promotion-rehydrate.ts src/agents/agent-run-terminal-reply.ts src/agents/agent-scope-config.ts src/agents/subagents/spawn/subagent-spawn-gateway.ts src/agents/subagents/spawn/subagent-spawn-request.ts src/agents/tool-description-presets.ts src/agents/tools/chat-history-text.ts src/auto-reply/reply/session.ts src/channels/conversation-resolution.ts src/config/sessions/main-session.ts src/config/sessions/session-accessor.sqlite-entry.ts src/config/sessions/tool-usage.ts src/context-engine/types.ts src/gateway/session-reset-service.ts src/logging/subsystem.ts src/plugin-sdk/agent-harness-runtime.ts src/plugin-sdk/channel-outbound.ts src/sessions/user-turn-transcript.message.ts src/sessions/user-turn-transcript.ts src/state/openclaw-agent-db-schema-helpers.ts src/state/openclaw-state-db.ts
+afe8426b50	8	5	fix(memory): preserve network provenance on subagent results (#209842)	src/agents/embedded-agent-runner/run-loop.ts src/agents/subagents/announce/subagent-announce-delivery.ts src/agents/subagents/announce/subagent-announce-output.ts src/agents/subagents/announce/subagent-announce-result.ts src/agents/subagents/announce/subagent-announce.requester-settle-message.ts src/agents/subagents/announce/subagent-announce.requester-settle-wake.ts src/agents/subagents/announce/subagent-announce.ts src/agents/tools/agents-wait-tool.ts
+c7198c5c94	1	1	fix(cron): automations come back by themselves when their account returns (#210871)	src/cron/inference-binding.runtime.ts
+d92d48b623	1	1	fix: keep automatic resets working after a placed background result (#210822)	src/config/sessions/session-accessor.sqlite-read.ts
+763bc60e59	5	5	fix(memory): keep recalled untrusted notes out of trusted memory (#209328)	extensions/memory-core/src/memory-read-tool.ts extensions/memory-core/src/tools.ts src/agents/tool-search-runtime.ts src/plugin-sdk/memory-core-host-engine-fs.ts src/plugin-sdk/memory-core-host-runtime-core.ts
+2a3ee5b1f2	2	1	fix: keep accepted steering in forked Claude CLI sessions (#210843)	src/agents/subagents/spawn/subagent-spawn-context.ts src/agents/tools/gateway-caller-context.ts
+c2adeab284	1	0	fix(sessions): keep unfinished GitHub publications active during maintenance (#210518)	src/config/sessions/store-maintenance-preserve.ts
+0a4051225f	7	7	fix(memory): backfill restored session messages only once (#208840)	extensions/memory-core/src/cli-rem.runtime.ts extensions/memory-core/src/dreaming-ingestion-state.ts extensions/memory-core/src/session-backfill-contract.ts extensions/memory-core/src/session-backfill-drain.ts extensions/memory-core/src/session-backfill-lifecycle.ts extensions/memory-core/src/session-backfill.ts extensions/memory-core/src/session-ingestion.ts
+efdc8f3908	1	1	fix(knowledge): distinguish new saves from redelivered tool calls (#208849)	src/agents/tool-search-runtime.ts
+a9eedf83fc	2	1	chore(release): close out 2026.12.1 on main (#210593)	src/agents/subagents/announce/subagent-announce-direct-delivery.ts src/plugins/plugin-instance-scope.ts
+81c4ff9f26	1	1	fix(mcp): one-reply MCP sign-in as a button, without the taint gate (#210653)	src/agents/command/delivery.ts
+040ccab9c2	1	1	feat(cli): agent --json carries a yielded turn's follow-up payloads (#210667)	src/agents/command/delivery.ts
+816a267d57	3	1	fix: keep plugin reloads from timing out during background memory maintenance (#209389)	extensions/memory-core/src/memory/manager-search-maintenance.ts extensions/memory-core/src/memory/manager-sync-base.ts extensions/memory-core/src/memory/manager.ts
+fe225d72e4	1	1	fix(state): keep shared workers serving until active leases release (#202277)	src/state/openclaw-state-worker-owner.ts
+7b212b72fd	1	1	fix: keep Kilo models discoverable during catalog refresh (#210605)	src/agents/prepared-model-runtime.types.ts
+e9d7b2bcf7	3	3	feat: observe tool execution attempts and automatic exec reviews (#210409)	src/infra/agent-events.ts src/plugins/hook-types.ts src/plugins/runtime.ts
+6adcc28c4b	1	0	fix: keep explicitly chosen runtimes when resetting chats (#210480)	src/config/sessions/types.ts
+8e489a5e21	5	5	feat: attribute authenticated approval reviewers and bind verified node invoke call IDs (#210400)	src/agents/tools/gateway.ts src/gateway/agent-runtime-identity-token.ts src/infra/agent-run-registry-state.ts src/infra/agent-run-registry.ts src/plugins/runtime/index.ts
+8a37453dc3	2	2	fix(sessions): coalesce repeated controller ambiguity warnings (#210490)	src/sessions/session-controller.identity.ts src/sessions/session-controller.state.ts
+36cd4ef7f3	1	1	feat: report worker-local model calls and HTTP attempts to Gateway observers (#210419)	src/gateway/worker-environments/placement-turn-claim-events.ts
+0dc392e26c	1	1	fix: keep a chat automation's requester when you pause or resume it (#210309)	src/cron/service/jobs-tool-policy.ts
+60b13de868	1	1	fix(compaction): keep a CLI session's runtime off the configured compaction model (#210185)	src/agents/embedded-agent-runner/compact.queued.ts
+ebe3cf1b46	4	4	fix(slack): deliver queued DM answers once without reopening the conversation (#209105)	src/agents/command/delivery.ts src/auto-reply/reply/queue/types.ts src/sessions/session-controller.contracts.ts src/sessions/session-controller.operation.ts
+074c90554b	1	1	feat: let read-all guests work in sessions they are invited to (#210195)	src/gateway/session-sharing-policy.ts
+d2d3106d65	1	1	fix: stop backups from repeating a command after a rate-limit retry (#209416)	src/agents/embedded-agent-runner/run-loop.ts
+aab9037827	1	1	fix: finish progress-card refreshes after their tools settle (#209998)	src/sessions/session-controller.operation.ts
+24c68d5834	1	1	fix(sessions): recover pending transcript exports on delete retry (#209378)	src/gateway/server-methods/sessions-delete.ts
+98d4a2de86	1	0	fix(discord): quote only the first chunk of a batched answer (#209181)	src/auto-reply/reply-payload.ts
+0114889dc9	4	4	fix(gateway): stop a preparing message when its sender loses write access (#209423)	src/gateway/server-methods/chat-abort-handler.ts src/gateway/session-sharing-policy.ts src/sessions/session-controller.rpc-sources.ts src/sessions/session-controller.stop.ts
+fad341a76a	1	1	improve: reduce startup work for config writes and dashboard handoffs (#209282)	src/config/sessions/session-entry-provenance.ts
+b2e2ebdfdd	1	1	fix: keep plugin maintenance available during Gateway shutdown (#209891)	src/infra/sqlite-worker-contract.ts
+606b0af650	2	2	fix(cli): keep waiting while Gateway inference produces output (#209408)	src/cli/local-state-owner.ts src/gateway/call.ts
+f45252aea9	1	1	fix: keep stopped turns in Claude forks after a message-tool reply (#209790)	src/config/sessions/session-message-rewrite.ts
+c327a5c434	4	3	fix(agents): include the spawning prompt in Claude CLI forks (#209909)	src/agents/subagents/spawn/subagent-spawn-context.ts src/agents/tools/gateway-caller-context.ts src/auto-reply/reply/session-fork.ts src/config/sessions/session-entry-lineage.ts
+c85c4b0c26	2	1	fix: deliver the chat reply after repeated Gateway restarts (#210130)	src/auto-reply/reply/session-event-contract.ts src/auto-reply/reply/session-event-handoff.ts
+eb6807a421	1	0	fix: keep stopped turns in Claude forks after compaction (#209281)	src/config/sessions/types.ts
+7182d5b264	19	14	fix(gateway): every run cancellation names its cause and logs it once (#209944)	src/agents/embedded-agent-runner/runs.ts src/agents/run-termination.ts src/agents/subagents/announce/subagent-announce-completion-delivery.ts src/agents/subagents/announce/subagent-announce-delivery-retry.ts src/agents/subagents/registry/subagent-control-kill-runtime.ts src/agents/subagents/registry/subagent-registry-lifecycle-announce-cleanup.ts src/agents/subagents/registry/subagent-registry-sweep-kill.ts src/auto-reply/reply/queue/cleanup.ts src/auto-reply/reply/queue/state.ts src/auto-reply/reply/session-reset-cleanup.ts src/cron/isolated-agent/run.ts src/gateway/chat-abort.ts src/gateway/server-methods/agent.spawned-child.test-support.ts src/gateway/server-methods/chat-abort-handler.ts src/gateway/session-reset-service.ts src/sessions/session-controller.contracts.ts src/sessions/session-controller.operation.ts src/sessions/session-controller.rpc-sources.ts src/sessions/session-controller.stop.ts
+892fa9ed68	1	1	fix: reopen the completed Template chat after a disconnect during setup	src/gateway/server-methods/client-types.ts
+b364ffc183	5	5	fix: show a steered person the missing-answer or failure notice when an automatic turn ends silent (#209929)	src/agents/reply-completion.ts src/gateway/session-lifecycle-state.ts src/infra/agent-run-registry-state.ts src/infra/agent-run-registry.ts src/sessions/session-run-error.ts
+42d04f32d6	2	2	fix(test): wait for native Stop fixture settlement (#210031)	src/agents/subagents/spawn/subagent-spawn.production-boundary.test-support.ts src/agents/subagents/spawn/subagent-spawn.request-custody-completed.test-support.ts
+e255cb724e	1	1	fix: turn assistant file links into downloadable attachments (#208903)	src/media/parse.ts
+32d69da9c5	1	1	fix(sessions): name the after-answer step in reply watchdog logs (#209906)	src/sessions/session-controller.operation.ts
+b643d28bad	1	1	feat: notify about agent replies only in sessions involving you, and never into the conversation they came from (#209039)	src/infra/agent-run-registry.ts
+d55ddb60fd	2	2	fix: count batched messages a channel drops for a Stop (#209875)	src/auto-reply/reply/abort.ts src/auto-reply/reply/commands-session-abort.ts
+b653ab694d	1	0	fix: keep subagent cleanup running when one requester transcript is archived (#209887)	src/agents/subagents/registry/subagent-registry-sweeper.ts
+26edc989b1	2	1	fix(subagents): settle a Stop-retired result through the kernel's requester-batch rule (#209824)	src/agents/subagents/completion/subagent-completion-mutation.kernel.ts src/agents/subagents/registry/subagent-registry-lifecycle-wake.ts
+deeea1863d	2	1	fix: deliver the answer before an unfinished-plan follow-up turn (#209592)	src/agents/embedded-agent-runner/run-loop.ts src/agents/embedded-agent-runner/types.ts
+c52fb7d3d8	3	2	fix(subagents): record a committed result as delivered when a Stop retires its wake (#209796)	src/agents/subagents/announce/subagent-announce.requester-settle-wake.ts src/agents/subagents/completion/subagent-completion-mutation.kernel.ts src/agents/subagents/registry/subagent-registry-lifecycle-wake.ts
+6ab64239ed	1	1	feat: send inbox notifications to your linked chat app DMs (#207817)	src/gateway/server-request-context.ts
+bb6351e45e	1	1	feat: link chat accounts to people when approving DM access or setting up your operator account (#207784)	src/gateway/method-scopes.ts
+d206e18c24	1	1	improve: render Markdown in user question prompts	src/agents/tool-description-presets.ts
+8dfaf6f55b	5	5	fix: say what a Stop actually stopped (#209660)	src/agents/subagents/spawn/subagent-spawn.request-custody-completed.test-support.ts src/auto-reply/reply/abort.ts src/auto-reply/reply/commands-session-abort.ts src/sessions/session-controller.contracts.ts src/sessions/session-controller.stop.ts
+0957060a22	1	1	fix: keep restart discovery within the agent scope already selected (#209629)	src/config/sessions/session-store-target-inventory.ts
+2a9fc67da2	4	4	fix(gateway): select Stop and withdrawal work by chat membership (#209497)	src/gateway/chat-abort.ts src/gateway/server-methods/chat-abort-authorization.ts src/gateway/server-methods/chat-abort-handler.ts src/sessions/session-controller.rpc-sources.ts
+c1eb1b3ce9	1	1	fix: show the missing-answer warning after one-shot tool runs (#209549)	src/agents/reply-completion.ts
+fc440d729a	1	1	fix(channels): make answered-history lookup candidate-aware and bounded (#198091)	src/config/sessions/transcript.ts
+50b171137a	1	1	fix(gateway): refresh session lists when row presentation fails (#209545)	src/gateway/server-methods/session-change-event.ts
+a329df461c	2	2	fix: leave interrupted chat automations with cron after a restart (#209477)	src/gateway/session-lifecycle-state.ts src/infra/agent-run-registry.ts
+95fba4f96a	4	3	fix: let Claude CLI plugins recognize direct requests from their owner (#209262)	src/agents/openclaw-tools.ts src/gateway/call.ts src/plugin-sdk/session-transcript-runtime.ts src/sessions/user-turn-transcript-admission.ts
+bdacbf076b	2	2	fix(gateway): retain started runs on their fence, not a second authority check (#209429)	src/gateway/operator-run-authority.ts src/gateway/operator-run-recovery.ts
+01b517acfc	3	3	fix: keep quiet automation checks from bumping their chat (#209453)	src/gateway/session-lifecycle-state.ts src/infra/agent-events.ts src/infra/agent-run-registry.ts
+7d0c76d7b5	1	1	fix(agents): let new turns preempt background context-engine maintenance (#176964)	src/context-engine/types.ts
+a142543c15	2	2	fix(agents): keep host-prepared session event tool surfaces under the producer bound (#208797)	src/agents/tools/gateway-caller-context.ts src/auto-reply/reply/session-event-target.ts
+ddf89d0942	3	3	fix(gateway): only an admin, the session creator or the starter stops unowned work (#208792)	src/auto-reply/reply/goal-continuation-return.ts src/gateway/server-methods/chat-abort-authorization.ts src/gateway/server-methods/chat-abort-handler.ts
+2df5c33c20	1	0	improve: reduce tracing overhead for incoming Gateway frames (#209333)	src/infra/diagnostic-trace-context.ts
+438d0c792d	1	1	fix: include final command output after an interrupted poll (#209321)	src/agents/bash-process-registry.ts
+a479b3def9	2	2	fix: explain Codex workspace sandbox failures and preserve Ubuntu host policy (#209017)	extensions/codex/src/app-server/protocol.ts packages/terminal-core/src/note.ts
+dba031d8de	1	0	fix(discord): keep requests separate from mentions aimed at others (#209237)	extensions/discord/src/monitor/message-handler.hydration.ts
+a54e58b0ef	1	1	fix: show what an MCP server is asking you to approve (#208154)	src/gateway/call.ts
+8c69583e39	1	1	fix: let browser calls return their own result instead of a Codex watchdog timeout (#209204)	extensions/codex/src/app-server/dynamic-tool-execution.ts
+4e486fd917	1	0	fix(ci): remove unused internal exports (#209241)	src/config/sessions/types.ts
+ee9bc5d37a	2	2	fix(agents): end direct tool turns at their final answer (#209137)	src/agents/subagents/completion/subagent-completion-instructions.ts src/agents/subagents/registry/subagent-registry.requester-wake-receipts.test-support.ts
+d7604801b6	3	1	fix(whatsapp): honor quote modes on immediate and queued media replies (#208864)	src/auto-reply/get-reply-options.types.ts src/auto-reply/reply-payload.ts src/auto-reply/reply/get-reply-run-queue.ts
+cbfcfca68e	1	1	fix(code-mode): log explicit Stop interruptions at debug (#209177)	src/agents/run-termination.ts
+1070a357d8	1	1	refactor: read paths find a run's chat through its controller owner (#209171)	src/sessions/session-controller.target.ts
+270252f128	1	1	fix: keep forwarded Discord messages with their notes in a burst (#209126)	extensions/discord/src/monitor/message-text.ts
+b63f5ea0b6	1	1	fix: keep incognito artifacts readable after an oversized message (#209095)	src/gateway/session-transcript-readers.ts
+f7a38092d5	1	1	fix: deliver child task results to chats in cold storage (#208799)	src/gateway/session-lifecycle-state.ts
+f71e961cd5	6	2	fix: preserve the Codex parent thread when a chat resumes after a Gateway restart (#206821)	src/agents/agent-tools.async.ts src/agents/agent-tools.ts src/agents/openclaw-tools.ts src/agents/openclaw-tools.types.ts src/auto-reply/reply/session.ts src/config/sessions/types.ts
+420078fac4	1	1	feat(google): sign in with Google AI Ultra plan (#208947)	src/agents/prepared-model-runtime-auth.ts
+d9e5716f0b	1	1	fix: explain why Git rejected a publication push (#209052)	src/logging/redact.ts
+fcba24911f	2	1	fix(memory): skip startup size scans for unindexed sessions (#209073)	extensions/memory-core/src/memory/manager-session-sync-ops.ts extensions/memory-core/src/memory/manager-session-sync-state.ts
+a194edaf29	2	2	fix: show the wait state of every steer you send into a busy chat (#209070)	src/sessions/session-controller.contracts.ts src/sessions/session-controller.steer.ts
+1084d22f8e	2	2	fix: let scheduled automations read their complete checkpoint (#208783)	src/agents/tool-search-runtime.ts src/agents/tool-search.ts
+d0befc6ffe	1	1	fix(state): keep the Gateway's state database lock during startup classification (#208920)	src/infra/sqlite-error-diagnostics.ts
+9eb6202cc4	3	3	fix(goals): keep the parent turn when a paused worker resumes (#208197)	src/agents/subagents/registry/subagent-registry-run-recovery.ts src/auto-reply/reply/goal-continuation-return.ts src/gateway/server-methods/agent-subagent-registration.ts
+6dfb59c084	1	1	fix(agents): end whitespace runaways early with a clear failure instead of a retry (#208886)	src/agents/failover/assistant-request-failure-copy.ts
+a3a38ffd6a	1	1	fix: restore managed worktrees from bare primary repositories (#208922)	src/agents/worktrees/service.ts
+399bf1f4c8	1	0	fix(agents): report an unkeepable compaction as an unshrinkable request (#208918)	src/agents/embedded-agent-runner/compact-reasons.ts
+9077d5219b	1	1	fix(gateway): keep the first chat available while another agent starts (#208956)	src/gateway/session-sharing-preparation.ts
+aceab11c69	3	1	fix(whatsapp): quote the first queued swipe-reply answer (#208791)	src/auto-reply/get-reply-options.types.ts src/auto-reply/reply/agent-runner-result-accounting.ts src/auto-reply/reply/get-reply-run-queue.ts
+674ae3e14b	3	3	fix: goals stop after native child-result handoffs (#193024)	src/auto-reply/reply/goal-continuation-return.ts src/config/sessions/session-delivery-generation.ts src/sessions/session-controller.context.ts
