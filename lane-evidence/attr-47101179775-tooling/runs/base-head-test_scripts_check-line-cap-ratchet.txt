@@ -1,0 +1,371 @@
+# label=base-head-test_scripts_check-line-cap-ratchet wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=test/scripts/check-line-cap-ratchet.test.ts
+# started=2026-12-03T16:51:15Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.RWWVQJ/include.json
+include-file-contents:
+  [
+    "test/scripts/check-line-cap-ratchet.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.RWWVQJ/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/check-line-cap-ratchet.test.ts
+logs: /tmp/oc-focused.RWWVQJ
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > warns for CI growth, writes the summary, and still rejects broken source 354ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > skips line-cap growth on release branches but not main 168ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > measures ignored repository-contained scratch while preserving explicit exclusions 276ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > ratchets error diagnostics in JetBrains terminals across renames, staged and untracked sources 606ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > handles repaired under-cap head without relaxing the head check 128ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > does not hydrate historical blobs for under-cap repairs in a partial clone 170ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > counts oxlint-suppressed debt without changing the source 335ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > uses qualified oxlint instead of a stale canonical bin in a code-only worktree 389ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding 198ms
+   → expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding 195ms
+   → expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/ 187ms
+   → expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 0/invalid report/Successful child stderr 182ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI 176ms
+   → expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI 173ms
+   → expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+ ❯ |tooling| test/scripts/check-line-cap-ratchet.test.ts (14 tests | 5 failed) 3538ms
+   ✓ warns for CI growth, writes the summary, and still rejects broken source 354ms
+   ✓ skips line-cap growth on release branches but not main 168ms
+   ✓ measures ignored repository-contained scratch while preserving explicit exclusions 276ms
+   ✓ ratchets error diagnostics in JetBrains terminals across renames, staged and untracked sources 606ms
+   ✓ handles repaired under-cap head without relaxing the head check 128ms
+   ✓ does not hydrate historical blobs for under-cap repairs in a partial clone 170ms
+   ✓ counts oxlint-suppressed debt without changing the source 335ms
+   ✓ uses qualified oxlint instead of a stale canonical bin in a code-only worktree 389ms
+   × preserves failed child diagnostics for 1//Cannot load oxlint native binding 198ms
+   × preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding 195ms
+   × preserves failed child diagnostics for 1/Invalid oxlint configuration/ 187ms
+   ✓ preserves failed child diagnostics for 0/invalid report/Successful child stderr 182ms
+   × rejects bin traversal before executing the oxlint CLI 176ms
+   × rejects bin symlink before executing the oxlint CLI 173ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+
+- Expected
++ Received
+
+- Cannot load oxlint native binding
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+
+- Expected
++ Received
+
+- Cannot load oxlint native binding
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+
+- Expected
++ Received
+
+- Invalid oxlint configuration
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+
+- Expected
++ Received
+
+- The oxlint CLI bin must be a file inside its admitted package.
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+    299|     const result = run();
+    300|     expect(result.status, result.stderr).toBe(1);
+    301|     expect(result.stderr).toContain(
+       |                           ^
+    302|       "The oxlint CLI bin must be a file inside its admitted package.",
+    303|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+
+- Expected
++ Received
+
+- The oxlint CLI bin must be a file inside its admitted package.
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+    299|     const result = run();
+    300|     expect(result.status, result.stderr).toBe(1);
+    301|     expect(result.stderr).toContain(
+       |                           ^
+    302|       "The oxlint CLI bin must be a file inside its admitted package.",
+    303|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 9 passed (14)
+   Start at  08:51:16
+   Duration  4.45s (tests 85%, worker 11%, transform 3%, setup 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+
+- Expected
++ Received
+
+- Cannot load oxlint native binding
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-gUTPLB/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+
+- Expected
++ Received
+
+- Cannot load oxlint native binding
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-vq5RKC/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+
+- Expected
++ Received
+
+- Invalid oxlint configuration
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-hsNITp/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+    274|     expect(result.status, result.stderr).toBe(1);
+    275|     if (status !== 0) {
+    276|       expect(result.stderr).toContain(stderr || stdout);
+       |                             ^
+    277|     } else {
+    278|       expect(result.stderr).not.toContain(stderr);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+
+- Expected
++ Received
+
+- The oxlint CLI bin must be a file inside its admitted package.
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-eXrkHG/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+    299|     const result = run();
+    300|     expect(result.status, result.stderr).toBe(1);
+    301|     expect(result.stderr).toContain(
+       |                           ^
+    302|       "The oxlint CLI bin must be a file inside its admitted package.",
+    303|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+
+- Expected
++ Received
+
+- The oxlint CLI bin must be a file inside its admitted package.
++ Error: Cannot resolve tooling dependencies at /tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
++     at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
++     at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++     at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
++   [cause]: Error: Different repository.
++       at toolingDependencyOptions (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
++       at runTsxCliShim (file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
++       at async file:///tmp/oc-vt-0XETYQ/openclaw-line-cap-admission-DqecxS/checkout/scripts/check-line-cap-ratchet.mjs:4:1
++ }
++ [line-cap-ratchet] FAILED (exit 1)
++
+
+ ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+    299|     const result = run();
+    300|     expect(result.status, result.stderr).toBe(1);
+    301|     expect(result.stderr).toContain(
+       |                           ^
+    302|       "The oxlint CLI bin must be a file inside its admitted package.",
+    303|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 9 passed (14)
+   Start at  08:51:16
+   Duration  4.46s (tests 85%, worker 11%, transform 3%, setup 1%)
+
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts/check-line-cap-ratchet.test.ts
+failing-tests:
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding 198ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding 195ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/ 187ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI 176ms
+ × |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI 173ms
+VERDICT RED [Test Files 1 failed (1); Tests 5 failed | 9 passed (14)]
+# finished=2026-12-03T16:51:21Z rc=1 seconds=6

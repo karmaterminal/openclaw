@@ -1,0 +1,58 @@
+# label=base-head-src_cli_help-exit.process wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/cli/help-exit.process.test.ts
+# started=2026-12-03T16:55:52Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.cli-process.config.ts
+include-file: /tmp/oc-focused.87jEQg/include.json
+include-file-contents:
+  [
+    "src/cli/help-exit.process.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.87jEQg/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cli-process.config.ts --maxWorkers=1 src/cli/help-exit.process.test.ts
+logs: /tmp/oc-focused.87jEQg
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 2340ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared ee2aff0c326c in 2404ms (20898 inputs, 26397 outputs)
+[vitest] still running with no output for 30000ms.
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after precomputed root help 20713ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after plugin-sensitive root help 2135ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after lazy group help 727ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > flushes explicitly requested entry traces on precomputed help 730ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for backup 350ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for capability 387ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for daemon 937ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for node 511ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for migrate 3491ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for update 66ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for hooks 3626ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', '--help' ] 105ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', 'client', '--help' ] 72ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for security 2629ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for clawbot 4077ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for channels 4434ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > does not scaffold profile state before option validation 1401ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed Moonshot AI as one clean canonical JSON document 1366ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander Moonshot AI as one clean canonical JSON document 1383ms
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed autoqa-no-such-provider as one clean canonical JSON document 66154ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander autoqa-no-such-provider as one clean canonical JSON document 4584ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > excludes a configured workspace before archive link validation 1385ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > captures exact exit code 2 after loading dotenv for entry validation diagnostics 1287ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > loads eligible dotenv before formatting a run-main import failure 1107ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn 3685ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  08:55:54
+   Duration  131.46s (tests 85%, transform 13%, import 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.cli-process.config.ts files=src/cli/help-exit.process.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+# finished=2026-12-03T16:58:06Z rc=0 seconds=134

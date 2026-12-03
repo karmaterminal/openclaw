@@ -1,0 +1,55 @@
+# label=base-head-src_cli_update-cli_update-command-retained-restart wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/cli/update-cli/update-command-retained-restart.test.ts
+# started=2026-12-03T16:51:21Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.cli.config.ts
+include-file: /tmp/oc-focused.HBEUtq/include.json
+include-file-contents:
+  [
+    "src/cli/update-cli/update-command-retained-restart.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.HBEUtq/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cli.config.ts --maxWorkers=1 src/cli/update-cli/update-command-retained-restart.test.ts
+logs: /tmp/oc-focused.HBEUtq
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 2374ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 5248fe40c920 in 2435ms (20898 inputs, 26397 outputs)
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain 1092ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A 96ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B 114ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: caller 121ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: executor 119ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: abort 116ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: binding 147ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable 534ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: scope 178ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed 419ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed 491ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rejects a same-root recovery before native inspection 111ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rejects a unretained recovery before native inspection 77ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rejects a forged recovery before native inspection 4ms
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness 458ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/cli/update-cli/update-command-retained-restart.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+
+ ✓ |cli| src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retained-root query uses actual delegated authority 659ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  08:51:23
+   Duration  23.19s (transform 66%, tests 21%, import 7%, worker 5%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.cli.config.ts files=src/cli/update-cli/update-command-retained-restart.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 16 passed (16)]
+# finished=2026-12-03T16:51:47Z rc=0 seconds=26

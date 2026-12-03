@@ -1,0 +1,188 @@
+# label=base-head-test_scripts_eager-import-closure wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=test/scripts/eager-import-closure.test.ts
+# started=2026-12-03T16:51:47Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.KNCaih/include.json
+include-file-contents:
+  [
+    "test/scripts/eager-import-closure.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.KNCaih/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/eager-import-closure.test.ts
+logs: /tmp/oc-focused.KNCaih
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > keeps packaged scripts closed over runtime imports 156ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > keeps update lease payload schemas out of Gateway ownership checks 121ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > keeps legacy lease inspection out of the file-lock heartbeat 127ms
+ × |tooling| test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports 10232ms
+   → The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+src/shared/provider-rejection-text.ts
+Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+
+Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > acquires wrapper leases and manages templates without the application command runtime 4456ms
+ × |tooling| test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context 9412ms
+   → src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > matches plain Node's dependency requirement for import type { Missing } from "./missing… 149ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > matches plain Node's dependency requirement for import { type Missing } from "./missing… 144ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > matches plain Node's dependency requirement for export type { Missing } from "./missing… 159ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > matches plain Node's dependency requirement for export { type Missing } from "./missing… 155ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > refuses an env-only legacy handoff before running its materializer 105ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > materializes an owned anchor with empty dependencies 81ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > materializes an owned anchor with legacy dependencies 146ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > materializes an owned anchor with outdated dependencies 119ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > launches a pre-helper anchor (manifest=false, bootstrap=true) 1922ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > launches a pre-helper anchor (manifest=true, bootstrap=true) 1918ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > launches a pre-helper anchor (manifest=false, bootstrap=false) 885ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > retains declaration-only inventories without executing their imports 0ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > traverses runtime sources in mixed inventories and still rejects missing runtime imports 201ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > reuses overlapping runtime edges only within the same native snapshot 75ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > preserves declaration resolution for source-import graphs 53ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > captures lazy platform modules and their runtime dependencies without loading them 107ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > resolves runtime aliases and import/require conditions without following declarations 143ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > keeps deferred owners out of runtime closures (dynamic=false) 12530ms
+ ✓ |tooling| test/scripts/eager-import-closure.test.ts > keeps deferred owners out of runtime closures (dynamic=true) 3029ms
+ ❯ |tooling| test/scripts/eager-import-closure.test.ts (25 tests | 2 failed) 46428ms
+   ✓ keeps packaged scripts closed over runtime imports 156ms
+   ✓ keeps update lease payload schemas out of Gateway ownership checks 121ms
+   ✓ keeps legacy lease inspection out of the file-lock heartbeat 127ms
+   × keeps the PR wrapper inventory closed over runtime imports 10232ms
+   ✓ acquires wrapper leases and manages templates without the application command runtime 4456ms
+   × resolves wrapper package exports and workspace aliases from the extracted dependency context 9412ms
+   ✓ matches plain Node's dependency requirement for import type { Missing } from "./missing… 149ms
+   ✓ matches plain Node's dependency requirement for import { type Missing } from "./missing… 144ms
+   ✓ matches plain Node's dependency requirement for export type { Missing } from "./missing… 159ms
+   ✓ matches plain Node's dependency requirement for export { type Missing } from "./missing… 155ms
+   ✓ refuses an env-only legacy handoff before running its materializer 105ms
+   ✓ materializes an owned anchor with empty dependencies 81ms
+   ✓ materializes an owned anchor with legacy dependencies 146ms
+   ✓ materializes an owned anchor with outdated dependencies 119ms
+   ✓ launches a pre-helper anchor (manifest=false, bootstrap=true) 1922ms
+   ✓ launches a pre-helper anchor (manifest=true, bootstrap=true) 1918ms
+   ✓ launches a pre-helper anchor (manifest=false, bootstrap=false) 885ms
+   ✓ retains declaration-only inventories without executing their imports 0ms
+   ✓ traverses runtime sources in mixed inventories and still rejects missing runtime imports 201ms
+   ✓ reuses overlapping runtime edges only within the same native snapshot 75ms
+   ✓ preserves declaration resolution for source-import graphs 53ms
+   ✓ captures lazy platform modules and their runtime dependencies without loading them 107ms
+   ✓ resolves runtime aliases and import/require conditions without following declarations 143ms
+   ✓ keeps deferred owners out of runtime closures (dynamic=false) 12530ms
+   ✓ keeps deferred owners out of runtime closures (dynamic=true) 3029ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tooling| test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+src/shared/provider-rejection-text.ts
+Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+
+Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+
+- Expected
++ Received
+
+  {
+-   "missing": [],
++   "missing": [
++     "src/shared/provider-rejection-text.ts",
++   ],
+    "stale": [],
+  }
+
+ ❯ test/scripts/eager-import-closure.test.ts:165:42
+    163|     `Run locally: ${inventoryCheck}`,
+    164|   ].join("\n");
+    165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+       |                                          ^
+    166| });
+    167|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |tooling| test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+ ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+    300|         )) {
+    301|           if (!resolvedFileName && specifier.startsWith(".")) {
+    302|             throw new Error(`${file}: unresolved ${specifier}`);
+       |                   ^
+    303|           }
+    304|           if (resolvedFileName && !isExternalLibraryImport) {
+ ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+ ❯ test/scripts/eager-import-closure.test.ts:249:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 23 passed (25)
+   Start at  08:51:49
+   Duration  48.48s (tests 96%, worker 3%, transform 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tooling| test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+src/shared/provider-rejection-text.ts
+Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+
+Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+
+- Expected
++ Received
+
+  {
+-   "missing": [],
++   "missing": [
++     "src/shared/provider-rejection-text.ts",
++   ],
+    "stale": [],
+  }
+
+ ❯ test/scripts/eager-import-closure.test.ts:165:42
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 23 passed (25)
+   Start at  08:51:49
+   Duration  48.49s (tests 96%, worker 3%, transform 1%)
+
+    163|     `Run locally: ${inventoryCheck}`,
+    164|   ].join("\n");
+    165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+       |                                          ^
+    166| });
+    167|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |tooling| test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+ ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+    300|         )) {
+    301|           if (!resolvedFileName && specifier.startsWith(".")) {
+    302|             throw new Error(`${file}: unresolved ${specifier}`);
+       |                   ^
+    303|           }
+    304|           if (resolvedFileName && !isExternalLibraryImport) {
+ ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+ ❯ test/scripts/eager-import-closure.test.ts:249:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts/eager-import-closure.test.ts
+failing-tests:
+ × |tooling| test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports 10232ms
+ × |tooling| test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context 9412ms
+VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 23 passed (25)]
+# finished=2026-12-03T16:52:38Z rc=1 seconds=51

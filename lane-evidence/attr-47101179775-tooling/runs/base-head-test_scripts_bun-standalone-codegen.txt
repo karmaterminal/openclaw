@@ -1,0 +1,53 @@
+# label=base-head-test_scripts_bun-standalone-codegen wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=test/scripts/bun-standalone-codegen.test.ts
+# started=2026-12-03T16:53:24Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.mdrN6l/include.json
+include-file-contents:
+  [
+    "test/scripts/bun-standalone-codegen.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.mdrN6l/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/bun-standalone-codegen.test.ts
+logs: /tmp/oc-focused.mdrN6l
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+stderr | test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[openclaw] Staging pinned Bun fork openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9 (one-time download)…
+
+stderr | test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[openclaw] Staging pinned Bun fork openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9 (one-time download)…
+
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region) 2619ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//) 142ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!) 139ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > keeps captured JavaScript outside typed callers and creates a fresh function per call 380ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > emits an executable lexical function and respects a shadowed compiler binding 5ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > records unsupported runtime programs instead of inventing captured behavior 2ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > preserves JIT library behavior unless AOT is requested (false) 3ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > preserves JIT library behavior unless AOT is requested (true) 2ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > only disables TypeBox acceleration in AOT mode 2ms
+ ✓ |tooling| test/scripts/bun-standalone-codegen.test.ts (9 tests) 3296ms
+   ✓ standalone fixed code generation (9)
+     ✓ captures remaining static programs (//#region) 2619ms
+     ✓ keeps captured JavaScript outside typed callers and creates a fresh function per call 380ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  08:53:26
+   Duration  4.13s (tests 85%, worker 10%, transform 2%, import 1%, setup 1%)
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  08:53:26
+   Duration  4.13s (tests 85%, worker 10%, transform 2%, import 1%, setup 1%)
+
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts/bun-standalone-codegen.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 9 passed (9)]
+# finished=2026-12-03T16:53:30Z rc=0 seconds=6

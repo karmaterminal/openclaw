@@ -1,0 +1,64 @@
+# label=base-head-src_infra_shell-env wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/infra/shell-env.test.ts
+# started=2026-12-03T16:55:35Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.dgKnLB/include.json
+include-file-contents:
+  [
+    "src/infra/shell-env.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.dgKnLB/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/shell-env.test.ts
+logs: /tmp/oc-focused.dgKnLB
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 2398ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared a1a63a59ca8e in 2497ms (20898 inputs, 26397 outputs)
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > shares an in-flight probe and makes later synchronous resolution immediate 102ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > preserves a synchronous result published during preparation 29ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > retries spawn error without caching the failed preparation 27ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > retries timeout without caching the failed preparation 25ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > retries stdout overflow without caching the failed preparation 26ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > retries combined output overflow without caching the failed preparation 26ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > caches a null async PATH on linux for "\u0000PATH= \u0000" 25ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > caches a null async PATH on linux for "unframed PATH=/shell/bin" 24ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > caches a null async PATH on win32 for "\u0000PATH=/usr/local/bin:/usr/bin\u0000HOME=/tmp\u0000" 24ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > caches a null sync PATH on linux for "\u0000PATH=   \u0000HOME=/tmp\u0000" 23ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > caches a null sync PATH on win32 for "\u0000PATH=/usr/local/bin:/usr/bin\u0000HOME=/tmp\u0000" 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > keeps the deadline until output closes (shell exited: false) 28ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > keeps the deadline until output closes (shell exited: true) 27ms
+ ✓ |infra| src/infra/shell-env.test.ts > async login-shell PATH preparation > keeps timeout and startup environment semantics and separates in-flight keys 25ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > parses the opt-in OPENCLAW_LOAD_SHELL_ENV flag 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > parses the opt-in OPENCLAW_DEFER_SHELL_ENV_FALLBACK flag 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > resolves timeout from env with default fallback 23ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > imports missing expected keys even when another expected key already exists 20ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > treats explicitly empty env vars as intentional overrides 17ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > retries failed environment probes and caches recovery 21ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > retries failed PATH probes and caches recovery 20ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > tracks and selectively clears applied keys across success, skip, and failure 20ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > selects a trusted shell for relative SHELL 20ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > selects a trusted shell for unregistered SHELL 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > selects a trusted shell for registered SHELL 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > skips shell env fallback on win32 without probing /bin/sh 16ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > sanitizes environment startup and caps its exec timeout 17ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > sanitizes PATH startup and caps its exec timeout 18ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1 56ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > runs the login-shell probe in its own session 50ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > keeps Bash PATH discovery noninteractive and cached separately from env imports 17ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > resolves an executable with daemon hit 19ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > resolves an executable with daemon miss 20ms
+ ✓ |infra| src/infra/shell-env.test.ts > shell env fallback > resolves an executable with prefer shell 22ms
+
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Start at  08:55:37
+   Duration  5.77s (transform 76%, tests 16%, setup 8%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.infra.config.ts files=src/infra/shell-env.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 34 passed (34)]
+# finished=2026-12-03T16:55:43Z rc=0 seconds=8

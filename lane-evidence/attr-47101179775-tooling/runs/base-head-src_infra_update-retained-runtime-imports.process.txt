@@ -1,0 +1,37 @@
+# label=base-head-src_infra_update-retained-runtime-imports.process wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/infra/update-retained-runtime-imports.process.test.ts
+# started=2026-12-03T16:55:11Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.kGruqE/include.json
+include-file-contents:
+  [
+    "src/infra/update-retained-runtime-imports.process.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.kGruqE/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-retained-runtime-imports.process.test.ts
+logs: /tmp/oc-focused.kGruqE
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 2314ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 1ae4d250066b in 2442ms (20898 inputs, 26397 outputs)
+stderr | src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown
+[openclaw] Staging pinned Bun fork openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9 (one-time download)…
+
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node late imports on the old generation through replacement and CLI teardown 1239ms
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown 4175ms
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node-alias late imports on the old generation through replacement and CLI teardown 1253ms
+ ↓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node-short-path late imports on the old generation through replacement and CLI teardown
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 1 skipped (4)
+   Start at  08:55:13
+   Duration  21.00s (tests 78%, transform 20%, setup 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.infra.config.ts files=src/infra/update-retained-runtime-imports.process.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 3 passed | 1 skipped (4)]
+# finished=2026-12-03T16:55:35Z rc=0 seconds=24
