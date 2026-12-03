@@ -20,7 +20,7 @@ Intersection: 294 files (`intersect-fork-and-upstream-files.txt`). Textual confl
 ## 1. Conflict map (49 paths)
 
 Counts by class: **regenerate 4**, **upstream-structure-wins 26**, **semantic 19**.
-Per-path hunk counts and both sides' diffstats: `conflict-stats.txt`. Fork and upstream commits per path:
+Per-path hunk counts and both sides' diffstats: `conflict-stats.txt`. Upstream's 101 `*:check` scripts: `upstream-check-scripts.txt`; the 549 fork-owned test files (all present in the merge-tree result): `fork-owned-tests.txt`. Fork and upstream commits per path:
 `conflict-commit-logs.txt`. Full merge-tree messages: `merge-tree-messages.txt`.
 
 ### 1a. Regenerate (take either side, run the generator, commit its output)
@@ -91,7 +91,7 @@ Paths: `src/agents/subagents/announce/subagent-announce-result.ts`, `subagent-an
 
 - Upstream: `PreparedAnnounceResult.turnTainted?: true`; `readSubagentRunFinalAnswerUsing` returns `turnTainted` read from `message.__openclaw.turnTainted`; `prepareChildCompletionFindings` (renamed from `buildChildCompletionFindings`) returns `{ text, turnTainted? }`; `runSubagentAnnounceFlowBound` calls `markNetworkChildResult(params.controllerInput)` when the own result is tainted.
 - Fork: `PreparedAnnounceResult.continuationParts?: string[]` (raw answer items behind the rendered text, `1658a393f7`, `fdbfa20765`); `readSubagentRunFinalMessageUsing` splits answer vs `continuationParts`, carries `api: message.api` into `prepareTerminalAssistantReply` (`dca0575ff9`); `findings` is `let` and goes through `coordinateSubagentContinuation`.
-- Composition: type = `{ text, turnTainted?, isCurrent, continuationParts? }`; in `readSubagentRunFinalMessageUsing` use one `metadata = asOptionalObjectRecord(message?.["__openclaw"])` for `runTerminal` and `turnTainted`, keep the fork's `assistant` object (with `api`) and `continuationParts`; `readSubagentRunAnnounceResultUsing` returns `{ text, turnTainted, isCurrent, ...continuationParts }`. In `subagent-announce.ts` insert upstream's `markNetworkChildResult` guard right after the fork's `let findings = ...` (before coordination). Drop the `SessionControllerInput` type import if the merged file has no other use (it has none). Check `buildChildCompletionFindings` callers in fork code for the rename (`git grep buildChildCompletionFindings`).
+- Composition: type = `{ text, turnTainted?, isCurrent, continuationParts? }`; in `readSubagentRunFinalMessageUsing` use one `metadata = asOptionalObjectRecord(message?.["__openclaw"])` for `runTerminal` and `turnTainted`, keep the fork's `assistant` object (with `api`) and `continuationParts`; `readSubagentRunAnnounceResultUsing` returns `{ text, turnTainted, isCurrent, ...continuationParts }`. In `subagent-announce.ts` insert upstream's `markNetworkChildResult` guard right after the fork's `let findings = ...` (before coordination). Drop the `SessionControllerInput` type import if the merged file has no other use (it has none). Upstream renamed `buildChildCompletionFindings` → `prepareChildCompletionFindings` (returns `{ text, turnTainted? }`); its callers (`subagent-announce-output.ts`, two test files) are fork-untouched and land as upstream's, and the merge-tree result has no caller of the old name left (only a comment in `extensions/qa-lab/src/subagent-handoff-reply.ts`).
 - Prove: `subagent-announce*.test.ts` (upstream changed `subagent-announce-delivery.ts` too), the fork's bracket-at-announce pins.
 
 **S4. Sweeper per-run try/catch (#209887 `b653ab694d`) × accepted-spawn custody rows (`18ee087c41`, `4a2f7c5f2a`).**
