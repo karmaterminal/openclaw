@@ -51,6 +51,11 @@ const doubles = vi.hoisted(() => ({
   // Holds the next spawn after its first admission check, before the launch, to land a delete there.
   launchGate: undefined as Promise<void> | undefined,
   launchReached: undefined as (() => void) | undefined,
+  // Holds the next spawn after its Gateway launch check, before it returns accepted, to land a delete there.
+  acceptGate: undefined as Promise<void> | undefined,
+  acceptReached: undefined as (() => void) | undefined,
+  // Accepted children the owner rolled back.
+  rollbacks: 0,
 }));
 
 // mock-isolation: the spawn owner admits a child the way the real one does: the claim is checked at
@@ -76,6 +81,10 @@ vi.mock("../spawn/subagent-spawn.js", async (importOriginal) => ({
         await doubles.launchGate;
       }
       context.continuationDelegateAdmission?.assertCurrent("gateway-dispatch");
+      if (doubles.acceptGate) {
+        doubles.acceptReached?.();
+        await doubles.acceptGate;
+      }
     } catch (error) {
       return { status: "cancelled", error: String(error) };
     }
@@ -90,6 +99,7 @@ vi.mock("../spawn/subagent-spawn.js", async (importOriginal) => ({
       childSessionKey: childKey(`spawned-${doubles.spawns.length}`),
       runId: params.continuationChildRunId,
       rollbackAccepted: async () => {
+        doubles.rollbacks += 1;
         doubles.spawns.splice(doubles.spawns.indexOf(spawn), 1);
       },
     };
@@ -124,6 +134,9 @@ beforeEach(async () => {
   doubles.spawnReached = undefined;
   doubles.launchGate = undefined;
   doubles.launchReached = undefined;
+  doubles.acceptGate = undefined;
+  doubles.acceptReached = undefined;
+  doubles.rollbacks = 0;
   const config = {
     agents: { defaults: { workspace: fixture.stateDir, continuation: { enabled: true } } },
   };
@@ -490,5 +503,42 @@ it("a delegate admitted before the owner is deleted launches no child that stand
   await claimedDrain;
 
   expect(spawnsFor("claimed before the delete")).toHaveLength(0);
+  expect(await readRecord(delegate.recordId)).toMatchObject({ status: "cancelled" });
+});
+
+it("a delegate accepted by the owner before the delete is rolled back at final acceptance, leaving no child", async () => {
+  const sessionKey = "agent:main:telegram:default:direct:accepted-owner";
+  await writeSession(sessionKey, "parent", "before-delete");
+  const delegate = await enqueuePendingDelegate(sessionKey, { task: "accepted before the delete" });
+  let reached!: () => void;
+  const atAccept = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  let release!: () => void;
+  doubles.acceptGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  doubles.acceptReached = reached;
+  // The claim passes the child-session and Gateway launch checks while the owner lives; the delete
+  // lands before the owner returns the accepted child, so final acceptance refuses it.
+  const claimedDrain = dispatchToolDelegates({
+    sessionKey,
+    chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+    ctx: { sessionKey },
+    maxChainLength: 8,
+  });
+  await atAccept;
+
+  const deletion = adminCall({ key: sessionKey });
+  await sessionDeleteHandlers["sessions.delete"]!(deletion.request);
+  expect(deletion.respond).toHaveBeenCalledWith(true, expect.anything(), undefined);
+  await writeSession(sessionKey, "new-occupant", "new-occupant-revision");
+  doubles.acceptGate = undefined;
+  release();
+  await claimedDrain;
+
+  expect(doubles.rollbacks).toBe(1);
+  expect(spawnsFor("accepted before the delete")).toHaveLength(0);
+  expect(doubles.spawns).toHaveLength(0);
   expect(await readRecord(delegate.recordId)).toMatchObject({ status: "cancelled" });
 });
