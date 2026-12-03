@@ -1,0 +1,39 @@
+# label=base-upstream-src_infra_update-startup.campaign-apply-error wt=upstream sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/infra/update-startup.campaign-apply-error.test.ts
+# started=2026-12-03T17:03:42Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.6ExTF8/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup.campaign-apply-error.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.6ExTF8/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup.campaign-apply-error.test.ts
+logs: /tmp/oc-focused.6ExTF8
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 5512ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 8ff0d0c1db85 in 5581ms (20688 inputs, 26070 outputs)
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled 3938ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check 1064ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign 1144ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY) 3026ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs state-write failure (ERR_SQLITE_ERROR) 2819ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (undefined) 2725ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"} 1113ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"} 1123ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"} 987ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"} 1098ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  09:03:44
+   Duration  32.59s (tests 59%, transform 36%, import 4%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup.campaign-apply-error.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 10 passed (10)]

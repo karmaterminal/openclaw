@@ -1,0 +1,60 @@
+# label=env-mem800-head-src_infra_update-startup-schedule wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/infra/update-startup-schedule.test.ts
+# started=2026-12-03T17:05:25Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% -p MemoryMax=800M maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.tIlf5e/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup-schedule.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.tIlf5e/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup-schedule.test.ts
+logs: /tmp/oc-focused.tIlf5e
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 6603ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 2785a8a25247 in 6683ms (20898 inputs, 26397 outputs)
+ ✓ |infra| src/infra/update-startup-schedule.test.ts > starts daily campaigns only in their scheduled minute, including after restart 6222ms
+ × |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes 830ms
+   → expected undefined to be 'countdown' // Object.is equality
+ ✓ |infra| src/infra/update-startup-schedule.test.ts > defers automatic update and catalog checks until constrained memory recovers 1239ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+AssertionError: expected undefined to be 'countdown' // Object.is equality
+
+- Expected:
+"countdown"
+
++ Received:
+undefined
+
+ ❯ src/infra/update-startup-schedule.test.ts:161:48
+    159|   updateCheck.start();
+    160|   await clock.advanceBy(0);
+    161|   expect(getUpdateSchedule()?.campaign?.state).toBe("countdown");
+       |                                                ^
+    162|   await clock.advanceBy(60_000);
+    163|   expect(getUpdateSchedule()?.campaign).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  09:05:28
+   Duration  27.82s (transform 60%, tests 30%, import 8%, setup 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup-schedule.test.ts
+failing-tests:
+ × |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes 830ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 2 passed (3)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379613.scope memory.max=838860800 memory.peak=838860800 memory.events=low 0 high 0 max 9111 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:06:01Z rc=1 seconds=36

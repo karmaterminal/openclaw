@@ -1,0 +1,38 @@
+# label=base-upstream-src_infra_update-retained-runtime-imports.process wt=upstream sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/infra/update-retained-runtime-imports.process.test.ts
+# started=2026-12-03T17:08:35Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.7vfHnw/include.json
+include-file-contents:
+  [
+    "src/infra/update-retained-runtime-imports.process.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.7vfHnw/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-retained-runtime-imports.process.test.ts
+logs: /tmp/oc-focused.7vfHnw
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 2297ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared faf37f365665 in 2436ms (20688 inputs, 26070 outputs)
+stderr | src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown
+[openclaw] Staging pinned Bun fork openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9 (one-time download)…
+
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node late imports on the old generation through replacement and CLI teardown 1290ms
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown 4090ms
+ ✓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node-alias late imports on the old generation through replacement and CLI teardown 1207ms
+ ↓ |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps node-short-path late imports on the old generation through replacement and CLI teardown
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 1 skipped (4)
+   Start at  09:08:36
+   Duration  20.96s (tests 78%, transform 20%, setup 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-retained-runtime-imports.process.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 3 passed | 1 skipped (4)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379623.scope memory.max=max memory.peak=5644787712 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:08:58Z rc=0 seconds=23

@@ -1,0 +1,13 @@
+# label=base-upstream-src_cli_help-exit.process wt=upstream sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/cli/help-exit.process.test.ts
+# started=2026-12-03T17:09:15Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.cli-process.config.ts
+include-file: /tmp/oc-focused.1z4LhX/include.json
+include-file-contents:
+  [
+    "src/cli/help-exit.process.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.1z4LhX/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cli-process.config.ts --maxWorkers=1 src/cli/help-exit.process.test.ts
+logs: /tmp/oc-focused.1z4LhX
