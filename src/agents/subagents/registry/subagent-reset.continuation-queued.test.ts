@@ -48,15 +48,22 @@ const doubles = vi.hoisted(() => ({
   // Holds the next spawn until released, to land a reset between claim and spawn.
   spawnGate: undefined as Promise<void> | undefined,
   spawnReached: undefined as (() => void) | undefined,
+  // Holds the next spawn after its first admission check, before the launch, to land a delete there.
+  launchGate: undefined as Promise<void> | undefined,
+  launchReached: undefined as (() => void) | undefined,
 }));
 
-// mock-isolation: the spawn owner records each launch and admits it, or reports a pre-dispatch
-// admission cancel the way the real owner does (a phaseless `cancelled`, RFC §5.4.4).
+// mock-isolation: the spawn owner admits a child the way the real one does: the claim is checked at
+// the child-session boundary, again at the Gateway launch, and an accepted child can be rolled back
+// when the claim closes afterwards (RFC §5.4.4). `spawns` holds the children that stand, so a launch
+// the owner would roll back is not counted, and a pre-dispatch admission cancel is phaseless.
 vi.mock("../spawn/subagent-spawn.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../spawn/subagent-spawn.js")>()),
   spawnSubagentDirect: async (
     params: { task: string; continuationChildRunId?: string },
-    context: { continuationDelegateAdmission?: { assertCurrent(boundary: string): void } },
+    context: {
+      continuationDelegateAdmission?: { assertCurrent(boundary: string): void };
+    },
   ) => {
     if (doubles.spawnGate) {
       doubles.spawnReached?.();
@@ -64,18 +71,27 @@ vi.mock("../spawn/subagent-spawn.js", async (importOriginal) => ({
     }
     try {
       context.continuationDelegateAdmission?.assertCurrent("child-session");
+      if (doubles.launchGate) {
+        doubles.launchReached?.();
+        await doubles.launchGate;
+      }
+      context.continuationDelegateAdmission?.assertCurrent("gateway-dispatch");
     } catch (error) {
       return { status: "cancelled", error: String(error) };
     }
-    doubles.spawns.push({
+    const spawn = {
       task: params.task,
       childRunId: params.continuationChildRunId,
       at: Date.now(),
-    });
+    };
+    doubles.spawns.push(spawn);
     return {
       status: "accepted",
       childSessionKey: childKey(`spawned-${doubles.spawns.length}`),
       runId: params.continuationChildRunId,
+      rollbackAccepted: async () => {
+        doubles.spawns.splice(doubles.spawns.indexOf(spawn), 1);
+      },
     };
   },
 }));
@@ -106,6 +122,8 @@ beforeEach(async () => {
   doubles.wakes.length = 0;
   doubles.spawnGate = undefined;
   doubles.spawnReached = undefined;
+  doubles.launchGate = undefined;
+  doubles.launchReached = undefined;
   const config = {
     agents: { defaults: { workspace: fixture.stateDir, continuation: { enabled: true } } },
   };
@@ -403,11 +421,12 @@ it("a reset followed by delete and recreation never delivers the kept work to th
   // The main session cannot be deleted; a direct session can.
   const sessionKey = "agent:main:telegram:default:direct:forest-owner";
   await writeSession(sessionKey, "parent", "before-reset");
+  // Due far beyond the test: the reset and delete land first however slow the host is.
   const delegate = await enqueuePendingDelegate(sessionKey, {
     task: "branch for the deleted owner",
-    delayMs: 600,
+    delayMs: 600_000,
   });
-  const work = await electWork("wake for the deleted owner", 900, sessionKey);
+  const work = await electWork("wake for the deleted owner", 600_000, sessionKey);
   await addChild("routed", true, sessionKey);
   await reset("rpc", sessionKey);
   expect(await readRecord(delegate.recordId)).toMatchObject({ status: "queued" });
@@ -421,7 +440,14 @@ it("a reset followed by delete and recreation never delivers the kept work to th
 
   expect(await readRecord(delegate.recordId)).toMatchObject({ status: "cancelled" });
   expect(await readRecord(work.recordId)).toMatchObject({ status: "cancelled" });
-  await delay(1_500);
+  // The new occupant's own drain, due or not, finds nothing of the old owner's to claim.
+  await dispatchToolDelegates({
+    sessionKey,
+    chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+    ctx: { sessionKey },
+    maxChainLength: 8,
+    dispatchQueuedRegardlessOfDelay: true,
+  });
   expect(spawnsFor("branch for the deleted owner")).toHaveLength(0);
   expect(wakesFor("wake for the deleted owner")).toHaveLength(0);
   // The admitted child's return was bound to the old owner's recipient authority, which the
@@ -432,4 +458,37 @@ it("a reset followed by delete and recreation never delivers the kept work to th
     expect(await drain(row)).not.toBe("recovered");
   }
   expect(queuedEvents(late, sessionKey)).toEqual([]);
+});
+
+it("a delegate admitted before the owner is deleted launches no child that stands", async () => {
+  const sessionKey = "agent:main:telegram:default:direct:claimed-owner";
+  await writeSession(sessionKey, "parent", "before-delete");
+  const delegate = await enqueuePendingDelegate(sessionKey, { task: "claimed before the delete" });
+  let reached!: () => void;
+  const atLaunch = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  let release!: () => void;
+  doubles.launchGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  doubles.launchReached = reached;
+  // The claim passes its first admission check, then the delete lands before the launch.
+  const claimedDrain = dispatchToolDelegates({
+    sessionKey,
+    chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+    ctx: { sessionKey },
+    maxChainLength: 8,
+  });
+  await atLaunch;
+
+  const deletion = adminCall({ key: sessionKey });
+  await sessionDeleteHandlers["sessions.delete"]!(deletion.request);
+  expect(deletion.respond).toHaveBeenCalledWith(true, expect.anything(), undefined);
+  doubles.launchGate = undefined;
+  release();
+  await claimedDrain;
+
+  expect(spawnsFor("claimed before the delete")).toHaveLength(0);
+  expect(await readRecord(delegate.recordId)).toMatchObject({ status: "cancelled" });
 });
