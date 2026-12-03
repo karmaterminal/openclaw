@@ -34,6 +34,7 @@ import {
 import { MessageInjectionWithdrawnError } from "./message-injection-authority.js";
 import { enqueueFollowupRun, type FollowupRun } from "./queue.js";
 import { clearSessionQueues } from "./queue/cleanup.js";
+import { admitFollowupRunLifecycle } from "./queue/lifecycle.js";
 import { getExistingFollowupQueue } from "./queue/state.js";
 import {
   REPLY_OPERATION_RUN_STATE,
@@ -325,7 +326,11 @@ describe("question response custody through reply adoption", () => {
       const key = "agent:main:steer-outcome-" + outcome;
       const first = createQueueTestRun({ prompt: "first", messageId: "first" });
       const abandoned = vi.fn();
-      const followup = vi.fn(async (_run: FollowupRun) => {});
+      // Like the real followup runner, adopt before turn work: the drain releases an
+      // unadopted source on a normal return instead of consuming it.
+      const followup = vi.fn(async (run: FollowupRun) => {
+        await admitFollowupRunLifecycle(run);
+      });
       onTestFinished(() => void clearSessionQueues([key]));
       const wait = (gate: PromiseLike<unknown>, work: PromiseLike<unknown>, message: string) =>
         withinTest(awaitGateBeforeSettlement(gate, work, message), signal);
