@@ -11,3 +11,49 @@ include-file-contents:
 env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.1z4LhX/include.json umask=0022
 argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cli-process.config.ts --maxWorkers=1 src/cli/help-exit.process.test.ts
 logs: /tmp/oc-focused.1z4LhX
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 2263ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 28a65287864c in 2328ms (20688 inputs, 26070 outputs)
+[vitest] still running with no output for 30000ms.
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after precomputed root help 19323ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after plugin-sensitive root help 2101ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after lazy group help 663ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > flushes explicitly requested entry traces on precomputed help 711ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for backup 334ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for capability 387ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for daemon 939ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for node 554ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for migrate 3809ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for update 57ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for hooks 4012ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', 'client', '--help' ] 29ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', '--help' ] 122ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for security 2927ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for clawbot 4422ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for channels 4843ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > does not scaffold profile state before option validation 1395ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed Moonshot AI as one clean canonical JSON document 1438ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander Moonshot AI as one clean canonical JSON document 1419ms
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed autoqa-no-such-provider as one clean canonical JSON document 61388ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander autoqa-no-such-provider as one clean canonical JSON document 4604ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > excludes a configured workspace before archive link validation 1393ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > captures exact exit code 2 after loading dotenv for entry validation diagnostics 1349ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > loads eligible dotenv before formatting a run-main import failure 1121ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn 4022ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  09:09:17
+   Duration  125.21s (tests 85%, transform 13%, import 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.cli-process.config.ts files=src/cli/help-exit.process.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379627.scope memory.max=max memory.peak=2325524480 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:11:24Z rc=0 seconds=129
