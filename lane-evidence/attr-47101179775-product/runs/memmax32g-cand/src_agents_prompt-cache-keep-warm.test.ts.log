@@ -1,0 +1,86 @@
+=== control label=memmax32g-cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/agents/prompt-cache-keep-warm.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:50:28Z
+=== scope props: -p CPUQuota=200% -p MemoryMax=32G
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-core.config.ts
+include-file: /tmp/oc-focused.KzkawQ/include.json
+include-file-contents:
+  [
+    "src/agents/prompt-cache-keep-warm.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.KzkawQ/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-core.config.ts --maxWorkers=1 src/agents/prompt-cache-keep-warm.test.ts
+logs: /tmp/oc-focused.KzkawQ
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 5319ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 406bedd94bcd in 5425ms (20898 inputs, 26397 outputs)
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/prompt-cache-keep-warm.test.ts: retiring openclaw.sessionStateNotices
+
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > readObservedPromptCacheTtlMs > uses the tier the session's responses wrote, newest first 14ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > readObservedPromptCacheTtlMs > knows nothing across another prefix or route 4ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > resolvePromptCacheKeepWarmMaxPings > keeps all pings below half of one cache rewrite 3ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > resolvePromptCacheKeepWarmMaxPings > bounds unpriced and nearly free reads 4ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > readStoredPromptCacheKeepWarm > resumes a series after a restart from the row 3ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > readStoredPromptCacheKeepWarm > keeps the budget across an automation turn and renews it on a human turn 2ms
+ ✓ |agents-core| src/agents/prompt-cache-keep-warm.test.ts > readStoredPromptCacheKeepWarm > does not count another route's prewarm as a cache touch 3ms
+ × |agents-core| src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns 8ms
+   → expected 70000 to be Infinity // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-core| src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns
+AssertionError: expected 70000 to be Infinity // Object.is equality
+
+- Expected
++ Received
+
+- Infinity
++ 70000
+
+ ❯ src/agents/prompt-cache-keep-warm.test.ts:147:51
+    145|
+    146|       free.mockReturnValue(200 * 1024 ** 2);
+    147|       await expect(runPromptCacheKeepWarm(signal)).resolves.toBe(Infin…
+       |                                                   ^
+    148|       expect(targets).toHaveBeenCalledOnce();
+    149|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  08:50:31
+   Duration  16.63s (transform 78%, import 17%, worker 4%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.agents-core.config.ts files=src/agents/prompt-cache-keep-warm.test.ts
+failing-tests:
+ × |agents-core| src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns 8ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 7 passed (8)]
+=== oc-focused rc=1

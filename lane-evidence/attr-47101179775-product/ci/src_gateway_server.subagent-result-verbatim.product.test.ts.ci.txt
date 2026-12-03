@@ -1,0 +1,66 @@
+file: src/gateway/server.subagent-result-verbatim.product.test.ts
+shard: compact-large-38 batch: hosted-batch-013
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-013/node-compact-large-38
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-013/node-compact-large-38/gate-test-shard-compact-large-38.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+shard-tests: {'passed': 2705, 'failed': 1}
+slice: [shard:agentic-control-plane-runtime-state-hosted-2] 
+--- x rows
+×  gateway-server (gateway-server-parallel)  src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's data block 5086ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's data block
+AssertionError: expected { …(4) } to match object { status: 'ok' }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+{
+-   "status": "ok",
++   "status": "error",
+}
+
+❯ relayChildAnswer src/gateway/server.subagent-result-verbatim.product.test.ts:106:6
+104|     await expect(
+105|       gateway.client.request("agent.wait", { runId: accepted.runId, ti…
+106|     ).resolves.toMatchObject({ status: "ok" });
+|      ^
+107|     const prompt = await model.completionPrompt;
+108|     let relayed: string | undefined;
+❯ src/gateway/server.subagent-result-verbatim.product.test.ts:142:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+Test Files  1 failed | 13 passed (14)
+Tests  1 failed | 48 passed (49)
+Start at  15:49:28
+Duration  164.81s (tests 96%, import 2%, transform 1%)
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]  FAIL   gateway-server (gateway-server-parallel)  src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] AssertionError: expected { …(4) } to match object { status: 'ok' }
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] (3 matching properties omitted from actual)
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] - Expected
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] + Received
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]   {
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] -   "status": "ok",
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] +   "status": "error",
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]   }
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]  ❯ relayChildAnswer src/gateway/server.subagent-result-verbatim.product.test.ts:106:6
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]     104|     await expect(
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]     105|       gateway.client.request("agent.wait", { runId: accepted.runId, ti…
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]     106|     ).resolves.toMatchObject({ status: "ok" });
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]        |      ^
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]     107|     const prompt = await model.completionPrompt;
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]     108|     let relayed: string | undefined;
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]  ❯ src/gateway/server.subagent-result-verbatim.product.test.ts:142:22
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail] 
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]  Test Files  1 failed | 13 passed (14)
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]       Tests  1 failed | 48 passed (49)
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]    Start at  15:49:28
+[shard-failure:agentic-control-plane-runtime-state-hosted-2:tail]    Duration  164.81s (tests 96%, import 2%, transform 1%)

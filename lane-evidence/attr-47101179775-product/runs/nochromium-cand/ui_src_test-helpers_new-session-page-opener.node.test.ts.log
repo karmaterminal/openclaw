@@ -1,0 +1,90 @@
+=== control label=nochromium-cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=ui/src/test-helpers/new-session-page-opener.node.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T17:00:21Z
+=== scope props: -p CPUQuota=200%
+=== extra env: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/attr-47101179775.XyRUEF/no-such-chromium
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.ui.config.ts
+include-file: /tmp/oc-focused.eYtlNG/include.json
+include-file-contents:
+  [
+    "ui/src/test-helpers/new-session-page-opener.node.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.eYtlNG/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.ui.config.ts --maxWorkers=1 ui/src/test-helpers/new-session-page-opener.node.test.ts
+logs: /tmp/oc-focused.eYtlNG
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - JSON import "./control-ui-i18n-config.json" without import attributes (scripts/lib/control-ui-i18n-sync-plan.ts:2:41). Add `with { type: 'json' }`
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+ × |ui| ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test 1807ms
+   → expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+   → expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |ui| ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+AssertionError: expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "numFailedTests": 1,
+-   "numPassedTests": 1,
++   "numFailedTests": 0,
++   "numPassedTests": 0,
+  }
+
+ ❯ ui/src/test-helpers/new-session-page-opener.node.test.ts:112:22
+    110|       expect(output.code, output.stdout + output.stderr).toBe(1);
+    111|       const report: JsonTestResults = JSON.parse(await fs.readFile(rep…
+    112|       expect(report).toMatchObject({ numFailedTests: 1, numPassedTests…
+       |                      ^
+    113|       expect(JSON.stringify(report)).toContain("private-synthetic-new-…
+    114|       expect(JSON.parse(await fs.readFile(path.join(root, "journal.jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |ui| ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+AssertionError: expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "numFailedTests": 1,
++   "numFailedTests": 0,
+-   "numPassedTests": 1,
++   "numPassedTests": 0,
+  }
+
+ ❯ ui/src/test-helpers/new-session-page-opener.node.test.ts:112:22
+    110|       expect(output.code, output.stdout + output.stderr).toBe(1);
+    111|       const report: JsonTestResults = JSON.parse(await fs.readFile(rep…
+    112|       expect(report).toMatchObject({ numFailedTests: 1, numPassedTests…
+       |                      ^
+    113|       expect(JSON.stringify(report)).toContain("private-synthetic-new-…
+    114|       expect(JSON.parse(await fs.readFile(path.join(root, "journal.jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:00:23
+   Duration  3.67s (tests 55%, worker 18%, environment 18%, import 5%, transform 2%, setup 2%)
+
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.ui.config.ts files=ui/src/test-helpers/new-session-page-opener.node.test.ts
+failing-tests:
+ × |ui| ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test 1807ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed (1)]
+=== oc-focused rc=1

@@ -1,0 +1,53 @@
+=== control label=cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/agents/worktrees/filesystem-native.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:41:19Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.PTG2qE/include.json
+include-file-contents:
+  [
+    "src/agents/worktrees/filesystem-native.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.PTG2qE/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/worktrees/filesystem-native.test.ts
+logs: /tmp/oc-focused.PTG2qE
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 2409ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 97732b3a8668 in 2539ms (20898 inputs, 26397 outputs)
+stderr | src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker
+[openclaw] Staging pinned Bun fork openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9 (one-time download)…
+
+ ✓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > removes owned captures with read-only directories without changing linked live workspaces 178ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/worktrees/filesystem-native.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/worktrees/filesystem-native.test.ts: retiring openclaw.databaseProcessRole
+
+ ✓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker 2264ms
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > clones and reads provenance with the host's native helper still off
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > refuses retargeted workspace authority at the native copy owner
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > refuses retargeted workspace authority at the refs-worker copy owner
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > waits for delayed input and retains prepared authority until the native copy settles
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > honors explicit FS_SAFE_NATIVE_MODE=off in read and write children
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > honors explicit OPENCLAW_FS_SAFE_NATIVE_MODE=off in read and write children
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > honors explicit FS_SAFE_PYTHON_MODE=off in read and write children
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > honors explicit OPENCLAW_FS_SAFE_PYTHON_MODE=off in read and write children
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > revalidates copy authority before input
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > revalidates createSource authority before input
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > revalidates remove authority before input
+ ↓ |agents-support| src/agents/worktrees/filesystem-native.test.ts > isolated native worktree operations > joins a canceled write child before cleanup
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 12 skipped (14)
+   Start at  08:41:21
+   Duration  9.82s (transform 58%, tests 26%, worker 13%, setup 2%, import 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.agents-support.config.ts files=src/agents/worktrees/filesystem-native.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 2 passed | 12 skipped (14)]
+=== oc-focused rc=0

@@ -1,0 +1,89 @@
+=== control label=cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=extensions/anthropic/session-catalog-transcript.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:44:40Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.extension-providers.config.ts
+include-file: /tmp/oc-focused.mPWsAB/include.json
+include-file-contents:
+  [
+    "extensions/anthropic/session-catalog-transcript.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.mPWsAB/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.extension-providers.config.ts --maxWorkers=1 extensions/anthropic/session-catalog-transcript.test.ts
+logs: /tmp/oc-focused.mPWsAB
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 2403ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 1fefa3764347 in 2584ms (20898 inputs, 26397 outputs)
+ × |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text 157ms
+   → expected { type: 'agentMessage', …(6) } to match object { type: 'agentMessage', …(4) }
+(3 matching properties omitted from actual)
+stderr | unknown test
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] extensions/anthropic/session-catalog-transcript.test.ts: retiring openclaw.devicePairingPublications
+
+ × |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text 41ms
+   → expected { type: 'agentMessage', …(6) } to match object { type: 'agentMessage', …(4) }
+(3 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text
+ FAIL  |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text
+AssertionError: expected { type: 'agentMessage', …(6) } to match object { type: 'agentMessage', …(4) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "model": "fixture-model",
+    "timestamp": "2026-01-01T00:00:00Z",
+-   "truncated": true,
+    "type": "agentMessage",
+    "uuid": "latest",
+  }
+
+ ❯ extensions/anthropic/session-catalog-transcript.test.ts:34:18
+     32|     const page = await readLocalClaudeTranscriptPage({ threadId, limit…
+     33|     const item = page.items[0];
+     34|     expect(item).toMatchObject({
+       |                  ^
+     35|       type: "agentMessage",
+     36|       uuid: "latest",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  08:44:42
+   Duration  24.03s (transform 83%, import 10%, worker 5%, tests 1%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.extension-providers.config.ts files=extensions/anthropic/session-catalog-transcript.test.ts
+failing-tests:
+ × |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text 157ms
+ × |extension-providers| extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text 41ms
+VERDICT RED [Test Files 1 failed (1); Tests 2 failed (2)]
+=== oc-focused rc=1

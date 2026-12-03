@@ -1,0 +1,67 @@
+file: extensions/telegram/src/telegram-ingress-worker.test.ts
+shard: extension-telegram batch: local-batch-068
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-068/supplemental-extension-telegram
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-068/supplemental-extension-telegram/gate-test-shard-extension-telegram.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 1319, 'failed': 1}
+slice: 
+--- x rows
+ ×  extension-telegram  extensions/telegram/src/telegram-ingress-worker.test.ts > stopTelegramIngressWorker > starts from an existing source entry with runtime-appropriate TypeScript support 20ms
+ ×  extension-telegram  extensions/telegram/src/telegram-ingress-worker.test.ts > stopTelegramIngressWorker > starts from an existing source entry with runtime-appropriate TypeScript support 37ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+ FAIL   extension-telegram  extensions/telegram/src/telegram-ingress-worker.test.ts > stopTelegramIngressWorker > starts from an existing source entry with runtime-appropriate TypeScript support
+AssertionError: expected [ '--import', …(1) ] to deeply equal [ '--import', StringContaining "tsx" ]
+
+- Expected
++ Received
+
+  [
+    "--import",
+-   StringContaining "tsx",
++   "file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-068/shard-0-extension-telegram/.artifacts/vitest-workers/run-y6taCd/dist/infra/runtime-worker-loader.js",
+  ]
+
+ ❯ extensions/telegram/src/telegram-ingress-worker.test.ts:50:37
+     48|
+     49|     expect(existsSync(worker.url)).toBe(true);
+     50|     expect(worker.options.execArgv).toEqual(
+       |                                     ^
+     51|       process.versions.bun ? ["--no-install"] : ["--import", expect.st…
+     52|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 8 passed (9)
+      Tests  1 failed | 56 passed (57)
+   Start at  12:30:45
+   Duration  21.62s (transform 52%, import 32%, setup 12%, tests 3%)
+
+ FAIL   extension-telegram  extensions/telegram/src/telegram-ingress-worker.test.ts > stopTelegramIngressWorker > starts from an existing source entry with runtime-appropriate TypeScript support
+AssertionError: expected [ '--import', …(1) ] to deeply equal [ '--import', StringContaining "tsx" ]
+
+- Expected
++ Received
+
+  [
+    "--import",
+-   StringContaining "tsx",
++   "file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-068/shard-0-extension-telegram/.artifacts/vitest-workers/run-qgHZu6/dist/infra/runtime-worker-loader.js",
+  ]
+
+ ❯ extensions/telegram/src/telegram-ingress-worker.test.ts:50:37
+     48|
+     49|     expect(existsSync(worker.url)).toBe(true);
+     50|     expect(worker.options.execArgv).toEqual(
+       |                                     ^
+     51|       process.versions.bun ? ["--no-install"] : ["--import", expect.st…
+     52|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  12:31:41
+   Duration  42.59s (transform 98%, import 1%, setup 1%)
+

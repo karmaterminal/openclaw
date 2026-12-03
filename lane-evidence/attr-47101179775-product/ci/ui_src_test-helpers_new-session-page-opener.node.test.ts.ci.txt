@@ -1,0 +1,86 @@
+file: ui/src/test-helpers/new-session-page-opener.node.test.ts
+shard: compact-large-25 batch: hosted-batch-012
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-012/node-compact-large-25
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-012/node-compact-large-25/gate-test-shard-compact-large-25.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 10334, 'failed': 1}
+slice: [shard:core-runtime-media-ui-2] 
+--- x rows
+×  ui  ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test 987ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   ui  ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+AssertionError: expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+
+- Expected
++ Received
+
+{
+-   "numFailedTests": 1,
+-   "numPassedTests": 1,
++   "numFailedTests": 0,
++   "numPassedTests": 0,
+}
+
+❯ ui/src/test-helpers/new-session-page-opener.node.test.ts:112:22
+110|       expect(output.code, output.stdout + output.stderr).toBe(1);
+111|       const report: JsonTestResults = JSON.parse(await fs.readFile(rep…
+112|       expect(report).toMatchObject({ numFailedTests: 1, numPassedTests…
+|                      ^
+113|       expect(JSON.stringify(report)).toContain("private-synthetic-new-…
+114|       expect(JSON.parse(await fs.readFile(path.join(root, "journal.jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+FAIL   ui  ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+AssertionError: expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+(25 matching properties omitted from actual)
+
+- Expected
++ Received
+
+{
+-   "numFailedTests": 1,
++   "numFailedTests": 0,
+-   "numPassedTests": 1,
++   "numPassedTests": 0,
+}
+
+❯ ui/src/test-helpers/new-session-page-opener.node.test.ts:112:22
+110|       expect(output.code, output.stdout + output.stderr).toBe(1);
+111|       const report: JsonTestResults = JSON.parse(await fs.readFile(rep…
+112|       expect(report).toMatchObject({ numFailedTests: 1, numPassedTests…
+|                      ^
+113|       expect(JSON.stringify(report)).toContain("private-synthetic-new-…
+114|       expect(JSON.parse(await fs.readFile(path.join(root, "journal.jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+Test Files  2 failed | 696 passed | 7 skipped (705)
+Tests  1 failed | 7901 passed | 28 skipped (7930)
+Start at  12:59:04
+[shard-failure:core-runtime-media-ui-2:tail]  FAIL   ui  ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+[shard-failure:core-runtime-media-ui-2:tail] AssertionError: expected { numTotalTestSuites: 2, …(12) } to match object { Object (numFailedTests, numPassedTests) }
+[shard-failure:core-runtime-media-ui-2:tail] (25 matching properties omitted from actual)
+[shard-failure:core-runtime-media-ui-2:tail] 
+[shard-failure:core-runtime-media-ui-2:tail] - Expected
+[shard-failure:core-runtime-media-ui-2:tail] + Received
+[shard-failure:core-runtime-media-ui-2:tail] 
+[shard-failure:core-runtime-media-ui-2:tail]   {
+[shard-failure:core-runtime-media-ui-2:tail] -   "numFailedTests": 1,
+[shard-failure:core-runtime-media-ui-2:tail] -   "numPassedTests": 1,
+[shard-failure:core-runtime-media-ui-2:tail] +   "numFailedTests": 0,
+[shard-failure:core-runtime-media-ui-2:tail] +   "numPassedTests": 0,
+[shard-failure:core-runtime-media-ui-2:tail]   }
+[shard-failure:core-runtime-media-ui-2:tail] 
+[shard-failure:core-runtime-media-ui-2:tail]  ❯ ui/src/test-helpers/new-session-page-opener.node.test.ts:112:22
+[shard-failure:core-runtime-media-ui-2:tail]     110|       expect(output.code, output.stdout + output.stderr).toBe(1);
+[shard-failure:core-runtime-media-ui-2:tail]     111|       const report: JsonTestResults = JSON.parse(await fs.readFile(rep…
+[shard-failure:core-runtime-media-ui-2:tail]     112|       expect(report).toMatchObject({ numFailedTests: 1, numPassedTests…
+[shard-failure:core-runtime-media-ui-2:tail]        |                      ^
+[shard-failure:core-runtime-media-ui-2:tail]     113|       expect(JSON.stringify(report)).toContain("private-synthetic-new-…
+[shard-failure:core-runtime-media-ui-2:tail]     114|       expect(JSON.parse(await fs.readFile(path.join(root, "journal.jso…
+[shard-failure:core-runtime-media-ui-2:tail] 
+[shard-failure:core-runtime-media-ui-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+[shard-failure:core-runtime-media-ui-2:tail] 

@@ -1,0 +1,106 @@
+=== control label=cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/gateway/server-startup-handler-prewarm.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:37:43Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.gateway-server.config.ts
+include-file: /tmp/oc-focused.IsrhSO/include.json
+include-file-contents:
+  [
+    "src/gateway/server-startup-handler-prewarm.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.IsrhSO/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.gateway-server.config.ts --maxWorkers=1 src/gateway/server-startup-handler-prewarm.test.ts
+logs: /tmp/oc-focused.IsrhSO
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache miss after 1296ms
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest-workers] prepared 65c4e6d2c5ef in 52727ms (20898 inputs, 26397 outputs)
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests 86ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive 44ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline 9ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false) 9ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: true) 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false) 10ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: true) 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active 6ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn 7ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work 10ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations 79ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > reserves constrained memory for requests (low memory: false) 108ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > reserves constrained memory for requests (low memory: true) 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom 105ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips handler warmups when readiness arrives under pressure and retries templates after recovery 6ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations 7ms
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  08:37:45
+   Duration  57.18s (transform 97%, worker 2%, tests 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.gateway-server.config.ts files=src/gateway/server-startup-handler-prewarm.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)]
+=== oc-focused rc=0

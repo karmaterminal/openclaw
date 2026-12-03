@@ -1,0 +1,96 @@
+file: src/auto-reply/reply/queue.drain-restart.test.ts
+shard: compact-large-11 batch: local-batch-039
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-039/node-compact-large-11
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-039/node-compact-large-11/gate-test-shard-compact-large-11.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+shard-tests: {'passed': 3176, 'failed': 3}
+slice: [shard:auto-reply-reply-state-routing] 
+--- x rows
+×  auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn 2ms
+×  auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn 3ms
+×  auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits 4ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796305966830, …(5) } ]
+
+- Expected:
+[
+{
+"controllerInput": {
+"abortSignal": AbortSignal {
+Symbol(kEvents): Map {
+"abort" => {
+"next": undefined,
+"resistStopPropagation": false,
+"size": 0,
+},
+},
+Symbol(events.maxEventTargetListeners): 0,
+Symbol(events.maxEventTargetListenersWarned): false,
+Symbol(kHandlers): undefined,
+Symbol(kAborted): true,
+Symbol(kReason): AbortError {
+"message": "agent run aborted for restart",
+"name": "AbortError",
+"code": "OPENCLAW_RESTART_ABORT",
+},
+Symbol(kComposite): false,
+},
+"cancelling": false,
+"continuationCaller": undefined,
+FAIL   auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796305966834, …(4) } ]
+
+- Expected:
+[
+{
+"controllerInput": {
+"abortSignal": AbortSignal {
+Symbol(kEvents): Map {
+"abort" => {
+"next": undefined,
+"resistStopPropagation": false,
+"size": 0,
+},
+},
+Symbol(events.maxEventTargetListeners): 0,
+Symbol(events.maxEventTargetListenersWarned): false,
+Symbol(kHandlers): undefined,
+Symbol(kAborted): true,
+Symbol(kReason): AbortError {
+"message": "agent run aborted for restart",
+"name": "AbortError",
+"code": "OPENCLAW_RESTART_ABORT",
+},
+Symbol(kComposite): false,
+},
+"cancelling": false,
+"continuationCaller": undefined,
+FAIL   auto-reply-reply  src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796305966836, …(4) } ]
+
+- Expected:
+[
+{
+"controllerInput": {
+"abortSignal": AbortSignal {
+Symbol(kEvents): Map {
+"abort" => {
+"next": undefined,
+"resistStopPropagation": false,
+"size": 0,
+},
+},
+Symbol(events.maxEventTargetListeners): 0,
+Symbol(events.maxEventTargetListenersWarned): false,
+Symbol(kHandlers): undefined,
+Symbol(kAborted): true,
+Symbol(kReason): AbortError {
+"message": "agent run aborted for restart",
+"name": "AbortError",
+"code": "OPENCLAW_RESTART_ABORT",
+},
+Symbol(kComposite): false,
+},
+"cancelling": false,
+"continuationCaller": undefined,

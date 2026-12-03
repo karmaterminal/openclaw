@@ -1,0 +1,112 @@
+=== control label=fork worktree=/tmp/attr-47101179775.XyRUEF/fork head=151019dbc95e8ee937afd07ba60759cd1ec2d14e file=src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:44:30Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.auto-reply.config.ts
+include-file: /tmp/oc-focused.JXFySZ/include.json
+include-file-contents:
+  [
+    "src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.JXFySZ/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.auto-reply.config.ts --maxWorkers=1 src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+logs: /tmp/oc-focused.JXFySZ
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/fork
+
+[vitest-workers] local cache hit after 2579ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 290f190b0689 in 2642ms (20887 inputs, 26382 outputs)
+(node:2143831) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: ReplyToolAuthoritySnapshot.fingerprint is deprecated; use await fingerprintAsync() instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:2143831) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: ReplyBackendMessageInjectionV2.claimPendingUserInputAnswer is deprecated; use claimPendingUserInputAnswerAsync with awaited authority preparation instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+(node:2143831) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: ReplyBackendMessageInjectionV2.queueMessage is deprecated; use queueMessageAsync with awaited authority preparation instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > leaves unmatched hidden-run input in visible FIFO followups 445ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > cancels a waiting steer without waiting for its predecessor's acceptance 60ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > retains accepted input until its confirmed outcome settles 52ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > retains accepted input until its unconfirmed outcome settles 54ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > retains accepted input until its backend-error outcome settles 49ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: accepted 68ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: rejected 49ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: indeterminate 46ms
+ × |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn 33ms
+   → expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for next-model 34ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for tool-cap 24ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for permission 17ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for sender 22ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for source-closure 15ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+[sqlite-test-lifecycle] src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > uses creator policy and incoming source authority for legacy-dispatcher 10ms
+ ✓ |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > keeps source-bound input in visible FIFO when a V1 backend cannot answer a pending question 65ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts:407:29
+    405|         outcome === "withdrawn" ? [first] : [],
+    406|       );
+    407|       expect(abandoned).not.toHaveBeenCalled();
+       |                             ^
+    408|       expect(first.controllerInput?.phase).toBe("consumed");
+    409|     },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  08:44:32
+   Duration  15.33s (transform 70%, import 19%, tests 7%, worker 3%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=151019dbc95e8ee937afd07ba60759cd1ec2d14e config=test/vitest/vitest.auto-reply.config.ts files=src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+failing-tests:
+ × |auto-reply| src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn 33ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 15 passed (16)]
+=== oc-focused rc=1

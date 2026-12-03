@@ -1,0 +1,85 @@
+=== control label=up worktree=/tmp/attr-47101179775.XyRUEF/up head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/auto-reply/reply/queue.drain-restart.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:40:29Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.auto-reply.config.ts
+include-file: /tmp/oc-focused.n1d10O/include.json
+include-file-contents:
+  [
+    "src/auto-reply/reply/queue.drain-restart.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.n1d10O/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.auto-reply.config.ts --maxWorkers=1 src/auto-reply/reply/queue.drain-restart.test.ts
+logs: /tmp/oc-focused.n1d10O
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/up
+
+[vitest-workers] local cache hit after 2817ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 4f204edc1774 in 2884ms (20688 inputs, 26070 outputs)
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after database refusal (still closed: false) 19ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after policy refusal (still closed: false) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after ingress refusal (still closed: false) 3ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after database refusal (still closed: false) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after policy refusal (still closed: false) 7ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after ingress refusal (still closed: false) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after database refusal (still closed: true) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after policy refusal (still closed: true) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after ingress refusal (still closed: true) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after database refusal (still closed: true) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after policy refusal (still closed: true) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after ingress refusal (still closed: true) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > parks queued input when database admission closes until a fresh drain is requested 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > keeps debounce dormant and does not acquire a root after the queue is cleared 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retain stale callbacks when scheduleFollowupDrain runs with an empty queue 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > restarts an idle drain across distinct enqueue and drain module instances when enqueue refreshes the callback 33ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with open admission 56ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with draining admission 54ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with pending restart admission 54ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > waits for a normal drain kick after a restart signal rolls back (followup) 54ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > waits for a normal drain kick after a restart signal rolls back (collect) 56ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > drains a pending overflow summary after future drops switch to old 9ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > drains a pending overflow summary after future drops switch to new 7ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn 8ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/external_user/true 12ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/inter_session/true 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/internal_system/true 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/external_user/false 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/external_user/true 256ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/inter_session/true 255ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/internal_system/true 254ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.pluginStateNamespaceOwner
+
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/external_user/false 254ms
+
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+   Start at  08:40:31
+   Duration  27.25s (transform 81%, import 9%, tests 6%, worker 4%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.auto-reply.config.ts files=src/auto-reply/reply/queue.drain-restart.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 34 passed (34)]
+=== oc-focused rc=0

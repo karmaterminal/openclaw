@@ -1,0 +1,175 @@
+=== control label=cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=extensions/browser/src/browser/chrome.headless-cleanup.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:45:07Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.extension-browser.config.ts
+include-file: /tmp/oc-focused.IfacoF/include.json
+include-file-contents:
+  [
+    "extensions/browser/src/browser/chrome.headless-cleanup.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.IfacoF/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.extension-browser.config.ts --maxWorkers=1 extensions/browser/src/browser/chrome.headless-cleanup.test.ts
+logs: /tmp/oc-focused.IfacoF
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache miss after 2065ms
+[vitest] still running with no output for 30000ms.
+[vitest-workers] prepared 13cb8564416c in 43332ms (16917 inputs, 8336 outputs)
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin explicit shell only when ownsProfile=true 1223ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin explicit shell only when ownsProfile=false 17ms
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true 11ms
+   → expected undefined to be '/tmp/oc-vt-B24cta/openclaw-headless-c…' // Object.is equality
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false 7ms
+   → expected undefined to be '/tmp/oc-vt-B24cta/openclaw-headless-c…' // Object.is equality
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot linux explicit shell only when ownsProfile=true 20ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot linux explicit shell only when ownsProfile=false 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot linux cache shell only when ownsProfile=true 28ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot linux cache shell only when ownsProfile=false 17ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after removed-cache only when ownsProfile=true 16ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after removed-cache only when ownsProfile=false 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after changed-executable only when ownsProfile=true 29ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after changed-executable only when ownsProfile=false 19ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after removed-explicit only when ownsProfile=true 19ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live linux shell after removed-explicit only when ownsProfile=false 16ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after removed-cache only when ownsProfile=true 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after removed-cache only when ownsProfile=false 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after changed-executable only when ownsProfile=true 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after changed-executable only when ownsProfile=false 14ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after removed-explicit only when ownsProfile=true 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > identifies a live darwin shell after removed-explicit only when ownsProfile=false 14ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers a linux shell behind a dead local lock 19ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers a darwin shell behind a dead local lock 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > does not signal a shell when listener discovery is unavailable 14ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > does not signal a shell when listener discovery is ambiguous 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > does not release a lockless full Chrome profile while its CDP port is occupied 16ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > fails closed for an explicit Windows shell across runtimes with headless=true 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > fails closed for an explicit Windows shell across runtimes with headless=false 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > rejects managed Windows shell launch without spawning or seeding profile data 16ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > keeps empty Windows full-Chromium profiles releasable 14ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > reports not running only after proving the lockless CDP port is free 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves data when shell process discovery fails despite a free CDP port 13ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a live linux shell profile on stop after the configured CDP port changes 12ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a live linux shell profile on launch after the configured CDP port changes 17ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a live darwin shell profile on stop after the configured CDP port changes 16ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a live darwin shell profile on launch after the configured CDP port changes 21ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a shell profile when its process is alive but no longer listening 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > preserves a shell profile with duplicate directory flags after the port changes 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > does not signal a lockless shell after its process identity changes 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > does not release shell profile data when the CDP port remains occupied after shutdown 15ms
+stderr | unknown test
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] extensions/browser/src/browser/chrome.headless-cleanup.test.ts: retiring openclaw.devicePairingPublications
+
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > excludes an independent lock owner while launch is pending 411ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > holds cross-runtime exclusion through reset's trash operation, with nested stop ownership 30ms
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout 13ms
+   → promise rejected "Error: No supported browser found (Chrome…" instead of resolving
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout 15ms
+   → promise rejected "PortInUseError: Port is already in use." instead of resolving
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=false, code=websocket_health_command_timeout 15ms
+ ✓ |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_failed 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true
+AssertionError: expected undefined to be '/tmp/oc-vt-B24cta/openclaw-headless-c…' // Object.is equality
+
+- Expected:
+"/tmp/oc-vt-B24cta/openclaw-headless-cleanup-OYlByj/browsers/chromium-100/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+
++ Received:
+undefined
+
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:238:75
+    236|       platform,
+    237|     );
+    238|     expect(resolveBrowserExecutableForPlatform(resolved, platform)?.pa…
+       |                                                                           ^
+    239|       mode === "cache" ? chrome : shell,
+    240|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false
+AssertionError: expected undefined to be '/tmp/oc-vt-B24cta/openclaw-headless-c…' // Object.is equality
+
+- Expected:
+"/tmp/oc-vt-B24cta/openclaw-headless-cleanup-6lCkHp/browsers/chromium-100/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+
++ Received:
+undefined
+
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:238:75
+    236|       platform,
+    237|     );
+    238|     expect(resolveBrowserExecutableForPlatform(resolved, platform)?.pa…
+       |                                                                           ^
+    239|       mode === "cache" ? chrome : shell,
+    240|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout
+AssertionError: promise rejected "Error: No supported browser found (Chrome…" instead of resolving
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:581:27
+    579|     });
+    580|     if (recovers) {
+    581|       await expect(launch).resolves.toMatchObject({ exe: { path: chrom…
+       |                           ^
+    582|       expect(fixture.spawn).toHaveBeenCalledTimes(1);
+    583|       const stopOrder = kill.mock.invocationCallOrder[0]!;
+
+Caused by: Error: No supported browser found (Chrome/Brave/Edge/Chromium on macOS, Linux, or Windows).
+ ❯ launchOpenClawChromeLocked extensions/browser/src/browser/chrome.ts:596:11
+ ❯ extensions/browser/src/browser/chrome.profile-lifecycle-lock.ts:28:17
+ ❯ Object.onRequest extensions/browser/profile-filesystem.ts:32:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout
+AssertionError: promise rejected "PortInUseError: Port is already in use." instead of resolving
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:581:27
+    579|     });
+    580|     if (recovers) {
+    581|       await expect(launch).resolves.toMatchObject({ exe: { path: chrom…
+       |                           ^
+    582|       expect(fixture.spawn).toHaveBeenCalledTimes(1);
+    583|       const stopOrder = kill.mock.invocationCallOrder[0]!;
+
+Caused by: PortInUseError: Port is already in use.
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:562:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 41 passed (45)
+   Start at  08:45:08
+   Duration  62.54s (transform 91%, tests 4%, import 3%, worker 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.extension-browser.config.ts files=extensions/browser/src/browser/chrome.headless-cleanup.test.ts
+failing-tests:
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true 11ms
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false 7ms
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout 13ms
+ × |extension-browser| extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout 15ms
+VERDICT RED [Test Files 1 failed (1); Tests 4 failed | 41 passed (45)]
+=== oc-focused rc=1

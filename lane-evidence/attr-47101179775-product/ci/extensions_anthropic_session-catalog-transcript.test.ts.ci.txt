@@ -1,0 +1,43 @@
+file: extensions/anthropic/session-catalog-transcript.test.ts
+shard: extension-providers batch: hosted-batch-020
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-020/supplemental-extension-providers
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-020/supplemental-extension-providers/gate-test-shard-extension-providers.log
+=== ENV user=runner arch=x86_64 cpus=20 mem=62GB ===
+shard-tests: {'passed': 3817, 'failed': 2}
+slice: 
+--- x rows
+ ×  extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text 134ms
+ ×  extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text 78ms
+ ×  extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text 45ms
+ ×  extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text 48ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+ FAIL   extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text
+ FAIL   extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text
+AssertionError: expected { type: 'agentMessage', …(6) } to match object { type: 'agentMessage', …(4) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "model": "fixture-model",
+    "timestamp": "2026-01-01T00:00:00Z",
+-   "truncated": true,
+    "type": "agentMessage",
+    "uuid": "latest",
+  }
+
+ ❯ extensions/anthropic/session-catalog-transcript.test.ts:34:18
+     32|     const page = await readLocalClaudeTranscriptPage({ threadId, limit…
+     33|     const item = page.items[0];
+     34|     expect(item).toMatchObject({
+       |                  ^
+     35|       type: "agentMessage",
+     36|       uuid: "latest",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed | 319 passed | 1 skipped (321)
+      Tests  2 failed | 3817 passed | 1 skipped (3820)
+ FAIL   extension-providers  extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text

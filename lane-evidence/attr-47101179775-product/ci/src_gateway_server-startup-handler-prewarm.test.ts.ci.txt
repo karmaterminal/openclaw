@@ -1,0 +1,81 @@
+file: src/gateway/server-startup-handler-prewarm.test.ts
+shard: compact-large-42 batch: local-batch-057
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-057/node-compact-large-42
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-057/node-compact-large-42/gate-test-shard-compact-large-42.log
+=== ENV user=runner arch=x86_64 cpus=20 mem=62GB ===
+shard-tests: {'passed': 4714, 'failed': 18}
+slice: [shard:agentic-control-plane-startup-core] 
+--- x rows
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup 120121ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup 120106ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations 6ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work 2ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline 5ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled 6ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom 1005ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items 5ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests 10ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active 6ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations 4ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed 11ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission 3ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive 7ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn 4ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false) 4ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false) 4ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests
+AssertionError: expected [] to deeply equal [ 'session-history-worker', …(7) ]
+
+- Expected
++ Received
+
+- [
+-   "session-history-worker",
+-   "<redacted len=8>",
+-   "handlers",
+-   "handlers",
+-   "agent-events",
+-   "context-window",
+-   "memory-search",
+-   "plugins",
+- ]
++ []
+
+❯ src/gateway/server-startup-handler-prewarm.test.ts:151:24
+149|   await drainPrewarm();
+150|
+151|   expect(mocks.events).toEqual([
+|                        ^
+152|     "session-history-worker",
+153|     "handlers",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+❯ src/gateway/server-startup-handler-prewarm.test.ts:175:36
+173|   expect(mocks.loadBundledPluginPublicArtifactModuleSync).not.toHaveBe…
+174|   expect(mocks.prewarmMemorySearchWorker).not.toHaveBeenCalled();
+175|   expect(mocks.listManagedPlugins).toHaveBeenCalledOnce();
+|                                    ^
+176| });
+177|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { …(2) } ]
+
+Number of calls: 0
+
+❯ src/gateway/server-startup-handler-prewarm.test.ts:186:53
+184|   expect(mocks.prewarmGatewaySessionHistory).not.toHaveBeenCalled();
+185|   expect(mocks.listManagedPlugins).not.toHaveBeenCalled();
+186|   expect(mocks.prewarmContextWindowCacheAfterReady).toHaveBeenCalledEx…
+|                                                     ^
+187|     config: cfg,
+188|     isCancelled: expect.any(Function),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+

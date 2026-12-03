@@ -1,0 +1,66 @@
+file: src/agents/worktrees/filesystem-native.test.ts
+shard: compact-large-32 batch: hosted-batch-014
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-014/node-compact-large-32
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-014/node-compact-large-32/gate-test-shard-compact-large-32.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 3155, 'failed': 1}
+slice: [shard:agentic-agents-support-hosted-4] 
+--- x rows
+×  agents-support  src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker 35ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   agents-support  src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker
+Error: [openclaw] CI job agentic-agents-support-hosted-4: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+187|       }
+188|     } catch (error) {
+189|       throw new Error(
+|             ^
+190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+191|         { cause: error },
+❯ src/agents/worktrees/filesystem-native.test.ts:74:7
+
+Caused by: Error: spawnSync bun ENOENT
+❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+❯ src/agents/worktrees/filesystem-native.test.ts:74:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+at Object.spawnSync (node:internal/child_process:1175:20)
+at spawnSync (node:child_process:976:24)
+at execFileSync (node:child_process:1019:15)
+at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/scripts/lib/pinned-bun.mts:180:24)
+at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/src/agents/worktrees/filesystem-native.test.ts:74:7
+at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ce
+at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ce
+at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ce
+at new Promise (<anonymous>)
+at runWithCancel (file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770e
+at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ce
+[shard-failure:agentic-agents-support-hosted-4:tail]  FAIL   agents-support  src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker
+[shard-failure:agentic-agents-support-hosted-4:tail] Error: [openclaw] CI job agentic-agents-support-hosted-4: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard-failure:agentic-agents-support-hosted-4:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard-failure:agentic-agents-support-hosted-4:tail]     187|       }
+[shard-failure:agentic-agents-support-hosted-4:tail]     188|     } catch (error) {
+[shard-failure:agentic-agents-support-hosted-4:tail]     189|       throw new Error(
+[shard-failure:agentic-agents-support-hosted-4:tail]        |             ^
+[shard-failure:agentic-agents-support-hosted-4:tail]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard-failure:agentic-agents-support-hosted-4:tail]     191|         { cause: error },
+[shard-failure:agentic-agents-support-hosted-4:tail]  ❯ src/agents/worktrees/filesystem-native.test.ts:74:7
+[shard-failure:agentic-agents-support-hosted-4:tail] 
+[shard-failure:agentic-agents-support-hosted-4:tail] Caused by: Error: spawnSync bun ENOENT
+[shard-failure:agentic-agents-support-hosted-4:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard-failure:agentic-agents-support-hosted-4:tail]  ❯ src/agents/worktrees/filesystem-native.test.ts:74:7
+[shard-failure:agentic-agents-support-hosted-4:tail] 
+[shard-failure:agentic-agents-support-hosted-4:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard-failure:agentic-agents-support-hosted-4:tail] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard-failure:agentic-agents-support-hosted-4:tail]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard-failure:agentic-agents-support-hosted-4:tail]     at spawnSync (node:child_process:976:24)
+[shard-failure:agentic-agents-support-hosted-4:tail]     at execFileSync (node:child_process:1019:15)
+[shard-failure:agentic-agents-support-hosted-4:tail]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/scripts/lib/pinned-bun.mts:180:24)
+[shard-failure:agentic-agents-support-hosted-4:tail]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/src/agents/worktrees/filesystem-native.test.ts:74:7
+[shard-failure:agentic-agents-support-hosted-4:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb
+[shard-failure:agentic-agents-support-hosted-4:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb
+[shard-failure:agentic-agents-support-hosted-4:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb
+[shard-failure:agentic-agents-support-hosted-4:tail]     at new Promise (<anonymous>)
+[shard-failure:agentic-agents-support-hosted-4:tail]     at runWithCancel (file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd3
+[shard-failure:agentic-agents-support-hosted-4:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-014/shard-1-compact-large-32/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb

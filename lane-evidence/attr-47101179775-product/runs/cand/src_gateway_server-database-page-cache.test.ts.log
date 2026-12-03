@@ -1,0 +1,101 @@
+=== control label=cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/gateway/server-database-page-cache.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:40:21Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.gateway-server.config.ts
+include-file: /tmp/oc-focused.yzmtYZ/include.json
+include-file-contents:
+  [
+    "src/gateway/server-database-page-cache.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.yzmtYZ/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.gateway-server.config.ts --maxWorkers=1 src/gateway/server-database-page-cache.test.ts
+logs: /tmp/oc-focused.yzmtYZ
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 2983ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 9db55948bea1 in 3160ms (20898 inputs, 26397 outputs)
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server-database-page-cache.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server-database-page-cache.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server-database-page-cache.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server-database-page-cache.test.ts: retiring openclaw.stateSnapshotOwners
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (postgres/postgres, pressure=undefined) 35ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (postgres/sqlite, pressure=undefined) 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/postgres, pressure=undefined) 5ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=undefined) 6ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=before) 8ms
+   → expected [ …(3) ] to deeply equal []
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=during) 11ms
+   → expected [ …(6) ] to deeply equal [ Array(1) ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=before)
+AssertionError: expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-tcfcVc/state/openclaw.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-tcfcVc/first.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-tcfcVc/second.sqlite",
++ ]
+
+ ❯ src/gateway/server-database-page-cache.test.ts:120:59
+    118|     );
+    119|     const paths = { state: [statePath], agent: agentPaths };
+    120|     expect(read.mock.calls.map(([pathname]) => pathname)).toEqual(
+       |                                                           ^
+    121|       engines.warmed.flatMap((family) => paths[family]),
+    122|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=during)
+AssertionError: expected [ …(6) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+    "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/state/openclaw.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/state/openclaw.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/first.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/first.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/second.sqlite",
++   "/tmp/oc-vt-XmByG5/gateway-page-cache-X9ikmx/second.sqlite",
+  ]
+
+ ❯ src/gateway/server-database-page-cache.test.ts:120:59
+    118|     );
+    119|     const paths = { state: [statePath], agent: agentPaths };
+    120|     expect(read.mock.calls.map(([pathname]) => pathname)).toEqual(
+       |                                                           ^
+    121|       engines.warmed.flatMap((family) => paths[family]),
+    122|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  08:40:23
+   Duration  6.32s (transform 82%, worker 9%, import 5%, setup 3%, tests 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.gateway-server.config.ts files=src/gateway/server-database-page-cache.test.ts
+failing-tests:
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=before) 8ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=during) 11ms
+VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 4 passed (6)]
+=== oc-focused rc=1

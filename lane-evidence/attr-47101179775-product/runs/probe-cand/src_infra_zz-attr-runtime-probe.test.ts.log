@@ -1,0 +1,31 @@
+=== control label=probe-cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/infra/zz-attr-runtime-probe.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:36:15Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.unit-fast.config.ts
+include-file: /tmp/oc-focused.U9PO53/include.json
+include-file-contents:
+  [
+    "src/infra/zz-attr-runtime-probe.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.U9PO53/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.unit-fast.config.ts --maxWorkers=1 src/infra/zz-attr-runtime-probe.test.ts
+logs: /tmp/oc-focused.U9PO53
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+stderr | src/infra/zz-attr-runtime-probe.test.ts > attr runtime probe > records the worker runtime
+ATTR_RUNTIME_PROBE {"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","arch":"arm64","umask":"22"}
+
+ ✓ |unit-fast| src/infra/zz-attr-runtime-probe.test.ts > attr runtime probe > records the worker runtime 1ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:36:16
+   Duration  379ms (transform 79%, setup 14%, import 2%, worker 2%, tests 1%)
+
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.unit-fast.config.ts files=src/infra/zz-attr-runtime-probe.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 1 passed (1)]
+=== oc-focused rc=0

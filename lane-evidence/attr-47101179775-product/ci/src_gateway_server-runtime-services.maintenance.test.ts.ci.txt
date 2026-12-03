@@ -1,0 +1,51 @@
+file: src/gateway/server-runtime-services.maintenance.test.ts
+shard: compact-large-33 batch: local-batch-046
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-046/node-compact-large-33
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-046/node-compact-large-33/gate-test-shard-compact-large-33.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 2835, 'failed': 2}
+slice: [shard:agentic-control-plane-startup-health-runtime] 
+--- x rows
+×  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit 8ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway 6ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+❯ src/gateway/server-runtime-services.maintenance.test.ts:137:53
+135|       await clock.advanceBy(1_000);
+136|       await clock.advanceBy(1_000);
+137|       expect(runGatewayPostReadyStartupMaintenance).toHaveBeenCalledOn…
+|                                                     ^
+138|     } finally {
+139|       await scheduler.stop();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+❯ src/gateway/server-runtime-services.maintenance.test.ts:228:64
+226|       await clock.advanceBy(1_000);
+227|       await clock.advanceBy(1_000);
+228|       expect(runtimeServiceMocks.warmGatewayDatabasePageCache).toHaveB…
+|                                                                ^
+229|       await clock.advanceBy(15 * 60 * 1000);
+230|       expect(runtimeServiceMocks.warmGatewayDatabasePageCache).toHaveB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+Test Files  1 failed | 8 passed (9)
+Tests  2 failed | 81 passed (83)
+Start at  14:35:03
+Duration  38.63s (transform 56%, tests 32%, import 8%, worker 3%, setup 1%)
+
+[test] starting test/vitest/vitest.gateway-server.config.ts
+
+RUN  v5.0.5 /home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-046/shard-0-compact-large-33
+
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > yields between buffered WebSocket messages without reordering them 29ms
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > keeps unrelated plugin HTTP routes cold for core HTTP and WebSocket requests 71ms
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > delegates directly after lazily loading the plugin HTTP handler 11ms
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > returns a retryable response for plugin paths until startup sidecars are ready 9ms
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > keeps a loaded plugin upgrade handler on the current route registry 7ms
+✓  gateway-server (gateway-server-parallel)  src/gateway/server-runtime-state.test.ts > createGatewayRuntimeState > fails startup when the required IPv4 loopback alias cannot bind 4ms

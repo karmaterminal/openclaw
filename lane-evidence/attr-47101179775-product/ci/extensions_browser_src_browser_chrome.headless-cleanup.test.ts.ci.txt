@@ -1,0 +1,72 @@
+file: extensions/browser/src/browser/chrome.headless-cleanup.test.ts
+shard: extension-browser batch: hosted-batch-024
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-024/supplemental-extension-browser
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/hosted-batch-024/supplemental-extension-browser/gate-test-shard-extension-browser.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 3079, 'failed': 4}
+slice: 
+--- x rows
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false 3ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false 5ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true 5ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true 7ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout 13ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout 25ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout 12ms
+ ×  extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout 21ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+ FAIL   extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true
+AssertionError: expected undefined to be '/tmp/ocb6295a/.oc-ci-tmp/sg0F/t/oc-vt…' // Object.is equality
+
+- Expected:
+"/tmp/ocb6295a/.oc-ci-tmp/sg0F/t/oc-vt-Uo3DDg/openclaw-headless-cleanup-li3tQa/browsers/chromium-100/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+
++ Received:
+undefined
+
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:238:75
+    236|       platform,
+    237|     );
+    238|     expect(resolveBrowserExecutableForPlatform(resolved, platform)?.pa…
+       |                                                                           ^
+    239|       mode === "cache" ? chrome : shell,
+    240|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL   extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false
+AssertionError: expected undefined to be '/tmp/ocb6295a/.oc-ci-tmp/sg0F/t/oc-vt…' // Object.is equality
+
+- Expected:
+"/tmp/ocb6295a/.oc-ci-tmp/sg0F/t/oc-vt-Uo3DDg/openclaw-headless-cleanup-md0Njk/browsers/chromium-100/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+
++ Received:
+undefined
+
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:238:75
+    236|       platform,
+    237|     );
+    238|     expect(resolveBrowserExecutableForPlatform(resolved, platform)?.pa…
+       |                                                                           ^
+    239|       mode === "cache" ? chrome : shell,
+    240|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL   extension-browser  extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout
+AssertionError: promise rejected "Error: No supported browser found (Chrome…" instead of resolving
+ ❯ extensions/browser/src/browser/chrome.headless-cleanup.test.ts:581:27
+    579|     });
+    580|     if (recovers) {
+    581|       await expect(launch).resolves.toMatchObject({ exe: { path: chrom…
+       |                           ^
+    582|       expect(fixture.spawn).toHaveBeenCalledTimes(1);
+    583|       const stopOrder = kill.mock.invocationCallOrder[0]!;
+
+Caused by: Error: No supported browser found (Chrome/Brave/Edge/Chromium on macOS, Linux, or Windows).
+ ❯ launchOpenClawChromeLocked extensions/browser/src/browser/chrome.ts:596:11
+ ❯ extensions/browser/src/browser/chrome.profile-lifecycle-lock.ts:28:17
+ ❯ Object.onRequest extensions/browser/profile-filesystem.ts:32:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+

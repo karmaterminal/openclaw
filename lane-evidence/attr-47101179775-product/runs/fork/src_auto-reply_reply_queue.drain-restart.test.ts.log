@@ -1,0 +1,653 @@
+=== control label=fork worktree=/tmp/attr-47101179775.XyRUEF/fork head=151019dbc95e8ee937afd07ba60759cd1ec2d14e file=src/auto-reply/reply/queue.drain-restart.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:42:47Z
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.auto-reply.config.ts
+include-file: /tmp/oc-focused.7pkXt5/include.json
+include-file-contents:
+  [
+    "src/auto-reply/reply/queue.drain-restart.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.7pkXt5/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.auto-reply.config.ts --maxWorkers=1 src/auto-reply/reply/queue.drain-restart.test.ts
+logs: /tmp/oc-focused.7pkXt5
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/fork
+
+[vitest-workers] local cache miss after 1395ms
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 60000ms.
+[vitest-workers] prepared 6a0ab32fc19a in 70601ms (20887 inputs, 26382 outputs)
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after database refusal (still closed: false) 53ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after policy refusal (still closed: false) 8ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after ingress refusal (still closed: false) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after database refusal (still closed: false) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after policy refusal (still closed: false) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after ingress refusal (still closed: false) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after database refusal (still closed: true) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after policy refusal (still closed: true) 8ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a same callback's drain request after ingress refusal (still closed: true) 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after database refusal (still closed: true) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after policy refusal (still closed: true) 5ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > honors a fresh callback's drain request after ingress refusal (still closed: true) 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > parks queued input when database admission closes until a fresh drain is requested 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > keeps debounce dormant and does not acquire a root after the queue is cleared 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retain stale callbacks when scheduleFollowupDrain runs with an empty queue 6ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > restarts an idle drain across distinct enqueue and drain module instances when enqueue refreshes the callback 40ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with open admission 56ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with draining admission 54ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > does not retry a selected turn inside the mailbox after a draining error with pending restart admission 55ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > waits for a normal drain kick after a restart signal rolls back (followup) 54ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > waits for a normal drain kick after a restart signal rolls back (collect) 58ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > drains a pending overflow summary after future drops switch to old 8ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > drains a pending overflow summary after future drops switch to new 5ms
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits 10ms
+   → expected undefined to deeply equal [ { enqueuedAt: 1796316267740, …(5) } ]
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn 6ms
+   → expected undefined to deeply equal [ { enqueuedAt: 1796316267750, …(4) } ]
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn 4ms
+   → expected undefined to deeply equal [ { enqueuedAt: 1796316267756, …(4) } ]
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/external_user/true 8ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/inter_session/true 4ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/internal_system/true 3ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for collect/external_user/false 3ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/external_user/true 256ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/inter_session/true 255ms
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/internal_system/true 255ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/auto-reply/reply/queue.drain-restart.test.ts: retiring openclaw.pluginStateNamespaceOwner
+
+ ✓ |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves trusted owner provenance for followup/external_user/false 255ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796316267740, …(5) } ]
+
+- Expected:
+[
+  {
+    "controllerInput": {
+      "abortSignal": AbortSignal {
+        Symbol(kEvents): Map {
+          "abort" => {
+            "next": undefined,
+            "resistStopPropagation": false,
+            "size": 0,
+          },
+        },
+        Symbol(events.maxEventTargetListeners): 0,
+        Symbol(events.maxEventTargetListenersWarned): false,
+        Symbol(kHandlers): undefined,
+        Symbol(kAborted): true,
+        Symbol(kReason): AbortError {
+          "message": "agent run aborted for restart",
+          "name": "AbortError",
+          "code": "OPENCLAW_RESTART_ABORT",
+        },
+        Symbol(kComposite): false,
+      },
+      "cancelling": false,
+      "continuationCaller": undefined,
+      "custody": {
+        "abandonment": {},
+        "completed": true,
+        "disposeSource": undefined,
+        "enqueued": true,
+        "releaseAuthority": undefined,
+        "releaseCallbacks": undefined,
+        "settling": undefined,
+      },
+      "injection": undefined,
+      "injectionAttempted": true,
+      "injectionOrder": {
+        "resolved": true,
+        "settle": [Function settle],
+        "settled": Promise {},
+      },
+      "instance": {
+        "id": "d2c6ebef-29d2-436b-a1a4-6264afdb6300",
+      },
+      "mailbox": {
+        "abortController": AbortController {},
+        "cap": 50,
+        "clearing": undefined,
+        "debounceMs": 0,
+        "dispatch": undefined,
+        "dispatchEnabled": false,
+        "draining": false,
+        "dropPolicy": "summarize",
+        "droppedCount": 0,
+        "entries": [],
+        "inFlight": Set {},
+        "items": [],
+        "key": "drain-restart-24",
+        "lastEnqueuedAt": 98504.217138,
+        "lastRun": undefined,
+        "mode": "followup",
+        "nextSequence": 1,
+        "owner": {
+          "aliases": Set {
+            "drain-restart-24",
+            "queue-test:retires queued followups and callbacks when restart shutdown commits",
+          },
+          "id": "f3af00b8-c7e3-422e-919b-f491b03eb664",
+          "key": "drain-restart-24",
+          "logicalAliases": Set {
+            "drain-restart-24",
+          },
+          "mailbox": undefined,
+          "observations": Set {},
+          "target": {
+            "agentId": "agent",
+            "aliases": [
+              "drain-restart-24",
+              "queue-test:retires queued followups and callbacks when restart shutdown commits",
+            ],
+            "incarnation": "queue-test:retires queued followups and callbacks when restart shutdown commits",
+            "sessionKey": "<redacted len=16>",
+            "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+          },
+          "waiters": Set {},
+        },
+        "recentSources": Map {},
+        "summarySources": [],
+        "wake": [Function wake],
+      },
+      "payload": "unbound",
+      "phase": "consumed",
+      "policy": {
+        "cap": 50,
+        "debounceMs": 0,
+        "mode": "followup",
+      },
+      "protocolRunId": undefined,
+      "reject": undefined,
+      "retirementRequested": true,
+      "sequence": 1,
+      "settlement": {
+        "promise": Promise {},
+        "reject": [Function anonymous],
+        "resolve": [Function anonymous],
+      },
+      "source": [Circular],
+      "sourceAdapter": undefined,
+      "sourceSessionId": <redacted len=9>,
+      "sourceTurnId": undefined,
+      "steerNow": undefined,
+      "target": {
+        "agentId": "agent",
+        "aliases": [
+          "drain-restart-24",
+          "queue-test:retires queued followups and callbacks when restart shutdown commits",
+        ],
+        "incarnation": "queue-test:retires queued followups and callbacks when restart shutdown commits",
+        "sessionKey": "<redacted len=16>",
+        "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+      },
+      "withdrawalHolds": 0,
+      Symbol(openclaw.sessionControllerInputCancellation): AbortController {},
+    },
+    "enqueuedAt": 1796316267740,
+    "prompt": "retire on lifecycle restart",
+    "queueAbortSignal": AbortSignal {
+      Symbol(kEvents): undefined,
+      Symbol(events.maxEventTargetListeners): 0,
+      Symbol(events.maxEventTargetListenersWarned): false,
+      Symbol(kHandlers): undefined,
+      Symbol(kAborted): false,
+      Symbol(kReason): undefined,
+      Symbol(kComposite): false,
+    },
+    "run": {
+      "agentDir": "/tmp",
+      "agentId": "agent",
+      "blockReplyBreak": "text_end",
+      "config": {},
+      "model": "gpt-test",
+      "provider": "openai",
+      "sessionFile": "<redacted len=17>",
+      "sessionId": "<redacted len=79>",
+      "timeoutMs": 10000,
+      "workspaceDir": "/tmp",
+    },
+    "turnAdoptionLifecycle": {
+      "admission": "cancel-only",
+      "onAbandoned": [Function Mock],
+      "onAdopted": [Function onAdopted],
+      "onSettled": [Function Mock],
+    },
+  },
+]
+
++ Received:
+undefined
+
+ ❯ src/auto-reply/reply/queue.drain-restart.test.ts:460:32
+    458|
+    459|   markGatewayRestartDraining();
+    460|   expect(queuedState()?.items).toEqual([queued]);
+       |                                ^
+    461|   await stopSession({
+    462|     source: "restart",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796316267750, …(4) } ]
+
+- Expected:
+[
+  {
+    "controllerInput": {
+      "abortSignal": AbortSignal {
+        Symbol(kEvents): Map {
+          "abort" => {
+            "next": undefined,
+            "resistStopPropagation": false,
+            "size": 0,
+          },
+        },
+        Symbol(events.maxEventTargetListeners): 0,
+        Symbol(events.maxEventTargetListenersWarned): false,
+        Symbol(kHandlers): undefined,
+        Symbol(kAborted): true,
+        Symbol(kReason): AbortError {
+          "message": "agent run aborted for restart",
+          "name": "AbortError",
+          "code": "OPENCLAW_RESTART_ABORT",
+        },
+        Symbol(kComposite): false,
+      },
+      "cancelling": false,
+      "continuationCaller": undefined,
+      "custody": {
+        "abandonment": {},
+        "completed": true,
+        "disposeSource": undefined,
+        "enqueued": true,
+        "releaseAuthority": undefined,
+        "releaseCallbacks": undefined,
+        "settling": undefined,
+      },
+      "injection": undefined,
+      "injectionAttempted": true,
+      "injectionOrder": {
+        "resolved": true,
+        "settle": [Function settle],
+        "settled": Promise {},
+      },
+      "instance": {
+        "id": "30b6aded-6afd-45a2-9388-4f1aa75bcf6b",
+      },
+      "mailbox": {
+        "abortController": AbortController {},
+        "cap": 50,
+        "clearing": undefined,
+        "debounceMs": 0,
+        "dispatch": undefined,
+        "dispatchEnabled": false,
+        "draining": false,
+        "dropPolicy": "summarize",
+        "droppedCount": 0,
+        "entries": [],
+        "inFlight": Set {},
+        "items": [],
+        "key": "drain-restart-25-other",
+        "lastEnqueuedAt": 98514.194549,
+        "lastRun": undefined,
+        "mode": "followup",
+        "nextSequence": 1,
+        "owner": {
+          "aliases": Set {
+            "drain-restart-25-other",
+            "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins outside the turn",
+          },
+          "id": "56547c68-bc4e-4fb9-8ca3-d85eeba8d9f7",
+          "key": "drain-restart-25-other",
+          "logicalAliases": Set {
+            "drain-restart-25-other",
+          },
+          "mailbox": undefined,
+          "observations": Set {},
+          "target": {
+            "agentId": "agent",
+            "aliases": [
+              "drain-restart-25-other",
+              "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins outside the turn",
+            ],
+            "incarnation": "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins outside the turn",
+            "sessionKey": "<redacted len=22>",
+            "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+          },
+          "waiters": Set {},
+        },
+        "recentSources": Map {},
+        "summarySources": [],
+        "wake": [Function wake],
+      },
+      "payload": "unbound",
+      "phase": "consumed",
+      "policy": {
+        "cap": 50,
+        "debounceMs": 0,
+        "mode": "followup",
+      },
+      "protocolRunId": undefined,
+      "reject": undefined,
+      "retirementRequested": true,
+      "sequence": 1,
+      "settlement": {
+        "promise": Promise {},
+        "reject": [Function anonymous],
+        "resolve": [Function anonymous],
+      },
+      "source": [Circular],
+      "sourceAdapter": undefined,
+      "sourceSessionId": <redacted len=9>,
+      "sourceTurnId": undefined,
+      "steerNow": undefined,
+      "target": {
+        "agentId": "agent",
+        "aliases": [
+          "drain-restart-25-other",
+          "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins outside the turn",
+        ],
+        "incarnation": "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins outside the turn",
+        "sessionKey": "<redacted len=22>",
+        "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+      },
+      "withdrawalHolds": 0,
+      Symbol(openclaw.sessionControllerInputCancellation): AbortController {},
+    },
+    "enqueuedAt": 1796316267750,
+    "prompt": "queued before restart",
+    "queueAbortSignal": AbortSignal {
+      Symbol(kEvents): undefined,
+      Symbol(events.maxEventTargetListeners): 0,
+      Symbol(events.maxEventTargetListenersWarned): false,
+      Symbol(kHandlers): undefined,
+      Symbol(kAborted): false,
+      Symbol(kReason): undefined,
+      Symbol(kComposite): false,
+    },
+    "run": {
+      "agentDir": "/tmp",
+      "agentId": "agent",
+      "blockReplyBreak": "text_end",
+      "config": {},
+      "model": "gpt-test",
+      "provider": "openai",
+      "sessionFile": "<redacted len=17>",
+      "sessionId": "<redacted len=105>",
+      "timeoutMs": 10000,
+      "workspaceDir": "/tmp",
+    },
+  },
+]
+
++ Received:
+undefined
+
+ ❯ src/auto-reply/reply/queue.drain-restart.test.ts:502:57
+    500|         markGatewayRestartDraining();
+    501|       }
+    502|       expect(getExistingFollowupQueue(otherKey)?.items).toEqual([queue…
+       |                                                         ^
+    503|       expect(waiting.abortSignal.aborted).toBe(false);
+    504|       await stopSession({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn
+AssertionError: expected undefined to deeply equal [ { enqueuedAt: 1796316267756, …(4) } ]
+
+- Expected:
+[
+  {
+    "controllerInput": {
+      "abortSignal": AbortSignal {
+        Symbol(kEvents): Map {
+          "abort" => {
+            "next": undefined,
+            "resistStopPropagation": false,
+            "size": 0,
+          },
+        },
+        Symbol(events.maxEventTargetListeners): 0,
+        Symbol(events.maxEventTargetListenersWarned): false,
+        Symbol(kHandlers): undefined,
+        Symbol(kAborted): true,
+        Symbol(kReason): AbortError {
+          "message": "agent run aborted for restart",
+          "name": "AbortError",
+          "code": "OPENCLAW_RESTART_ABORT",
+        },
+        Symbol(kComposite): false,
+      },
+      "cancelling": false,
+      "continuationCaller": undefined,
+      "custody": {
+        "abandonment": {},
+        "completed": true,
+        "disposeSource": undefined,
+        "enqueued": true,
+        "releaseAuthority": undefined,
+        "releaseCallbacks": undefined,
+        "settling": undefined,
+      },
+      "injection": undefined,
+      "injectionAttempted": true,
+      "injectionOrder": {
+        "resolved": true,
+        "settle": [Function settle],
+        "settled": Promise {},
+      },
+      "instance": {
+        "id": "0d93c578-5120-43fc-9549-d84edb122067",
+      },
+      "mailbox": {
+        "abortController": AbortController {},
+        "cap": 50,
+        "clearing": undefined,
+        "debounceMs": 0,
+        "dispatch": undefined,
+        "dispatchEnabled": false,
+        "draining": false,
+        "dropPolicy": "summarize",
+        "droppedCount": 0,
+        "entries": [],
+        "inFlight": Set {},
+        "items": [],
+        "key": "drain-restart-26-other",
+        "lastEnqueuedAt": 98519.62561,
+        "lastRun": undefined,
+        "mode": "followup",
+        "nextSequence": 1,
+        "owner": {
+          "aliases": Set {
+            "drain-restart-26-other",
+            "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins inside the turn",
+          },
+          "id": "5e6c4454-7c1e-43fa-9a57-c1226740e593",
+          "key": "drain-restart-26-other",
+          "logicalAliases": Set {
+            "drain-restart-26-other",
+          },
+          "mailbox": undefined,
+          "observations": Set {},
+          "target": {
+            "agentId": "agent",
+            "aliases": [
+              "drain-restart-26-other",
+              "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins inside the turn",
+            ],
+            "incarnation": "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins inside the turn",
+            "sessionKey": "<redacted len=22>",
+            "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+          },
+          "waiters": Set {},
+        },
+        "recentSources": Map {},
+        "summarySources": [],
+        "wake": [Function wake],
+      },
+      "payload": "unbound",
+      "phase": "consumed",
+      "policy": {
+        "cap": 50,
+        "debounceMs": 0,
+        "mode": "followup",
+      },
+      "protocolRunId": undefined,
+      "reject": undefined,
+      "retirementRequested": true,
+      "sequence": 1,
+      "settlement": {
+        "promise": Promise {},
+        "reject": [Function anonymous],
+        "resolve": [Function anonymous],
+      },
+      "source": [Circular],
+      "sourceAdapter": undefined,
+      "sourceSessionId": <redacted len=9>,
+      "sourceTurnId": undefined,
+      "steerNow": undefined,
+      "target": {
+        "agentId": "agent",
+        "aliases": [
+          "drain-restart-26-other",
+          "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins inside the turn",
+        ],
+        "incarnation": "queue-test:preserves a claimed input for typed shutdown cancellation when restart begins inside the turn",
+        "sessionKey": "<redacted len=22>",
+        "storeScope": "/tmp/oc-vt-VYK5Dr/openclaw-test-home-Btm6SY/.openclaw/agents/agent/sessions/sessions.json",
+      },
+      "withdrawalHolds": 0,
+      Symbol(openclaw.sessionControllerInputCancellation): AbortController {},
+    },
+    "enqueuedAt": 1796316267756,
+    "prompt": "queued before restart",
+    "queueAbortSignal": AbortSignal {
+      Symbol(kEvents): undefined,
+      Symbol(events.maxEventTargetListeners): 0,
+      Symbol(events.maxEventTargetListenersWarned): false,
+      Symbol(kHandlers): undefined,
+      Symbol(kAborted): false,
+      Symbol(kReason): undefined,
+      Symbol(kComposite): false,
+    },
+    "run": {
+      "agentDir": "/tmp",
+      "agentId": "agent",
+      "blockReplyBreak": "text_end",
+      "config": {},
+      "model": "gpt-test",
+      "provider": "openai",
+      "sessionFile": "<redacted len=17>",
+      "sessionId": "<redacted len=104>",
+      "timeoutMs": 10000,
+      "workspaceDir": "/tmp",
+    },
+  },
+]
+
++ Received:
+undefined
+
+ ❯ src/auto-reply/reply/queue.drain-restart.test.ts:502:57
+    500|         markGatewayRestartDraining();
+    501|       }
+    502|       expect(getExistingFollowupQueue(otherKey)?.items).toEqual([queue…
+       |                                                         ^
+    503|       expect(waiting.abortSignal.aborted).toBe(false);
+    504|       await stopSession({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 31 passed (34)
+   Start at  08:42:49
+   Duration  99.02s (transform 94%, import 3%, tests 2%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=151019dbc95e8ee937afd07ba60759cd1ec2d14e config=test/vitest/vitest.auto-reply.config.ts files=src/auto-reply/reply/queue.drain-restart.test.ts
+failing-tests:
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits 10ms
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn 6ms
+ × |auto-reply| src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn 4ms
+VERDICT RED [Test Files 1 failed (1); Tests 3 failed | 31 passed (34)]
+=== oc-focused rc=1

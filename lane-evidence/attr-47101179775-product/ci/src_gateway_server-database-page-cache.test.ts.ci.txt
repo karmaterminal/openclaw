@@ -1,0 +1,79 @@
+file: src/gateway/server-database-page-cache.test.ts
+shard: compact-large-30 batch: local-batch-045
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-045/node-compact-large-30
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-045/node-compact-large-30/gate-test-shard-compact-large-30.log
+=== ENV user=runner arch=x86_64 cpus=16 mem=62GB ===
+shard-tests: {'passed': 7643, 'failed': 4}
+slice: [shard:agentic-control-plane-runtime-server-hosted-2] 
+--- x rows
+×  gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (postgres/sqlite, pressure=undefined) 9ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/postgres, pressure=undefined) 4ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=during) 4ms
+×  gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=undefined) 4ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (postgres/sqlite, pressure=undefined)
+AssertionError: expected [] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+- [
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-NbCDMI/first.sqlite",
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-NbCDMI/second.sqlite",
+- ]
++ []
+
+❯ src/gateway/server-database-page-cache.test.ts:120:59
+118|     );
+119|     const paths = { state: [statePath], agent: agentPaths };
+120|     expect(read.mock.calls.map(([pathname]) => pathname)).toEqual(
+|                                                           ^
+121|       engines.warmed.flatMap((family) => paths[family]),
+122|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/postgres, pressure=undefined)
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-5d5eRE/state/openclaw.sqlite",
+- ]
++ []
+
+❯ src/gateway/server-database-page-cache.test.ts:120:59
+118|     );
+119|     const paths = { state: [statePath], agent: agentPaths };
+120|     expect(read.mock.calls.map(([pathname]) => pathname)).toEqual(
+|                                                           ^
+121|       engines.warmed.flatMap((family) => paths[family]),
+122|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+FAIL   gateway-server (gateway-server-parallel)  src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=undefined)
+AssertionError: expected [] to deeply equal [ …(3) ]
+
+- Expected
++ Received
+
+- [
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-TpeVNQ/state/openclaw.sqlite",
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-TpeVNQ/first.sqlite",
+-   "/tmp/oc38d965/.oc-ci-tmp/sQ2X/t/oc-vt-2cjFAu/oc-vt-wuYltS/gateway-page-cache-TpeVNQ/second.sqlite",
+- ]
++ []
+
+❯ src/gateway/server-database-page-cache.test.ts:120:59
+118|     );
+119|     const paths = { state: [statePath], agent: agentPaths };
+120|     expect(read.mock.calls.map(([pathname]) => pathname)).toEqual(
+|                                                           ^
+121|       engines.warmed.flatMap((family) => paths[family]),
+122|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+

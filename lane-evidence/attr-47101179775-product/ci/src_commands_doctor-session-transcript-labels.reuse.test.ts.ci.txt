@@ -1,0 +1,66 @@
+file: src/commands/doctor-session-transcript-labels.reuse.test.ts
+shard: compact-large-42 batch: local-batch-057
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-057/node-compact-large-42
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-057/node-compact-large-42/gate-test-shard-compact-large-42.log
+=== ENV user=runner arch=x86_64 cpus=20 mem=62GB ===
+shard-tests: {'passed': 4714, 'failed': 18}
+slice: [shard:agentic-commands-doctor-sessions-cron] 
+--- x rows
+×  commands  src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not scan unchanged retained history twice across update passes 267ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   commands  src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not scan unchanged retained history twice across update passes
+AssertionError: expected undefined to be defined
+❯ src/commands/doctor-session-transcript-labels.reuse.test.ts:188:21
+186|     recordUpdateDatabaseWrites(backup, result?.databaseWrites, { name:…
+187|     const encoded = consumeUpdateDoctorHistoricalScans(backup);
+188|     expect(encoded).toBeDefined();
+|                     ^
+189|     expect(consumeUpdateDoctorHistoricalScans(backup)).toBeUndefined();
+190|     const second = await pass(encoded);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+Test Files  1 failed | 51 passed | 1 skipped (53)
+Tests  1 failed | 441 passed | 1 skipped (443)
+Start at  12:22:23
+Duration  393.88s (tests 94%, transform 4%, import 2%)
+
+[test] failed 1 Vitest shard in 395.13s
+[test] FAILED (exit 1)
+end (exit 1)
+[shard-failure:agentic-commands-doctor-sessions-cron] FAILED (exit 1)
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] /doctor-session-canonical-keys.path-alias.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] [sqlite-test-lifecycle] src/commands/doctor-session-canonical-keys.path-alias.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] [sqlite-test-lifecycle] src/commands/doctor-session-canonical-keys.path-alias.test.ts: retiring openclaw.pluginStatePublication
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] [sqlite-test-lifecycle] src/commands/doctor-session-canonical-keys.path-alias.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]  ✓  commands  src/commands/doctor-session-canonical-keys.path-alias.test.ts > preserves history through case-variant agent paths (foreign winner: true) 2359ms
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]  FAIL   commands  src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not scan unchanged retained history twice across 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] AssertionError: expected undefined to be defined
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]  ❯ src/commands/doctor-session-transcript-labels.reuse.test.ts:188:21
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]     186|     recordUpdateDatabaseWrites(backup, result?.databaseWrites, { name:…
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]     187|     const encoded = consumeUpdateDoctorHistoricalScans(backup);
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]     188|     expect(encoded).toBeDefined();
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]        |                     ^
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]     189|     expect(consumeUpdateDoctorHistoricalScans(backup)).toBeUndefined();
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]     190|     const second = await pass(encoded);
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]  Test Files  1 failed | 51 passed | 1 skipped (53)
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]       Tests  1 failed | 441 passed | 1 skipped (443)
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]    Start at  12:22:23
+[shard-failure:agentic-commands-doctor-sessions-cron:tail]    Duration  393.88s (tests 94%, transform 4%, import 2%)
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] 
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] [test] failed 1 Vitest shard in 395.13s
+[shard-failure:agentic-commands-doctor-sessions-cron:tail] [test] FAILED (exit 1)
+begin
+[test] inner parallelism 1
+[test] starting test/vitest/vitest.infra.config.ts
+
+RUN  v5.0.5 /home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-057/shard-0-compact-large-42
+
+(node:29969) ExperimentalWarning: SOCKS5 proxy support is experimental and subject to change
+(Use `node --trace-warnings ...` to show where the warning was created)

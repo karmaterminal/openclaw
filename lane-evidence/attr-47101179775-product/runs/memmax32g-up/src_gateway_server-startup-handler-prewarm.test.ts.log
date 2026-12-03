@@ -1,0 +1,358 @@
+=== control label=memmax32g-up worktree=/tmp/attr-47101179775.XyRUEF/up head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/gateway/server-startup-handler-prewarm.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:51:12Z
+=== scope props: -p CPUQuota=200% -p MemoryMax=32G
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.gateway-server.config.ts
+include-file: /tmp/oc-focused.wJQaQF/include.json
+include-file-contents:
+  [
+    "src/gateway/server-startup-handler-prewarm.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.wJQaQF/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.gateway-server.config.ts --maxWorkers=1 src/gateway/server-startup-handler-prewarm.test.ts
+logs: /tmp/oc-focused.wJQaQF
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/up
+
+[vitest-workers] local cache hit after 5732ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 24fcbf33c172 in 5804ms (20688 inputs, 26070 outputs)
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests 62ms
+   → expected [] to deeply equal [ 'session-history-worker', …(7) ]
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive 8ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled 9ms
+   → expected "vi.fn()" to be called once with arguments: [ { …(2) } ]
+
+Number of calls: 0
+
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline 6ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false) 8ms
+   → expected "vi.fn()" to be called 1 times, but got 0 times
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: true) 11ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false) 7ms
+   → expected "vi.fn()" to be called 1 times, but got 0 times
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: true) 6ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active 7ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items 5ms
+   → expected "vi.fn()" to be called with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn 6ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work 4ms
+   → expected "vi.fn()" to be called once with arguments: [ { config: { …(3) }, …(1) } ]
+
+Number of calls: 0
+
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission 4ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations 4ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > reserves constrained memory for requests (low memory: false) 112ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > reserves constrained memory for requests (low memory: true) 5ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom 1007ms
+   → expected "vi.fn()" to be called once, but got 0 times
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup 120282ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup 120140ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips handler warmups when readiness arrives under pressure and retries templates after recovery 80ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed 40ms
+   → expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "config": Object {},
+        "isCancelled": [Function anonymous],
+      },
+    ]
+
+
+Number of calls: 1
+
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations 23ms
+   → expected undefined to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests
+AssertionError: expected [] to deeply equal [ 'session-history-worker', …(7) ]
+
+- Expected
++ Received
+
+- [
+-   "session-history-worker",
+-   "<redacted len=8>",
+-   "handlers",
+-   "handlers",
+-   "agent-events",
+-   "context-window",
+-   "memory-search",
+-   "plugins",
+- ]
++ []
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:151:24
+    149|   await drainPrewarm();
+    150|
+    151|   expect(mocks.events).toEqual([
+       |                        ^
+    152|     "session-history-worker",
+    153|     "handlers",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:175:36
+    173|   expect(mocks.loadBundledPluginPublicArtifactModuleSync).not.toHaveBe…
+    174|   expect(mocks.prewarmMemorySearchWorker).not.toHaveBeenCalled();
+    175|   expect(mocks.listManagedPlugins).toHaveBeenCalledOnce();
+       |                                    ^
+    176| });
+    177|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { …(2) } ]
+
+Number of calls: 0
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:186:53
+    184|   expect(mocks.prewarmGatewaySessionHistory).not.toHaveBeenCalled();
+    185|   expect(mocks.listManagedPlugins).not.toHaveBeenCalled();
+    186|   expect(mocks.prewarmContextWindowCacheAfterReady).toHaveBeenCalledEx…
+       |                                                     ^
+    187|     config: cfg,
+    188|     isCancelled: expect.any(Function),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:206:46
+    204|   await drainPrewarm();
+    205|
+    206|   expect(mocks.prewarmGatewaySessionHistory).toHaveBeenCalledOnce();
+       |                                              ^
+    207|   expect(mocks.prewarmContextWindowCacheAfterReady).toHaveBeenCalledOn…
+    208|   expect(contextStartedAt).toBe(startedAt + 6_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false)
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false)
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:240:22
+    238|       await vi.dynamicImportSettled();
+    239|     }
+    240|     expect(observed).toHaveBeenCalledTimes(stopped ? 0 : 1);
+       |                      ^
+    241|     await sidecar.stop();
+    242|     expect(warn).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:260:46
+    258|   await vi.dynamicImportSettled();
+    259|   await vi.advanceTimersByTimeAsync(250);
+    260|   expect(mocks.prewarmGatewaySessionHistory).toHaveBeenCalledOnce();
+       |                                              ^
+    261|   expect(prepared).toEqual(["post-ready.gateway-data.session-history-w…
+    262| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items
+AssertionError: expected "vi.fn()" to be called with arguments: [ Array(1) ]
+
+Number of calls: 0
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:271:16
+    269|   await drainPrewarm();
+    270|
+    271|   expect(warn).toHaveBeenCalledWith(
+       |                ^
+    272|     "post-ready gateway data prewarm failed for session-history-worker…
+    273|   );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:285:46
+    283|   await vi.advanceTimersToNextTimerAsync();
+    284|   await vi.dynamicImportSettled();
+    285|   expect(mocks.prewarmGatewaySessionHistory).toHaveBeenCalledOnce();
+       |                                              ^
+    286|   const stopping = sidecar.stop();
+    287|   firstDone.resolve();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { config: { …(3) }, …(1) } ]
+
+Number of calls: 0
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:311:53
+    309|   expect(mocks.prewarmContextWindowCacheAfterReady).not.toHaveBeenCall…
+    310|   await vi.advanceTimersByTimeAsync(1);
+    311|   expect(mocks.prewarmContextWindowCacheAfterReady).toHaveBeenCalledEx…
+       |                                                     ^
+    312|     config: current,
+    313|     isCancelled: expect.any(Function),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:338:46
+    336|   await drainPrewarm();
+    337|   expect(mocks.prewarmMemorySearchWorker).not.toHaveBeenCalled();
+    338|   expect(mocks.prewarmGatewaySessionHistory).toHaveBeenCalledOnce();
+       |                                              ^
+    339| });
+    340|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:359:50
+    357|     await vi.advanceTimersByTimeAsync(0);
+    358|     await vi.dynamicImportSettled();
+    359|     expect(mocks.prewarmLocalWorkspaceTemplates).toHaveBeenCalledOnce(…
+       |                                                  ^
+    360|     await vi.advanceTimersByTimeAsync(60_000);
+    361|     expect(mocks.prewarmLocalWorkspaceTemplates).toHaveBeenCalledOnce(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:402:52
+    400|     sidecars.push(...scheduleGatewayPrewarm(prewarmOptions()));
+    401|     await vi.waitFor(() => {
+    402|       expect(mocks.prewarmLocalWorkspaceTemplates).toHaveBeenCalledOnc…
+       |                                                    ^
+    403|       expect(mocks.prewarmGatewaySessionHistory).toHaveBeenCalledOnce(…
+    404|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:408:39
+    406| );
+    407|
+    408| it.each(["close", "restart"] as const)(
+       |                                       ^
+    409|   "cancels dependency preparation on %s and joins installer cleanup",
+    410|   async (kind) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "config": Object {},
+        "isCancelled": [Function anonymous],
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:469:57
+    467|   lowMemory.mockReturnValue(true);
+    468|   await drainPrewarm();
+    469|   expect(mocks.prewarmContextWindowCacheAfterReady).not.toHaveBeenCall…
+       |                                                         ^
+    470|   expect(mocks.listManagedPlugins).not.toHaveBeenCalled();
+    471| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/17]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ src/gateway/server-startup-handler-prewarm.test.ts:490:20
+    488|   await vi.advanceTimersByTimeAsync(1);
+    489|   await vi.dynamicImportSettled();
+    490|   expect(deferred).toBe(true);
+       |                    ^
+    491| });
+    492|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/17]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  17 failed | 5 passed (22)
+   Start at  08:51:14
+   Duration  250.56s (tests 97%, transform 3%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.gateway-server.config.ts files=src/gateway/server-startup-handler-prewarm.test.ts
+failing-tests:
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests 62ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive 8ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled 9ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline 6ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false) 8ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false) 7ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active 7ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items 5ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn 6ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work 4ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission 4ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations 4ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom 1007ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup 120282ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup 120140ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed 40ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations 23ms
+VERDICT RED [Test Files 1 failed (1); Tests 17 failed | 5 passed (22)]
+=== oc-focused rc=1

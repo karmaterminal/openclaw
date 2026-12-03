@@ -1,0 +1,66 @@
+file: src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+shard: compact-large-34 batch: local-batch-062
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-062/node-compact-large-34
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-062/node-compact-large-34/gate-test-shard-compact-large-34.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 10576, 'failed': 1}
+slice: [shard:auto-reply-reply-agent-runner] 
+--- x rows
+×  auto-reply-reply  src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn 68ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   auto-reply-reply  src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+1st vi.fn() call:
+
+Array []
+
+
+Number of calls: 1
+
+❯ src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts:407:29
+405|         outcome === "withdrawn" ? [first] : [],
+406|       );
+407|       expect(abandoned).not.toHaveBeenCalled();
+|                             ^
+408|       expect(first.controllerInput?.phase).toBe("consumed");
+409|     },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+Test Files  1 failed | 35 passed (36)
+Tests  1 failed | 349 passed (350)
+Start at  15:05:10
+Duration  57.57s (tests 44%, transform 42%, import 11%, worker 2%, setup 1%)
+
+[shard-failure:auto-reply-reply-agent-runner:tail]  FAIL   auto-reply-reply  src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without repl
+[shard-failure:auto-reply-reply-agent-runner:tail] AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail] Received:
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail]   1st vi.fn() call:
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail]     Array []
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail] Number of calls: 1
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail]  ❯ src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts:407:29
+[shard-failure:auto-reply-reply-agent-runner:tail]     405|         outcome === "withdrawn" ? [first] : [],
+[shard-failure:auto-reply-reply-agent-runner:tail]     406|       );
+[shard-failure:auto-reply-reply-agent-runner:tail]     407|       expect(abandoned).not.toHaveBeenCalled();
+[shard-failure:auto-reply-reply-agent-runner:tail]        |                             ^
+[shard-failure:auto-reply-reply-agent-runner:tail]     408|       expect(first.controllerInput?.phase).toBe("consumed");
+[shard-failure:auto-reply-reply-agent-runner:tail]     409|     },
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail] 
+[shard-failure:auto-reply-reply-agent-runner:tail]  Test Files  1 failed | 35 passed (36)
+[shard-failure:auto-reply-reply-agent-runner:tail]       Tests  1 failed | 349 passed (350)
+[shard-failure:auto-reply-reply-agent-runner:tail]    Start at  15:05:10
+[shard-failure:auto-reply-reply-agent-runner:tail]    Duration  57.57s (tests 44%, transform 42%, import 11%, worker 2%, setup 1%)
+[shard-failure:auto-reply-reply-agent-runner:tail] 

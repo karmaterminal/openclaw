@@ -1,0 +1,66 @@
+file: src/agents/prompt-cache-keep-warm.test.ts
+shard: compact-large-31 batch: local-batch-065
+shard-dir: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-065/node-compact-large-31
+shard-log: /tmp/attr-47101179775.XyRUEF/artifacts/local-batch-065/node-compact-large-31/gate-test-shard-compact-large-31.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+shard-tests: {'passed': 12800, 'failed': 1}
+slice: [shard:agentic-agents-core-runtime] 
+--- x rows
+×  agents-core  src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns 6ms
+--- FAIL blocks (first error per failing test, up to 3 tests)
+FAIL   agents-core  src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns
+AssertionError: expected 70000 to be Infinity // Object.is equality
+
+- Expected
++ Received
+
+- Infinity
++ 70000
+
+❯ src/agents/prompt-cache-keep-warm.test.ts:147:51
+145|
+146|       free.mockReturnValue(200 * 1024 ** 2);
+147|       await expect(runPromptCacheKeepWarm(signal)).resolves.toBe(Infin…
+|                                                   ^
+148|       expect(targets).toHaveBeenCalledOnce();
+149|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+Test Files  1 failed | 267 passed | 5 skipped (273)
+Tests  1 failed | 3403 passed | 56 skipped (3460)
+Start at  14:13:12
+Duration  379.09s (tests 83%, transform 9%, import 6%, setup 1%, worker 1%)
+
+[test] failed 1 Vitest shard in 424.93s
+[test] FAILED (exit 1)
+end (exit 1)
+[shard-failure:agentic-agents-core-runtime:tail]  FAIL   agents-core  src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns
+[shard-failure:agentic-agents-core-runtime:tail] AssertionError: expected 70000 to be Infinity // Object.is equality
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail] - Expected
+[shard-failure:agentic-agents-core-runtime:tail] + Received
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail] - Infinity
+[shard-failure:agentic-agents-core-runtime:tail] + 70000
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail]  ❯ src/agents/prompt-cache-keep-warm.test.ts:147:51
+[shard-failure:agentic-agents-core-runtime:tail]     145|
+[shard-failure:agentic-agents-core-runtime:tail]     146|       free.mockReturnValue(200 * 1024 ** 2);
+[shard-failure:agentic-agents-core-runtime:tail]     147|       await expect(runPromptCacheKeepWarm(signal)).resolves.toBe(Infin…
+[shard-failure:agentic-agents-core-runtime:tail]        |                                                   ^
+[shard-failure:agentic-agents-core-runtime:tail]     148|       expect(targets).toHaveBeenCalledOnce();
+[shard-failure:agentic-agents-core-runtime:tail]     149|     } finally {
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail]  Test Files  1 failed | 267 passed | 5 skipped (273)
+[shard-failure:agentic-agents-core-runtime:tail]       Tests  1 failed | 3403 passed | 56 skipped (3460)
+[shard-failure:agentic-agents-core-runtime:tail]    Start at  14:13:12
+[shard-failure:agentic-agents-core-runtime:tail]    Duration  379.09s (tests 83%, transform 9%, import 6%, setup 1%, worker 1%)
+[shard-failure:agentic-agents-core-runtime:tail] 
+[shard-failure:agentic-agents-core-runtime:tail] [test] failed 1 Vitest shard in 424.93s
+[shard-failure:agentic-agents-core-runtime:tail] [test] FAILED (exit 1)
+begin

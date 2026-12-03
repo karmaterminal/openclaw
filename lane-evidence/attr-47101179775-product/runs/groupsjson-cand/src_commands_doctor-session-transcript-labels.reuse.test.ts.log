@@ -1,0 +1,68 @@
+=== control label=groupsjson-cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/commands/doctor-session-transcript-labels.reuse.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:50:51Z
+=== scope props: -p CPUQuota=200%
+=== extra env: OPENCLAW_NODE_TEST_GROUPS_JSON=1000
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.commands.config.ts
+include-file: /tmp/oc-focused.rn6e5R/include.json
+include-file-contents:
+  [
+    "src/commands/doctor-session-transcript-labels.reuse.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.rn6e5R/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.commands.config.ts --maxWorkers=1 src/commands/doctor-session-transcript-labels.reuse.test.ts
+logs: /tmp/oc-focused.rn6e5R
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 3832ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 5838f9c6166a in 3906ms (20898 inputs, 26397 outputs)
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not scan unchanged retained history twice across update passes 788ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > reuses canonical admitted generations through a symlinked state directory 687ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans when the state alias is retargeted after admission 644ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > scans the admitted owner when a state alias is retargeted away and back at open 646ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not certify a scan when the state alias changes during it 724ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > quietly rescans a routine post-plugin miss: older driver 727ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > quietly rescans a routine post-plugin miss: empty receipt 644ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > quietly rescans a routine post-plugin miss: stale receipt 627ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > quietly rescans a routine post-plugin miss: incomplete generation 594ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > drops an optional receipt rather than exceeding the child environment budget 684ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans after a retained-history append 672ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans after a retained-history rewrite 621ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans after a retained-history delete 644ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans after a retained-history schema change 732ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans writes after admission, even before the scan starts 630ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans a child-process rewrite after admission 684ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans a malformed optional receipt without inventing a finding 610ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans a oversized optional receipt without inventing a finding 654ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > rescans a empty optional receipt without inventing a finding 706ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not certify incomplete generations or writes after the scan 705ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > keeps warnings visible and does not certify a failed scan 678ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not suppress repeated legacy-label findings 672ms
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > separates profiles and repair modes 673ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/commands/doctor-session-transcript-labels.reuse.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+
+ ✓ |commands| src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not lend a clean receipt to a replacement database 668ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  08:50:53
+   Duration  27.14s (tests 60%, transform 33%, import 4%, worker 2%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.commands.config.ts files=src/commands/doctor-session-transcript-labels.reuse.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 24 passed (24)]
+=== oc-focused rc=0

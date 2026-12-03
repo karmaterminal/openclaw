@@ -1,0 +1,107 @@
+=== control label=memmax32g-up worktree=/tmp/attr-47101179775.XyRUEF/up head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 file=src/cron/maintenance.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:56:06Z
+=== scope props: -p CPUQuota=200% -p MemoryMax=32G
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.cron.config.ts
+include-file: /tmp/oc-focused.hQPJoD/include.json
+include-file-contents:
+  [
+    "src/cron/maintenance.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.hQPJoD/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cron.config.ts --maxWorkers=1 src/cron/maintenance.test.ts
+logs: /tmp/oc-focused.hQPJoD
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/up
+
+[vitest-workers] local cache hit after 3303ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 589176324a3e in 3373ms (20688 inputs, 26070 outputs)
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=none) 2182ms
+   → expected { id: 'terminal', …(13) } to be undefined
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=process) 1632ms
+   → expected { id: 'terminal', …(13) } to be undefined
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=host) 1474ms
+   → expected { id: 'terminal', …(13) } to be undefined
+ ✓ |cron| src/cron/maintenance.test.ts > does not reconcile or prune history when caller authority is retired before dispatch 183ms
+ ✓ |cron| src/cron/maintenance.test.ts > recovers the first durable duplicate only within its existing Cron partition 656ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/cron/maintenance.test.ts: retiring openclaw.devicePairingPublications
+
+ ✓ |cron| src/cron/maintenance.test.ts > rearms parked retention from a committed worker history write 1178ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=none)
+ FAIL  |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=process)
+ FAIL  |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=host)
+AssertionError: expected { id: 'terminal', …(13) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "agentId": undefined,
+  "cleanupAfter": undefined,
+  "createdAt": 1,
+  "detail": undefined,
+  "endedAt": 1,
+  "error": undefined,
+  "id": "terminal",
+  "jobId": "terminal",
+  "lastEventAt": 1,
+  "runId": undefined,
+  "sessionKey": <redacted len=9>,
+  "startedAt": undefined,
+  "status": "succeeded",
+  "summary": undefined,
+}
+
+ ❯ src/cron/maintenance.test.ts:124:70
+    122|           }
+    123|           await stopCronMaintenance();
+    124|           expect(readHistory().find((row) => row.id === "terminal")).t…
+       |                                                                      ^
+    125|           expect(loadSessionEntry({ sessionKey, storePath: sessionStor…
+    126|           for (const id of ["orphan", "queued"]) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 3 passed (6)
+   Start at  08:56:09
+   Duration  18.29s (transform 44%, tests 41%, import 11%, worker 3%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.cron.config.ts files=src/cron/maintenance.test.ts
+failing-tests:
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=none) 2182ms
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=process) 1632ms
+ × |cron| src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=host) 1474ms
+VERDICT RED [Test Files 1 failed (1); Tests 3 failed | 3 passed (6)]
+=== oc-focused rc=1

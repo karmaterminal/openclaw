@@ -1,0 +1,90 @@
+=== control label=memmax32g-cand worktree=/tmp/attr-47101179775.XyRUEF/cand head=abd870c50122a64683c2ed2924db77a3bb0bd600 file=src/gateway/server-runtime-services.maintenance.test.ts
+=== host=ronan arch=aarch64 node=v26.12.1 umask=0022 date=2026-12-03T16:49:59Z
+=== scope props: -p CPUQuota=200% -p MemoryMax=32G
+=== extra env: 
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/deps-sentinels/upstream-7e596ee0)
+linked node_modules dirs: 0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.gateway-server.config.ts
+include-file: /tmp/oc-focused.mTcVtz/include.json
+include-file-contents:
+  [
+    "src/gateway/server-runtime-services.maintenance.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.mTcVtz/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.gateway-server.config.ts --maxWorkers=1 src/gateway/server-runtime-services.maintenance.test.ts
+logs: /tmp/oc-focused.mTcVtz
+
+ RUN  v5.0.5 /tmp/attr-47101179775.XyRUEF/cand
+
+[vitest-workers] local cache hit after 4696ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 61d9ee14b04f in 4759ms (20898 inputs, 26397 outputs)
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server-runtime-services.maintenance.test.ts: retiring openclaw.devicePairingPublications
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > waits for post-ready work before admitting maintenance, so lean releases when idle 23ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > sweeps exec cgroups after admission, repeats at idle cadence, and stops watches on close 12ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit 8ms
+   → expected "vi.fn()" to be called once, but got 0 times
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > defers optional work during recovery 8ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > defers optional work during memory pressure 6ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway 5ms
+   → expected "vi.fn()" to be called 1 times, but got 0 times
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > starts cron and records memory when post-ready maintenance fails 6ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > clears delayed maintenance handles when close starts during maintenance startup 6ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > cancels unadmitted maintenance without reopening the suspension fence 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit
+AssertionError: expected "vi.fn()" to be called once, but got 0 times
+ ❯ src/gateway/server-runtime-services.maintenance.test.ts:137:53
+    135|       await clock.advanceBy(1_000);
+    136|       await clock.advanceBy(1_000);
+    137|       expect(runGatewayPostReadyStartupMaintenance).toHaveBeenCalledOn…
+       |                                                     ^
+    138|     } finally {
+    139|       await scheduler.stop();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ src/gateway/server-runtime-services.maintenance.test.ts:228:64
+    226|       await clock.advanceBy(1_000);
+    227|       await clock.advanceBy(1_000);
+    228|       expect(runtimeServiceMocks.warmGatewayDatabasePageCache).toHaveB…
+       |                                                                ^
+    229|       await clock.advanceBy(15 * 60 * 1000);
+    230|       expect(runtimeServiceMocks.warmGatewayDatabasePageCache).toHaveB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Start at  08:50:01
+   Duration  13.41s (transform 78%, import 15%, worker 4%, setup 2%, tests 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.gateway-server.config.ts files=src/gateway/server-runtime-services.maintenance.test.ts
+failing-tests:
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit 8ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway 5ms
+VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 7 passed (9)]
+=== oc-focused rc=1
