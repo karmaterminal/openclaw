@@ -229,6 +229,15 @@ export abstract class MemorySearchOrchestration extends MemorySearchRetrieval {
             { reason: "search-bootstrap" },
             { allowEmbeddingBootstrapFallback: true },
           );
+          // An embeddings failure retires the provider and the sync leaves the index empty
+          // and dirty, recording a refusal on the way. Publish the keyword rows now.
+          if (
+            this.providerRequirement.mode === "optional" &&
+            this.embeddingBootstrapFailure !== undefined &&
+            !this.hasIndexedContent(await this.readRetrievalIndexState(opts?.signal))
+          ) {
+            await this.syncAdmitted({ reason: "search-bootstrap" });
+          }
         } catch (err) {
           if (shouldPropagateSearchSyncError(err)) {
             throw err;
