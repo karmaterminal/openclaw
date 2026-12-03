@@ -44,7 +44,7 @@ with CI's by `tools/compare-titles.sh`; then the one-input control when both bas
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `src/gateway/server-startup-handler-prewarm.test.ts` | 17 rows: all prewarm cases incl. 2 × `120121ms` timeouts (`agentic-control-plane-startup-core`, x86_64) | `expected [] to deeply equal [ 'session-history-worker', …(7) ]` at `:151` (prewarm never ran) | PASS 22/22 | PASS 22/22 | **CI-ENV** (cgroup memory limit) | `MemoryMax=32G` on the scope → RED 17/22 at both, same 17 titles as CI (`memmax32g-{cand,up}`) |
 | 2 | `src/gateway/server-runtime-services.maintenance.test.ts` | 2: `runs optional maintenance with an unbounded process memory limit`, `warms after readiness, repeats, and cancels with its Gateway` (`…startup-health-runtime`, aarch64) | `expected "vi.fn()" to be called once, but got 0 times` at `:137` | PASS 9/9 | PASS 9/9 | **CI-ENV** (cgroup memory limit) | `MemoryMax=32G` → RED 2/9 at both, same titles |
-| 3 | `src/gateway/server.subagent-result-verbatim.product.test.ts` | 1: `keeps a child result from closing or reopening the requester's data block` 5086 ms (`…runtime-state-hosted-2`, x86_64) | `agent.wait` resolved `status: "error"`, expected `"ok"` at `:106` | PASS 2/2 | PASS 2/2 | **BATCH-ONLY** (see note) | 3 more runs at cand: PASS 2/2, 2/2, 2/2; `MemoryMax=32G` at cand: see below. The old candidate; a separate lane replays its whole shard |
+| 3 | `src/gateway/server.subagent-result-verbatim.product.test.ts` | 1: `keeps a child result from closing or reopening the requester's data block` 5086 ms (`…runtime-state-hosted-2`, x86_64) | `agent.wait` resolved `status: "error"`, expected `"ok"` at `:106` | PASS 2/2 | PASS 2/2 | **BATCH-ONLY** | 3 more runs at cand: PASS 2/2, 2/2, 2/2 (`verbatim3x-{1,2,3}`); `MemoryMax=32G` at cand: PASS 2/2 (`verbatim-memmax32g-cand`). No env input tried reproduces it; the CI slice ran under load on a 32-cpu x86_64 pod (5086 ms). The old candidate; a separate lane replays its whole shard, not this one |
 | 4 | `src/gateway/server-database-page-cache.test.ts` | 4: `warms eligible databases` (postgres/sqlite, sqlite/postgres, sqlite/sqlite `pressure=undefined`; sqlite/sqlite `pressure=during`) (`…runtime-server-hosted-2`, x86_64) | `expected [] to deeply equal [ …sqlite paths ]` at `:120` (no warm reads) | RED 2/6 but **other** titles (`pressure=before`, `pressure=during`); CI's `pressure=undefined` rows green | RED 2/6, identical to cand | **CI-ENV** (cgroup memory limit) for CI's 4 rows; ronan's own 2 reds are the same mechanism inverted, equal at both SHAs | `MemoryMax=32G` → RED 4/6 at both, same 4 titles as CI |
 | 5 | `src/auto-reply/reply/queue.drain-restart.test.ts` | 3: `retires queued followups and callbacks when restart shutdown commits`, `preserves a claimed input for typed shutdown cancellation when restart begins inside/outside the turn` (`auto-reply-reply-state-routing`, x86_64) | `expected undefined to deeply equal [ { enqueuedAt… } ]` at `:460`/`:502`: the queue is gone right after `markGatewayRestartDraining()` | RED 3/34, same 3 titles as CI | PASS 34/34 | **COMPOSITE** — layer cont-v9 (RED 3/34 at `151019db`) | n/a; owner below, proven by counterfactual A |
 | 6 | `src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts` | 1: `settles older steering without replaying younger accepted input: withdrawn` (`auto-reply-reply-agent-runner`, aarch64) | `expected "vi.fn()" to not be called at all, but actually been called 1 times` (`abandoned`) at `:407` | RED 1/16, same title as CI | PASS 16/16 | **COMPOSITE** — layer cont-v9 (RED 1/16 at `151019db`) | n/a; owners below |
@@ -55,7 +55,7 @@ with CI's by `tools/compare-titles.sh`; then the one-input control when both bas
 | 11 | `extensions/anthropic/session-catalog-transcript.test.ts` | 2: `pages deeply nested Claude content/metadata without losing text` (`extension-providers`, x86_64) | `toMatchObject` missing `"truncated": true` at `:34` | RED 2/2, same titles and same first error | RED 2/2, same | **UPSTREAM-CARRIED** | — |
 | 12 | `extensions/browser/src/browser/chrome.headless-cleanup.test.ts` | 4: darwin cache shell ×2, `recovers stale cache browser … websocket_health_command_timeout` ×2 (`extension-browser`, aarch64) | `expected undefined to be '…chrome-mac-arm64/…'` at `:238`; `No supported browser found` | RED 4/45, same titles and errors | RED 4/45, same | **UPSTREAM-CARRIED** (the known non-Apple-aarch64 arch family: `chrome.playwright-cache.ts` picks arm64 only for an "Apple" cpu model; CI's pod and ronan are both non-Apple aarch64) | — |
 | 13 | `extensions/telegram/src/telegram-ingress-worker.test.ts` | 1: `starts from an existing source entry with runtime-appropriate TypeScript support` (`extension-telegram`, aarch64) | `execArgv` is `["--import", "file://…/.artifacts/vitest-workers/run-*/dist/infra/runtime-worker-loader.js"]`, test expects `StringContaining "tsx"` at `:50` | RED 1/5, same title and error (local path `run-cache-1`) | RED 1/5, same (`run-cache-0`) | **UPSTREAM-CARRIED** (Node + compiled vitest workers) | — |
-| 14 | `ui/src/test-helpers/new-session-page-opener.node.test.ts` | 1: `captures New Session failures before closing their contexts and starting the next test` (`core-runtime-media-ui-2`, aarch64) | child Vitest report `numFailedTests: 0, numPassedTests: 0` (expected 1/1) at `:112`; same slice logged `Chromium is required for paint proof` | PASS 1/1 | PASS 1/1 | **CI-ENV** (no runnable Chromium on the pod) — control pending below | scratch `HOME` alone did not reproduce (ronan has `/usr/bin/chromium-browser` and `/snap/bin/chromium` as system fallbacks); `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=<non-runnable path>` control: see below |
+| 14 | `ui/src/test-helpers/new-session-page-opener.node.test.ts` | 1: `captures New Session failures before closing their contexts and starting the next test` (`core-runtime-media-ui-2`, aarch64) | child Vitest report `numFailedTests: 0, numPassedTests: 0` (expected 1/1) at `:112`; same slice logged `Chromium is required for paint proof` | PASS 1/1 | PASS 1/1 | **CI-ENV** (no runnable Chromium on the pod) | `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/attr-47101179775.XyRUEF/no-such-chromium` (the resolver's override, standing in for a pod with neither a Playwright cache nor a system browser) → RED 1/1 at both with CI's exact assertion (`numFailedTests: 0, numPassedTests: 0`), `nochromium-{cand,up}`. Scratch `HOME` alone did not reproduce: ronan falls back to `/usr/bin/chromium-browser` and `/snap/bin/chromium`, which `ui/src/test-helpers/playwright-chromium.ts` lists as system candidates |
 
 ### The cgroup memory-limit family (rows 1, 2, 4, 8, 9): mechanism
 
@@ -105,8 +105,11 @@ titles at `7e596ee0` and `abd870c5` alike. Same code at both SHAs (`git diff 7e5
   `d1c4823226` (2026-10-05), `493d5bf21f` (2026-10-22), `e158913e80`/`0f0f5fb080` (Emeric, 2026-10-23), `fdcec8c5c3`, `ae1554cedf`, `8d6be0e411`,
   `c7ac22aa95`, `462a63025a` (scribe, 2026-11-13). Hunks in `lane-evidence/attr-47101179775-product/composite/steer-adoption.question-recovery.owning.md`.
   None of these symbols ever existed upstream (`releaseBeforeTurnAdoptionRetry`, `cancelFollowupRunLifecycle`: 0 files at `79ab1c4907`, `7fdf69f5e6`, `7e596ee0`).
-- Counterfactual B: upstream's `session-controller.mailbox-source.ts` alone in the fork worktree → still RED 1/16, so that file is not the sole owner.
-  Further one-group swaps are recorded below as they finish.
+- Counterfactual swaps in the fork worktree at `151019db` (upstream `7e596ee0`'s file(s) dropped in, test run, tree restored; `runs/cfB-*`, `runs/cf-steer-*`):
+  `session-controller.mailbox-source.ts` → RED 1/16; `session-controller.mailbox.ts` → RED; `queue/enqueue.ts` → RED; `session-controller.mailbox-dispatch.ts` → RED;
+  `queue/cleanup.ts` → RED; `queue/lifecycle.ts`+`queue/state.ts` → RUN-BROKEN (compiled-worker build fails: composite siblings import the fork-only exports);
+  `session-controller.mailbox-cleanup.ts` → RUN-BROKEN; all ten queue/mailbox files at once → RUN-BROKEN. So no single file carries this red; it lives in the
+  interplay of the cont-v9 queued-turn cancellation delta (`38e8d20474` and successors). Layer is settled (cont-v9); the exact commit is not isolated by this lane.
 
 ## Summary by class
 
@@ -114,14 +117,12 @@ titles at `7e596ee0` and `abd870c5` alike. Same code at both SHAs (`git diff 7e5
 | --- | --- | --- |
 | UPSTREAM-CARRIED | 3 | 11 anthropic session-catalog-transcript, 12 browser chrome.headless-cleanup, 13 telegram-ingress-worker |
 | COMPOSITE (cont-v9 layer) | 2 | 5 queue.drain-restart (owner `c5eefd7ec6`), 6 agent-runner-steer-adoption.question-recovery (owners `38e8d20474` and successors) |
-| CI-ENV | 8 | 1, 2, 4, 8, 9 (pod cgroup `memory.max` 32 GiB), 7 (`CI=true` without `bun`), 10 (env ≥ 30 KiB), 14 (no runnable Chromium; control pending) |
-| BATCH-ONLY | 1 | 3 server.subagent-result-verbatim.product (4/4 green at cand) |
+| CI-ENV | 8 | 1, 2, 4, 8, 9 (pod cgroup `memory.max` 32 GiB), 7 (`CI=true` without `bun`), 10 (env ≥ 30 KiB), 14 (no runnable Chromium) |
+| BATCH-ONLY | 1 | 3 server.subagent-result-verbatim.product (4/4 green at cand, plus green under `MemoryMax=32G`) |
 | RUNTIME-MISMATCH / RED-RUN-BROKEN | 0 | every control ran on Node 26.12.1 with the file's full test count |
 
-## Pending at the time of this revision
-- Row 6: one-group counterfactual swaps (mailbox.ts, enqueue.ts, lifecycle+state, mailbox-dispatch, mailbox-cleanup, queue/cleanup, all-at-once).
-- Row 14: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=<non-runnable>` control at both SHAs.
-- Row 3: `MemoryMax=32G` sample at cand.
+## Pending
+None. Every row above has its control run; see `runs/` for the logs of each label named.
 
 ## Exact commands
 - Per-file control: `lane-evidence/attr-47101179775-product/tools/run-control.sh <worktree> <label> <file>` →
