@@ -1,0 +1,28 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-016-abd870c50122/node-compact-small-10/gate-test-shard-compact-small-10.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# x-rows (× + → lines):
+[shard:agentic-cli-process-hosted-6]  ×  cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn 2800ms
+# pass-rows count: 24
+# FAIL detail blocks:
+[shard:agentic-cli-process-hosted-6]  FAIL   cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+[shard:agentic-cli-process-hosted-6] AssertionError: expected 1 to be greater than or equal to 2
+[shard:agentic-cli-process-hosted-6]  ❯ src/cli/help-exit.process.test.ts:481:37
+[shard:agentic-cli-process-hosted-6]     479|         record.message.includes("startup trace: entry.bootstrap"),
+[shard:agentic-cli-process-hosted-6]     480|     );
+[shard:agentic-cli-process-hosted-6]     481|     expect(bootstrapRecords.length).toBeGreaterThanOrEqual(2);
+[shard:agentic-cli-process-hosted-6]        |                                     ^
+[shard:agentic-cli-process-hosted-6]     482|   });
+[shard:agentic-cli-process-hosted-6]     483| });
+[shard:agentic-cli-process-hosted-6] 
+[shard:agentic-cli-process-hosted-6] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:agentic-cli-process-hosted-6:tail]  FAIL   cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+[shard-failure:agentic-cli-process-hosted-6:tail] AssertionError: expected 1 to be greater than or equal to 2
+[shard-failure:agentic-cli-process-hosted-6:tail]  ❯ src/cli/help-exit.process.test.ts:481:37
+[shard-failure:agentic-cli-process-hosted-6:tail]     479|         record.message.includes("startup trace: entry.bootstrap"),
+[shard-failure:agentic-cli-process-hosted-6:tail]     480|     );
+[shard-failure:agentic-cli-process-hosted-6:tail]     481|     expect(bootstrapRecords.length).toBeGreaterThanOrEqual(2);
+[shard-failure:agentic-cli-process-hosted-6:tail]        |                                     ^
+[shard-failure:agentic-cli-process-hosted-6:tail]     482|   });
+[shard-failure:agentic-cli-process-hosted-6:tail]     483| });
+[shard-failure:agentic-cli-process-hosted-6:tail] 
+[shard-failure:agentic-cli-process-hosted-6:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

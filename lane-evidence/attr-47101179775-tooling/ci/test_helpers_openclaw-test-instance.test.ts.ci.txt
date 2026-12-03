@@ -1,0 +1,12 @@
+# CI job 144235638981 job=hosted(compact-small-33,compact-small-34,…)
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning test/helpers/openclaw-test-instance.test.ts:
+782: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+783: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+796: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+815: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+816: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+829: [compact-small-33] [shard-failure:core-tooling-8-hosted-2:tail]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+865: [compact-small-33] - [test shard (compact-small-33) / test] tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+866: [compact-small-33] - [test shard (compact-small-33) / test] tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts

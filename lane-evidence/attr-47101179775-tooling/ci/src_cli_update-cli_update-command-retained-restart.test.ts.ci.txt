@@ -1,0 +1,9 @@
+# CI job 144235639440 job=hosted(compact-small-6,compact-small-8,…)
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# node: node: v26.12.1
+# lines mentioning src/cli/update-cli/update-command-retained-restart.test.ts:
+1105: [compact-small-6] - [test shard (compact-small-6) / test] cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain
+1106: [compact-small-6] - [test shard (compact-small-6) / test] cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable
+1107: [compact-small-6] - [test shard (compact-small-6) / test] cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed
+1108: [compact-small-6] - [test shard (compact-small-6) / test] cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed
+1109: [compact-small-6] - [test shard (compact-small-6) / test] cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness

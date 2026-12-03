@@ -1,0 +1,430 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-010-abd870c50122/node-compact-small-40/gate-test-shard-compact-small-40.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-tooling-10-hosted-3]  ×  tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding 210ms
+[shard:core-tooling-10-hosted-3]  ×  tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding 196ms
+[shard:core-tooling-10-hosted-3]  ×  tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/ 220ms
+[shard:core-tooling-10-hosted-3]  ×  tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI 212ms
+[shard:core-tooling-10-hosted-3]  ×  tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI 211ms
+# pass-rows count: 9
+# FAIL detail blocks:
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Invalid oxlint configuration
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - The oxlint CLI bin must be a file inside its admitted package.
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard:core-tooling-10-hosted-3]     299|     const result = run();
+[shard:core-tooling-10-hosted-3]     300|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     301|     expect(result.stderr).toContain(
+[shard:core-tooling-10-hosted-3]        |                           ^
+[shard:core-tooling-10-hosted-3]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard:core-tooling-10-hosted-3]     303|     );
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - The oxlint CLI bin must be a file inside its admitted package.
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard:core-tooling-10-hosted-3]     299|     const result = run();
+[shard:core-tooling-10-hosted-3]     300|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     301|     expect(result.stderr).toContain(
+[shard:core-tooling-10-hosted-3]        |                           ^
+[shard:core-tooling-10-hosted-3]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard:core-tooling-10-hosted-3]     303|     );
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Cannot load oxlint native binding
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Invalid oxlint configuration
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard:core-tooling-10-hosted-3]     274|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     275|     if (status !== 0) {
+[shard:core-tooling-10-hosted-3]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard:core-tooling-10-hosted-3]        |                             ^
+[shard:core-tooling-10-hosted-3]     277|     } else {
+[shard:core-tooling-10-hosted-3]     278|       expect(result.stderr).not.toContain(stderr);
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - The oxlint CLI bin must be a file inside its admitted package.
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard:core-tooling-10-hosted-3]     299|     const result = run();
+[shard:core-tooling-10-hosted-3]     300|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     301|     expect(result.stderr).toContain(
+[shard:core-tooling-10-hosted-3]        |                           ^
+[shard:core-tooling-10-hosted-3]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard:core-tooling-10-hosted-3]     303|     );
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+[shard:core-tooling-10-hosted-3]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+[shard:core-tooling-10-hosted-3] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - Expected
+[shard:core-tooling-10-hosted-3] + Received
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] - The oxlint CLI bin must be a file inside its admitted package.
+[shard:core-tooling-10-hosted-3] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard:core-tooling-10-hosted-3] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard:core-tooling-10-hosted-3] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard:core-tooling-10-hosted-3] +   [cause]: Error: Different repository.
+[shard:core-tooling-10-hosted-3] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard:core-tooling-10-hosted-3] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard:core-tooling-10-hosted-3] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard:core-tooling-10-hosted-3] + }
+[shard:core-tooling-10-hosted-3] + [line-cap-ratchet] FAILED (exit 1)
+[shard:core-tooling-10-hosted-3] +
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard:core-tooling-10-hosted-3]     299|     const result = run();
+[shard:core-tooling-10-hosted-3]     300|     expect(result.status, result.stderr).toBe(1);
+[shard:core-tooling-10-hosted-3]     301|     expect(result.stderr).toContain(
+[shard:core-tooling-10-hosted-3]        |                           ^
+[shard:core-tooling-10-hosted-3]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard:core-tooling-10-hosted-3]     303|     );
+[shard:core-tooling-10-hosted-3] 
+[shard:core-tooling-10-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+[shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+[shard-failure:core-tooling-10-hosted-3:tail] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Expected
+[shard-failure:core-tooling-10-hosted-3:tail] + Received
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Cannot load oxlint native binding
+[shard-failure:core-tooling-10-hosted-3:tail] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard-failure:core-tooling-10-hosted-3:tail] +   [cause]: Error: Different repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-15aiZQ/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard-failure:core-tooling-10-hosted-3:tail] + }
+[shard-failure:core-tooling-10-hosted-3:tail] + [line-cap-ratchet] FAILED (exit 1)
+[shard-failure:core-tooling-10-hosted-3:tail] +
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard-failure:core-tooling-10-hosted-3:tail]     274|     expect(result.status, result.stderr).toBe(1);
+[shard-failure:core-tooling-10-hosted-3:tail]     275|     if (status !== 0) {
+[shard-failure:core-tooling-10-hosted-3:tail]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard-failure:core-tooling-10-hosted-3:tail]        |                             ^
+[shard-failure:core-tooling-10-hosted-3:tail]     277|     } else {
+[shard-failure:core-tooling-10-hosted-3:tail]     278|       expect(result.stderr).not.toContain(stderr);
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+[shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+[shard-failure:core-tooling-10-hosted-3:tail] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Cannot load oxlint native binding'
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Expected
+[shard-failure:core-tooling-10-hosted-3:tail] + Received
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Cannot load oxlint native binding
+[shard-failure:core-tooling-10-hosted-3:tail] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard-failure:core-tooling-10-hosted-3:tail] +   [cause]: Error: Different repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-7rkMCr/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard-failure:core-tooling-10-hosted-3:tail] + }
+[shard-failure:core-tooling-10-hosted-3:tail] + [line-cap-ratchet] FAILED (exit 1)
+[shard-failure:core-tooling-10-hosted-3:tail] +
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard-failure:core-tooling-10-hosted-3:tail]     274|     expect(result.status, result.stderr).toBe(1);
+[shard-failure:core-tooling-10-hosted-3:tail]     275|     if (status !== 0) {
+[shard-failure:core-tooling-10-hosted-3:tail]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard-failure:core-tooling-10-hosted-3:tail]        |                             ^
+[shard-failure:core-tooling-10-hosted-3:tail]     277|     } else {
+[shard-failure:core-tooling-10-hosted-3:tail]     278|       expect(result.stderr).not.toContain(stderr);
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+[shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+[shard-failure:core-tooling-10-hosted-3:tail] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'Invalid oxlint configuration'
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Expected
+[shard-failure:core-tooling-10-hosted-3:tail] + Received
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Invalid oxlint configuration
+[shard-failure:core-tooling-10-hosted-3:tail] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard-failure:core-tooling-10-hosted-3:tail] +   [cause]: Error: Different repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-usC9fG/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard-failure:core-tooling-10-hosted-3:tail] + }
+[shard-failure:core-tooling-10-hosted-3:tail] + [line-cap-ratchet] FAILED (exit 1)
+[shard-failure:core-tooling-10-hosted-3:tail] +
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+[shard-failure:core-tooling-10-hosted-3:tail]     274|     expect(result.status, result.stderr).toBe(1);
+[shard-failure:core-tooling-10-hosted-3:tail]     275|     if (status !== 0) {
+[shard-failure:core-tooling-10-hosted-3:tail]     276|       expect(result.stderr).toContain(stderr || stdout);
+[shard-failure:core-tooling-10-hosted-3:tail]        |                             ^
+[shard-failure:core-tooling-10-hosted-3:tail]     277|     } else {
+[shard-failure:core-tooling-10-hosted-3:tail]     278|       expect(result.stderr).not.toContain(stderr);
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+[shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+[shard-failure:core-tooling-10-hosted-3:tail] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Expected
+[shard-failure:core-tooling-10-hosted-3:tail] + Received
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - The oxlint CLI bin must be a file inside its admitted package.
+[shard-failure:core-tooling-10-hosted-3:tail] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard-failure:core-tooling-10-hosted-3:tail] +   [cause]: Error: Different repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-T9khGA/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard-failure:core-tooling-10-hosted-3:tail] + }
+[shard-failure:core-tooling-10-hosted-3:tail] + [line-cap-ratchet] FAILED (exit 1)
+[shard-failure:core-tooling-10-hosted-3:tail] +
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard-failure:core-tooling-10-hosted-3:tail]     299|     const result = run();
+[shard-failure:core-tooling-10-hosted-3:tail]     300|     expect(result.status, result.stderr).toBe(1);
+[shard-failure:core-tooling-10-hosted-3:tail]     301|     expect(result.stderr).toContain(
+[shard-failure:core-tooling-10-hosted-3:tail]        |                           ^
+[shard-failure:core-tooling-10-hosted-3:tail]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard-failure:core-tooling-10-hosted-3:tail]     303|     );
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+[shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+[shard-failure:core-tooling-10-hosted-3:tail] AssertionError: expected 'Error: Cannot resolve tooling depende…' to contain 'The oxlint CLI bin must be a file ins…'
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - Expected
+[shard-failure:core-tooling-10-hosted-3:tail] + Received
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] - The oxlint CLI bin must be a file inside its admitted package.
+[shard-failure:core-tooling-10-hosted-3:tail] + Error: Cannot resolve tooling dependencies at /tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/tooling #root. Different repository. Install dependencies in this checkout or set OPENCLAW_PR_TOOLING_ROOT to an installed checkout of this repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +     at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:156:11)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +     at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1 {
+[shard-failure:core-tooling-10-hosted-3:tail] +   [cause]: Error: Different repository.
+[shard-failure:core-tooling-10-hosted-3:tail] +       at toolingDependencyOptions (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tooling-dependencies.mjs:149:15)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at runTsxCliShim (file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/lib/tsx-cli-shim.mjs:280:23)
+[shard-failure:core-tooling-10-hosted-3:tail] +       at async file:///tmp/oce1b103/.oc-ci-tmp/sHpr/t/oc-vt-WEl0RX/oc-vt-RlECYk/openclaw-line-cap-admission-Osg5SE/checkout/scripts/check-line-cap-ratchet.mjs:4:1
+[shard-failure:core-tooling-10-hosted-3:tail] + }
+[shard-failure:core-tooling-10-hosted-3:tail] + [line-cap-ratchet] FAILED (exit 1)
+[shard-failure:core-tooling-10-hosted-3:tail] +
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+[shard-failure:core-tooling-10-hosted-3:tail]     299|     const result = run();
+[shard-failure:core-tooling-10-hosted-3:tail]     300|     expect(result.status, result.stderr).toBe(1);
+[shard-failure:core-tooling-10-hosted-3:tail]     301|     expect(result.stderr).toContain(
+[shard-failure:core-tooling-10-hosted-3:tail]        |                           ^
+[shard-failure:core-tooling-10-hosted-3:tail]     302|       "The oxlint CLI bin must be a file inside its admitted package.",
+[shard-failure:core-tooling-10-hosted-3:tail]     303|     );
+[shard-failure:core-tooling-10-hosted-3:tail] 
+[shard-failure:core-tooling-10-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯

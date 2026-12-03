@@ -1,0 +1,235 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping 120185ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping 120308ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly 202ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks 227ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler 120290ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart 120340ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due 1272ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due 1564ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged 363ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed 546ms
+# pass-rows count: 29
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: Test timed out in 120000ms.
+[shard:core-runtime-infra-system-runtime-hosted-2] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:902:42
+[shard:core-runtime-infra-system-runtime-hosted-2]     900|   });
+[shard:core-runtime-infra-system-runtime-hosted-2]     901|
+[shard:core-runtime-infra-system-runtime-hosted-2]     902|   it.for(["commits", "catalog"] as const)(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                                          ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     903|     "aborts and joins the active %s read before stopping",
+[shard:core-runtime-infra-system-runtime-hosted-2]     904|     async (kind, { signal }) => {
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:971:31
+[shard:core-runtime-infra-system-runtime-hosted-2]     969|     });
+[shard:core-runtime-infra-system-runtime-hosted-2]     970|     await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     971|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                               ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     972|     await clock.advanceBy(60 * 60 * 1000 - 1);
+[shard:core-runtime-infra-system-runtime-hosted-2]     973|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected undefined to be 'beta' // Object.is equality
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] - Expected:
+[shard:core-runtime-infra-system-runtime-hosted-2] "beta"
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] + Received:
+[shard:core-runtime-infra-system-runtime-hosted-2] undefined
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:985:42
+[shard:core-runtime-infra-system-runtime-hosted-2]     983|     scheduleGatewayUpdateCheck({ cfg: () => cfg });
+[shard:core-runtime-infra-system-runtime-hosted-2]     984|     await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     985|     expect(getUpdateSchedule()?.channel).toBe("beta");
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                                          ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     986|
+[shard:core-runtime-infra-system-runtime-hosted-2]     987|     cfg = {
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: Test timed out in 120000ms.
+[shard:core-runtime-infra-system-runtime-hosted-2] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:1084:3
+[shard:core-runtime-infra-system-runtime-hosted-2]     1082|   });
+[shard:core-runtime-infra-system-runtime-hosted-2]     1083|
+[shard:core-runtime-infra-system-runtime-hosted-2]     1084|   it("drains stopped discovery before a replacement scheduler", async …
+[shard:core-runtime-infra-system-runtime-hosted-2]        |   ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     1085|     const oldGitStatus = mockDevGitStatus({ upstreamSha: "old-upstream…
+[shard:core-runtime-infra-system-runtime-hosted-2]     1086|     const entered = createDeferred();
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: Test timed out in 120000ms.
+[shard:core-runtime-infra-system-runtime-hosted-2] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:1127:3
+[shard:core-runtime-infra-system-runtime-hosted-2]     1125|   });
+[shard:core-runtime-infra-system-runtime-hosted-2]     1126|
+[shard:core-runtime-infra-system-runtime-hosted-2]     1127|   it("does not publish triage from a stopped scheduler over a newer re…
+[shard:core-runtime-infra-system-runtime-hosted-2]        |   ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     1128|     signal,
+[shard:core-runtime-infra-system-runtime-hosted-2]     1129|   }) => {
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called once with arguments: [ ObjectContaining{…} ]
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] Number of calls: 0
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:1171:27
+[shard:core-runtime-infra-system-runtime-hosted-2]     1169|     await clock.advanceBy(60_000);
+[shard:core-runtime-infra-system-runtime-hosted-2]     1170|
+[shard:core-runtime-infra-system-runtime-hosted-2]     1171|     expect(runAutoUpdate).toHaveBeenCalledExactlyOnceWith(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                           ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     1172|       expect.objectContaining({
+[shard:core-runtime-infra-system-runtime-hosted-2]     1173|         channel: "stable",
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected false to be true // Object.is equality
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] - Expected
+[shard:core-runtime-infra-system-runtime-hosted-2] + Received
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] - true
+[shard:core-runtime-infra-system-runtime-hosted-2] + false
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:1195:31
+[shard:core-runtime-infra-system-runtime-hosted-2]     1193|     try {
+[shard:core-runtime-infra-system-runtime-hosted-2]     1194|       await check();
+[shard:core-runtime-infra-system-runtime-hosted-2]     1195|       expect(campaign.hold()).toBe(true);
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                               ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     1196|       clock.setTime(Date.now() + 60 * 60_000);
+[shard:core-runtime-infra-system-runtime-hosted-2]     1197|       mockNpmChannelTag("latest", "3.0.0");
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.test.ts:1319:30
+[shard:core-runtime-infra-system-runtime-hosted-2]     1317|
+[shard:core-runtime-infra-system-runtime-hosted-2]     1318|       await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     1319|       expect(refreshCatalog).toHaveBeenCalledTimes(1);
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                              ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     1320|       if (adoption === "failed") {
+[shard:core-runtime-infra-system-runtime-hosted-2]     1321|         // A failed adoption retries with the stored catalog, not afte…
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Error: Test timed out in 120000ms.
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:902:42
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     900|   });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     901|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     902|   it.for(["commits", "catalog"] as const)(
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                                          ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     903|     "aborts and joins the active %s read before stopping",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     904|     async (kind, { signal }) => {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:971:31
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     969|     });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     970|     await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     971|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                               ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     972|     await clock.advanceBy(60 * 60 * 1000 - 1);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     973|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected undefined to be 'beta' // Object.is equality
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] - Expected:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] "beta"
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] + Received:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] undefined
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:985:42
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     983|     scheduleGatewayUpdateCheck({ cfg: () => cfg });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     984|     await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     985|     expect(getUpdateSchedule()?.channel).toBe("beta");
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                                          ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     986|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     987|     cfg = {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Error: Test timed out in 120000ms.
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:1084:3
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1082|   });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1083|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1084|   it("drains stopped discovery before a replacement scheduler", async …
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |   ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1085|     const oldGitStatus = mockDevGitStatus({ upstreamSha: "old-upstream…
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1086|     const entered = createDeferred();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Error: Test timed out in 120000ms.
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:1127:3
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1125|   });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1126|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1127|   it("does not publish triage from a stopped scheduler over a newer re…
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |   ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1128|     signal,
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1129|   }) => {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called once with arguments: [ ObjectContaining{…} ]
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Number of calls: 0
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:1171:27
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1169|     await clock.advanceBy(60_000);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1170|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1171|     expect(runAutoUpdate).toHaveBeenCalledExactlyOnceWith(
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                           ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1172|       expect.objectContaining({
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1173|         channel: "stable",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected false to be true // Object.is equality
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] - Expected
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] + Received
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] - true
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] + false
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:1195:31
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1193|     try {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1194|       await check();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1195|       expect(campaign.hold()).toBe(true);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                               ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1196|       clock.setTime(Date.now() + 60 * 60_000);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1197|       mockNpmChannelTag("latest", "3.0.0");
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.test.ts:1319:30
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1317|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1318|       await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1319|       expect(refreshCatalog).toHaveBeenCalledTimes(1);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                              ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1320|       if (adoption === "failed") {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     1321|         // A failed adoption retries with the stored catalog, not afte…
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/22]⎯

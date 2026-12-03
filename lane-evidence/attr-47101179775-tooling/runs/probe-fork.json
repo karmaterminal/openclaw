@@ -1,0 +1,12 @@
+{
+  "version": "v26.12.1",
+  "bun": null,
+  "execPath": "/home/figs/.nvm/versions/node/v26.12.1/bin/node",
+  "arch": "arm64",
+  "umask": "22",
+  "NO_COLOR": "1",
+  "FORCE_COLOR": null,
+  "CI": null,
+  "OPENCLAW_VITEST_RUNTIME": "node",
+  "cwd": "/tmp/attr-47101179775-udLW8g/wt-fork"
+}

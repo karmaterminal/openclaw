@@ -1,0 +1,13 @@
+# CI job 144235639450 job=hosted(compact-small-40,compact-small-20,…)
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning test/scripts-update-gateway-legacy.test.ts:
+948: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure
+949: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure-scheduled
+950: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop
+951: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-custom
+952: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-scheduled
+953: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-abort
+954: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-unjoined
+955: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-settle
+956: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-restart

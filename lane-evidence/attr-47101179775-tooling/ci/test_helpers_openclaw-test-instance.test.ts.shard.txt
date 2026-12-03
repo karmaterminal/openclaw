@@ -1,0 +1,99 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-006-abd870c50122/node-compact-small-33/gate-test-shard-compact-small-33.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-tooling-8-hosted-2]  ×  tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts 1216ms
+[shard:core-tooling-8-hosted-2]  ×  tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts 1214ms
+# pass-rows count: 76
+# FAIL detail blocks:
+[shard:core-tooling-8-hosted-2]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+[shard:core-tooling-8-hosted-2]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+[shard:core-tooling-8-hosted-2] AssertionError: expected { reserved: true } to deeply equal { reserved: false, …(2) }
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2] - Expected
+[shard:core-tooling-8-hosted-2] + Received
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2]   {
+[shard:core-tooling-8-hosted-2] -   "causeCode": "file_lock_timeout",
+[shard:core-tooling-8-hosted-2] -   "code": "EADDRINUSE",
+[shard:core-tooling-8-hosted-2] -   "reserved": false,
+[shard:core-tooling-8-hosted-2] +   "reserved": true,
+[shard:core-tooling-8-hosted-2]   }
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+[shard:core-tooling-8-hosted-2]     1050|           });
+[shard:core-tooling-8-hosted-2]     1051|         }
+[shard:core-tooling-8-hosted-2]     1052|         expect(await reserveInProcessPort()).toEqual({
+[shard:core-tooling-8-hosted-2]        |                                              ^
+[shard:core-tooling-8-hosted-2]     1053|           reserved: false,
+[shard:core-tooling-8-hosted-2]     1054|           code: "EADDRINUSE",
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard:core-tooling-8-hosted-2]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+[shard:core-tooling-8-hosted-2]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+[shard:core-tooling-8-hosted-2] AssertionError: expected { reserved: true } to deeply equal { reserved: false, …(2) }
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2] - Expected
+[shard:core-tooling-8-hosted-2] + Received
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2]   {
+[shard:core-tooling-8-hosted-2] -   "causeCode": "file_lock_timeout",
+[shard:core-tooling-8-hosted-2] -   "code": "EADDRINUSE",
+[shard:core-tooling-8-hosted-2] -   "reserved": false,
+[shard:core-tooling-8-hosted-2] +   "reserved": true,
+[shard:core-tooling-8-hosted-2]   }
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+[shard:core-tooling-8-hosted-2]     1050|           });
+[shard:core-tooling-8-hosted-2]     1051|         }
+[shard:core-tooling-8-hosted-2]     1052|         expect(await reserveInProcessPort()).toEqual({
+[shard:core-tooling-8-hosted-2]        |                                              ^
+[shard:core-tooling-8-hosted-2]     1053|           reserved: false,
+[shard:core-tooling-8-hosted-2]     1054|           code: "EADDRINUSE",
+[shard:core-tooling-8-hosted-2] 
+[shard:core-tooling-8-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+[shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+[shard-failure:core-tooling-8-hosted-2:tail] AssertionError: expected { reserved: true } to deeply equal { reserved: false, …(2) }
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail] - Expected
+[shard-failure:core-tooling-8-hosted-2:tail] + Received
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail]   {
+[shard-failure:core-tooling-8-hosted-2:tail] -   "causeCode": "file_lock_timeout",
+[shard-failure:core-tooling-8-hosted-2:tail] -   "code": "EADDRINUSE",
+[shard-failure:core-tooling-8-hosted-2:tail] -   "reserved": false,
+[shard-failure:core-tooling-8-hosted-2:tail] +   "reserved": true,
+[shard-failure:core-tooling-8-hosted-2:tail]   }
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+[shard-failure:core-tooling-8-hosted-2:tail]     1050|           });
+[shard-failure:core-tooling-8-hosted-2:tail]     1051|         }
+[shard-failure:core-tooling-8-hosted-2:tail]     1052|         expect(await reserveInProcessPort()).toEqual({
+[shard-failure:core-tooling-8-hosted-2:tail]        |                                              ^
+[shard-failure:core-tooling-8-hosted-2:tail]     1053|           reserved: false,
+[shard-failure:core-tooling-8-hosted-2:tail]     1054|           code: "EADDRINUSE",
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+[shard-failure:core-tooling-8-hosted-2:tail]  FAIL   tooling  test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+[shard-failure:core-tooling-8-hosted-2:tail] AssertionError: expected { reserved: true } to deeply equal { reserved: false, …(2) }
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail] - Expected
+[shard-failure:core-tooling-8-hosted-2:tail] + Received
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail]   {
+[shard-failure:core-tooling-8-hosted-2:tail] -   "causeCode": "file_lock_timeout",
+[shard-failure:core-tooling-8-hosted-2:tail] -   "code": "EADDRINUSE",
+[shard-failure:core-tooling-8-hosted-2:tail] -   "reserved": false,
+[shard-failure:core-tooling-8-hosted-2:tail] +   "reserved": true,
+[shard-failure:core-tooling-8-hosted-2:tail]   }
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail]  ❯ test/helpers/openclaw-test-instance.test.ts:1052:46
+[shard-failure:core-tooling-8-hosted-2:tail]     1050|           });
+[shard-failure:core-tooling-8-hosted-2:tail]     1051|         }
+[shard-failure:core-tooling-8-hosted-2:tail]     1052|         expect(await reserveInProcessPort()).toEqual({
+[shard-failure:core-tooling-8-hosted-2:tail]        |                                              ^
+[shard-failure:core-tooling-8-hosted-2:tail]     1053|           reserved: false,
+[shard-failure:core-tooling-8-hosted-2:tail]     1054|           code: "EADDRINUSE",
+[shard-failure:core-tooling-8-hosted-2:tail] 
+[shard-failure:core-tooling-8-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯

@@ -1,0 +1,118 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-016-abd870c50122/node-compact-small-6/gate-test-shard-compact-small-6.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# x-rows (× + → lines):
+[shard:agentic-cli]  ×  cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain 753ms
+[shard:agentic-cli]  ×  cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable 662ms
+[shard:agentic-cli]  ×  cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed 717ms
+[shard:agentic-cli]  ×  cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed 647ms
+[shard:agentic-cli]  ×  cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness 695ms
+# pass-rows count: 11
+# FAIL detail blocks:
+[shard:agentic-cli]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain
+[shard:agentic-cli] ServiceInspectionError: busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard:agentic-cli] No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it.
+[shard:agentic-cli]  ❯ select src/daemon/systemd-user-transport.ts:228:13
+[shard:agentic-cli]     226|         const error = timedOut
+[shard:agentic-cli]     227|           ? new SystemdInspectionTimeout(timedOutCheck)
+[shard:agentic-cli]     228|           : new ServiceInspectionError(reason);
+[shard:agentic-cli]        |             ^
+[shard:agentic-cli]     229|         if (failure) {
+[shard:agentic-cli]     230|           error.message = `${failure}\n${error.message}`;
+[shard:agentic-cli] 
+[shard:agentic-cli] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard:agentic-cli] Serialized Error: { reason: 'service-manager-unavailable' }
+[shard:agentic-cli] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+[shard:agentic-cli]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable
+[shard:agentic-cli]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed
+[shard:agentic-cli]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed
+[shard:agentic-cli] AssertionError: expected [Function] to throw error matching /executor|ownership|cancelled fixture|…/ but got 'busctl --user machine Manager.Version…'
+[shard:agentic-cli] 
+[shard:agentic-cli] - Expected:
+[shard:agentic-cli] /executor|ownership|cancelled fixture|changed original service|unavailable|scope/
+[shard:agentic-cli] 
+[shard:agentic-cli] + Received:
+[shard:agentic-cli] "busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard:agentic-cli] No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it."
+[shard:agentic-cli] 
+[shard:agentic-cli]  ❯ src/cli/update-cli/update-command-retained-restart.test.ts:268:23
+[shard:agentic-cli]     266|       });
+[shard:agentic-cli]     267|     });
+[shard:agentic-cli]     268|     await expect(work).rejects.toThrow(
+[shard:agentic-cli]        |                       ^
+[shard:agentic-cli]     269|       /executor|ownership|cancelled fixture|changed original service|u…
+[shard:agentic-cli]     270|     );
+[shard:agentic-cli] 
+[shard:agentic-cli] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+[shard:agentic-cli]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness
+[shard:agentic-cli] AssertionError: expected [Function] to throw error including 'native failed' but got 'busctl --user machine Manager.Version…'
+[shard:agentic-cli] 
+[shard:agentic-cli] - Expected
+[shard:agentic-cli] + Received
+[shard:agentic-cli] 
+[shard:agentic-cli] - native failed
+[shard:agentic-cli] + busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard:agentic-cli] + No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it.
+[shard:agentic-cli] 
+[shard:agentic-cli]  ❯ src/cli/update-cli/update-command-retained-restart.test.ts:312:33
+[shard:agentic-cli]     310|       stderr: "native failed",
+[shard:agentic-cli]     311|     });
+[shard:agentic-cli]     312|     await expect(restartOwned()).rejects.toThrow("native failed");
+[shard:agentic-cli]        |                                 ^
+[shard:agentic-cli]     313|   });
+[shard:agentic-cli]     314|
+[shard:agentic-cli] 
+[shard:agentic-cli] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+[shard-failure:agentic-cli:tail]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain
+[shard-failure:agentic-cli:tail] ServiceInspectionError: busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard-failure:agentic-cli:tail] No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it.
+[shard-failure:agentic-cli:tail]  ❯ select src/daemon/systemd-user-transport.ts:228:13
+[shard-failure:agentic-cli:tail]     226|         const error = timedOut
+[shard-failure:agentic-cli:tail]     227|           ? new SystemdInspectionTimeout(timedOutCheck)
+[shard-failure:agentic-cli:tail]     228|           : new ServiceInspectionError(reason);
+[shard-failure:agentic-cli:tail]        |             ^
+[shard-failure:agentic-cli:tail]     229|         if (failure) {
+[shard-failure:agentic-cli:tail]     230|           error.message = `${failure}\n${error.message}`;
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard-failure:agentic-cli:tail] Serialized Error: { reason: 'service-manager-unavailable' }
+[shard-failure:agentic-cli:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+[shard-failure:agentic-cli:tail]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable
+[shard-failure:agentic-cli:tail]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed
+[shard-failure:agentic-cli:tail]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed
+[shard-failure:agentic-cli:tail] AssertionError: expected [Function] to throw error matching /executor|ownership|cancelled fixture|…/ but got 'busctl --user machine Manager.Version…'
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] - Expected:
+[shard-failure:agentic-cli:tail] /executor|ownership|cancelled fixture|changed original service|unavailable|scope/
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] + Received:
+[shard-failure:agentic-cli:tail] "busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard-failure:agentic-cli:tail] No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it."
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail]  ❯ src/cli/update-cli/update-command-retained-restart.test.ts:268:23
+[shard-failure:agentic-cli:tail]     266|       });
+[shard-failure:agentic-cli:tail]     267|     });
+[shard-failure:agentic-cli:tail]     268|     await expect(work).rejects.toThrow(
+[shard-failure:agentic-cli:tail]        |                       ^
+[shard-failure:agentic-cli:tail]     269|       /executor|ownership|cancelled fixture|changed original service|u…
+[shard-failure:agentic-cli:tail]     270|     );
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+[shard-failure:agentic-cli:tail]  FAIL   cli  src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness
+[shard-failure:agentic-cli:tail] AssertionError: expected [Function] to throw error including 'native failed' but got 'busctl --user machine Manager.Version…'
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] - Expected
+[shard-failure:agentic-cli:tail] + Received
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] - native failed
+[shard-failure:agentic-cli:tail] + busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Protocol error
+[shard-failure:agentic-cli:tail] + No supported service manager detected. Manage the Gateway through the supervisor or terminal that started it.
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail]  ❯ src/cli/update-cli/update-command-retained-restart.test.ts:312:33
+[shard-failure:agentic-cli:tail]     310|       stderr: "native failed",
+[shard-failure:agentic-cli:tail]     311|     });
+[shard-failure:agentic-cli:tail]     312|     await expect(restartOwned()).rejects.toThrow("native failed");
+[shard-failure:agentic-cli:tail]        |                                 ^
+[shard-failure:agentic-cli:tail]     313|   });
+[shard-failure:agentic-cli:tail]     314|
+[shard-failure:agentic-cli:tail] 
+[shard-failure:agentic-cli:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯

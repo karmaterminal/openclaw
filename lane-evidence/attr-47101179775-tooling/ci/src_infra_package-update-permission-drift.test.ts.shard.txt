@@ -1,0 +1,29 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL 12ms
+# pass-rows count: 8
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: spawnSync setfacl ENOENT
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/package-update-permission-drift.test.ts:124:5
+[shard:core-runtime-infra-system-runtime-hosted-2]     122|   it.skipIf(process.platform !== "linux")("repairs a recursive named-u…
+[shard:core-runtime-infra-system-runtime-hosted-2]     123|     const f = fixture();
+[shard:core-runtime-infra-system-runtime-hosted-2]     124|     execFileSync("setfacl", ["-R", "-m", "u:65534:rwX", f.root]);
+[shard:core-runtime-infra-system-runtime-hosted-2]        |     ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     125|     expect(fs.statSync(f.payload).mode & 0o022).not.toBe(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     126|     await expect(f.matches()).resolves.toBe(true);
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-infra-system-runtime-hosted-2] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync setfacl', path: 'setfacl', spawnargs: [ '-R', '-m', 'u:65534:rwX', '/tmp/oc5f10bd/.oc-ci-tmp/sxRL/t/oc-vt-BbIdqX/oc-vt-JPjmwK/publication-permission-drift-io73v5' ], error: { stack: 'Error: spawnSync setfacl ENOENT
+[shard:core-runtime-infra-system-runtime-hosted-2]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at spawnSync (node:child_process:976:24)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at execFileSync (node:child_process:1019:15)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/src/infra/package-update-permission-drift.test.ts:124:5
+[shard:core-runtime-infra-system-runtime-hosted-2]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+[shard:core-runtime-infra-system-runtime-hosted-2]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+[shard:core-runtime-infra-system-runtime-hosted-2]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+[shard:core-runtime-infra-system-runtime-hosted-2]     at new Promise (<anonymous>)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at runWithCancel (file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20', message: 'spawnSync setfacl ENOENT', errno:
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/22]⎯

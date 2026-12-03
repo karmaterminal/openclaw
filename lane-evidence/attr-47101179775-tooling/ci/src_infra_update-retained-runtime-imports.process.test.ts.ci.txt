@@ -1,0 +1,5 @@
+# CI job 144235638833 job=compact-large-35
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning src/infra/update-retained-runtime-imports.process.test.ts:
+1422: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown

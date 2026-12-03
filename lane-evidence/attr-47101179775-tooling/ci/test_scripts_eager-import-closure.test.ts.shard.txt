@@ -1,0 +1,171 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-007-abd870c50122/node-compact-small-36/gate-test-shard-compact-small-36.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-tooling-2-hosted-3]  ×  tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports 5282ms
+[shard:core-tooling-2-hosted-3]  ×  tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context 4830ms
+# pass-rows count: 23
+# FAIL detail blocks:
+[shard:core-tooling-2-hosted-3]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+[shard:core-tooling-2-hosted-3] AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+[shard:core-tooling-2-hosted-3] Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+[shard:core-tooling-2-hosted-3] src/shared/provider-rejection-text.ts
+[shard:core-tooling-2-hosted-3] Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] - Expected
+[shard:core-tooling-2-hosted-3] + Received
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3]   {
+[shard:core-tooling-2-hosted-3] -   "missing": [],
+[shard:core-tooling-2-hosted-3] +   "missing": [
+[shard:core-tooling-2-hosted-3] +     "src/shared/provider-rejection-text.ts",
+[shard:core-tooling-2-hosted-3] +   ],
+[shard:core-tooling-2-hosted-3]     "stale": [],
+[shard:core-tooling-2-hosted-3]   }
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+[shard:core-tooling-2-hosted-3]     163|     `Run locally: ${inventoryCheck}`,
+[shard:core-tooling-2-hosted-3]     164|   ].join("\n");
+[shard:core-tooling-2-hosted-3]     165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+[shard:core-tooling-2-hosted-3]        |                                          ^
+[shard:core-tooling-2-hosted-3]     166| });
+[shard:core-tooling-2-hosted-3]     167|
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard:core-tooling-2-hosted-3]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+[shard:core-tooling-2-hosted-3] Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+[shard:core-tooling-2-hosted-3]  ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+[shard:core-tooling-2-hosted-3]     300|         )) {
+[shard:core-tooling-2-hosted-3]     301|           if (!resolvedFileName && specifier.startsWith(".")) {
+[shard:core-tooling-2-hosted-3]     302|             throw new Error(`${file}: unresolved ${specifier}`);
+[shard:core-tooling-2-hosted-3]        |                   ^
+[shard:core-tooling-2-hosted-3]     303|           }
+[shard:core-tooling-2-hosted-3]     304|           if (resolvedFileName && !isExternalLibraryImport) {
+[shard:core-tooling-2-hosted-3]  ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+[shard:core-tooling-2-hosted-3]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+[shard:core-tooling-2-hosted-3]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+[shard:core-tooling-2-hosted-3] AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+[shard:core-tooling-2-hosted-3] Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+[shard:core-tooling-2-hosted-3] src/shared/provider-rejection-text.ts
+[shard:core-tooling-2-hosted-3] Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] - Expected
+[shard:core-tooling-2-hosted-3] + Received
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3]   {
+[shard:core-tooling-2-hosted-3] -   "missing": [],
+[shard:core-tooling-2-hosted-3] +   "missing": [
+[shard:core-tooling-2-hosted-3] +     "src/shared/provider-rejection-text.ts",
+[shard:core-tooling-2-hosted-3] +   ],
+[shard:core-tooling-2-hosted-3]     "stale": [],
+[shard:core-tooling-2-hosted-3]   }
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+[shard:core-tooling-2-hosted-3]     163|     `Run locally: ${inventoryCheck}`,
+[shard:core-tooling-2-hosted-3]     164|   ].join("\n");
+[shard:core-tooling-2-hosted-3]     165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+[shard:core-tooling-2-hosted-3]        |                                          ^
+[shard:core-tooling-2-hosted-3]     166| });
+[shard:core-tooling-2-hosted-3]     167|
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard:core-tooling-2-hosted-3]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+[shard:core-tooling-2-hosted-3] Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+[shard:core-tooling-2-hosted-3]  ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+[shard:core-tooling-2-hosted-3]     300|         )) {
+[shard:core-tooling-2-hosted-3]     301|           if (!resolvedFileName && specifier.startsWith(".")) {
+[shard:core-tooling-2-hosted-3]     302|             throw new Error(`${file}: unresolved ${specifier}`);
+[shard:core-tooling-2-hosted-3]        |                   ^
+[shard:core-tooling-2-hosted-3]     303|           }
+[shard:core-tooling-2-hosted-3]     304|           if (resolvedFileName && !isExternalLibraryImport) {
+[shard:core-tooling-2-hosted-3]  ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+[shard:core-tooling-2-hosted-3]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+[shard:core-tooling-2-hosted-3] 
+[shard:core-tooling-2-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+[shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+[shard-failure:core-tooling-2-hosted-3:tail] AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+[shard-failure:core-tooling-2-hosted-3:tail] Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+[shard-failure:core-tooling-2-hosted-3:tail] src/shared/provider-rejection-text.ts
+[shard-failure:core-tooling-2-hosted-3:tail] Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] - Expected
+[shard-failure:core-tooling-2-hosted-3:tail] + Received
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail]   {
+[shard-failure:core-tooling-2-hosted-3:tail] -   "missing": [],
+[shard-failure:core-tooling-2-hosted-3:tail] +   "missing": [
+[shard-failure:core-tooling-2-hosted-3:tail] +     "src/shared/provider-rejection-text.ts",
+[shard-failure:core-tooling-2-hosted-3:tail] +   ],
+[shard-failure:core-tooling-2-hosted-3:tail]     "stale": [],
+[shard-failure:core-tooling-2-hosted-3:tail]   }
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+[shard-failure:core-tooling-2-hosted-3:tail]     163|     `Run locally: ${inventoryCheck}`,
+[shard-failure:core-tooling-2-hosted-3:tail]     164|   ].join("\n");
+[shard-failure:core-tooling-2-hosted-3:tail]     165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+[shard-failure:core-tooling-2-hosted-3:tail]        |                                          ^
+[shard-failure:core-tooling-2-hosted-3:tail]     166| });
+[shard-failure:core-tooling-2-hosted-3:tail]     167|
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+[shard-failure:core-tooling-2-hosted-3:tail] Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+[shard-failure:core-tooling-2-hosted-3:tail]     300|         )) {
+[shard-failure:core-tooling-2-hosted-3:tail]     301|           if (!resolvedFileName && specifier.startsWith(".")) {
+[shard-failure:core-tooling-2-hosted-3:tail]     302|             throw new Error(`${file}: unresolved ${specifier}`);
+[shard-failure:core-tooling-2-hosted-3:tail]        |                   ^
+[shard-failure:core-tooling-2-hosted-3:tail]     303|           }
+[shard-failure:core-tooling-2-hosted-3:tail]     304|           if (resolvedFileName && !isExternalLibraryImport) {
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+[shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+[shard-failure:core-tooling-2-hosted-3:tail] AssertionError: The trusted-anchor PR wrapper extracts only scripts/pr, scripts/pr-lib, and its inventory.
+[shard-failure:core-tooling-2-hosted-3:tail] Missing runtime imports (add to scripts/pr-lib/wrapper-components.txt):
+[shard-failure:core-tooling-2-hosted-3:tail] src/shared/provider-rejection-text.ts
+[shard-failure:core-tooling-2-hosted-3:tail] Stale paths (remove from scripts/pr-lib/wrapper-components.txt):
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] - Expected
+[shard-failure:core-tooling-2-hosted-3:tail] + Received
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail]   {
+[shard-failure:core-tooling-2-hosted-3:tail] -   "missing": [],
+[shard-failure:core-tooling-2-hosted-3:tail] +   "missing": [
+[shard-failure:core-tooling-2-hosted-3:tail] +     "src/shared/provider-rejection-text.ts",
+[shard-failure:core-tooling-2-hosted-3:tail] +   ],
+[shard-failure:core-tooling-2-hosted-3:tail]     "stale": [],
+[shard-failure:core-tooling-2-hosted-3:tail]   }
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+[shard-failure:core-tooling-2-hosted-3:tail]     163|     `Run locally: ${inventoryCheck}`,
+[shard-failure:core-tooling-2-hosted-3:tail]     164|   ].join("\n");
+[shard-failure:core-tooling-2-hosted-3:tail]     165|   expect({ missing, stale }, diagnostic).toEqual({ missing: [], stale:…
+[shard-failure:core-tooling-2-hosted-3:tail]        |                                          ^
+[shard-failure:core-tooling-2-hosted-3:tail]     166| });
+[shard-failure:core-tooling-2-hosted-3:tail]     167|
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+[shard-failure:core-tooling-2-hosted-3:tail] Error: src/agents/failover/assistant-request-failure-copy.ts: unresolved ../../shared/provider-rejection-text.js
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ Object.collect scripts/lib/runtime-import-closure.mts:302:19
+[shard-failure:core-tooling-2-hosted-3:tail]     300|         )) {
+[shard-failure:core-tooling-2-hosted-3:tail]     301|           if (!resolvedFileName && specifier.startsWith(".")) {
+[shard-failure:core-tooling-2-hosted-3:tail]     302|             throw new Error(`${file}: unresolved ${specifier}`);
+[shard-failure:core-tooling-2-hosted-3:tail]        |                   ^
+[shard-failure:core-tooling-2-hosted-3:tail]     303|           }
+[shard-failure:core-tooling-2-hosted-3:tail]     304|           if (resolvedFileName && !isExternalLibraryImport) {
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ collectRuntimeImportClosure scripts/lib/runtime-import-closure.mts:341:16
+[shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+[shard-failure:core-tooling-2-hosted-3:tail] 
+[shard-failure:core-tooling-2-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯

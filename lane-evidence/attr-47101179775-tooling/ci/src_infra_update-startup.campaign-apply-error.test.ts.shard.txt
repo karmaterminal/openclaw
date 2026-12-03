@@ -1,0 +1,153 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled 109ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check 88ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign 120072ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY) 2029ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"} 1030ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"} 1026ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"} 952ms
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"} 1052ms
+# pass-rows count: 2
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] Number of calls: 0
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:107:18
+[shard:core-runtime-infra-system-runtime-hosted-2]     105|     check.start();
+[shard:core-runtime-infra-system-runtime-hosted-2]     106|     await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     107|     expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                  ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     108|       "update check failed; retrying at the next scheduled check",
+[shard:core-runtime-infra-system-runtime-hosted-2]     109|       { error: "Error: synthetic update discovery failure" },
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] Number of calls: 0
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:127:18
+[shard:core-runtime-infra-system-runtime-hosted-2]     125|     check.start();
+[shard:core-runtime-infra-system-runtime-hosted-2]     126|     await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     127|     expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                  ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     128|       "update check failed; retrying at the next scheduled check",
+[shard:core-runtime-infra-system-runtime-hosted-2]     129|       { error: "Error: Git facts unavailable" },
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: Test timed out in 120000ms.
+[shard:core-runtime-infra-system-runtime-hosted-2] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:143:3
+[shard:core-runtime-infra-system-runtime-hosted-2]     141|   });
+[shard:core-runtime-infra-system-runtime-hosted-2]     142|
+[shard:core-runtime-infra-system-runtime-hosted-2]     143|   it("returns cleanup before slow dev git discovery schedules a campai…
+[shard:core-runtime-infra-system-runtime-hosted-2]        |   ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     144|     const entered = createDeferred();
+[shard:core-runtime-infra-system-runtime-hosted-2]     145|     const remoteFinished = createDeferred();
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: Git facts unavailable
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ prepareStartupUpdateInstall src/infra/update-install-status.ts:95:11
+[shard:core-runtime-infra-system-runtime-hosted-2]      93|   signal.throwIfAborted();
+[shard:core-runtime-infra-system-runtime-hosted-2]      94|   if (installStatus.status.error) {
+[shard:core-runtime-infra-system-runtime-hosted-2]      95|     throw new Error(installStatus.status.error.message);
+[shard:core-runtime-infra-system-runtime-hosted-2]        |           ^
+[shard:core-runtime-infra-system-runtime-hosted-2]      96|   }
+[shard:core-runtime-infra-system-runtime-hosted-2]      97|   const resolveChannel = () =>
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ runGatewayUpdateCheckOwned src/infra/update-startup.ts:433:7
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-check-lifecycle.ts:51:14
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/22]⎯
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] Number of calls: 0
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:258:20
+[shard:core-runtime-infra-system-runtime-hosted-2]     256|       await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     257|       const reason = "error" in failure ? failure.error : failure.reas…
+[shard:core-runtime-infra-system-runtime-hosted-2]     258|       expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                    ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     259|         "update check failed; retrying at the next scheduled check",
+[shard:core-runtime-infra-system-runtime-hosted-2]     260|         { error: `Error: npm ${tag} update check failed: ${reason}` },
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Number of calls: 0
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:107:18
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     105|     check.start();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     106|     await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     107|     expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                  ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     108|       "update check failed; retrying at the next scheduled check",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     109|       { error: "Error: synthetic update discovery failure" },
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Number of calls: 0
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:127:18
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     125|     check.start();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     126|     await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     127|     expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                  ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     128|       "update check failed; retrying at the next scheduled check",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     129|       { error: "Error: Git facts unavailable" },
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Error: Test timed out in 120000ms.
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:143:3
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     141|   });
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     142|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     143|   it("returns cleanup before slow dev git discovery schedules a campai…
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |   ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     144|     const entered = createDeferred();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     145|     const remoteFinished = createDeferred();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Error: Git facts unavailable
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ prepareStartupUpdateInstall src/infra/update-install-status.ts:95:11
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]      93|   signal.throwIfAborted();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]      94|   if (installStatus.status.error) {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]      95|     throw new Error(installStatus.status.error.message);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |           ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]      96|   }
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]      97|   const resolveChannel = () =>
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ runGatewayUpdateCheckOwned src/infra/update-startup.ts:433:7
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-check-lifecycle.ts:51:14
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] Number of calls: 0
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup.campaign-apply-error.test.ts:258:20
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     256|       await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     257|       const reason = "error" in failure ? failure.error : failure.reas…
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     258|       expect(info).toHaveBeenCalledExactlyOnceWith(
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                    ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     259|         "update check failed; retrying at the next scheduled check",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     260|         { error: `Error: npm ${tag} update check failed: ${reason}` },
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/22]⎯

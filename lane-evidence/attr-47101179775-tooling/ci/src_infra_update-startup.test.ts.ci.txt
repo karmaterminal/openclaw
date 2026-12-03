@@ -1,0 +1,14 @@
+# CI job 144235638833 job=compact-large-35
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning src/infra/update-startup.test.ts:
+1433: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+1434: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+1435: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+1436: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+1437: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+1438: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+1439: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+1440: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due
+1441: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged
+1442: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed

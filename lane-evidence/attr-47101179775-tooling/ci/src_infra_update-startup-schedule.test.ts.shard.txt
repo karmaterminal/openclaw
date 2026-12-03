@@ -1,0 +1,42 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes 138ms
+# pass-rows count: 2
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected undefined to be 'countdown' // Object.is equality
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] - Expected:
+[shard:core-runtime-infra-system-runtime-hosted-2] "countdown"
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] + Received:
+[shard:core-runtime-infra-system-runtime-hosted-2] undefined
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup-schedule.test.ts:161:48
+[shard:core-runtime-infra-system-runtime-hosted-2]     159|   updateCheck.start();
+[shard:core-runtime-infra-system-runtime-hosted-2]     160|   await clock.advanceBy(0);
+[shard:core-runtime-infra-system-runtime-hosted-2]     161|   expect(getUpdateSchedule()?.campaign?.state).toBe("countdown");
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                                                ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     162|   await clock.advanceBy(60_000);
+[shard:core-runtime-infra-system-runtime-hosted-2]     163|   expect(getUpdateSchedule()?.campaign).toBeUndefined();
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected undefined to be 'countdown' // Object.is equality
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] - Expected:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] "countdown"
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] + Received:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] undefined
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup-schedule.test.ts:161:48
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     159|   updateCheck.start();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     160|   await clock.advanceBy(0);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     161|   expect(getUpdateSchedule()?.campaign?.state).toBe("countdown");
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                                                ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     162|   await clock.advanceBy(60_000);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     163|   expect(getUpdateSchedule()?.campaign).toBeUndefined();
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/22]⎯

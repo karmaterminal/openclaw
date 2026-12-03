@@ -1,0 +1,9 @@
+# CI job 144235639440 job=hosted(compact-small-6,compact-small-8,…)
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# node: node: v26.12.1
+# lines mentioning src/cli/help-exit.process.test.ts:
+1591: [compact-small-10] [shard:agentic-cli-process-hosted-6]  FAIL   cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+1593: [compact-small-10] [shard:agentic-cli-process-hosted-6]  ❯ src/cli/help-exit.process.test.ts:481:37
+1690: [compact-small-10] [shard-failure:agentic-cli-process-hosted-6:tail]  FAIL   cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+1692: [compact-small-10] [shard-failure:agentic-cli-process-hosted-6:tail]  ❯ src/cli/help-exit.process.test.ts:481:37
+1728: [compact-small-10] - [test shard (compact-small-10) / test] cli-process  src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn

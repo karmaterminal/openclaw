@@ -1,0 +1,5 @@
+# CI job 144235638806 job=compact-large-20
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning src/infra/shell-env.test.ts:
+1031: [compact-large-20] - [test shard (compact-large-20) / test] infra  src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1

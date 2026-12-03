@@ -1,0 +1,12 @@
+# CI job 144235638833 job=compact-large-35
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning src/infra/update-startup.campaign-apply-error.test.ts:
+1425: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+1426: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+1427: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+1428: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+1429: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+1430: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+1431: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+1432: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}

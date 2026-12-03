@@ -1,0 +1,30 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown 8ms
+# pass-rows count: 2
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown
+[shard:core-runtime-infra-system-runtime-hosted-2] Error: [openclaw] CI job core-runtime-infra-system-runtime-hosted-2: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard:core-runtime-infra-system-runtime-hosted-2]     187|       }
+[shard:core-runtime-infra-system-runtime-hosted-2]     188|     } catch (error) {
+[shard:core-runtime-infra-system-runtime-hosted-2]     189|       throw new Error(
+[shard:core-runtime-infra-system-runtime-hosted-2]        |             ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard:core-runtime-infra-system-runtime-hosted-2]     191|         { cause: error },
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-retained-runtime-imports.process.test.ts:211:23
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] Caused by: Error: spawnSync bun ENOENT
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-retained-runtime-imports.process.test.ts:211:23
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-infra-system-runtime-hosted-2] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard:core-runtime-infra-system-runtime-hosted-2]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at spawnSync (node:child_process:976:24)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at execFileSync (node:child_process:1019:15)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/scripts/lib/pinned-bun.mts:180:24)
+[shard:core-runtime-infra-system-runtime-hosted-2]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/src/infra/update-retained-runtime-imports.process.test.ts:211:23
+[shard:core-runtime-infra-system-runtime-hosted-2]     at async file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-local-batch-063/shard-0-compact-large-35/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:20', message: 'spawnSync bun ENOENT', errn
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/22]⎯

@@ -1,0 +1,128 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-008-abd870c50122/node-compact-small-37/gate-test-shard-compact-small-37.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# x-rows (× + → lines):
+[shard:core-tooling-3-hosted-3]  ×  tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region) 28ms
+[shard:core-tooling-3-hosted-3]  ×  tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//) 19ms
+[shard:core-tooling-3-hosted-3]  ×  tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!) 19ms
+# pass-rows count: 6
+# FAIL detail blocks:
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//)
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!)
+[shard:core-tooling-3-hosted-3] Error: [openclaw] CI job core-tooling-3-hosted-3: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard:core-tooling-3-hosted-3]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard:core-tooling-3-hosted-3]     187|       }
+[shard:core-tooling-3-hosted-3]     188|     } catch (error) {
+[shard:core-tooling-3-hosted-3]     189|       throw new Error(
+[shard:core-tooling-3-hosted-3]        |             ^
+[shard:core-tooling-3-hosted-3]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard:core-tooling-3-hosted-3]     191|         { cause: error },
+[shard:core-tooling-3-hosted-3]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3] 
+[shard:core-tooling-3-hosted-3] Caused by: Error: spawnSync bun ENOENT
+[shard:core-tooling-3-hosted-3]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard:core-tooling-3-hosted-3]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3] 
+[shard:core-tooling-3-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard:core-tooling-3-hosted-3] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard:core-tooling-3-hosted-3]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard:core-tooling-3-hosted-3]     at spawnSync (node:child_process:976:24)
+[shard:core-tooling-3-hosted-3]     at execFileSync (node:child_process:1019:15)
+[shard:core-tooling-3-hosted-3]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/scripts/lib/pinned-bun.mts:180:24)
+[shard:core-tooling-3-hosted-3]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2886:64
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+[shard:core-tooling-3-hosted-3]     at new Promise (<anonymous>)', message: 'spawnSync bun ENOENT', errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: [Circular], status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined, constructor: 'Function<Error>', name: 'Caused by: Error', toString: 'Function<toString>', stacks: 
+[shard:core-tooling-3-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//)
+[shard:core-tooling-3-hosted-3]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!)
+[shard:core-tooling-3-hosted-3] Error: [openclaw] CI job core-tooling-3-hosted-3: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard:core-tooling-3-hosted-3]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard:core-tooling-3-hosted-3]     187|       }
+[shard:core-tooling-3-hosted-3]     188|     } catch (error) {
+[shard:core-tooling-3-hosted-3]     189|       throw new Error(
+[shard:core-tooling-3-hosted-3]        |             ^
+[shard:core-tooling-3-hosted-3]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard:core-tooling-3-hosted-3]     191|         { cause: error },
+[shard:core-tooling-3-hosted-3]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3] 
+[shard:core-tooling-3-hosted-3] Caused by: Caused by: Error: spawnSync bun ENOENT
+[shard:core-tooling-3-hosted-3]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard:core-tooling-3-hosted-3]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3] 
+[shard:core-tooling-3-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard:core-tooling-3-hosted-3] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard:core-tooling-3-hosted-3]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard:core-tooling-3-hosted-3]     at spawnSync (node:child_process:976:24)
+[shard:core-tooling-3-hosted-3]     at execFileSync (node:child_process:1019:15)
+[shard:core-tooling-3-hosted-3]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/scripts/lib/pinned-bun.mts:180:24)
+[shard:core-tooling-3-hosted-3]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2886:64
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+[shard:core-tooling-3-hosted-3]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+[shard:core-tooling-3-hosted-3]     at new Promise (<anonymous>)', message: 'spawnSync bun ENOENT', errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: [Circular], status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined, constructor: 'Function<Error>', name: 'Caused by: Caused by: Error', toString: 'Function<toString>
+[shard:core-tooling-3-hosted-3] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//)
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!)
+[shard-failure:core-tooling-3-hosted-3:tail] Error: [openclaw] CI job core-tooling-3-hosted-3: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard-failure:core-tooling-3-hosted-3:tail]     187|       }
+[shard-failure:core-tooling-3-hosted-3:tail]     188|     } catch (error) {
+[shard-failure:core-tooling-3-hosted-3:tail]     189|       throw new Error(
+[shard-failure:core-tooling-3-hosted-3:tail]        |             ^
+[shard-failure:core-tooling-3-hosted-3:tail]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard-failure:core-tooling-3-hosted-3:tail]     191|         { cause: error },
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail] 
+[shard-failure:core-tooling-3-hosted-3:tail] Caused by: Error: spawnSync bun ENOENT
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail] 
+[shard-failure:core-tooling-3-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard-failure:core-tooling-3-hosted-3:tail] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard-failure:core-tooling-3-hosted-3:tail]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard-failure:core-tooling-3-hosted-3:tail]     at spawnSync (node:child_process:976:24)
+[shard-failure:core-tooling-3-hosted-3:tail]     at execFileSync (node:child_process:1019:15)
+[shard-failure:core-tooling-3-hosted-3:tail]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/scripts/lib/pinned-bun.mts:180:24)
+[shard-failure:core-tooling-3-hosted-3:tail]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2886:64
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+[shard-failure:core-tooling-3-hosted-3:tail]     at new Promise (<anonymous>)', message: 'spawnSync bun ENOENT', errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: [Circular], status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined, constructor: 'Function<Error>', name: 'Caused by: Error', toString: 'Function<toStrin
+[shard-failure:core-tooling-3-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//)
+[shard-failure:core-tooling-3-hosted-3:tail]  FAIL   tooling  test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!)
+[shard-failure:core-tooling-3-hosted-3:tail] Error: [openclaw] CI job core-tooling-3-hosted-3: Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:189:13
+[shard-failure:core-tooling-3-hosted-3:tail]     187|       }
+[shard-failure:core-tooling-3-hosted-3:tail]     188|     } catch (error) {
+[shard-failure:core-tooling-3-hosted-3:tail]     189|       throw new Error(
+[shard-failure:core-tooling-3-hosted-3:tail]        |             ^
+[shard-failure:core-tooling-3-hosted-3:tail]     190|         `[openclaw] ${ciJob}Bun revision verification failed: ${error …
+[shard-failure:core-tooling-3-hosted-3:tail]     191|         { cause: error },
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail] 
+[shard-failure:core-tooling-3-hosted-3:tail] Caused by: Caused by: Error: spawnSync bun ENOENT
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ requirePinnedBun scripts/lib/pinned-bun.mts:180:24
+[shard-failure:core-tooling-3-hosted-3:tail]  ❯ test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail] 
+[shard-failure:core-tooling-3-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+[shard-failure:core-tooling-3-hosted-3:tail] Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: { stack: 'Error: spawnSync bun ENOENT
+[shard-failure:core-tooling-3-hosted-3:tail]     at Object.spawnSync (node:internal/child_process:1175:20)
+[shard-failure:core-tooling-3-hosted-3:tail]     at spawnSync (node:child_process:976:24)
+[shard-failure:core-tooling-3-hosted-3:tail]     at execFileSync (node:child_process:1019:15)
+[shard-failure:core-tooling-3-hosted-3:tail]     at requirePinnedBun (/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/scripts/lib/pinned-bun.mts:180:24)
+[shard-failure:core-tooling-3-hosted-3:tail]     at /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/test/scripts/bun-standalone-codegen.test.ts:82:32
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2886:64
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+[shard-failure:core-tooling-3-hosted-3:tail]     at file:///home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-008/shard-0-compact-small-37/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+[shard-failure:core-tooling-3-hosted-3:tail]     at new Promise (<anonymous>)', message: 'spawnSync bun ENOENT', errno: -2, code: 'ENOENT', syscall: 'spawnSync bun', path: 'bun', spawnargs: [ '--revision' ], error: [Circular], status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined, constructor: 'Function<Error>', name: 'Caused by: Caused by: Error', toString: 'Funct
+[shard-failure:core-tooling-3-hosted-3:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯

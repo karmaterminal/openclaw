@@ -1,0 +1,36 @@
+# label=probe-fork wt=fork sha=151019dbc95e8ee937afd07ba60759cd1ec2d14e file=test/scripts/attr-runtime-probe.test.ts
+# started=2026-12-03T16:43:06Z extra-env=ATTR_PROBE_OUT=/tmp/attr-47101179775-udLW8g/probe-fork.json
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.tEU2ox/include.json
+include-file-contents:
+  [
+    "test/scripts/attr-runtime-probe.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.tEU2ox/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/attr-runtime-probe.test.ts
+logs: /tmp/oc-focused.tEU2ox
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-fork
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-fork
+
+ ✓ |tooling| test/scripts/attr-runtime-probe.test.ts > attr-47101179775 runtime probe 1ms
+ ✓ |tooling| test/scripts/attr-runtime-probe.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:43:08
+   Duration  2.17s (worker 93%, transform 5%, setup 2%)
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:43:08
+   Duration  2.17s (worker 93%, transform 5%, setup 2%)
+
+receipt head=151019dbc95e8ee937afd07ba60759cd1ec2d14e config=test/vitest/vitest.tooling.config.ts files=test/scripts/attr-runtime-probe.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 1 passed (1)]
+# finished=2026-12-03T16:43:11Z rc=0 seconds=5

@@ -1,0 +1,16 @@
+# CI job 144235639059 job=hosted(compact-small-36,compact-small-27,…)
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning test/scripts/eager-import-closure.test.ts:
+1059: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+1065: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+1078: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+1088: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+1098: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+1111: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+1117: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail] Run locally: pnpm test test/scripts/eager-import-closure.test.ts -t "PR wrapper inventory": expected { …(2) } to deeply equal { missing: [], stale: [] }
+1130: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:165:42
+1140: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  FAIL   tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+1150: [compact-small-36] [shard-failure:core-tooling-2-hosted-3:tail]  ❯ test/scripts/eager-import-closure.test.ts:249:19
+1180: [compact-small-36] - [test shard (compact-small-36) / test] tooling  test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+1181: [compact-small-36] - [test shard (compact-small-36) / test] tooling  test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context

@@ -1,0 +1,822 @@
+# shard log: openclaw-local-ci-batch-hosted-batch-005-abd870c50122/node-compact-small-31/gate-test-shard-compact-small-31.log
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# x-rows (× + → lines):
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT 33ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT 23ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM 24ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT 27ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT 24ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT 23ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM 23ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT 24ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM 21ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT 29ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM 28ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM 25ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT 24ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM 27ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT 30ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM 26ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT 27ms
+[shard:core-tooling-4-hosted-2]  ×  tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM 26ms
+# pass-rows count: 1
+# FAIL detail blocks:
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-9QgvJF/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-sQAkIY/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-nIHvK2/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-zr9SNn/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-pljeIV/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-xqV4g6/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-ZOSqMx/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-HZMbjG/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-GvdOqv/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-CAiquD/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-qbiY3J/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-bRfWh4/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KE6B1i/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-GoG2PS/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-4SiKgK/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-mHBHLo/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-DzWbMP/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-HsSsjp/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-9LTrrK/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KDZ3Ze/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-Ni85DR/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-5GfsGH/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-uqoPbW/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-kQ4x0a/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-yf6AG2/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-9QgvJF/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-sQAkIY/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-nIHvK2/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-zr9SNn/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-pljeIV/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-xqV4g6/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-ZOSqMx/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-HZMbjG/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-GvdOqv/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-CAiquD/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-qbiY3J/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-bRfWh4/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KE6B1i/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-GoG2PS/compiler-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-4SiKgK/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-mHBHLo/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-DzWbMP/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-HsSsjp/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-9LTrrK/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KDZ3Ze/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-Ni85DR/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-5GfsGH/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-uqoPbW/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-kQ4x0a/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+[shard:core-tooling-4-hosted-2]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM
+[shard:core-tooling-4-hosted-2] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-yf6AG2/verification-ready
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard:core-tooling-4-hosted-2]     342|               // separate transports can deliver command completion fi…
+[shard:core-tooling-4-hosted-2]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard:core-tooling-4-hosted-2]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard:core-tooling-4-hosted-2]        |                       ^
+[shard:core-tooling-4-hosted-2]     345|               }
+[shard:core-tooling-4-hosted-2]     346|             }),
+[shard:core-tooling-4-hosted-2]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard:core-tooling-4-hosted-2] 
+[shard:core-tooling-4-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-CAiquD/compiler-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-qbiY3J/compiler-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-bRfWh4/compiler-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KE6B1i/compiler-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-GoG2PS/compiler-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-4SiKgK/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-mHBHLo/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-DzWbMP/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-HsSsjp/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-9LTrrK/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-KDZ3Ze/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-Ni85DR/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-5GfsGH/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-uqoPbW/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-kQ4x0a/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+[shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM
+[shard-failure:core-tooling-4-hosted-2:tail] Error: Missing shutdown receipt: /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31/.artifacts/worker proof-yf6AG2/verification-ready
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+[shard-failure:core-tooling-4-hosted-2:tail]     342|               // separate transports can deliver command completion fi…
+[shard-failure:core-tooling-4-hosted-2:tail]     343|               if (!fs.existsSync(filename) || fs.statSync(filename).si…
+[shard-failure:core-tooling-4-hosted-2:tail]     344|                 throw new Error(`Missing shutdown receipt: ${filename}…
+[shard-failure:core-tooling-4-hosted-2:tail]        |                       ^
+[shard-failure:core-tooling-4-hosted-2:tail]     345|               }
+[shard-failure:core-tooling-4-hosted-2:tail]     346|             }),
+[shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+[shard-failure:core-tooling-4-hosted-2:tail] 
+[shard-failure:core-tooling-4-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/25]⎯

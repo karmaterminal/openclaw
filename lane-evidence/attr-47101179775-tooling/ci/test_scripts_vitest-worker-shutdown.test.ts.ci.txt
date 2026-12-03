@@ -1,0 +1,53 @@
+# CI job 144235638990 job=hosted(compact-small-30,compact-small-31,…)
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+# node: node: v26.12.1
+# lines mentioning test/scripts/vitest-worker-shutdown.test.ts:
+838: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+840: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+847: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+851: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+853: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+860: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+864: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+866: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+873: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+877: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+879: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+886: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+890: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+892: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+899: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+903: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+905: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+912: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+916: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+918: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+925: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+929: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  FAIL   tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM
+931: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:344:23
+938: [compact-small-31] [shard-failure:core-tooling-4-hosted-2:tail]  ❯ test/scripts/vitest-worker-shutdown.test.ts:356:9
+967: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT
+968: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM
+969: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT
+970: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM
+971: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT
+972: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM
+973: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT
+974: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM
+975: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT
+976: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM
+977: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT
+978: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM
+979: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT
+980: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM
+981: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT
+982: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM
+983: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT
+984: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+985: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+986: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+987: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+988: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+989: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+990: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+991: [compact-small-31] - [test shard (compact-small-31) / test] tooling  test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM

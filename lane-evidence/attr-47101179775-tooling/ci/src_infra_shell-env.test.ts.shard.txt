@@ -1,0 +1,50 @@
+# shard log: openclaw-local-ci-batch-local-batch-044-abd870c50122/node-compact-large-20/gate-test-shard-compact-large-20.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-files-commands]  ×  infra  src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1 32ms
+# pass-rows count: 33
+# FAIL detail blocks:
+[shard:core-runtime-infra-files-commands]  FAIL   infra  src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1
+[shard:core-runtime-infra-files-commands] AssertionError: expected [] to deeply equal [ 'PATH' ]
+[shard:core-runtime-infra-files-commands] 
+[shard:core-runtime-infra-files-commands] - Expected
+[shard:core-runtime-infra-files-commands] + Received
+[shard:core-runtime-infra-files-commands] 
+[shard:core-runtime-infra-files-commands] - [
+[shard:core-runtime-infra-files-commands] -   "PATH",
+[shard:core-runtime-infra-files-commands] - ]
+[shard:core-runtime-infra-files-commands] + []
+[shard:core-runtime-infra-files-commands] 
+[shard:core-runtime-infra-files-commands]  ❯ src/infra/shell-env.test.ts:507:68
+[shard:core-runtime-infra-files-commands]     505|
+[shard:core-runtime-infra-files-commands]     506|     withEtcShells([shell], () => {
+[shard:core-runtime-infra-files-commands]     507|       expect(runShellEnvFallback({ env, expectedKeys: ["PATH"] })).toE…
+[shard:core-runtime-infra-files-commands]        |                                                                    ^
+[shard:core-runtime-infra-files-commands]     508|     });
+[shard:core-runtime-infra-files-commands]     509|     expect(exec).toHaveBeenCalledOnce();
+[shard:core-runtime-infra-files-commands]  ❯ withEtcShells src/infra/shell-env.test.ts:289:7
+[shard:core-runtime-infra-files-commands]  ❯ src/infra/shell-env.test.ts:506:5
+[shard:core-runtime-infra-files-commands] 
+[shard:core-runtime-infra-files-commands] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard-failure:core-runtime-infra-files-commands:tail]  FAIL   infra  src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1
+[shard-failure:core-runtime-infra-files-commands:tail] AssertionError: expected [] to deeply equal [ 'PATH' ]
+[shard-failure:core-runtime-infra-files-commands:tail] 
+[shard-failure:core-runtime-infra-files-commands:tail] - Expected
+[shard-failure:core-runtime-infra-files-commands:tail] + Received
+[shard-failure:core-runtime-infra-files-commands:tail] 
+[shard-failure:core-runtime-infra-files-commands:tail] - [
+[shard-failure:core-runtime-infra-files-commands:tail] -   "PATH",
+[shard-failure:core-runtime-infra-files-commands:tail] - ]
+[shard-failure:core-runtime-infra-files-commands:tail] + []
+[shard-failure:core-runtime-infra-files-commands:tail] 
+[shard-failure:core-runtime-infra-files-commands:tail]  ❯ src/infra/shell-env.test.ts:507:68
+[shard-failure:core-runtime-infra-files-commands:tail]     505|
+[shard-failure:core-runtime-infra-files-commands:tail]     506|     withEtcShells([shell], () => {
+[shard-failure:core-runtime-infra-files-commands:tail]     507|       expect(runShellEnvFallback({ env, expectedKeys: ["PATH"] })).toE…
+[shard-failure:core-runtime-infra-files-commands:tail]        |                                                                    ^
+[shard-failure:core-runtime-infra-files-commands:tail]     508|     });
+[shard-failure:core-runtime-infra-files-commands:tail]     509|     expect(exec).toHaveBeenCalledOnce();
+[shard-failure:core-runtime-infra-files-commands:tail]  ❯ withEtcShells src/infra/shell-env.test.ts:289:7
+[shard-failure:core-runtime-infra-files-commands:tail]  ❯ src/infra/shell-env.test.ts:506:5
+[shard-failure:core-runtime-infra-files-commands:tail] 
+[shard-failure:core-runtime-infra-files-commands:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

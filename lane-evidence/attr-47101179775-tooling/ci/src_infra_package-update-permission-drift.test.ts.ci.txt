@@ -1,0 +1,5 @@
+# CI job 144235638833 job=compact-large-35
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning src/infra/package-update-permission-drift.test.ts:
+1421: [compact-large-35] - [test shard (compact-large-35) / test] infra  src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL

@@ -1,0 +1,16 @@
+# CI job 144235639450 job=hosted(compact-small-40,compact-small-20,…)
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# node: node: v26.12.1
+# lines mentioning test/scripts/check-line-cap-ratchet.test.ts:
+825: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+835: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+854: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:276:29
+864: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+883: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+893: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  FAIL   tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+912: [compact-small-40] [shard-failure:core-tooling-10-hosted-3:tail]  ❯ test/scripts/check-line-cap-ratchet.test.ts:301:27
+957: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+958: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+959: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+960: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+961: [compact-small-40] - [test shard (compact-small-40) / test] tooling  test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI

@@ -1,0 +1,50 @@
+# shard log: openclaw-local-ci-batch-local-batch-063-abd870c50122/node-compact-large-35/gate-test-shard-compact-large-35.log
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+# x-rows (× + → lines):
+[shard:core-runtime-infra-system-runtime-hosted-2]  ×  infra  src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule 144ms
+# pass-rows count: 8
+# FAIL detail blocks:
+[shard:core-runtime-infra-system-runtime-hosted-2]  FAIL   infra  src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule
+[shard:core-runtime-infra-system-runtime-hosted-2] AssertionError: expected null to deeply equal { currentVersion: '1.0.0', …(2) }
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] - Expected:
+[shard:core-runtime-infra-system-runtime-hosted-2] {
+[shard:core-runtime-infra-system-runtime-hosted-2]   "channel": "latest",
+[shard:core-runtime-infra-system-runtime-hosted-2]   "currentVersion": "1.0.0",
+[shard:core-runtime-infra-system-runtime-hosted-2]   "latestVersion": "2.0.0",
+[shard:core-runtime-infra-system-runtime-hosted-2] }
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] + Received:
+[shard:core-runtime-infra-system-runtime-hosted-2] null
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2]  ❯ src/infra/update-startup-cached.test.ts:175:34
+[shard:core-runtime-infra-system-runtime-hosted-2]     173|     await clock.advanceBy(60 * 60 * 1000);
+[shard:core-runtime-infra-system-runtime-hosted-2]     174|
+[shard:core-runtime-infra-system-runtime-hosted-2]     175|     expect(getUpdateAvailable()).toEqual({
+[shard:core-runtime-infra-system-runtime-hosted-2]        |                                  ^
+[shard:core-runtime-infra-system-runtime-hosted-2]     176|       currentVersion: "1.0.0",
+[shard:core-runtime-infra-system-runtime-hosted-2]     177|       latestVersion: "2.0.0",
+[shard:core-runtime-infra-system-runtime-hosted-2] 
+[shard:core-runtime-infra-system-runtime-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/22]⎯
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  FAIL   infra  src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] AssertionError: expected null to deeply equal { currentVersion: '1.0.0', …(2) }
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] - Expected:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] {
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]   "channel": "latest",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]   "currentVersion": "1.0.0",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]   "latestVersion": "2.0.0",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] }
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] + Received:
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] null
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]  ❯ src/infra/update-startup-cached.test.ts:175:34
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     173|     await clock.advanceBy(60 * 60 * 1000);
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     174|
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     175|     expect(getUpdateAvailable()).toEqual({
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]        |                                  ^
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     176|       currentVersion: "1.0.0",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail]     177|       latestVersion: "2.0.0",
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] 
+[shard-failure:core-runtime-infra-system-runtime-hosted-2:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/22]⎯
