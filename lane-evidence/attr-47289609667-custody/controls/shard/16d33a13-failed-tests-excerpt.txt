@@ -1,0 +1,51 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:349:30
+    347|     await testing.sweepOnceForTests();
+    348|     await testing.sweepOnceForTests();
+    349|     expect(successfulAborts).toEqual([gatewayRunId]);
+       |                              ^
+    350|     expect(liveRow()).toBeUndefined();
+    351|     expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:666:30
+    664|     abortSucceeds = true;
+    665|     await testing.sweepOnceForTests();
+    666|     expect(successfulAborts).toEqual([gatewayRunId]);
+       |                              ^
+    667|     expect(liveRow()).toBeUndefined();
+    668|     expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 58 passed | 1 skipped (60)
+      Tests  2 failed | 621 passed | 12 skipped (635)
+   Start at  03:53:45
+   Duration  283.93s (tests 82%, transform 12%, import 5%, worker 1%, setup 1%)
+
+[test] failed 1 Vitest shard in 285.21s

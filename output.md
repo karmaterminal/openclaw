@@ -87,7 +87,19 @@ instrumented diagnostic (§6) ran concurrently with the first abd870c5 runs.
 Every RED above is the identical assertion `expected [] to deeply equal [ '<runId>' ]` at an `expect(successfulAborts)`
 after `restartFrom()` + sweeps; CI's exact T3 reproduced at abd870c5 and 151019db.
 
-INTERLEAVED-PLACEHOLDER
+## 5. Interleaved SHA round-robin (load-controlled comparison; `controls/interleaved/*.log`, `summary.txt`, `tally.txt`)
+
+Four rounds of (16d33a13, abd870c5, 151019db) × (spawn-acceptance, launch-dispatch), one at a time, 11:21-11:34Z, with
+host loadavg logged at each run's start/end (2.2-6.7):
+
+| file | 16d33a13 | abd870c5 | 151019db |
+| --- | --- | --- | --- |
+| spawn-acceptance | RED 3/4 (T2 ×2, T13 not-landed, T15 landed, T16 restart=true) | RED 2/4 (T2, T15 landed) | RED 3/4 (T2 ×2, T16 restart=true) |
+| launch-dispatch | RED 0/4 | RED 1/4 (**T11**, CI's case) | RED 1/4 (T14 not-landed) |
+
+Same assertion in every red. No SHA is distinguishable; the fork base reds as often as the composite. Combined with
+§4: spawn-acceptance RED at 16d33a13 5/9, abd870c5 6/9 (+1 RUN-BROKEN), 151019db 5/7; launch-dispatch RED at
+16d33a13 2/9, abd870c5 1/9, 151019db 1/7.
 
 ## 6. Instrumented diagnostic (not a control; `diag/README.md`, `trace/diag-instrumentation.patch`)
 
@@ -101,7 +113,27 @@ count: 0 in both runs. Mechanism: the fixture's explicit sweeps are swallowed by
 (`subagent-registry-sweeper.ts:167-169`) whenever the activation tick wins the race; which side wins depends on
 timer/IO scheduling, not on the SHA.
 
-SHARD-PLACEHOLDER
+## 7. Shard replay: the whole `compact-large-15` bundle through `scripts/ci-run-node-test-shard.mts` (`controls/shard/`)
+
+Driver `controls/run-shard.sh`: the shard's four groups from the run's routing plan (`ci/groups-compact-large-15.json`),
+`OPENCLAW_NODE_TEST_PLAN_CONCURRENCY=1`, `OPENCLAW_VITEST_MAX_WORKERS=4` (CI `workers=4`; group 1 carries its own
+`OPENCLAW_VITEST_MAX_WORKERS=2` as in CI), `OPENCLAW_TEST_PROJECTS_PARALLEL=1`, `OPENCLAW_CI_TEST_RUNTIME_POLICY=node`,
+`OPENCLAW_VITEST_RUNTIME=node`, `RUNNER_ENVIRONMENT=github-hosted`, `FROZEN_TARGET=false`, `CI=true`,
+`NODE_OPTIONS=--max-old-space-size=8192`, `NO_COLOR=1`, umask 022, Node 26.12.1, inside the 32G/200% scope. Four workers
+is CI's own input for this bundle (kept to reproduce the contention; each SHA has its own tree).
+
+| run | head | window (UTC) | loadavg start → end | rc | totals | agents-support | reds |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| round 1, 16d33a13 | this branch (`99c4e5b8`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
+| round 1, abd870c5 | `abd870c5` | 12:14 → 12:53 | 8.85 → 1.60 | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
+| round 2, abd870c5 (reverse order) | | ROUND2-PLACEHOLDER-A | | | | | |
+| round 2, 16d33a13 | | ROUND2-PLACEHOLDER-B | | | | | |
+
+Count match: every replay totals 2823 cases and 635 agents-support cases, exactly CI's population (CI: 2820/3 at
+16d33a13; 2823/0 at abd870c5 twice). Round 1 reproduced two of CI's three reds at the composite; its abd870c5 replay
+was green, but that pair ran under opposite load trends (host load rising to 8.85 during the composite replay, another
+Mode-B batch of the same run on this host; falling during the abd870c5 replay), and §4-§6 show the identical reds at
+abd870c5 and 151019db in isolation, so the pair was repeated in reverse order (round 2).
 
 ## 8. Commands (exact)
 

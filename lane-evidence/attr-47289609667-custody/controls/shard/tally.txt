@@ -1,0 +1,9 @@
+# compact-large-15 shard replay, round 1 (scripts/ci-run-node-test-shard.mts, 4 groups, OPENCLAW_VITEST_MAX_WORKERS=4, CI env, Node 26.12.1, 32G/200% scope)
+
+| run | head | window (UTC) | loadavg start → end | rc | sub-run totals (passed/failed) | shard total passed+failed | agents-support | reds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16d33a13 | 11a387593ce8 | 2026-12-04T11:33:47Z → 2026-12-04T12:14:09Z | 2.35 → 8.85 | 1 | 2821 passed, 2 failed, total 2823 | see prev | 2 failed | 621 passed | 12 skipped (635) | T3: a crash after registration and before confirmation fails;T10: a restored armed row whose conversion and abort fail st |
+| abd870c5 | abd870c50122 | 2026-12-04T12:14:09Z → 2026-12-04T12:53:23Z | 8.85 → 1.60 | 0 | 2823 passed, 0 failed, total 2823 | see prev | 623 passed | 12 skipped (635) | none |
+
+CI (run 47289609667, 16d33a13): 2820 passed / 3 failed = 2823; agents-support 'Tests 3 failed | 620 passed | 12 skipped (635)'. CI (runs 47053171679, 47101179775, abd870c5): 2823 passed / 0 failed.
+Count match: every replay totals 2823 (passed+failed) and 635 agents-support cases, as CI.
