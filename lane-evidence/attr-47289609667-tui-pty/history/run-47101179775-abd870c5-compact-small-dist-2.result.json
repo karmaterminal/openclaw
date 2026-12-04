@@ -1,0 +1,18 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "abd870c50122a64683c2ed2924db77a3bb0bd600",
+  "sha": "abd870c50122a64683c2ed2924db77a3bb0bd600",
+  "mode": "test-shard",
+  "kind": "node-dist",
+  "shard_group": "node-dist",
+  "shard": "compact-small-dist-2",
+  "check_name": "checks-node-compact-small-dist-2",
+  "rc": 1,
+  "conclusion": "failure",
+  "pretest_build_status": "failed",
+  "failure_phase": "pretest-build",
+  "openclaw_tmp_root": {
+    "override": "/tmp/oc18700e/.oc-ci-tmp/s43B/openclaw-tmp",
+    "status": "not-honored"
+  }
+}

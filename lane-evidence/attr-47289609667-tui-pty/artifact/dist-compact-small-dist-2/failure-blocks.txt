@@ -1,0 +1,614 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output
+Error: timed out waiting for PTY exit
+7u openclaw tui - ws://127.0.0.1:11024 - agent main - session console-proof                           
+ connecting | idle                                                                                  
+ agent main | session console-proof | unknown | deliver:off | tokens ?                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ⠋ starting up • 0s | subscribing to session events                                                 
+ agent main | session console-proof | unknown | deliver:off | tokens ?                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui - ws://127.0.0.1:11024 - agent main - session console-proof                           
+
+ session agent:main:console-proof                                                                   
+ gateway connected | idle                                                                           
+ agent main | session console-proof | unknown | deliver:off | tokens ?                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL   tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit
+Error: timed out waiting for PTY exit
+│
+◇  
+
+OpenClaw 2026.11.12 (16d33a1) — Fresh shell, same claws—molting is just semver for crustaceans.
+
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ ⠋ starting up • 0s | subscribing to session events                                                 
+ agent main | session main | unknown | deliver:off | tokens ?                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 0s | subscribing to session events                                                  ⠸ starting up • 0s | subscribing to session events                                                  ⠼ starting up • 0s | subscribing to session events                                                  openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Allow local shell commands for this session?                                                       
+
+ This runs commands on YOUR machine (not the gateway) and may delete files or reveal secrets.       
+
+ Select Yes/No (arrows + Enter), Esc to cancel.                                                     
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────search: >                                                                       ──────────
+                                                                                                    
+          → No                                                                                      
+            Yes                                                                                     
+
+
+
+
+
+
+
+
+
+
+
+
+
+ local shell: enabled for this session                                                              
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [local] $ node -e "console.log('T06_STDOUT'); console.error('T06_STDERR');                         
+ console.log('T06_ENV='+process.env.OPENCLAW_SHELL); process.exitCode=7"                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ [local] T06_STDOUT                                                                                 
+
+ [local] T06_ENV=tui-local                                                                          
+
+ [local]                                                                                            
+
+ [local] T06_STDERR                                                                                 
+
+ [local] exit 7                                                                                     
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ [local] $ node                                                                                     
+ "/tmp/oc76df9a/.oc-ci-tmp/s9a5/t/oc-vt-aOzFOA/oc-vt-OqEJB8/openclaw-tui-pty-local-V07NfJ/state/tui 
+ -local-owned-root.cjs"                                                                             
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ [local] exit 0                                                                                     
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL   tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group
+Error: timed out waiting for PTY exit
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ ⠋ starting up • 0s | subscribing to session events                                                 
+ agent main | session main | unknown | deliver:off | tokens ?                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 0s | subscribing to session events                                                  ⠸ starting up • 0s | subscribing to session events                                                  ⠼ starting up • 0s | subscribing to session events                                                  ⠴ starting up • 0s | subscribing to session events                                                  ⠦ starting up • 0s | subscribing to session events                                                  ⠧ starting up • 0s | subscribing to session events                                                  ⠇ starting up • 0s | subscribing to session events                                                  ⠏ starting up • 0s | subscribing to session events                                                  ⠋ starting up • 0s | subscribing to session events                                                  ⠙ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 1s | subscribing to session events                                                  ⠸ starting up • 1s | subscribing to session events                                                  ⠼ starting up • 1s | subscribing to session events                                                  ⠴ starting up • 1s | subscribing to session events                                                  ⠦ starting up • 1s | subscribing to session events                                                  ⠧ starting up • 1s | subscribing to session events                                                  openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Allow local shell commands for this session?                                                       
+
+ This runs commands on YOUR machine (not the gateway) and may delete files or reveal secrets.       
+
+ Select Yes/No (arrows + Enter), Esc to cancel.                                                     
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────search: >                                                                       ──────────
+                                                                                                    
+          → No                                                                                      
+            Yes                                                                                     
+
+
+
+
+
+
+
+
+
+
+
+
+
+ local shell: enabled for this session                                                              
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [local] $ "/home/runner/_work/_tool/node/26.12.1/x64/bin/node"                                     
+ "/tmp/oc76df9a/.oc-ci-tmp/s9a5/t/oc-vt-aOzFOA/oc-vt-OqEJB8/openclaw-tui-pty-local-IaEV7e/state/con 
+ trol-flood-command.cjs"                                                                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ [local] error: service child cleanup identity lost: control pipe pending line exceeded cap         
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL   tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key)
+Error: timed out waiting for PTY exit
+│
+◇  
+
+OpenClaw 2026.11.12 (16d33a1)
+I speak fluent bash, mild sarcasm, and aggressive tab-completion energy.
+
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ ⠋ starting up • 0s | subscribing to session events                                                 
+ agent main | session main | unknown | deliver:off | tokens ?                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 0s | subscribing to session events                                                  ⠸ starting up • 0s | subscribing to session events                                                  ⠼ starting up • 0s | subscribing to session events                                                  ⠴ starting up • 0s | subscribing to session events                                                  openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth API key
+│  _
+└
+■  Enter T05 local auth API key
+│  
+└  Setup cancelled.
+
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+ local ready | error                                                                                
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth API key
+│  _
+└
+│  ▪_│  ▪▪_│  ▪▪▪_│  ▪▪▪▪_│  ▪▪▪▪▪_│  ▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_◇  Enter T05 local auth API key
+│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow finished for tui-pty-mock                                                                
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+prompt after local auth                                                                             
+                                                                                                    
+
+ ⠋ sending • 0s | local ready                                                                       
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠋ twiddling thumbs… • 0s | local ready                                                              ⠙ twiddling thumbs… • 0s | local ready                                                              ⠹ twiddling thumbs… • 0s | local ready                                                              ⠸ twiddling thumbs… • 0s | local ready                                                              ⠼ twiddling thumbs… • 0s | local ready                                                              ⠴ twiddling thumbs… • 0s | local ready                                                              ⠦ twiddling thumbs… • 0s | local ready                                                              ⠧ twiddling thumbs… • 0s | local ready                                                              ⠇ twiddling thumbs… • 0s | local ready                                                              ⠏ twiddling thumbs… • 0s | local ready                                                              ⠋ twiddling thumbs… • 0s | local ready                                                              ⠙ twiddling thumbs… • 0s | local ready                                                              ⠹ twiddling thumbs… • 0s | local ready                                                              ⠸ twiddling thumbs… • 0s | local ready                                                              ⠸ twiddling thumbs… • 1s | local ready                                                              ⠼ twiddling thumbs… • 1s | local ready                                                              ⠴ twiddling thumbs… • 1s | local ready                                                              ⠦ twiddling thumbs… • 1s | local ready                                                              ⠧ twiddling thumbs… • 1s | local ready                                                              ⠇ twiddling thumbs… • 1s | local ready                                                              ⠏ twiddling thumbs… • 1s | local ready                                                              ⠋ twiddling thumbs… • 1s | local ready                                                              ⠙ twiddling thumbs… • 1s | local ready                                                              ⠙ running • 0s | local ready                                                                        ⠹ running • 0s | local ready                                                                       LOCAL_AUTH_RESPONSE                                                                                 
+
+ ⠹ streaming • 0s | local ready                                                                     
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠹ finishing context • 0s | local ready                                                              ⠸ finishing context • 0s | local ready                                                              openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow finished for tui-pty-mock                                                                
+
+                                                                                                    
+prompt after local auth                                                                             
+                                                                                                    
+
+LOCAL_AUTH_RESPONSE                                                                                 
+
+ ⠸ finishing context • 0s | local ready                                                             
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth API key
+│  _
+└
+
+
+
+
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL   tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token)
+Error: timed out waiting for PTY exit
+│
+◇  
+
+OpenClaw 2026.11.12 (16d33a1) — Your 'quick fix' from March is now holding everything together.
+
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ ⠋ starting up • 0s | subscribing to session events                                                 
+ agent main | session main | unknown | deliver:off | tokens ?                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ starting up • 0s | subscribing to session events                                                  ⠹ starting up • 0s | subscribing to session events                                                  ⠸ starting up • 0s | subscribing to session events                                                  ⠼ starting up • 0s | subscribing to session events                                                  ⠴ starting up • 0s | subscribing to session events                                                  ⠦ starting up • 0s | subscribing to session events                                                  openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+warm the session before sign-in                                                                     
+                                                                                                    
+
+ ⠋ sending • 0s | local ready                                                                       
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠋ hobnobbing… • 0s | local ready                                                                    ⠙ hobnobbing… • 0s | local ready                                                                    ⠹ hobnobbing… • 0s | local ready                                                                    ⠸ hobnobbing… • 0s | local ready                                                                    ⠼ hobnobbing… • 0s | local ready                                                                    ⠴ hobnobbing… • 0s | local ready                                                                    ⠦ hobnobbing… • 0s | local ready                                                                    ⠧ hobnobbing… • 0s | local ready                                                                    ⠇ hobnobbing… • 0s | local ready                                                                    ⠏ hobnobbing… • 0s | local ready                                                                    ⠋ hobnobbing… • 0s | local ready                                                                    ⠙ hobnobbing… • 0s | local ready                                                                    ⠹ hobnobbing… • 0s | local ready                                                                    ⠸ hobnobbing… • 0s | local ready                                                                    ⠸ hobnobbing… • 1s | local ready                                                                    ⠼ hobnobbing… • 1s | local ready                                                                    ⠴ hobnobbing… • 1s | local ready                                                                    ⠦ hobnobbing… • 1s | local ready                                                                    ⠧ hobnobbing… • 1s | local ready                                                                    ⠇ hobnobbing… • 1s | local ready                                                                    ⠏ hobnobbing… • 1s | local ready                                                                    ⠋ hobnobbing… • 1s | local ready                                                                    ⠋ running • 0s | local ready                                                                        ⠙ running • 0s | local ready                                                                       WARM_SESSION_READY                                                                                  
+
+ ⠙ streaming • 0s | local ready                                                                     
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ finishing context • 0s | local ready                                                              openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+warm the session before sign-in                                                                     
+                                                                                                    
+
+WARM_SESSION_READY                                                                                  
+
+ ⠙ finishing context • 0s | local ready                                                             
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠹ finishing context • 0s | local ready                                                              local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth token
+│  _
+└
+■  Enter T05 local auth token
+│  
+└  Setup cancelled.
+
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+warm the session before sign-in                                                                     
+                                                                                                    
+
+WARM_SESSION_READY                                                                                  
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+ local ready | error                                                                                
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth token
+│  _
+└
+│  ▪_│  ▪▪_│  ▪▪▪_│  ▪▪▪▪_│  ▪▪▪▪▪_│  ▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪_◇  Enter T05 local auth token
+│  ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪
+7u openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+warm the session before sign-in                                                                     
+                                                                                                    
+
+WARM_SESSION_READY                                                                                  
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow finished for tui-pty-mock                                                                
+ local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+prompt after local auth                                                                             
+                                                                                                    
+
+ ⠋ sending • 0s | local ready                                                                       
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠋ twiddling thumbs… • 0s | local ready                                                              ⠙ twiddling thumbs… • 0s | local ready                                                              ⠙ running • 0s | local ready                                                                        ⠹ running • 0s | local ready                                                                       STORED_TOKEN_RESPONSE                                                                               
+
+ ⠹ finishing context • 0s | local ready                                                             
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui - local embedded - agent main - session main                                          
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+warm the session before sign-in                                                                     
+                                                                                                    
+
+WARM_SESSION_READY                                                                                  
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow failed: wizard cancelled                                                                 
+
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+
+ auth flow finished for tui-pty-mock                                                                
+
+                                                                                                    
+prompt after local auth                                                                             
+                                                                                                    
+
+STORED_TOKEN_RESPONSE                                                                               
+
+ ⠹ finishing context • 0s | local ready                                                             
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── local ready | idle                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+u
+ opening auth flow for tui-pty-mock; TUI will resume when it exits                                  
+ local ready | auth                                                                                 
+ agent main | session main | gpt-5.5 | deliver:off | tokens 2/128k (0%)                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── 
+│
+◆  Enter T05 local auth token
+│  _
+└
+
+
+
+
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL   tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input
+Error: timed out waiting for PTY exit
+7u openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session mode-target           
+ local ready | idle                                                                                 
+ agent main (Main) | session mode-target | unknown | deliver:off | tokens ?                         
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session mode-target           
+
+ session agent:main:mode-target                                                                     
+ local ready | idle                                                                                 
+ agent main (Main) | session mode-target | fixture-provider/fixture-model | deliver:off | tokens    
+ ?/128                                                                                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:387:24
+    385|       timeoutMs,
+    386|       read: () => exitEvent,
+    387|       onTimeout: () => new Error(`timed out waiting for PTY exit\n${ou…
+       |                        ^
+    388|     });
+    389|
+ ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed | 9 passed (12)
+      Tests  6 failed | 92 passed | 1 skipped (99)
+   Start at  12:14:13
+   Duration  381.34s (tests 90%, transform 9%)
+
+[test] failed 1 Vitest shard in 435.27s
+[test] FAILED (exit 1)

@@ -1,0 +1,119 @@
+{
+  "receipt_kind": "shard-execution-routing-receipt",
+  "vehicle": "openclaw-bootstrap#1341",
+  "routing_contract_version": "2.0.0",
+  "ruleset_digest": "sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a",
+  "planner_digest": "sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c",
+  "target": {
+    "repo": "karmaterminal/openclaw",
+    "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+    "sha": "16d33a13897316d4cb92949901f57079fbb988f3"
+  },
+  "workflow": {
+    "repo": "karmaterminal/openclaw-bootstrap",
+    "sha": "844e500c3ea3abdaca913a2bbbbc49f84b496c8f"
+  },
+  "batch": {
+    "batch_id": "dist-batch-069",
+    "batch_name": "compact-small-dist-2+1more",
+    "check_name": "dist(compact-small-dist-2,compact-small-dist-1)",
+    "lane": "self-hosted-dist",
+    "selected_execution_class": "self-hosted",
+    "shard_count": 2,
+    "max_concurrent_shards": 1,
+    "resolved_slots": 1,
+    "requires_dist": true,
+    "runtime_artifact_contract": "openclaw-local-ci-runtime-artifact/v1"
+  },
+  "worker": {
+    "runner_name": "oc-8cpu-32gb-dx6fd-runner-gvtjd",
+    "runner_environment": "self-hosted",
+    "worker_pool": "self-hosted",
+    "runner_os": "Linux",
+    "runner_arch": "X64"
+  },
+  "execution": {
+    "run_id": "47289609667",
+    "run_attempt": 1,
+    "job": "test-shard-arc-dist",
+    "started_at": "2026-12-04T12:02:54Z",
+    "completed_at": "2026-12-04T12:21:04Z",
+    "queue_seconds": null,
+    "runtime_seconds": 1090,
+    "rc": 1,
+    "step_outcome": "failure",
+    "conclusion": "failure",
+    "resource_usage": {
+      "collector": "gnu-time-v",
+      "user_cpu_seconds": 953.16,
+      "system_cpu_seconds": 117.78,
+      "total_cpu_seconds": 1070.94,
+      "peak_rss_kb": 8102156,
+      "raw_file": "batch-resource-usage.txt"
+    }
+  },
+  "shards": [
+    {
+      "check_name": "checks-node-compact-small-dist-2",
+      "shard_name": "compact-small-dist-2",
+      "kind": "node-dist",
+      "capability_class": "hermetic",
+      "weight_class": "large",
+      "weight_seconds": 726,
+      "requires_dist": true,
+      "pretest_build_mode": "runtime",
+      "selected_execution_class": "self-hosted",
+      "lane": "self-hosted-dist",
+      "result": "failure",
+      "rc": 1,
+      "tests": {
+        "passed": 92,
+        "failed": 6
+      },
+      "failure_count": 6,
+      "retry_count": 0,
+      "failure_phase": null,
+      "pretest_build_status": "passed",
+      "results_dir": "dist-compact-small-dist-2",
+      "resource_usage": {
+        "collector": "gnu-time-v",
+        "user_cpu_seconds": 889.56,
+        "system_cpu_seconds": 80.89,
+        "total_cpu_seconds": 970.45,
+        "peak_rss_kb": 8102156,
+        "raw_file": "dist-compact-small-dist-2/resource-usage.txt"
+      }
+    },
+    {
+      "check_name": "checks-node-compact-small-dist-1",
+      "shard_name": "compact-small-dist-1",
+      "kind": "node-dist",
+      "capability_class": "hermetic",
+      "weight_class": "small",
+      "weight_seconds": 40,
+      "requires_dist": true,
+      "pretest_build_mode": null,
+      "selected_execution_class": "self-hosted",
+      "lane": "self-hosted-dist",
+      "result": "success",
+      "rc": 0,
+      "tests": {
+        "passed": 126,
+        "failed": 0
+      },
+      "failure_count": 0,
+      "retry_count": 0,
+      "failure_phase": null,
+      "pretest_build_status": "not-required",
+      "results_dir": "dist-compact-small-dist-1",
+      "resource_usage": {
+        "collector": "gnu-time-v",
+        "user_cpu_seconds": 32.46,
+        "system_cpu_seconds": 4.57,
+        "total_cpu_seconds": 37.03,
+        "peak_rss_kb": 1288652,
+        "raw_file": "dist-compact-small-dist-1/resource-usage.txt"
+      }
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ✓  tui-pty  src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in unidentified terminal 2049ms
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ✓  tui-pty  src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending accept after returning to its session 2071ms
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ✓  tui-pty  src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending dismiss after returning to its session 2056ms
+[compact-small-dist-2] [shard:core-runtime-tui-pty] stdout | src/tui/tui-text-wrap-pty.e2e.test.ts > preserves a long email address in the user's message and assistant reply
+[compact-small-dist-2] [shard:core-runtime-tui-pty] [text-wrap-frame] {"rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","alexandertheodorewilliamson@example.org","","","PTY_RESPONSE: alexandertheodorewilliamson@example.o
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ✓  tui-pty  src/tui/tui-text-wrap-pty.e2e.test.ts > preserves a long email address in the user's message and assistant reply 1405ms
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ✓  tui-pty  src/tui/tui-error-pty.e2e.test.ts > keeps the terminal responsive after a cold non-auth provider failure 1988ms
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  FAIL   tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output
+[compact-small-dist-2] [shard:core-runtime-tui-pty] Error: timed out waiting for "gateway connected"
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:406:24
+[compact-small-dist-2] [shard:core-runtime-tui-pty]     404|         return null;
+[compact-small-dist-2] [shard:core-runtime-tui-pty]     405|       },
+[compact-small-dist-2] [shard:core-runtime-tui-pty]     406|       onTimeout: () => new Error(`timed out waiting for ${JSON.stringi…
+[compact-small-dist-2] [shard:core-runtime-tui-pty]        |                        ^
+[compact-small-dist-2] [shard:core-runtime-tui-pty]     407|     });
+[compact-small-dist-2] [shard:core-runtime-tui-pty]     408|   };
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty]  Test Files  1 failed | 11 passed (12)
+[compact-small-dist-2] [shard:core-runtime-tui-pty]       Tests  1 failed | 97 passed | 1 skipped (99)
+[compact-small-dist-2] [shard:core-runtime-tui-pty]    Start at  23:04:59
+[compact-small-dist-2] [shard:core-runtime-tui-pty]    Duration  342.89s (tests 82%, transform 17%, import 1%)
+[compact-small-dist-2] [shard:core-runtime-tui-pty] 
+[compact-small-dist-2] [shard:core-runtime-tui-pty] [test] failed 1 Vitest shard in 412.52s
+[compact-small-dist-2] [shard:core-runtime-tui-pty] [test] FAILED (exit 1)
+[compact-small-dist-2] [shard:core-runtime-tui-pty] end (exit 1)
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty] FAILED (exit 1)
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] ──────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"native-exit","exit":{"exitCode":0,"signal":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver"
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear 2122ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"hint","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BU
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_B
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"native-exit","exit":{"exitCode":0,"signal":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn 1967ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > lists and executes slash commands through authenticated real PTY frames 1953ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > selects model and session pickers through authenticated real PTY frames 2045ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > updates settings through an authenticated real PTY overlay 2033ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > previews and restores the exact remembered session behind six newer prefix and label matches 2758ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > hides a stale approval when startup restores the remembered session 2253ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until global alias resolves 2295ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until startup history resolves 2653ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until reconnect history resolves 2221ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until stale restore generation resolves 3032ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > handles literal initial messages when startup history failure is true 1918ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps an explicit launch session authoritative over remembered state 1884ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > clears the provisional label after a remembered lookup error and retries on reconnect 2271ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps the different choice visible and selected while remembered-session validation is pending 2213ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps the return to original choice visible and selected while remembered-session validation is pending 2283ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > keeps the same choice visible and selected while remembered-session validation is pending 2263ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > starts normally when the pre-render state read throws 1741ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input 1924ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stderr | unknown test
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.databaseProcessRole
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWorkerBroker
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sharedStateWorkerOwner
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-reset-transition-pty.e2e.test.ts > keeps pasted /exit in chat and /stop shared 1907ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-reset-transition-pty.e2e.test.ts > TUI reset transition PTY (typed suffix) preserves overlapping input while /reset owns the terminal session transition 3455ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ↓  tui-pty  src/tui/tui-reset-transition-pty.e2e.test.ts > TUI reset transition PTY (large paste with default macOS coalescing) preserves overlapping input while /reset owns the terminal session transition
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > restores the editor before the model update finishes 2065ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Escape 2092ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Ctrl+C 2080ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Kitty Ctrl+C 2015ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with modifyOtherKeys Ctrl+C 2091ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Escape 2069ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Ctrl+C 2079ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Kitty Ctrl+C 2092ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with modifyOtherKeys Ctrl+C 2087ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ×  tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 20186ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]    → timed out waiting for "gateway connected"
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-program-status-pty.e2e.test.ts > reports the run lifecycle with OSC 7501 override 1 2109ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-program-status-pty.e2e.test.ts > reports the run lifecycle with OSC 7501 override undefined 2050ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-program-status-pty.e2e.test.ts > does not report completion when switching away from a streaming session 2062ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > terminates the foreground auth child when SIGTERM exits the TUI 2054ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > resumes the TUI after auth exit 0, preserving failure guidance 2014ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > resumes the TUI after auth exit 1, preserving failure guidance 2121ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in VS Code 2089ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in wrapped VS Code 2057ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in unidentified terminal 2049ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending accept after returning to its session 2071ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending dismiss after returning to its session 2056ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] stdout | src/tui/tui-text-wrap-pty.e2e.test.ts > preserves a long email address in the user's message and assistant reply
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [text-wrap-frame] {"rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","alexandertheodorewilliamson@example.org","","","PTY_RESPONSE: alexandertheodorewilliam
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-text-wrap-pty.e2e.test.ts > preserves a long email address in the user's message and assistant reply 1405ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ✓  tui-pty  src/tui/tui-error-pty.e2e.test.ts > keeps the terminal responsive after a cold non-auth provider failure 1988ms
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  FAIL   tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] Error: timed out waiting for "gateway connected"
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ❯ Object.onTimeout src/tui/tui-pty-test-support.ts:406:24
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]     404|         return null;
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]     405|       },
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]     406|       onTimeout: () => new Error(`timed out waiting for ${JSON.stringi…
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]        |                        ^
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]     407|     });
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]     408|   };
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  ❯ Timeout.tick [as _onTimeout] src/tui/tui-pty-test-support.ts:224:23
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]  Test Files  1 failed | 11 passed (12)
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]       Tests  1 failed | 97 passed | 1 skipped (99)
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]    Start at  23:04:59
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail]    Duration  342.89s (tests 82%, transform 17%, import 1%)
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] 
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [test] failed 1 Vitest shard in 412.52s
+[compact-small-dist-2] [shard-failure:core-runtime-tui-pty:tail] [test] FAILED (exit 1)
+[compact-small-dist-2] - [test shard (compact-small-dist-2) / test] tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output
+node "${GITHUB_WORKSPACE}/scripts/emit-shard-batch-receipt.mjs" \
+[shard-batch-receipt] dist-batch-067 lane=self-hosted-dist worker=oc-8cpu-32gb-dx6fd-runner-vxzh8 pool=self-hosted conclusion=failure shards=2 runtime=828s sha=151019dbc95e8ee937afd07ba60759cd1ec2d14e

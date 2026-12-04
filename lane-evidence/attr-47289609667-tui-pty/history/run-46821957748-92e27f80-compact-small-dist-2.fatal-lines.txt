@@ -1,0 +1,12 @@
+##[group]Run echo "::warning::Running test shards after a failed static gate. Aggregate verdict remains failure. Reason: ${STATIC_FAILURE_REASON}"
+echo "::warning::Running test shards after a failed static gate. Aggregate verdict remains failure. Reason: ${STATIC_FAILURE_REASON}"
+  STATIC_FAILURE_REASON: composite acceptance for #1001 (92e27f80): run every lane and classify reds vs cont-v9 base run 46491089202; validation only, GO 06:03Z
+FATAL: corepack@0.36.0 download failed (rc=1)
+FATAL: corepack is required for dependency setup and provisioning corepack@0.36.0 failed
+FATAL: corepack unavailable; refusing dependency setup and shard launch
+node "${GITHUB_WORKSPACE}/scripts/emit-shard-batch-receipt.mjs" \
+##[error][shard-batch-receipt] failed: Error: no persisted result and resource evidence for shard 'compact-small-dist-2'
+    at file:///home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/scripts/emit-shard-batch-receipt.mjs:282:15
+    at buildReceipt (file:///home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/scripts/emit-shard-batch-receipt.mjs:278:30)
+    at main (file:///home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/scripts/emit-shard-batch-receipt.mjs:379:19)
+    at file:///home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/scripts/emit-shard-batch-receipt.mjs:390:5

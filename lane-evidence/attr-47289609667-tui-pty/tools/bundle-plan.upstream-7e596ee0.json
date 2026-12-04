@@ -1,0 +1,45 @@
+{
+  "workerE2eRows": 2,
+  "bundleCount": 90,
+  "request": {
+    "includeProofTests": true,
+    "includeReleaseOnlyPluginShards": false,
+    "includeReleaseOnlyToolingShards": true,
+    "includeReleaseOnlyRuntimeTests": true,
+    "includePrExemptRuntimeTests": true,
+    "compact": true,
+    "compactMode": "pull-request",
+    "mainValidation": true,
+    "compactNodeJobCap": 128,
+    "runnerBackend": "github"
+  },
+  "matches": [
+    {
+      "checkName": "checks-node-compact-small-dist-2",
+      "groups": [
+        {
+          "configs": [
+            "test/vitest/vitest.tui-pty.config.ts"
+          ],
+          "env": {
+            "OPENCLAW_TUI_PTY_INCLUDE_LOCAL": "1",
+            "OPENCLAW_TUI_PTY_USE_BUILT_CLI": "1",
+            "OPENCLAW_VITEST_MAX_WORKERS": "2"
+          },
+          "pretestBuildMode": "runtime",
+          "requiresDist": true,
+          "runner": "blacksmith-4vcpu-ubuntu-2404",
+          "shard_name": "core-runtime-tui-pty"
+        }
+      ],
+      "pretestBuildMode": "runtime",
+      "requiresDist": true,
+      "runner": "blacksmith-4vcpu-ubuntu-2404",
+      "shardName": "compact-small-dist-2",
+      "timeoutMinutes": 120,
+      "planConcurrency": 1,
+      "predictedSeconds": 282,
+      "predictedTestSeconds": 186
+    }
+  ]
+}

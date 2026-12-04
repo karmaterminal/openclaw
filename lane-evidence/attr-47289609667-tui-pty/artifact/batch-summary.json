@@ -1,0 +1,19 @@
+{
+  "mode": "test-shard-batch",
+  "aggregate_skip": true,
+  "shard": "dist-batch-069",
+  "conclusion": "failure",
+  "failure_count": 1,
+  "shards_seen": 2,
+  "host_slots": 1,
+  "shard_dirs": [
+    "dist-compact-small-dist-1",
+    "dist-compact-small-dist-2"
+  ],
+  "failures": [
+    {
+      "dir": "dist-compact-small-dist-2",
+      "reason": "rc=1"
+    }
+  ]
+}

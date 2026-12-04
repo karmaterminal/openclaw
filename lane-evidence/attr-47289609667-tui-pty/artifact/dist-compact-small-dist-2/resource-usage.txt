@@ -1,0 +1,57 @@
+Command exited with non-zero status 1
+	Command being timed: "bash -c 
+        set -uo pipefail
+        if [ -n "${OPENCLAW_CI_PRETEST_BUILD_MODE}" ]; then
+          private_qa=0
+          if [ "${OPENCLAW_CI_PRETEST_BUILD_MODE}" = "private-qa" ]; then
+            private_qa=1
+          fi
+          echo "=== pretest-build mode=${OPENCLAW_CI_PRETEST_BUILD_MODE} private_qa=${private_qa} waiting_for_lock=${OPENCLAW_CI_PRETEST_BUILD_LOCK} ==="
+          build_rc=0
+          # One build at a time per batch (#1635): take the lock on a file
+          # descriptor of this shell, hold it across pnpm, release it before
+          # the tests. A sibling waits here with its slot held.
+          lock_wait_start="$(date +%s)"
+          if ! exec {build_lock_fd}>>"${OPENCLAW_CI_PRETEST_BUILD_LOCK}"; then
+            echo "FATAL: cannot open pretest-build lock ${OPENCLAW_CI_PRETEST_BUILD_LOCK}"
+            exit 2
+          fi
+          if ! flock -x "${build_lock_fd}"; then
+            echo "FATAL: cannot acquire pretest-build lock ${OPENCLAW_CI_PRETEST_BUILD_LOCK}"
+            exit 2
+          fi
+          echo "=== pretest-build lock acquired after $(( $(date +%s) - lock_wait_start ))s ==="
+          VITEST=1 OPENCLAW_BUILD_PRIVATE_QA="${private_qa}" pnpm build || build_rc=$?
+          exec {build_lock_fd}>&-
+          if [ "${build_rc}" -ne 0 ]; then
+            printf "%s\n" "failed" >"${OPENCLAW_CI_PRETEST_STATUS_FILE}"
+            printf "%s\n" "pretest-build" >"${OPENCLAW_CI_PRETEST_FAILURE_PHASE_FILE}"
+            echo "FATAL: pretest-build failed mode=${OPENCLAW_CI_PRETEST_BUILD_MODE} rc=${build_rc}"
+            exit "${build_rc}"
+          fi
+          printf "%s\n" "passed" >"${OPENCLAW_CI_PRETEST_STATUS_FILE}"
+        fi
+        exec bash "${RUNNER_SCRIPT}"
+      "
+	User time (seconds): 889.56
+	System time (seconds): 80.89
+	Percent of CPU this job got: 149%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:48.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8102156
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1691
+	Minor (reclaiming a frame) page faults: 22905273
+	Voluntary context switches: 9575585
+	Involuntary context switches: 847326
+	Swaps: 0
+	File system inputs: 1510384
+	File system outputs: 5460656
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

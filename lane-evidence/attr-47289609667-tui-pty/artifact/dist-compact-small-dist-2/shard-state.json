@@ -1,0 +1,9 @@
+{
+  "state": "running",
+  "started_at": "2026-12-04T12:09:43.622Z",
+  "started_epoch_seconds": 1796386183,
+  "updated_at": "2026-12-04T12:19:47.785Z",
+  "elapsed_seconds": 600,
+  "test_lines": 868,
+  "last_test_file": "src/tui/tui-picker-cancel-pty.e2e.test.ts"
+}
