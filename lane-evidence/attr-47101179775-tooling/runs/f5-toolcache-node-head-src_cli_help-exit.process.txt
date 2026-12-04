@@ -1,0 +1,77 @@
+# label=f5-toolcache-node-head-src_cli_help-exit.process wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-udLW8g/wt-head file=src/cli/help-exit.process.test.ts
+# started=2026-12-03T17:15:52Z extra-env=NVM_DIR=
+# env: PATH=/tmp/attr-47101179775-udLW8g/tools/toolcache/node/26.12.1/x64/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.cli-process.config.ts
+include-file: /tmp/oc-focused.yLSYKp/include.json
+include-file-contents:
+  [
+    "src/cli/help-exit.process.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.yLSYKp/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.cli-process.config.ts --maxWorkers=1 src/cli/help-exit.process.test.ts
+logs: /tmp/oc-focused.yLSYKp
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 2313ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared c5cc339aa7a2 in 2431ms (20898 inputs, 26397 outputs)
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after precomputed root help 19680ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after plugin-sensitive root help 2101ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > exits naturally after lazy group help 701ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > flushes explicitly requested entry traces on precomputed help 744ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for backup 81ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for capability 96ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for daemon 305ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for node 132ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for migrate 1174ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for hooks 1205ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for update 19ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for clawbot 1305ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', '--help' ] 19ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for security 868ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process ACP help for [ 'acp', 'client', '--help' ] 17ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > CLI help process exit > renders in-process help for channels 1430ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > does not scaffold profile state before option validation 1410ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed Moonshot AI as one clean canonical JSON document 1296ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander Moonshot AI as one clean canonical JSON document 1363ms
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders routed autoqa-no-such-provider as one clean canonical JSON document 60498ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > renders Commander autoqa-no-such-provider as one clean canonical JSON document 4602ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > excludes a configured workspace before archive link validation 1445ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > captures exact exit code 2 after loading dotenv for entry validation diagnostics 1336ms
+ ✓ |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > loads eligible dotenv before formatting a run-main import failure 1029ms
+ × |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn 2883ms
+   → expected 1 to be greater than or equal to 2
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+AssertionError: expected 1 to be greater than or equal to 2
+ ❯ src/cli/help-exit.process.test.ts:481:37
+    479|         record.message.includes("startup trace: entry.bootstrap"),
+    480|     );
+    481|     expect(bootstrapRecords.length).toBeGreaterThanOrEqual(2);
+       |                                     ^
+    482|   });
+    483| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 24 passed (25)
+   Start at  09:15:53
+   Duration  110.87s (tests 91%, transform 7%, import 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.cli-process.config.ts files=src/cli/help-exit.process.test.ts
+failing-tests:
+ × |cli-process| src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn 2883ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 24 passed (25)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379731.scope memory.max=max memory.peak=2187907072 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:17:45Z rc=1 seconds=113

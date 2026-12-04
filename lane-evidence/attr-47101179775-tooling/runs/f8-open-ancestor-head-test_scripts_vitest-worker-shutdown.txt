@@ -1,0 +1,106 @@
+# label=f8-open-ancestor-head-test_scripts_vitest-worker-shutdown wt=/tmp/attr-47101179775-open-FSXnBk/wt-head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-open-FSXnBk/wt-head file=test/scripts/vitest-worker-shutdown.test.ts
+# started=2026-12-03T17:19:42Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.SlZtzs/include.json
+include-file-contents:
+  [
+    "test/scripts/vitest-worker-shutdown.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.SlZtzs/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/vitest-worker-shutdown.test.ts
+logs: /tmp/oc-focused.SlZtzs
+
+ RUN  v5.0.5 /tmp/attr-47101179775-open-FSXnBk/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-open-FSXnBk/wt-head
+
+[vitest-workers] local cache hit after 2425ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared ae7461fb5ddf in 2505ms (20898 inputs, 26397 outputs)
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT 1070ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM 1002ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT 1006ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM 1175ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT 1094ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM 1075ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT 960ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM 1000ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT 1084ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM 1113ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT 1334ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM 1448ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT 2077ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM 2048ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT 1547ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM 1744ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT 1432ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM 1617ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM 1576ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT 1640ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM 1695ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT 1133ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM 1132ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT 1207ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM 1124ms
+(node:2423318) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | test/scripts/vitest-worker-shutdown.test.ts > rejects a live borrower when its owner closes during verification
+[vitest-workers] prepared 3f07e87dd5af in 5ms (3 inputs, 3 outputs)
+
+stderr | test/scripts/vitest-worker-shutdown.test.ts > rejects a live borrower when its owner closes during verification
+[vitest-workers] prepared 3f07e87dd5af in 5ms (3 inputs, 3 outputs)
+
+stderr | test/scripts/vitest-worker-shutdown.test.ts > rejects a live borrower when its owner closes during verification
+[vitest-workers] verifying completed generation before cleanup
+
+stderr | test/scripts/vitest-worker-shutdown.test.ts > rejects a live borrower when its owner closes during verification
+[vitest-workers] verifying completed generation before cleanup
+
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts > rejects a live borrower when its owner closes during verification 190ms
+ ✓ |tooling| test/scripts/vitest-worker-shutdown.test.ts (26 tests) 38267ms
+   ✓ direct wrapper joins disposal work before honoring SIGINT 1070ms
+   ✓ direct wrapper joins disposal work before honoring SIGTERM 1002ms
+   ✓ serial wrapper joins disposal work before honoring SIGINT 1006ms
+   ✓ serial wrapper joins disposal work before honoring SIGTERM 1175ms
+   ✓ direct wrapper joins admission work before honoring SIGINT 1094ms
+   ✓ direct wrapper joins admission work before honoring SIGTERM 1075ms
+   ✓ direct wrapper joins compilation work before honoring SIGINT 960ms
+   ✓ direct wrapper joins compilation work before honoring SIGTERM 1000ms
+   ✓ serial wrapper joins compilation work before honoring SIGINT 1084ms
+   ✓ serial wrapper joins compilation work before honoring SIGTERM 1113ms
+   ✓ ci wrapper joins compilation work before honoring SIGINT 1334ms
+   ✓ ci wrapper joins compilation work before honoring SIGTERM 1448ms
+   ✓ ci-shared wrapper joins compilation work before honoring SIGINT 2077ms
+   ✓ ci-shared wrapper joins compilation work before honoring SIGTERM 2048ms
+   ✓ ci wrapper joins admission work before honoring SIGINT 1547ms
+   ✓ ci wrapper joins admission work before honoring SIGTERM 1744ms
+   ✓ ci wrapper joins disposal work before honoring SIGINT 1432ms
+   ✓ ci wrapper joins disposal work before honoring SIGTERM 1617ms
+   ✓ ci-disconnect wrapper joins admission work before honoring SIGTERM 1576ms
+   ✓ ci wrapper joins deletion work before honoring SIGINT 1640ms
+   ✓ ci wrapper joins deletion work before honoring SIGTERM 1695ms
+   ✓ direct wrapper joins deletion work before honoring SIGINT 1133ms
+   ✓ direct wrapper joins deletion work before honoring SIGTERM 1132ms
+   ✓ serial wrapper joins deletion work before honoring SIGINT 1207ms
+   ✓ serial wrapper joins deletion work before honoring SIGTERM 1124ms
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  09:19:44
+   Duration  45.57s (tests 85%, transform 12%, import 3%, worker 1%)
+
+
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+   Start at  09:19:44
+   Duration  45.57s (tests 85%, transform 12%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts/vitest-worker-shutdown.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 26 passed (26)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379768.scope memory.max=max memory.peak=2066128896 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:20:31Z rc=0 seconds=49

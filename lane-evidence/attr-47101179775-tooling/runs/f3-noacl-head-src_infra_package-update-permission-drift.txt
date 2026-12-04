@@ -1,0 +1,71 @@
+# label=f3-noacl-head-src_infra_package-update-permission-drift wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-udLW8g/wt-head file=src/infra/package-update-permission-drift.test.ts
+# started=2026-12-03T17:15:32Z extra-env=PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:/tmp/attr-47101179775-udLW8g/tools/path-noacl
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.41t8BV/include.json
+include-file-contents:
+  [
+    "src/infra/package-update-permission-drift.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.41t8BV/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/package-update-permission-drift.test.ts
+logs: /tmp/oc-focused.41t8BV
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 4704ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared e9895a5db0d2 in 4769ms (20898 inputs, 26397 outputs)
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > clears write drift once without removing read access (shared inode=false) 74ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > clears write drift once without removing read access (shared inode=true) 19ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > does not repair a tree with changed bytes 27ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > does not repair a tree with changed owner-mode 30ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > does not repair a tree with changed inode 29ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > does not repair a tree with changed target 26ms
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > keeps old public-mode receipts valid across recovery attempts 34ms
+ × |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL 13ms
+   → spawnSync setfacl ENOENT
+ ✓ |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > warns and continues when verified permissions cannot be tightened 29ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL
+Error: spawnSync setfacl ENOENT
+ ❯ src/infra/package-update-permission-drift.test.ts:124:5
+    122|   it.skipIf(process.platform !== "linux")("repairs a recursive named-u…
+    123|     const f = fixture();
+    124|     execFileSync("setfacl", ["-R", "-m", "u:65534:rwX", f.root]);
+       |     ^
+    125|     expect(fs.statSync(f.payload).mode & 0o022).not.toBe(0);
+    126|     await expect(f.matches()).resolves.toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -2, code: 'ENOENT', syscall: 'spawnSync setfacl', path: 'setfacl', spawnargs: [ '-R', '-m', 'u:65534:rwX', '/tmp/oc-vt-bl9E5u/publication-permission-drift-LkRGb7' ], error: { stack: 'Error: spawnSync setfacl ENOENT
+    at Object.spawnSync (node:internal/child_process:1175:20)
+    at spawnSync (node:child_process:976:24)
+    at execFileSync (node:child_process:1019:15)
+    at /tmp/attr-47101179775-udLW8g/wt-head/src/infra/package-update-permission-drift.test.ts:124:5
+    at file:///tmp/attr-47101179775-udLW8g/wt-head/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35
+    at file:///tmp/attr-47101179775-udLW8g/wt-head/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26
+    at file:///tmp/attr-47101179775-udLW8g/wt-head/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///tmp/attr-47101179775-udLW8g/wt-head/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)
+    at file:///tmp/attr-47101179775-udLW8g/wt-head/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20', message: 'spawnSync setfacl ENOENT', errno: -2, code: 'ENOENT', syscall: 'spawnSync setfacl', path: 'setfacl', spawnargs: [ '-R', '-m', 'u:65534:rwX', '/tmp/oc-vt-bl9E5u/publication-permission-drift-LkRGb7' ], error: [Circular], status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined, constructor: 'Function<Error>', name: 'Error', toString: 'Function<toString>', stacks: [ { method: '', file: '/tmp/attr-47101179775-udLW8g/wt-head/src/infra/package-update-permission-drift.test.ts', line: 124, column: 5 } ] }, status: null, signal: null, output: null, pid: 0, stdout: undefined, stderr: undefined }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  09:15:34
+   Duration  8.09s (transform 88%, setup 5%, tests 4%, import 3%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.infra.config.ts files=src/infra/package-update-permission-drift.test.ts
+failing-tests:
+ × |infra| src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL 13ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 8 passed (9)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379729.scope memory.max=max memory.peak=1835573248 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:15:43Z rc=1 seconds=11

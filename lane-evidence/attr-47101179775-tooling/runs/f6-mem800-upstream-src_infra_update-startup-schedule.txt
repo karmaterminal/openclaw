@@ -1,0 +1,62 @@
+# label=f6-mem800-upstream-src_infra_update-startup-schedule wt=upstream sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86 wt_dir=/tmp/attr-47101179775-udLW8g/wt-upstream file=src/infra/update-startup-schedule.test.ts
+# started=2026-12-03T17:42:12Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% -p MemoryMax=800M maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.eDOZhD/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup-schedule.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.eDOZhD/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup-schedule.test.ts
+logs: /tmp/oc-focused.eDOZhD
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 6523ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 8254fd486937 in 6653ms (20688 inputs, 26070 outputs)
+[sqlite/transaction] slow SQLite transaction step async=false busyTimeoutMs=4926 database=/tmp/oc-vt-0mwtxJ/update-schedule-KucT3V/state/state/openclaw.sqlite operation=state.schema.ensure elapsedMs=1437 isMainThread=false pid=2501135 step=commit threadId=2
+[sqlite/transaction] slow SQLite transaction hold async=false callbackKind=application-transaction isMainThread=false mode=immediate pid=2501135 threadId=2 database=/tmp/oc-vt-0mwtxJ/update-schedule-KucT3V/state/state/openclaw.sqlite operation=state.schema.ensure elapsedMs=1547 phases={"prepareMs":0,"beginMs":1,"sqlMs":71,"hostAdmissionWaitMs":0,"databaseAdmissionWaitMs":3,"commitMs":1473} thresholdMs=1000
+ ✓ |infra| src/infra/update-startup-schedule.test.ts > starts daily campaigns only in their scheduled minute, including after restart 7932ms
+ × |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes 591ms
+   → expected undefined to be 'countdown' // Object.is equality
+ ✓ |infra| src/infra/update-startup-schedule.test.ts > defers automatic update and catalog checks until constrained memory recovers 1378ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+AssertionError: expected undefined to be 'countdown' // Object.is equality
+
+- Expected:
+"countdown"
+
++ Received:
+undefined
+
+ ❯ src/infra/update-startup-schedule.test.ts:161:48
+    159|   updateCheck.start();
+    160|   await clock.advanceBy(0);
+    161|   expect(getUpdateSchedule()?.campaign?.state).toBe("countdown");
+       |                                                ^
+    162|   await clock.advanceBy(60_000);
+    163|   expect(getUpdateSchedule()?.campaign).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  09:42:14
+   Duration  30.64s (transform 58%, tests 33%, import 6%, setup 3%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup-schedule.test.ts
+failing-tests:
+ × |infra| src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes 591ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 2 passed (3)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379904.scope memory.max=838860800 memory.peak=838860800 memory.events=low 0 high 0 max 10116 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:42:50Z rc=1 seconds=38

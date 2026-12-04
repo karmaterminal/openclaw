@@ -1,0 +1,70 @@
+# label=f6-mem800-head-src_infra_update-startup-cached wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-udLW8g/wt-head file=src/infra/update-startup-cached.test.ts
+# started=2026-12-03T17:21:05Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% -p MemoryMax=800M maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.Uzv7w5/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup-cached.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.Uzv7w5/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup-cached.test.ts
+logs: /tmp/oc-focused.Uzv7w5
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+[vitest-workers] local cache hit after 4724ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 139af484c9eb in 4797ms (20898 inputs, 26397 outputs)
+ ✓ |infra| src/infra/update-startup-cached.test.ts > publishes cached telemetry release 2.0.0 within the daily throttle 1820ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > publishes cached telemetry release 2.1.0 within the daily throttle 1294ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > keeps the daily throttle when the telemetry release is already published 1254ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > keeps the daily throttle when the telemetry release is not newer than this install 1136ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > keeps the auto-update throttle on its npm lookup 1482ms
+ × |infra| src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule 404ms
+   → expected null to deeply equal { currentVersion: '1.0.0', …(2) }
+ ✓ |infra| src/infra/update-startup-cached.test.ts > publishes discovered package facts for a current cached stable install 1323ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > publishes discovered package facts for a current cached beta install 1030ms
+ ✓ |infra| src/infra/update-startup-cached.test.ts > publishes discovered unknown facts for a current cached stable install 902ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule
+AssertionError: expected null to deeply equal { currentVersion: '1.0.0', …(2) }
+
+- Expected:
+{
+  "channel": "latest",
+  "currentVersion": "1.0.0",
+  "latestVersion": "2.0.0",
+}
+
++ Received:
+null
+
+ ❯ src/infra/update-startup-cached.test.ts:175:34
+    173|     await clock.advanceBy(60 * 60 * 1000);
+    174|
+    175|     expect(getUpdateAvailable()).toEqual({
+       |                                  ^
+    176|       currentVersion: "1.0.0",
+    177|       latestVersion: "2.0.0",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  09:21:07
+   Duration  28.37s (transform 53%, tests 38%, import 8%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup-cached.test.ts
+failing-tests:
+ × |infra| src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule 404ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 8 passed (9)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379772.scope memory.max=838860800 memory.peak=838860800 memory.events=low 0 high 0 max 5857 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:21:40Z rc=1 seconds=35

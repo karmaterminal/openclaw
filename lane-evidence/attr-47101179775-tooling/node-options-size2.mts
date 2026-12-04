@@ -1,0 +1,12 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+const [repoRoot, srcRoot, tmpRoot] = process.argv.slice(2);
+const { collectRuntimeImportClosure } = await import(pathToFileURL(path.join(repoRoot, "scripts/lib/runtime-import-closure.mts")).href);
+const { preparedScriptWrapperEnv } = await import(pathToFileURL(path.join(repoRoot, "test/scripts/prepared-script-wrapper.test-support.ts")).href);
+const wrapperEntries = ["run-vitest.mts", "test-projects-serial.mts", "ci-run-node-test-shard.mts"];
+const closure: string[] = collectRuntimeImportClosure(repoRoot, wrapperEntries.map((e) => `scripts/${e}`), { includeDynamicImports: true }).filter((s: string) => /\.[cm]?ts$/u.test(s));
+const preparedRoot = path.join(tmpRoot, "oc-vt-prepared-cli-AbCdEf");
+const mods = closure.map((s) => [pathToFileURL(path.join(srcRoot, s)), pathToFileURL(path.join(preparedRoot, s.replace(/\.[cm]?ts$/u, ".js")))] as const);
+const bytes = Buffer.byteLength(preparedScriptWrapperEnv(mods, {}).NODE_OPTIONS ?? "");
+console.log(JSON.stringify({ measuredFrom: repoRoot, closureModules: closure.length, srcRoot, srcRootLen: srcRoot.length, tmpRoot, preparedRoot, nodeOptionsBytes: bytes, envStringBytes: bytes + "NODE_OPTIONS=".length + 1, MAX_ARG_STRLEN: 131072, over: bytes + 14 > 131072 }));
+if (process.env.DUMP_CLOSURE) console.log(closure.sort().join("\n"));

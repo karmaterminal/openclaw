@@ -1,0 +1,34 @@
+# measured 2026-12-04T03:14:18Z at wt-head abd870c50122a64683c2ed2924db77a3bb0bd600 with Node v26.12.1; script: node-options-size.mts (same closure/preload code the test uses: collectRuntimeImportClosure + preparedScriptWrapperEnv)
+{
+ "repoRoot": "/tmp/attr-47101179775-udLW8g/wt-head",
+ "repoRootLen": 36,
+ "fixtureRootRule": "lifetime.createTempDir(\"oc-vt-prepared-cli-\") (under the worker TMPDIR)",
+ "closureModules": 453,
+ "nodeOptionsBytes_actual": 96289,
+ "ciRoot": "/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31",
+ "nodeOptionsBytes_ciRoot": 131321,
+ "nodeOptionsBytes_ciRoot_preparedUnderCheckout": 192325,
+ "nodeOptionsBytes_f9Root": 147025,
+ "MAX_ARG_STRLEN": 131072
+}
+# upstream worktree:
+{
+ "repoRoot": "/tmp/attr-47101179775-udLW8g/wt-upstream",
+ "repoRootLen": 40,
+ "fixtureRootRule": "lifetime.createTempDir(\"oc-vt-prepared-cli-\") (under the worker TMPDIR)",
+ "closureModules": 451,
+ "nodeOptionsBytes_actual": 98277,
+ "ciRoot": "/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31",
+ "nodeOptionsBytes_ciRoot": 130749,
+ "nodeOptionsBytes_ciRoot_preparedUnderCheckout": 191485,
+ "nodeOptionsBytes_f9Root": 146385,
+ "MAX_ARG_STRLEN": 131072
+}
+
+# 2026-12-04T03:16:05Z exact CI geometry: checkout /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31 (94 chars), TMPDIR /home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/.tmp (74 chars; job log line 470); plus the local baseline geometry (/tmp TMPDIR)
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-head","closureModules":453,"srcRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31","srcRootLen":94,"tmpRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/.tmp","preparedRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/.tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":173601,"envStringBytes":173615,"MAX_ARG_STRLEN":131072,"over":true}
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-head","closureModules":453,"srcRoot":"/tmp/attr-47101179775-udLW8g/wt-head","srcRootLen":36,"tmpRoot":"/tmp","preparedRoot":"/tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":96289,"envStringBytes":96303,"MAX_ARG_STRLEN":131072,"over":false}
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-head","closureModules":453,"srcRoot":"/tmp/attr-47101179775-udLW8g/long/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31-head","srcRootLen":120,"tmpRoot":"/tmp","preparedRoot":"/tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":147025,"envStringBytes":147039,"MAX_ARG_STRLEN":131072,"over":true}
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-upstream","closureModules":451,"srcRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31","srcRootLen":94,"tmpRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/.tmp","preparedRoot":"/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/.tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":172841,"envStringBytes":172855,"MAX_ARG_STRLEN":131072,"over":true}
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-upstream","closureModules":451,"srcRoot":"/tmp/attr-47101179775-udLW8g/wt-upstream","srcRootLen":40,"tmpRoot":"/tmp","preparedRoot":"/tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":98277,"envStringBytes":98291,"MAX_ARG_STRLEN":131072,"over":false}
+{"measuredFrom":"/tmp/attr-47101179775-udLW8g/wt-upstream","closureModules":451,"srcRoot":"/tmp/attr-47101179775-udLW8g/long/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31-upstream","srcRootLen":124,"tmpRoot":"/tmp","preparedRoot":"/tmp/oc-vt-prepared-cli-AbCdEf","nodeOptionsBytes":148789,"envStringBytes":148803,"MAX_ARG_STRLEN":131072,"over":true}

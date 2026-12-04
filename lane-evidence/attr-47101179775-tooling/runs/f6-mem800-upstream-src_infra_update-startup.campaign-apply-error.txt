@@ -1,0 +1,200 @@
+# label=f6-mem800-upstream-src_infra_update-startup.campaign-apply-error wt=upstream sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86 wt_dir=/tmp/attr-47101179775-udLW8g/wt-upstream file=src/infra/update-startup.campaign-apply-error.test.ts
+# started=2026-12-03T17:43:18Z extra-env=<none>
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% -p MemoryMax=800M maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.vL3lvy/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup.campaign-apply-error.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.vL3lvy/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup.campaign-apply-error.test.ts
+logs: /tmp/oc-focused.vL3lvy
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 4098ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 694d616f161d in 4228ms (20688 inputs, 26070 outputs)
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled 368ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check 110ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign 120084ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY) 3864ms
+   → Git facts unavailable
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs state-write failure (ERR_SQLITE_ERROR) 3685ms
+ ✓ |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (undefined) 3263ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"} 938ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"} 1287ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    "update check failed; retrying at the next scheduled check",
+    {
+-     "error": "Error: npm beta update check failed: TypeError: fetch failed",
++     "error": "Error: npm latest update check failed: HTTP 503",
+    },
+  ]
+
+
+Number of calls: 1
+
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"} 835ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"} 692ms
+   → expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ ❯ src/infra/update-startup.campaign-apply-error.test.ts:107:18
+    105|     check.start();
+    106|     await clock.advanceBy(0);
+    107|     expect(info).toHaveBeenCalledExactlyOnceWith(
+       |                  ^
+    108|       "update check failed; retrying at the next scheduled check",
+    109|       { error: "Error: synthetic update discovery failure" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ ❯ src/infra/update-startup.campaign-apply-error.test.ts:127:18
+    125|     check.start();
+    126|     await clock.advanceBy(0);
+    127|     expect(info).toHaveBeenCalledExactlyOnceWith(
+       |                  ^
+    128|       "update check failed; retrying at the next scheduled check",
+    129|       { error: "Error: Git facts unavailable" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/infra/update-startup.campaign-apply-error.test.ts:143:3
+    141|   });
+    142|
+    143|   it("returns cleanup before slow dev git discovery schedules a campai…
+       |   ^
+    144|     const entered = createDeferred();
+    145|     const remoteFinished = createDeferred();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+Error: Git facts unavailable
+ ❯ prepareStartupUpdateInstall src/infra/update-install-status.ts:95:11
+     93|   signal.throwIfAborted();
+     94|   if (installStatus.status.error) {
+     95|     throw new Error(installStatus.status.error.message);
+       |           ^
+     96|   }
+     97|   const resolveChannel = () =>
+ ❯ runGatewayUpdateCheckOwned src/infra/update-startup.ts:433:7
+ ❯ src/infra/update-check-lifecycle.ts:51:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}
+AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Number of calls: 0
+
+ ❯ src/infra/update-startup.campaign-apply-error.test.ts:258:20
+    256|       await clock.advanceBy(0);
+    257|       const reason = "error" in failure ? failure.error : failure.reas…
+    258|       expect(info).toHaveBeenCalledExactlyOnceWith(
+       |                    ^
+    259|         "update check failed; retrying at the next scheduled check",
+    260|         { error: `Error: npm ${tag} update check failed: ${reason}` },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+AssertionError: expected "vi.fn()" to be called once with arguments: [ …(2) ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    "update check failed; retrying at the next scheduled check",
+    {
+-     "error": "Error: npm beta update check failed: TypeError: fetch failed",
++     "error": "Error: npm latest update check failed: HTTP 503",
+    },
+  ]
+
+
+Number of calls: 1
+
+ ❯ src/infra/update-startup.campaign-apply-error.test.ts:258:20
+    256|       await clock.advanceBy(0);
+    257|       const reason = "error" in failure ? failure.error : failure.reas…
+    258|       expect(info).toHaveBeenCalledExactlyOnceWith(
+       |                    ^
+    259|         "update check failed; retrying at the next scheduled check",
+    260|         { error: `Error: npm ${tag} update check failed: ${reason}` },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 2 passed (10)
+   Start at  09:43:20
+   Duration  151.03s (tests 90%, transform 9%, import 1%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup.campaign-apply-error.test.ts
+failing-tests:
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled 368ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check 110ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign 120084ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY) 3864ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"} 938ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"} 1287ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"} 835ms
+ × |infra| src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"} 692ms
+VERDICT RED [Test Files 1 failed (1); Tests 8 failed | 2 passed (10)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379908.scope memory.max=838860800 memory.peak=838860800 memory.events=low 0 high 0 max 6185 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:45:55Z rc=1 seconds=157

@@ -1,0 +1,54 @@
+# label=f7b-upstream-origin-head-test_scripts_check-line-cap-ratchet wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-udLW8g/wt-head file=test/scripts/check-line-cap-ratchet.test.ts
+# started=2026-12-03T18:00:43Z extra-env=GIT_CONFIG_GLOBAL=/tmp/attr-47101179775-udLW8g/tools/gitconfig-upstream-origin
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200%  maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tooling.config.ts
+include-file: /tmp/oc-focused.bFIa79/include.json
+include-file-contents:
+  [
+    "test/scripts/check-line-cap-ratchet.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.bFIa79/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts/check-line-cap-ratchet.test.ts
+logs: /tmp/oc-focused.bFIa79
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > warns for CI growth, writes the summary, and still rejects broken source 305ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > skips line-cap growth on release branches but not main 135ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > measures ignored repository-contained scratch while preserving explicit exclusions 228ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > ratchets error diagnostics in JetBrains terminals across renames, staged and untracked sources 527ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > handles repaired under-cap head without relaxing the head check 81ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > does not hydrate historical blobs for under-cap repairs in a partial clone 124ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > counts oxlint-suppressed debt without changing the source 220ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > uses qualified oxlint instead of a stale canonical bin in a code-only worktree 351ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding 291ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding 294ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/ 315ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 0/invalid report/Successful child stderr 288ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI 263ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI 261ms
+ ✓ |tooling| test/scripts/check-line-cap-ratchet.test.ts (14 tests) 3685ms
+   ✓ warns for CI growth, writes the summary, and still rejects broken source 305ms
+   ✓ ratchets error diagnostics in JetBrains terminals across renames, staged and untracked sources 527ms
+   ✓ uses qualified oxlint instead of a stale canonical bin in a code-only worktree 351ms
+   ✓ preserves failed child diagnostics for 1/Invalid oxlint configuration/ 315ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  10:00:45
+   Duration  4.58s (tests 86%, worker 12%, transform 1%, setup 1%)
+
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  10:00:45
+   Duration  4.58s (tests 86%, worker 12%, transform 1%, setup 1%)
+
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts/check-line-cap-ratchet.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 14 passed (14)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u380193.scope memory.max=max memory.peak=957751296 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T18:00:50Z rc=0 seconds=7

@@ -11,3 +11,82 @@ include-file-contents:
 env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.sZQG08/include.json umask=0022
 argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tooling.config.ts --maxWorkers=1 test/scripts-update-gateway-legacy.test.ts
 logs: /tmp/oc-focused.sZQG08
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-head
+
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: default 1969ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: custom 1957ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: manual 1842ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: whitespace 1772ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: disjoint 1848ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: sibling 1756ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: unavailable 1781ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: explicit-profile 1884ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure 9028ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure-drift 8293ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure-scheduled 8062ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure-revoked 8521ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: unjoined 1907ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: enable-failure 2011ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop 8175ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-custom 8024ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-drift 8064ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-scheduled 8207ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: native-unjoined 1844ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: drift 1725ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-abort 8167ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-closed 5583ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-delegated 5633ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-lost 5775ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-unjoined 8428ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-settle 8275ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-restart 8080ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-restore 5089ms
+ ✓ |tooling| test/scripts-update-gateway-legacy.test.ts (28 tests) 143753ms
+   ✓ published source shell reaches candidate build entry: default 1969ms
+   ✓ published source shell reaches candidate build entry: custom 1957ms
+   ✓ published source shell reaches candidate build entry: manual 1842ms
+   ✓ published source shell reaches candidate build entry: whitespace 1772ms
+   ✓ published source shell reaches candidate build entry: disjoint 1848ms
+   ✓ published source shell reaches candidate build entry: sibling 1756ms
+   ✓ published source shell reaches candidate build entry: unavailable 1781ms
+   ✓ published source shell reaches candidate build entry: explicit-profile 1884ms
+   ✓ published source shell reaches candidate build entry: failure 9028ms
+   ✓ published source shell reaches candidate build entry: failure-drift 8293ms
+   ✓ published source shell reaches candidate build entry: failure-scheduled 8062ms
+   ✓ published source shell reaches candidate build entry: failure-revoked 8521ms
+   ✓ published source shell reaches candidate build entry: unjoined 1907ms
+   ✓ published source shell reaches candidate build entry: enable-failure 2011ms
+   ✓ published source shell reaches candidate build entry: partial-stop 8175ms
+   ✓ published source shell reaches candidate build entry: partial-stop-custom 8024ms
+   ✓ published source shell reaches candidate build entry: partial-stop-drift 8064ms
+   ✓ published source shell reaches candidate build entry: partial-stop-scheduled 8207ms
+   ✓ published source shell reaches candidate build entry: native-unjoined 1844ms
+   ✓ published source shell reaches candidate build entry: drift 1725ms
+   ✓ published source shell reaches candidate build entry: begin-abort 8167ms
+   ✓ published source shell reaches candidate build entry: begin-closed 5583ms
+   ✓ published source shell reaches candidate build entry: begin-delegated 5633ms
+   ✓ published source shell reaches candidate build entry: begin-lost 5775ms
+   ✓ published source shell reaches candidate build entry: begin-unjoined 8428ms
+   ✓ published source shell reaches candidate build entry: build-throw-settle 8275ms
+   ✓ published source shell reaches candidate build entry: build-throw-restart 8080ms
+   ✓ published source shell reaches candidate build entry: build-throw-restore 5089ms
+
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+   Start at  09:11:38
+   Duration  144.74s (tests 100%)
+
+
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+   Start at  09:11:38
+   Duration  144.74s (tests 100%)
+
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.tooling.config.ts files=test/scripts-update-gateway-legacy.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 28 passed (28)]
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u379664.scope memory.max=max memory.peak=1417199616 memory.events=low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-03T17:14:02Z rc=0 seconds=146
