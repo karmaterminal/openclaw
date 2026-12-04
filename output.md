@@ -114,10 +114,69 @@ order equals CI's `ci-stripe7-test-order.tsv` order in all five runs):
   `runs/composite-run1-20261203T165356Z`, rc=1) also redded verbatim case 2 in CI's shape after the stripe's first eight files
   had run in the same process (`isolate: false`), so two workers are sufficient but not necessary for the `agent.wait` error.
 
+### Logged stripe7 runs at `abd870c5` (`groups-stripe7-filelog.json`: CI env + `OPENCLAW_TEST_FILE_LOG=1`; gateway JSON logs under `runs/<run>/gateway-logs/`)
+
+Each gateway log record carries `_meta.runtimeVersion: "26.12.1"` and `native runtime: {"node":"26.12.1","arch":"arm64"}`
+(runtime proven from inside the gateway processes). Instrumented runs are listed separately from the CI-shaped ones above.
+
+| run | rc | tests | verbatim case 2 | red case | gateway log evidence |
+| --- | --- | --- | --- | --- | --- |
+| stripe7diag-r01 | 0 | 49/0 | ok | — | green baseline: `⇄ res ✓ agent.wait 3510ms bytes=758`, parent run "ended with stopReason=stop" |
+| stripe7diag-r02 | 1 | 48/1 | ok | settle-turnover "model error" hung 120 s | its gateway booted 04:23:43.98Z; **04:23:45.792 `message processed … sessionKey=agent:main:main outcome=error duration=945ms error="AggregateError: SQLite worker failure and cleanup failed"`**; 04:23:45.810 `managed worktree cleanup failed: … SessionMetadataUnavailableError: Session metadata unavailable (schema-missing); retry after the agent store is ready`; 04:23:47.287 `webchat session lifecycle persist failed after error: Failed run notice could not be appended: session-entry-missing`; 04:23:47.289 `⇄ res ✓ agent.wait 2446ms bytes=303` (the ROOT turn's wait answered with the error payload; the test then waited for a runner spawn that never came) |
+| stripe7diag-r03 | 0 | 49/0 | ok | — | — |
+
+The AggregateError is built by `withSqliteWorkerCleanupFailure` (`src/infra/sqlite-worker-broker-reply.ts:550-559`): an SQLite
+worker failure whose retirement/cleanup also failed; its callers are the broker's own slot-failure path
+(`sqlite-worker-broker-reply.ts:608,631`) and the usage-cost worker scope (`src/infra/session-cost-usage-worker-scope.ts:227,268`).
+The INFO-level record does not carry the two inner errors, so the exact worker and cleanup failure are still unnamed; the
+coincident `schema-missing` from the health sweep says the fresh gateway's agent store was not yet readable when its first turn
+ran. All of these files are byte-identical at `7e596ee0`. The green runs also show `schema-missing` health-sweep lines and
+late `Agent database execution admission is closed` writes from the previous case's gateway in the same worker process
+(`isolate: false`), so those alone do not fail a turn.
+
+Housekeeping: `output.md` matches a `.gitignore` pattern in this repo, so `git add output.md` without `-f` aborts the add chain;
+two earlier commits silently omitted the pair5 series and this file. Commit `8c0e9c1d` carries them.
+
+### Why `agent.wait` answers `status: "error"` (file:line, from the logged runs)
+
+1. The parent turn's dispatch fails while the run is being prepared: the only error record is the diagnostic
+   `message processed: … sessionKey=agent:main:main outcome=error duration≈950–1800ms error="AggregateError: SQLite worker failure
+   and cleanup failed"` (`src/logging/diagnostic.ts:381-389`, which prints only the top-level message). The AggregateError is built by
+   `withSqliteWorkerCleanupFailure` (`src/infra/sqlite-worker-broker-reply.ts:550-559`) when an SQLite worker operation fails and
+   its retirement/cleanup fails too; callers: the broker's slot-failure path (`sqlite-worker-broker-reply.ts:608,631`) and the
+   usage-cost worker scope (`src/infra/session-cost-usage-worker-scope.ts:227,268`). The inner `errors` are not logged at any
+   level (no debug logging in those files; websocket agent-event summaries need the CLI `--verbose` flag, `src/gateway/ws-log.ts:100-110`,
+   `src/global-state.ts:9`), so the failing worker operation is not named by the evidence.
+2. The dispatch-error path publishes `{ runId, status: "error", summary, …terminationFields }` into the gateway dedupe cache under
+   `chat:<runId>` (`src/gateway/server-methods/chat-send-dispatch-errors.ts:486-510`); it also tries to append a failed-run notice,
+   which fails with `Failed run notice could not be appended: session-entry-missing` (`src/sessions/session-run-error.ts:109`, logged
+   by `chat-send-dispatch-errors.ts:572-575`) because the `main` session entry does not exist yet in the fresh store.
+3. `agent.wait` consumes that cached terminal: `prepareAgentWaitForTurn` → `waitForAgentJob` → `projectAgentJobObservation`
+   (`src/gateway/agent-turn/agent-wait.ts:34-113`, `agent-job.ts:413-417,465`) and resolves `{ runId, status: "error", … }` after
+   ≈2.5–3.5 s (`⇄ res ✓ agent.wait 2446ms bytes=303` versus the green `bytes=758`). In the verbatim test that is the 5–7 s
+   assertion failure at line 106; in settle-turnover / yield-wait-scope the tests instead wait 30–120 s for a spawn that never comes.
+4. Coincident in every logged instance (3/3): the health sweep's `managed worktree cleanup failed: … SessionMetadataUnavailableError:
+   Session metadata unavailable (schema-missing); retry after the agent store is ready` within 20 ms of the failing turn
+   (`src/config/sessions/session-entry-read.worker.ts:201-373` family, reason from `src/state/openclaw-agent-db-readonly-open.ts:65-69`):
+   the fresh gateway's agent store was not readable yet while its first turn ran, 1–2 s after `gateway ready`. The gateway starts with
+   `deferInspections: true` (`src/gateway/server.ts:176-192`). This is the readiness race the evidence points at, not a proof of it.
+5. Not causal: `agent database clean-close receipt: active-leases` at the previous gateway's close (every subagent test closes that
+   way, census in the transcript), the `transcript cold storage failed: SQLite database path identity changed` health errors, and the
+   late `Agent database execution admission is closed` writes (all present in green runs).
+
+Logged instances of the first-turn failure (all at `abd870c5`, CI env + file log):
+
+| run | worker | gateway (test) | boot → first-turn error | agent.wait |
+| --- | --- | --- | --- | --- |
+| stripe7diag-r02 | 124 | settle-turnover, case "model error" | 04:23:43.98 → 04:23:45.79 (945 ms turn) | 2446 ms, 303 bytes |
+| stripe7diag-r04 | 126 | settle-turnover, case "none" | 04:36:09.77 → 04:36:11.72 (947 ms turn) | (test hung on runner spawn) |
+| stripe7diag-r05 | 127 | yield-wait-scope, case "before parking (later turn: false, claimed: true)" | 04:41:55.47 → 04:41:58.17 (1808 ms turn) | (test hung on child spawn, 33 s) |
+
 ## Pushed heads
 
 | when (UTC) | SHA | content |
 | --- | --- | --- |
 | 2026-12-04T03:24Z | `4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f` | tooling, group plans, pair5 run 01 |
-| 2026-12-04T03:44Z | `414ac8f504dfc8daa5d4ec71da71a76165a9c106` (preceded by the pair5 series commit) | pair5 runs 02–10, upstream worktree deps, stripe7 runs 01–05 |
+| 2026-12-04T04:12Z | `414ac8f504dfc8daa5d4ec71da71a76165a9c106` | stripe7 runs 01–05, tooling (the intended pair5-series commit before it never happened: add chain aborted on gitignored output.md) |
+| 2026-12-04T04:40Z | `8c0e9c1d762d634c92cb3a0a47e36c651b4cf267` | pair5 runs 02–10, composite file list, upstream link log, logged stripe runs 01–03, output.md |
 
