@@ -11,7 +11,7 @@ after the first run died at the account's weekly quota right after dependency li
 | upstream base | `7e596ee0` | `7e596ee06d73f1f11fa12886d4c11f9507e66c86` | my detached control worktree `WORKTREES/cl38b-upstream-7e596ee0` |
 | lane base (first lane head) | `codeagent/cl38-verbatim-whole-shard` | `97feb39e7afd3746056e695818566fa6799bc877` | = abd870c5 + tooling/evidence, no product change (verified: `git diff abd870c5 97feb39e -- . ':!lane-evidence'` empty) |
 | this lane's safe branch | `codeagent/cl38-two-worker-interleave` | see "Pushed heads" below | pushed at every checkpoint |
-| CI / workflow ref | Mode-B run 47101179775, batch `hosted-batch-013`, bundle `compact-large-38` | workflow headSha: see Mode-B archive `routing-receipt.json` | evidence copy under `/home/figs/scribe-archives/evidence-20261203-modeb-47101179775/batch-013-cl38/` |
+| CI / workflow ref | Mode-B run 47101179775, batch `hosted-batch-013`, bundle `compact-large-38`; workflow `openclaw-local-ci.yml` | workflow SHA `844e500c3ea3abdaca913a2bbbbc49f84b496c8f` (batch archive; product SHA `abd870c5…`) | evidence copy under `/home/figs/scribe-archives/evidence-20261203-modeb-47101179775/batch-013-cl38/` |
 | presentation ref | N/A | N/A | N/A |
 | docs / proof ref | N/A (this file + `lane-evidence/cl38-two-worker-interleave/`) | N/A | N/A |
 
@@ -37,7 +37,7 @@ after fixing `link-deps.sh` to resolve the physical path, since `find` does not 
 ## Method (this lane)
 
 `lane-evidence/cl38-two-worker-interleave/tools/run-group.sh` → `systemd-run --user --scope -p CPUQuota=400% -p MemoryMax=32G`
-→ live-gateway isolation wrapper (private `/tmp/openclaw`, hidden systemd/dbus) → `run-group-inner.sh` (CI env mirror:
+→ live-gateway isolation wrapper (private `/tmp/openclaw`, hidden systemd/dbus; the frond-scribe copy for the first 32 runs, then the vendored `tools/run-isolated-from-live-gateways.sh`) → `run-group-inner.sh` (CI env mirror:
 `umask 022`, `NO_COLOR=1 FORCE_COLOR=0`, Node v26.12.1, `CI=true GITHUB_ACTIONS=true`, bundle budget
 `OPENCLAW_VITEST_MAX_WORKERS=4`, group pin 2 in the groups JSON, `--max-old-space-size=8192`) →
 `node --import ./scripts/tsx.mjs scripts/ci-run-node-test-shard.mts` with `OPENCLAW_NODE_TEST_GROUPS_JSON` = the group
@@ -90,8 +90,8 @@ So the red overlapped settle-turnover 'requester reset' and 'explicit stop'; CI'
 | stripe7-r05 | 0 | 49/0 of 49 | 2 | 324 | ok |  | worker-placement-startup-context (profiles-disabled star); worker-placement-startup-context (an ordinary token clie) |
 
 Stripe observations at `abd870c5` (all five runs: 2 concurrent fork workers in every sampler window, every Node process
-`/home/figs/.nvm/versions/node/v26.12.1/bin/node`, zero Bun lines; 14 files, 49 tests = CI's count; the first-appearance file
-order equals CI's `ci-stripe7-test-order.tsv` order in all five runs):
+`/home/figs/.nvm/versions/node/v26.12.1/bin/node`, zero Bun lines; 14 files, 49 tests = CI's count; dispatch order = CI's size order, completion order per the
+"Order fidelity" note below):
 
 - **CI's exact shape reproduced twice (runs 01 and 03):** `agent.wait` for the parent run resolved `status: "error"` within
   6–7 s (CI: 5.1 s) at `server.subagent-result-verbatim.product.test.ts:106`, in both runs while the other worker was inside
@@ -190,13 +190,14 @@ two earlier commits silently omitted the pair5 series and this file. Commit `8c0
    way, census in the transcript), the `transcript cold storage failed: SQLite database path identity changed` health errors, and the
    late `Agent database execution admission is closed` writes (all present in green runs).
 
-Logged instances of the first-turn failure (all at `abd870c5`, CI env + file log):
+Logged instances of the first-turn failure (CI env + file log; the last row is upstream):
 
 | run | worker | gateway (test) | boot → first-turn error | agent.wait |
 | --- | --- | --- | --- | --- |
 | stripe7diag-r02 | 124 | settle-turnover, case "model error" | 04:23:43.98 → 04:23:45.79 (945 ms turn) | 2446 ms, 303 bytes |
 | stripe7diag-r04 | 126 | settle-turnover, case "none" | 04:36:09.77 → 04:36:11.72 (947 ms turn) | (test hung on runner spawn) |
 | stripe7diag-r05 | 127 | yield-wait-scope, case "before parking (later turn: false, claimed: true)" | 04:41:55.47 → 04:41:58.17 (1808 ms turn) | (test hung on child spawn, 33 s) |
+| **up-stripe7diag-r01 (upstream `7e596ee0`)** | 131 | settle-turnover, case "none" (then cases 2–4 cascaded) | 05:49:10.39 → 05:49:12.25 (872 ms turn) | (test hung on runner spawn) |
 
 Incident during the upstream controls: the shared isolation wrapper the launcher invoked
 (`source/frond-scribe/skills/pr-drift-cure-gates/run-isolated-from-live-gateways.sh`) disappeared from the frond-scribe clone
@@ -221,6 +222,64 @@ never settled before the test timeout; no file log in this CI-shaped run), the s
 verbatim case passed in all five upstream stripe runs; in all five it overlapped worker-placement, not settle-turnover.
 
 
+### pair5 ×10 at upstream `7e596ee0`
+
+| run | rc | files | tests pass/fail | workers | wall s | verbatim case 2 | first error |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| up-pair5-r01 | 0 | 5 | 9/0 | 2 | 129 | ok |  |
+| up-pair5-r02 | 0 | 5 | 9/0 | 2 | 130 | ok |  |
+| up-pair5-r03 | 0 | 5 | 9/0 | 2 | 128 | ok |  |
+| up-pair5-r04 | 1 | 5 | 8/1 | 2 | 129 | ok | chat.history UNAVAILABLE 'session run changed while reading history' on **verbatim case 1** |
+| up-pair5-r05 | 0 | 5 | 9/0 | 2 | 132 | ok |  |
+| up-pair5-r06 | 0 | 5 | 9/0 | 2 | 131 | ok |  |
+| up-pair5-r07 | 0 | 5 | 9/0 | 2 | 133 | ok |  |
+| up-pair5-r08 | 0 | 5 | 9/0 | 2 | 132 | ok |  |
+| up-pair5-r09 | 0 | 5 | 9/0 | 2 | 131 | ok |  |
+| up-pair5-r10 | 0 | 5 | 9/0 | 2 | 128 | ok |  |
+
+## Classification
+
+**SHARED** for both failure modes this lane observed; **the CI-shaped red of verbatim case 2 (`agent.wait` → `status: "error"`)**
+**reproduced only at the composite in CI-shaped runs (2/5 stripe runs), never at upstream (0/5 stripe, 0/10 pair5) and never in**
+**the 6 logged composite runs** — too few upstream reds of that exact case to call it COMPOSITE on the case alone, and the
+mechanism behind it is shared:
+
+1. First-turn failure family (a fresh gateway's first `main` turn ends in `AggregateError: SQLite worker failure and cleanup failed`
+   ≈1–2 s after boot, with the agent store reported `schema-missing` at that instant; the parent run's `agent.wait` then answers
+   `status: "error"`, or a test waiting for a spawn hangs to its timeout). Composite: verbatim case 2 in CI (5.1 s) and in stripe runs
+   01 and 03 (6–7 s, CI's shape); settle-turnover first-turn hangs in stripe 03, logged 02 and 04; yield-wait-scope in stripe 01 and
+   logged 05. Upstream: settle-turnover "model error" first-turn hang in stripe run 04. Every file on the path is byte-identical
+   at `7e596ee0`, and the logged upstream stripe run 01 caught the identical record at upstream (`AggregateError: SQLite worker
+   failure and cleanup failed`, 872 ms turn, agent store `schema-missing` 20 ms later). The exact inner errors are not logged at any
+   level (named gap below).
+2. History-read refusal (`chat.history` → `UNAVAILABLE` "session run changed while reading history", retried once, then refused;
+   `vi.waitUntil` rethrows). Composite: pair5 run 01 (case 2), stripe run 04 (case 1). Upstream: pair5 run 04 (case 1).
+
+Counts (every run: 2 concurrent vitest fork workers in the sampler, every Node process v26.12.1, zero Bun, `memory.max`
+34359738368 and `cpu.max 400000 100000` in the run's cgroup, CI's file set and dispatch order; stripe = 14 files / 49 tests as CI,
+pair5 = 5 files / 9 tests):
+
+| series | SHA | runs | red runs | verbatim case 2 red (CI's shape) | other reds |
+| --- | --- | --- | --- | --- | --- |
+| pair5 | abd870c5 | 10 | 1 | 0 | case 2 via history refusal ×1 |
+| stripe7 (CI env) | abd870c5 | 5 | 3 | **2** (runs 01, 03) | yield-wait-scope spawn timeout ×1; settle-turnover first-turn hang + cascade ×1; case 1 via history refusal ×1 |
+| stripe7 (file log) | abd870c5 | 6 | 3 | 0 | settle-turnover first-turn hang ×2 (one with cascade); yield-wait-scope spawn timeout ×1 |
+| stripe7 (CI env) | 7e596ee0 | 5 | 1 | 0 | settle-turnover first-turn hang ×1 |
+| pair5 | 7e596ee0 | 10 | 1 | 0 | case 1 via history refusal ×1 |
+
+What distinguishes the CI red is not the interleaving: durations are the same at both SHAs, and the overlap partner is drift. The
+only lead specific to verbatim case 2 is that its failing instances (CI, composite stripe 01 and 03, the first lane's one-worker
+whole-bundle replay) all ran after many gateways had booted and closed in the same worker process (`isolate: false`), whereas
+the file alone is green; the first-turn failure needs no second worker (first lane's one-worker red) but the two-worker
+stripe reproduces it about one run in two at the composite and about one in five at upstream.
+
+Instrumentation that would settle the cause (none applied here, test runs only): (a) log the AggregateError's `errors` (worker
+failure + cleanup failure) where `message processed … outcome=error` is emitted (`src/logging/diagnostic.ts:381-389`) or in
+`withSqliteWorkerCleanupFailure`; (b) have the test print the `agent.wait` result's `summary`/`error` fields before asserting
+`status` (the four-property object already carries them: `chat-send-dispatch-errors.ts:486-510`); (c) record agent-store
+readiness (`schema-missing` → ready) relative to `startupSettled` for each test gateway; (d) `OPENCLAW_TEST_FILE_LOG=1` in CI for
+the gateway-server stripes, which costs nothing measurable here (logged runs took 322–393 s vs 323–490 s unlogged).
+
 ## Pushed heads
 
 | when (UTC) | SHA | content |
@@ -228,4 +287,7 @@ verbatim case passed in all five upstream stripe runs; in all five it overlapped
 | 2026-12-04T03:24Z | `4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f` | tooling, group plans, pair5 run 01 |
 | 2026-12-04T04:12Z | `414ac8f504dfc8daa5d4ec71da71a76165a9c106` | stripe7 runs 01–05, tooling (the intended pair5-series commit before it never happened: add chain aborted on gitignored output.md) |
 | 2026-12-04T04:40Z | `8c0e9c1d762d634c92cb3a0a47e36c651b4cf267` | pair5 runs 02–10, composite file list, upstream link log, logged stripe runs 01–03, output.md |
+| 2026-12-04T04:57Z | `8a7ec038bba3a37dff382f040379d652d8f1b58c` | logged stripe runs 04–06, mechanism write-up, upstream controls driver |
+| 2026-12-04T05:08Z | `2a0edb3cc17b1501f1ef8627ff53fdacedda6f0f` | upstream stripe run 01, vendored isolation wrapper, incident rows |
+| 2026-12-04T05:46Z | `ccafc373c674f70a4cc8c08a174f33cf958abcac` | upstream stripe runs 02–05, upstream pair5 runs 01–07 |
 

@@ -1,0 +1,81 @@
+=================== up-stripe7diag-r01 rc=1 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7diag-r01-20261204T054508Z
+runtime_root=/tmp/cl38b-rt.up-stripe7diag-r01.ny2rGh
+rc=1
+collected 2 log files into /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7diag-r01-20261204T054508Z/gateway-logs (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/.artifacts/test-logs.done-20261204T055310Z)
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7diag-r01-20261204T054508Z
+label=up-stripe7diag-r01
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7-filelog.json
+groups_sha256=22329f8b5aee19453db1b254bf607f40bcfaae22ab965c2059c606722ea45f63
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T054508Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:45:08Z
+ended_utc=2026-12-04T05:53:10Z
+rc=1
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-stripe7diag-r01-20261204T054508Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=98 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=67 node_v26.12.1_proc_lines=699 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  100.37 ok    39126    61.25 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  100.40 ok    39226    61.18 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  111.59 ok    11290   100.30 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  112.17 ok    11782   100.39 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  123.57 ok    11982   111.59 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  123.72 ok    11519   112.20 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  134.60 ok    11015   123.59 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  134.91 ok    11224   123.69 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  145.49 ok    10874   134.61 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  145.65 ok    10714   134.94 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  156.49 ok    11000   145.49 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  158.40 ok    12840   145.56 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  166.62 ok    10027   156.60 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  176.72 ok    10202   166.52 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  178.09 ok    18265   159.83 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  187.13 ok    10409   176.72 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  188.36 ok    10269   178.09 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  197.83 ok    10708   187.12 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  199.88 ok    11522   188.36 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  208.67 ok    10910   197.76 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  210.78 ok    10900   199.88 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  215.56 ok     5481   210.08 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  219.75 ok     8962   210.78 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  222.14 ok     6621   215.52 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  227.41 ok     5269   222.14 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  228.89 ok     9140   219.75 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  231.79 ok     4364   227.42 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  237.05 ok     5235   231.82 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  238.13 ok     9256   228.88 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  243.02 ok     6010   237.01 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  249.08 ok     6067   243.01 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  252.52 ok     3433   249.08 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  255.90 ok     3449   252.45 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  263.65 ok     6391   257.26 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  270.07 ok     6046   264.02 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  275.19 ok     4785   270.41 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  284.50 ok     8908   275.59 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  292.96 ok     8482   284.48 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  299.90 ok     6429   293.47 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  305.26 ok     5475   299.79 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  313.29 ok     7684   305.61 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  317.44 ok     3666   313.77 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  320.50 ok     3175   317.33 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  326.13 ok     2149   323.99 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  335.78 ok     9146   326.64 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+  358.84 FAIL 120149   238.69 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  478.88 FAIL 120047   358.83 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  479.16 FAIL    259   478.90 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  479.37 FAIL    273   479.10 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [284.48, 292.96] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [275.59, 284.50] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [238.69, 358.84] FAIL subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+## totals
+Test Files  1 failed | 13 passed (14)
+Tests  4 failed | 45 passed (49)
+=== RESULT rc=1 seconds=482 ===
+## failures: first error line per FAIL block
+      1 Error: Gateway plugin metadata is shutting down; finish cleanup before starting another Gateway. If cleanup failed, resolve the failure and restart.
+      1 Error: Test timed out in 120000ms.
