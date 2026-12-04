@@ -58,3 +58,16 @@ write takes: a scheduler/IO timing race in the fixture, not a code difference be
 
 Totals of this run: `Tests 2 failed | 20 passed (22)`; the launch-dispatch file was then run up to 6 times under
 the same instrumentation (see `summary.txt`).
+
+## Launch-dispatch run 3: RED (T11: a dispatched launch whose start, custody and abort all fail is never relaunched)
+
+```
+[attr-diag] runTick: background tick entering sweepOnce t=1796382793257
+[attr-diag] sweepOnce START t=1796382793258
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382793263
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382793263
+[attr-diag] reconcile: abort attempt runId=run-launch-dispatch record=persisted t=1796382793272
+[attr-diag] sweepOnce END t=1796382793275
+```
+
+Same ordering: the background tick's pass is in flight, every test-issued sweep is SKIPPED at the guard, the abort attempt lands after the assertion. ABORTED-BY-DRAIN count in this run: 0.
