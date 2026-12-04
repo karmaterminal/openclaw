@@ -10,7 +10,7 @@ Evidence files live under `lane-evidence/attr-47101179775-tooling/` (CI extracts
 | product / base (red in CI, frozen) | `abd870c5` composite | `abd870c50122a64683c2ed2924db77a3bb0bd600` | object present locally; not touched |
 | upstream base | `7e596ee0` | `7e596ee06d73f1f11fa12886d4c11f9507e66c86` | ancestor of `abd870c5` (merge-base) |
 | fork reference (cont-v9 line) | `151019db` | `151019dbc95e8ee937afd07ba60759cd1ec2d14e` | ancestor of `abd870c5`; descendant of `7e596ee0` |
-| this lane's branch | `codeagent/attr-47101179775-tooling` | see `git log` of this branch; pushed at every checkpoint | yes at each push |
+| this lane's branch | `codeagent/attr-47101179775-tooling` | final SHA is the COMPLETE receipt (this file is committed in it); each checkpoint pushed to `origin` | local = origin at every push (`git rev-parse HEAD origin/<branch>`) |
 | CI / workflow ref | Mode-B run 47101179775 (`openclaw-local-ci.yml`, karmaterminal/openclaw-bootstrap) | product SHA `abd870c50122a64683c2ed2924db77a3bb0bd600`; workflow SHA `844e500c3ea3abdaca913a2bbbbc49f84b496c8f` (`aggregate-summary.json`, verdict `failure`) | N/A (read-only evidence) |
 | presentation ref | N/A | N/A | N/A |
 | docs / proof ref | N/A | N/A | N/A |
@@ -212,7 +212,7 @@ form of the same override did not reach the fixture's `git remote get-url origin
   two `it.each` titles into one entry), first errors `expected "vi.fn()" to be called once with arguments…` / `… called 2 times, but got 1 times`
   (CI: `… called once … Number of calls: 0` plus one 120 s timeout). `runs/f6-mem800-{head,upstream}-src_infra_update-startup.campaign-apply-error.txt`. Executed 10 / CI 10.
 
-### 13. src/infra/update-startup.test.ts [10] — CI-ENV (F6) F6_STATUS
+### 13. src/infra/update-startup.test.ts [10] — CI-ENV (F6)
 - Baseline: green 39/39 at both.
 - F6 `MemoryMax=800M` at both SHAs: 6 of CI's 10 names red (`aborts and joins the active commits/catalog read…` ×2 at 120 s timeouts,
   `schedules enabled dev git checks hourly`, `uses current config for scheduled…`, `drains stopped discovery…`, `does not publish triage…`) with
@@ -220,7 +220,17 @@ form of the same override did not reach the fixture's `git remote get-url origin
   (`runs/f6-mem800-{head,upstream}-src_infra_update-startup.txt`). Cause: Node sizes its heap from the cgroup limit (measured in-scope:
   `heap_size_limit` 424 MB under either `MemoryMax=800M` or `MemoryHigh=800M`, 4192 MB unconstrained), and this file's four 120 s timeouts
   keep schedulers alive until the heap fills. F6b (`MemoryHigh=800M`) at head: same 6 names, same heap OOM (`runs/f6b-memhigh800-head-…`).
-- F6c (`MemoryHigh=800M` + `NODE_OPTIONS=--max-old-space-size=4096`, restoring the CI-size heap while keeping the single pressure input): F6C_RESULT
+- F6c (`MemoryHigh=800M` + `NODE_OPTIONS=--max-old-space-size=4096`, restoring the CI-size heap while keeping the single pressure input): **complete runs, 39/39 executed, red at both SHAs with the
+  same 8 names** (`aborts and joins the active commits read before stopping`, `schedules enabled dev git checks hourly`, `uses current config for
+  scheduled update and catalog checks`, `drains stopped discovery before a replacement scheduler`, `does not publish triage from a stopped scheduler
+  over a newer restart`, `defers stable auto-update until rollout window is due`, `uses the remaining stored TTL … adoption is unchanged`, `… adoption
+  is failed`), all 8 among CI's 10; errors `Test timed out in 120000ms` ×3, `expected "vi.fn()" to be called 2 times, but got 0 times`,
+  `expected undefined to be 'beta'`, `expected "vi.fn()" to be called once with arguments: [ ObjectContaining{…} ]` (CI's texts).
+  `runs/f6c-memhigh800-heap4g-{head,upstream}-src_infra_update-startup.txt`, `memory.events … oom_kill 0`, no worker crash.
+  CI's remaining two names: `aborts and joins the active catalog read before stopping` was red at both SHAs in the F6 runs (before their crash);
+  `ends a held stable campaign when its replacement target is not yet due` was never red locally. The pressure reading is sampled per check against a
+  working set that oscillates around the 640 MB threshold under `memory.high`, so the exact subset varies between runs; the two SHAs never differed.
+  Class CI-ENV: identical failing set at both SHAs under the one pressure input, zero names unique to the composite.
 
 ### 14. test/scripts/vitest-worker-shutdown.test.ts [25] — CI-ENV (checkout-path geometry: `NODE_OPTIONS` preload > 128 KiB → `spawn E2BIG`)
 - Baseline: green 26/26 at both; 3× green at the composite (`runs/repeat{2,3}-head-…`).
@@ -264,4 +274,39 @@ form of the same override did not reach the fixture's `git remote get-url origin
 
 ## Summary by class
 
-SUMMARY_PLACEHOLDER
+| class | files | CI failing names covered |
+| --- | --- | --- |
+| UPSTREAM-CARRIED | 2: `test/scripts/eager-import-closure.test.ts` [2], `test/scripts/check-line-cap-ratchet.test.ts` [5] | 7 / 7 |
+| CI-ENV (reproduced red at **both** SHAs by one CI input, same names as CI) | 12: `scripts-update-gateway-legacy` [9], `update-command-retained-restart` [5], `bun-standalone-codegen` [1], `update-retained-runtime-imports.process` [1], `package-update-permission-drift` [1], `shell-env` [1], `help-exit.process` [1], `update-startup-schedule` [1], `update-startup-cached` [1], `update-startup.campaign-apply-error` [7], `update-startup` [10 → 9 reproduced], `vitest-worker-shutdown` [25] | 62 / 63 |
+| BATCH-ONLY | 1: `test/helpers/openclaw-test-instance.test.ts` [2] | 0 / 2 (green 3× at the composite and under F8/F9/F10 at both SHAs) |
+| COMPOSITE | **0** | — |
+| RED-RUN-BROKEN (superseded, not credited) | `update-startup.test.ts` under F6 `MemoryMax=800M` / F6b `MemoryHigh=800M` (V8 heap OOM mid-file); replaced by F6c | — |
+
+Totals: 15 files, 72 CI failing names; 69 reproduced locally with CI's exact names and error text, every one of them at `7e596ee0` as well as at
+`abd870c5`. **No red in this set is caused by the composite.** The fork-reference worktree (`151019db`) was prepared (`runs/probe-fork.*`) but never
+needed, because no row was red at the composite and green at upstream.
+
+CI-input families, each proven at both SHAs: F1b/F1c no user bus (+ no booted systemd) · F2 `CI=true` without Bun · F3 no `setfacl` · F4 empty
+`/etc/profile.d` · F5 tool-cache Node · F6/F6c leaf cgroup memory limit 800M (pressure) · F9 CI-length checkout path (`MAX_ARG_STRLEN`).
+Negative/ruled-out controls kept as evidence: F1 env-only, F7 `GIT_CONFIG_COUNT`, F8 0777 ancestor, F10 long TMPDIR.
+
+Upstream cure pointers (not this lane): absorb upstream `c5c1dc278a` (eager-import-closure); the ratchet fixture's fork-origin comparison; the
+runner image/pod facts above for the CI-ENV families (user bus, Bun on PATH under `CI=true`, `acl`, profile.d PATH, setup-node tool cache,
+memory headroom on the shared nodes, checkout path length vs the 128 KiB preload).
+
+## Validation / proof path
+
+- Focused local proof only (`oc-focused`, planner-routed configs, `--maxWorkers=1`, Node 26.12.1 forced, every run under
+  `systemd-run --user --scope -p CPUQuota=200%`); 15 files × 2 SHAs baseline + 54 family-control runs + 4 repeat runs. `ci: focused-only`;
+  no Mode-B dispatched by this lane (read-only toward every shared ref; the evidence Mode-B is run 47101179775, product
+  `abd870c50122a64683c2ed2924db77a3bb0bd600`, workflow `844e500c3ea3abdaca913a2bbbbc49f84b496c8f`).
+- Harness: `ctl.sh`/`ctl2.sh` (env + scope props), `ctl-ns.sh` (`/etc/profile.d` mask), `ctl-norun.sh` (`/run/user/1000` mask),
+  `ctl-nosystemd.sh` (+ `/run/systemd` mask), `families*.sh` (serial queues), `cmp-names.sh` (CI-name diff), `node-options-size*.mts`
+  (preload measurement). Scratch roots (`scratch-root.txt`) left in place as the workorder requires.
+- Uncertainties: (1) the CI root cause of the F6 family is reproduced, not proven: the pods' own `memory.max` was 32 GiB and the node-level
+  headroom is not in the artifacts. (2) `update-startup.test.ts`: 9 of 10 CI names reproduced across F6/F6c, one never locally; identical at both SHAs.
+  (3) `openclaw-test-instance.test.ts`: no single input reproduces it; a source-level candidate is recorded in its row. (4) Commits on this branch
+  used `--no-verify` because the worktree carries no `node_modules` (workorder rule) so the `oxfmt` pre-commit owner cannot run; the branch holds only
+  `output.md` and data files.
+- The previous run of this lane died at an account quota limit after the F1–F9 logs were written but before they were verified or committed;
+  this run re-read every log (all 45 carry `# finished` lines and full Vitest summaries), compared names against CI, and added F1c, F6b, F6c, F10.
