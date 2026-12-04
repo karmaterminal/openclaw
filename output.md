@@ -24,7 +24,7 @@ present, byte-identical, at the fork base `151019db`, at the previous composite 
 
 Not COMPOSITE: no cause exists in the delta, and abd870c5 reds the same way. Not BATCH-ONLY: isolation is red. Not
 CI-ENV: all CI inputs were matched and proven inside the workers, and the reds reproduce locally. The shard-replay pair
-asymmetry of round 1 (§7) is load-confounded and does not survive the isolation evidence; round 2 is recorded below.
+asymmetry (§7: full-bundle pairs 2/2 red at 16d33a13, 0/2 at abd870c5; group-only ABBAAB 3/3 vs 2/3, with CI's T11 red at abd870c5 too) is load-confounded (every 16d33a13 window carried higher host load) and does not survive the isolation evidence or the byte identity.
 A repair belongs to the fixture/sweeper owner (make `sweepOnceForTests` join an in-flight pass, or have the restart
 fixture await the activation tick); it is outside this evidence-only lane.
 
@@ -148,7 +148,28 @@ is CI's own input for this bundle (kept to reproduce the contention; each SHA ha
 | round 1, 16d33a13 | this branch (`11a38759`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 (window min 1.98 / mean 6.82 / max 11.99) | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
 | round 1, abd870c5 | `abd870c5` | 12:14 → 12:53 | 8.85 → 1.60 (window min 0.55 / mean 5.02 / max 11.93) | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
 | round 2, abd870c5 (reverse order) | `abd870c5` | 12:54 → 13:32 | 0.85 → 3.75 (window min 0.33 / mean 3.80 / max 10.62) | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
-| round 2, 16d33a13 | this branch (`d118ad90`, tree = 16d33a13) | 13:32 → 14:12 | 3.75 → 8.51 (window min 1.80 / mean 5.60 / max 17.75) | 1 | 2822 passed / 1 failed = 2823 | `1 failed \| 622 passed \| 12 skipped (635)` | spawn-acceptance **T2** (`:329`, same assertion; `controls/shard/16d33a13-r2-failed-tests-excerpt.txt`) |
+| round 2, 16d33a13 | this branch (`d118ad90`, tree = 16d33a13) | 13:32 → 14:12 | 3.75 → 8.51 (window min 1.80 / mean 5.60 / max 17.75) | 1 | 2822 passed / 1 failed = 2823 | `1 failed \| 622 passed \| 12 skipped (635)` | spawn-acceptance **T2** (`:332`, same assertion; `controls/shard/16d33a13-r2-failed-tests-excerpt.txt`) |
+
+### 7b. The agents-support group alone (60 files, 4 forks, CI env), ABBAAB order (`controls/shard/as-*`)
+
+The batch condition SHA-vs-SHA with the two composites alternated, 14:13-14:46Z, about 5.5 min per run:
+
+| order | SHA | loadavg start → end | agents-support | reds (all `expect(successfulAborts)` unless noted) |
+| --- | --- | --- | --- | --- |
+| 1 | 16d33a13 | 6.97 → 11.34 | `3 failed \| 620 passed \| 12 skipped (635)` | spawn-acceptance T2, **T10**; plus one different-class red, `subagent-reset.continuation-retention.test.ts:467` (`expected undefined to be defined`, not a custody case, not in CI; `as-16d33a13-1-failed-tests-excerpt.txt`) |
+| 2 | abd870c5 | 11.34 → 5.21 | `1 failed \| 622 passed` | spawn-acceptance T16 restart=true |
+| 3 | abd870c5 | 5.21 → 4.30 | `623 passed` | none |
+| 4 | 16d33a13 | 4.30 → 7.83 | `2 failed \| 621 passed` | spawn-acceptance T2; launch-dispatch **T11** |
+| 5 | 16d33a13 | 7.83 → 3.50 | `1 failed \| 622 passed` | launch-dispatch **T11** |
+| 6 | abd870c5 | 3.50 → 3.59 | `1 failed \| 622 passed` | launch-dispatch **T11** |
+
+Custody-signature reds in the batch condition: 16d33a13 3/3 runs, abd870c5 2/3 runs; CI's exact T10 and T11 both
+reproduced, T11 at **both** SHAs. The full-bundle pairs (round 1 and 2) were 2/2 red at 16d33a13 and 0/2 at abd870c5;
+with the group-only runs the batch-condition record is 16d33a13 5/5, abd870c5 2/5. Host load was higher during every
+16d33a13 window (means 6.8 / 5.6 vs 5.0 / 3.8 for the full bundles; the group-only runs show the same rise-during-
+composite pattern); other work shared the host throughout (an ARC runner pod and a host runner job, another lane). That
+asymmetry is consistent with a load-sensitive race and is not evidence of a code difference: the code under test is
+byte-identical and abd870c5 produces the same reds, including CI's T11, under the same batch condition.
 
 Count match: every replay totals 2823 cases and 635 agents-support cases, exactly CI's population (CI: 2820/3 at
 16d33a13; 2823/0 at abd870c5 twice). Round 1 reproduced two of CI's three reds at the composite; its abd870c5 replay
@@ -178,6 +199,8 @@ systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=32G -- \
   `controls/interleaved/*.log` header/footer and in `controls/loadavg-timeline.txt`.
 - No fresh GitNexus index existed for 16d33a13; the trace is direct-source.
 - `abd870c5-spawn-acceptance run5` RUN-BROKEN is a teardown fault of another class (all cases passed); not attributed here.
+- `as-16d33a13-1` also red on `subagent-reset.continuation-retention.test.ts:467` (`expected undefined to be defined`), a different file and assertion, once in 10 agents-support batch runs, under loadavg 7→11; not in CI, not attributed here, worth its own look.
+- Host load was higher during every 16d33a13 replay window (4 of 4) than during the abd870c5 ones; the cause was not isolated (other seat work shared the host: an ARC runner pod, a host-runner job, another claude lane). Per-run loadavg is recorded in each `controls/shard/*/loadavg-*` and `controls/loadavg-timeline.txt`.
 - Not cleared: the failing assertion is a real fixture race on the sweeper's single-flight guard; a repair (make
   `sweepOnceForTests` wait for an in-flight pass, or have `restartFrom` await the activation tick) is a follow-up for the
   test owner, outside this evidence-only lane.

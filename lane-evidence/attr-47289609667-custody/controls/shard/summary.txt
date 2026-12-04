@@ -59,3 +59,45 @@ abd870c5-r2 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=0
 [shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 3584ms
 [shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
 [shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+as-16d33a13-1 head=9d1073e13b2f9c204a1c10f40ba08456ed9348c7 rc=1
+[shard:agentic-agents-support-hosted-6]  Test Files  2 failed | 57 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  3 failed | 620 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 4585ms
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced 687ms
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-reset.continuation-retention.test.ts > a retained run with suppressed session effects keeps its completion obligation through the reset 5123ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-reset.continuation-retention.test.ts > a retained run with suppressed session effects keeps its completion obligation through the reset
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-reset.continuation-retention.test.ts > a retained run with suppressed session effects keeps its completion obligation through the reset
+as-abd870c5-1 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=1
+[shard:agentic-agents-support-hosted-6]  Test Files  1 failed | 58 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  1 failed | 622 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 784ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+as-abd870c5-2 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=0
+[shard:agentic-agents-support-hosted-6]  Test Files  59 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  623 passed | 12 skipped (635)
+as-16d33a13-2 head=9d1073e13b2f9c204a1c10f40ba08456ed9348c7 rc=1
+[shard:agentic-agents-support-hosted-6]  Test Files  2 failed | 57 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  2 failed | 621 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 3606ms
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 4328ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+as-16d33a13-3 head=9d1073e13b2f9c204a1c10f40ba08456ed9348c7 rc=1
+[shard:agentic-agents-support-hosted-6]  Test Files  1 failed | 58 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  1 failed | 622 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 4887ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+as-abd870c5-3 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=1
+[shard:agentic-agents-support-hosted-6]  Test Files  1 failed | 58 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  1 failed | 622 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 3610ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
