@@ -1,0 +1,6 @@
+run	rc	files	tests_passed	tests_failed	max_workers	seconds	verbatim2	run_dir
+stripe7-r01	1	14	94	4	2	332	FAIL	stripe7-r01-20261204T034313Z
+stripe7-r02	0	14	49	0	2	337	ok	stripe7-r02-20261204T034845Z
+stripe7-r03	1	14	88	10	2	490	FAIL	stripe7-r03-20261204T035422Z
+stripe7-r04	1	14	96	2	2	323	ok	stripe7-r04-20261204T040232Z
+stripe7-r05	0	14	49	0	2	324	ok	stripe7-r05-20261204T040755Z

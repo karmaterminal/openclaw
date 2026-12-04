@@ -7,7 +7,7 @@
 set -euo pipefail
 worktree=$1; source_dir=$2
 [[ -d "$source_dir" ]] || { echo "dependency source is missing: $source_dir" >&2; exit 1; }
-source_dir=$(cd "$source_dir" && pwd)
+source_dir=$(cd "$source_dir" && pwd -P)  # physical path: find(1) does not descend a symlinked start point
 [[ -f "$source_dir/pnpm-lock.yaml" && -f "$worktree/pnpm-lock.yaml" ]] || { echo "pnpm-lock.yaml missing" >&2; exit 1; }
 src_hash=$(sha256sum "$source_dir/pnpm-lock.yaml" | awk '{print $1}')
 dst_hash=$(sha256sum "$worktree/pnpm-lock.yaml" | awk '{print $1}')

@@ -9,7 +9,8 @@
 # lane keeps the bundle budget OPENCLAW_VITEST_MAX_WORKERS=4 so the group pin 2 wins (min), as in CI.
 set -euo pipefail
 worktree=$1; label=$2; groups=$3; extra_node_options=${4:-}
-LANE="$worktree/lane-evidence/cl38-two-worker-interleave"
+# CL38B_LANE lets runs in another checkout (the upstream 7e596ee0 control worktree) record under this lane.
+LANE=${CL38B_LANE:-"$worktree/lane-evidence/cl38-two-worker-interleave"}
 ISO=/home/figs/flesh_beast_best_beast/source/frond-scribe/skills/pr-drift-cure-gates/run-isolated-from-live-gateways.sh
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 run_dir="$LANE/runs/${label}-${stamp}"

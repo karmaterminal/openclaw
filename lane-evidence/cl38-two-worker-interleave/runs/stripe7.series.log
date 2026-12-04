@@ -1,0 +1,399 @@
+=================== stripe7-r01 rc=1 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r01-20261204T034313Z
+runtime_root=/tmp/cl38b-rt.stripe7-r01.t0nY0U
+rc=1
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r01-20261204T034313Z
+label=stripe7-r01
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T034313Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T03:43:13Z
+ended_utc=2026-12-04T03:48:45Z
+rc=1
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-stripe7-r01-20261204T034313Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=68 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=64 node_v26.12.1_proc_lines=512 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  102.99 ok    36304    66.68 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  103.35 ok    36684    66.67 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  115.34 ok    12340   103.00 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  115.82 ok    12472   103.34 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  126.76 ok    11449   115.31 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  135.44 ok     8642   126.80 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  143.94 ok     8540   135.40 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  149.23 FAIL  33375   115.86 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  153.24 ok     9264   143.98 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  160.28 ok    11101   149.18 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  163.50 ok    10307   153.19 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  170.20 ok     9893   160.31 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  173.18 ok     9675   163.50 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  182.20 ok    12102   170.10 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  183.36 ok    10177   173.18 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  193.71 ok    10335   183.38 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  202.64 ok    18941   183.69 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  203.57 ok     9962   193.61 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  210.45 ok     5375   205.07 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  211.81 ok     9177   202.64 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  215.08 ok     4649   210.43 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  219.70 ok     4600   215.10 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  220.67 ok     8854   211.81 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  223.74 ok     4049   219.69 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  228.70 ok     4961   223.74 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  229.43 ok     8767   220.67 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  234.95 ok     6269   228.69 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  238.68 ok     9248   229.43 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  241.10 ok     6157   234.95 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  245.13 ok     4023   241.11 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  248.23 ok     9549   238.68 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  248.85 ok     3790   245.06 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  258.66 ok    10506   248.16 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  263.99 ok    14400   249.59 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  266.95 ok     7245   259.70 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  274.87 ok     7511   267.36 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  275.59 ok    11568   264.02 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  281.51 ok     6218   275.29 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  287.92 ok    12351   275.57 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  291.63 ok     9659   281.97 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  298.87 FAIL   7334   291.53 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  300.47 ok    12642   287.82 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+  307.93 ok     8479   299.45 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  311.06 ok    10218   300.85 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  315.22 ok     7454   307.77 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  317.25 ok     5674   311.57 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  320.71 ok     3541   317.16 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  321.31 ok     2303   319.01 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  330.00 ok     9065   320.94 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [291.53, 298.87] FAIL subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [281.97, 291.63] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [287.82, 300.47] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## totals
+Test Files  2 failed | 12 passed (14)
+Tests  2 failed | 47 passed (49)
+=== RESULT rc=1 seconds=332 ===
+## failures: first error line per FAIL block
+      1 AssertionError: expected { …(4) } to match object { status: 'ok' }
+      1 Error: requester never spawned the child
+=================== stripe7-r02 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r02-20261204T034845Z
+runtime_root=/tmp/cl38b-rt.stripe7-r02.sI3qTt
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r02-20261204T034845Z
+label=stripe7-r02
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T034845Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T03:48:45Z
+ended_utc=2026-12-04T03:54:22Z
+rc=0
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-stripe7-r02-20261204T034845Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=69 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=65 node_v26.12.1_proc_lines=533 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  106.53 ok    35727    70.81 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  107.28 ok    36485    70.79 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  117.73 ok    11213   106.52 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  118.39 ok    11110   107.28 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  129.61 ok    11225   118.39 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  129.80 ok    12058   117.75 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  141.21 ok    11422   129.79 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  141.42 ok    11824   129.60 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  151.99 ok    10561   141.43 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  152.45 ok    11161   141.29 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  162.91 ok    10540   152.37 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  164.39 ok    12491   151.90 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  173.91 ok    10964   162.94 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  184.85 ok    10977   173.88 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  185.45 ok    19521   165.93 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  197.94 ok    13092   184.85 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  198.34 ok    12891   185.45 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  209.29 ok    11325   197.97 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  209.69 ok    11342   198.34 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  221.54 ok    12359   209.18 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  221.59 ok    11903   209.69 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  229.24 ok     6333   222.91 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  231.18 ok     9594   221.59 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  235.61 ok     6365   229.24 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  241.55 ok     5974   235.58 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  242.53 ok    11344   231.18 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  246.14 ok     4586   241.55 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  251.65 ok     5485   246.17 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  252.55 ok    10081   242.46 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  257.28 ok     5622   251.65 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  263.22 ok     5994   257.23 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  265.08 ok    12022   253.05 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  266.63 ok     3408   263.23 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  270.00 ok     3421   266.58 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  276.23 ok    11148   265.08 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  278.93 ok     7325   271.61 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  286.56 ok     7272   279.29 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  287.53 ok    11300   276.23 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  292.39 ok     5444   286.94 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  299.04 ok    11602   287.44 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+  302.79 ok     9907   292.89 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  307.36 ok     7812   299.55 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  313.58 ok    10877   302.70 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  314.25 ok     7004   307.25 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  319.44 ok     4654   314.78 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  322.95 ok     8905   314.04 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  323.62 ok     4343   319.27 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  329.87 ok     3124   326.75 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  333.99 ok    10131   323.86 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [302.70, 313.58] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [292.89, 302.79] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [299.55, 307.36] ok worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  overlaps [307.25, 314.25] ok worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+## totals
+Test Files  14 passed (14)
+Tests  49 passed (49)
+=== RESULT rc=0 seconds=337 ===
+## failures: first error line per FAIL block
+=================== stripe7-r03 rc=1 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r03-20261204T035422Z
+runtime_root=/tmp/cl38b-rt.stripe7-r03.vutsvC
+rc=1
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r03-20261204T035422Z
+label=stripe7-r03
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T035422Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T03:54:22Z
+ended_utc=2026-12-04T04:02:32Z
+rc=1
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-stripe7-r03-20261204T035422Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=99 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=68 node_v26.12.1_proc_lines=713 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  105.57 ok    38538    67.03 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  106.21 ok    39172    67.04 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  117.54 ok    11950   105.59 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  118.08 ok    11885   106.19 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  129.56 ok    11478   118.09 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  129.83 ok    12314   117.51 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  141.37 ok    11533   129.84 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  141.59 ok    12028   129.56 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  152.48 ok    10884   141.59 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  152.91 ok    11537   141.38 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  163.96 ok    11030   152.93 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  165.23 ok    12842   152.39 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  176.29 ok    12328   163.97 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  185.83 ok     9527   176.30 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  186.00 ok    19152   166.85 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  197.45 ok    11455   186.00 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  197.93 ok    12137   185.79 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  208.78 ok    11329   197.45 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  209.07 ok    11112   197.95 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  220.15 ok    11367   208.78 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  220.37 ok    11428   208.94 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  227.55 ok     5778   221.78 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  228.98 ok     8827   220.15 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  233.48 ok     5920   227.56 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  238.30 ok     9323   228.98 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  238.50 ok     5059   233.44 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  241.94 ok     3433   238.50 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  246.99 ok     8764   238.22 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  247.22 ok     5259   241.97 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  253.18 ok     5938   247.24 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  258.79 ok     5629   253.16 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  261.98 ok     3195   258.79 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  265.21 ok     3321   261.89 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  273.41 ok     6877   266.53 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  280.23 ok     6394   273.83 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  285.57 ok     4978   280.59 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  295.29 ok     9119   286.17 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  301.15 FAIL   5951   295.20 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  308.29 ok     6595   301.69 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  313.76 ok     5604   308.16 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  322.09 ok     7988   314.10 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  326.43 ok     3789   322.64 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  329.73 ok     3399   326.33 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  335.63 ok     2340   333.29 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  345.25 ok     9068   336.19 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+  367.46 FAIL 120019   247.44 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  487.53 FAIL 120052   367.48 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  487.81 FAIL    269   487.54 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  488.05 FAIL    288   487.76 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [295.20, 301.15] FAIL subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [286.17, 295.29] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [247.44, 367.46] FAIL subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+## totals
+Test Files  2 failed | 12 passed (14)
+Tests  5 failed | 44 passed (49)
+=== RESULT rc=1 seconds=490 ===
+## failures: first error line per FAIL block
+      1 AssertionError: expected { …(4) } to match object { status: 'ok' }
+      1 Error: Gateway plugin metadata is shutting down; finish cleanup before starting another Gateway. If cleanup failed, resolve the failure and restart.
+      1 Error: Test timed out in 120000ms.
+=================== stripe7-r04 rc=1 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r04-20261204T040232Z
+runtime_root=/tmp/cl38b-rt.stripe7-r04.biBl94
+rc=1
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r04-20261204T040232Z
+label=stripe7-r04
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T040232Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:02:32Z
+ended_utc=2026-12-04T04:07:55Z
+rc=1
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-stripe7-r04-20261204T040232Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=66 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=62 node_v26.12.1_proc_lines=517 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  103.58 ok    36474    67.11 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  104.44 ok    37332    67.10 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  114.29 ok    10700   103.59 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  115.67 ok    11245   104.43 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  126.31 ok    11996   114.32 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  126.69 ok    11006   115.68 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  137.71 ok    11397   126.31 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  138.38 ok    11695   126.68 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  148.58 ok    10208   138.37 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  148.69 ok    10983   137.70 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  159.31 ok    10643   148.66 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  161.06 ok    12554   148.51 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  169.16 ok     9753   159.41 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  178.68 ok     9621   169.05 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  180.16 ok    17555   162.61 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  189.87 ok    11166   178.71 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  191.15 ok    10992   180.16 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  200.21 ok    10366   189.84 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  201.99 ok    10838   191.15 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  211.38 ok    11258   200.12 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  213.03 ok    11043   201.99 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  217.58 ok     4866   212.71 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  222.16 ok     9124   213.04 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  222.90 ok     5342   217.56 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  226.97 ok     4079   222.89 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  230.88 ok     8722   222.16 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  230.96 ok     3986   226.98 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  235.40 ok     4418   230.98 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  239.79 ok     8990   230.80 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  241.44 ok     6047   235.40 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  247.07 ok     5630   241.44 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  250.31 ok     3227   247.08 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  251.76 ok    11504   240.26 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  253.24 ok     3017   250.22 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  262.44 ok     8023   254.42 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  263.20 ok    11455   251.74 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  270.03 ok     7213   262.81 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  274.73 ok    11519   263.21 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  275.94 ok     5524   270.41 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  286.59 ok    11955   274.63 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+  286.76 FAIL  10388   276.37 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  296.09 ok     8982   287.11 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  297.67 ok    11004   286.67 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  302.29 ok     6280   296.01 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  307.94 ok     5100   302.84 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  308.01 ok     9984   298.02 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  311.43 ok     3605   307.82 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  314.04 ok     2399   311.64 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  320.82 ok     9159   311.66 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [286.67, 297.67] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [276.37, 286.76] FAIL subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [287.11, 296.09] ok worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  overlaps [296.01, 302.29] ok worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+## totals
+Test Files  1 failed | 13 passed (14)
+Tests  1 failed | 48 passed (49)
+=== RESULT rc=1 seconds=323 ===
+## failures: first error line per FAIL block
+      1 GatewayClientRequestError: session run changed while reading history; reload the conversation
+=================== stripe7-r05 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r05-20261204T040755Z
+runtime_root=/tmp/cl38b-rt.stripe7-r05.P4rrJq
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/stripe7-r05-20261204T040755Z
+label=stripe7-r05
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T040755Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:07:55Z
+ended_utc=2026-12-04T04:13:19Z
+rc=0
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-stripe7-r05-20261204T040755Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=66 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=63 node_v26.12.1_proc_lines=522 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  102.84 ok    36270    66.57 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  103.44 ok    36952    66.49 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  114.97 ok    12157   102.81 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  115.28 ok    11843   103.43 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  126.93 ok    11646   115.28 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  127.23 ok    12299   114.93 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  138.55 ok    11628   126.92 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  138.80 ok    11534   127.26 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  149.33 ok    10740   138.59 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  149.72 ok    10923   138.80 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  160.46 ok    10782   149.68 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  161.69 ok    12461   149.23 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  171.28 ok    10762   160.52 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  180.65 ok     9423   171.23 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  180.97 ok    17797   163.17 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  192.27 ok    11610   180.66 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  192.48 ok    11512   180.97 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  202.91 ok    10620   192.29 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  203.34 ok    10860   192.48 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  213.96 ok    11150   202.81 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  214.50 ok    11156   203.34 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  220.55 ok     5298   215.25 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  223.12 ok     8619   214.50 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  225.80 ok     5239   220.56 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  230.13 ok     4349   225.78 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  232.20 ok     9084   223.12 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  233.81 ok     3646   230.16 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  238.50 ok     4707   233.79 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  241.33 ok     9202   232.12 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  243.69 ok     5199   238.50 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  249.05 ok     5352   243.70 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  252.23 ok     3170   249.06 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  253.02 ok    11192   241.83 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  255.25 ok     3116   252.13 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  264.49 ok     8011   256.48 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  264.50 ok    11511   252.99 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  272.13 ok     7259   264.87 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  275.58 ok    11073   264.50 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  278.11 ok     5571   272.54 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  287.57 ok    12095   275.47 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+  288.97 ok    10335   278.63 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  296.96 ok     8835   288.12 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  299.58 ok    10745   288.84 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  303.01 ok     6144   296.87 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  308.60 ok     5051   303.55 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  309.74 ok     9782   299.96 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  311.86 ok     3370   308.49 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  315.94 ok     2425   313.51 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  321.67 ok     9398   312.27 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [288.84, 299.58] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [278.63, 288.97] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [288.12, 296.96] ok worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  overlaps [296.87, 303.01] ok worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+## totals
+Test Files  14 passed (14)
+Tests  49 passed (49)
+=== RESULT rc=0 seconds=324 ===
+## failures: first error line per FAIL block
