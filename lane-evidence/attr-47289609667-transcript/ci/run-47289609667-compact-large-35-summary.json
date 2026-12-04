@@ -1,0 +1,146 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "shard": "compact-large-35",
+  "configs": [
+    "test/vitest/vitest.unit-fast.config.ts",
+    "test/vitest/vitest.infra.config.ts",
+    "test/vitest/vitest.gateway-server.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-large-35)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 2914
+    }
+  ],
+  "tests": {
+    "passed": 12762,
+    "failed": 23
+  },
+  "failure_count": 23,
+  "failures": [
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "unit-fast  src/infra/worker-task-pool.memory.test.ts > collects a completed large external payload while keeping the bounded worker warm"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {\"error\":\"HTTP 503\"}"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {\"error\":\"TypeError: fetch failed\"}"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {\"reason\":\"selector_query_failed\"}"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {\"reason\":\"exact_package_mismatch\"}"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged"
+    },
+    {
+      "gate": "test shard (compact-large-35)",
+      "kind": "test",
+      "detail": "infra  src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}
