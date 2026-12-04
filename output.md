@@ -121,6 +121,22 @@ first-appearance order in composite runs 01, diag-02 and diag-05 and differs onl
 other green runs and in upstream run 01 (stop-followup ↔ yield-wait-scope, the two files started together). In the runs where
 settle-turnover hung for 120 s it naturally completes last, which shifts every later first appearance by one.
 
+### Timings, composite vs upstream (green cases only; median of per-case durations, start offset from the invocation's first line)
+
+| case | composite stripe7, CI env (n) | composite stripe7, file-log (n) | upstream stripe7 (n) | CI (one sample) |
+| --- | --- | --- | --- | --- |
+| settle-turnover "none" | 11.8 s (4), starts ≈246 s | 11.8 s (5) | 11.5 s (3), starts ≈239 s | 9.3 s |
+| settle-turnover "model error" | 12.0 s (4) | 12.1 s (4) | 12.2 s (3) | 8.1 s |
+| verbatim case 1 | 9.8 s (4) | 10.2 s (6) | 10.2 s (3) | 7.6 s |
+| verbatim case 2 | 10.9 s (3) | 9.8 s (6) | 10.9 s (3) | 5.1 s (red) |
+| stop-followup "active source" (first test, includes transform) | 36.3 s (5) | 36.7 s (6) | 36.3 s (3) | 11.7 s |
+| worker-placement "profiles-disabled" | 8.5 s (5) | 7.6 s (6) | 7.9 s (3) | 5.5 s |
+
+Composite and upstream run the same cases at the same speed here (aarch64, CPUQuota=400%), about 1.3–1.5× slower than CI's
+x86_64 pod per case, and the whole stripe takes ≈320–335 s versus CI's 164.8 s. Whether verbatim case 2 lands beside
+settle-turnover (as in CI) or beside worker-placement is a few seconds of drift in the other worker's queue, not a product
+difference.
+
 ### Logged stripe7 runs at `abd870c5` (`groups-stripe7-filelog.json`: CI env + `OPENCLAW_TEST_FILE_LOG=1`; gateway JSON logs under `runs/<run>/gateway-logs/`)
 
 Each gateway log record carries `_meta.runtimeVersion: "26.12.1"` and `native runtime: {"node":"26.12.1","arch":"arm64"}`
@@ -189,6 +205,21 @@ in two seconds (rows kept in `runs/*.series.tsv.iso-missing-20261204T0458Z`). Th
 `tools/run-isolated-from-live-gateways.sh` (same unshare/mount/exec lines as the version used by the first 32 runs; the
 plugin-cache copy `openclaw-dev/0.1.27/skills/pr-drift-cure-gates/scripts/`) and those runs were relaunched
 (`tools/run-upstream-controls-resume.sh`).
+
+### stripe7 ×5 at upstream `7e596ee0` (same 14 files, same groups JSON, same env, my detached worktree `cl38b-upstream-7e596ee0`)
+
+| run | rc | tests (pass/fail of total) | workers | wall s | verbatim case 2 | failed case | first error | what verbatim case 2 overlapped |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| up-stripe7-r01 | 0 | 49/0 of 49 | 2 | 333 | ok |  |  | worker-placement-startup-context (profiles-disabled star); worker-placement-startup-context (an ordinary token |
+| up-stripe7-r02 | 0 | 49/0 of 49 | 2 | 323 | ok |  |  | worker-placement-startup-context (profiles-disabled star); worker-placement-startup-context (an ordinary token |
+| up-stripe7-r03 | 0 | 49/0 of 49 | 2 | 313 | ok |  |  | worker-placement-startup-context (profiles-disabled star); worker-placement-startup-context (an ordinary token |
+| up-stripe7-r04 | 1 | 48/1 of 49 | 2 | 387 | ok | subagent-settle-turnover.pro revocation after acceptance: model error | Error: Test timed out in 120000ms. | subagent-settle-turnover (model error) |
+| up-stripe7-r05 | 0 | 49/0 of 49 | 2 | 309 | ok |  |  | worker-placement-startup-context (profiles-disabled star); worker-placement-startup-context (an ordinary token |
+
+Upstream run 04's red is the settle-turnover "model error" case hanging 120 s at its first ROOT turn (`agent.wait` for `send(ROOT)`
+never settled before the test timeout; no file log in this CI-shaped run), the same first-turn family the composite shows. The
+verbatim case passed in all five upstream stripe runs; in all five it overlapped worker-placement, not settle-turnover.
+
 
 ## Pushed heads
 

@@ -1,0 +1,313 @@
+=================== up-pair5-r01 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T052316Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r01.nJYjaK
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T052316Z
+label=up-pair5-r01
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T052316Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:23:16Z
+ended_utc=2026-12-04T05:25:25Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r01-20261204T052316Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=27 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=21 node_v26.12.1_proc_lines=153 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   76.01 ok    13950    62.06 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   83.31 ok     6150    77.16 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   88.70 ok     5034    83.67 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   94.84 ok    37460    57.38 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  100.71 ok    11619    89.09 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  106.73 ok    11856    94.88 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  109.33 ok     8697   100.64 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  117.04 ok    10353   106.68 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  126.92 ok     9963   116.95 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [100.64, 109.33] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [89.09, 100.71] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [94.88, 106.73] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [106.68, 117.04] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=129 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r02 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T052525Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r02.dvKQzr
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T052525Z
+label=up-pair5-r02
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T052525Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:25:25Z
+ended_utc=2026-12-04T05:27:35Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r02-20261204T052525Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=27 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=22 node_v26.12.1_proc_lines=160 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   78.57 ok    14013    64.56 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   85.45 ok     6038    79.41 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   90.77 ok     4935    85.83 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   95.67 ok    36251    59.42 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  102.95 ok    11821    91.13 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  107.65 ok    11984    95.67 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  111.50 ok     8641   102.86 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  118.16 ok    10539   107.62 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  127.49 ok     9388   118.10 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [102.86, 111.50] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [91.13, 102.95] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [95.67, 107.65] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [107.62, 118.16] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=130 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r03 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T052735Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r03.chGKtn
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T052735Z
+label=up-pair5-r03
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T052735Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:27:35Z
+ended_utc=2026-12-04T05:29:43Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r03-20261204T052735Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=27 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=22 node_v26.12.1_proc_lines=149 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   77.19 ok    14155    63.04 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   84.47 ok     6227    78.24 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   89.57 ok     4691    84.88 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   93.68 ok    35527    58.16 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  100.89 ok    10959    89.93 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  105.06 ok    11367    93.69 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  109.95 ok     9122   100.83 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  116.31 ok    11262   105.05 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  126.34 ok    10116   116.22 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [100.83, 109.95] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [89.93, 100.89] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [93.69, 105.06] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [105.05, 116.31] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=128 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r04 rc=1 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T052943Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r04.IiV6wU
+rc=1
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T052943Z
+label=up-pair5-r04
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T052943Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:29:43Z
+ended_utc=2026-12-04T05:31:52Z
+rc=1
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r04-20261204T052943Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=27 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=21 node_v26.12.1_proc_lines=153 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   77.11 ok    14992    62.12 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   84.07 ok     5943    78.13 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   89.08 ok     4670    84.41 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   94.57 ok    37633    56.94 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  101.00 FAIL  11570    89.43 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  106.36 ok    11791    94.57 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  109.44 ok     8513   100.92 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  116.32 ok     9957   106.36 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  125.81 ok     9547   116.26 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [100.92, 109.44] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [89.43, 101.00] FAIL subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [94.57, 106.36] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [106.36, 116.32] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  1 failed | 4 passed (5)
+Tests  1 failed | 8 passed (9)
+=== RESULT rc=1 seconds=129 ===
+## failures: first error line per FAIL block
+      1 GatewayClientRequestError: session run changed while reading history; reload the conversation
+=================== up-pair5-r05 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T053152Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r05.TTimAq
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T053152Z
+label=up-pair5-r05
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T053152Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:31:52Z
+ended_utc=2026-12-04T05:34:04Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r05-20261204T053152Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=28 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=22 node_v26.12.1_proc_lines=156 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   80.76 ok    13432    67.32 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   87.82 ok     5997    81.82 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   92.93 ok     4736    88.19 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   97.80 ok    35152    62.65 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  104.63 ok    11365    93.27 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  109.40 ok    11613    97.78 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  113.27 ok     8717   104.55 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  120.02 ok    10651   109.37 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  129.58 ok     9633   119.95 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [104.55, 113.27] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [93.27, 104.63] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [97.78, 109.40] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [109.37, 120.02] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=132 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r06 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T053404Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r06.J0LCzq
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T053404Z
+label=up-pair5-r06
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T053404Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:34:04Z
+ended_utc=2026-12-04T05:36:15Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r06-20261204T053404Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=28 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=22 node_v26.12.1_proc_lines=153 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   80.71 ok    13945    66.77 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   87.86 ok     6000    81.86 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   93.09 ok     4821    88.27 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   97.38 ok    35485    61.89 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  105.48 ok    12034    93.44 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  109.06 ok    11667    97.40 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  114.10 ok     8705   105.39 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  119.57 ok    10508   109.06 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  129.16 ok     9684   119.48 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [105.39, 114.10] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [93.44, 105.48] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [97.40, 109.06] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [109.06, 119.57] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=131 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r07 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T053615Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r07.ToTOgf
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T053615Z
+label=up-pair5-r07
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T053615Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:36:15Z
+ended_utc=2026-12-04T05:38:28Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r07-20261204T053615Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=28 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=23 node_v26.12.1_proc_lines=160 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   82.34 ok    14661    67.68 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   89.83 ok     6442    83.39 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   95.16 ok     4874    90.29 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   99.41 ok    36504    62.91 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  106.81 ok    11262    95.55 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  110.61 ok    11212    99.40 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  115.10 ok     8360   106.74 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  121.19 ok    10567   110.62 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  130.91 ok     9798   121.11 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [106.74, 115.10] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [95.55, 106.81] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [99.40, 110.61] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [110.62, 121.19] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=133 ===
+## failures: first error line per FAIL block
+=================== up-pair5-r08 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T053828Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r08.0RcvU5
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T053828Z
+label=up-pair5-r08
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T053828Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T05:38:28Z
+ended_utc=2026-12-04T05:40:40Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-pair5-r08-20261204T053828Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=28 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=22 node_v26.12.1_proc_lines=155 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+   82.22 ok    14263    67.96 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+   89.38 ok     6109    83.28 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+   94.63 ok     4834    89.80 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+   98.92 ok    36146    62.78 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  106.17 ok    11210    94.96 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  110.80 ok    11875    98.93 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  114.67 ok     8544   106.12 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  121.16 ok    10375   110.79 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  130.45 ok     9366   121.08 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [106.12, 114.67] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [94.96, 106.17] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [98.93, 110.80] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  overlaps [110.79, 121.16] ok subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+## totals
+Test Files  5 passed (5)
+Tests  9 passed (9)
+=== RESULT rc=0 seconds=132 ===
+## failures: first error line per FAIL block

@@ -1,0 +1,9 @@
+run	rc	files	tests_passed	tests_failed	max_workers	seconds	verbatim2	run_dir
+up-pair5-r01	0	5	9	0	2	129	ok	up-pair5-r01-20261204T052316Z
+up-pair5-r02	0	5	9	0	2	130	ok	up-pair5-r02-20261204T052525Z
+up-pair5-r03	0	5	9	0	2	128	ok	up-pair5-r03-20261204T052735Z
+up-pair5-r04	1	5	8	1	2	129	ok	up-pair5-r04-20261204T052943Z
+up-pair5-r05	0	5	9	0	2	132	ok	up-pair5-r05-20261204T053152Z
+up-pair5-r06	0	5	9	0	2	131	ok	up-pair5-r06-20261204T053404Z
+up-pair5-r07	0	5	9	0	2	133	ok	up-pair5-r07-20261204T053615Z
+up-pair5-r08	0	5	9	0	2	132	ok	up-pair5-r08-20261204T053828Z

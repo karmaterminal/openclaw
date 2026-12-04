@@ -1,2 +1,6 @@
 run	rc	files	tests_passed	tests_failed	max_workers	seconds	verbatim2	run_dir
 up-stripe7-r01	0	14	49	0	2	333	ok	up-stripe7-r01-20261204T045304Z
+up-stripe7-r02	0	14	49	0	2	323	ok	up-stripe7-r02-20261204T050103Z
+up-stripe7-r03	0	14	49	0	2	313	ok	up-stripe7-r03-20261204T050626Z
+up-stripe7-r04	1	14	48	1	2	387	ok	up-stripe7-r04-20261204T051140Z
+up-stripe7-r05	0	14	49	0	2	309	ok	up-stripe7-r05-20261204T051807Z
