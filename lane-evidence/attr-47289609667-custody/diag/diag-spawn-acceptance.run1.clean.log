@@ -1,0 +1,485 @@
+2026-12-04T11:10:09Z
+loadavg-start 6.29 6.22 4.92
+pnpm-lock.yaml sha256: 15febdc4ab511c01d1fddeca2ed3418d590cf8613ceae3e568fb1410a8c57782 (matches /home/figs/flesh_beast_best_beast/source/WORKTREES/cont-v9-sentinel)
+linked node_modules dirs: 207
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.KWePLp/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.KWePLp/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+logs: /tmp/oc-focused.KWePLp
+
+ RUN  v5.0.5 /tmp/attr-47289609667-custody-scratch.KEAE1u/diag-16d33a13
+
+[vitest-workers] local cache miss after 1506ms
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 60000ms.
+[vitest-workers] prepared 833c6b8f5a6c in 59617ms (20898 inputs, 26397 outputs)
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child
+[attr-diag] sweepOnce START t=1796382710553
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382710558
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child
+[attr-diag] sweepOnce END t=1796382710561
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child
+[attr-diag] sweepOnce START t=1796382710562
+[attr-diag] sweepOnce END t=1796382710562
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child 976ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[attr-diag] sweepOnce START t=1796382711646
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382712120
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[attr-diag] sweepOnce END t=1796382712125
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[attr-diag] sweepOnce START t=1796382712125
+[attr-diag] sweepOnce END t=1796382712125
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 1291ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[attr-diag] runTick: background tick entering sweepOnce t=1796382712877
+[attr-diag] sweepOnce START t=1796382712877
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382712879
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382712879
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382713475
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[attr-diag] sweepOnce END t=1796382713509
+
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart 1378ms
+   → expected [] to deeply equal [ 'run-acceptance' ]
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart
+[attr-diag] sweepOnce START t=1796382714147
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart
+[attr-diag] sweepOnce END t=1796382714147
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart
+[attr-diag] runTick: background tick entering sweepOnce t=1796382714149
+[attr-diag] sweepOnce START t=1796382714149
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart
+[attr-diag] sweepOnce END t=1796382714149
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart 648ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T5: a refused confirmation write rolls the accepted child back 715ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false)
+[attr-diag] sweepOnce START t=1796382716106
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false)
+[attr-diag] sweepOnce END t=1796382716107
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false)
+[attr-diag] sweepOnce START t=1796382716518
+[attr-diag] sweepOnce END t=1796382716518
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false)
+[attr-diag] sweepOnce START t=1796382716519
+[attr-diag] sweepOnce END t=1796382716519
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false) 2060ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce START t=1796382718023
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce END t=1796382718023
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce START t=1796382718429
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce END t=1796382718430
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce START t=1796382718430
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true)
+[attr-diag] sweepOnce END t=1796382718430
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true) 2955ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=false) 1540ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=true)
+[attr-diag] runTick: background tick entering sweepOnce t=1796382721979
+[attr-diag] sweepOnce START t=1796382721979
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=true)
+[attr-diag] sweepOnce END t=1796382721980
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=true) 966ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=false)
+[attr-diag] sweepOnce START t=1796382723816
+[attr-diag] sweepOnce END t=1796382723817
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=false) 1831ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=true)
+[attr-diag] sweepOnce START t=1796382725653
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=true)
+[attr-diag] sweepOnce END t=1796382725655
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=true) 1839ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=false) 1496ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=true) 1481ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=false)
+[attr-diag] sweepOnce START t=1796382730073
+[attr-diag] sweepOnce END t=1796382730073
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=false) 1435ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=true)
+[attr-diag] sweepOnce START t=1796382731534
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=true)
+[attr-diag] sweepOnce END t=1796382731535
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=true) 1466ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce START t=1796382732159
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732176
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce END t=1796382732176
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce START t=1796382732176
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732177
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce END t=1796382732177
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce START t=1796382732178
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382732187
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[attr-diag] sweepOnce END t=1796382732192
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced 251ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce START t=1796382732349
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce END t=1796382732350
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce START t=1796382732350
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce END t=1796382732350
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce START t=1796382732378
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce END t=1796382732378
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] runTick: background tick entering sweepOnce t=1796382732379
+[attr-diag] sweepOnce START t=1796382732379
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed)
+[attr-diag] sweepOnce END t=1796382732380
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed) 192ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce START t=1796382732539
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce END t=1796382732540
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce START t=1796382732540
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce END t=1796382732540
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce START t=1796382732573
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382732584
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed)
+[attr-diag] sweepOnce END t=1796382732588
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed) 207ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce START t=1796382732737
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732737
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce END t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce START t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce END t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce START t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce END t=1796382732738
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce START t=1796382732769
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382732770
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce END t=1796382732783
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+[attr-diag] sweepOnce START t=1796382732783
+[attr-diag] sweepOnce END t=1796382732783
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed) 200ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce START t=1796382732936
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce END t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce START t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce END t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce START t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=pending-persistence t=1796382732937
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce END t=1796382732938
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce START t=1796382732971
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382732981
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce END t=1796382732985
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed)
+[attr-diag] sweepOnce START t=1796382732985
+[attr-diag] sweepOnce END t=1796382732985
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed) 199ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false)
+[attr-diag] sweepOnce START t=1796382733120
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382733123
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false)
+[attr-diag] sweepOnce END t=1796382733126
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false)
+[attr-diag] sweepOnce START t=1796382733126
+[attr-diag] sweepOnce END t=1796382733126
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false)
+[attr-diag] sweepOnce START t=1796382733126
+[attr-diag] sweepOnce END t=1796382733126
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false) 146ms
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] runTick: background tick entering sweepOnce t=1796382733330
+[attr-diag] sweepOnce START t=1796382733330
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382733331
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382733331
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] sweepOnce SKIPPED: another pass in flight t=1796382733331
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] reconcile: abort attempt runId=run-acceptance record=persisted t=1796382733343
+
+stderr | src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+[attr-diag] sweepOnce END t=1796382733361
+
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 221ms
+   → expected [] to deeply equal [ 'run-acceptance' ]
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:349:30
+    347|     await testing.sweepOnceForTests();
+    348|     await testing.sweepOnceForTests();
+    349|     expect(successfulAborts).toEqual([gatewayRunId]);
+       |                              ^
+    350|     expect(liveRow()).toBeUndefined();
+    351|     expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:797:32
+    795|       await testing.sweepOnceForTests();
+    796|       await testing.sweepOnceForTests();
+    797|       expect(successfulAborts).toEqual([gatewayRunId]);
+       |                                ^
+    798|       expect(liveRow()).toBeUndefined();
+    799|       expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 20 passed (22)
+   Start at  03:10:19
+   Duration  114.46s (transform 75%, tests 21%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+failing-tests:
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart 1378ms
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 221ms
+VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 20 passed (22)]
+EXIT rc=1 at 2026-12-04T11:12:14Z
