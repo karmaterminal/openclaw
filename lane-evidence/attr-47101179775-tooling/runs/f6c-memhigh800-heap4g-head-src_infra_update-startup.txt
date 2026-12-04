@@ -1,0 +1,13 @@
+# label=f6c-memhigh800-heap4g-head-src_infra_update-startup wt=head sha=abd870c50122a64683c2ed2924db77a3bb0bd600 wt_dir=/tmp/attr-47101179775-udLW8g/wt-head file=src/infra/update-startup.test.ts
+# started=2026-12-04T03:30:28Z extra-env=NODE_OPTIONS=--max-old-space-size=4096
+# env: PATH=/home/figs/.nvm/versions/node/v26.12.1/bin:... OPENCLAW_VITEST_RUNTIME=node NO_COLOR=1 FORCE_COLOR=0 umask=022 CPUQuota=200% -p MemoryHigh=800M maxWorkers=1
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.LMMULN/include.json
+include-file-contents:
+  [
+    "src/infra/update-startup.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.LMMULN/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup.test.ts
+logs: /tmp/oc-focused.LMMULN

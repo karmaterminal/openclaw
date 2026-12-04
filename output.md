@@ -125,7 +125,142 @@ reproduced, not proven.
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Every row below: `abd870c5` = composite head control, `7e596ee0` = upstream base control, both under the matched inputs above
+(Node v26.12.1 proven in-test, umask 022, no color, 1 worker, CPUQuota=200%). "Same N names" means the `×` rows of the local run were
+diffed against the file's entries in `fresh-names.txt` with `cmp-names.sh` and were identical. All 15 test files are byte-identical at both SHAs.
+
+### 1. test/scripts/eager-import-closure.test.ts [2] — UPSTREAM-CARRIED
+See the row above: red with the same 2 names and the same `Missing runtime imports … src/shared/provider-rejection-text.ts` error at both SHAs
+without any env change. Logs `runs/base-{head,upstream}-test_scripts_eager-import-closure.txt`.
+
+### 2. test/scripts/check-line-cap-ratchet.test.ts [5] — UPSTREAM-CARRIED (fork-origin URL)
+See the row above: red with the same 5 names and `Cannot resolve tooling dependencies at …/tooling #root. Different repository.` at both SHAs.
+Inverse control: with the checkout's origin URL rewritten to `https://github.com/openclaw/openclaw.git` (private `GIT_CONFIG_GLOBAL`
+`insteadOf`, file `gitconfig-upstream-origin`) the file is **green 14/14 at both SHAs** (`runs/f7b-upstream-origin-{head,upstream}-….txt`),
+which pins the mechanism to the fork origin, not to the composite. (`runs/f7-upstream-origin-*`: the `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`
+form of the same override did not reach the fixture's `git remote get-url origin`; still red 5/5 at both. Kept as a negative harness result.)
+
+### 3. test/scripts-update-gateway-legacy.test.ts [9] — CI-ENV (no user D-Bus in the pod)
+- Baseline: green 28/28 at both SHAs.
+- Control F1b (`ctl-norun.sh`): an empty directory bind-mounted over `/run/user/1000` inside a user+mount namespace, so `busctl --user`
+  has no session bus, exactly the pod's state. **Red, same 9 names at both SHAs** (`runs/f1b-norunuser-{head,upstream}-test_scripts-update-gateway-legacy.txt`).
+  First error at both: `AggregateError: Source build recovery failed: busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Permission denied`
+  (CI: the same first line with `Protocol error`, then `No supported service manager detected`).
+- F1 via env only (`XDG_RUNTIME_DIR=/nonexistent-attr DBUS_SESSION_BUS_ADDRESS=`) stayed green 28/28 at both
+  (`runs/f1-nodbus-*-test_scripts-update-gateway-legacy.txt`, no `busctl` failure in the log): the fixture's child env does not carry the
+  override, and the transport then derives `/run/user/<uid>` itself (`src/daemon/systemd-user-transport.ts:48,88`), which exists on this host.
+  Only an absent runtime dir reproduces the pod.
+- Executed 28 / CI 28 (9 fail + 19 pass).
+
+### 4. src/cli/update-cli/update-command-retained-restart.test.ts [5] — CI-ENV (no user D-Bus, no booted systemd)
+- Baseline: green 16/16 at both SHAs.
+- Control F1 (env) and F1b (masked `/run/user/1000`): **red at both SHAs with 4 of CI's 5 names** (`restarts retained A with a real child…`,
+  `… A after reset-failed`, `… B after reset-failed`, `retains native rejection…`); first error `busctl --user machine Manager.Version: exit 1;
+  Failed to connect to bus: Permission denied` and `expected [] to deeply equal [ 'reset-failed' ]`
+  (`runs/f1-nodbus-*`, `runs/f1b-norunuser-*-src_cli_update-cli_update-command-retained-restart.txt`).
+- The 5th CI name, `rechecks retained authority before restart: unavailable`, passes here because the host's error text
+  (`The systemd user session bus is unavailable …`) happens to match the test's `/…|unavailable|scope/` regex; in the pod
+  `resolveUnavailableSystemdInspectionReason()` (`src/daemon/systemd-unavailable.ts:37`) sees `systemctl --system is-system-running` = `offline`
+  and reports `service-manager-unavailable`, whose message (`No supported service manager detected…`) has no `unavailable` token.
+  Control F1c (`ctl-nosystemd.sh`: also masks `/run/systemd`, verified `is-system-running` → `offline` inside the namespace): **red, same 5 names as CI at both SHAs**
+  (`runs/f1c-nosystemd-{head,upstream}-src_cli_update-cli_update-command-retained-restart.txt`, header line records `/run/systemd/system exists: no;
+  systemctl --system is-system-running: offline`), first errors `busctl --user machine Manager.Version: exit 1; Failed to connect to bus: Permission denied`
+  and `expected [Function] to throw error matching /executor|ownership|cancelled fixture|…/ but got 'busctl --user machine Manager.Version…'` (CI's text).
+- Executed 16 / CI 16.
+
+### 5. test/scripts/bun-standalone-codegen.test.ts [1 name, 3 `×` rows] — CI-ENV (`CI=true` with no Bun on PATH)
+- Baseline: green 9/9 at both.
+- Control F2 (`CI=true`): **red 3 `×` rows at both SHAs** (`captures remaining static programs (//#region)`, `(//)`, `(//!)`; CI's
+  `fresh-names.txt` collapses the `it.each` title to one name), first error at both and in CI:
+  `Bun revision verification failed: spawnSync bun ENOENT. Run .github/actions/setup-test-bun before tests.` Under `CI=true` the pinned-Bun
+  resolver returns bare `bun`; neither the runner image nor this host's control PATH has one. `runs/f2-ci-{head,upstream}-test_scripts_bun-standalone-codegen.txt`.
+- Executed 9 / CI 9.
+
+### 6. src/infra/update-retained-runtime-imports.process.test.ts [1] — CI-ENV (same F2 family)
+- Baseline: green 3 + 1 skipped at both. Control F2: **red, same 1 name at both SHAs**, same `spawnSync bun ENOENT` error.
+  `runs/f2-ci-{head,upstream}-src_infra_update-retained-runtime-imports.process.txt`. Executed 4 / CI 4.
+
+### 7. src/infra/package-update-permission-drift.test.ts [1] — CI-ENV (no `setfacl` on the image)
+- Baseline: green 9/9 at both. Control F3 (PATH without the `acl` binaries, `tools/path-noacl`): **red, same 1 name at both SHAs**,
+  first error `spawnSync setfacl ENOENT` (identical to CI). `runs/f3-noacl-{head,upstream}-….txt`. Executed 9 / CI 9.
+
+### 8. src/infra/shell-env.test.ts [1] — CI-ENV (runner image's login bash exports no PATH)
+- Baseline: green 34/34 at both. Control F4 (`ctl-ns.sh`: empty dir bind-mounted over `/etc/profile.d`): **red, same 1 name
+  (`uses interactive Bash login startup before nounset reads PS1`) at both SHAs**, first error `expected [] to deeply equal [ 'PATH' ]` (identical to CI).
+  `runs/f4-profiled-{head,upstream}-src_infra_shell-env.txt`. Executed 34 / CI 34. This is the known runner-image family; proven as asked.
+
+### 9. src/cli/help-exit.process.test.ts [1] — CI-ENV (Node from setup-node's tool cache, not a version manager)
+- Baseline: green 25/25 at both (Node under `~/.nvm/...`). Control F5: the same Node 26.12.1 binary exposed through a tool-cache-shaped
+  path (`tools/toolcache/node/26.12.1/x64/bin`) with `NVM_DIR` empty: **red, same 1 name (`preserves structured entry startup tracing across a
+  normal respawn`) at both SHAs**, first error `expected 1 to be greater than or equal to 2` (identical to CI). `resolveNodeStartupTlsEnvironment`
+  only sets `NODE_EXTRA_CA_CERTS` (hence `buildCliRespawnPlan` only respawns) for a version-manager execPath or `NVM_DIR`.
+  `runs/f5-toolcache-node-{head,upstream}-src_cli_help-exit.process.txt`. Executed 25 / CI 25.
+
+### 10. src/infra/update-startup-schedule.test.ts [1] — CI-ENV (memory pressure: `isMemoryPressureHigh()` true)
+- Baseline: green 3/3 at both. Control F6 (`systemd-run … -p MemoryMax=800M`, no synthetic load; the worker's own working set then leaves
+  < 20 % headroom in its leaf cgroup, so `update-startup-scheduler.ts:45` returns 60 000 ms without running the check): **red, same 1 name at both SHAs**,
+  first error `expected undefined to be 'countdown'` (identical to CI). `runs/f6-mem800-{head,upstream}-src_infra_update-startup-schedule.txt`.
+  Threshold probes at head: `MemoryMax=1200M` green ×2 (`runs/env-mem1200*`), `800M` red; `MemoryHigh=800M` (no hard cap) also red
+  (`runs/f6b-memhigh800-head-…schedule.txt`). cgroup `memory.events` in every F6 log: `oom_kill 0`. Executed 3 / CI 3.
+
+### 11. src/infra/update-startup-cached.test.ts [1] — CI-ENV (F6)
+- Baseline: green 9/9 at both. F6 `MemoryMax=800M`: **red, same 1 name at both SHAs**, first error
+  `expected null to deeply equal { currentVersion: '1.0.0', … }` (identical to CI). `runs/f6-mem800-{head,upstream}-src_infra_update-startup-cached.txt`. Executed 9 / CI 9.
+
+### 12. src/infra/update-startup.campaign-apply-error.test.ts [7 names, 8 `×` rows] — CI-ENV (F6)
+- Baseline: green 10/10 at both. F6 `MemoryMax=800M`: **red, 8 `×` rows at both SHAs, matching CI's 8 `×` rows** (`fresh-names.txt` truncates
+  two `it.each` titles into one entry), first errors `expected "vi.fn()" to be called once with arguments…` / `… called 2 times, but got 1 times`
+  (CI: `… called once … Number of calls: 0` plus one 120 s timeout). `runs/f6-mem800-{head,upstream}-src_infra_update-startup.campaign-apply-error.txt`. Executed 10 / CI 10.
+
+### 13. src/infra/update-startup.test.ts [10] — CI-ENV (F6) F6_STATUS
+- Baseline: green 39/39 at both.
+- F6 `MemoryMax=800M` at both SHAs: 6 of CI's 10 names red (`aborts and joins the active commits/catalog read…` ×2 at 120 s timeouts,
+  `schedules enabled dev git checks hourly`, `uses current config for scheduled…`, `drains stopped discovery…`, `does not publish triage…`) with
+  CI's error texts, then the worker died at test 32/39: `FATAL ERROR: Ineffective mark-compacts near heap limit` → **RED-RUN-BROKEN, not credited**
+  (`runs/f6-mem800-{head,upstream}-src_infra_update-startup.txt`). Cause: Node sizes its heap from the cgroup limit (measured in-scope:
+  `heap_size_limit` 424 MB under either `MemoryMax=800M` or `MemoryHigh=800M`, 4192 MB unconstrained), and this file's four 120 s timeouts
+  keep schedulers alive until the heap fills. F6b (`MemoryHigh=800M`) at head: same 6 names, same heap OOM (`runs/f6b-memhigh800-head-…`).
+- F6c (`MemoryHigh=800M` + `NODE_OPTIONS=--max-old-space-size=4096`, restoring the CI-size heap while keeping the single pressure input): F6C_RESULT
+
+### 14. test/scripts/vitest-worker-shutdown.test.ts [25] — CI-ENV (checkout-path geometry: `NODE_OPTIONS` preload > 128 KiB → `spawn E2BIG`)
+- Baseline: green 26/26 at both; 3× green at the composite (`runs/repeat{2,3}-head-…`).
+- CI's raw shard log carries 100 `Error: spawn E2BIG` lines from `runManagedCommandInner` ← `runNodeScript` ← `vitest-worker-shutdown.test.ts:288`
+  before the 25 `Missing shutdown receipt` assertions (the nested wrapper child never spawned).
+- Mechanism: the test hands every child `preparedScriptWrapperEnv(preparedModules, …)`, i.e. `NODE_OPTIONS=--import=data:text/javascript;base64,…`
+  encoding two absolute `file://` URLs for each of the wrappers' runtime-import closure (453 modules at head, 451 at upstream). Linux rejects any single
+  `execve` argument/environment string over `MAX_ARG_STRLEN` = 131 072 bytes. Measured with the test's own closure+preload code
+  (`node-options-size2.mts`, `runs/f9-node-options-size.txt`):
+
+  | geometry | `abd870c5` | `7e596ee0` |
+  | --- | --- | --- |
+  | this host's control worktree (root 36/40 chars, TMPDIR `/tmp`) | 96 289 B | 98 277 B |
+  | exact CI shard: root `/home/runner/_work/_temp/ci-batch-work-47101179775-1-hosted-batch-005/shard-1-compact-small-31` (94) + TMPDIR `…/.tmp` (74, job log line 470) | **173 601 B** | **172 841 B** |
+  | F9 worktrees below (root 120/124, TMPDIR `/tmp`) | 147 025 B | 148 789 B |
+
+  Both SHAs sit ~42 KB over the limit in CI's geometry; the composite's two extra closure modules (`src/logging/sovereign-redaction.ts`,
+  `src/bootstrap/node-compiler-args.ts`, `runs/f9-closure-diff-upstream-vs-head.txt`) add 760 bytes and change nothing.
+- Control F9: fresh worktrees at a CI-length path (`long/_work/_temp/ci-batch-work-…/shard-1-compact-small-31-{head,upstream}`):
+  **red, same 25 names at both SHAs**, first error `Error: spawn E2BIG` then `Missing shutdown receipt: …/.artifacts/worker proof-*/verification-ready`
+  (identical to CI). `runs/f9-longpath-{head,upstream}-test_scripts_vitest-worker-shutdown.txt`. Executed 26 / CI 26 (25 + 1).
+- Ruled out: F8 (checkout under a 0777 non-sticky ancestor) green 26/26 at both (`runs/f8-open-ancestor-*`). F10 (74-char TMPDIR handed to the runner) green 26/26 at both
+  (`runs/f10-citmpdir-*`): the runner re-roots a long TMPDIR to `/tmp/oc-vt-XXXXXX` for its workers (`vitest-process.mts:68-73`), which keeps the
+  prepared root short; with that worker tmp root and CI's 94-char checkout the preload is still 139 173 B (head) / 138 565 B (upstream), over the limit
+  (last block of `runs/f9-node-options-size.txt`), so the verdict does not depend on which tmp root the CI worker had.
+
+### 15. test/helpers/openclaw-test-instance.test.ts [2] — BATCH-ONLY
+- Baseline: green 78/78 at both; 3× green at the composite (`runs/repeat{2,3}-head-…`). F8 (0777 ancestor) and F9 (CI-length checkout path,
+  TMPDIR `/tmp`) green 78/78 at both.
+- CI: `keeps claimed port offset {0,1} unavailable while its child starts` → child reported `{ reserved: true }`, expected
+  `EADDRINUSE` / `file_lock_timeout`. Candidate mechanism read from source: the parent's port claims live under
+  `realpath(os.tmpdir())` (`src/test-utils/port-claim-lock.ts:24`), but `spawnOwnedVitestProcess()` moves the tooling child's temp root to
+  `/tmp` whenever `path.join(TMPDIR, "oc-vt-XXXXXX")` exceeds 58 bytes (`scripts/lib/vitest-process.mts:68-73`, a sun_path guard). CI's
+  worker TMPDIR is 74 chars, so parent and child look for the claim files in different roots.
+- Control F10 (`TMPDIR=<74-char CI-shaped path>` at both SHAs): **green 78/78 at both SHAs** (`runs/f10-citmpdir-{head,upstream}-test_helpers_openclaw-test-instance.txt`),
+  so the candidate above is **not** reproduced by that input alone: `run-vitest` itself re-roots a long TMPDIR for its workers through the same
+  guard, and the worker's own tmpdir in CI is not recorded in the artifacts. No single CI input tried (F8 0777 ancestor, F9 94/120-char checkout
+  path, F10 74-char TMPDIR) turns these 2 tests red at either SHA, and the composite is green 3×, so per the workorder this row is BATCH-ONLY:
+  reported, not replayed here. The source reading above is the first thing to check if the shard is replayed.
+
 
 ## Summary by class
 

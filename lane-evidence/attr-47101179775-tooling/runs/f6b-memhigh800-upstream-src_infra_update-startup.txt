@@ -11,3 +11,222 @@ include-file-contents:
 env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.kbdQZS/include.json umask=0022
 argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/infra/update-startup.test.ts
 logs: /tmp/oc-focused.kbdQZS
+
+ RUN  v5.0.5 /tmp/attr-47101179775-udLW8g/wt-upstream
+
+[vitest-workers] local cache hit after 6808ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 321fe10a798b in 6904ms (20688 inputs, 26070 outputs)
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > retries install identity initialization after a failed probe 1877ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > coalesces configless Git identity before the schedule cache is ready 1257ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > appends a bounded, terminal-safe remote note to the automatic update notice 1446ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > does not throttle invalid update-check clocks against persisted state 1605ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > hydrates stable cached availability from its compatible latest tag 1275ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > hydrates beta cached availability from its compatible latest tag 1064ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > emits an update change when a previously available version becomes current 1169ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > closes a real Gateway registry request before the exact-package lookup 1283ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > discovers and deduplicates an exact extended-stable update without auto-applying 1406ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > clears stale extended-stable availability when exact selector resolution fails 1173ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > does not resolve the npm channel for an extended-stable Git install 2040ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > skips all extended-stable work in Nix mode 270ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > announces and applies a dev git campaign without consulting npm 1344ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > records an already-current dev campaign without restarting or triage 3266ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > projects current checkout with matching receipt into the install schedule 2786ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > projects failed fetch into the install schedule 1202ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > projects diverged checkout into the install schedule 1120ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > keeps a new dev target visible during the automatic attempt cooldown 1179ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > joins failed initialization and manual discovery before start 1279ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > inherits predecessor discovery draining when a replacement stops before start 1078ms
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping 120394ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping 120326ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ × |infra| src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly 459ms
+   → expected "vi.fn()" to be called 2 times, but got 0 times
+ × |infra| src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks 424ms
+   → expected undefined to be 'beta' // Object.is equality
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > reads telemetry consent after awaited install discovery 1403ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > rechecks beta countdown admission after auto-disabled 1444ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > rechecks beta countdown admission after checks-disabled 1609ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > rechecks beta countdown admission after channel-changed 1353ms
+ ✓ |infra| src/infra/update-startup.test.ts > update-startup > preserves an applying campaign after update checks are disabled 3032ms
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |infra| src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler 121151ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+[vitest] still running with no output for 30000ms.
+[vitest] still running with no output for 60000ms.
+[vitest] still running with no output for 90000ms.
+[vitest] still running with no output for 120000ms.
+ × |infra| src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart 121398ms
+   → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ × |infra| src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due 3596ms
+   → expected "vi.fn()" to be called once with arguments: [ ObjectContaining{…} ]
+
+Number of calls: 0
+
+
+<--- Last few GCs --->
+
+[3305861:0xf34e98150000]   551779 ms: Incremental Mark-Compact (reduce) 396.1 (410.5) -> 392.5 (403.3) MB, pooled: 0.0 MB, 108.54 / 0.00 ms (+ 0.6 ms in 110 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 157 ms) (averag[3305861:0xf34e98150000]   551894 ms: Mark-Compact 392.4 (403.3) -> 384.4 (401.4) MB, pooled: 0.0 MB, 115.80 / 0.00 ms (average mu = 0.242, current mu = 0.000) allocation failure; scavenge might not succeed
+
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 0x840124  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 2: 0x840390 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 3: 0xca2ae8  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 4: 0xf02340  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 5: 0xf005cc  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 6: 0xef4b0c  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 7: 0xef4898  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 8: 0xef41b8  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+ 9: 0xed28e8  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+10: 0x1346514  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+11: 0x1a82c8c  [/home/figs/.nvm/versions/node/v26.12.1/bin/node]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/infra/update-startup.test.ts:902:42
+    900|   });
+    901|
+    902|   it.for(["commits", "catalog"] as const)(
+       |                                          ^
+    903|     "aborts and joins the active %s read before stopping",
+    904|     async (kind, { signal }) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+AssertionError: expected "vi.fn()" to be called 2 times, but got 0 times
+ ❯ src/infra/update-startup.test.ts:971:31
+    969|     });
+    970|     await clock.advanceBy(0);
+    971|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+       |                               ^
+    972|     await clock.advanceBy(60 * 60 * 1000 - 1);
+    973|     expect(checkUpdateStatus).toHaveBeenCalledTimes(2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+AssertionError: expected undefined to be 'beta' // Object.is equality
+
+- Expected:
+"beta"
+
++ Received:
+undefined
+
+ ❯ src/infra/update-startup.test.ts:985:42
+    983|     scheduleGatewayUpdateCheck({ cfg: () => cfg });
+    984|     await clock.advanceBy(0);
+    985|     expect(getUpdateSchedule()?.channel).toBe("beta");
+       |                                          ^
+    986|
+    987|     cfg = {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/infra/update-startup.test.ts:1084:3
+    1082|   });
+    1083|
+    1084|   it("drains stopped discovery before a replacement scheduler", async …
+       |   ^
+    1085|     const oldGitStatus = mockDevGitStatus({ upstreamSha: "old-upstream…
+    1086|     const entered = createDeferred();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+Error: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/infra/update-startup.test.ts:1127:3
+    1125|   });
+    1126|
+    1127|   it("does not publish triage from a stopped scheduler over a newer re…
+       |   ^
+    1128|     signal,
+    1129|   }) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |infra| src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+AssertionError: expected "vi.fn()" to be called once with arguments: [ ObjectContaining{…} ]
+
+Number of calls: 0
+
+ ❯ src/infra/update-startup.test.ts:1171:27
+    1169|     await clock.advanceBy(60_000);
+    1170|
+    1171|     expect(runAutoUpdate).toHaveBeenCalledExactlyOnceWith(
+       |                           ^
+    1172|       expect.objectContaining({
+    1173|         channel: "stable",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Worker openclaw-forks emitted error.
+ ❯ EventEmitter.onTaskError node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/index.1TqnEahn.js:5936:21
+ ❯ EventEmitter.emit node:events:514:20
+ ❯ ChildProcess.emitUnexpectedExit node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/index.1TqnEahn.js:5397:22
+ ❯ ChildProcess.emit node:events:526:24
+ ❯ ChildProcess._handle.onexit node:internal/child_process:323:12
+
+Caused by: Error: Worker exited unexpectedly with signal SIGABRT during started state while running test file /tmp/attr-47101179775-udLW8g/wt-upstream/src/infra/update-startup.test.ts
+ ❯ ChildProcess.emitUnexpectedExit node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/chunks/index.1TqnEahn.js:5394:33
+ ❯ ChildProcess.emit node:events:526:24
+ ❯ ChildProcess._handle.onexit node:internal/child_process:323:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files   (1)
+      Tests  7 failed | 26 passed (39)
+     Errors  1 error
+   Start at  19:17:24
+   Duration  553.17s (transform 88%, import 8%, setup 4%)
+
+[vitest] UNHANDLED ERRORS (1): Error: [vitest-pool]: Worker openclaw-forks emitted error.
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup.test.ts
+failing-tests:
+ × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping 120394ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping 120326ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly 459ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks 424ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler 121151ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart 121398ms
+ × |infra| src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due 3596ms
+VERDICT RUN-BROKEN [Test Files <none>; Tests 7 failed | 26 passed (39); Errors 1] reason=exit 1 with no Vitest summary (startup crash or runner failure)
+# cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/run-u386096.scope memory.max=max memory.peak=840458240 memory.events=low 0 high 3686 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+# finished=2026-12-04T03:26:42Z rc=1 seconds=560
