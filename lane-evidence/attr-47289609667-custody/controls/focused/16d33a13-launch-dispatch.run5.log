@@ -1,0 +1,58 @@
+2026-12-04T11:09:07Z
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.3RbgLy/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.3RbgLy/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+logs: /tmp/oc-focused.3RbgLy
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-attr-47289609667-custody
+
+[vitest-workers] local cache hit after 2585ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 0e6f7ec31ad2 in 2701ms (20898 inputs, 26397 outputs)
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 1749ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed) 1362ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed) 1145ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (started) 647ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back) 192ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  03:09:09
+   Duration  17.05s (transform 49%, tests 31%, import 16%, worker 3%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=869d2f2efb6710cacd48125ccf3b289257a58127 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)]
+EXIT rc=0 at 2026-12-04T11:09:27Z

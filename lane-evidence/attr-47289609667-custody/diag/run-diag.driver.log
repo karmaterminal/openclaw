@@ -1,0 +1,4 @@
+diag-spawn-acceptance run1 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 20 passed (22)]
+diag-launch-dispatch run1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)]
+diag-launch-dispatch run2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)]
+diag-launch-dispatch run3 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 4 passed (5)]

@@ -1,0 +1,156 @@
+2026-12-04T11:16:17Z
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.gzcJg8/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.gzcJg8/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+logs: /tmp/oc-focused.gzcJg8
+
+ RUN  v5.0.5 /tmp/attr-47289609667-custody-scratch.KEAE1u/151019db
+
+[vitest-workers] local cache miss after 5785ms
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 60000ms.
+[vitest-workers] prepared 8debfcbcd9bb in 66327ms (20887 inputs, 26382 outputs)
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child 1058ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 1212ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart 1261ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart 760ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T5: a refused confirmation write rolls the accepted child back 590ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false) 1971ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true) 3187ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=false) 1404ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=true) 989ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=false) 1825ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=true) 1837ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=false) 1475ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=true) 1474ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=false) 1423ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=true) 1425ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced 221ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed) 246ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed) 231ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed) 181ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed) 239ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false) 188ms
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 277ms
+   → expected [] to deeply equal [ 'run-acceptance' ]
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true)
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:797:32
+    795|       await testing.sweepOnceForTests();
+    796|       await testing.sweepOnceForTests();
+    797|       expect(successfulAborts).toEqual([gatewayRunId]);
+       |                                ^
+    798|       expect(liveRow()).toBeUndefined();
+    799|       expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 passed (22)
+   Start at  03:16:19
+   Duration  121.55s (transform 77%, tests 19%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=151019dbc95e8ee937afd07ba60759cd1ec2d14e config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+failing-tests:
+ × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 277ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)]
+EXIT rc=1 at 2026-12-04T11:18:22Z

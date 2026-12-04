@@ -1,0 +1,6 @@
+16d33a13-spawn-acceptance: 5 runs, PASS 3, RED 2, RUN-BROKEN 0; red cases: T16(restart=true)×2 
+16d33a13-launch-dispatch: 5 runs, PASS 3, RED 2, RUN-BROKEN 0; red cases: T14(not-landed)×2 
+abd870c5-spawn-acceptance: 5 runs, PASS 0, RED 4, RUN-BROKEN 1; red cases: T13(not-landed)×1 T15(landed)×2 T16(restart=true)×2 T2×1 T3×1 
+abd870c5-launch-dispatch: 5 runs, PASS 5, RED 0, RUN-BROKEN 0; red cases: 
+151019db-spawn-acceptance: 3 runs, PASS 1, RED 2, RUN-BROKEN 0; red cases: T16(restart=true)×1 T3×1 
+151019db-launch-dispatch: 3 runs, PASS 3, RED 0, RUN-BROKEN 0; red cases: 

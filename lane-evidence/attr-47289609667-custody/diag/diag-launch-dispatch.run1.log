@@ -1,0 +1,136 @@
+2026-12-04T11:12:14Z
+loadavg-start 6.88 6.66 5.26
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.A1bCUy/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.A1bCUy/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+logs: /tmp/oc-focused.A1bCUy
+
+ RUN  v5.0.5 /tmp/attr-47289609667-custody-scratch.KEAE1u/diag-16d33a13
+
+[vitest-workers] local cache hit after 2495ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 64ea8e3694ac in 2621ms (20898 inputs, 26397 outputs)
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[attr-diag] sweepOnce START t=1796382751083
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[attr-diag] reconcile: abort attempt runId=run-launch-dispatch record=persisted t=1796382751091
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[attr-diag] sweepOnce END t=1796382751339
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[attr-diag] sweepOnce START t=1796382751339
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[attr-diag] sweepOnce END t=1796382751345
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 1796ms
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce START t=1796382752016
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce END t=1796382752016
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce START t=1796382752514
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce END t=1796382752514
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce START t=1796382752515
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce END t=1796382752515
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] runTick: background tick entering sweepOnce t=1796382752519
+[attr-diag] sweepOnce START t=1796382752519
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed)
+[attr-diag] sweepOnce END t=1796382752519
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed) 1172ms
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce START t=1796382753235
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce END t=1796382753236
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce START t=1796382753887
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] reconcile: abort attempt runId=run-launch-dispatch record=persisted t=1796382753891
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce END t=1796382753906
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce START t=1796382753906
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+[attr-diag] sweepOnce END t=1796382753910
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed) 1385ms
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (started)
+[attr-diag] runTick: background tick entering sweepOnce t=1796382754565
+[attr-diag] sweepOnce START t=1796382754565
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (started)
+[attr-diag] sweepOnce END t=1796382754565
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (started) 647ms
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back)
+[attr-diag] sweepOnce START t=1796382754727
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back)
+[attr-diag] reconcile: abort attempt runId=run-launch-dispatch record=persisted t=1796382754727
+
+stderr | src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back)
+[attr-diag] sweepOnce END t=1796382754737
+
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back) 177ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  03:12:16
+   Duration  18.18s (transform 52%, tests 29%, import 15%, worker 3%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)]
+EXIT rc=0 at 2026-12-04T11:12:35Z
