@@ -1,0 +1,31 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "151019dbc95e8ee937afd07ba60759cd1ec2d14e",
+  "sha": "151019dbc95e8ee937afd07ba60759cd1ec2d14e",
+  "mode": "test-shard",
+  "shard": "compact-large-39",
+  "configs": [
+    "test/vitest/vitest.cron.config.ts",
+    "test/vitest/vitest.agents-tools.config.ts",
+    "test/vitest/vitest.unit-security.config.ts",
+    "test/vitest/vitest.infra.config.ts"
+  ],
+  "conclusion": "pass",
+  "rc": 0,
+  "gates": [
+    {
+      "name": "test shard (compact-large-39)",
+      "rc": 0,
+      "ok": true,
+      "seconds": 785
+    }
+  ],
+  "tests": {
+    "passed": 4763,
+    "failed": 0
+  },
+  "failure_count": 0,
+  "failures": [],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

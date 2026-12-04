@@ -1,0 +1,79 @@
+# run 47289609667 compact-large-19 ci-output.log (ANSI stripped), shard hosted-31 window around the failing test (lines 6283-6319) and the Failed Tests block
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for zero pricing 364ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for interrupted placeholder 370ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for interrupted billing 346ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/auto-reply/reply/session-event-permissions.test.ts > runs an owner-only tool from a background completion only for its current owner requester: revoked-after-admission 2685ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for flat estimate survives tiers 363ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for priority estimate survives tiers 380ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for tiered estimate 341ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for billed zero survives tiers 397ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > keeps logs, summaries, and charts consistent for zero with component evidence 356ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/infra/session-cost-usage.test.ts > preserves canonical tool calls and mixed content order in session logs 6ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/agents/worktrees/service.exact-state-races.test.ts > exact-state retirement admission and recovery > recovers object-only restoration interrupted at native-add 4039ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/auto-reply/reply/session-event-permissions.test.ts > bounds a same-session background completion's final effects: same-session 2709ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > accepts and normalizes provider-defined persisted media kinds 12ms
+[shard:core-runtime-infra-storage-state-hosted-31] (node:33053) [DEP_SESSION_PERSISTENCE] DeprecationWarning: Plugin SDK: prepareMessageAfterIdempotencyCheck is deprecated; use preparation.prepareMessage outside the transaction instead. Synchronous calls retain their return values and commit before returning. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+[shard:core-runtime-infra-storage-state-hosted-31] (Use `node --trace-deprecation ...` to show where the warning was created)
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/auto-reply/reply/session-event-permissions.test.ts > bounds a same-session background completion's final effects: restricted-sender 2607ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > persists fallback user turns only once 1959ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/agents/worktrees/service.exact-state-races.test.ts > exact-state retirement admission and recovery > recovers object-only restoration interrupted at index-published 4173ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > notifies once after fallback user-turn persistence 1070ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > resolves media lazily at persistence time 109ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > persists managed delivery adoption metadata through transcript hooks 95ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > replaces managed delivery receipts in a supplied recorder before persistence 106ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/auto-reply/reply/session-event-permissions.test.ts > bounds a same-session background completion's final effects: cross-session 2707ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > freezes managed delivery receipts once approved input is staged 210ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > removes stale managed delivery receipts when the final replacement is empty 82ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > returns the older receipt-free row for an idempotent managed-delivery retry 161ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > appends #99495 media that resolves after the admitted turn reached the provider 156ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > records the exact self-persisted admission identity 107ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > adds confirmed steering provenance after runtime persistence 133ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > waits for a deferred projection rebuild before returning admission identity 619ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ×  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media 97ms
+[shard:core-runtime-infra-storage-state-hosted-31]    → Canonical session reader continuation is no longer current
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > keeps #99495 media inline when it resolves before first serialization 100ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > falls back to the admitted text message when lazy media resolution fails 233ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > does not fallback-persist after runtime persistence is marked 7ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > approved persistence skips file targets after runtime persistence is marked 7ms
+[shard:core-runtime-infra-storage-state-hosted-31]  ✓  infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > approved persistence does not duplicate runtime-owned SQLite turns 17ms
+
+7226:[shard:core-runtime-infra-storage-state-hosted-31] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+7227-[shard:core-runtime-infra-storage-state-hosted-31] 
+7228-[shard:core-runtime-infra-storage-state-hosted-31]  FAIL   infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media
+7229-[shard:core-runtime-infra-storage-state-hosted-31] Error: Canonical session reader continuation is no longer current
+7230-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ createError src/state/openclaw-state-worker-error-identity.ts:272:14
+7231-[shard:core-runtime-infra-storage-state-hosted-31]     270|       return new SessionMetadataUnavailableError(node.reason, undefine…
+7232-[shard:core-runtime-infra-storage-state-hosted-31]     271|     case "error":
+7233-[shard:core-runtime-infra-storage-state-hosted-31]     272|       return new Error(node.message);
+7234-[shard:core-runtime-infra-storage-state-hosted-31]        |              ^
+7235-[shard:core-runtime-infra-storage-state-hosted-31]     273|     case "mcp-oauth-corruption":
+7236-[shard:core-runtime-infra-storage-state-hosted-31]     274|       return new McpOAuthStoreCorruptionError("", "");
+7237-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ src/state/openclaw-state-worker-error.ts:199:14
+7238-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ decodeErrorGraph src/state/openclaw-state-worker-error.ts:192:26
+7239-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ hydrateOpenClawStateWorkerError src/state/openclaw-state-worker-error.ts:277:57
+7240-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ decodeSessionTranscriptWorkerReadError src/config/sessions/session-history-worker-errors.ts:111:12
+7241-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ unwrapSessionTranscriptWorkerReply src/config/sessions/session-history-worker-errors.ts:98:9
+7242-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ Object.runRequest src/config/sessions/session-transcript-worker-runtime.ts:391:13
+7243-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ withSessionStoreReaderInWorker.backing src/config/sessions/session-accessor.transcript-target.ts:99:24
+7244-[shard:core-runtime-infra-storage-state-hosted-31]  ❯ src/config/sessions/session-entry-read-runtime.ts:660:25
+7245-[shard:core-runtime-infra-storage-state-hosted-31] 
+7246-[shard:core-runtime-infra-storage-state-hosted-31] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+7247-[shard:core-runtime-infra-storage-state-hosted-31] 
+7248-[shard:core-runtime-infra-storage-state-hosted-31] 
+7249-[shard:core-runtime-infra-storage-state-hosted-31]  Test Files  1 failed | 62 passed | 1 skipped (64)
+7250-[shard:core-runtime-infra-storage-state-hosted-31]       Tests  1 failed | 920 passed | 11 skipped (932)
+--
+7332:[shard-failure:core-runtime-infra-storage-state-hosted-31:tail] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+7333-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail] 
+7334-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]  FAIL   infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media
+7335-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail] Error: Canonical session reader continuation is no longer current
+7336-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]  ❯ createError src/state/openclaw-state-worker-error-identity.ts:272:14
+7337-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]     270|       return new SessionMetadataUnavailableError(node.reason, undefine…
+7338-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]     271|     case "error":
+7339-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]     272|       return new Error(node.message);
+7340-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]        |              ^
+7341-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]     273|     case "mcp-oauth-corruption":
+7342-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]     274|       return new McpOAuthStoreCorruptionError("", "");
+7343-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]  ❯ src/state/openclaw-state-worker-error.ts:199:14
+7344-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]  ❯ decodeErrorGraph src/state/openclaw-state-worker-error.ts:192:26
+7345-[shard-failure:core-runtime-infra-storage-state-hosted-31:tail]  ❯ hydrateOpenClawStateWorkerError src/state/openclaw-state-worker-error.ts:277:57

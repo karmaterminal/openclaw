@@ -1,0 +1,39 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "shard": "compact-large-19",
+  "configs": [
+    "test/vitest/vitest.gateway-server-isolated.config.ts",
+    "test/vitest/vitest.gateway-database-workers.config.ts",
+    "test/vitest/vitest.gateway-methods.config.ts",
+    "test/vitest/vitest.gateway-methods-isolated.config.ts",
+    "test/vitest/vitest.agents-support.config.ts",
+    "test/vitest/vitest.infra.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-large-19)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 1513
+    }
+  ],
+  "tests": {
+    "passed": 2965,
+    "failed": 1
+  },
+  "failure_count": 1,
+  "failures": [
+    {
+      "gate": "test shard (compact-large-19)",
+      "kind": "test",
+      "detail": "infra  src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

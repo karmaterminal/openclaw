@@ -1,0 +1,88 @@
+{
+  "receipt_kind": "shard-execution-routing-receipt",
+  "vehicle": "openclaw-bootstrap#1341",
+  "routing_contract_version": "2.0.0",
+  "ruleset_digest": "sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a",
+  "planner_digest": "sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c",
+  "target": {
+    "repo": "karmaterminal/openclaw",
+    "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+    "sha": "16d33a13897316d4cb92949901f57079fbb988f3"
+  },
+  "workflow": {
+    "repo": "karmaterminal/openclaw-bootstrap",
+    "sha": "844e500c3ea3abdaca913a2bbbbc49f84b496c8f"
+  },
+  "batch": {
+    "batch_id": "local-batch-064",
+    "batch_name": "compact-large-19",
+    "check_name": "compact-large-19",
+    "lane": "self-hosted",
+    "selected_execution_class": "self-hosted",
+    "shard_count": 1,
+    "max_concurrent_shards": 1,
+    "resolved_slots": 1,
+    "requires_dist": false,
+    "runtime_artifact_contract": null
+  },
+  "worker": {
+    "runner_name": "oc-8cpu-32gb-dx6fd-runner-fl84s",
+    "runner_environment": "self-hosted",
+    "worker_pool": "self-hosted",
+    "runner_os": "Linux",
+    "runner_arch": "X64"
+  },
+  "execution": {
+    "run_id": "47289609667",
+    "run_attempt": 1,
+    "job": "test-shard-arc-early",
+    "started_at": "2026-12-04T08:27:37Z",
+    "completed_at": "2026-12-04T08:53:54Z",
+    "queue_seconds": null,
+    "runtime_seconds": 1577,
+    "rc": 1,
+    "step_outcome": "failure",
+    "conclusion": "failure",
+    "resource_usage": {
+      "collector": "gnu-time-v",
+      "user_cpu_seconds": 5681.29,
+      "system_cpu_seconds": 625.58,
+      "total_cpu_seconds": 6306.87,
+      "peak_rss_kb": 4490544,
+      "raw_file": "batch-resource-usage.txt"
+    }
+  },
+  "shards": [
+    {
+      "check_name": "checks-node-compact-large-19",
+      "shard_name": "compact-large-19",
+      "kind": "node-core",
+      "capability_class": "host_local",
+      "weight_class": "large",
+      "weight_seconds": 207,
+      "requires_dist": false,
+      "pretest_build_mode": null,
+      "selected_execution_class": "self-hosted",
+      "lane": "self-hosted",
+      "result": "failure",
+      "rc": 1,
+      "tests": {
+        "passed": 2965,
+        "failed": 1
+      },
+      "failure_count": 1,
+      "retry_count": 0,
+      "failure_phase": null,
+      "pretest_build_status": "not-required",
+      "results_dir": "node-compact-large-19",
+      "resource_usage": {
+        "collector": "gnu-time-v",
+        "user_cpu_seconds": 5643.32,
+        "system_cpu_seconds": 595.47,
+        "total_cpu_seconds": 6238.79,
+        "peak_rss_kb": 4490544,
+        "raw_file": "node-compact-large-19/resource-usage.txt"
+      }
+    }
+  ]
+}
