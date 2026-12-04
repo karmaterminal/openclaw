@@ -1,0 +1,49 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "shard": "compact-large-15",
+  "configs": [
+    "test/vitest/vitest.gateway-server-isolated.config.ts",
+    "test/vitest/vitest.gateway-database-workers.config.ts",
+    "test/vitest/vitest.gateway-methods.config.ts",
+    "test/vitest/vitest.gateway-methods-isolated.config.ts",
+    "test/vitest/vitest.agents-support.config.ts",
+    "test/vitest/vitest.infra.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-large-15)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 1252
+    }
+  ],
+  "tests": {
+    "passed": 2820,
+    "failed": 3
+  },
+  "failure_count": 3,
+  "failures": [
+    {
+      "gate": "test shard (compact-large-15)",
+      "kind": "test",
+      "detail": "agents-support  src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched"
+    },
+    {
+      "gate": "test shard (compact-large-15)",
+      "kind": "test",
+      "detail": "agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart"
+    },
+    {
+      "gate": "test shard (compact-large-15)",
+      "kind": "test",
+      "detail": "agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

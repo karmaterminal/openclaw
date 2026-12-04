@@ -1,0 +1,5 @@
+16d33a1389 fix(build): allocate +2,504 plugin SDK declaration bytes for the #1001-open sovereign-prompt contracts
+91569d0ae8 Merge #1595 (7280bb3d, codeagent/cont-v9-steer-withdrawn-fixture) into the candidate composite
+1e81f87f2d Merge #1597 (489814b6, codeagent/cont-v9-restart-drain-hook) into the candidate composite
+7280bb3dc1 test(reply): adopt before turn work in the withdrawn-steer custody fixture
+489814b6dc fix(sessions): retire waiting mailbox turns at the restart shutdown commit again

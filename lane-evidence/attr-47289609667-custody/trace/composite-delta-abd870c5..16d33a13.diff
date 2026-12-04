@@ -1,0 +1,220 @@
+diff --git a/docs/absorb/cont-v9-resolutions.md b/docs/absorb/cont-v9-resolutions.md
+index 3b9e426d68..b24caafced 100644
+--- a/docs/absorb/cont-v9-resolutions.md
++++ b/docs/absorb/cont-v9-resolutions.md
+@@ -256,6 +256,7 @@ Upstream took agent schemas 42 (tool usage), 43 (pending-input endings), 44 (mem
+ | src/state/state-upgrade-databases.ts                                                                                                                                                                                                                                                                        | post-merge fix                                                    | `floorRaisingDatabases()` keeps a v43+ agent store additive through the fork's 46 (range ends at `AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION`, not upstream's 45)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | upstream's range ("revisit when a later step raises the floor") ended at its own last step; the fork's 46 adds only the authority table and its publication keeps a v43+ floor (`finishAgentSchemaMigration`), so trial upgrades took a needless agent image and refused stores outside restorable paths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | src/state/state-upgrade.test.ts (rising-floor trial case), src/state/state-upgrade-databases.test.ts (upstream tests)                                                                                                                                                                                                                                                                                                                                            |
+ | src/state/openclaw-agent-pending-inputs-schema.test.ts                                                                                                                                                                                                                                                      | fork exception in an upstream test                                | the synthetic v42 stores also drop the fork's `session_recipient_authority` table                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | upstream builds "v42" from the current SQL; with the fork's table it is neither upstream-42 nor fleet-42, and the fleet bridge refuses it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | itself                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+ | scripts/lib/plugin-sdk-declaration-budget.mts                                                                                                                                                                                                                                                               | allocation                                                        | ratchet 5,361,000 (+41,000 over upstream's 5,320,000)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | continuation's published declarations: candidate 5,425,614 bytes vs upstream 7e596ee06d 5,386,324 (upstream is already 788 bytes over its own window), delta 39,290 after the wake type change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | build `check-plugin-sdk-exports`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
++| scripts/lib/plugin-sdk-declaration-budget.mts                                                                                                                                                                                                                                                               | allocation                                                        | ratchet 5,363,504 (+43,504 over upstream's 5,320,000; variance window unchanged at 65,536, effective cap 5,429,040)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the #1001-open sovereign-prompt contracts (+2,463: `sovereignPrompts` config/schema field, `SovereignPromptSpans`, `SovereignPromptVerification`, `SessionSystemPromptReport.sovereign`, base-prompt callback) and the continuation `busySkipBackoff` JSDoc correction (+41): fork base 151019db 5,425,609 bytes -> abd870c5 5,428,113, +2,504, which keeps the base's 927-byte headroom instead of consuming it (🌫's diagnosis, #sprites msg 1578089605885075527)                                                                                                                                                                                                                                                                                                                                                                                                                | build `check-plugin-sdk-exports`; `test/scripts/plugin-sdk-declaration-budget.test.ts`                                                                                                                                                                                                                                                                                                                                                                           |
+ | src/gateway/server-restart-sentinel.ts, server-restart-sentinel-delivery.ts, src/infra/session-delivery-queue.records.ts                                                                                                                                                                                    | post-merge fix (ronan ruling)                                     | UP's no-implicit-agent-work boundary: a plain restart sentinel publishes only its passive notice (route captured before publication, base-session routing merged into partial thread metadata) and enqueues no session delivery. The fork's `restart-sentinel-wake:` diagnostic systemEvent (enqueue before the consume, drain after) is removed, and leftover rows with that key are inert like UP's legacy rows. An explicit `payload.continuation` keeps its durable `restart-sentinel:` handoff: enqueued before the guarded compare-delete, drained only after it; a failed consume runs nothing this lifetime and the revision-keyed row replays once later                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | base-carried since cont-v7 (b5141eb8f3 added a diagnostic wake for every plain restart); UP's `stops delivery when guarded sentinel consumption fails` and both passive-notice route tests went red on the wake's session delivery and agent session event                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | server-restart-sentinel.test.ts (UP's 3, unchanged); continuation-delivery.test.ts                                                                                                                                                                                                                                                                                                                                                                               |
+ | src/agents/subagents/announce/subagent-announce-result.ts                                                                                                                                                                                                                                                   | post-merge fix (review F1)                                        | the exact-run result projection keeps `message.api` beside content/stopReason/phase, so `resolveRawAssistantAnswerParts` applies UP's rule that only signed unphased items are the answer of an OpenAI Responses message; an unsigned item ending in a continuation marker no longer reaches `coordinateSubagentContinuation`. Non-Responses signatures (Gemini thought signatures) still select every text item, as UP's #203174 fix requires. The announce text still comes from the visible-text projection; only the raw selection (continuation items, terminal disposition) follows UP's Responses rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | UP's selection keys on `lastAssistant.api`; the fork's projection (UP's own, which drops `api`) fed it to the fork's `continuationParts` and returned both items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | subagent-announce-result.test.ts (`selects %s continuation items around a signed unphased answer`, new)                                                                                                                                                                                                                                                                                                                                                          |
+ | src/agents/embedded-agent-runner/exact-compaction-replay.ts, exact-replay-facts.ts                                                                                                                                                                                                                          | post-merge fix (review F2)                                        | the fact-based replay adapter now honours the repair kernel's `sanitizeContinueDelegate` update: `collectBlock` measures the redacted `continue_delegate` arguments while the payload is available (`continueDelegateSanitizedCharsDelta`), and the adapter applies that delta once (an unmeasurable payload leaves `assistantChars` unknown). UP's adapter object is unchanged, wrapped by `withContinueDelegateSanitizeFacts`. Metrics only; the facts never carried the attachment bytes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | UP's fact adapter ignored the fork's `sanitizeContinueDelegate` request, so `assistantChars` kept the stored attachment size and detached compaction metrics diverged from ordinary replay (`tool-call-shared.ts` adapter)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | exact-compaction-replay.test.ts (`charges a completed continue_delegate call …`, new; array oracle)                                                                                                                                                                                                                                                                                                                                                              |
+diff --git a/scripts/lib/plugin-sdk-declaration-budget.mts b/scripts/lib/plugin-sdk-declaration-budget.mts
+index 8a7bb6b6d0..1ea3ec82f5 100644
+--- a/scripts/lib/plugin-sdk-declaration-budget.mts
++++ b/scripts/lib/plugin-sdk-declaration-budget.mts
+@@ -3,8 +3,10 @@
+ // the cap exists to force a conscious decision on published declaration growth.
+ // Frond (karmaterminal): +41,000 for continuation's published declarations (cont-v9 measured on
+ // ronan: upstream 7e596ee06d 5,386,324 bytes, already 788 over its own window; candidate
+-// 5,425,614, delta 39,290).
+-export const MAX_PUBLIC_PLUGIN_SDK_DECLARATION_BYTES = 5_361_000;
++// 5,425,614, delta 39,290), then +2,504 for the #1001-open sovereign-prompt contracts (2,463) and
++// the continuation busySkipBackoff JSDoc correction (41): 151019db 5,425,609 -> abd870c5 5,428,113,
++// keeping the 927-byte headroom under the window (🌫's diagnosis, 2026-12-03).
++export const MAX_PUBLIC_PLUGIN_SDK_DECLARATION_BYTES = 5_363_504;
+ // Rolldown can repartition equivalent declaration chunks between clean builds; measured spread is
+ // about 29 KiB across hosts. Keep one 64 KiB scheduling window above the intentional size ratchet.
+ export const PLUGIN_SDK_DECLARATION_OUTPUT_VARIANCE_BYTES = 64 * 1024;
+diff --git a/src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts b/src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+index 1b5d412069..ebd873fa23 100644
+--- a/src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
++++ b/src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts
+@@ -34,6 +34,7 @@ import {
+ import { MessageInjectionWithdrawnError } from "./message-injection-authority.js";
+ import { enqueueFollowupRun, type FollowupRun } from "./queue.js";
+ import { clearSessionQueues } from "./queue/cleanup.js";
++import { admitFollowupRunLifecycle } from "./queue/lifecycle.js";
+ import { getExistingFollowupQueue } from "./queue/state.js";
+ import {
+   REPLY_OPERATION_RUN_STATE,
+@@ -325,7 +326,11 @@ describe("question response custody through reply adoption", () => {
+       const key = "agent:main:steer-outcome-" + outcome;
+       const first = createQueueTestRun({ prompt: "first", messageId: "first" });
+       const abandoned = vi.fn();
+-      const followup = vi.fn(async (_run: FollowupRun) => {});
++      // Like the real followup runner, adopt before turn work: the drain releases an
++      // unadopted source on a normal return instead of consuming it.
++      const followup = vi.fn(async (run: FollowupRun) => {
++        await admitFollowupRunLifecycle(run);
++      });
+       onTestFinished(() => void clearSessionQueues([key]));
+       const wait = (gate: PromiseLike<unknown>, work: PromiseLike<unknown>, message: string) =>
+         withinTest(awaitGateBeforeSettlement(gate, work, message), signal);
+diff --git a/src/auto-reply/reply/dispatch-from-config.ingress-cancellation.test.ts b/src/auto-reply/reply/dispatch-from-config.ingress-cancellation.test.ts
+index a2f0efe126..a384013fef 100644
+--- a/src/auto-reply/reply/dispatch-from-config.ingress-cancellation.test.ts
++++ b/src/auto-reply/reply/dispatch-from-config.ingress-cancellation.test.ts
+@@ -15,6 +15,10 @@ import {
+   markGatewayRestartDraining,
+   resetGatewayWorkAdmission,
+ } from "../../process/gateway-work-admission.js";
++import {
++  captureSessionControllerStop,
++  stopSession,
++} from "../../sessions/session-controller.stop.js";
+ import { testing as controllerTesting } from "../../sessions/session-controller.test-support.js";
+ import { createInboundDebouncer } from "../inbound-debounce.js";
+ import type { MsgContext } from "../templating.js";
+@@ -306,8 +310,8 @@ describe("queued ingress cancellation through the reply terminal path", () => {
+     });
+   });
+ 
+-  it("cancels a waiting durable turn on gateway restart without charging its retry budget", async () => {
+-    // Bind the mailbox restart listener to a fresh drain signal for this case.
++  it("cancels a waiting durable turn when restart shutdown commits without charging its retry budget", async () => {
++    // Start from open admission; this case begins its own restart drain.
+     resetGatewayWorkAdmission();
+     await withTempState(async (stateDir) => {
+       const key = "agent:main:discord:direct:ingress-restart";
+@@ -315,6 +319,7 @@ describe("queued ingress cancellation through the reply terminal path", () => {
+       await queue.enqueue("restart-waiting", { text: "a" }, { laneKey: "lane-a" });
+       const cancelled = vi.fn();
+       const abandoned = vi.fn();
++      let queued: FollowupRun | undefined;
+       const drain = createChannelIngressDrain({
+         queue,
+         retryPolicy: ONE_ATTEMPT,
+@@ -336,6 +341,7 @@ describe("queued ingress cancellation through the reply terminal path", () => {
+             turnAdoptionLifecycle:
+               bindIngressLifecycleToReplyOptions(observed).turnAdoptionLifecycle,
+           };
++          queued = run;
+           expect(enqueueFollowupRun(key, run, QUEUE_SETTINGS, "message-id", undefined, false)).toBe(
+             true,
+           );
+@@ -350,8 +356,8 @@ describe("queued ingress cancellation through the reply terminal path", () => {
+           expect.objectContaining({ id: "restart-waiting", attempts: 0 }),
+         ]);
+ 
+-        // Restart relinquishes the waiting turn on purpose. With one attempt and
+-        // no age floor, an abandonment here would dead-letter the row at once.
++        // Restart relinquishes the waiting turn on purpose once its shutdown commits.
++        // With one attempt and no age floor, an abandonment would dead-letter the row at once.
+         const settled = Promise.race([
+           observeChannelIngressQueueWrite(queue, "release", "restart-waiting").then(
+             (written) => written && "release",
+@@ -361,6 +367,13 @@ describe("queued ingress cancellation through the reply terminal path", () => {
+           ),
+         ]);
+         markGatewayRestartDraining();
++        // Draining alone keeps the turn for the shutdown owner's capture.
++        expect(cancelled).not.toHaveBeenCalled();
++        expect(abandoned).not.toHaveBeenCalled();
++        await stopSession({
++          source: "restart",
++          capture: captureSessionControllerStop({ inputs: [queued!.controllerInput!] }),
++        }).completed;
+         await expect(settled).resolves.toBe("release");
+         expect(cancelled).toHaveBeenCalledOnce();
+         expect(abandoned).not.toHaveBeenCalled();
+diff --git a/src/sessions/session-controller.mailbox-cleanup.ts b/src/sessions/session-controller.mailbox-cleanup.ts
+index afab73814b..a920df144f 100644
+--- a/src/sessions/session-controller.mailbox-cleanup.ts
++++ b/src/sessions/session-controller.mailbox-cleanup.ts
+@@ -1,6 +1,5 @@
+-import { createAgentRunRestartAbortError } from "../agents/run-termination.js";
++/** Captured mailbox batch cleanup and summary bookkeeping. */
+ import type { FollowupRun } from "../auto-reply/reply/queue/types.js";
+-import { getGatewayRestartDrainSignal } from "../process/gateway-work-admission.js";
+ import { defaultRuntime } from "../runtime.js";
+ import { isCurrentSessionControllerTurnInput } from "./session-controller.context.js";
+ import type {
+@@ -9,15 +8,9 @@ import type {
+ } from "./session-controller.contracts.js";
+ import {
+   abortSessionControllerInput,
+-  completeSessionControllerSourceLifecycle,
+   retireSessionControllerInput,
+ } from "./session-controller.mailbox-source.js";
+-import { runWithSessionControllerCleanup } from "./session-controller.owner-context.js";
+-import { sessionControllers } from "./session-controller.state.js";
+-
+-let followedRestartDrainSignal: AbortSignal | undefined;
+ 
+-/** Captured mailbox batch cleanup and summary bookkeeping. */
+ /** Snapshots aggregate summary sources shared by selection and captured cleanup. */
+ export function captureSessionControllerMailboxSummarySources(
+   mailbox: SessionControllerMailbox,
+@@ -175,50 +168,3 @@ export function clearSessionControllerMailbox(
+   }
+   return cleared;
+ }
+-
+-/** Waiting inputs retire on restart; active producers remain with the shutdown drain owner. */
+-export function bindSessionControllerMailboxRestartDrain(): void {
+-  const signal = getGatewayRestartDrainSignal();
+-  if (followedRestartDrainSignal === signal) {
+-    return;
+-  }
+-  followedRestartDrainSignal = signal;
+-  signal.addEventListener(
+-    "abort",
+-    () => {
+-      // Capture owners before cleanup can mutate the registry or publish a successor.
+-      const mailboxes = [...sessionControllers.values()].flatMap((owner) =>
+-        owner.mailbox ? [owner.mailbox] : [],
+-      );
+-      // Restart may originate inside a turn; selection must not depend on its context.
+-      runWithSessionControllerCleanup(() => {
+-        for (const mailbox of mailboxes) {
+-          const waiting = mailbox.entries.filter(
+-            (input) => (!input.claim || input.claim.released) && input.phase !== "injecting",
+-          );
+-          clearSessionControllerMailbox(
+-            mailbox,
+-            completeRestartClearedSource,
+-            waiting,
+-            undefined,
+-            createAgentRunRestartAbortError(),
+-          );
+-        }
+-      });
+-    },
+-    { once: true },
+-  );
+-}
+-
+-// Use the existing source custody without submitting missing followup work.
+-// Shutdown relinquishes waiting turns on purpose: cancellation, not abandonment.
+-function completeRestartClearedSource(source: FollowupRun): void {
+-  const input = source.controllerInput;
+-  if (input) {
+-    completeSessionControllerSourceLifecycle(
+-      source,
+-      source.controllerClaim?.custody ?? input.custody,
+-      "cancelled",
+-    );
+-  }
+-}
+diff --git a/src/sessions/session-controller.mailbox.ts b/src/sessions/session-controller.mailbox.ts
+index 207eec9396..e1dc22466d 100644
+--- a/src/sessions/session-controller.mailbox.ts
++++ b/src/sessions/session-controller.mailbox.ts
+@@ -20,7 +20,6 @@ import {
+   type SessionControllerSourceAdapter,
+ } from "./session-controller.contracts.js";
+ import { logSessionControllerSourceClaim } from "./session-controller.diagnostics.js";
+-import { bindSessionControllerMailboxRestartDrain } from "./session-controller.mailbox-cleanup.js";
+ import { pumpSessionControllerMailbox } from "./session-controller.mailbox-dispatch.js";
+ import {
+   bindSessionControllerSource,
+@@ -288,7 +287,6 @@ function reserveOrJoinSessionControllerSource(
+       retireSessionControllerInput(existing);
+     }
+   }
+-  bindSessionControllerMailboxRestartDrain();
+   const mailbox = getSessionControllerMailbox(key, target);
+   const cancellation = new AbortController();
+   const injectionOrder = createDeferredCore<boolean>();

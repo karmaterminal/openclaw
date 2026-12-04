@@ -1,0 +1,35 @@
+// Temporary runtime probe (untracked, removed after the run): records the worker's runtime.
+import fs from "node:fs";
+import { expect, it } from "vitest";
+
+it("records the test worker runtime", () => {
+  const out = process.env.ATTR_PROBE_OUT;
+  expect(out).toBeTruthy();
+  const cgroup = fs.readFileSync("/proc/self/cgroup", "utf8").trim().split(":").at(-1) ?? "";
+  const read = (p: string) => {
+    try {
+      return fs.readFileSync(p, "utf8").trim();
+    } catch {
+      return null;
+    }
+  };
+  const record = {
+    execPath: process.execPath,
+    version: process.version,
+    bun: (process.versions as Record<string, string | undefined>).bun ?? null,
+    execArgv: process.execArgv,
+    umask: process.umask().toString(8).padStart(4, "0"),
+    NO_COLOR: process.env.NO_COLOR ?? null,
+    FORCE_COLOR: process.env.FORCE_COLOR ?? null,
+    OPENCLAW_VITEST_RUNTIME: process.env.OPENCLAW_VITEST_RUNTIME ?? null,
+    cgroup,
+    memoryMax: read(`/sys/fs/cgroup${cgroup}/memory.max`),
+    cpuMax: read(`/sys/fs/cgroup${cgroup}/cpu.max`),
+    cwd: process.cwd(),
+    pid: process.pid,
+    ppid: process.ppid,
+  };
+  fs.writeFileSync(out!, JSON.stringify(record, null, 2) + "\n");
+  expect(record.version).toBe("v26.12.1");
+  expect(record.bun).toBeNull();
+});

@@ -1,0 +1,72 @@
+# path identity across SHAs (git diff --stat over the code under test and the shard's test harness)
+## abd870c5..16d33a13
+(empty = identical)
+## 151019db..16d33a13
+ .../subagents/spawn/subagent-spawn.continuation-operator-grant.test.ts  | 2 +-
+ test/vitest/vitest.extension-database-workers-paths.mjs                 | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+## 151019db..abd870c5
+ .../subagents/spawn/subagent-spawn.continuation-operator-grant.test.ts  | 2 +-
+ test/vitest/vitest.extension-database-workers-paths.mjs                 | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+## per-file blob ids
+src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+  151019db 60f9ed47266622b7c3468a3fb502e9c5c905ad21
+  abd870c5 60f9ed47266622b7c3468a3fb502e9c5c905ad21
+  16d33a13 60f9ed47266622b7c3468a3fb502e9c5c905ad21
+src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+  151019db 710c5d6a9d5456dd4a59de50bde69bcc2e961310
+  abd870c5 710c5d6a9d5456dd4a59de50bde69bcc2e961310
+  16d33a13 710c5d6a9d5456dd4a59de50bde69bcc2e961310
+src/agents/subagents/registry/subagent-registry-sweeper.ts
+  151019db 0433658c3aac4c3d13aa7f40649ce87ad5534cb9
+  abd870c5 0433658c3aac4c3d13aa7f40649ce87ad5534cb9
+  16d33a13 0433658c3aac4c3d13aa7f40649ce87ad5534cb9
+src/agents/subagents/registry/subagent-registry-sweep-accepted.ts
+  151019db 0f798cd6f499f911825c8c7eb3a77a1907dc33e8
+  abd870c5 0f798cd6f499f911825c8c7eb3a77a1907dc33e8
+  16d33a13 0f798cd6f499f911825c8c7eb3a77a1907dc33e8
+src/agents/subagents/registry/subagent-registry.ts
+  151019db c86ed855de9118641bf18fe6e8efea15c3f42fb2
+  abd870c5 c86ed855de9118641bf18fe6e8efea15c3f42fb2
+  16d33a13 c86ed855de9118641bf18fe6e8efea15c3f42fb2
+src/agents/subagents/registry/subagent-registry-spawn-acceptance.ts
+  151019db 8a3441321cc89ed053bd3436c51f30359d01d706
+  abd870c5 8a3441321cc89ed053bd3436c51f30359d01d706
+  16d33a13 8a3441321cc89ed053bd3436c51f30359d01d706
+src/agents/subagents/registry/subagent-registry-run-manager.ts
+  151019db 0a9d33ca16babfcab8d5caad1adbc00f53327c0b
+  abd870c5 0a9d33ca16babfcab8d5caad1adbc00f53327c0b
+  16d33a13 0a9d33ca16babfcab8d5caad1adbc00f53327c0b
+src/agents/spawn-pipeline.ts
+  151019db 764258c3c3d1de07545b7335e48e56b65d0e3239
+  abd870c5 764258c3c3d1de07545b7335e48e56b65d0e3239
+  16d33a13 764258c3c3d1de07545b7335e48e56b65d0e3239
+src/agents/subagents/spawn/subagent-spawn-cleanup.ts
+  151019db 1f8d3abd0be8b12810c911e8b9b2727b8e08356e
+  abd870c5 1f8d3abd0be8b12810c911e8b9b2727b8e08356e
+  16d33a13 1f8d3abd0be8b12810c911e8b9b2727b8e08356e
+src/agents/subagents/spawn/subagent-spawn-collector.ts
+  151019db 4c8a0f9fbc74ad4e8e61001a8574436afac0c56d
+  abd870c5 4c8a0f9fbc74ad4e8e61001a8574436afac0c56d
+  16d33a13 4c8a0f9fbc74ad4e8e61001a8574436afac0c56d
+src/process/gateway-work-admission.ts
+  151019db c7fb40f0a8fa5371afa84ded182b5617c2639306
+  abd870c5 c7fb40f0a8fa5371afa84ded182b5617c2639306
+  16d33a13 c7fb40f0a8fa5371afa84ded182b5617c2639306
+src/process/gateway-work-admission-state.ts
+  151019db 5ac845cfd5fd4fa460c74f046f64ea1d3db92bad
+  abd870c5 5ac845cfd5fd4fa460c74f046f64ea1d3db92bad
+  16d33a13 5ac845cfd5fd4fa460c74f046f64ea1d3db92bad
+test/non-isolated-runner.ts
+  151019db f05ec92f28f2a8a510ab24c225b87b636d662244
+  abd870c5 f05ec92f28f2a8a510ab24c225b87b636d662244
+  16d33a13 f05ec92f28f2a8a510ab24c225b87b636d662244
+test/vitest/vitest.agents-support.config.ts
+  151019db c0bfa6e87ebec45a6e42f3e848ccfeaf1d40b99d
+  abd870c5 c0bfa6e87ebec45a6e42f3e848ccfeaf1d40b99d
+  16d33a13 c0bfa6e87ebec45a6e42f3e848ccfeaf1d40b99d
+test/vitest/vitest.scoped-config.ts
+  151019db dcfc18f52865e0f92b4366f2e1de05fa37f4fdac
+  abd870c5 dcfc18f52865e0f92b4366f2e1de05fa37f4fdac
+  16d33a13 dcfc18f52865e0f92b4366f2e1de05fa37f4fdac

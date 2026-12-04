@@ -1,0 +1,1 @@
+{"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}

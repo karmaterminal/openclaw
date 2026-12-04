@@ -1,0 +1,75 @@
+[shard:agentic-agents-support-hosted-6]  ✓  agents-support  src/agents/subagents/registry/continuation-forest.maintenance.test.ts > the burning annex: store maintenance past the cap > when every room past the cap holds custody, the Gateway's pass leaves the store over it and says so once 1811ms
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  FAIL   agents-support  src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+[shard:agentic-agents-support-hosted-6] AssertionError: expected [] to deeply equal [ 'run-launch-dispatch' ]
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - Expected
+[shard:agentic-agents-support-hosted-6] + Received
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - [
+[shard:agentic-agents-support-hosted-6] -   "run-launch-dispatch",
+[shard:agentic-agents-support-hosted-6] - ]
+[shard:agentic-agents-support-hosted-6] + []
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  ❯ src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts:204:28
+[shard:agentic-agents-support-hosted-6]     202|   expect(dispatchAgent).not.toHaveBeenCalled();
+[shard:agentic-agents-support-hosted-6]     203|   // The idempotency key is the Gateway run id of the dispatched launc…
+[shard:agentic-agents-support-hosted-6]     204|   expect(successfulAborts).toEqual([runId]);
+[shard:agentic-agents-support-hosted-6]        |                            ^
+[shard:agentic-agents-support-hosted-6]     205|   expect(durable().get(runId)).toMatchObject({ collectorCompletion: { …
+[shard:agentic-agents-support-hosted-6]     206|   expect(durable().get(runId)?.launchDispatch).toBeUndefined();
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  FAIL   agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart
+[shard:agentic-agents-support-hosted-6] AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - Expected
+[shard:agentic-agents-support-hosted-6] + Received
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - [
+[shard:agentic-agents-support-hosted-6] -   "run-acceptance",
+[shard:agentic-agents-support-hosted-6] - ]
+[shard:agentic-agents-support-hosted-6] + []
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:349:30
+[shard:agentic-agents-support-hosted-6]     347|     await testing.sweepOnceForTests();
+[shard:agentic-agents-support-hosted-6]     348|     await testing.sweepOnceForTests();
+[shard:agentic-agents-support-hosted-6]     349|     expect(successfulAborts).toEqual([gatewayRunId]);
+[shard:agentic-agents-support-hosted-6]        |                              ^
+[shard:agentic-agents-support-hosted-6]     350|     expect(liveRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-6]     351|     expect(durableRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  FAIL   agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[shard:agentic-agents-support-hosted-6] AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - Expected
+[shard:agentic-agents-support-hosted-6] + Received
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] - [
+[shard:agentic-agents-support-hosted-6] -   "run-acceptance",
+[shard:agentic-agents-support-hosted-6] - ]
+[shard:agentic-agents-support-hosted-6] + []
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:666:30
+[shard:agentic-agents-support-hosted-6]     664|     abortSucceeds = true;
+[shard:agentic-agents-support-hosted-6]     665|     await testing.sweepOnceForTests();
+[shard:agentic-agents-support-hosted-6]     666|     expect(successfulAborts).toEqual([gatewayRunId]);
+[shard:agentic-agents-support-hosted-6]        |                              ^
+[shard:agentic-agents-support-hosted-6]     667|     expect(liveRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-6]     668|     expect(durableRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6]  Test Files  2 failed | 57 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  3 failed | 620 passed | 12 skipped (635)
+[shard:agentic-agents-support-hosted-6]    Start at  10:17:56
+[shard:agentic-agents-support-hosted-6]    Duration  112.88s (tests 75%, transform 17%, import 6%, worker 1%)
+[shard:agentic-agents-support-hosted-6] 
+[shard:agentic-agents-support-hosted-6] [test] failed 1 Vitest shard in 114.15s
+[shard:agentic-agents-support-hosted-6] [test] FAILED (exit 1)

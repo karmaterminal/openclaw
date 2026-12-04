@@ -1,0 +1,17 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "kind": "node-core",
+  "shard_group": "node-core",
+  "shard": "compact-large-15",
+  "check_name": "checks-node-compact-large-15",
+  "rc": 1,
+  "conclusion": "failure",
+  "pretest_build_status": "not-required",
+  "openclaw_tmp_root": {
+    "override": "/tmp/ocf30dbc/.oc-ci-tmp/smZ9/openclaw-tmp",
+    "status": "not-honored"
+  }
+}
