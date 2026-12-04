@@ -237,18 +237,41 @@ verbatim case passed in all five upstream stripe runs; in all five it overlapped
 | up-pair5-r09 | 0 | 5 | 9/0 | 2 | 131 | ok |  |
 | up-pair5-r10 | 0 | 5 | 9/0 | 2 | 128 | ok |  |
 
+### pair2 ×10 at `abd870c5` (settle-turnover + verbatim only, 2 files / 6 tests, 2 workers)
+
+| run | rc | tests pass/fail | workers | wall s | verbatim case 2 | reds |
+| --- | --- | --- | --- | --- | --- | --- |
+| pair2-r01 | 1 | 4/2 | 2 | 363 | ok | settle-turnover "explicit stop" hung 120 s at its first ROOT turn (second worker idle), "model error" cascaded |
+| pair2-r02 | 0 | 6/0 | 2 | 145 | ok |  |
+| pair2-r03 | 1 | 5/1 | 2 | 139 | FAIL | **verbatim case 2 `agent.wait` → `status: "error"` in 5957 ms (CI's exact shape)**, overlapping settle-turnover "none"/"requester reset" |
+| pair2-r04 | 0 | 6/0 | 2 | 146 | ok |  |
+| pair2-r05 | 0 | 6/0 | 2 | 145 | ok |  |
+| pair2-r06 | 0 | 6/0 | 2 | 147 | ok |  |
+| pair2-r07 | 0 | 6/0 | 2 | 143 | ok |  |
+| pair2-r08 | 0 | 6/0 | 2 | 142 | ok |  |
+| pair2-r09 | 0 | 6/0 | 2 | 139 | ok |  |
+| pair2-r10 | 0 | 6/0 | 2 | 141 | ok |  |
+
+### Logged stripe7 runs at upstream `7e596ee0` (`groups-stripe7-filelog.json`, gateway logs collected)
+
+| run | rc | tests | verbatim case 2 | red case | gateway log evidence |
+| --- | --- | --- | --- | --- | --- |
+| up-stripe7diag-r01 | 1 | 45/4 | ok | settle-turnover case "none" hung 120 s, cases 2–4 cascaded | worker 131: boot 05:49:10.39; **05:49:12.252 `message processed … outcome=error duration=872ms error="AggregateError: SQLite worker failure and cleanup failed"`**; 05:49:12.272 `schema-missing` sweep — identical to the composite records |
+| up-stripe7diag-r02 | 0 | 49/0 | ok | — | no `SQLite worker failure` record |
+| up-stripe7diag-r03 | 0 | 49/0 | ok | — | no `SQLite worker failure` record |
+
 ## Classification
 
 **SHARED** for both failure modes this lane observed; **the CI-shaped red of verbatim case 2 (`agent.wait` → `status: "error"`)**
-**reproduced only at the composite in CI-shaped runs (2/5 stripe runs), never at upstream (0/5 stripe, 0/10 pair5) and never in**
-**the 6 logged composite runs** — too few upstream reds of that exact case to call it COMPOSITE on the case alone, and the
+**reproduced only at the composite (2/5 stripe runs and 1/10 bare-pair runs, CI-shaped), never at upstream (0/5 stripe, 0/10 pair5,**
+**0/3 logged) and never in the 6 logged composite runs** — too few upstream reds of that exact case to call it COMPOSITE on the case alone, and the
 mechanism behind it is shared:
 
 1. First-turn failure family (a fresh gateway's first `main` turn ends in `AggregateError: SQLite worker failure and cleanup failed`
    ≈1–2 s after boot, with the agent store reported `schema-missing` at that instant; the parent run's `agent.wait` then answers
    `status: "error"`, or a test waiting for a spawn hangs to its timeout). Composite: verbatim case 2 in CI (5.1 s) and in stripe runs
-   01 and 03 (6–7 s, CI's shape); settle-turnover first-turn hangs in stripe 03, logged 02 and 04; yield-wait-scope in stripe 01 and
-   logged 05. Upstream: settle-turnover "model error" first-turn hang in stripe run 04. Every file on the path is byte-identical
+   01 and 03 and bare-pair run 03 (6–7 s, CI's shape); settle-turnover first-turn hangs in stripe 03, logged 02 and 04, bare-pair 01;
+   yield-wait-scope in stripe 01 and logged 05. Upstream: settle-turnover "model error" first-turn hang in stripe run 04. Every file on the path is byte-identical
    at `7e596ee0`, and the logged upstream stripe run 01 caught the identical record at upstream (`AggregateError: SQLite worker
    failure and cleanup failed`, 872 ms turn, agent store `schema-missing` 20 ms later). The exact inner errors are not logged at any
    level (named gap below).
@@ -264,7 +287,9 @@ pair5 = 5 files / 9 tests):
 | pair5 | abd870c5 | 10 | 1 | 0 | case 2 via history refusal ×1 |
 | stripe7 (CI env) | abd870c5 | 5 | 3 | **2** (runs 01, 03) | yield-wait-scope spawn timeout ×1; settle-turnover first-turn hang + cascade ×1; case 1 via history refusal ×1 |
 | stripe7 (file log) | abd870c5 | 6 | 3 | 0 | settle-turnover first-turn hang ×2 (one with cascade); yield-wait-scope spawn timeout ×1 |
+| pair2 (bare pair) | abd870c5 | 10 | 2 | **1** (run 03, 5957 ms) | settle-turnover first-turn hang + cascade ×1 (sibling worker idle) |
 | stripe7 (CI env) | 7e596ee0 | 5 | 1 | 0 | settle-turnover first-turn hang ×1 |
+| stripe7 (file log) | 7e596ee0 | 3 | 1 | 0 | settle-turnover first-turn hang + cascade ×1 (AggregateError logged) |
 | pair5 | 7e596ee0 | 10 | 1 | 0 | case 1 via history refusal ×1 |
 
 What distinguishes the CI red is not the interleaving: durations are the same at both SHAs, and the overlap partner is drift. The
@@ -272,6 +297,11 @@ only lead specific to verbatim case 2 is that its failing instances (CI, composi
 whole-bundle replay) all ran after many gateways had booted and closed in the same worker process (`isolate: false`), whereas
 the file alone is green; the first-turn failure needs no second worker (first lane's one-worker red) but the two-worker
 stripe reproduces it about one run in two at the composite and about one in five at upstream.
+
+Idle-sibling observation (bare pair, composite, run 01): settle-turnover case 3 ("explicit stop") hung at its first ROOT turn
+starting at 121.0 s, after the verbatim file had finished at 116.2 s, so the second worker was idle; case 4 then cascaded. The
+first-turn failure therefore needs neither a concurrent sibling nor the stripe's preceding files in the same process (two
+settle-turnover cases had just passed in that worker), consistent with the first lane's one-worker red.
 
 Instrumentation that would settle the cause (none applied here, test runs only): (a) log the AggregateError's `errors` (worker
 failure + cleanup failure) where `message processed … outcome=error` is emitted (`src/logging/diagnostic.ts:381-389`) or in
@@ -290,4 +320,6 @@ the gateway-server stripes, which costs nothing measurable here (logged runs too
 | 2026-12-04T04:57Z | `8a7ec038bba3a37dff382f040379d652d8f1b58c` | logged stripe runs 04–06, mechanism write-up, upstream controls driver |
 | 2026-12-04T05:08Z | `2a0edb3cc17b1501f1ef8627ff53fdacedda6f0f` | upstream stripe run 01, vendored isolation wrapper, incident rows |
 | 2026-12-04T05:46Z | `ccafc373c674f70a4cc8c08a174f33cf958abcac` | upstream stripe runs 02–05, upstream pair5 runs 01–07 |
+| 2026-12-04T06:00Z | `19c7508538d441b1a04524d7b102b6cf531db740` | upstream pair5 runs 08–10, logged upstream stripe run 01, classification |
+| final | see `git log -1` on the branch | logged upstream runs 02–03, bare pair ×10, this file |
 
