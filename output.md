@@ -5,7 +5,28 @@ PR, no Mode-B dispatch, no deploy. All evidence under `lane-evidence/attr-472896
 
 ## Verdict
 
-**VERDICT-PLACEHOLDER**
+**CARRIED** (not cleared). The three reds are one pre-existing timing race in these fork-only test fixtures that is
+present, byte-identical, at the fork base `151019db`, at the previous composite `abd870c5` and at `16d33a13`:
+
+- the identical assertion (`expect(successfulAborts).toEqual([<runId>])` → `[]` after `restartFrom()` + sweeps) reds in
+  isolation (one worker, CI inputs) at **all three SHAs**: spawn-acceptance 5/9 at 16d33a13, 6/9 at abd870c5, 5/7 at
+  151019db; launch-dispatch 2/9, 1/9, 1/7 (§4-§5), including CI's exact T3 at abd870c5 and 151019db and CI's exact T11
+  at abd870c5;
+- CI itself had the same T10 red at the fork base (run `46491089202`, `compact-large-18`, same assertion and line);
+- the composite delta `abd870c5..16d33a13` touches nothing on the path (`git diff --stat` empty over the code under
+  test and the harness; #1597's removed drain-signal listener is not reached by these fixtures and the instrumented runs
+  show 0 drain-aborted sweeps) (§2);
+- the mechanism is pinned by instrumentation (§6): `activateSubagentRegistry` schedules a 0 ms sweeper tick; when it
+  enters `sweepOnce` first, every `testing.sweepOnceForTests()` the test issues returns at the single-flight guard
+  (`subagent-registry-sweeper.ts:167-169`) and the abort lands after the assertion. CI's 4-fork contention (the file was
+  the 2nd to start in the sub-run) makes the losing order likelier, which is why the batch reds cluster there, but one
+  worker on an otherwise loaded host reproduces it too.
+
+Not COMPOSITE: no cause exists in the delta, and abd870c5 reds the same way. Not BATCH-ONLY: isolation is red. Not
+CI-ENV: all CI inputs were matched and proven inside the workers, and the reds reproduce locally. The shard-replay pair
+asymmetry of round 1 (§7) is load-confounded and does not survive the isolation evidence; round 2 is recorded below.
+A repair belongs to the fixture/sweeper owner (make `sweepOnceForTests` join an in-flight pass, or have the restart
+fixture await the activation tick); it is outside this evidence-only lane.
 
 ## Named refs
 
@@ -124,7 +145,7 @@ is CI's own input for this bundle (kept to reproduce the contention; each SHA ha
 
 | run | head | window (UTC) | loadavg start → end | rc | totals | agents-support | reds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| round 1, 16d33a13 | this branch (`99c4e5b8`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
+| round 1, 16d33a13 | this branch (`11a38759`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
 | round 1, abd870c5 | `abd870c5` | 12:14 → 12:53 | 8.85 → 1.60 | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
 | round 2, abd870c5 (reverse order) | | ROUND2-PLACEHOLDER-A | | | | | |
 | round 2, 16d33a13 | | ROUND2-PLACEHOLDER-B | | | | | |
