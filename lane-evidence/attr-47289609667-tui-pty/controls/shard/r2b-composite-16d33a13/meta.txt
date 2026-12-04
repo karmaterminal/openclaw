@@ -1,0 +1,16 @@
+label=r2b-composite-16d33a13
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+tree=/tmp/attr-47289609667-ctrl.0KPNkw/composite-16d33a13
+node=v26.12.1
+runtime_root=/tmp/ocXGpMh2/.oc-ci-tmp/sdDT
+umask=0022
+include=null
+groups=[{"configs":["test/vitest/vitest.tui-pty.config.ts"],"env":{"OPENCLAW_TUI_PTY_INCLUDE_LOCAL":"1","OPENCLAW_TUI_PTY_USE_BUILT_CLI":"1","OPENCLAW_VITEST_MAX_WORKERS":"2"},"includePatterns":null,"shard_name":"core-runtime-tui-pty"}]
+cgroup=0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-u395115.scope
+cpu_quota=300000 100000
+started_at=2026-12-04T14:54:18Z
+loadavg_before=2.30 3.03 4.27 2/1728 2262433
+rc=0
+seconds=434
+ended_at=2026-12-04T15:01:32Z
+loadavg_after=2.75 2.73 3.69 3/1765 2386009

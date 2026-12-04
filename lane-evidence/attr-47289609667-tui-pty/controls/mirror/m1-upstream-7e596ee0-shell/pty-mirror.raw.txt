@@ -1,0 +1,101 @@
+[?25l│
+[?25h◇  
+[2K
+OpenClaw 2026.11.12 (7e596ee) — I'm not AI-powered, I'm AI-possessed. Big difference.
+
+[?2004h[>7u[?u]7501;?\[c[?25l[?2026h openclaw tui - local embedded - agent main - session main                                          [0m]8;;
+[0m]8;;
+ ⠋ starting up • 0s | subscribing to session events                                                 [0m]8;;
+ agent main | session main | unknown | deliver:off | tokens ?                                       [0m]8;;
+────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[7m [27m                                                                                                   [0m]8;;
+────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[?2026h[3A[2K ⠙ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[1G[?25l[?2026h[3A[2K ⠹ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[3A[2K ⠸ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[3A[2K ⠼ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[3A[2K ⠴ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[3A[2K ⠦ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[3A[2K ⠧ starting up • 0s | subscribing to session events                                                 [0m]8;;[?2026l[3B[1G[?25l[?2026h[2J[H[3J openclaw tui - local embedded - agent main - session main                                          [0m]8;;
+[0m]8;;
+ session agent:main:main                                                                            [0m]8;;
+ local ready | idle                                                                                 [0m]8;;
+ agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[7m [27m                                                                                                   [0m]8;;
+────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[?25l[?2026h[3A[2K[0m]8;;
+[2K Allow local shell commands for this session?                                                       [0m]8;;
+[2K[0m]8;;
+[2K This runs commands on YOUR machine (not the gateway) and may delete files or reveal secrets.       [0m]8;;
+[2K[0m]8;;
+[2K Select Yes/No (arrows + Enter), Esc to cancel.                                                     [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K──────────[0m]8;;search: > [7m [27m                                                                     [0m]8;;──────────[0m]8;;
+[2K          [0m]8;;                                                                                [0m]8;;          [0m]8;;
+[2K          [0m]8;;→ No                                                                            [0m]8;;          [0m]8;;
+[2K          [0m]8;;  Yes                                                                           [0m]8;;          [0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;
+[2K[0m]8;;[?2026l[16A[21G[?25l[?25l[?2026h[4A[2K[0m]8;;
+[2K local shell: enabled for this session                                                              [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K
+[2K[14A[?2026l[1A[1G[?25l[?2026h[3A[2K[0m]8;;
+[2K [local] $ node -e "console.log('T06_STDOUT'); console.error('T06_STDERR');                         [0m]8;;
+[2K console.log('T06_ENV='+process.env.OPENCLAW_SHELL); process.exitCode=7"                            [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[?2026h[3A[2K[0m]8;;
+[2K [local] T06_STDOUT                                                                                 [0m]8;;
+[2K[0m]8;;
+[2K [local] T06_ENV=tui-local                                                                          [0m]8;;
+[2K[0m]8;;
+[2K [local]                                                                                            [0m]8;;
+[2K[0m]8;;
+[2K [local] T06_STDERR                                                                                 [0m]8;;
+[2K[0m]8;;
+[2K [local] exit 7                                                                                     [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[1G[?25l[?2026h[3A[2K[0m]8;;
+[2K [local] $ node                                                                                     [0m]8;;
+[2K "/tmp/ocBm1Yge/.oc-ci-tmp/sxEZ/t/oc-vt-HC6ZMn/oc-vt-HGMmUm/openclaw-tui-pty-local-uMRdX9/state/tui [0m]8;;
+[2K -local-owned-root.cjs"                                                                             [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[?2026h[3A[2K[0m]8;;
+[2K [local] exit 0                                                                                     [0m]8;;
+[2K local ready | idle                                                                                 [0m]8;;
+[2K agent main | session main | gpt-5.5 | deliver:off | tokens ?/128k                                  [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;
+[2K[7m [27m                                                                                                   [0m]8;;
+[2K────────────────────────────────────────────────────────────────────────────────────────────────────[0m]8;;[?2026l[1A[1G[?25l[1G[?25l[1G[?25l[<u [2B
+[?25h[?2004l

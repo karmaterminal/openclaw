@@ -55,3 +55,30 @@ fork-base Mode-B run 46491089202 (`151019db`) failed on, and the green durations
 unchanged since #190163). It is byte-identical at both SHAs and went red once in 10 local runs (1/5 composite,
 0/5 upstream), with loadavg 3.05 → 5.40 across the run — too few runs to attribute to either SHA, and no
 relation to the fork delta.
+
+## Whole shard: `compact-small-dist-2` replayed at both SHAs, both orders (group include list `null`, as CI)
+
+| run                    | sha      | rc  | seconds | tests     | loadavg before | loadavg after  | reds           |
+| ---------------------- | -------- | --- | ------- | --------- | -------------- | -------------- | -------------- |
+| r1a-composite-16d33a13 | 16d33a13 | 0   | 442     | 98 passed | 1 skipped (99) | 5.03 4.92 5.73 | 3.57 5.19 5.77 | none |
+| r1b-upstream-7e596ee0  | 7e596ee0 | 0   | 435     | 97 passed | 1 skipped (98) | 3.57 5.19 5.77 | 3.63 4.23 5.14 | none |
+| r2a-upstream-7e596ee0  | 7e596ee0 | 0   | 414     | 97 passed | 1 skipped (98) | 3.63 4.23 5.14 | 2.30 3.03 4.27 | none |
+| r2b-composite-16d33a13 | 16d33a13 | 0   | 434     | 98 passed | 1 skipped (99) | 2.30 3.03 4.27 | 2.75 2.73 3.69 | none |
+
+Count match against CI (composite, run 47289609667): CI ran **12 files, 99 tests: 92 passed, 6 failed, 1 skipped**,
+Vitest 381.34 s, gate 436 s. Local composite: 12 files, 99 tests: **98 passed, 0 failed, 1 skipped**, Vitest 337.05 s
+/ 332.57 s, gate 442 s / 434 s. Local upstream `7e596ee0`: 12 files, 98 tests: 97 passed, 0 failed, 1 skipped (the
+fork's one extra Gateway-client collect case accounts for 99 vs 98), Vitest 325.62 s / 319.41 s. The one skip is
+the same `it.skipIf` paste case in `tui-reset-transition-pty` in every run. Order (composite first / upstream first)
+changed nothing.
+
+## Exit-frame capture (one test, PTY mirrored)
+
+`tools/mirror-one.sh` ran `confirms and renders local shell output, then extinguishes descendants before TUI exit`
+alone at each SHA with `OPENCLAW_TUI_PTY_MIRROR_PATH` (`controls/mirror/*/pty-mirror.raw.txt`): rc 0 at both.
+In a passing run the TUI's last frame (`[local] exit 0` … `local ready | idle`) is followed by its terminal-restore
+sequence: `ESC[0m ESC]8;;BEL ESC[?2026l ESC[1A ESC[1G ESC[?25l … ESC[<u … ESC[2B CR CR LF ESC[?25h ESC[?2004l`
+(kitty keyboard pop, cursor show, bracketed paste off) and the process exits well inside the 4 s budget. CI's
+six dumps end at the same last frame with nothing after it, but the Vitest error dump in the gate log keeps only
+colour CSI codes (see `verdict.md` for the ESC-byte count), so whether the CI TUIs had begun their restore sequence
+cannot be read from the artifact; the artifact proves only that no further _visible_ text was produced.

@@ -1,0 +1,105 @@
+[shard:resources] logicalCpuCount=3 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:core-runtime-tui-pty] begin
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY 5760ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY 5716ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY 918ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request 3242ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY 6486ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 3209ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group 4328ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key) 6626ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token) 7155ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY 2796ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input 3926ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart 9875ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue 1822ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > keeps two Gateway-client invocations as separate real Gateway collect followup turns 1769ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > rejects rendering oracle false positives 3ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft ordinary disconnected draft for Return after reconnect 1707ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft /tmp/window97-note.txt for Return after reconnect 1963ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps the launch thinking override active across session-level changes 91ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > shows startup activity while post-connect initialization is pending 365ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history 35730ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after reconnect 1927ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after reconnect 1900ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after reconnect 1925ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after gap 1927ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after gap 1954ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after gap 1902ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers session subscription after 4 startup failures 2231ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > blocks submits after subscription exhaustion until reconnect succeeds 2183ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending approvals before loading history 4ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > drives the real TUI terminal loop through fragmented Unicode input 1892ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recalls submitted input history through literal terminal navigation 1965ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > applies literal terminal shortcuts before submitting editor input 2006ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > handles bracketed paste and rejects the pasted submit while busy 2013ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > submits fragmented IME text and Kitty AltGr printable bytes 1884ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves consecutive backspaces receiv… 64ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > deletes forward with Ctrl+D without exi… 57ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > cancels a buffered submit before Ctrl+D shutdown 1937ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when Ctrl+D interrupts an active run 1934ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when /exit interrupts an active run 1880ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 64×18 terminal 2002ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 68×18 terminal 1903ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 72×20 terminal 1905ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 80×20 terminal 1975ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps Enter focused on model and session pickers beside a side result in a 20×18 terminal 1977ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers the visible conversation from session history after a Gateway event gap 1922ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending plugin approvals after an event gap 64ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders an attachment-only assistant reply without exposing its source 52ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders long Unicode output and copy-safe URLs in narrow real PTY frames 2010ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > sanitizes ANSI OSC and C1 payloads across real PTY display boundaries 4371ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves xAI account limit errors in t… 55ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders redacted, cause-aware send fail… 30ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates running partial and completed tool cards in real terminal frames 1854ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps quiet tool details available through Ctrl+O and settles prepared-only outcomes 1977ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates a streamed prefix before the complete ordered final frame 1959ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear 1865ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn 1883ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > lists and executes slash commands through authenticated real PTY frames 1782ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > selects model and session pickers through authenticated real PTY frames 1956ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > updates settings through an authenticated real PTY overlay 1972ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > previews and restores the exact remembered session behind six newer prefix and label matches 2614ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > hides a stale approval when startup restores the remembered session 2072ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until global alias resolves 2145ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until startup history resolves 2500ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until reconnect history resolves 2122ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until stale restore generation resolves 2872ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > handles literal initial messages when startup history failure is true 1688ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps an explicit launch session authoritative over remembered state 1760ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > clears the provisional label after a remembered lookup error and retries on reconnect 2061ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the different choice visible and selected while remembered-session validation is pending 2180ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the return to original choice visible and selected while remembered-session validation is pending 2081ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the same choice visible and selected while remembered-session validation is pending 2258ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > starts normally when the pre-render state read throws 1648ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input 1757ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-reset-transition-pty.e2e.test.ts > keeps pasted /exit in chat and /stop shared 1789ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-reset-transition-pty.e2e.test.ts > TUI reset transition PTY (typed suffix) preserves overlapping input while /reset owns the terminal session transition 3433ms
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-reset-transition-pty.e2e.test.ts > TUI reset transition PTY (large paste with default macOS coalescing) preserves overlapping input while /reset owns the terminal session transition
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > restores the editor before the model update finishes 1928ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Escape 1913ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Ctrl+C 1963ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with Kitty Ctrl+C 1896ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /models with modifyOtherKeys Ctrl+C 1941ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Escape 1924ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Ctrl+C 1980ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with Kitty Ctrl+C 2003ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-picker-cancel-pty.e2e.test.ts > returns to chat from /sessions with modifyOtherKeys Ctrl+C 1929ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 19708ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-program-status-pty.e2e.test.ts > reports the run lifecycle with OSC 7501 override 1 1927ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-program-status-pty.e2e.test.ts > reports the run lifecycle with OSC 7501 override undefined 1916ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-program-status-pty.e2e.test.ts > does not report completion when switching away from a streaming session 1958ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > terminates the foreground auth child when SIGTERM exits the TUI 1932ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > resumes the TUI after auth exit 0, preserving failure guidance 1909ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-auth-child-pty.e2e.test.ts > TUI auth child lifecycle > resumes the TUI after auth exit 1, preserving failure guidance 2030ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in VS Code 1950ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in wrapped VS Code 1918ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-hyperlinks-pty.e2e.test.ts > preserves authored link targets in unidentified terminal 1946ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending accept after returning to its session 1982ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-task-suggestions-pty.e2e.test.ts > does not reopen a task during pending dismiss after returning to its session 1976ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-text-wrap-pty.e2e.test.ts > preserves a long email address in the user's message and assistant reply 1339ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-error-pty.e2e.test.ts > keeps the terminal responsive after a cold non-auth provider failure 1964ms
+[shard:core-runtime-tui-pty]  Test Files  12 passed (12)
+[shard:core-runtime-tui-pty]       Tests  98 passed | 1 skipped (99)
+[shard:core-runtime-tui-pty]    Duration  337.05s (tests 82%, transform 17%, import 1%)
+[shard:core-runtime-tui-pty] end (exit 0)

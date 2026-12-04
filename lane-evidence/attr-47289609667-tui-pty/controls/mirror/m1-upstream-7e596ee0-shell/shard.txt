@@ -1,0 +1,105 @@
+[shard:resources] logicalCpuCount=3 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:resource-snapshot] {"phase":"start","uptimeSeconds":3529349.15,"cpuModel":"unknown","loadAverage":[3.32,3.01,3.71],"freeMemoryBytes":117362102272,"availableMemoryBytes":34249887744,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.19 avg60=0.91 avg300=2.12 total=58292095781\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.25 avg60=1.14 avg300=0.79 total=26392094830\nfull avg10=0.25 avg60=1.14 avg300=0.79 total=24424146642","io":"some avg10=0.72 avg60=0.50 avg300=0.34 total=78801044642\nfull avg10=0.72 avg60=0.49 avg300=0.33 total=71643314073"}}
+[shard:core-runtime-tui-pty] begin
+[shard:core-runtime-tui-pty] [test] inner parallelism 1
+[shard:core-runtime-tui-pty] [test] starting test/vitest/vitest.tui-pty.config.ts
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  RUN  v5.0.5 /tmp/attr-47289609667-ctrl.0KPNkw/upstream-7e596ee0
+[shard:core-runtime-tui-pty] 
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[shard:core-runtime-tui-pty] [vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[vitest-workers] prepared 08b4990b94e3 in 40572ms (16032 inputs, 26070 outputs)
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY
+[shard:core-runtime-tui-pty] stderr | unknown test
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.databaseProcessRole
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseLifecycle
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseBorrowers
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStatePublication
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionStateNotices
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.devicePairingPublications
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 4691ms
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key)
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token)
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  Test Files  1 passed (1)
+[shard:core-runtime-tui-pty]       Tests  1 passed | 12 skipped (13)
+[shard:core-runtime-tui-pty]    Start at  07:02:59
+[shard:core-runtime-tui-pty]    Duration  69.76s (transform 88%, tests 7%, import 3%, worker 2%)
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] [test] passed 1 Vitest shard in 70.93s
+[shard:core-runtime-tui-pty] end (exit 0)
+[vitest-workers] verifying completed generation before cleanup
+[shard:resource-snapshot] {"phase":"end","uptimeSeconds":3529421.43,"cpuModel":"unknown","loadAverage":[3.08,3.03,3.66],"freeMemoryBytes":116461821952,"availableMemoryBytes":33746796544,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.15 avg60=0.78 avg300=1.83 total=58293073177\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.32 avg60=1.48 avg300=1.02 total=26393586036\nfull avg10=0.32 avg60=1.48 avg300=1.02 total=24425637535","io":"some avg10=8.83 avg60=6.16 avg300=2.07 total=78807150662\nfull avg10=8.83 avg60=6.15 avg300=2.05 total=71649402909"}}
+[shard:completion] {"version":1,"planned":1,"completed":1,"invocations":1,"failedInvocations":0}

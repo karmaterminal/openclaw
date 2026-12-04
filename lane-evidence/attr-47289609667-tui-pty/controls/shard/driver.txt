@@ -1,0 +1,13 @@
+[2026-12-04T14:32:45Z] start r1a-composite-16d33a13 loadavg=5.03 4.92 5.73 8/2005 1721643
+r1a-composite-16d33a13 rc=0 seconds=442 loadavg_before=5.03 4.92 5.73 7/1984 1722055 loadavg_after=3.57 5.19 5.77 4/1985 1877779
+[2026-12-04T14:40:07Z] end r1a-composite-16d33a13 rc=0 loadavg=3.57 5.19 5.77 3/1986 1877783
+[2026-12-04T14:40:07Z] start r1b-upstream-7e596ee0 loadavg=3.57 5.19 5.77 5/1986 1877787
+r1b-upstream-7e596ee0 rc=0 seconds=435 loadavg_before=3.57 5.19 5.77 5/1989 1878156 loadavg_after=3.63 4.23 5.14 2/1838 2111384
+[2026-12-04T14:47:23Z] end r1b-upstream-7e596ee0 rc=0 loadavg=3.63 4.23 5.14 4/1839 2111391
+[2026-12-04T14:47:23Z] start r2a-upstream-7e596ee0 loadavg=3.63 4.23 5.14 2/1838 2111396
+r2a-upstream-7e596ee0 rc=0 seconds=414 loadavg_before=3.63 4.23 5.14 3/1841 2111549 loadavg_after=2.30 3.03 4.27 2/1728 2262158
+[2026-12-04T14:54:17Z] end r2a-upstream-7e596ee0 rc=0 loadavg=2.30 3.03 4.27 2/1729 2262162
+[2026-12-04T14:54:17Z] start r2b-composite-16d33a13 loadavg=2.30 3.03 4.27 2/1729 2262167
+r2b-composite-16d33a13 rc=0 seconds=434 loadavg_before=2.30 3.03 4.27 2/1728 2262433 loadavg_after=2.75 2.73 3.69 2/1765 2386015
+[2026-12-04T15:01:32Z] end r2b-composite-16d33a13 rc=0 loadavg=2.75 2.73 3.69 3/1766 2386020
+[2026-12-04T15:01:32Z] all rounds done

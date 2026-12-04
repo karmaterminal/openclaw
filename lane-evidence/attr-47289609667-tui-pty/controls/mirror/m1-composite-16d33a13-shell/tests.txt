@@ -1,0 +1,20 @@
+[shard:resources] logicalCpuCount=3 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:core-runtime-tui-pty] begin
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 3169ms
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key)
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token)
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue
+[shard:core-runtime-tui-pty]  ↓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > keeps two Gateway-client invocations as separate real Gateway collect followup turns
+[shard:core-runtime-tui-pty]  Test Files  1 passed (1)
+[shard:core-runtime-tui-pty]       Tests  1 passed | 13 skipped (14)
+[shard:core-runtime-tui-pty]    Duration  65.80s (transform 89%, tests 5%, import 4%, worker 2%)
+[shard:core-runtime-tui-pty] end (exit 0)

@@ -1,0 +1,16 @@
+label=r2a-upstream-7e596ee0
+sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+tree=/tmp/attr-47289609667-ctrl.0KPNkw/upstream-7e596ee0
+node=v26.12.1
+runtime_root=/tmp/oczLff38/.oc-ci-tmp/s2pM
+umask=0022
+include=null
+groups=[{"configs":["test/vitest/vitest.tui-pty.config.ts"],"env":{"OPENCLAW_TUI_PTY_INCLUDE_LOCAL":"1","OPENCLAW_TUI_PTY_USE_BUILT_CLI":"1","OPENCLAW_VITEST_MAX_WORKERS":"2"},"includePatterns":null,"shard_name":"core-runtime-tui-pty"}]
+cgroup=0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-u395018.scope
+cpu_quota=300000 100000
+started_at=2026-12-04T14:47:23Z
+loadavg_before=3.63 4.23 5.14 3/1841 2111549
+rc=0
+seconds=414
+ended_at=2026-12-04T14:54:17Z
+loadavg_after=2.30 3.03 4.27 4/1728 2262152
