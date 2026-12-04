@@ -1,0 +1,19 @@
+# excerpt of gate-test-shard-compact-large-31.log (run 46491089202, batch local-batch-060): ENV + lines naming the two files + Chromium assertion + Failed Suites (ANSI stripped)
+=== ENV user=runner arch=x86_64 cpus=16 mem=62GB ===
+node=v26.12.1 npm=11.20.0
+38:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 1440px-wide chat image frames on their visible edges (1600×1200)
+39:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 1440px-wide chat image frames on their visible edges (1800×420)
+40:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 375px-wide chat image frames on their visible edges (1800×420)
+34345:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (light)
+34346:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (dark)
+34419:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/background-invalidation.node.test.ts > personal background style scope > keeps background-style updates scoped away from the sidebar
+34621:[shard:core-runtime-media-ui-1] ⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+34623:[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+34624:[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+34625:[shard:core-runtime-media-ui-1] AssertionError: Chromium is required for paint proof: expected false to be true // Object.is equality
+34636:[shard:core-runtime-media-ui-1]      62|       expect(available, "Chromium is required for paint proof").toBe(t…
+34740:[shard-failure:core-runtime-media-ui-1:tail] ⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+34742:[shard-failure:core-runtime-media-ui-1:tail]  FAIL   ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+34743:[shard-failure:core-runtime-media-ui-1:tail]  FAIL   ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+34744:[shard-failure:core-runtime-media-ui-1:tail] AssertionError: Chromium is required for paint proof: expected false to be true // Object.is equality
+34755:[shard-failure:core-runtime-media-ui-1:tail]      62|       expect(available, "Chromium is required for paint proof").toBe(t…

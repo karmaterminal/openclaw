@@ -1,0 +1,42 @@
+=== control upstream-baseline-1 ===
+date=2026-12-04T08:50:44Z host=ronan worktree=/tmp/attr-47289609667-ui.gnRktc/wt-upstream head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+extra-env: 
+umask(before oc-focused)=0002 PATH-node=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+[runtime-probe] pid=2168988 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=/tmp/oc-focused.6sI5Tq/plan.tsv
+[runtime-probe] pid=2168988 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=c/wt-upstream/node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.ui.config.ts
+include-file: /tmp/oc-focused.6sI5Tq/include.json
+include-file-contents:
+  [
+    "ui/src/styles/background-invalidation.node.test.ts",
+    "ui/src/styles/incognito-shade.browser.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.6sI5Tq/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.ui.config.ts --maxWorkers=1 ui/src/styles/background-invalidation.node.test.ts ui/src/styles/incognito-shade.browser.test.ts
+logs: /tmp/oc-focused.6sI5Tq
+[runtime-probe] pid=2169055 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=/tmp/attr-47289609667-ui.gnRktc/wt-upstream/scripts/run-vitest.mjs
+[runtime-probe] pid=2169071 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=/tmp/attr-47289609667-ui.gnRktc/wt-upstream/scripts/run-vitest-child.mts
+[runtime-probe] pid=2169071 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=c/wt-upstream/node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js
+[runtime-probe] pid=2169223 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=p/attr-47289609667-ui.gnRktc/wt-upstream/scripts/lib/vitest-worker-bootstrap.mts
+[runtime-probe] pid=2169223 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=ttr-47289609667-ui.gnRktc/wt-upstream/src/infra/bun-sqlite-close-probe.worker.ts
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - JSON import "./control-ui-i18n-config.json" without import attributes (scripts/lib/control-ui-i18n-sync-plan.ts:2:41). Add `with { type: 'json' }`
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /tmp/attr-47289609667-ui.gnRktc/wt-upstream
+
+[runtime-probe] pid=2169223 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/workers/threads.js
+ ✓ |ui| ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (light) 412ms
+ ✓ |ui| ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (dark) 220ms
+ ✓ |ui| ui/src/styles/background-invalidation.node.test.ts > personal background style scope > keeps background-style updates scoped away from the sidebar 214ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Start at  00:50:47
+   Duration  6.58s (worker 42%, tests 34%, environment 11%, import 6%, transform 6%, setup 1%)
+
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.ui.config.ts files=ui/src/styles/background-invalidation.node.test.ts ui/src/styles/incognito-shade.browser.test.ts
+VERDICT PASS [Test Files 2 passed (2); Tests 3 passed (3)]
+oc-focused rc=0
+=== end upstream-baseline-1 2026-12-04T08:50:53Z ===

@@ -1,0 +1,1356 @@
+﻿2026-12-04T08:23:48.3013067Z Current runner version: '2.338.2'
+2026-12-04T08:23:48.3016651Z Runner name: 'oc-8cpu-32gb-dx6fd-runner-wtl6r'
+2026-12-04T08:23:48.3017183Z Runner group name: 'Default'
+2026-12-04T08:23:48.3017775Z Machine name: 'oc-8cpu-32gb-dx6fd-runner-wtl6r'
+2026-12-04T08:23:48.3019376Z ##[group]GITHUB_TOKEN Permissions
+2026-12-04T08:23:48.3020956Z Actions: read
+2026-12-04T08:23:48.3021269Z Contents: read
+2026-12-04T08:23:48.3021575Z Metadata: read
+2026-12-04T08:23:48.3021903Z ##[endgroup]
+2026-12-04T08:23:48.3023127Z Secret source: Actions
+2026-12-04T08:23:48.3023646Z Cache mode: write
+2026-12-04T08:23:48.3024078Z Prepare workflow directory
+2026-12-04T08:23:48.3236245Z Prepare all required actions
+2026-12-04T08:23:48.3261376Z Getting action download info
+2026-12-04T08:23:48.7208348Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-04T08:23:49.1682133Z Complete job name: compact-large-31
+2026-12-04T08:23:49.2092524Z ##[group]Run actions/checkout@v4
+2026-12-04T08:23:49.2093029Z with:
+2026-12-04T08:23:49.2093320Z   repository: karmaterminal/openclaw-bootstrap
+2026-12-04T08:23:49.2096277Z   token: ***
+2026-12-04T08:23:49.2096534Z   ssh-strict: true
+2026-12-04T08:23:49.2096796Z   ssh-user: git
+2026-12-04T08:23:49.2097060Z   persist-credentials: true
+2026-12-04T08:23:49.2097343Z   clean: true
+2026-12-04T08:23:49.2097611Z   sparse-checkout-cone-mode: true
+2026-12-04T08:23:49.2097916Z   fetch-depth: 1
+2026-12-04T08:23:49.2098170Z   fetch-tags: false
+2026-12-04T08:23:49.2098432Z   show-progress: true
+2026-12-04T08:23:49.2098693Z   lfs: false
+2026-12-04T08:23:49.2098940Z   submodules: false
+2026-12-04T08:23:49.2099205Z   set-safe-directory: true
+2026-12-04T08:23:49.2099500Z   allow-unsafe-pr-checkout: false
+2026-12-04T08:23:49.2099877Z env:
+2026-12-04T08:23:49.2100147Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:49.2100501Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:49.2100869Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:49.2101208Z ##[endgroup]
+2026-12-04T08:23:49.2831835Z Syncing repository: karmaterminal/openclaw-bootstrap
+2026-12-04T08:23:49.2832963Z ##[group]Getting Git version info
+2026-12-04T08:23:49.2833413Z Working directory is '/home/runner/_work/openclaw-bootstrap/openclaw-bootstrap'
+2026-12-04T08:23:49.2834086Z [command]/usr/bin/git version
+2026-12-04T08:23:49.2834378Z git version 2.56.0
+2026-12-04T08:23:49.2843267Z ##[endgroup]
+2026-12-04T08:23:49.2851845Z Temporarily overriding HOME='/home/runner/_work/_temp/09065328-b913-402e-9f55-7d8b3e04164f' before making global git config changes
+2026-12-04T08:23:49.2853274Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-04T08:23:49.2854595Z [command]/usr/bin/git config --global --add safe.directory /home/runner/_work/openclaw-bootstrap/openclaw-bootstrap
+2026-12-04T08:23:49.2883211Z Deleting the contents of '/home/runner/_work/openclaw-bootstrap/openclaw-bootstrap'
+2026-12-04T08:23:49.2884751Z ##[group]Initializing the repository
+2026-12-04T08:23:49.2886733Z [command]/usr/bin/git init /home/runner/_work/openclaw-bootstrap/openclaw-bootstrap
+2026-12-04T08:23:49.2926286Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-04T08:23:49.2927399Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-04T08:23:49.2928408Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-04T08:23:49.2929205Z hint: call:
+2026-12-04T08:23:49.2929657Z hint:
+2026-12-04T08:23:49.2930223Z hint: 	git config --global init.defaultBranch <name>
+2026-12-04T08:23:49.2930885Z hint:
+2026-12-04T08:23:49.2931525Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-04T08:23:49.2932529Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-04T08:23:49.2933317Z hint:
+2026-12-04T08:23:49.2933800Z hint: 	git branch -m <name>
+2026-12-04T08:23:49.2934363Z hint:
+2026-12-04T08:23:49.2935059Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-04T08:23:49.2937146Z Initialized empty Git repository in /home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/.git/
+2026-12-04T08:23:49.2939173Z [command]/usr/bin/git remote add origin https://github.com/karmaterminal/openclaw-bootstrap
+2026-12-04T08:23:49.2957653Z ##[endgroup]
+2026-12-04T08:23:49.2958580Z ##[group]Disabling automatic garbage collection
+2026-12-04T08:23:49.2959334Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-04T08:23:49.2982445Z ##[endgroup]
+2026-12-04T08:23:49.2983293Z ##[group]Setting up auth
+2026-12-04T08:23:49.2984139Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-04T08:23:49.3004511Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-04T08:23:49.3238364Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-04T08:23:49.3261030Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-04T08:23:49.3486096Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-04T08:23:49.3509900Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-04T08:23:49.3751114Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-04T08:23:49.3790821Z ##[endgroup]
+2026-12-04T08:23:49.3791752Z ##[group]Fetching the repository
+2026-12-04T08:23:49.3794049Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +844e500c3ea3abdaca913a2bbbbc49f84b496c8f:refs/remotes/origin/ronan/modeb-pin-844e500c
+2026-12-04T08:23:52.0448946Z From https://github.com/karmaterminal/openclaw-bootstrap
+2026-12-04T08:23:52.0450771Z  * [new ref]         844e500c3ea3abdaca913a2bbbbc49f84b496c8f -> origin/ronan/modeb-pin-844e500c
+2026-12-04T08:23:52.0453762Z ##[endgroup]
+2026-12-04T08:23:52.0454827Z ##[group]Determining the checkout info
+2026-12-04T08:23:52.0456146Z ##[endgroup]
+2026-12-04T08:23:52.0456846Z [command]/usr/bin/git sparse-checkout disable
+2026-12-04T08:23:52.0498736Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-04T08:23:52.0535001Z ##[group]Checking out the ref
+2026-12-04T08:23:52.0536911Z [command]/usr/bin/git checkout --progress --force -B ronan/modeb-pin-844e500c refs/remotes/origin/ronan/modeb-pin-844e500c
+2026-12-04T08:23:52.2561097Z Switched to a new branch 'ronan/modeb-pin-844e500c'
+2026-12-04T08:23:52.2562829Z branch 'ronan/modeb-pin-844e500c' set up to track 'origin/ronan/modeb-pin-844e500c'.
+2026-12-04T08:23:52.2589741Z ##[endgroup]
+2026-12-04T08:23:52.2626784Z [command]/usr/bin/git log -1 --format=%H
+2026-12-04T08:23:52.2658333Z 844e500c3ea3abdaca913a2bbbbc49f84b496c8f
+2026-12-04T08:23:52.3464646Z Prepare all required actions
+2026-12-04T08:23:52.3465185Z Getting action download info
+2026-12-04T08:23:52.5322149Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-04T08:23:52.9668049Z Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+2026-12-04T08:23:53.3200156Z Download action repository 'ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b' (SHA:95ef2b042f9d7a56d8268cba8559e2842e2ad01b)
+2026-12-04T08:23:53.6551154Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-12-04T08:23:54.3259177Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-04T08:23:54.8404876Z ##[group]Run ./.github/actions/openclaw-ci-shard-batch
+2026-12-04T08:23:54.8405083Z with:
+2026-12-04T08:23:54.8405426Z   execution-class: self-hosted
+2026-12-04T08:23:54.8405552Z   lane: self-hosted
+2026-12-04T08:23:54.8405701Z   batch-id: local-batch-065
+2026-12-04T08:23:54.8405922Z   batch-name: compact-large-31
+2026-12-04T08:23:54.8406058Z   batch-check-name: compact-large-31
+2026-12-04T08:23:54.8406196Z   batch-shard-count: 1
+2026-12-04T08:23:54.8406336Z   max-concurrent-shards: 1
+2026-12-04T08:23:54.8406489Z   requires-dist: false
+2026-12-04T08:23:54.8406604Z   node-version: 26.12.1
+2026-12-04T08:23:54.8406739Z   target-repo: karmaterminal/openclaw
+2026-12-04T08:23:54.8406901Z   target-ref: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:23:54.8407077Z   target-sha: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:23:54.8407242Z   target-short-sha: 16d33a138973
+2026-12-04T08:23:54.8407490Z   routing-ruleset-digest: sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a
+2026-12-04T08:23:54.8407862Z   routing-planner-digest: sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c
+2026-12-04T08:23:54.8408136Z   routing-contract-version: 2.0.0
+2026-12-04T08:23:54.8408293Z   continue-tests-after-static-failure: false
+2026-12-04T08:23:54.8408449Z   hosted-slots: 2
+2026-12-04T08:23:54.8408552Z env:
+2026-12-04T08:23:54.8408663Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.8408827Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.8409001Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.8409164Z ##[endgroup]
+2026-12-04T08:23:54.8461268Z ##[start-action display=Assert worker matches the routed execution class;id=__self.__run]
+2026-12-04T08:23:54.8485161Z ##[group]Run set -euo pipefail
+2026-12-04T08:23:54.8485387Z [36;1mset -euo pipefail[0m
+2026-12-04T08:23:54.8485546Z [36;1mARC_SCALE_SET="${ARC_SCALE_SET:-}"[0m
+2026-12-04T08:23:54.8485703Z [36;1mcase "${EXECUTION_CLASS}" in[0m
+2026-12-04T08:23:54.8485944Z [36;1m  hosted) expected=github-hosted ;;[0m
+2026-12-04T08:23:54.8486115Z [36;1m  self-hosted) expected=self-hosted ;;[0m
+2026-12-04T08:23:54.8486370Z [36;1m  *) echo "::error::unknown execution-class '${EXECUTION_CLASS}'"; exit 1 ;;[0m
+2026-12-04T08:23:54.8486581Z [36;1mesac[0m
+2026-12-04T08:23:54.8486692Z [36;1mif [ -n "${ARC_SCALE_SET}" ]; then[0m
+2026-12-04T08:23:54.8486859Z [36;1m  if [ "${EXECUTION_CLASS}" != "hosted" ]; then[0m
+2026-12-04T08:23:54.8487240Z [36;1m    echo "::error::routing fault: arc-scale-set is only valid for execution-class 'hosted' (got '${EXECUTION_CLASS}' on lane '${LANE}'). Refusing to execute."[0m
+2026-12-04T08:23:54.8487589Z [36;1m    exit 1[0m
+2026-12-04T08:23:54.8487691Z [36;1m  fi[0m
+2026-12-04T08:23:54.8487826Z [36;1m  if ! [[ "${ARC_SCALE_SET}" =~ ^[A-Za-z0-9._-]+$ ]]; then[0m
+2026-12-04T08:23:54.8488152Z [36;1m    echo "::error::routing fault: arc-scale-set '${ARC_SCALE_SET}' is not a plain runner scale set name. Refusing to execute."[0m
+2026-12-04T08:23:54.8488441Z [36;1m    exit 1[0m
+2026-12-04T08:23:54.8488544Z [36;1m  fi[0m
+2026-12-04T08:23:54.8488674Z [36;1m  if [ "${WORKER_ENVIRONMENT}" != "self-hosted" ]; then[0m
+2026-12-04T08:23:54.8489409Z [36;1m    echo "::error::routing fault: lane '${LANE}' was routed to ARC scale set '${ARC_SCALE_SET}' but this job is on '${WORKER_ENVIRONMENT}' (${WORKER_NAME}); that worker would be rented. Refusing to execute."[0m
+2026-12-04T08:23:54.8489826Z [36;1m    exit 1[0m
+2026-12-04T08:23:54.8489925Z [36;1m  fi[0m
+2026-12-04T08:23:54.8490086Z [36;1m  # Quoted, so the scale set name is matched literally, never as a glob.[0m
+2026-12-04T08:23:54.8490291Z [36;1m  pod_suffix=""[0m
+2026-12-04T08:23:54.8490413Z [36;1m  case "${WORKER_NAME}" in[0m
+2026-12-04T08:23:54.8490606Z [36;1m    "${ARC_SCALE_SET}"-*) pod_suffix="${WORKER_NAME#"${ARC_SCALE_SET}"-}" ;;[0m
+2026-12-04T08:23:54.8490801Z [36;1m  esac[0m
+2026-12-04T08:23:54.8490947Z [36;1m  if ! [[ "${pod_suffix}" =~ ^[a-z0-9]+-runner-[a-z0-9]+$ ]]; then[0m
+2026-12-04T08:23:54.8491562Z [36;1m    echo "::error::routing fault: lane '${LANE}' is execution-class 'hosted' routed to ARC scale set '${ARC_SCALE_SET}', but worker '${WORKER_NAME}' is not one of its pods (expected ${ARC_SCALE_SET}-<hash>-runner-<id>). A hosted batch never runs on a prince seat. Refusing to execute."[0m
+2026-12-04T08:23:54.8492238Z [36;1m    exit 1[0m
+2026-12-04T08:23:54.8492335Z [36;1m  fi[0m
+2026-12-04T08:23:54.8492657Z [36;1m  echo "execution_class=${EXECUTION_CLASS} lane=${LANE} environment=${WORKER_ENVIRONMENT} worker=${WORKER_NAME} (ARC scale set ${ARC_SCALE_SET}; ephemeral)"[0m
+2026-12-04T08:23:54.8493012Z [36;1m  exit 0[0m
+2026-12-04T08:23:54.8493111Z [36;1mfi[0m
+2026-12-04T08:23:54.8493246Z [36;1mif [ "${WORKER_ENVIRONMENT}" != "${expected}" ]; then[0m
+2026-12-04T08:23:54.8493725Z [36;1m  echo "::error::routing fault: lane '${LANE}' is execution-class '${EXECUTION_CLASS}' (expects runner.environment=${expected}) but this job is on '${WORKER_ENVIRONMENT}' (${WORKER_NAME}). Refusing to execute."[0m
+2026-12-04T08:23:54.8494164Z [36;1m  exit 1[0m
+2026-12-04T08:23:54.8494261Z [36;1mfi[0m
+2026-12-04T08:23:54.8494502Z [36;1mecho "execution_class=${EXECUTION_CLASS} lane=${LANE} environment=${WORKER_ENVIRONMENT} worker=${WORKER_NAME}"[0m
+2026-12-04T08:23:54.8504933Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:54.8505145Z env:
+2026-12-04T08:23:54.8505266Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.8505433Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.8505603Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.8505754Z   EXECUTION_CLASS: self-hosted
+2026-12-04T08:23:54.8505951Z   ARC_SCALE_SET: 
+2026-12-04T08:23:54.8506054Z   LANE: self-hosted
+2026-12-04T08:23:54.8506166Z   WORKER_ENVIRONMENT: self-hosted
+2026-12-04T08:23:54.8506317Z   WORKER_NAME: oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:54.8506465Z ##[endgroup]
+2026-12-04T08:23:54.8545961Z execution_class=self-hosted lane=self-hosted environment=self-hosted worker=oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:54.8567472Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=10]
+2026-12-04T08:23:54.8572316Z ##[start-action display=Runner exclusion guard (seats out of the CI pool);id=__self.__run_2]
+2026-12-04T08:23:54.8639753Z ##[group]Run bash "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-out-of-pool-guard.sh"
+2026-12-04T08:23:54.8640388Z [36;1mbash "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-out-of-pool-guard.sh"[0m
+2026-12-04T08:23:54.8650583Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:54.8650941Z env:
+2026-12-04T08:23:54.8651159Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.8651493Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.8651821Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.8652147Z   WORKER_NAME: oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:54.8652434Z ##[endgroup]
+2026-12-04T08:23:54.8721538Z runner 'oc-8cpu-32gb-dx6fd-runner-wtl6r' (host 'oc-8cpu-32gb-dx6fd-runner-wtl6r') is in the openclaw-local-ci pool
+2026-12-04T08:23:54.8732865Z ##[end-action id=__self.__run_2;outcome=success;conclusion=success;duration_ms=15]
+2026-12-04T08:23:54.8735745Z ##[start-action display=Runner temp hygiene;id=__self.__run_3]
+2026-12-04T08:23:54.8761709Z ##[group]Run bash "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-temp-hygiene.sh"
+2026-12-04T08:23:54.8762328Z [36;1mbash "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-temp-hygiene.sh"[0m
+2026-12-04T08:23:54.8772603Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:54.8772943Z env:
+2026-12-04T08:23:54.8773157Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.8773483Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.8773805Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.8774087Z ##[endgroup]
+2026-12-04T08:23:54.8845266Z 
+2026-12-04T08:23:54.8845754Z === runner temp diagnostics: before ===
+2026-12-04T08:23:54.8846229Z temp_root=/home/runner/_work/_temp
+2026-12-04T08:23:54.8846514Z --- filesystem capacity (df -h) ---
+2026-12-04T08:23:54.8853650Z Filesystem      Size  Used Avail Use% Mounted on
+2026-12-04T08:23:54.8853980Z overlay         3.7T  3.2T  363G  90% /
+2026-12-04T08:23:54.8854218Z --- inode capacity (df -i) ---
+2026-12-04T08:23:54.8860936Z Filesystem        Inodes    IUsed     IFree IUse% Mounted on
+2026-12-04T08:23:54.8861355Z overlay        250036224 91403022 158633202   37% /
+2026-12-04T08:23:54.8861659Z --- mount/filesystem ---
+2026-12-04T08:23:54.8882857Z TARGET SOURCE  FSTYPE  OPTIONS
+2026-12-04T08:23:54.8886446Z /      overlay overlay rw,relatime,lowerdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26392/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26391/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26390/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26389/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26388/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26387/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26386/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26385/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26384/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26383/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26382/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26381/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26380/fs,upperdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26425/fs,workdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26425/work,uuid=on,nouserxattr
+2026-12-04T08:23:54.8889882Z cleanup_policy=direct children of RUNNER_TEMP matching workflow-owned prefixes only
+2026-12-04T08:23:54.8890241Z owned_prefixes=ci-batch-work-* ci-batch-results-* dist-runtime-artifact-* openclaw-local-ci-*
+2026-12-04T08:23:54.8890587Z minimum_age_minutes=1440 (minimum age threshold; recent content is treated as active)
+2026-12-04T08:23:54.8890902Z current_run=47289609667 attempt=1 (matching current-run paths are always preserved)
+2026-12-04T08:23:54.8891192Z cleanup_summary deleted=0 skipped_current=0 skipped_recent=0 errors=0
+2026-12-04T08:23:54.8891356Z 
+2026-12-04T08:23:54.8891433Z === runner temp diagnostics: after ===
+2026-12-04T08:23:54.8891584Z temp_root=/home/runner/_work/_temp
+2026-12-04T08:23:54.8891736Z --- filesystem capacity (df -h) ---
+2026-12-04T08:23:54.8896433Z Filesystem      Size  Used Avail Use% Mounted on
+2026-12-04T08:23:54.8896608Z overlay         3.7T  3.2T  363G  90% /
+2026-12-04T08:23:54.8897751Z --- inode capacity (df -i) ---
+2026-12-04T08:23:54.8907509Z Filesystem        Inodes    IUsed     IFree IUse% Mounted on
+2026-12-04T08:23:54.8908084Z overlay        250036224 91403023 158633201   37% /
+2026-12-04T08:23:54.8909338Z --- mount/filesystem ---
+2026-12-04T08:23:54.8920053Z TARGET SOURCE  FSTYPE  OPTIONS
+2026-12-04T08:23:54.8923509Z /      overlay overlay rw,relatime,lowerdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26392/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26391/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26390/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26389/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26388/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26387/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26386/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26385/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26384/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26383/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26382/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26381/fs:/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26380/fs,upperdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26425/fs,workdir=/var/lib/rancher/k3s/agent/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/26425/work,uuid=on,nouserxattr
+2026-12-04T08:23:54.8927165Z SKIP missing OpenClaw temp root: /tmp/openclaw
+2026-12-04T08:23:54.8927364Z SKIP missing short runtime root: /home/runner/.oc-ci-tmp
+2026-12-04T08:23:54.8935301Z ##[end-action id=__self.__run_3;outcome=success;conclusion=success;duration_ms=19]
+2026-12-04T08:23:54.8938082Z ##[start-action display=Record static-failure fanout override;id=__self.__run_4]
+2026-12-04T08:23:54.8942582Z ##[end-action id=__self.__run_4;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:23:54.8943668Z ##[start-action display=Runner exclusion guard (unsafe seats);id=__self.__run_5]
+2026-12-04T08:23:54.8958192Z ##[end-action id=__self.__run_5;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:23:54.8959517Z ##[start-action display=Pre-flight RAM guard (>=60GB);id=__self.__run_6]
+2026-12-04T08:23:54.8980297Z ##[group]Run set -euo pipefail
+2026-12-04T08:23:54.8980468Z [36;1mset -euo pipefail[0m
+2026-12-04T08:23:54.8980662Z [36;1mtotal_gb=$(( $(awk '/^MemTotal:/{print $2}' /proc/meminfo) / 1024 / 1024 ))[0m
+2026-12-04T08:23:54.8980914Z [36;1mecho "Runner total RAM: ${total_gb} GB ; cpus: $(nproc)"[0m
+2026-12-04T08:23:54.8981188Z [36;1mif [ "${total_gb}" -lt 60 ]; then echo "::error::Runner has only ${total_gb} GB."; exit 1; fi[0m
+2026-12-04T08:23:54.8988599Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:54.8988782Z env:
+2026-12-04T08:23:54.8988899Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.8989071Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.8989237Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.8989387Z ##[endgroup]
+2026-12-04T08:23:54.9039031Z Runner total RAM: 121 GB ; cpus: 20
+2026-12-04T08:23:54.9047982Z ##[end-action id=__self.__run_6;outcome=success;conclusion=success;duration_ms=8]
+2026-12-04T08:23:54.9049741Z ##[start-action display=Setup Node.js;id=__self.__actions_setup-node]
+2026-12-04T08:23:54.9088991Z ##[group]Run actions/setup-node@v4
+2026-12-04T08:23:54.9089142Z with:
+2026-12-04T08:23:54.9089240Z   node-version: 26.12.1
+2026-12-04T08:23:54.9089354Z   always-auth: false
+2026-12-04T08:23:54.9089460Z   check-latest: false
+2026-12-04T08:23:54.9091353Z   token: ***
+2026-12-04T08:23:54.9091467Z env:
+2026-12-04T08:23:54.9091577Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:54.9091979Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:54.9092147Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:54.9092294Z ##[endgroup]
+2026-12-04T08:23:55.0050678Z Attempting to download 26.12.1...
+2026-12-04T08:23:55.0115455Z (node:234) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T08:23:55.0116472Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T08:23:55.7859747Z Acquiring 26.12.1 - arm64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-arm64.tar.gz
+2026-12-04T08:23:56.5674731Z Extracting ...
+2026-12-04T08:23:56.5781181Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/_work/_temp/282bdc33-4911-4595-b164-34ef3b835fff -f /home/runner/_work/_temp/a5873990-6fa6-4ae7-a45d-4eabc6b1dbeb
+2026-12-04T08:23:57.4880321Z Adding to the cache ...
+2026-12-04T08:23:58.9664739Z ##[group]Environment details
+2026-12-04T08:23:59.0404348Z node: v26.12.1
+2026-12-04T08:23:59.0404600Z npm: 11.20.0
+2026-12-04T08:23:59.0404806Z yarn: 
+2026-12-04T08:23:59.0405272Z ##[endgroup]
+2026-12-04T08:23:59.0558220Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=4150]
+2026-12-04T08:23:59.0561251Z ##[start-action display=Resolve host slots;id=__self.slots]
+2026-12-04T08:23:59.0575080Z ##[group]Run set -euo pipefail
+2026-12-04T08:23:59.0575251Z [36;1mset -euo pipefail[0m
+2026-12-04T08:23:59.0575536Z [36;1mnode "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-slots.mjs" resolve --runner "${RUNNER_NAME}" --github_output[0m
+2026-12-04T08:23:59.0575932Z [36;1mecho "Resolved host slots for runner=${RUNNER_NAME}"[0m
+2026-12-04T08:23:59.0585251Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:59.0585437Z env:
+2026-12-04T08:23:59.0585558Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:59.0585749Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:59.0586298Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:59.0586464Z   RUNNER_NAME: oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:59.0586615Z ##[endgroup]
+2026-12-04T08:23:59.0858851Z {
+2026-12-04T08:23:59.0859132Z   "host": "oc-8cpu-32gb-dx6fd-runner-wtl6r",
+2026-12-04T08:23:59.0859298Z   "slots": 1,
+2026-12-04T08:23:59.0859405Z   "eligible": true,
+2026-12-04T08:23:59.0859536Z   "reason": "default_slots",
+2026-12-04T08:23:59.0859668Z   "ram_gb": null
+2026-12-04T08:23:59.0859782Z }
+2026-12-04T08:23:59.0880088Z Resolved host slots for runner=oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:59.0905258Z ##[end-action id=__self.slots;outcome=success;conclusion=success;duration_ms=34]
+2026-12-04T08:23:59.0911900Z ##[start-action display=Enforce slots eligibility (fail closed);id=__self.__run_7]
+2026-12-04T08:23:59.0946979Z ##[group]Run set -euo pipefail
+2026-12-04T08:23:59.0947302Z [36;1mset -euo pipefail[0m
+2026-12-04T08:23:59.0947585Z [36;1mif [ "${SLOTS_ELIGIBLE}" != "true" ]; then[0m
+2026-12-04T08:23:59.0948171Z [36;1m  echo "::error::Runner '${RUNNER_NAME}' is not eligible for openclaw-local-ci (slots.eligible=${SLOTS_ELIGIBLE})."[0m
+2026-12-04T08:23:59.0948718Z [36;1m  exit 1[0m
+2026-12-04T08:23:59.0948913Z [36;1mfi[0m
+2026-12-04T08:23:59.0949211Z [36;1mif ! [[ "${SLOTS_COUNT}" =~ ^[0-9]+$ ]] || [ "${SLOTS_COUNT}" -lt 1 ]; then[0m
+2026-12-04T08:23:59.0949761Z [36;1m  echo "::error::Runner '${RUNNER_NAME}' resolved slots=${SLOTS_COUNT}; need slots>=1."[0m
+2026-12-04T08:23:59.0950213Z [36;1m  exit 1[0m
+2026-12-04T08:23:59.0950412Z [36;1mfi[0m
+2026-12-04T08:23:59.0950655Z [36;1mecho "Host eligible with slots=${SLOTS_COUNT}"[0m
+2026-12-04T08:23:59.0960689Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:23:59.0961026Z env:
+2026-12-04T08:23:59.0961244Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:59.0961579Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:59.0962299Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:59.0962614Z   SLOTS_ELIGIBLE: true
+2026-12-04T08:23:59.0962823Z   SLOTS_COUNT: 1
+2026-12-04T08:23:59.0963052Z   RUNNER_NAME: oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:23:59.0963334Z ##[endgroup]
+2026-12-04T08:23:59.0991413Z Host eligible with slots=1
+2026-12-04T08:23:59.0996673Z ##[end-action id=__self.__run_7;outcome=success;conclusion=success;duration_ms=8]
+2026-12-04T08:23:59.0997926Z ##[start-action display=Reclaim hosted worker disk;id=__self.__run_8]
+2026-12-04T08:23:59.1000053Z ##[end-action id=__self.__run_8;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:23:59.1000975Z ##[start-action display=Download routed shard plan;id=__self.__actions_download-artifact]
+2026-12-04T08:23:59.1033978Z ##[group]Run actions/download-artifact@v4
+2026-12-04T08:23:59.1041416Z with:
+2026-12-04T08:23:59.1041551Z   name: openclaw-local-ci-routing-plan-16d33a138973
+2026-12-04T08:23:59.1042008Z   path: /home/runner/_work/_temp/routing-plan-47289609667-1-local-batch-065
+2026-12-04T08:23:59.1042219Z   merge-multiple: false
+2026-12-04T08:23:59.1042352Z   repository: karmaterminal/openclaw-bootstrap
+2026-12-04T08:23:59.1042506Z   run-id: 47289609667
+2026-12-04T08:23:59.1042610Z env:
+2026-12-04T08:23:59.1042715Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:23:59.1042873Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:23:59.1043033Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:23:59.1043176Z ##[endgroup]
+2026-12-04T08:23:59.1911636Z Downloading single artifact
+2026-12-04T08:23:59.2006103Z (node:270) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T08:23:59.2007001Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T08:23:59.5707309Z Preparing to download the following artifacts:
+2026-12-04T08:23:59.5707973Z - openclaw-local-ci-routing-plan-16d33a138973 (ID: 15819348611, Size: 465180, Expected Digest: sha256:b043c6171c3e4062e20e99ee8486710c9de12d1f3c85c4c924c573fac68022d7)
+2026-12-04T08:23:59.8641051Z Redirecting to blob download url: https://productionresultssa11.blob.core.windows.net/actions-results/7ac15ab3-6bcc-4caa-93e6-6b1c43826b14/workflow-job-run-4df2a140-acce-5a00-882c-91e9a4634107/artifacts/a3e254dda0a650fb98f82ea8c2af4bceaa6a70eb6e7f296ac0ee86ecbfe3b7ae.zip
+2026-12-04T08:23:59.8642694Z Starting download of artifact to: /home/runner/_work/_temp/routing-plan-47289609667-1-local-batch-065
+2026-12-04T08:24:00.2131158Z (node:270) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-04T08:24:00.5492208Z SHA256 digest of downloaded artifact is b043c6171c3e4062e20e99ee8486710c9de12d1f3c85c4c924c573fac68022d7
+2026-12-04T08:24:00.5492875Z Artifact download completed successfully.
+2026-12-04T08:24:00.5493393Z Total of 1 artifact(s) downloaded
+2026-12-04T08:24:00.5497943Z Download artifact has finished successfully
+2026-12-04T08:24:00.5604600Z ##[end-action id=__self.__actions_download-artifact;outcome=success;conclusion=success;duration_ms=1460]
+2026-12-04T08:24:00.5609739Z ##[start-action display=Resolve routed batch shards;id=__self.shards]
+2026-12-04T08:24:00.5632093Z ##[group]Run set -euo pipefail
+2026-12-04T08:24:00.5632444Z [36;1mset -euo pipefail[0m
+2026-12-04T08:24:00.5632680Z [36;1mcase "${LANE}" in[0m
+2026-12-04T08:24:00.5632982Z [36;1m  hosted) lane_file="matrix-hosted.json" ;;[0m
+2026-12-04T08:24:00.5633387Z [36;1m  self-hosted) lane_file="matrix-self-hosted.json" ;;[0m
+2026-12-04T08:24:00.5633848Z [36;1m  self-hosted-dist) lane_file="matrix-self-hosted-dist.json" ;;[0m
+2026-12-04T08:24:00.5634316Z [36;1m  *) echo "::error::unknown routed lane '${LANE}'"; exit 1 ;;[0m
+2026-12-04T08:24:00.5634657Z [36;1mesac[0m
+2026-12-04T08:24:00.5634885Z [36;1msrc="${ROUTING_PLAN_DIR}/${lane_file}"[0m
+2026-12-04T08:24:00.5635201Z [36;1mif [ ! -f "${src}" ]; then[0m
+2026-12-04T08:24:00.5636108Z [36;1m  echo "::error::routed shard plan is missing for lane ${LANE}: ${src}"[0m
+2026-12-04T08:24:00.5636556Z [36;1m  exit 1[0m
+2026-12-04T08:24:00.5636750Z [36;1mfi[0m
+2026-12-04T08:24:00.5636983Z [36;1mout="${ROUTING_PLAN_DIR}/batch-shards.json"[0m
+2026-12-04T08:24:00.5637370Z [36;1mSRC="${src}" OUT="${out}" node --input-type=module <<'NODE'[0m
+2026-12-04T08:24:00.5637800Z [36;1mimport { readFileSync, writeFileSync } from "node:fs";[0m
+2026-12-04T08:24:00.5638270Z [36;1mconst lane = JSON.parse(readFileSync(process.env.SRC, "utf8"));[0m
+2026-12-04T08:24:00.5638682Z [36;1mconst batchId = process.env.BATCH_ID;[0m
+2026-12-04T08:24:00.5639138Z [36;1mconst batches = (lane.include ?? []).filter((entry) => entry.batch_id === batchId);[0m
+2026-12-04T08:24:00.5639586Z [36;1mif (batches.length !== 1) {[0m
+2026-12-04T08:24:00.5639849Z [36;1m  throw new Error([0m
+2026-12-04T08:24:00.5640666Z [36;1m    `expected exactly one routed batch ${batchId} in ${process.env.SRC}, found ${batches.length}`,[0m
+2026-12-04T08:24:00.5641157Z [36;1m  );[0m
+2026-12-04T08:24:00.5641339Z [36;1m}[0m
+2026-12-04T08:24:00.5641542Z [36;1mconst shards = batches[0].shards;[0m
+2026-12-04T08:24:00.5641888Z [36;1mif (!Array.isArray(shards) || shards.length === 0) {[0m
+2026-12-04T08:24:00.5642335Z [36;1m  throw new Error(`routed batch ${batchId} carries no shard rows`);[0m
+2026-12-04T08:24:00.5642718Z [36;1m}[0m
+2026-12-04T08:24:00.5643004Z [36;1mconst expected = Number(process.env.EXPECTED_SHARD_COUNT);[0m
+2026-12-04T08:24:00.5643483Z [36;1mif (Number.isFinite(expected) && shards.length !== expected) {[0m
+2026-12-04T08:24:00.5643860Z [36;1m  throw new Error([0m
+2026-12-04T08:24:00.5644332Z [36;1m    `routed batch ${batchId} carries ${shards.length} shard rows but the matrix declared ${expected}`,[0m
+2026-12-04T08:24:00.5644828Z [36;1m  );[0m
+2026-12-04T08:24:00.5645005Z [36;1m}[0m
+2026-12-04T08:24:00.5645325Z [36;1mwriteFileSync(process.env.OUT, JSON.stringify(shards), "utf8");[0m
+2026-12-04T08:24:00.5645916Z [36;1m// A compact bundle (#1271) lists its files per group.[0m
+2026-12-04T08:24:00.5646325Z [36;1mconst fastlane = shards.some((shard) =>[0m
+2026-12-04T08:24:00.5646680Z [36;1m  [shard, ...(shard.groups ?? [])].some((plan) =>[0m
+2026-12-04T08:24:00.5647032Z [36;1m    (plan.includePatterns ?? []).some([0m
+2026-12-04T08:24:00.5647328Z [36;1m      (pattern) =>[0m
+2026-12-04T08:24:00.5647707Z [36;1m        pattern === "test/scripts/android-release-fastlane-gates.test.ts" ||[0m
+2026-12-04T08:24:00.5648285Z [36;1m        pattern === "test/scripts/ios-release-fastlane-gates.test.ts",[0m
+2026-12-04T08:24:00.5648669Z [36;1m    ),[0m
+2026-12-04T08:24:00.5648860Z [36;1m  ),[0m
+2026-12-04T08:24:00.5649042Z [36;1m);[0m
+2026-12-04T08:24:00.5649231Z [36;1mwriteFileSync([0m
+2026-12-04T08:24:00.5649477Z [36;1m  process.env.GITHUB_OUTPUT,[0m
+2026-12-04T08:24:00.5662707Z [36;1m  `path=${process.env.OUT}\nneeds_ruby=${fastlane}\nresolved_shard_count=${shards.length}\n`,[0m
+2026-12-04T08:24:00.5663206Z [36;1m  { flag: "a" },[0m
+2026-12-04T08:24:00.5663427Z [36;1m);[0m
+2026-12-04T08:24:00.5663617Z [36;1mconsole.log([0m
+2026-12-04T08:24:00.5664109Z [36;1m  `[routed-batch-shards] batch=${batchId} lane=${process.env.LANE} shards=${shards.length} ruby=${fastlane}`,[0m
+2026-12-04T08:24:00.5664645Z [36;1m);[0m
+2026-12-04T08:24:00.5664830Z [36;1mNODE[0m
+2026-12-04T08:24:00.5675122Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:24:00.5675454Z env:
+2026-12-04T08:24:00.5675670Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:24:00.5676085Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:24:00.5676412Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:24:00.5676863Z   ROUTING_PLAN_DIR: /home/runner/_work/_temp/routing-plan-47289609667-1-local-batch-065
+2026-12-04T08:24:00.5677299Z   LANE: self-hosted
+2026-12-04T08:24:00.5677516Z   BATCH_ID: local-batch-065
+2026-12-04T08:24:00.5677756Z   EXPECTED_SHARD_COUNT: 1
+2026-12-04T08:24:00.5678356Z ##[endgroup]
+2026-12-04T08:24:00.5883945Z [routed-batch-shards] batch=local-batch-065 lane=self-hosted shards=1 ruby=false
+2026-12-04T08:24:00.5912051Z ##[end-action id=__self.shards;outcome=success;conclusion=success;duration_ms=30]
+2026-12-04T08:24:00.5913580Z ##[start-action display=Setup Ruby for Fastlane contract shards;id=__self.__ruby_setup-ruby]
+2026-12-04T08:24:00.5916589Z ##[end-action id=__self.__ruby_setup-ruby;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:24:00.5917526Z ##[start-action display=Restore hosted pnpm store;id=__self.__actions_cache]
+2026-12-04T08:24:00.5919221Z ##[end-action id=__self.__actions_cache;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:24:00.5920206Z ##[start-action display=Download dist runtime artifact;id=__self.__actions_download-artifact_2]
+2026-12-04T08:24:00.5921879Z ##[end-action id=__self.__actions_download-artifact_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:24:00.5923509Z ##[start-action display=Resolve batch concurrency;id=__self.concurrency]
+2026-12-04T08:24:00.5933816Z ##[group]Run set -euo pipefail
+2026-12-04T08:24:00.5933989Z [36;1mset -euo pipefail[0m
+2026-12-04T08:24:00.5934131Z [36;1mif [ "${EXECUTION_CLASS}" = "hosted" ]; then[0m
+2026-12-04T08:24:00.5934298Z [36;1m  worker_slots="${HOSTED_SLOTS}"[0m
+2026-12-04T08:24:00.5934441Z [36;1melse[0m
+2026-12-04T08:24:00.5934550Z [36;1m  worker_slots="${HOST_SLOTS}"[0m
+2026-12-04T08:24:00.5934685Z [36;1mfi[0m
+2026-12-04T08:24:00.5934869Z [36;1mnode "${GITHUB_WORKSPACE}/scripts/resolve-shard-batch-concurrency.mjs" \[0m
+2026-12-04T08:24:00.5935112Z [36;1m  --worker-slots "${worker_slots}" \[0m
+2026-12-04T08:24:00.5935286Z [36;1m  --routed-cap "${MAX_CONCURRENT_SHARDS}" \[0m
+2026-12-04T08:24:00.5935460Z [36;1m  --github-output "${GITHUB_OUTPUT}" \[0m
+2026-12-04T08:24:00.5935620Z [36;1m  --github-env "${GITHUB_ENV}"[0m
+2026-12-04T08:24:00.5943108Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:24:00.5943295Z env:
+2026-12-04T08:24:00.5943409Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:24:00.5943605Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:24:00.5943773Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:24:00.5943932Z   EXECUTION_CLASS: self-hosted
+2026-12-04T08:24:00.5944054Z   HOSTED_SLOTS: 2
+2026-12-04T08:24:00.5944155Z   HOST_SLOTS: 1
+2026-12-04T08:24:00.5944260Z   MAX_CONCURRENT_SHARDS: 1
+2026-12-04T08:24:00.5944386Z ##[endgroup]
+2026-12-04T08:24:00.6201697Z batch concurrency: 1 (worker slots vs routed cap 1)
+2026-12-04T08:24:00.6238645Z ##[end-action id=__self.concurrency;outcome=success;conclusion=success;duration_ms=31]
+2026-12-04T08:24:00.6245506Z ##[start-action display=Run routed shard batch;id=__self.run]
+2026-12-04T08:24:00.6265217Z ##[group]Run set -uo pipefail
+2026-12-04T08:24:00.6265524Z [36;1mset -uo pipefail[0m
+2026-12-04T08:24:00.6276997Z [36;1mmkdir -p "${OPENCLAW_CI_BATCH_RESULTS_ROOT}" "${OPENCLAW_CI_WORK_ROOT}" "${TMPDIR}"[0m
+2026-12-04T08:24:00.6277538Z [36;1mstarted_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"[0m
+2026-12-04T08:24:00.6277846Z [36;1mt0=${SECONDS}[0m
+2026-12-04T08:24:00.6278223Z [36;1mbatch_resource="${OPENCLAW_CI_BATCH_RESULTS_ROOT}/batch-resource-usage.txt"[0m
+2026-12-04T08:24:00.6278643Z [36;1mrc=0[0m
+2026-12-04T08:24:00.6278852Z [36;1mif [ ! -x /usr/bin/time ]; then[0m
+2026-12-04T08:24:00.6279268Z [36;1m  echo "::error::GNU time is required for batch process-tree CPU/RSS evidence"[0m
+2026-12-04T08:24:00.6279715Z [36;1m  rc=127[0m
+2026-12-04T08:24:00.6279910Z [36;1melse[0m
+2026-12-04T08:24:00.6280177Z [36;1m  LC_ALL=C /usr/bin/time -v -o "${batch_resource}" \[0m
+2026-12-04T08:24:00.6280658Z [36;1m    bash "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-run-batch.sh" || rc=$?[0m
+2026-12-04T08:24:00.6281074Z [36;1mfi[0m
+2026-12-04T08:24:00.6281271Z [36;1mdur=$((SECONDS - t0))[0m
+2026-12-04T08:24:00.6281623Z [36;1mprintf '%s\n' "${rc}" > "${OPENCLAW_CI_BATCH_RESULTS_ROOT}/batch-rc"[0m
+2026-12-04T08:24:00.6282615Z [36;1m# Also a step output: Cleanup deletes the results root before "Fail[0m
+2026-12-04T08:24:00.6283189Z [36;1m# routed shard batch" runs, so that step cannot read batch-rc from disk.[0m
+2026-12-04T08:24:00.6283641Z [36;1mprintf 'rc=%s\n' "${rc}" >> "${GITHUB_OUTPUT}"[0m
+2026-12-04T08:24:00.6284108Z [36;1mprintf '%s\n' "${dur}" > "${OPENCLAW_CI_BATCH_RESULTS_ROOT}/batch-duration-seconds"[0m
+2026-12-04T08:24:00.6284715Z [36;1mprintf '%s\n' "${started_at}" > "${OPENCLAW_CI_BATCH_RESULTS_ROOT}/batch-started-at"[0m
+2026-12-04T08:24:00.6285308Z [36;1mdate -u +%Y-%m-%dT%H:%M:%SZ > "${OPENCLAW_CI_BATCH_RESULTS_ROOT}/batch-completed-at"[0m
+2026-12-04T08:24:00.6285726Z [36;1mexit "${rc}"[0m
+2026-12-04T08:24:00.6295753Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:24:00.6296710Z env:
+2026-12-04T08:24:00.6296934Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:24:00.6297648Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:24:00.6297983Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:24:00.6298277Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:24:00.6298800Z   OPENCLAW_CI_BATCH_SHARDS_FILE: /home/runner/_work/_temp/routing-plan-47289609667-1-local-batch-065/batch-shards.json
+2026-12-04T08:24:00.6299370Z   OPENCLAW_CI_BATCH_ID: local-batch-065
+2026-12-04T08:24:00.6299655Z   OPENCLAW_CI_PER_SHARD_MAX_WORKERS: 1
+2026-12-04T08:24:00.6299929Z   OPENCLAW_CI_NODE_VERSION: 26.12.1
+2026-12-04T08:24:00.6300424Z   OPENCLAW_CI_BATCH_RESULTS_ROOT: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065
+2026-12-04T08:24:00.6301111Z   OPENCLAW_CI_WORK_ROOT: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065
+2026-12-04T08:24:00.6301697Z   OPENCLAW_CI_ISOLATION_KEY: 47289609667:1:test-shard-arc-early:local-batch-065
+2026-12-04T08:24:00.6302124Z   OPENCLAW_CI_REPO: karmaterminal/openclaw
+2026-12-04T08:24:00.6302467Z   OPENCLAW_CI_REF: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:24:00.6302878Z   OPENCLAW_CI_SHA: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:24:00.6303352Z   OPENCLAW_CI_PNPM_STORE: /home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:24:00.6304013Z   OPENCLAW_CI_DIST_ARTIFACT_DIR: /home/runner/_work/_temp/dist-runtime-artifact-47289609667-1-local-batch-065
+2026-12-04T08:24:00.6304791Z   RUNNER_SCRIPT: /home/runner/_work/openclaw-bootstrap/openclaw-bootstrap/tools/openclaw-local-ci-runner.sh
+2026-12-04T08:24:00.6305471Z   TMPDIR: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065/.tmp
+2026-12-04T08:24:00.6306162Z   TMP: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065/.tmp
+2026-12-04T08:24:00.6306717Z   TEMP: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065/.tmp
+2026-12-04T08:24:00.6307116Z ##[endgroup]
+2026-12-04T08:24:00.6623841Z === zip_source=system path=/usr/bin/zip ===
+2026-12-04T08:24:00.9355329Z === batch shards=1 host_slots=1 per_shard_max_workers=1 pretest_build_shards=0 (builds serialized under /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065/.pretest-build.lock) ===
+2026-12-04T08:24:00.9356038Z === base clone karmaterminal/openclaw@16d33a13897316d4cb92949901f57079fbb988f3 ===
+2026-12-04T08:24:35.4027409Z From https://github.com/karmaterminal/openclaw
+2026-12-04T08:24:35.4027969Z  * [new ref]             16d33a13897316d4cb92949901f57079fbb988f3 -> origin/ci-target
+2026-12-04T08:24:38.9233630Z HEAD is now at 16d33a138 fix(build): allocate +2,504 plugin SDK declaration bytes for the #1001-open sovereign-prompt contracts
+2026-12-04T08:24:38.9410212Z corepack: node v26.12.1 ships no corepack; provisioning corepack@0.36.0
+2026-12-04T08:24:39.3620643Z corepack-0.36.0.tgz
+2026-12-04T08:24:39.4677289Z corepack: provisioned corepack@0.36.0 (sha512-SiiJsBhZqdBiPHTE...) at /home/runner/_work/_temp/openclaw-local-ci-corepack/corepack-0.36.0
+2026-12-04T08:24:39.5597045Z Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:24:39.9045158Z === seed dependencies once for all copied shards ===
+2026-12-04T08:24:39.9504609Z Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:24:40.9950275Z Scope: all 214 workspace projects
+2026-12-04T08:24:41.0128676Z . pnpm:devPreinstall$ node scripts/check-install-dependency-ownership.mjs
+2026-12-04T08:24:41.0393087Z . pnpm:devPreinstall: Done
+2026-12-04T08:24:41.0404829Z . preinstall$ node scripts/preinstall-package-manager-warning.mjs
+2026-12-04T08:24:41.0621162Z . preinstall: Done
+2026-12-04T08:24:41.1188284Z ? Verifying lockfile against supply-chain policies (1766 entries)...
+2026-12-04T08:24:41.6703747Z Packages are copied from the content-addressable store to the virtual store.
+2026-12-04T08:24:41.6704193Z   Content-addressable store is at: /home/runner/_work/_temp/openclaw-local-ci-pnpm-store/v11
+2026-12-04T08:24:41.6758743Z   Virtual store is at:             node_modules/.pnpm
+2026-12-04T08:24:42.1974377Z Downloading @tsrs/linux-arm64-gnu@0.18.0-ts7.1.0-dev.20260929: 0.00 B/18.01 MB
+2026-12-04T08:24:42.4564062Z Downloading @trycua/cua-driver-linux-arm64-gnu@0.37.0: 0.00 B/16.43 MB
+2026-12-04T08:24:42.8726800Z Downloading @rolldown/binding-linux-arm64-gnu@1.2.14: 0.00 B/7.81 MB
+2026-12-04T08:24:42.9604771Z Downloading @lancedb/lancedb-linux-arm64-gnu@0.41.0: 0.00 B/127.32 MB
+2026-12-04T08:24:43.0918257Z Downloading @tloncorp/tlon-skill-linux-arm64@0.9.1: 0.00 B/37.56 MB
+2026-12-04T08:24:43.8593240Z Downloading @anthropic-ai/claude-agent-sdk-linux-arm64@0.3.312: 0.00 B/133.29 MB
+2026-12-04T08:24:44.5671530Z Downloading jscpd-linux-arm64-gnu@5.4.2: 0.00 B/9.61 MB
+2026-12-04T08:24:44.5672403Z Downloading @typescript/typescript-linux-arm64@7.1.0-dev.20261028.1: 0.00 B/9.41 MB
+2026-12-04T08:24:45.1904361Z Downloading @github/copilot-sdk-linux-arm64@1.0.34: 0.00 B/88.79 MB
+2026-12-04T08:24:45.2171753Z Downloading onnxruntime-node@1.31.1: 0.00 B/115.39 MB
+2026-12-04T08:24:46.0635054Z Downloading @rolldown/binding-linux-arm64-gnu@1.2.15: 0.00 B/7.84 MB
+2026-12-04T08:24:46.0635694Z Downloading @oxlint-tsgolint/linux-arm64@7.0.2005: 0.00 B/7.24 MB
+2026-12-04T08:24:46.6836888Z Downloading @openai/codex@0.172.0-linux-arm64: 0.00 B/178.90 MB
+2026-12-04T08:24:46.7178435Z Downloading @microsoft/mxc-sdk@0.9.0: 0.00 B/37.36 MB
+2026-12-04T08:24:46.7958314Z Downloading @oxlint/binding-linux-arm64-gnu@1.89.0: 0.00 B/6.02 MB
+2026-12-04T08:24:47.1783965Z Downloading node-pty@1.2.0-beta.15: 0.00 B/7.15 MB
+2026-12-04T08:24:47.7582006Z [WARN] Tarball download average speed 15 KiB/s (size 24 KiB) is below 50 KiB/s: https://registry.npmjs.org/domutils/-/domutils-4.0.2.tgz (GET)
+2026-12-04T08:24:48.7900888Z Downloading @openai/codex@0.172.0-linux-arm64: 4.91 MB/178.90 MB
+2026-12-04T08:24:49.3774093Z ✓ Lockfile passes supply-chain policies (1766 entries in 8.3s)
+2026-12-04T08:24:49.3774633Z Lockfile is up to date, resolution step is skipped
+2026-12-04T08:24:50.4001784Z Downloading @github/copilot-sdk-linux-arm64@1.0.34: 88.79 MB/88.79 MB, done
+2026-12-04T08:24:51.6576975Z Downloading @anthropic-ai/claude-agent-sdk-linux-arm64@0.3.312: 133.29 MB/133.29 MB, done
+2026-12-04T08:24:52.6601089Z Progress: resolved 1483, reused 0, downloaded 1482, added 1476
+2026-12-04T08:24:52.7595689Z Packages: +1483
+2026-12-04T08:24:52.7596646Z ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-04T08:24:52.8239431Z Progress: resolved 1483, reused 0, downloaded 1482, added 1483, done
+2026-12-04T08:24:52.8398873Z .../esbuild@0.28.2/node_modules/esbuild postinstall$ node install.js
+2026-12-04T08:24:52.8399700Z .../node_modules/@google/genai preinstall$ echo 'preinstall: no-op'
+2026-12-04T08:24:52.8972002Z .../@matrix-org/matrix-sdk-crypto-nodejs postinstall$ node download-lib.js
+2026-12-04T08:24:52.9282817Z .../esbuild@0.28.2/node_modules/esbuild postinstall: Done
+2026-12-04T08:24:52.9283961Z .../node_modules/@google/genai preinstall: preinstall: no-op
+2026-12-04T08:24:52.9324331Z .../node_modules/node-pty install$ node scripts/prebuild.js || node-gyp rebuild
+2026-12-04T08:24:52.9564829Z .../node_modules/@google/genai preinstall: Done
+2026-12-04T08:24:52.9711837Z .../node_modules/@tloncorp/tlon-skill postinstall$ node scripts/postinstall.js
+2026-12-04T08:24:53.0033757Z .../node_modules/baileys preinstall$ node ./engine-requirements.js
+2026-12-04T08:24:53.0262885Z .../node_modules/node-pty install: > Checking prebuilds...
+2026-12-04T08:24:53.0263775Z .../@matrix-org/matrix-sdk-crypto-nodejs postinstall: Downloading lib matrix-sdk-crypto.linux-arm64-gnu.node from https://github.com/matrix-org/matrix-rust-sdk-crypto-nodejs/releases/download/v0.6.6/matrix-sdk-crypto.linux-arm64-gnu.node
+2026-12-04T08:24:53.0270746Z .../node_modules/node-pty install: Done
+2026-12-04T08:24:53.0271393Z .../node_modules/node-pty postinstall$ node scripts/post-install.js
+2026-12-04T08:24:53.0548455Z .../node_modules/@tloncorp/tlon-skill postinstall: [tlon-skill] Binary ready: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065/base-clone/node_modules/.pnpm/@tloncorp+tlon-skill-linux-arm64@0.9.1/node_modules/@tloncorp/tlon-skill-linux-arm64/tlon
+2026-12-04T08:24:53.0565181Z .../node_modules/@tloncorp/tlon-skill postinstall: Done
+2026-12-04T08:24:53.0843745Z .../node_modules/baileys preinstall: Done
+2026-12-04T08:24:53.1093815Z .../node_modules/node-pty postinstall: > Cleaning release folder...
+2026-12-04T08:24:53.1097082Z .../node_modules/node-pty postinstall: > Moving conpty.dll...
+2026-12-04T08:24:53.1097621Z .../node_modules/node-pty postinstall:   SKIPPED (not Windows)
+2026-12-04T08:24:53.1113138Z .../node_modules/node-pty postinstall: Done
+2026-12-04T08:24:53.4738889Z .../@matrix-org/matrix-sdk-crypto-nodejs postinstall: Download Completed
+2026-12-04T08:24:53.4797868Z .../@matrix-org/matrix-sdk-crypto-nodejs postinstall: Done
+2026-12-04T08:24:53.7185641Z Agent skills awaiting approval: @copilotkit/aimock, @solidjs/web, acpx, chrome-devtools-mcp, solid-js.
+2026-12-04T08:24:53.7186438Z Run "pnpm approve" to review them.
+2026-12-04T08:24:53.7286281Z . postinstall$ node scripts/postinstall-bundled-plugins.mjs
+2026-12-04T08:24:53.8204844Z . postinstall: Done
+2026-12-04T08:24:53.8205218Z . prepare$ node scripts/prepare-git-hooks.mjs
+2026-12-04T08:24:54.3802203Z . prepare: [native-protocol] swift: generated
+2026-12-04T08:24:54.3856238Z . prepare: [native-protocol] kotlin: generated
+2026-12-04T08:24:54.3963734Z . prepare: Done
+2026-12-04T08:24:54.4038282Z 
+2026-12-04T08:24:54.4038642Z dependencies:
+2026-12-04T08:24:54.4038974Z + @agentclientprotocol/sdk 2.1.0
+2026-12-04T08:24:54.4039280Z + @anthropic-ai/sdk 0.137.0
+2026-12-04T08:24:54.4039548Z + @babel/generator 8.0.10
+2026-12-04T08:24:54.4039803Z + @babel/parser 8.0.10
+2026-12-04T08:24:54.4040047Z + @babel/traverse 8.0.10
+2026-12-04T08:24:54.4040288Z + @clack/core 1.5.1
+2026-12-04T08:24:54.4040519Z + @clack/prompts 1.8.1
+2026-12-04T08:24:54.4040790Z + @earendil-works/pi-tui 1.4.0
+2026-12-04T08:24:54.4041054Z + @google/genai 2.32.0
+2026-12-04T08:24:54.4041388Z + @grammyjs/transformer-throttler 1.2.1
+2026-12-04T08:24:54.4041713Z + @homebridge/ciao 1.3.12
+2026-12-04T08:24:54.4041993Z + @lydell/node-pty 1.2.0-beta.18
+2026-12-04T08:24:54.4042312Z + @modelcontextprotocol/client 2.4.0
+2026-12-04T08:24:54.4042643Z + @modelcontextprotocol/core 2.4.0
+2026-12-04T08:24:54.4042966Z + @modelcontextprotocol/node 2.1.2
+2026-12-04T08:24:54.4043286Z + @modelcontextprotocol/sdk 1.32.2
+2026-12-04T08:24:54.4043612Z + @modelcontextprotocol/server 2.4.0
+2026-12-04T08:24:54.4043909Z + @mozilla/readability 0.6.0
+2026-12-04T08:24:54.4044233Z + @openclaw/ai <- packages/ai
+2026-12-04T08:24:54.4044539Z + @openclaw/fs-safe 0.28.2
+2026-12-04T08:24:54.4044799Z + @openclaw/proc-safe 0.6.0
+2026-12-04T08:24:54.4045058Z + @openclaw/proxyline 0.4.1
+2026-12-04T08:24:54.4045395Z + @opentelemetry/semantic-conventions 1.44.0
+2026-12-04T08:24:54.4045710Z + @resvg/resvg-js 2.6.2
+2026-12-04T08:24:54.4046209Z + @silvia-odwyer/photon-node 0.3.4
+2026-12-04T08:24:54.4046506Z + @trycua/cua-driver 0.37.0
+2026-12-04T08:24:54.4046759Z + @types/pg 8.23.1
+2026-12-04T08:24:54.4047494Z + acorn 8.19.0
+2026-12-04T08:24:54.4047734Z + chalk 6.0.1
+2026-12-04T08:24:54.4047967Z + chrome-devtools-mcp 1.12.0
+2026-12-04T08:24:54.4048220Z + clawpdf 0.3.2
+2026-12-04T08:24:54.4048452Z + commander 15.0.0
+2026-12-04T08:24:54.4048747Z + croner 10.0.1
+2026-12-04T08:24:54.4048953Z + diff 9.0.0
+2026-12-04T08:24:54.4049137Z + dotenv 18.0.9
+2026-12-04T08:24:54.4049328Z + entities 9.0.0
+2026-12-04T08:24:54.4049522Z + esbuild 0.28.2
+2026-12-04T08:24:54.4049718Z + execa 10.2.1
+2026-12-04T08:24:54.4049907Z + express 5.3.0
+2026-12-04T08:24:54.4050099Z + fast-uri 4.2.3
+2026-12-04T08:24:54.4050311Z + file-type 22.3.0
+2026-12-04T08:24:54.4050508Z + grammy 1.46.0
+2026-12-04T08:24:54.4050753Z + hosted-git-info 10.1.1
+2026-12-04T08:24:54.4050998Z + htmlparser2 12.0.0
+2026-12-04T08:24:54.4051224Z + iconv-lite 0.7.3
+2026-12-04T08:24:54.4051425Z + ignore 7.0.14
+2026-12-04T08:24:54.4051650Z + import-meta-resolve 4.2.0
+2026-12-04T08:24:54.4052392Z + jiti 2.7.0
+2026-12-04T08:24:54.4052579Z + json5 2.2.3
+2026-12-04T08:24:54.4052771Z + jszip 3.10.2
+2026-12-04T08:24:54.4064120Z + kysely 0.29.7
+2026-12-04T08:24:54.4064392Z + linkedom 0.18.14
+2026-12-04T08:24:54.4064622Z + minimatch 10.2.6
+2026-12-04T08:24:54.4064848Z + node-edge-tts 1.2.12
+2026-12-04T08:24:54.4065068Z + npm 12.2.1
+2026-12-04T08:24:54.4065261Z + openai 7.47.0
+2026-12-04T08:24:54.4065466Z + p-limit 7.3.3
+2026-12-04T08:24:54.4065664Z + p-map 7.1.1
+2026-12-04T08:24:54.4066970Z + parse5 8.0.1
+2026-12-04T08:24:54.4067190Z + partial-json 0.1.7
+2026-12-04T08:24:54.4067401Z + pg 8.23.1
+2026-12-04T08:24:54.4067617Z + playwright-core 1.64.1
+2026-12-04T08:24:54.4067875Z + proxy-from-env 2.1.0
+2026-12-04T08:24:54.4068094Z + qrcode 1.5.4
+2026-12-04T08:24:54.4068301Z + rastermill 0.4.1
+2026-12-04T08:24:54.4068505Z + semver 7.8.5
+2026-12-04T08:24:54.4068695Z + tslog 5.4.0
+2026-12-04T08:24:54.4068883Z + typebox 1.4.3
+2026-12-04T08:24:54.4069075Z + undici 8.12.4
+2026-12-04T08:24:54.4069291Z + web-push 3.6.7
+2026-12-04T08:24:54.4069515Z + web-tree-sitter 0.27.1
+2026-12-04T08:24:54.4069740Z + ws 8.22.0
+2026-12-04T08:24:54.4069924Z + yaml 2.9.1
+2026-12-04T08:24:54.4070106Z + zod 4.6.7
+2026-12-04T08:24:54.4070319Z + zod-to-json-schema 3.25.2
+2026-12-04T08:24:54.4070482Z 
+2026-12-04T08:24:54.4070596Z optionalDependencies:
+2026-12-04T08:24:54.4070832Z + sqlite-vec 0.1.9
+2026-12-04T08:24:54.4070957Z 
+2026-12-04T08:24:54.4071046Z devDependencies:
+2026-12-04T08:24:54.4071264Z + @babel/types 8.0.10
+2026-12-04T08:24:54.4071509Z + @copilotkit/aimock 1.47.0
+2026-12-04T08:24:54.4071757Z + @mdx-js/mdx 3.1.1
+2026-12-04T08:24:54.4071991Z + @mistralai/mistralai 3.4.0
+2026-12-04T08:24:54.4072261Z + @openclaw/crabline 0.2.0
+2026-12-04T08:24:54.4072669Z + @openclaw/fs-safe-captured-0.27.1 <- @openclaw/fs-safe 0.27.1
+2026-12-04T08:24:54.4073231Z + @openclaw/session-url-contract <- packages/session-url-contract
+2026-12-04T08:24:54.4073663Z + @opentelemetry/sdk-node 0.223.0
+2026-12-04T08:24:54.4073975Z + @pnpm/parse-overrides 1001.0.4
+2026-12-04T08:24:54.4074246Z + @shikijs/core 4.5.0
+2026-12-04T08:24:54.4074528Z + @shikijs/engine-javascript 4.5.0
+2026-12-04T08:24:54.4074855Z + @shikijs/engine-oniguruma 4.5.0
+2026-12-04T08:24:54.4075140Z + @sindresorhus/slugify 3.0.1
+2026-12-04T08:24:54.4075398Z + @types/express 5.0.6
+2026-12-04T08:24:54.4075669Z + @types/hosted-git-info 3.0.5
+2026-12-04T08:24:54.4076148Z + @types/jsdom 30.0.0
+2026-12-04T08:24:54.4076407Z + @types/markdown-it 14.2.0
+2026-12-04T08:24:54.4076663Z + @types/mdast 4.0.4
+2026-12-04T08:24:54.4076886Z + @types/node 26.6.6
+2026-12-04T08:24:54.4077111Z + @types/semver 7.8.0
+2026-12-04T08:24:54.4077344Z + @types/web-push 3.6.4
+2026-12-04T08:24:54.4077582Z + @types/ws 8.18.2
+2026-12-04T08:24:54.4077849Z + @vitest/browser-playwright 5.0.5
+2026-12-04T08:24:54.4078135Z + @vitest/coverage-v8 5.0.5
+2026-12-04T08:24:54.4078368Z + acpx 0.21.1
+2026-12-04T08:24:54.4078557Z + ajv 8.20.0
+2026-12-04T08:24:54.4078763Z + apache-arrow 21.2.0
+2026-12-04T08:24:54.4078991Z + baileys 7.0.0-rc14
+2026-12-04T08:24:54.4079233Z + highlight.js 11.12.0
+2026-12-04T08:24:54.4080399Z + ipaddr.js 2.5.0
+2026-12-04T08:24:54.4080696Z + jscpd 5.4.2
+2026-12-04T08:24:54.4080892Z + jsdom 30.1.3
+2026-12-04T08:24:54.4081105Z + markdown-it 15.0.3
+2026-12-04T08:24:54.4081348Z + markdown-it-anchor 10.0.0
+2026-12-04T08:24:54.4081580Z + marked 18.1.2
+2026-12-04T08:24:54.4081783Z + minipass 7.1.3
+2026-12-04T08:24:54.4081999Z + nostr-tools 2.25.4
+2026-12-04T08:24:54.4082204Z + oxfmt 0.74.0
+2026-12-04T08:24:54.4082398Z + oxlint 1.89.0
+2026-12-04T08:24:54.4082621Z + oxlint-tsgolint 7.0.2005
+2026-12-04T08:24:54.4082856Z + pako 3.0.3
+2026-12-04T08:24:54.4083068Z + playwright 1.64.1
+2026-12-04T08:24:54.4083275Z + postcss 8.5.32
+2026-12-04T08:24:54.4083538Z + postcss-selector-parser 7.1.7
+2026-12-04T08:24:54.4083787Z + shiki 4.5.0
+2026-12-04T08:24:54.4084001Z + signal-utils 0.21.1
+2026-12-04T08:24:54.4084213Z + sigstore 5.0.0
+2026-12-04T08:24:54.4084620Z + string-width 8.3.0
+2026-12-04T08:24:54.4084893Z + stylelint 17.16.0
+2026-12-04T08:24:54.4085482Z + stylelint-config-recommended 18.0.0
+2026-12-04T08:24:54.4085883Z + tar 7.5.22
+2026-12-04T08:24:54.4086101Z + tinyglobby 0.2.17
+2026-12-04T08:24:54.4086335Z + tree-sitter-bash 0.25.1
+2026-12-04T08:24:54.4086565Z + tsdown 0.23.4
+2026-12-04T08:24:54.4086814Z + tsrs 0.18.0-ts7.1.0-dev.20260929
+2026-12-04T08:24:54.4087060Z + tsx 4.23.15
+2026-12-04T08:24:54.4087304Z + typescript 7.1.0-dev.20261028.1
+2026-12-04T08:24:54.4087553Z + unrun 0.3.1
+2026-12-04T08:24:54.4087740Z + vite 8.3.5
+2026-12-04T08:24:54.4087926Z + vitest 5.0.5
+2026-12-04T08:24:54.4088045Z 
+2026-12-04T08:24:54.4325932Z Done in 13.4s using pnpm v12.15.0
+2026-12-04T08:24:54.6235067Z === spawned compact-large-31 pid=833 active_workers=1/1 ===
+2026-12-04T08:24:54.9146908Z === start shard idx=0 name=compact-large-31 check=checks-node-compact-large-31 worker_pid=833 ===
+2026-12-04T08:25:02.3657174Z === bundle resources idx=0 name=compact-large-31 workers=4 plan_concurrency=1 (requested 1; slots=1) ===
+2026-12-04T08:26:02.4419816Z === shard heartbeat idx=0 name=compact-large-31 elapsed=60s log_lines=19 test_lines=6903 ===
+2026-12-04T08:26:02.4440639Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:26:02.4443060Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:26:02.4444011Z [compact-large-31] 
+2026-12-04T08:26:02.4444432Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:26:02.4444897Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:26:02.4446348Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:26:02.4447578Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:26:02.4448028Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:26:02.4448562Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:26:02.4449031Z [compact-large-31] 
+2026-12-04T08:26:02.4449434Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:26:02.4449904Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:26:02.4450331Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:26:02.4450662Z [compact-large-31] 
+2026-12-04T08:26:02.4451104Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:26:02.4451517Z [compact-large-31] 
+2026-12-04T08:26:02.4451897Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:26:02.4452951Z [compact-large-31] 
+2026-12-04T08:26:02.4453510Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:27:02.4753930Z === shard heartbeat idx=0 name=compact-large-31 elapsed=120s log_lines=19 test_lines=22661 ===
+2026-12-04T08:27:02.4771335Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:27:02.4785577Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:27:02.4787469Z [compact-large-31] 
+2026-12-04T08:27:02.4787922Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:27:02.4788400Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:27:02.4789672Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:27:02.4790868Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:27:02.4791350Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:27:02.4791923Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:27:02.4792407Z [compact-large-31] 
+2026-12-04T08:27:02.4792812Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:27:02.4793292Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:27:02.4793758Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:27:02.4794115Z [compact-large-31] 
+2026-12-04T08:27:02.4794562Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:27:02.4794990Z [compact-large-31] 
+2026-12-04T08:27:02.4795372Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:27:02.4795735Z [compact-large-31] 
+2026-12-04T08:27:02.4796386Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:28:02.5106045Z === shard heartbeat idx=0 name=compact-large-31 elapsed=180s log_lines=19 test_lines=31330 ===
+2026-12-04T08:28:02.5126833Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:28:02.5131394Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:28:02.5132328Z [compact-large-31] 
+2026-12-04T08:28:02.5132747Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:28:02.5133215Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:28:02.5134462Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:28:02.5135654Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:28:02.5136245Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:28:02.5136800Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:28:02.5137273Z [compact-large-31] 
+2026-12-04T08:28:02.5137743Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:28:02.5138875Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:28:02.5139336Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:28:02.5139679Z [compact-large-31] 
+2026-12-04T08:28:02.5140112Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:28:02.5140523Z [compact-large-31] 
+2026-12-04T08:28:02.5140898Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:28:02.5141265Z [compact-large-31] 
+2026-12-04T08:28:02.5141731Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:29:02.6537793Z === shard heartbeat idx=0 name=compact-large-31 elapsed=240s log_lines=19 test_lines=34847 ===
+2026-12-04T08:29:02.6588510Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:29:02.6607782Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:29:02.6656833Z [compact-large-31] 
+2026-12-04T08:29:02.6677144Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:29:02.6716946Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:29:02.6738318Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:29:02.6777947Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:29:02.6826798Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:29:02.6897344Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:29:02.6926773Z [compact-large-31] 
+2026-12-04T08:29:02.6956773Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:29:02.7017114Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:29:02.7056581Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:29:02.7057000Z [compact-large-31] 
+2026-12-04T08:29:02.7057461Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:29:02.7057906Z [compact-large-31] 
+2026-12-04T08:29:02.7058300Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:29:02.7058674Z [compact-large-31] 
+2026-12-04T08:29:02.7059143Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:30:02.7235477Z === shard heartbeat idx=0 name=compact-large-31 elapsed=300s log_lines=19 test_lines=34910 ===
+2026-12-04T08:30:02.7259505Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:30:02.7262321Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:30:02.7263292Z [compact-large-31] 
+2026-12-04T08:30:02.7263724Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:30:02.7264194Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:30:02.7266222Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:30:02.7267535Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:30:02.7267987Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:30:02.7268520Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:30:02.7268996Z [compact-large-31] 
+2026-12-04T08:30:02.7269397Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:30:02.7269862Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:30:02.7270287Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:30:02.7270620Z [compact-large-31] 
+2026-12-04T08:30:02.7271051Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:30:02.7271468Z [compact-large-31] 
+2026-12-04T08:30:02.7271843Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:30:02.7272661Z [compact-large-31] 
+2026-12-04T08:30:02.7273133Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:31:02.7765148Z === shard heartbeat idx=0 name=compact-large-31 elapsed=360s log_lines=19 test_lines=36027 ===
+2026-12-04T08:31:02.7786306Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:31:02.7800245Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:31:02.7801298Z [compact-large-31] 
+2026-12-04T08:31:02.7801726Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:31:02.7802243Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:31:02.7803492Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:31:02.7804674Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:31:02.7805117Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:31:02.7805643Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:31:02.7806265Z [compact-large-31] 
+2026-12-04T08:31:02.7806671Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:31:02.7807136Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:31:02.7807557Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:31:02.7807894Z [compact-large-31] 
+2026-12-04T08:31:02.7808339Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:31:02.7808755Z [compact-large-31] 
+2026-12-04T08:31:02.7809136Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:31:02.7809498Z [compact-large-31] 
+2026-12-04T08:31:02.7809952Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:32:02.8144795Z === shard heartbeat idx=0 name=compact-large-31 elapsed=420s log_lines=19 test_lines=37349 ===
+2026-12-04T08:32:02.8167172Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:32:02.8169015Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:32:02.8169524Z [compact-large-31] 
+2026-12-04T08:32:02.8169846Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:32:02.8170131Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:32:02.8170855Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:32:02.8171509Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:32:02.8171747Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:32:02.8172047Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:32:02.8172293Z [compact-large-31] 
+2026-12-04T08:32:02.8172517Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:32:02.8172915Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:32:02.8173155Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:32:02.8173335Z [compact-large-31] 
+2026-12-04T08:32:02.8173574Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:32:02.8173793Z [compact-large-31] 
+2026-12-04T08:32:02.8174000Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:32:02.8174190Z [compact-large-31] 
+2026-12-04T08:32:02.8174437Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:33:02.8596663Z === shard heartbeat idx=0 name=compact-large-31 elapsed=480s log_lines=19 test_lines=39315 ===
+2026-12-04T08:33:02.8613392Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:33:02.8615866Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:33:02.8616848Z [compact-large-31] 
+2026-12-04T08:33:02.8617276Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:33:02.8617747Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:33:02.8619014Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:33:02.8620205Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:33:02.8620653Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:33:02.8621205Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:33:02.8621675Z [compact-large-31] 
+2026-12-04T08:33:02.8622073Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:33:02.8622551Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:33:02.8622975Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:33:02.8623342Z [compact-large-31] 
+2026-12-04T08:33:02.8623806Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:33:02.8624224Z [compact-large-31] 
+2026-12-04T08:33:02.8624602Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:33:02.8624962Z [compact-large-31] 
+2026-12-04T08:33:02.8625420Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:34:02.9117580Z === shard heartbeat idx=0 name=compact-large-31 elapsed=540s log_lines=19 test_lines=41111 ===
+2026-12-04T08:34:02.9134488Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:34:02.9135870Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:34:02.9136350Z [compact-large-31] 
+2026-12-04T08:34:02.9136588Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:34:02.9136841Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:34:02.9137548Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:34:02.9138328Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:34:02.9138562Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:34:02.9138857Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:34:02.9139106Z [compact-large-31] 
+2026-12-04T08:34:02.9139325Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:34:02.9139572Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:34:02.9139802Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:34:02.9139978Z [compact-large-31] 
+2026-12-04T08:34:02.9140217Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:34:02.9140430Z [compact-large-31] 
+2026-12-04T08:34:02.9140636Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:34:02.9140825Z [compact-large-31] 
+2026-12-04T08:34:02.9141070Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:35:02.9734872Z === shard heartbeat idx=0 name=compact-large-31 elapsed=600s log_lines=19 test_lines=41282 ===
+2026-12-04T08:35:02.9756194Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:35:02.9761489Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:35:02.9768689Z [compact-large-31] 
+2026-12-04T08:35:02.9768955Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:35:02.9769258Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:35:02.9769982Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:35:02.9770636Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:35:02.9770875Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:35:02.9771173Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:35:02.9771419Z [compact-large-31] 
+2026-12-04T08:35:02.9771641Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:35:02.9771892Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:35:02.9772122Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:35:02.9772299Z [compact-large-31] 
+2026-12-04T08:35:02.9772536Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:35:02.9772754Z [compact-large-31] 
+2026-12-04T08:35:02.9773381Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:35:02.9773575Z [compact-large-31] 
+2026-12-04T08:35:02.9773825Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:36:03.0281533Z === shard heartbeat idx=0 name=compact-large-31 elapsed=660s log_lines=19 test_lines=41519 ===
+2026-12-04T08:36:03.0298391Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:36:03.0299738Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:36:03.0300641Z [compact-large-31] 
+2026-12-04T08:36:03.0300880Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:36:03.0301133Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:36:03.0301850Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:36:03.0302500Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:36:03.0302735Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:36:03.0303038Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:36:03.0303282Z [compact-large-31] 
+2026-12-04T08:36:03.0303500Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:36:03.0303754Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:36:03.0303999Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:36:03.0304178Z [compact-large-31] 
+2026-12-04T08:36:03.0304415Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:36:03.0304633Z [compact-large-31] 
+2026-12-04T08:36:03.0304838Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:36:03.0305025Z [compact-large-31] 
+2026-12-04T08:36:03.0305275Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:37:03.0661549Z === shard heartbeat idx=0 name=compact-large-31 elapsed=721s log_lines=19 test_lines=41709 ===
+2026-12-04T08:37:03.0677168Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:37:03.0679645Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:37:03.0680898Z [compact-large-31] 
+2026-12-04T08:37:03.0681330Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:37:03.0681833Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:37:03.0683111Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:37:03.0684308Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:37:03.0684757Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:37:03.0685293Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:37:03.0685881Z [compact-large-31] 
+2026-12-04T08:37:03.0686944Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:37:03.0687532Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:37:03.0687966Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:37:03.0688301Z [compact-large-31] 
+2026-12-04T08:37:03.0688738Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:37:03.0689155Z [compact-large-31] 
+2026-12-04T08:37:03.0689534Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:37:03.0689900Z [compact-large-31] 
+2026-12-04T08:37:03.0690590Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:38:03.1053005Z === shard heartbeat idx=0 name=compact-large-31 elapsed=781s log_lines=19 test_lines=42073 ===
+2026-12-04T08:38:03.1071482Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:38:03.1074596Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:38:03.1075563Z [compact-large-31] 
+2026-12-04T08:38:03.1076217Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:38:03.1076708Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:38:03.1077961Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:38:03.1079151Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:38:03.1079631Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:38:03.1080168Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:38:03.1080638Z [compact-large-31] 
+2026-12-04T08:38:03.1081041Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:38:03.1081513Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:38:03.1081938Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:38:03.1082270Z [compact-large-31] 
+2026-12-04T08:38:03.1082712Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:38:03.1083129Z [compact-large-31] 
+2026-12-04T08:38:03.1083507Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:38:03.1083875Z [compact-large-31] 
+2026-12-04T08:38:03.1084330Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:39:03.1612532Z === shard heartbeat idx=0 name=compact-large-31 elapsed=841s log_lines=19 test_lines=42251 ===
+2026-12-04T08:39:03.1640959Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:39:03.1643439Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:39:03.1644371Z [compact-large-31] 
+2026-12-04T08:39:03.1661736Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:39:03.1662263Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:39:03.1664275Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:39:03.1665562Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:39:03.1666198Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:39:03.1666748Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:39:03.1667223Z [compact-large-31] 
+2026-12-04T08:39:03.1667630Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:39:03.1668102Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:39:03.1668530Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:39:03.1668870Z [compact-large-31] 
+2026-12-04T08:39:03.1669309Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:39:03.1669754Z [compact-large-31] 
+2026-12-04T08:39:03.1670156Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:39:03.1671019Z [compact-large-31] 
+2026-12-04T08:39:03.1671482Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:40:03.2134504Z === shard heartbeat idx=0 name=compact-large-31 elapsed=901s log_lines=19 test_lines=42516 ===
+2026-12-04T08:40:03.2152333Z [compact-large-31] {"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
+2026-12-04T08:40:03.2154764Z [compact-large-31] openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override
+2026-12-04T08:40:03.2155718Z [compact-large-31] 
+2026-12-04T08:40:03.2156267Z [compact-large-31] === ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+2026-12-04T08:40:03.2156741Z [compact-large-31] node=v26.12.1 npm=11.20.0
+2026-12-04T08:40:03.2157985Z [compact-large-31] Preparing pnpm@12.15.0+sha512.b3951d6d6ff4a9f13dc7cf56cd28d2b8eb37dbcc9c68e52e1e1191873ea9f82a017287ab50baadc5ccc494f036c67c0e47eb13608c2fa36f47711b61ea128e61 for immediate activation...
+2026-12-04T08:40:03.2159249Z [compact-large-31] Downloading the pnpm 12.15.0 binary for linux-arm64...
+2026-12-04T08:40:03.2159710Z [compact-large-31] pnpm=12.15.0
+2026-12-04T08:40:03.2160250Z [compact-large-31] pnpm store-dir=/home/runner/_work/_temp/openclaw-local-ci-pnpm-store
+2026-12-04T08:40:03.2160720Z [compact-large-31] 
+2026-12-04T08:40:03.2161124Z [compact-large-31] === validating preinstalled dependency tree ===
+2026-12-04T08:40:03.2161593Z [compact-large-31] deps_preinstalled=validated
+2026-12-04T08:40:03.2162021Z [compact-large-31] pnpm_verify_deps_before_run=false
+2026-12-04T08:40:03.2162361Z [compact-large-31] 
+2026-12-04T08:40:03.2162807Z [compact-large-31] === deps:shrinkwrap reconcile skipped for test-shard ===
+2026-12-04T08:40:03.2163220Z [compact-large-31] 
+2026-12-04T08:40:03.2163600Z [compact-large-31] === GATE: test shard (compact-large-31) ===
+2026-12-04T08:40:03.2163965Z [compact-large-31] 
+2026-12-04T08:40:03.2164423Z [compact-large-31] === restoring upstream-faithful bundled-plugin discovery ===
+2026-12-04T08:41:00.4932955Z === shard idx=0 name=compact-large-31 openclaw temp root status=not-honored OPENCLAW_TMP_DIR=/tmp/ocdff576/.oc-ci-tmp/sDd1/openclaw-tmp resolved=/tmp/openclaw detail=the checkout resolved another root; it may predate the override ===
+2026-12-04T08:41:00.4934143Z === failed shard tail idx=0 name=compact-large-31 ===
+2026-12-04T08:41:00.4944753Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mreads legacy content after moving it into the archive[32m 22[2mms[22m[39m
+2026-12-04T08:41:00.4948256Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mwarns and repairs split-brain root memory through workspace doctor helpers[32m 18[2mms[22m[39m
+2026-12-04T08:41:00.4951041Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mkeeps earlier backups when repairs share a timestamp and skips an already merged workspace[32m 33[2mms[22m[39m
+2026-12-04T08:41:00.4953805Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves canonical memory when publication fails with ENOSPC[32m 17[2mms[22m[39m
+2026-12-04T08:41:00.4956906Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves canonical memory when publication fails with EPERM[32m 13[2mms[22m[39m
+2026-12-04T08:41:00.4959611Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mmerges through a symlinked workspace directory alias[32m 17[2mms[22m[39m
+2026-12-04T08:41:00.4964153Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves the workspace mode across a successful merge[32m 15[2mms[22m[39m
+2026-12-04T08:41:00.4967326Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mfollows a symlinked AGENTS.md while keeping its target bounded[32m 4[2mms[22m[39m
+2026-12-04T08:41:00.4968930Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [90mstderr[2m | unknown test
+2026-12-04T08:41:00.4970497Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [22m[39m[sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.databaseProcessRole
+2026-12-04T08:41:00.4972049Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.agentDatabaseReaders
+2026-12-04T08:41:00.4973794Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.stateDatabaseLifecycle
+2026-12-04T08:41:00.4975455Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.stateSnapshotOwners
+2026-12-04T08:41:00.4977354Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+2026-12-04T08:41:00.4979046Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+2026-12-04T08:41:00.4980898Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+2026-12-04T08:41:00.4982776Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+2026-12-04T08:41:00.4983949Z [compact-large-31] [shard:agentic-commands-doctor-workspace] 
+2026-12-04T08:41:00.4986292Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves memory when repair is blocked by symlink[32m 4[2mms[22m[39m
+2026-12-04T08:41:00.4988894Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves memory when repair is blocked by oversized canonical[32m 26[2mms[22m[39m
+2026-12-04T08:41:00.4991745Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves memory when repair is blocked by oversized legacy[32m 24[2mms[22m[39m
+2026-12-04T08:41:00.4994177Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace.test.ts[2m > [22mroot memory repair[2m > [22mpreserves memory when repair is blocked by archive failure[32m 6[2mms[22m[39m
+2026-12-04T08:41:00.4997830Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mreports unresolved restart readiness[32m 4[2mms[22m[39m
+2026-12-04T08:41:00.5000329Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mreports restart readiness for running Gateway 2026.5.30[32m 3[2mms[22m[39m
+2026-12-04T08:41:00.5002944Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mreports restart readiness for running Gateway 2026.6.1-1[32m 2[2mms[22m[39m
+2026-12-04T08:41:00.5005533Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mrenders confirmed npm repair targets[32m 4[2mms[22m[39m
+2026-12-04T08:41:00.5008207Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mrenders confirmed clawhub repair targets[32m 3[2mms[22m[39m
+2026-12-04T08:41:00.5010696Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mexplains registry lag without offering an unavailable update[32m 3[2mms[22m[39m
+2026-12-04T08:41:00.5013213Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-status.plugin-version-drift.test.ts[2m > [22mreports incompatible targets without an install command[32m 3[2mms[22m[39m
+2026-12-04T08:41:00.5014735Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5016045Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ─────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5017579Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                 │
+2026-12-04T08:41:00.5018957Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace repair was not applied for                                                           │
+2026-12-04T08:41:00.5020552Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-BYmdIJ/workspace-link:  │
+2026-12-04T08:41:00.5022164Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace configuration changed during repair. No records were                                 │
+2026-12-04T08:41:00.5024121Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  transferred; rerun doctor to inspect the current workspace owners.                             │
+2026-12-04T08:41:00.5025881Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                 │
+2026-12-04T08:41:00.5027307Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├─────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5029332Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mrechecks configuration after confirmation[33m 1928[2mms[22m[39m
+2026-12-04T08:41:00.5030618Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5031975Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5033844Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5035272Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace path                                                                                        │
+2026-12-04T08:41:00.5037040Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9Lbf90/workspace-link          │
+2026-12-04T08:41:00.5038557Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  now resolves to                                                                                       │
+2026-12-04T08:41:00.5040191Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9Lbf90/replacement-workspace,  │
+2026-12-04T08:41:00.5041780Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  but its saved setup records belong to                                                                 │
+2026-12-04T08:41:00.5043429Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9Lbf90/workspace.              │
+2026-12-04T08:41:00.5045190Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  The workspace changed after inspection. Nothing was transferred; rerun                                │
+2026-12-04T08:41:00.5046848Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  doctor to inspect it again.                                                                           │
+2026-12-04T08:41:00.5048491Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5049996Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5051849Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mrechecks target after confirmation[33m 602[2mms[22m[39m
+2026-12-04T08:41:00.5054192Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mshares one private snapshot across alias findings and rereads committed repairs[33m 1708[2mms[22m[39m
+2026-12-04T08:41:00.5055621Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5057082Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5058943Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5060502Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace path                                                                                        │
+2026-12-04T08:41:00.5062015Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9YzK2a/workspace-link          │
+2026-12-04T08:41:00.5063682Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  now resolves to                                                                                       │
+2026-12-04T08:41:00.5065297Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9YzK2a/replacement-workspace,  │
+2026-12-04T08:41:00.5067334Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  but its saved setup records belong to                                                                 │
+2026-12-04T08:41:00.5069001Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9YzK2a/workspace.              │
+2026-12-04T08:41:00.5070586Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  No records were transferred. If the same workspace moved, run                                         │
+2026-12-04T08:41:00.5072254Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  `openclaw doctor --fix` and confirm the move, or use `openclaw doctor                                 │
+2026-12-04T08:41:00.5074128Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  --fix --force`. Otherwise restore the original link or configure the                                  │
+2026-12-04T08:41:00.5076045Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  intended workspace directly.                                                                          │
+2026-12-04T08:41:00.5077519Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5078930Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5079967Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5081193Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5082725Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5084566Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Rebound workspace state for                                                                           │
+2026-12-04T08:41:00.5086563Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9YzK2a/workspace-link          │
+2026-12-04T08:41:00.5088151Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  to                                                                                                    │
+2026-12-04T08:41:00.5089648Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9YzK2a/replacement-workspace.  │
+2026-12-04T08:41:00.5101153Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace files were not changed.                                                                     │
+2026-12-04T08:41:00.5103133Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5104495Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5106647Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mrequires explicit confirmation even when generated hashes match[33m 641[2mms[22m[39m
+2026-12-04T08:41:00.5107979Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5109128Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5110461Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5111795Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace path                                                                                        │
+2026-12-04T08:41:00.5113306Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9nrXFB/workspace-link          │
+2026-12-04T08:41:00.5114758Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  now resolves to                                                                                       │
+2026-12-04T08:41:00.5116377Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9nrXFB/replacement-workspace,  │
+2026-12-04T08:41:00.5117916Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  but its saved setup records belong to                                                                 │
+2026-12-04T08:41:00.5119479Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-9nrXFB/workspace.              │
+2026-12-04T08:41:00.5121025Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  The destination already owns workspace records. Nothing was merged or                                 │
+2026-12-04T08:41:00.5122545Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  deleted. Restore the original link, or configure that destination                                     │
+2026-12-04T08:41:00.5124038Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  directly if you intended to switch workspaces.                                                        │
+2026-12-04T08:41:00.5125396Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5127434Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5129342Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mleaves state untouched for target[33m 683[2mms[22m[39m
+2026-12-04T08:41:00.5130461Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │
+2026-12-04T08:41:00.5131601Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ◇  Workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
+2026-12-04T08:41:00.5132906Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5134239Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Workspace path                                                                                        │
+2026-12-04T08:41:00.5136280Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-1e4xdb/workspace-link          │
+2026-12-04T08:41:00.5137732Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  now resolves to                                                                                       │
+2026-12-04T08:41:00.5139180Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-1e4xdb/replacement-workspace,  │
+2026-12-04T08:41:00.5140701Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  but its saved setup records belong to                                                                 │
+2026-12-04T08:41:00.5142309Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  /tmp/ocdff576/.oc-ci-tmp/sDd1/t/oc-vt-WCHUG8/oc-vt-eTzzl1/doctor-alias-1e4xdb/workspace.              │
+2026-12-04T08:41:00.5143862Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  Another workspace path still refers to the original location. Update                                  │
+2026-12-04T08:41:00.5145378Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  the links for the moved workspace, then rerun doctor; no records were                                 │
+2026-12-04T08:41:00.5146949Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │  transferred.                                                                                          │
+2026-12-04T08:41:00.5148297Z [compact-large-31] [shard:agentic-commands-doctor-workspace] │                                                                                                        │
+2026-12-04T08:41:00.5149645Z [compact-large-31] [shard:agentic-commands-doctor-workspace] ├────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+2026-12-04T08:41:00.5151793Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mleaves state untouched for agent[33m 712[2mms[22m[39m
+2026-12-04T08:41:00.5153187Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [90mstderr[2m | unknown test
+2026-12-04T08:41:00.5154565Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [22m[39m[sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.databaseProcessRole
+2026-12-04T08:41:00.5156217Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.agentDatabaseReaders
+2026-12-04T08:41:00.5157762Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateDatabaseLifecycle
+2026-12-04T08:41:00.5159535Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateSnapshotOwners
+2026-12-04T08:41:00.5161050Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateReadWorkers
+2026-12-04T08:41:00.5162612Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+2026-12-04T08:41:00.5164161Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.sqliteWorkerBroker
+2026-12-04T08:41:00.5165693Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.sharedStateWorkerOwner
+2026-12-04T08:41:00.5167504Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+2026-12-04T08:41:00.5169126Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.agentDatabaseLifecycle
+2026-12-04T08:41:00.5170681Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.agentDatabaseBorrowers
+2026-12-04T08:41:00.5172396Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+2026-12-04T08:41:00.5174228Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [sqlite-test-lifecycle] src/commands/doctor-workspace-alias.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+2026-12-04T08:41:00.5175350Z [compact-large-31] [shard:agentic-commands-doctor-workspace] 
+2026-12-04T08:41:00.5177043Z [compact-large-31] [shard:agentic-commands-doctor-workspace]  [32m✓[39m [30m[42m commands [49m[39m src/commands/doctor-workspace-alias.test.ts[2m > [22mleaves state untouched for diagnostic[33m 603[2mms[22m[39m
+2026-12-04T08:41:00.5178173Z [compact-large-31] [shard:agentic-commands-doctor-workspace] 
+2026-12-04T08:41:00.5179139Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+2026-12-04T08:41:00.5180298Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+2026-12-04T08:41:00.5181259Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [2m   Start at [22m 08:40:40
+2026-12-04T08:41:00.5182503Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [2m   Duration [22m 18.58s[2m (transform 56%, tests 24%, import 10%, worker 8%, setup 2%)[22m
+2026-12-04T08:41:00.5183806Z [compact-large-31] [shard:agentic-commands-doctor-workspace] 
+2026-12-04T08:41:00.5184573Z [compact-large-31] [shard:agentic-commands-doctor-workspace] [test] passed 1 Vitest shard in 19.77s
+2026-12-04T08:41:00.5185393Z [compact-large-31] [shard:agentic-commands-doctor-workspace#file-parallel-2] end (exit 0)
+2026-12-04T08:41:00.5186286Z [compact-large-31] [vitest-workers] verifying completed generation before cleanup
+2026-12-04T08:41:00.5189437Z [compact-large-31] [shard:resource-snapshot] {"phase":"end","uptimeSeconds":3506431.5,"cpuModel":"unknown","loadAverage":[9.77,7.7,6.66],"freeMemoryBytes":112711622656,"availableMemoryBytes":31586004992,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.00 avg60=0.41 avg300=0.56 total=54985333082\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.00 avg60=0.70 avg300=1.19 total=26092073524\nfull avg10=0.00 avg60=0.66 avg300=1.13 total=24135401583","io":"some avg10=0.22 avg60=2.03 avg300=2.13 total=78262319265\nfull avg10=0.22 avg60=1.86 avg300=1.92 total=71168572681"}}
+2026-12-04T08:41:00.5192485Z [compact-large-31] [shard:completion] {"version":1,"planned":4,"completed":4,"invocations":4,"failedInvocations":2}
+2026-12-04T08:41:00.5193614Z [compact-large-31] CONFIRM_DETERMINISM: not applied to a compact bundle; its groups' env reaches only the target's runner -> 3 deterministic fail(s)
+2026-12-04T08:41:00.5194464Z [compact-large-31] TEST_GATE: 3 deterministic test FAIL -> FAIL
+2026-12-04T08:41:00.5195071Z [compact-large-31] GATE_FAIL: test shard (compact-large-31) (rc=1, 955s)
+2026-12-04T08:41:00.5195480Z [compact-large-31] 
+2026-12-04T08:41:00.5195908Z [compact-large-31] === RESULTS SUMMARY ===
+2026-12-04T08:41:00.5196240Z [compact-large-31] 
+2026-12-04T08:41:00.5196946Z [compact-large-31] # openclaw-local-ci / compact-large-31 - FAIL (karmaterminal/openclaw@16d33a13897316d4cb92949901f57079fbb988f3)
+2026-12-04T08:41:00.5197567Z [compact-large-31] 
+2026-12-04T08:41:00.5197852Z [compact-large-31] ## Gates
+2026-12-04T08:41:00.5198296Z [compact-large-31] - FAIL `test shard (compact-large-31)` - 955s
+2026-12-04T08:41:00.5198675Z [compact-large-31] 
+2026-12-04T08:41:00.5198921Z [compact-large-31] ## Tests
+2026-12-04T08:41:00.5199253Z [compact-large-31] - passed: 12800; failed: 1
+2026-12-04T08:41:00.5199560Z [compact-large-31] 
+2026-12-04T08:41:00.5200059Z [compact-large-31] ## Failures (3) - deterministic; each must be understood, not accepted
+2026-12-04T08:41:00.5201195Z [compact-large-31] - [test shard (compact-large-31) / test] ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+2026-12-04T08:41:00.5202593Z [compact-large-31] - [test shard (compact-large-31) / test] ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+2026-12-04T08:41:00.5204030Z [compact-large-31] - [test shard (compact-large-31) / test] agents-core  src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns
+2026-12-04T08:41:00.5204842Z [compact-large-31] 
+2026-12-04T08:41:00.5205262Z [compact-large-31] _full per-gate logs: `gate-*.log` in this artifact_
+2026-12-04T08:41:00.5205660Z [compact-large-31] 
+2026-12-04T08:41:00.5206017Z [compact-large-31] 
+2026-12-04T08:41:00.5206381Z [compact-large-31] === RESULT rc=1 conclusion=fail ===
+2026-12-04T08:41:03.0109770Z === done shard idx=0 name=compact-large-31 rc=1 ===
+2026-12-04T08:41:03.0112839Z === FAIL compact-large-31 ===
+2026-12-04T08:41:03.0273926Z === batch failed failures=1 ===
+2026-12-04T08:41:03.2179629Z ##[error]Process completed with exit code 1.
+2026-12-04T08:41:03.2190947Z ##[end-action id=__self.run;outcome=failure;conclusion=success;duration_ms=1022594]
+2026-12-04T08:41:03.2195731Z ##[start-action display=Preserve in-flight shard evidence;id=__self.__run_9]
+2026-12-04T08:41:03.2223821Z ##[group]Run node "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-shard-progress.mjs" stop-and-preserve \
+2026-12-04T08:41:03.2225509Z [36;1mnode "${GITHUB_WORKSPACE}/tools/openclaw-local-ci-shard-progress.mjs" stop-and-preserve \[0m
+2026-12-04T08:41:03.2226300Z [36;1m  --results-root "${RESULTS_ROOT}" \[0m
+2026-12-04T08:41:03.2236467Z [36;1m  --step-outcome "${STEP_OUTCOME}"[0m
+2026-12-04T08:41:03.2247794Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:41:03.2248144Z env:
+2026-12-04T08:41:03.2248370Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:03.2248701Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:03.2249035Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:03.2249343Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:03.2249748Z   RESULTS_ROOT: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065
+2026-12-04T08:41:03.2250197Z   STEP_OUTCOME: failure
+2026-12-04T08:41:03.2250412Z ##[endgroup]
+2026-12-04T08:41:03.2546266Z batch runner pid 302 already exited
+2026-12-04T08:41:03.2552610Z no unfinished shard to preserve
+2026-12-04T08:41:03.2585619Z ##[end-action id=__self.__run_9;outcome=success;conclusion=success;duration_ms=38]
+2026-12-04T08:41:03.2591766Z ##[start-action display=Emit routing receipt;id=__self.__run_10]
+2026-12-04T08:41:03.2611219Z ##[group]Run set -euo pipefail
+2026-12-04T08:41:03.2611537Z [36;1mset -euo pipefail[0m
+2026-12-04T08:41:03.2611847Z [36;1mmkdir -p "${OPENCLAW_RECEIPT_RESULTS_ROOT}"[0m
+2026-12-04T08:41:03.2612250Z [36;1mif [ -f "${OPENCLAW_RECEIPT_RESULTS_ROOT}/batch-rc" ]; then[0m
+2026-12-04T08:41:03.2612756Z [36;1m  export OPENCLAW_RECEIPT_RC="$(<"${OPENCLAW_RECEIPT_RESULTS_ROOT}/batch-rc")"[0m
+2026-12-04T08:41:03.2613440Z [36;1m  export OPENCLAW_RECEIPT_DURATION_SECONDS="$(<"${OPENCLAW_RECEIPT_RESULTS_ROOT}/batch-duration-seconds")"[0m
+2026-12-04T08:41:03.2614178Z [36;1m  export OPENCLAW_RECEIPT_STARTED_AT="$(<"${OPENCLAW_RECEIPT_RESULTS_ROOT}/batch-started-at")"[0m
+2026-12-04T08:41:03.2614882Z [36;1m  export OPENCLAW_RECEIPT_COMPLETED_AT="$(<"${OPENCLAW_RECEIPT_RESULTS_ROOT}/batch-completed-at")"[0m
+2026-12-04T08:41:03.2615396Z [36;1melse[0m
+2026-12-04T08:41:03.2615615Z [36;1m  export OPENCLAW_RECEIPT_RC=125[0m
+2026-12-04T08:41:03.2616067Z [36;1m  export OPENCLAW_RECEIPT_DURATION_SECONDS=0[0m
+2026-12-04T08:41:03.2616517Z [36;1m  export OPENCLAW_RECEIPT_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"[0m
+2026-12-04T08:41:03.2617055Z [36;1m  export OPENCLAW_RECEIPT_COMPLETED_AT="${OPENCLAW_RECEIPT_STARTED_AT}"[0m
+2026-12-04T08:41:03.2617504Z [36;1m  case "${OPENCLAW_RECEIPT_STEP_OUTCOME}" in[0m
+2026-12-04T08:41:03.2617928Z [36;1m    cancelled) export OPENCLAW_RECEIPT_TERMINAL_STATE=cancelled ;;[0m
+2026-12-04T08:41:03.2618389Z [36;1m    *) export OPENCLAW_RECEIPT_TERMINAL_STATE=blocked ;;[0m
+2026-12-04T08:41:03.2618727Z [36;1m  esac[0m
+2026-12-04T08:41:03.2619334Z [36;1m  export OPENCLAW_RECEIPT_TERMINAL_REASON="batch execution did not produce terminal metadata (step outcome: ${OPENCLAW_RECEIPT_STEP_OUTCOME})"[0m
+2026-12-04T08:41:03.2620010Z [36;1mfi[0m
+2026-12-04T08:41:03.2620364Z [36;1mnode "${GITHUB_WORKSPACE}/scripts/emit-shard-batch-receipt.mjs" \[0m
+2026-12-04T08:41:03.2620871Z [36;1m  --out "${OPENCLAW_RECEIPT_RESULTS_ROOT}/routing-receipt.json"[0m
+2026-12-04T08:41:03.2631400Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:41:03.2631731Z env:
+2026-12-04T08:41:03.2631945Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:03.2632278Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:03.2632606Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:03.2632899Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:03.2633366Z   OPENCLAW_RECEIPT_RESULTS_ROOT: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065
+2026-12-04T08:41:03.2633927Z   OPENCLAW_RECEIPT_BATCH_ID: local-batch-065
+2026-12-04T08:41:03.2634252Z   OPENCLAW_RECEIPT_BATCH_NAME: compact-large-31
+2026-12-04T08:41:03.2634600Z   OPENCLAW_RECEIPT_BATCH_CHECK_NAME: compact-large-31
+2026-12-04T08:41:03.2634933Z   OPENCLAW_RECEIPT_LANE: self-hosted
+2026-12-04T08:41:03.2636767Z   OPENCLAW_RECEIPT_EXECUTION_CLASS: self-hosted
+2026-12-04T08:41:03.2637415Z   OPENCLAW_RECEIPT_SHARDS_FILE: /home/runner/_work/_temp/routing-plan-47289609667-1-local-batch-065/batch-shards.json
+2026-12-04T08:41:03.2637990Z   OPENCLAW_RECEIPT_SHARD_COUNT: 1
+2026-12-04T08:41:03.2638276Z   OPENCLAW_RECEIPT_MAX_CONCURRENT_SHARDS: 1
+2026-12-04T08:41:03.2638569Z   OPENCLAW_RECEIPT_RESOLVED_SLOTS: 1
+2026-12-04T08:41:03.2638845Z   OPENCLAW_RECEIPT_REQUIRES_DIST: false
+2026-12-04T08:41:03.2639281Z   OPENCLAW_RECEIPT_RUNTIME_ARTIFACT_CONTRACT: openclaw-local-ci-runtime-artifact/v1
+2026-12-04T08:41:03.2639748Z   OPENCLAW_RECEIPT_STEP_OUTCOME: failure
+2026-12-04T08:41:03.2640106Z   OPENCLAW_RECEIPT_RUNNER_NAME: oc-8cpu-32gb-dx6fd-runner-wtl6r
+2026-12-04T08:41:03.2640503Z   OPENCLAW_RECEIPT_RUNNER_ENVIRONMENT: self-hosted
+2026-12-04T08:41:03.2640816Z   OPENCLAW_RECEIPT_ARC_SCALE_SET: 
+2026-12-04T08:41:03.2641084Z   OPENCLAW_RECEIPT_RUNNER_OS: Linux
+2026-12-04T08:41:03.2641765Z   OPENCLAW_RECEIPT_RUNNER_ARCH: ARM64
+2026-12-04T08:41:03.2642052Z   OPENCLAW_RECEIPT_RUN_ID: 47289609667
+2026-12-04T08:41:03.2642326Z   OPENCLAW_RECEIPT_RUN_ATTEMPT: 1
+2026-12-04T08:41:03.2642612Z   OPENCLAW_RECEIPT_JOB: test-shard-arc-early
+2026-12-04T08:41:03.2642958Z   OPENCLAW_RECEIPT_TARGET_REPO: karmaterminal/openclaw
+2026-12-04T08:41:03.2643377Z   OPENCLAW_RECEIPT_TARGET_REF: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:41:03.2643848Z   OPENCLAW_RECEIPT_TARGET_SHA: 16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:41:03.2644324Z   OPENCLAW_RECEIPT_WORKFLOW_REPO: karmaterminal/openclaw-bootstrap
+2026-12-04T08:41:03.2644812Z   OPENCLAW_RECEIPT_WORKFLOW_SHA: 844e500c3ea3abdaca913a2bbbbc49f84b496c8f
+2026-12-04T08:41:03.2645480Z   OPENCLAW_RECEIPT_RULESET_DIGEST: sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a
+2026-12-04T08:41:03.2646351Z   OPENCLAW_RECEIPT_PLANNER_DIGEST: sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c
+2026-12-04T08:41:03.2646898Z   OPENCLAW_RECEIPT_CONTRACT_VERSION: 2.0.0
+2026-12-04T08:41:03.2647546Z   OPENCLAW_RECEIPT_BATCH_RESOURCE_USAGE: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065/batch-resource-usage.txt
+2026-12-04T08:41:03.2648199Z ##[endgroup]
+2026-12-04T08:41:03.2870398Z [shard-batch-receipt] local-batch-065 lane=self-hosted worker=oc-8cpu-32gb-dx6fd-runner-wtl6r pool=self-hosted conclusion=failure shards=1 runtime=1023s sha=16d33a13897316d4cb92949901f57079fbb988f3
+2026-12-04T08:41:03.2899800Z ##[end-action id=__self.__run_10;outcome=success;conclusion=success;duration_ms=30]
+2026-12-04T08:41:03.2902275Z ##[start-action display=Upload routed batch artifact;id=__self.__actions_upload-artifact]
+2026-12-04T08:41:03.2947232Z ##[group]Run actions/upload-artifact@v4
+2026-12-04T08:41:03.2947508Z with:
+2026-12-04T08:41:03.2947781Z   name: openclaw-local-ci-batch-local-batch-065-16d33a138973
+2026-12-04T08:41:03.2948287Z   path: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065/
+2026-12-04T08:41:03.2948727Z   if-no-files-found: error
+2026-12-04T08:41:03.2948968Z   retention-days: 14
+2026-12-04T08:41:03.2949184Z   compression-level: 6
+2026-12-04T08:41:03.2949399Z   overwrite: false
+2026-12-04T08:41:03.2949613Z   include-hidden-files: false
+2026-12-04T08:41:03.2949841Z env:
+2026-12-04T08:41:03.2950055Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:03.2950384Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:03.2950711Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:03.2951002Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:03.2951224Z ##[endgroup]
+2026-12-04T08:41:03.3894446Z (node:17356) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-04T08:41:03.3894912Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-04T08:41:03.3943292Z With the provided path, there will be 20 files uploaded
+2026-12-04T08:41:03.3944591Z Artifact name is valid!
+2026-12-04T08:41:03.3944965Z Root directory input is valid!
+2026-12-04T08:41:03.8133877Z Beginning upload of artifact content to blob storage
+2026-12-04T08:41:03.9888799Z (node:17356) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-04T08:41:04.8145975Z Uploaded bytes 944593
+2026-12-04T08:41:04.8944506Z Finished uploading artifact content to blob storage!
+2026-12-04T08:41:04.8946060Z SHA256 digest of uploaded artifact zip is 3d859e82fd494cff1667c60911793a36b66081d9910d55b3d2d2034e5185f4cf
+2026-12-04T08:41:04.8946638Z Finalizing artifact upload
+2026-12-04T08:41:05.3001247Z Artifact openclaw-local-ci-batch-local-batch-065-16d33a138973.zip successfully finalized. Artifact ID 15822937939
+2026-12-04T08:41:05.3002504Z Artifact openclaw-local-ci-batch-local-batch-065-16d33a138973 has been successfully uploaded! Final size is 944593 bytes. Artifact ID is 15822937939
+2026-12-04T08:41:05.3004353Z Artifact download URL: https://github.com/karmaterminal/openclaw-bootstrap/actions/runs/47289609667/artifacts/15822937939
+2026-12-04T08:41:05.3137590Z ##[end-action id=__self.__actions_upload-artifact;outcome=success;conclusion=success;duration_ms=2023]
+2026-12-04T08:41:05.3141876Z ##[start-action display=Run summary;id=__self.__run_11]
+2026-12-04T08:41:05.3162013Z ##[group]Run if [ -f "${RESULTS_ROOT}/summary.md" ]; then
+2026-12-04T08:41:05.3162430Z [36;1mif [ -f "${RESULTS_ROOT}/summary.md" ]; then[0m
+2026-12-04T08:41:05.3162835Z [36;1m  cat "${RESULTS_ROOT}/summary.md" >> "${GITHUB_STEP_SUMMARY}"[0m
+2026-12-04T08:41:05.3163200Z [36;1mfi[0m
+2026-12-04T08:41:05.3173396Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:41:05.3173746Z env:
+2026-12-04T08:41:05.3173973Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:05.3174311Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:05.3174641Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:05.3174973Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:05.3175403Z   RESULTS_ROOT: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065
+2026-12-04T08:41:05.3175971Z ##[endgroup]
+2026-12-04T08:41:05.3240126Z ##[end-action id=__self.__run_11;outcome=success;conclusion=success;duration_ms=9]
+2026-12-04T08:41:05.3244106Z ##[start-action display=Cleanup;id=__self.__run_12]
+2026-12-04T08:41:05.3264391Z ##[group]Run rm -rf "${WORK_ROOT}" "${RESULTS_ROOT}" "${DIST_ROOT}" || true
+2026-12-04T08:41:05.3264888Z [36;1mrm -rf "${WORK_ROOT}" "${RESULTS_ROOT}" "${DIST_ROOT}" || true[0m
+2026-12-04T08:41:05.3275639Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:41:05.3276150Z env:
+2026-12-04T08:41:05.3276374Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:05.3276711Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:05.3277048Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:05.3277368Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:05.3277766Z   WORK_ROOT: /home/runner/_work/_temp/ci-batch-work-47289609667-1-local-batch-065
+2026-12-04T08:41:05.3278355Z   RESULTS_ROOT: /home/runner/_work/_temp/ci-batch-results-47289609667-1-local-batch-065
+2026-12-04T08:41:05.3278994Z   DIST_ROOT: /home/runner/_work/_temp/dist-runtime-artifact-47289609667-1-local-batch-065
+2026-12-04T08:41:05.3279461Z ##[endgroup]
+2026-12-04T08:41:07.8849028Z ##[end-action id=__self.__run_12;outcome=success;conclusion=success;duration_ms=2560]
+2026-12-04T08:41:07.8852459Z ##[start-action display=Fail routed shard batch;id=__self.__run_13]
+2026-12-04T08:41:07.8873636Z ##[group]Run set -euo pipefail
+2026-12-04T08:41:07.8873930Z [36;1mset -euo pipefail[0m
+2026-12-04T08:41:07.8874204Z [36;1mOPENCLAW_CI_BATCH_RC="${BATCH_RC:-}"[0m
+2026-12-04T08:41:07.8874684Z [36;1mif [[ ! "${OPENCLAW_CI_BATCH_RC}" =~ ^[0-9]+$ ]] || [ "${OPENCLAW_CI_BATCH_RC}" -eq 0 ]; then[0m
+2026-12-04T08:41:07.8875275Z [36;1m  echo "::error::routed shard batch failed without a valid nonzero rc"[0m
+2026-12-04T08:41:07.8876208Z [36;1m  exit 1[0m
+2026-12-04T08:41:07.8876456Z [36;1mfi[0m
+2026-12-04T08:41:07.8876801Z [36;1mexit "${OPENCLAW_CI_BATCH_RC}"[0m
+2026-12-04T08:41:07.8900416Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-04T08:41:07.8900754Z env:
+2026-12-04T08:41:07.8900998Z   TARGET_REPO_DEFAULT: karmaterminal/openclaw
+2026-12-04T08:41:07.8901337Z   STATUS_CONTEXT: fleet-ci / openclaw-local-ci
+2026-12-04T08:41:07.8901672Z   OPENCLAW_LOCAL_CI_TEMP_MIN_AGE_MINUTES: 1440
+2026-12-04T08:41:07.8901970Z   OPENCLAW_CI_HOST_SLOTS: 1
+2026-12-04T08:41:07.8902203Z   BATCH_RC: 1
+2026-12-04T08:41:07.8902392Z ##[endgroup]
+2026-12-04T08:41:07.8934060Z ##[error]Process completed with exit code 1.
+2026-12-04T08:41:07.8940926Z ##[end-action id=__self.__run_13;outcome=failure;conclusion=failure;duration_ms=8]
+2026-12-04T08:41:07.9450083Z Post job cleanup.
+2026-12-04T08:41:07.9454762Z ##[start-action display=Setup Node.js;id=__ec2a7bed-b1bc-44e1-996a-480b2ce3a89f.__actions_setup-node]
+2026-12-04T08:41:07.9458047Z ##[end-action id=__ec2a7bed-b1bc-44e1-996a-480b2ce3a89f.__actions_setup-node;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-04T08:41:07.9548806Z Post job cleanup.
+2026-12-04T08:41:08.0226688Z [command]/usr/bin/git version
+2026-12-04T08:41:08.0254304Z git version 2.56.0
+2026-12-04T08:41:08.0272918Z Temporarily overriding HOME='/home/runner/_work/_temp/58da3c93-675a-445d-8012-c441820e1363' before making global git config changes
+2026-12-04T08:41:08.0273847Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-04T08:41:08.0274713Z [command]/usr/bin/git config --global --add safe.directory /home/runner/_work/openclaw-bootstrap/openclaw-bootstrap
+2026-12-04T08:41:08.0298358Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-04T08:41:08.0323597Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-04T08:41:08.0571024Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-04T08:41:08.0587153Z http.https://github.com/.extraheader
+2026-12-04T08:41:08.0592322Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-04T08:41:08.0619293Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-04T08:41:08.0847341Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-04T08:41:08.0862925Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-04T08:41:08.1219410Z Cleaning up orphan processes
+2026-12-04T08:41:08.1297206Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

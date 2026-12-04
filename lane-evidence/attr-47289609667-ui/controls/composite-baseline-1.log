@@ -1,0 +1,42 @@
+=== control composite-baseline-1 ===
+date=2026-12-04T08:50:44Z host=ronan worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-attr-47289609667-ui head=16d33a13897316d4cb92949901f57079fbb988f3
+extra-env: 
+umask(before oc-focused)=0002 PATH-node=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+[runtime-probe] pid=2168991 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=/tmp/oc-focused.7gbLo8/plan.tsv
+[runtime-probe] pid=2168991 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=7289609667-ui/node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.ui.config.ts
+include-file: /tmp/oc-focused.7gbLo8/include.json
+include-file-contents:
+  [
+    "ui/src/styles/background-invalidation.node.test.ts",
+    "ui/src/styles/incognito-shade.browser.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.7gbLo8/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.ui.config.ts --maxWorkers=1 ui/src/styles/background-invalidation.node.test.ts ui/src/styles/incognito-shade.browser.test.ts
+logs: /tmp/oc-focused.7gbLo8
+[runtime-probe] pid=2169064 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=_best_beast/source/WORKTREES/openclaw-attr-47289609667-ui/scripts/run-vitest.mjs
+[runtime-probe] pid=2169079 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=beast/source/WORKTREES/openclaw-attr-47289609667-ui/scripts/run-vitest-child.mts
+[runtime-probe] pid=2169079 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node version=v26.12.1 bun=none argv1=7289609667-ui/node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js
+[runtime-probe] pid=2169224 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=e/WORKTREES/openclaw-attr-47289609667-ui/scripts/lib/vitest-worker-bootstrap.mts
+[runtime-probe] pid=2169224 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=ORKTREES/openclaw-attr-47289609667-ui/src/infra/bun-sqlite-close-probe.worker.ts
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - JSON import "./control-ui-i18n-config.json" without import attributes (scripts/lib/control-ui-i18n-sync-plan.ts:2:41). Add `with { type: 'json' }`
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-attr-47289609667-ui
+
+[runtime-probe] pid=2169224 execPath=/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun version=v26.12.1 bun=1.4.4 argv1=960_24318c583770ebb632204a4b55ceabf5/node_modules/vitest/dist/workers/threads.js
+ ✓ |ui| ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (light) 437ms
+ ✓ |ui| ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (dark) 204ms
+ ✓ |ui| ui/src/styles/background-invalidation.node.test.ts > personal background style scope > keeps background-style updates scoped away from the sidebar 217ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Start at  00:50:47
+   Duration  6.55s (tests 39%, worker 37%, environment 11%, transform 7%, import 6%, setup 1%)
+
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.ui.config.ts files=ui/src/styles/background-invalidation.node.test.ts ui/src/styles/incognito-shade.browser.test.ts
+VERDICT PASS [Test Files 2 passed (2); Tests 3 passed (3)]
+oc-focused rc=0
+=== end composite-baseline-1 2026-12-04T08:50:53Z ===

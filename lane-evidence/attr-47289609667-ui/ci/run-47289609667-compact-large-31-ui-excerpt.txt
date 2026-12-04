@@ -1,0 +1,63 @@
+# excerpt of gate-test-shard-compact-large-31.log (run 47289609667, product 16d33a13, batch local-batch-065, artifact 15822937939): ENV + every line naming the two files, the Chromium assertion block, and the Failed Suites block (ANSI stripped)
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+node=v26.12.1 npm=11.20.0
+38:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 1440px-wide chat image frames on their visible edges (1600×1200)
+39:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 1440px-wide chat image frames on their visible edges (1800×420)
+40:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/pages/chat/chat-responsive.browser.test.ts > chromium image alignment > keeps 375px-wide chat image frames on their visible edges (1800×420)
+34422:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (light)
+34423:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/incognito-shade.browser.test.ts > Incognito pane shade > follows the visible pane, not retained sessions (dark)
+34495:[shard:core-runtime-media-ui-1]  ↓  ui  ui/src/styles/background-invalidation.node.test.ts > personal background style scope > keeps background-style updates scoped away from the sidebar
+34698:[shard:core-runtime-media-ui-1] ⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+34700:[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+34701:[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+34702:[shard:core-runtime-media-ui-1] AssertionError: Chromium is required for paint proof: expected false to be true // Object.is equality
+34713:[shard:core-runtime-media-ui-1]      62|       expect(available, "Chromium is required for paint proof").toBe(t…
+34817:[shard-failure:core-runtime-media-ui-1:tail] ⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+34819:[shard-failure:core-runtime-media-ui-1:tail]  FAIL   ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+34820:[shard-failure:core-runtime-media-ui-1:tail]  FAIL   ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+34821:[shard-failure:core-runtime-media-ui-1:tail] AssertionError: Chromium is required for paint proof: expected false to be true // Object.is equality
+34832:[shard-failure:core-runtime-media-ui-1:tail]      62|       expect(available, "Chromium is required for paint proof").toBe(t…
+--- context around the first Failed Suites block ---
+[shard:core-runtime-media-ui-1]  ✓  ui  ui/src/components/panel-tab-strip-styles.node.test.ts > keeps the new-tab control from shrinking when the strip overflows 1ms
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] ⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]
+[shard:core-runtime-media-ui-1]  FAIL   ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]
+[shard:core-runtime-media-ui-1] AssertionError: Chromium is required for paint proof: expected false to be true // Object.is equality
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] - Expected
+[shard:core-runtime-media-ui-1] + Received
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] - true
+[shard:core-runtime-media-ui-1] + false
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1]  ❯ ui/src/styles/style-fixture.test-support.ts:62:65
+[shard:core-runtime-media-ui-1]      60|   beforeAll(async () => {
+[shard:core-runtime-media-ui-1]      61|     if (required) {
+[shard:core-runtime-media-ui-1]      62|       expect(available, "Chromium is required for paint proof").toBe(t…
+[shard:core-runtime-media-ui-1]        |                                                                 ^
+[shard:core-runtime-media-ui-1]      63|     }
+[shard:core-runtime-media-ui-1]      64|     if (available) {
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1]  Test Files  2 failed | 689 passed | 9 skipped (700)
+[shard:core-runtime-media-ui-1]       Tests  8458 passed | 91 skipped (8549)
+[shard:core-runtime-media-ui-1]    Start at  08:25:07
+[shard:core-runtime-media-ui-1]    Duration  228.80s (tests 33%, environment 28%, import 15%, transform 12%, worker 10%, setup 2%)
+[shard:core-runtime-media-ui-1] 
+[shard:core-runtime-media-ui-1] [test] failed 1 Vitest shard in 230.32s
+[shard:core-runtime-media-ui-1] [test] FAILED (exit 1)
+[shard:core-runtime-media-ui-1] end (exit 1)
+[shard-failure:core-runtime-media-ui-1] FAILED (exit 1)
+[shard-failure:core-runtime-media-ui-1:tail]  or config 0ms
+[shard-failure:core-runtime-media-ui-1:tail] stderr | ui/src/i18n/plugin-bundle-loading.test.ts > loads bundle fallback copy with the file preview without replacing the active language
+[shard-failure:core-runtime-media-ui-1:tail] You appear to have multiple instances of Solid. This can lead to unexpected behavior.
+[shard-failure:core-runtime-media-ui-1:tail] 
+[shard-failure:core-runtime-media-ui-1:tail]  ✓  ui  ui/src/i18n/plugin-bundle-loading.test.ts > loads bundle fallback copy with the file preview without replacing the active language 48ms
+[shard-failure:core-runtime-media-ui-1:tail]  ✓  ui  ui/src/pages/chat/components/chat-message-attachment-lifetime.test.tsx > does not acquire an observer when its ref retires the owner before settlement 1ms
+[shard-failure:core-runtime-media-ui-1:tail]  ✓  ui  ui/src/app/vite-solid.node.test.ts > limits the client-runtime override to Vitest (serve/test/true) 33ms
+[shard-failure:core-runtime-media-ui-1:tail]  ✓  ui  ui/src/app/vite-solid.node.test.ts > limits the client-runtime override to Vitest (serve/test/false) 19ms
+[shard-failure:core-runtime-media-ui-1:tail]  ✓  ui  ui/src/app/vite-solid.node.test.ts > limits the client-runtime override to Vitest (build/production/false) 18ms

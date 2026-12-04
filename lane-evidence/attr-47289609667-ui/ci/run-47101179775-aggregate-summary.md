@@ -1,0 +1,178 @@
+# openclaw-local-ci - FAILURE
+
+- target: `karmaterminal/openclaw@abd870c50122a64683c2ed2924db77a3bb0bd600`
+- commit: `abd870c50122a64683c2ed2924db77a3bb0bd600`
+- Mode-B workflow: `karmaterminal/openclaw-bootstrap@844e500c3ea3abdaca913a2bbbbc49f84b496c8f`
+- selection: `full: 129 of 129 shards`
+- shards planned: `180` (routed: `129`)
+- routed jobs: hosted `34` / self-hosted `34` / self-hosted-dist `1`
+- receipt validation: `true` (69 / 69 routed jobs)
+- hosted lane worker pools (from receipts): `arc:oc-8cpu-32gb`
+- routing ruleset digest: `sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a`
+- planner digest: `sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c`
+- artifacts with summaries: `124`
+- routed shards with a summary: `123` / `129` routed; missing: `6`
+- run: https://github.com/karmaterminal/openclaw-bootstrap/actions/runs/47101179775
+
+## Job results
+
+- PASS `preflight`: success
+- PASS `custom-command`: skipped
+- PASS `static-gates`: success
+- PASS `routing-eligibility`: success
+- PASS `test-shard-hosted`: skipped
+- PASS `test-shard-hosted-early`: skipped
+- PASS `test-shard-hosted-arc`: skipped
+- FAIL `test-shard-hosted-arc-early`: failure
+- PASS `test-shard-local`: skipped
+- PASS `test-shard-local-early`: skipped
+- PASS `test-shard-local-dist`: skipped
+- PASS `test-shard-arc`: skipped
+- FAIL `test-shard-arc-early`: failure
+- FAIL `test-shard-arc-dist`: failure
+
+## Routing lane guards (4) - aggregate FAILS
+
+- lane hosted variant test-shard-hosted-arc-early finished failure, not success
+- lane self-hosted variant test-shard-arc-early finished failure, not success
+- lane self-hosted-dist variant test-shard-arc-dist finished failure, not success
+- 6 routed shard(s) produced no summary: hosted-batch-001/compact-small-1 (unknown: finished-rc-1-without-summary), hosted-batch-002/compact-small-7 (unknown: finished-rc-1-without-summary), hosted-batch-019/agentic-plugins (unknown: finished-rc-1-without-summary), local-batch-035/compact-large-3 (unknown: finished-rc-1-without-summary), local-batch-036/compact-large-40 (unknown: finished-rc-1-without-summary), dist-batch-069/compact-small-dist-2 (unknown: finished-rc-1-without-summary)
+
+## Missing shards (6) - routed, no summary - aggregate FAILS
+
+- MISSING `hosted-batch-001` (hosted) / `compact-small-1` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+- MISSING `hosted-batch-002` (hosted) / `compact-small-7` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+- MISSING `hosted-batch-019` (hosted) / `agentic-plugins` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+- MISSING `local-batch-035` (self-hosted) / `compact-large-3` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+- MISSING `local-batch-036` (self-hosted) / `compact-large-40` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+- MISSING `dist-batch-069` (self-hosted-dist) / `compact-small-dist-2` idx 0: **unknown** (finished-rc-1-without-summary) — finished with rc=1 but wrote no summary.json
+
+## Full-suite tally
+
+- passed: 269513
+- failed: 167
+- missing shards: 6
+- load-flakes greened: 0
+
+## Deterministic failures (124)
+
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins disposal work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins disposal work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins admission work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins compilation work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins compilation work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins compilation work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci-shared wrapper joins compilation work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins admission work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins disposal work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci-disconnect wrapper joins admission work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > ci wrapper joins deletion work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > direct wrapper joins deletion work before honoring SIGTERM
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGINT
+- [compact-small-31 / test] tooling test/scripts/vitest-worker-shutdown.test.ts > serial wrapper joins deletion work before honoring SIGTERM
+- [compact-small-33 / test] tooling test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 0 unavailable while its child starts
+- [compact-small-33 / test] tooling test/helpers/openclaw-test-instance.test.ts > openclaw test instance > keeps claimed port offset 1 unavailable while its child starts
+- [compact-small-36 / test] tooling test/scripts/eager-import-closure.test.ts > keeps the PR wrapper inventory closed over runtime imports
+- [compact-small-36 / test] tooling test/scripts/eager-import-closure.test.ts > resolves wrapper package exports and workspace aliases from the extracted dependency context
+- [compact-small-37 / test] tooling test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//#region)
+- [compact-small-37 / test] tooling test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//)
+- [compact-small-37 / test] tooling test/scripts/bun-standalone-codegen.test.ts > standalone fixed code generation > captures remaining static programs (//!)
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: failure-scheduled
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-custom
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: partial-stop-scheduled
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-abort
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: begin-unjoined
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-settle
+- [compact-small-40 / test] tooling test/scripts-update-gateway-legacy.test.ts > published source shell reaches candidate build entry: build-throw-restart
+- [compact-small-40 / test] tooling test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1//Cannot load oxlint native binding
+- [compact-small-40 / test] tooling test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/invalid report/Cannot load oxlint native binding
+- [compact-small-40 / test] tooling test/scripts/check-line-cap-ratchet.test.ts > preserves failed child diagnostics for 1/Invalid oxlint configuration/
+- [compact-small-40 / test] tooling test/scripts/check-line-cap-ratchet.test.ts > rejects bin traversal before executing the oxlint CLI
+- [compact-small-40 / test] tooling test/scripts/check-line-cap-ratchet.test.ts > rejects bin symlink before executing the oxlint CLI
+- [compact-large-25 / test] ui ui/src/styles/session-row-tint.node.test.ts [ ui/src/styles/session-row-tint.node.test.ts ]
+- [compact-large-25 / test] ui ui/src/test-helpers/new-session-page-opener.node.test.ts > captures New Session failures before closing their contexts and starting the next test
+- [compact-large-38 / test] gateway-server (gateway-server-parallel) src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's data block
+- [compact-large-32 / test] agents-support src/agents/worktrees/filesystem-native.test.ts > preserves native mode across ReFS copies on a reused worker
+- [compact-small-10 / test] cli-process src/cli/help-exit.process.test.ts > JSON console style process output > preserves structured entry startup tracing across a normal respawn
+- [compact-small-6 / test] cli src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > restarts retained A with a real child and keeps both owners until native drain
+- [compact-small-6 / test] cli src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: unavailable
+- [compact-small-6 / test] cli src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: A after reset-failed
+- [compact-small-6 / test] cli src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > rechecks retained authority before restart: B after reset-failed
+- [compact-small-6 / test] cli src/cli/update-cli/update-command-retained-restart.test.ts > retained POSIX native restart > retains native rejection rather than reporting completed or readiness
+- [extension-database-workers / test] extension-database-workers extensions/tlon/src/monitor/index.test.ts > monitorTlonProvider shutdown > streams deeply nested poison and capped messages over real HTTP SSE through production handlers and recovers on the next messages
+- [extension-database-workers / test] extension-database-workers extensions/memory-core/src/workspace-file-mode.test.ts > retains inherited named ACL access in the file mask
+- [extension-providers / test] extension-providers extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude content without losing text
+- [extension-providers / test] extension-providers extensions/anthropic/session-catalog-transcript.test.ts > pages deeply nested Claude metadata without losing text
+- [extensions / test] extensions extensions/knowledge/src/tool-schema-budget.test.ts > agent tool definitions stay within their context budget
+- [extension-browser / test] extension-browser extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=true
+- [extension-browser / test] extension-browser extensions/browser/src/browser/chrome.headless-cleanup.test.ts > cleans up a one-shot darwin cache shell only when ownsProfile=false
+- [extension-browser / test] extension-browser extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=false, ownsProfile=true, code=websocket_health_command_timeout
+- [extension-browser / test] extension-browser extensions/browser/src/browser/chrome.headless-cleanup.test.ts > recovers stale cache browser with configuredHeadless=true, ownsProfile=true, code=websocket_health_command_timeout
+- [compact-large-11 / test] auto-reply-reply src/auto-reply/reply/queue.drain-restart.test.ts > retires queued followups and callbacks when restart shutdown commits
+- [compact-large-11 / test] auto-reply-reply src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins outside the turn
+- [compact-large-11 / test] auto-reply-reply src/auto-reply/reply/queue.drain-restart.test.ts > preserves a claimed input for typed shutdown cancellation when restart begins inside the turn
+- [compact-large-16 / test] cron src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=none)
+- [compact-large-16 / test] cron src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=process)
+- [compact-large-16 / test] cron src/cron/maintenance.test.ts > runs Gateway retention after memory pressure clears (pressure=host)
+- [compact-large-20 / test] infra src/infra/shell-env.test.ts > shell env fallback > uses interactive Bash login startup before nounset reads PS1
+- [compact-large-30 / test] gateway-server (gateway-server-parallel) src/gateway/server-database-page-cache.test.ts > warms eligible databases (postgres/sqlite, pressure=undefined)
+- [compact-large-30 / test] gateway-server (gateway-server-parallel) src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/postgres, pressure=undefined)
+- [compact-large-30 / test] gateway-server (gateway-server-parallel) src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=undefined)
+- [compact-large-30 / test] gateway-server (gateway-server-parallel) src/gateway/server-database-page-cache.test.ts > warms eligible databases (sqlite/sqlite, pressure=during)
+- [compact-large-33 / test] gateway-server (gateway-server-parallel) src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > runs optional maintenance with an unbounded process memory limit
+- [compact-large-33 / test] gateway-server (gateway-server-parallel) src/gateway/server-runtime-services.maintenance.test.ts > post-ready maintenance scheduling > warms after readiness, repeats, and cancels with its Gateway
+- [compact-large-9 / test] agents-support src/agents/subagents/registry/subagent-reset.continuation-queued.test.ts > a reset followed by delete and recreation never delivers the kept work to the new occupant
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > prewarms modules and Memory Core in order without executing requests
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > skips retrieval preparation when Memory Core is inactive
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > leaves browser handlers cold when Control UI is explicitly disabled
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > does not wait for an elapsed prewarm deadline
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (handlers, stopped: false)
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > waits for readiness and respects shutdown (dependencies, stopped: false)
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > prewarms only history while foreground work is active
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > logs a failed prewarm and continues to later items
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > stops before scheduling another event-loop turn
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > delays context prewarm and uses current config after foreground work
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > skips optional discovery if foreground work arrives after admission
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > refreshes dependency templates between sessions without overlapping preparations
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > leaves host memory to requests until a later prewarm starts with enough headroom
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on close and joins installer cleanup
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > cancels dependency preparation on restart and joins installer cleanup
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > skips delayed context preparation when memory falls after history was warmed
+- [compact-large-42 / test] gateway-server (gateway-server-parallel) src/gateway/server-startup-handler-prewarm.test.ts > checks memory between dependency template preparations
+- [compact-large-42 / test] commands src/commands/doctor-session-transcript-labels.reuse.test.ts > update Doctor retained transcript scan reuse > does not scan unchanged retained history twice across update passes
+- [compact-large-34 / test] auto-reply-reply src/auto-reply/reply/agent-runner-steer-adoption.question-recovery.test.ts > question response custody through reply adoption > settles older steering without replaying younger accepted input: withdrawn
+- [compact-large-35 / test] infra src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL
+- [compact-large-35 / test] infra src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown
+- [compact-large-35 / test] infra src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule
+- [compact-large-35 / test] infra src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+- [compact-large-35 / test] infra src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged
+- [compact-large-35 / test] infra src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed

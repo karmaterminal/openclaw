@@ -1,0 +1,18 @@
+{
+ "run": "47101179775",
+ "failed_details_count": 120,
+ "ui_file_hits": [],
+ "shard_summary_compact_large_31": [
+  {
+   "shard": "compact-large-31",
+   "mode": "test-shard",
+   "conclusion": "fail",
+   "tests": {
+    "passed": 12800,
+    "failed": 1
+   },
+   "failure_count": 3,
+   "flakes_greened_count": 0
+  }
+ ]
+}

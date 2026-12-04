@@ -1,0 +1,47 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "shard": "compact-large-31",
+  "configs": [
+    "test/vitest/vitest.ui.config.ts",
+    "test/vitest/vitest.agents-core.config.ts",
+    "test/vitest/vitest.infra.config.ts",
+    "test/vitest/vitest.commands.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-large-31)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 955
+    }
+  ],
+  "tests": {
+    "passed": 12800,
+    "failed": 1
+  },
+  "failure_count": 3,
+  "failures": [
+    {
+      "gate": "test shard (compact-large-31)",
+      "kind": "test",
+      "detail": "ui  ui/src/styles/background-invalidation.node.test.ts [ ui/src/styles/background-invalidation.node.test.ts ]"
+    },
+    {
+      "gate": "test shard (compact-large-31)",
+      "kind": "test",
+      "detail": "ui  ui/src/styles/incognito-shade.browser.test.ts [ ui/src/styles/incognito-shade.browser.test.ts ]"
+    },
+    {
+      "gate": "test shard (compact-large-31)",
+      "kind": "test",
+      "detail": "agents-core  src/agents/prompt-cache-keep-warm.test.ts > defers keep-warm session recovery until host memory returns"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}
