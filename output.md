@@ -114,6 +114,13 @@ order equals CI's `ci-stripe7-test-order.tsv` order in all five runs):
   `runs/composite-run1-20261203T165356Z`, rc=1) also redded verbatim case 2 in CI's shape after the stripe's first eight files
   had run in the same process (`isolate: false`), so two workers are sufficient but not necessary for the `agent.wait` error.
 
+Order fidelity: with a fresh results cache Vitest dispatches files by size descending (`BaseSequencer.sort`, cache-less branch),
+which is exactly CI's dispatch order for these 14 files; what the logs show is completion order, which equals CI's
+first-appearance order in composite runs 01, diag-02 and diag-05 and differs only by one adjacent swap
+(usage-cost-agent-scope ↔ subagent-stop-settlement, both ≈3 KB files finishing within milliseconds on the two workers) in the
+other green runs and in upstream run 01 (stop-followup ↔ yield-wait-scope, the two files started together). In the runs where
+settle-turnover hung for 120 s it naturally completes last, which shifts every later first appearance by one.
+
 ### Logged stripe7 runs at `abd870c5` (`groups-stripe7-filelog.json`: CI env + `OPENCLAW_TEST_FILE_LOG=1`; gateway JSON logs under `runs/<run>/gateway-logs/`)
 
 Each gateway log record carries `_meta.runtimeVersion: "26.12.1"` and `native runtime: {"node":"26.12.1","arch":"arm64"}`
@@ -124,6 +131,9 @@ Each gateway log record carries `_meta.runtimeVersion: "26.12.1"` and `native ru
 | stripe7diag-r01 | 0 | 49/0 | ok | — | green baseline: `⇄ res ✓ agent.wait 3510ms bytes=758`, parent run "ended with stopReason=stop" |
 | stripe7diag-r02 | 1 | 48/1 | ok | settle-turnover "model error" hung 120 s | its gateway booted 04:23:43.98Z; **04:23:45.792 `message processed … sessionKey=agent:main:main outcome=error duration=945ms error="AggregateError: SQLite worker failure and cleanup failed"`**; 04:23:45.810 `managed worktree cleanup failed: … SessionMetadataUnavailableError: Session metadata unavailable (schema-missing); retry after the agent store is ready`; 04:23:47.287 `webchat session lifecycle persist failed after error: Failed run notice could not be appended: session-entry-missing`; 04:23:47.289 `⇄ res ✓ agent.wait 2446ms bytes=303` (the ROOT turn's wait answered with the error payload; the test then waited for a runner spawn that never came) |
 | stripe7diag-r03 | 0 | 49/0 | ok | — | — |
+| stripe7diag-r04 | 1 | 45/4 | ok | settle-turnover case "none" hung 120 s, cases 2–4 cascaded ("Gateway plugin metadata is shutting down") | worker 126: boot 04:36:09.77; **04:36:11.721 `message processed … outcome=error duration=947ms error="AggregateError: SQLite worker failure and cleanup failed"`**; 04:36:11.740 `schema-missing` sweep |
+| stripe7diag-r05 | 1 | 48/1 | ok (overlapping settle "model error") | yield-wait-scope "before parking (later turn: false, claimed: true)": "requester never spawned the child" (33 s) | worker 127: boot 04:41:55.47; **04:41:58.171 `message processed … outcome=error duration=1808ms error="AggregateError: …"`**; 04:41:58.189 `schema-missing` sweep |
+| stripe7diag-r06 | 0 | 49/0 | ok | — | — |
 
 The AggregateError is built by `withSqliteWorkerCleanupFailure` (`src/infra/sqlite-worker-broker-reply.ts:550-559`): an SQLite
 worker failure whose retirement/cleanup also failed; its callers are the broker's own slot-failure path
@@ -171,6 +181,14 @@ Logged instances of the first-turn failure (all at `abd870c5`, CI env + file log
 | stripe7diag-r02 | 124 | settle-turnover, case "model error" | 04:23:43.98 → 04:23:45.79 (945 ms turn) | 2446 ms, 303 bytes |
 | stripe7diag-r04 | 126 | settle-turnover, case "none" | 04:36:09.77 → 04:36:11.72 (947 ms turn) | (test hung on runner spawn) |
 | stripe7diag-r05 | 127 | yield-wait-scope, case "before parking (later turn: false, claimed: true)" | 04:41:55.47 → 04:41:58.17 (1808 ms turn) | (test hung on child spawn, 33 s) |
+
+Incident during the upstream controls: the shared isolation wrapper the launcher invoked
+(`source/frond-scribe/skills/pr-drift-cure-gates/run-isolated-from-live-gateways.sh`) disappeared from the frond-scribe clone
+between upstream run 01 (04:53Z) and run 02 (04:58Z); runs `up-stripe7-r02..05` and `up-pair5-r01..10` exited 127 at exec
+in two seconds (rows kept in `runs/*.series.tsv.iso-missing-20261204T0458Z`). The wrapper was vendored into
+`tools/run-isolated-from-live-gateways.sh` (same unshare/mount/exec lines as the version used by the first 32 runs; the
+plugin-cache copy `openclaw-dev/0.1.27/skills/pr-drift-cure-gates/scripts/`) and those runs were relaunched
+(`tools/run-upstream-controls-resume.sh`).
 
 ## Pushed heads
 

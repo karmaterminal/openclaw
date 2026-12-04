@@ -1,0 +1,193 @@
+=================== up-stripe7-r01 rc=0 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r01-20261204T045304Z
+runtime_root=/tmp/cl38b-rt.up-stripe7-r01.oZs7LP
+rc=0
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r01-20261204T045304Z
+label=up-stripe7-r01
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045304Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:53:04Z
+ended_utc=2026-12-04T04:58:38Z
+rc=0
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+node=v26.12.1 execPath=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+cgroup=/user.slice/user-1000.slice/user@1000.service/app.slice/cl38b-up-stripe7-r01-20261204T045304Z.scope memory.max=34359738368 cpu.max=400000 100000
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+samples=68 max_concurrent_vitest_fork_workers=2 samples_with_2_workers=64 node_v26.12.1_proc_lines=539 bun_lines=0
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+  106.21 ok    40826    65.39 subagent-yield-wait-scope.product.test.ts :: treats a subagent's waitFor yield for its own children as a child wait, not a pause
+  106.28 ok    40816    65.47 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an active source
+  117.73 ok    11552   106.18 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true)
+  117.85 ok    11658   106.19 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an paused source
+  129.47 ok    11695   117.78 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true)
+  130.52 ok    12632   117.89 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an delete source
+  140.66 ok    11233   129.43 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true)
+  141.57 ok    11066   130.51 subagent-stop-followup.product.test.ts :: delivers exactly one successor after retiring an stop source
+  151.00 ok    10334   140.67 subagent-yield-wait-scope.product.test.ts :: settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false)
+  152.45 ok    10893   141.55 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child stop with 1 continuation
+  162.83 ok    10366   152.46 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after active child stop with 1 continuation
+  163.13 ok    12185   150.94 subagent-yield-wait-scope.product.test.ts :: closes a claimed child's message wait when its requester task finishes through an adopted run
+  173.80 ok    10962   162.84 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after child delete with 1 continuation
+  183.00 ok    18484   164.51 subagent-transcript-conflict.test.ts :: settles a completed child safely after followup during requester synthesis
+  183.21 ok     9406   173.80 subagent-stop-followup.product.test.ts :: resolves a yielded parent's only child after parent stop with 0 continuation
+  194.28 ok    11071   183.21 subagent-stop-followup.product.test.ts :: tells a parent 1 time(s) when the user stops the child of an awaited child
+  194.31 ok    11307   183.00 subagent-transcript-conflict.test.ts :: settles a completed child safely after steer during requester synthesis
+  205.91 ok    11626   194.28 subagent-stop-followup.product.test.ts :: tells a parent 0 time(s) when the user stops the parent of an awaited child
+  206.68 ok    12375   194.31 subagent-transcript-conflict.test.ts :: settles a completed child safely after conflict during requester synthesis
+  217.90 ok    12117   205.78 subagent-stop-followup.product.test.ts :: confirms a stopped child's kill without losing either of two overlapping confirmations
+  219.13 ok    12447   206.68 subagent-transcript-conflict.test.ts :: settles a completed child safely after replaced during requester synthesis
+  224.80 ok     5506   219.30 worktree-preparation.test.ts :: discovers a new worktree source once while preserving its nested cwd
+  228.63 ok     9503   219.13 subagent-transcript-conflict.test.ts :: settles a completed child safely after revoked during requester synthesis
+  230.16 ok     5373   224.79 worktree-preparation.test.ts :: finishes the sandbox worktree before exposing its prompt
+  234.93 ok     4760   230.17 worktree-preparation.test.ts :: finishes the configured bootstrap worktree before exposing its prompt
+  238.38 ok     9744   228.63 subagent-transcript-conflict.test.ts :: settles a completed child safely after effect during requester synthesis
+  238.88 ok     3956   234.92 worktree-preparation.test.ts :: finishes the family bootstrap listener worktree before exposing its prompt
+  243.18 ok     4320   238.86 worktree-preparation.test.ts :: shares source waiting through preparation and final binding without charging protected work
+  247.95 ok     9643   238.31 subagent-transcript-conflict.test.ts :: settles a completed child safely after send during requester synthesis
+  249.24 ok     6035   243.21 worktree-preparation.test.ts :: cancels final workspace binding on caller loss before its writer releases
+  254.74 ok     5495   249.25 worktree-preparation.test.ts :: cancels final workspace binding on source loss before its writer releases
+  258.10 ok     3358   254.74 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=false)
+  259.86 ok    11512   248.35 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none
+  261.26 ok     3266   258.00 worktree-preparation.test.ts :: settles a started workspace binding before releasing source custody (cancel=true)
+  270.65 ok     8008   262.65 visitor-welcome.test.ts :: a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message
+  271.59 ok    11733   259.86 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset
+  278.62 ok     7536   271.09 users-preferences.test.ts :: named preferences stay profile-scoped over authenticated multi-agent Gateway RPC
+  283.52 ok    11932   271.59 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop
+  284.42 ok     5408   279.01 tools-effective.session-access.test.ts :: authenticated session readers can preview only accessible sessions and lose access before egress
+  295.85 ok    12429   283.42 subagent-settle-turnover.product.test.ts :: a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error
+  296.02 ok    11096   284.92 subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  305.70 ok     9360   296.34 worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  306.83 ok    10899   295.93 subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  311.74 ok     6125   305.62 worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+  317.29 ok    10182   307.11 subagent-stop-settlement.product.test.ts :: bounds public child Stop when the accepted agent source never settles
+  317.63 ok     5308   312.33 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors
+  320.91 ok     3376   317.54 usage-cost-agent-scope.test.ts :: gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence
+  323.50 ok     2437   321.06 tools-effective.global-agent-gateway.test.ts :: tools.effective rejects a mismatched configured agent for a non-global session key
+  330.86 ok     9726   321.14 worktree-owner-restore.test.ts :: lets the session owner restore its removed worktree and refuses other members
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+target: [295.93, 306.83] ok subagent-result-verbatim.product.test.ts :: keeps a child result from closing or reopening the requester's data block
+  overlaps [284.92, 296.02] ok subagent-result-verbatim.product.test.ts :: relays a child's completion result to its requester with the original characters
+  overlaps [296.34, 305.70] ok worker-placement-startup-context.test.ts :: profiles-disabled startup exposes core worker placement through real session RPCs
+  overlaps [305.62, 311.74] ok worker-placement-startup-context.test.ts :: an ordinary token client keeps issuing requests across an unrelated config write
+## totals
+Test Files  14 passed (14)
+Tests  49 passed (49)
+=== RESULT rc=0 seconds=333 ===
+## failures: first error line per FAIL block
+=================== up-stripe7-r02 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z
+runtime_root=/tmp/cl38b-rt.up-stripe7-r02.dMov6a
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z
+label=up-stripe7-r02
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045838Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:38Z
+ended_utc=2026-12-04T04:58:38Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r02-20261204T045838Z/ci-output.log: No such file or directory
+=================== up-stripe7-r03 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z
+runtime_root=/tmp/cl38b-rt.up-stripe7-r03.CWGNwP
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z
+label=up-stripe7-r03
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045838Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:38Z
+ended_utc=2026-12-04T04:58:38Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r03-20261204T045838Z/ci-output.log: No such file or directory
+=================== up-stripe7-r04 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z
+runtime_root=/tmp/cl38b-rt.up-stripe7-r04.0zuinx
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z
+label=up-stripe7-r04
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045838Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:38Z
+ended_utc=2026-12-04T04:58:38Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r04-20261204T045838Z/ci-output.log: No such file or directory
+=================== up-stripe7-r05 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z
+runtime_root=/tmp/cl38b-rt.up-stripe7-r05.bWICCg
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z
+label=up-stripe7-r05
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-stripe7.json
+groups_sha256=447d97d341cf40404dbaf3419519aefb2aefdf8599234f3917867051e863f9aa
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045838Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:38Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-stripe7-r05-20261204T045838Z/ci-output.log: No such file or directory
+
+=== 2026-12-04T05:0xZ: runs 02-05 above exited 127 because the shared isolation wrapper path vanished; wrapper vendored into tools/, rerunning 02-05 ===

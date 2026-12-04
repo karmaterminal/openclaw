@@ -11,7 +11,9 @@ set -euo pipefail
 worktree=$1; label=$2; groups=$3; extra_node_options=${4:-}
 # CL38B_LANE lets runs in another checkout (the upstream 7e596ee0 control worktree) record under this lane.
 LANE=${CL38B_LANE:-"$worktree/lane-evidence/cl38-two-worker-interleave"}
-ISO=/home/figs/flesh_beast_best_beast/source/frond-scribe/skills/pr-drift-cure-gates/run-isolated-from-live-gateways.sh
+# Vendored from the openclaw-dev plugin (0.1.27 skills/pr-drift-cure-gates/scripts): the frond-scribe clone path used by
+# the first 32 runs disappeared mid-lane (clone updated 2026-12-04T04:5xZ), which made upstream runs 02+ exit 127 at exec.
+ISO="$LANE/tools/run-isolated-from-live-gateways.sh"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 run_dir="$LANE/runs/${label}-${stamp}"
 mkdir -p "$run_dir"

@@ -1,0 +1,280 @@
+=================== up-pair5-r01 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r01.mspFsH
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z
+label=up-pair5-r01
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r01-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r02 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r02.CQmvT6
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z
+label=up-pair5-r02
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r02-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r03 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r03.P3rX7p
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z
+label=up-pair5-r03
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r03-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r04 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r04.iJ04x1
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z
+label=up-pair5-r04
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r04-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r05 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r05.C2f3Ka
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z
+label=up-pair5-r05
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r05-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r06 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r06.9rzcOX
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z
+label=up-pair5-r06
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:39Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r06-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r07 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r07.aFNjSH
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z
+label=up-pair5-r07
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045839Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:39Z
+ended_utc=2026-12-04T04:58:40Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r07-20261204T045839Z/ci-output.log: No such file or directory
+=================== up-pair5-r08 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r08.csftv5
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z
+label=up-pair5-r08
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045840Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:40Z
+ended_utc=2026-12-04T04:58:40Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r08-20261204T045840Z/ci-output.log: No such file or directory
+=================== up-pair5-r09 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r09.7lSv6B
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z
+label=up-pair5-r09
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045840Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:40Z
+ended_utc=2026-12-04T04:58:40Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r09-20261204T045840Z/ci-output.log: No such file or directory
+=================== up-pair5-r10 rc=127 ===================
+run_dir=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z
+runtime_root=/tmp/cl38b-rt.up-pair5-r10.7T2kIa
+rc=127
+## run /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z
+label=up-pair5-r10
+head=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/cl38b-upstream-7e596ee0/node_modules/.vite/vitest.pre-20261204T045840Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T04:58:40Z
+ended_utc=2026-12-04T04:58:40Z
+rc=127
+head_after=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/env.txt: No such file or directory
+## runtime + worker concurrency (process sampler, pid namespace = this run only)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/process-samples.txt' for reading: No such file or directory
+## test rows (completion order): end_rel_s status duration_ms start_rel_s file :: case
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## overlap with the CI-red case (keeps a child result from closing or reopening ...)
+awk: fatal: cannot open file `/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.ts.log' for reading: No such file or directory
+## totals
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.log: No such file or directory
+## failures: first error line per FAIL block
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.log: No such file or directory
+grep: /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/runs/up-pair5-r10-20261204T045840Z/ci-output.log: No such file or directory
