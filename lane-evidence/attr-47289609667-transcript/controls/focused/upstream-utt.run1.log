@@ -1,0 +1,118 @@
+2026-12-04T09:17:50Z
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.s9EYsH/include.json
+include-file-contents:
+  [
+    "src/sessions/user-turn-transcript.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.s9EYsH/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/sessions/user-turn-transcript.test.ts
+logs: /tmp/oc-focused.s9EYsH
+[vitest-workers] local cache miss after 1299ms
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest-workers] prepared 4bf9a26168c2 in 46657ms (20688 inputs, 26070 outputs)
+
+ RUN  v5.0.5 /tmp/attr-47289609667-transcript.YFeygo/upstream-7e596ee0
+
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > records explicit user-stop despite a simultaneous authority outage 1896ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > records explicit delete despite a simultaneous authority outage 689ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > records explicit reset despite a simultaneous authority outage 125ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > records explicit revoked despite a simultaneous authority outage 159ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > hands an unconsumed input to restart replay only once accepted=true 184ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > hands an unconsumed input to restart replay only once accepted=false 184ms
+(node:2589791) [DEP_SESSION_PERSISTENCE] DeprecationWarning: Plugin SDK: prepareMessageAfterIdempotencyCheck is deprecated; use preparation.prepareMessage outside the transaction instead. Synchronous calls retain their return values and commit before returning. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > trusted human transcript ownership > keeps producer requester custody through staging and live collection 326ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > trusted human transcript ownership > normalizes synthetic owner facts after asynchronous input resolution 5ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > mergePreparedUserTurnMessageForRuntime > merges prepared metadata while preserving text content rules 3ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > mergePreparedUserTurnMessageForRuntime > merges prepared metadata while preserving multimodal content rules 3ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > mergePreparedUserTurnMessageForRuntime > does not replace blocked before_agent_run user markers 3ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > resolvePersistedUserTurnText > preserves historical placeholder-like text as ordinary transcript content 2ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > refuses unsupported or malformed model prompt projections: null 2ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > refuses unsupported or malformed model prompt projections: {"version":2,"text":"stored"} 1ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > refuses unsupported or malformed model prompt projections: {"version":1,"text":42} 2ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > adopts a prepared projection only after commitment and reuses it from another recorder 283ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > freezes capture, dispatch, and replay bytes after steering despite logging patterns 158ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > rechecks authority after pending persistence before capturing a projection 120ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > never attaches an uncaptured projection to a sent or replaced user turn 223ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > holds a built-in embedded harness to its prompt projection declaration 98ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > holds a undeclared plugin harness to its prompt projection declaration 108ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > does not apply a declaration from an attempt that never sent to a later send 88ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > persists fallback user turns only once 114ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > appends #99495 media during capture without changing the admitted turn 110ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > appends #99495 media during dispatch without changing the admitted turn 135ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > retires the pending admission view when sent 109ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > retires the pending admission view when blocked 107ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > adds confirmed steering provenance after runtime persistence 84ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > stamps steering confirmed before the runtime commit 152ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > waits for a deferred projection rebuild before returning admission identity 424ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media 178ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > fallback-persists when lazy media fails 98ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > fallback-persists when pending runtime fails 93ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > does not fallback-persist after before_agent_run blocks the turn 5ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > uses the runtime target supplied at approved persistence time 104ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > keeps concurrent persistence retries single-flight 94ms
+ ✓ |infra| src/sessions/user-turn-transcript.test.ts > user turn transcript persistence > createUserTurnTranscriptRecorder > waits for runtime persistence before deciding fallback ownership 8ms
+
+ Test Files  1 passed (1)
+      Tests  37 passed (37)
+   Start at  01:18:39
+   Duration  22.99s (transform 60%, tests 29%, import 9%, setup 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/sessions/user-turn-transcript.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+EXIT rc=0 at 2026-12-04T09:19:03Z

@@ -4,7 +4,11 @@ Lane `codeagent/attr-47289609667-transcript`, read-only toward every shared ref.
 
 ## Verdict
 
-{{VERDICT}}
+| test | class | composite `16d33a13` | upstream `7e596ee0` | CI input that reproduces it |
+| --- | --- | --- | --- | --- |
+| `src/sessions/user-turn-transcript.recorder.test.ts > createUserTurnTranscriptRecorder > preserves distinct text supplied with late-resolved media` | **BATCH-ONLY** (timing): a pre-existing, upstream-owned race between a main-thread reader continuation and the same handle's re-admission, surfaced once under the bundle's 4-fork contention; **not COMPOSITE** (every file in the throw path is byte-identical to upstream; the composite's `user-turn-transcript.ts` delta is off-path), **not CI-ENV** (every CI input was matched locally and none reproduces it), **not UPSTREAM-CARRIED in the local sense** (green at upstream too) | focused ×5 PASS (25/25 each); same CI shard, same 64 files, 4 workers, CI env: PASS, 921 passed / 11 skipped of 932 = CI's totals, this test ✓ 583 ms | focused ×5 PASS on upstream's own copy of the case (`user-turn-transcript.test.ts:747`, 37/37 each); same shard: PASS, 817 passed / 11 skipped of 828 over the 56 files that exist upstream (the 8 missing are fork-only, including the red file itself) | none |
+
+Only new in this run (✓ in the identical shard of the three earlier runs). The composite's one contribution to the exposure is that it carries this case twice (fork-only `recorder.test.ts` plus upstream's `user-turn-transcript.test.ts:747`), so the scenario runs in two shards per Mode-B instead of one. Left where it is: no product change, nothing to repair in this lane; see "Classification" for the follow-up a fix would need.
 
 ## Named refs
 
@@ -80,17 +84,36 @@ Setup:
 
 ### Step 2a: focused, one worker, ×5 (`oc-focused`, logs `lane-evidence/attr-47289609667-transcript/controls/focused/*.log`)
 
-{{FOCUSED_TABLE}}
+| label | ref | file | config (repo planner) | runs | verdict | per-run counts |
+| --- | --- | --- | --- | --- | --- | --- |
+| `composite-recorder.run1..5` | `16d33a13` | `src/sessions/user-turn-transcript.recorder.test.ts` (the red file) | `vitest.infra.config.ts` | 5 | **PASS 5/5** | `Test Files 1 passed (1); Tests 25 passed (25)` ×5 |
+| `upstream-utt.run1..5` | `7e596ee0` | `src/sessions/user-turn-transcript.test.ts` (the red file does not exist upstream; this file holds the identical case at `:747`) | `vitest.infra.config.ts` | 5 | **PASS 5/5** | `Test Files 1 passed (1); Tests 37 passed (37)` ×5 |
+| `composite-utt.run1..5` | `16d33a13` | `src/sessions/user-turn-transcript.test.ts` (the composite's copy of upstream's file, byte-identical to upstream) | `vitest.infra.config.ts` | 5 | **PASS 5/5** | `Test Files 1 passed (1); Tests 37 passed (37)` ×5 |
+
+Each run ~80 s; `oc-focused` receipt lines (`receipt head=<sha> config=… files=…`) are in every log; `controls/focused/summary.txt` has the 15 verdict lines. The fifteen runs, 09:14-09:22Z.
 
 ### Step 2b: the whole CI shard, once per SHA, through the target's own `scripts/ci-run-node-test-shard.mts`
 
 Driver `controls/run-shard.sh`: `OPENCLAW_NODE_TEST_GROUPS_JSON` = the `core-runtime-infra-storage-state-hosted-31` group object taken from the run's routing-plan artifact (`ci/run-47289609667-compact-large-19-group-hosted-31.json`: `configs [vitest.infra.config.ts]`, 64 `includePatterns`, `env null`), and the env the bootstrap batch runner exported at workflow `844e500c` (`tools/openclaw-local-ci-run-batch.sh:956-962`, `tools/openclaw-local-ci-runner.sh` `configure_matrix_shard_resources`): `OPENCLAW_NODE_TEST_PLAN_CONCURRENCY=1`, `OPENCLAW_VITEST_MAX_WORKERS=4`, `OPENCLAW_TEST_PROJECTS_PARALLEL=1`, `OPENCLAW_CI_TEST_RUNTIME_POLICY=node`, `RUNNER_ENVIRONMENT=github-hosted`, `FROZEN_TARGET=false`, `NODE_OPTIONS=--max-old-space-size=8192`, `CI=true`, `OPENCLAW_VITEST_RUNTIME=node`, `NO_COLOR=1`, umask 0022, `node --import tsx scripts/ci-run-node-test-shard.mts`, inside the same `systemd-run` scope. Four workers is CI's own input for this bundle, kept here on purpose to reproduce the contention; it is not a speed-up (the dispatch rule against raising workers is about receipts, and each SHA has its own tree).
 
-{{SHARD_TABLE}}
+| label | ref | files ran | Vitest summary | duration | this case | driver `rc` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `composite-16d33a13` | `16d33a13` | 64 of 64 (list = CI's, `comm` empty) | `Test Files 63 passed \| 1 skipped (64)`; `Tests 921 passed \| 11 skipped (932)` | 1139 s (CI: 471 s on 8 cpus; here 200% quota) | ✓ `preserves distinct text supplied with late-resolved media 583ms` | 0 |
+| `upstream-7e596ee0` | `7e596ee0` | 56 of 64 (the 8 absent files do not exist at `7e596ee0`: `subagent-announce.continuation-drain.chain-cost`, `delegate-dispatch.spawn-failure-and-missing-target`, `types.mode-shape`, `work-dispatch.durable-4`, `commands-continuations`, `post-compaction-delegate-dispatch.delivery-guards`, `openclaw-agent-db.recipient-authority-migration`, and `user-turn-transcript.recorder.test.ts` itself) | `Test Files 55 passed \| 1 skipped (56)`; `Tests 817 passed \| 11 skipped (828)` | 1046 s | not in this shard upstream (see the sibling group below) | 0 |
+
+Count match: CI's shard reported `1 failed \| 920 passed \| 11 skipped (932)` over `1 failed \| 62 passed \| 1 skipped (64)`; the composite replay reports the same 932 / 64 with the one failure turned green. Logs: `controls/shard/<label>.shard.log` (ANSI stripped, the shard runner's own `[shard:…] begin/end (exit 0)` lines included), `<label>.rc.txt`, `<label>.files-ran.txt`, `<label>.times.txt`. (`controls/run-all.status.txt` prints `rc=1` for both shard steps: that is the exit status of the driver's last `grep … | head`, which matched no `×`/`FAIL` row; the shard runner's own exit, recorded in `rc.txt` and in the `end (exit 0)` line, is 0.)
+
+{{HOSTED19}}
 
 ## Classification
 
-{{CLASSIFICATION}}
+**BATCH-ONLY.** Green at both SHAs in every control that the workorder names: the file alone ×5 (one worker) at the composite, upstream's identical case ×5 at upstream, and the exact CI shard (same 64 files, same `infra` config, four forks, the batch runner's env, Node 26.12.1, umask 022, `NO_COLOR`, a 32 GB / 200% cgroup) once at each SHA. No matched CI input reproduces it, and nothing in the three earlier Mode-B runs of the identical shard failed it.
+
+Why it is not COMPOSITE: the throw site and the whole chain from `resolveSessionTranscriptRuntimeTarget` to `readWithCanonicalSessionReaderContinuation` are byte-identical to `7e596ee0`; the composite's delta to `user-turn-transcript.ts` (delivery-ack projection, input-run stamp, extracted error sink) is not executed on the persistence → target-resolve path this test takes, and between the last green run (`abd870c5`) and this one the composite changed no file in `src/config/sessions`, `src/state` or `src/sessions/user-turn-transcript*`. The composite does double the exposure by carrying the case in a second, fork-only test file (`2273ef64d5`), which is where it showed.
+
+Why it is not CI-ENV: the pod's inputs (Node 26.12.1 not Bun, umask 022, `NO_COLOR`, the cgroup family, the 4-fork bundle, the runner's env) were all matched and proven from inside a worker, and the same pod class ran this shard green three times before.
+
+What the red is, mechanically (so 🌊 can file it, not fix it here): the continuation receipt a backing read borrows from the main thread's retained handle (`session-entry-read-runtime.ts:599`) is consumed on the worker (`session-runtime-target-read.worker.ts:26`) and validated again after the read (`session-canonical-key.ts:393-397`); anything that re-admits that handle on the main thread meanwhile (`rememberReaderAdmission` `:193-224` → `revokeReaderContinuations` `:226-231`), revokes the shared validation receipt (`openclaw-agent-db-validation-facts.ts:98-110`) or flips canonical readiness at a commit (`openclaw-agent-db-validation-cache.ts:568-588`) turns a successful read into this throw instead of a retry or a plain-admission fallback. This test deliberately overlaps a writer (`persistUserTurnTranscript`) with the recorder's late-media persistence, and every committed turn schedules main-thread post-commit readers (`kickSessionHistoryDiskBudgetMaintenance(force)`, entry maintenance, projection completion), so the window is real but narrow; it needs scheduling pressure (four forks on a shared 8-cpu pod) to show and did not show in 15 one-worker passes of the case (three sets of five) plus the four-fork shard replays. A repair would belong to upstream's `session-canonical-key.ts` (fall back to a fresh admission read when the continuation died during the read, as the entry check already does at `:383-391`) or, in the fork, to `recorder.test.ts` (make the second write's target resolve not depend on the first write's post-commit tails); neither is this lane's authority. The upstream-owned file is also the place a `describe…Mismatch`-style revoker reason would have to be added for the next occurrence to be attributable from the log alone.
 
 ## Commands (exact)
 

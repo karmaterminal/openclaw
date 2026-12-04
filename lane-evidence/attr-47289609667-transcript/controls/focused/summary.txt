@@ -1,0 +1,17 @@
+node=v26.12.1 start=2026-12-04T09:14:29Z
+composite-recorder run1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+composite-recorder run2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+composite-recorder run3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+composite-recorder run4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+composite-recorder run5 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 25 passed (25)]
+upstream-utt run1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+upstream-utt run2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+upstream-utt run3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+upstream-utt run4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+upstream-utt run5 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+composite-utt run1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+composite-utt run2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+composite-utt run3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+composite-utt run4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+composite-utt run5 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 37 passed (37)]
+done=2026-12-04T09:21:51Z
