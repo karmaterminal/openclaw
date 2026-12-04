@@ -1,0 +1,130 @@
+# attr-47289609667-custody: attribution of the compact-large-15 custody reds in Mode-B run 47289609667
+
+Evidence-only lane for 🌊's GATES call on composite `16d33a13897316d4cb92949901f57079fbb988f3`. No product change, no
+PR, no Mode-B dispatch, no deploy. All evidence under `lane-evidence/attr-47289609667-custody/`.
+
+## Verdict
+
+**VERDICT-PLACEHOLDER**
+
+## Named refs
+
+See `lane-evidence/attr-47289609667-custody/trace/named-refs.md` (product 16d33a13 read-only; this branch's tree outside
+`lane-evidence/` is identical to 16d33a13; workflow `844e500c3ea3abdaca913a2bbbbc49f84b496c8f`; presentation and
+docs/proof refs N/A).
+
+## 1. The three CI errors (job `144895049913`, batch `local-batch-059`, sub-run `agentic-agents-support-hosted-6`, 4 forks)
+
+Artifact `openclaw-local-ci-batch-local-batch-059-16d33a138973`, downloaded to `/tmp/attr-47289609667-custody-artifact.55wojh/`
+(left in place); excerpts in `ci/`. Shard totals: `2820 passed / 3 failed` (2823), rc 1; the agents-support sub-run:
+`Test Files 2 failed | 57 passed | 1 skipped (60)`, `Tests 3 failed | 620 passed | 12 skipped (635)`, 112.88 s.
+
+| test | assertion | at | CI time |
+| --- | --- | --- | --- |
+| launch-dispatch `T11: a dispatched launch whose start, custody and abort all fail is never relaunched` | `AssertionError: expected [] to deeply equal [ 'run-launch-dispatch' ]` | `subagent-registry.launch-dispatch-custody.test.ts:204:28` (`expect(successfulAborts).toEqual([runId])`) | 1731 ms |
+| spawn-acceptance `T3: a crash after registration and before confirmation fails closed on restart` | `AssertionError: expected [] to deeply equal [ 'run-acceptance' ]` | `subagent-registry.spawn-acceptance-custody.test.ts:349:30` | 1559 ms |
+| spawn-acceptance `T10: a restored armed row whose conversion and abort fail stays fenced` | `AssertionError: expected [] to deeply equal [ 'run-acceptance' ]` | `subagent-registry.spawn-acceptance-custody.test.ts:666:30` | 160 ms |
+
+Full blocks with stacks: `ci/run-47289609667-compact-large-15-failed-tests-excerpt.txt`. The spawn-acceptance file was
+the 2nd file to start in the sub-run, launch-dispatch the 24th (`ci/agents-support-hosted-6-file-order-first-appearance.txt`).
+
+## 2. Path trace and composite-delta overlap
+
+`trace/path-trace.md` (direct source; GitNexus 1.6.5 had no fresh index for 16d33a13, `trace/gitnexus-tooling.txt`).
+
+- All three assertions sit after `restartFrom()` + two `testing.sweepOnceForTests()` and wait for the sweeper's one
+  abort attempt: `activateSubagentRegistry` (`src/agents/subagents/registry/subagent-registry.ts:557-571`) →
+  `scheduleSubagentRegistrySweep({ delayMs: 0 })` (:569) → `runTick` → `sweepOnce`
+  (`subagent-registry-sweeper.ts:166-337`; single-flight guard at :167-169, one custody candidate per pass at
+  :316-329) → `reconcileAcceptedSpawnRollback` (`subagent-registry-sweep-accepted.ts:33-150`, abort attempt :98-107) →
+  `terminateAcceptedCollectorRun` (`spawn/subagent-spawn-cleanup.ts:290-335`) → mocked `chat.abort`.
+- **Composite delta `abd870c5..16d33a13` on that path: none.** `git diff --stat` over `src/agents/subagents`,
+  `src/agents/spawn-pipeline.ts`, `src/process/gateway-work-admission*.ts`, `src/state`, `test/non-isolated-runner.ts`,
+  `test/setup.ts`, `test/vitest`, `test/helpers` is empty; per-file blob ids of the two tests, the sweeper, the
+  accepted-sweep module, the registry, the run manager, the spawn pipeline/cleanup/collector, the admission modules,
+  the runner and the two vitest configs are identical at 151019db, abd870c5 and 16d33a13 (`trace/path-identity-across-shas.txt`).
+- #1597 (`489814b6`, removes `bindSessionControllerMailboxRestartDrain`): the changed `session-controller.mailbox*.ts`
+  modules are transitively *loaded* by the tests' module graph, but the removed function's only call site at abd870c5
+  was `session-controller.mailbox.ts:291` inside `reserveOrJoinSessionControllerSource`, reached only when a
+  session-controller source is reserved. `restartFrom()` never marks the Gateway draining and never reserves a source;
+  the removed code only subscribed a listener on the drain signal and never touched the sweeper or the admission
+  singleton. The instrumented runs below record **0** drain-aborted sweeps. It does not change the restart/restore
+  behaviour these tests exercise.
+- #1595 (`7280bb3d`) and the DTS ratchet commit touch `src/auto-reply/**` tests (not in the `agents-support` project) and
+  a `scripts/lib` constant.
+
+## 3. Runtime proof (inside a test worker, `probe/`)
+
+A one-case probe test (`probe/attr-runtime-probe.test.ts.txt`, placed untracked under `src/agents/subagents/registry/`,
+routed by openclaw's planner to `vitest.agents-support.config.ts`, removed afterwards; trees clean) recorded for each of
+the three worktrees: `execPath=~/.nvm/versions/node/v26.12.1/bin/node`, `version=v26.12.1`, `process.versions.bun=null`,
+`umask=0022`, `NO_COLOR=1`, `FORCE_COLOR` unset, `OPENCLAW_VITEST_RUNTIME=node`, cgroup `run-uNNNNNN.scope` with
+`memory.max=34359738368` and `cpu.max=200000 100000` (`systemd-run --user --scope -p CPUQuota=200% -p MemoryMax=32G`),
+forks-pool execArgv incl. `--no-maglev --no-concurrent-sparkplug`. CI job: `node-version: 26.12.1`,
+`OPENCLAW_CI_NODE_VERSION: 26.12.1`, pod 8 cpu / 32 GiB, `workers=4` (`ci/*bundle-resources.json`).
+
+Deps: the dispatcher's `node_modules` symlink (→ `source/openclaw`, lock blob `09f3aa93…`, mismatched) was unlinked;
+`oc-focused --link-deps-from WORKTREES/cont-v9-sentinel` hardlinked (`cp -al`, 207 dirs) the exact-lock tree
+(`pnpm-lock.yaml` sha256 `15febdc4ab51…`, blob `f180339c` at all three SHAs) into each worktree. No `pnpm install`, no
+raw vitest. Control worktrees: `/tmp/attr-47289609667-custody-scratch.KEAE1u/{abd870c5,151019db}` (detached, left in
+place); the composite ran in this worktree.
+
+## 4. Focused controls (`oc-focused`, one worker, CI inputs; logs `controls/focused/*.log`, `controls/focused/summary.txt`, tally `controls/focused/tally.txt`)
+
+Block order (all composite runs, then abd870c5, then 151019db), 10:59-11:20Z. Host load during this block: 4-8 on 20
+cpus (`controls/loadavg-timeline.txt`); the same host was running Mode-B hosted batches of run 47289609667, and the
+instrumented diagnostic (§6) ran concurrently with the first abd870c5 runs.
+
+| worktree | file | runs | PASS | RED (cases) | other |
+| --- | --- | --- | --- | --- | --- |
+| 16d33a13 | spawn-acceptance | 5 | 3 | 2 (T16 restart=true ×2, `:797`) | |
+| 16d33a13 | launch-dispatch | 5 | 3 | 2 (T14 not-landed ×2, `:258`) | |
+| abd870c5 | spawn-acceptance | 5 | 0 | 4 (T2, T3 `:349`, T13 not-landed `:715`, T15 landed ×2, T16 restart=true ×2) | 1 RUN-BROKEN: 22/22 cases passed, teardown `agent database custody failed` (`controls/notes.md`) |
+| abd870c5 | launch-dispatch | 5 | 5 | 0 | |
+| 151019db | spawn-acceptance | 3 | 1 | 2 (T3 `:349`, T16 restart=true `:797`) | |
+| 151019db | launch-dispatch | 3 | 3 | 0 | |
+
+Every RED above is the identical assertion `expected [] to deeply equal [ '<runId>' ]` at an `expect(successfulAborts)`
+after `restartFrom()` + sweeps; CI's exact T3 reproduced at abd870c5 and 151019db.
+
+INTERLEAVED-PLACEHOLDER
+
+## 6. Instrumented diagnostic (not a control; `diag/README.md`, `trace/diag-instrumentation.patch`)
+
+A fourth scratch worktree at 16d33a13 with six `console.warn` tags (no logic change) on `sweepOnce` START/END/SKIPPED/
+ABORTED-BY-DRAIN, `runTick` entry and the abort attempt. First spawn-acceptance run: RED on **T3** (CI's test) and T16;
+third launch-dispatch run: RED on **T11** (CI's test). In every failed case the tag order is: background tick
+(`delayMs: 0` from `activateSubagentRegistry`) enters `sweepOnce` → the test's own `sweepOnceForTests()` calls all log
+`SKIPPED: another pass in flight` (two in T3/T11, three in T16) → the abort attempt lands 12-600 ms later, after the
+assertion read `[]`. In the passing twin (T2 in the same run) the test's own pass did the abort. `ABORTED-BY-DRAIN`
+count: 0 in both runs. Mechanism: the fixture's explicit sweeps are swallowed by the sweeper's single-flight guard
+(`subagent-registry-sweeper.ts:167-169`) whenever the activation tick wins the race; which side wins depends on
+timer/IO scheduling, not on the SHA.
+
+SHARD-PLACEHOLDER
+
+## 8. Commands (exact)
+
+```
+# artifact
+GH_CONFIG_DIR=~/.config/gh-scribe gh run download 47289609667 --repo karmaterminal/openclaw-bootstrap \
+  -n openclaw-local-ci-batch-local-batch-059-16d33a138973 -D /tmp/attr-47289609667-custody-artifact.55wojh/local-batch-059
+# controls (one at a time; see controls/run-focused.sh, controls/run-queue.sh, controls/run-shard.sh)
+export PATH="$HOME/.nvm/versions/node/v26.12.1/bin:$PATH" NO_COLOR=1 OPENCLAW_VITEST_RUNTIME=node; unset FORCE_COLOR
+systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=32G -- \
+  oc-focused --worktree <tree> [--link-deps-from .../WORKTREES/cont-v9-sentinel] <file>
+#   -> node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 <file>  (umask 0022)
+# shard replay: OPENCLAW_NODE_TEST_GROUPS_JSON=<ci/groups-compact-large-15.json> OPENCLAW_VITEST_MAX_WORKERS=4 ... \
+#   systemd-run ... -- node --import tsx scripts/ci-run-node-test-shard.mts
+```
+
+## 9. Uncertainties and gaps
+
+- The host carried other load (Mode-B hosted batches of the same run, the diagnostic loop during the first abd870c5
+  block runs); the interleaved round-robin (§5) is the load-controlled SHA comparison. Per-run loadavg is in each
+  `controls/interleaved/*.log` header/footer and in `controls/loadavg-timeline.txt`.
+- No fresh GitNexus index existed for 16d33a13; the trace is direct-source.
+- `abd870c5-spawn-acceptance run5` RUN-BROKEN is a teardown fault of another class (all cases passed); not attributed here.
+- Not cleared: the failing assertion is a real fixture race on the sweeper's single-flight guard; a repair (make
+  `sweepOnceForTests` wait for an in-flight pass, or have `restartFrom` await the activation tick) is a follow-up for the
+  test owner, outside this evidence-only lane.

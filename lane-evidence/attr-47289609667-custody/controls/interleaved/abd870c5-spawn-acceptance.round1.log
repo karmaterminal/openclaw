@@ -1,0 +1,76 @@
+2026-12-04T11:21:46Z
+loadavg-start 3.97 5.84 5.77
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.Dj6pnA/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.Dj6pnA/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+logs: /tmp/oc-focused.Dj6pnA
+
+ RUN  v5.0.5 /tmp/attr-47289609667-custody-scratch.KEAE1u/abd870c5
+
+[vitest-workers] local cache hit after 5770ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 7019c77ac87e in 5837ms (20898 inputs, 26397 outputs)
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T1: custody write and termination both fail in-process; the sweeper aborts the child 1005ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 1205ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T3: a crash after registration and before confirmation fails closed on restart 1181ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T4 (guard): a confirmed spawn is durable without an arm and resumes normally after restart 675ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T5: a refused confirmation write rolls the accepted child back 666ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=false) 1964ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9: a child that ends while armed is not delivered before confirmation (confirm=true) 2599ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=false) 1412ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9b: a held armed orphan is not orphan-completed before confirmation (confirm=true) 973ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=false) 1904ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c: a held armed run past announce expiry is not given up before confirmation (confirm=true) 1821ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=false) 1517ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9c (ancestor walk, F5): a settled grandchild does not give up its held armed ancestor (confirm=true) 1538ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=false) 1433ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T9 (yield batch, G2): a yielded requester batch is not woken for a held armed child (confirm=true) 1427ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced 249ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (landed) 191ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T13: an unknown-outcome confirmation converges forward; restart decides by the durable row (not-landed) 197ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (landed) 226ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T15: an unknown-outcome rollback conversion never throws out of the sweep (not-landed) 214ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=false) 170ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T16: retired authority with pending delivery cannot starve adoption of an unheld arm (restart=true) 202ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  03:21:48
+   Duration  41.75s (tests 56%, transform 37%, import 6%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)]
+EXIT rc=0 at 2026-12-04T11:22:30Z loadavg-end 3.35 5.45 5.64

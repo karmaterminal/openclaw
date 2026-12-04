@@ -1,0 +1,6 @@
+16d33a13-spawn-acceptance: 4 rounds, PASS 1, RED 3; cases: T13×1 T15(landed)×1 T16×1 T2×2 ; loadavg(start,end per round): 3.89 3.97 6.69 5.40 3.95 3.42 2.58 2.74 
+abd870c5-spawn-acceptance: 4 rounds, PASS 2, RED 2; cases: T15(landed)×1 T2×1 ; loadavg(start,end per round): 3.97 3.35 5.40 4.98 3.42 3.28 2.74 2.19 
+151019db-spawn-acceptance: 4 rounds, PASS 1, RED 3; cases: T16×1 T2×2 ; loadavg(start,end per round): 3.35 6.39 4.98 5.92 3.28 3.10 2.19 2.26 
+16d33a13-launch-dispatch: 4 rounds, PASS 4, RED 0; cases: ; loadavg(start,end per round): 6.39 6.71 5.92 5.37 3.10 2.83 2.26 2.77 
+abd870c5-launch-dispatch: 4 rounds, PASS 3, RED 1; cases: T11×1 ; loadavg(start,end per round): 6.71 6.12 5.37 4.70 2.83 2.92 2.77 2.65 
+151019db-launch-dispatch: 4 rounds, PASS 3, RED 1; cases: T14×1 ; loadavg(start,end per round): 6.12 6.69 4.70 3.95 2.92 2.58 2.65 2.35 

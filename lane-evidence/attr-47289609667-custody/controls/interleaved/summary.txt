@@ -1,0 +1,26 @@
+interleaved start=2026-12-04T11:21:02Z node=v26.12.1 loadavg=3.89 6.04 5.83
+16d33a13-spawn-acceptance round1 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T2: custody write and termination fail, then restart; the restored child is aborted, never
+abd870c5-spawn-acceptance round1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)] | 
+151019db-spawn-acceptance round1 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T2: custody write and termination fail, then restart; the restored child is aborted, never
+16d33a13-launch-dispatch round1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+abd870c5-launch-dispatch round1 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 4 passed (5)] | T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+151019db-launch-dispatch round1 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+16d33a13-spawn-acceptance round2 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 20 passed (22)] | T2: custody write and termination fail, then restart; the restored child is aborted, never;T13: an unknown-outcome confirmation converges forward; restart decides by the durable row
+abd870c5-spawn-acceptance round2 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T2: custody write and termination fail, then restart; the restored child is aborted, never
+151019db-spawn-acceptance round2 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T2: custody write and termination fail, then restart; the restored child is aborted, never
+16d33a13-launch-dispatch round2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+abd870c5-launch-dispatch round2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+151019db-launch-dispatch round2 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+16d33a13-spawn-acceptance round3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)] | 
+abd870c5-spawn-acceptance round3 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T15: an unknown-outcome rollback conversion never throws out of the sweep (landed)
+151019db-spawn-acceptance round3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)] | 
+16d33a13-launch-dispatch round3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+abd870c5-launch-dispatch round3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+151019db-launch-dispatch round3 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+16d33a13-spawn-acceptance round4 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 2 failed | 20 passed (22)] | T15: an unknown-outcome rollback conversion never throws out of the sweep (landed);T16: retired authority with pending delivery cannot starve adoption of an unheld arm (rest
+abd870c5-spawn-acceptance round4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 22 passed (22)] | 
+151019db-spawn-acceptance round4 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 21 passed (22)] | T16: retired authority with pending delivery cannot starve adoption of an unheld arm (rest
+16d33a13-launch-dispatch round4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+abd870c5-launch-dispatch round4 rc=0 VERDICT PASS [Test Files 1 passed (1); Tests 5 passed (5)] | 
+151019db-launch-dispatch round4 rc=1 VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 4 passed (5)] | T14: an unknown-outcome collector start converges forward; restart decides (not-landed)
+interleaved done=2026-12-04T11:33:47Z

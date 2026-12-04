@@ -1,0 +1,87 @@
+2026-12-04T11:23:41Z
+loadavg-start 6.71 6.08 5.85
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.2GYsdY/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.2GYsdY/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+logs: /tmp/oc-focused.2GYsdY
+
+ RUN  v5.0.5 /tmp/attr-47289609667-custody-scratch.KEAE1u/abd870c5
+
+[vitest-workers] local cache hit after 5260ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared 288bf060d19f in 5328ms (20898 inputs, 26397 outputs)
+ × |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 1445ms
+   → expected [] to deeply equal [ 'run-launch-dispatch' ]
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (landed) 1169ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T14: an unknown-outcome collector start converges forward; restart decides (not-landed) 1441ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (started) 645ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts: retiring openclaw.sessionGroupCatalog
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T17: a resume deferred on a dispatched launch replays once on start, and is dropped on rollback (rolled-back) 190ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched
+AssertionError: expected [] to deeply equal [ 'run-launch-dispatch' ]
+
+- Expected
++ Received
+
+- [
+-   "run-launch-dispatch",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts:204:28
+    202|   expect(dispatchAgent).not.toHaveBeenCalled();
+    203|   // The idempotency key is the Gateway run id of the dispatched launc…
+    204|   expect(successfulAborts).toEqual([runId]);
+       |                            ^
+    205|   expect(durable().get(runId)).toMatchObject({ collectorCompletion: { …
+    206|   expect(durable().get(runId)?.launchDispatch).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  03:23:43
+   Duration  21.33s (transform 60%, tests 23%, import 14%, worker 2%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=abd870c50122a64683c2ed2924db77a3bb0bd600 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts
+failing-tests:
+ × |agents-support| src/agents/subagents/registry/subagent-registry.launch-dispatch-custody.test.ts > T11: a dispatched launch whose start, custody and abort all fail is never relaunched 1445ms
+VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 4 passed (5)]
+EXIT rc=1 at 2026-12-04T11:24:06Z loadavg-end 6.12 5.99 5.83
