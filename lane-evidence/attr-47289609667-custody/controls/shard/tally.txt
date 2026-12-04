@@ -7,3 +7,9 @@
 
 CI (run 47289609667, 16d33a13): 2820 passed / 3 failed = 2823; agents-support 'Tests 3 failed | 620 passed | 12 skipped (635)'. CI (runs 47053171679, 47101179775, abd870c5): 2823 passed / 0 failed.
 Count match: every replay totals 2823 (passed+failed) and 635 agents-support cases, as CI.
+
+# round 2 (reverse order)
+| run | head | window (UTC) | loadavg start → end (window min/mean/max) | rc | totals | agents-support | reds |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| abd870c5-r2 | abd870c50122 | 12:54 → 13:32 | 0.85 → 3.75 (min 0.33 mean 3.80 max 10.62 (n=75)) | 0 | 2823 passed / 0 failed = 2823 | 623 passed | 12 skipped (635) | none |
+| 16d33a13-r2 | d118ad9063ab | 13:32 → 14:12 | 3.75 → 8.51 (min 1.80 mean 5.60 max 17.75 (n=80)) | 1 | 2822 passed / 1 failed = 2823 | 1 failed | 622 passed | 12 skipped (635) | T2: custody write and termination fail, then restart; the restored chi |

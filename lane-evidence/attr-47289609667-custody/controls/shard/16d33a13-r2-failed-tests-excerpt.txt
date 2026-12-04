@@ -1,0 +1,31 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+
+- Expected
++ Received
+
+- [
+-   "run-acceptance",
+- ]
++ []
+
+ ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:332:30
+    330|     await testing.sweepOnceForTests();
+    331|     await testing.sweepOnceForTests();
+    332|     expect(successfulAborts).toEqual([gatewayRunId]);
+       |                              ^
+    333|     expect(liveRow()).toBeUndefined();
+    334|     expect(durableRow()).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 58 passed | 1 skipped (60)
+      Tests  1 failed | 622 passed | 12 skipped (635)
+   Start at  05:52:29
+   Duration  275.43s (tests 79%, transform 14%, import 5%, worker 1%, setup 1%)
+
+[test] failed 1 Vitest shard in 276.62s
+[test] FAILED (exit 1)

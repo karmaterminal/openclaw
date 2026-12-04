@@ -145,10 +145,10 @@ is CI's own input for this bundle (kept to reproduce the contention; each SHA ha
 
 | run | head | window (UTC) | loadavg start → end | rc | totals | agents-support | reds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| round 1, 16d33a13 | this branch (`11a38759`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
-| round 1, abd870c5 | `abd870c5` | 12:14 → 12:53 | 8.85 → 1.60 | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
-| round 2, abd870c5 (reverse order) | | ROUND2-PLACEHOLDER-A | | | | | |
-| round 2, 16d33a13 | | ROUND2-PLACEHOLDER-B | | | | | |
+| round 1, 16d33a13 | this branch (`11a38759`, tree = 16d33a13 outside `lane-evidence/`) | 11:33 → 12:14 | 2.35 → 8.85 (window min 1.98 / mean 6.82 / max 11.99) | 1 | 2821 passed / 2 failed = 2823 | `2 failed \| 621 passed \| 12 skipped (635)` | spawn-acceptance **T3** (5690 ms) and **T10** (804 ms): CI's exact cases, same assertion (`controls/shard/16d33a13-failed-tests-excerpt.txt`) |
+| round 1, abd870c5 | `abd870c5` | 12:14 → 12:53 | 8.85 → 1.60 (window min 0.55 / mean 5.02 / max 11.93) | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
+| round 2, abd870c5 (reverse order) | `abd870c5` | 12:54 → 13:32 | 0.85 → 3.75 (window min 0.33 / mean 3.80 / max 10.62) | 0 | 2823 passed / 0 failed | `623 passed \| 12 skipped (635)` | none |
+| round 2, 16d33a13 | this branch (`d118ad90`, tree = 16d33a13) | 13:32 → 14:12 | 3.75 → 8.51 (window min 1.80 / mean 5.60 / max 17.75) | 1 | 2822 passed / 1 failed = 2823 | `1 failed \| 622 passed \| 12 skipped (635)` | spawn-acceptance **T2** (`:329`, same assertion; `controls/shard/16d33a13-r2-failed-tests-excerpt.txt`) |
 
 Count match: every replay totals 2823 cases and 635 agents-support cases, exactly CI's population (CI: 2820/3 at
 16d33a13; 2823/0 at abd870c5 twice). Round 1 reproduced two of CI's three reds at the composite; its abd870c5 replay

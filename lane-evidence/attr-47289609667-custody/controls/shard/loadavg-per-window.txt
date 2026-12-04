@@ -1,0 +1,4 @@
+16d33a13-r1: min 1.98 mean 6.82 max 11.99 (n=81)
+abd870c5-r1: min 0.55 mean 5.02 max 11.93 (n=78)
+abd870c5-r2: min 0.33 mean 3.80 max 10.62 (n=75)
+16d33a13-r2: min 1.80 mean 5.60 max 17.75 (n=80)

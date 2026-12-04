@@ -30,3 +30,32 @@ abd870c5 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=0
 [shard:agentic-agents-support-hosted-6]       Tests  623 passed | 12 skipped (635)
 [shard:core-runtime-infra-storage-state-hosted-12]  Test Files  60 passed | 4 skipped (64)
 [shard:core-runtime-infra-storage-state-hosted-12]       Tests  835 passed | 21 skipped (856)
+abd870c5-r2 head=abd870c50122a64683c2ed2924db77a3bb0bd600 rc=0
+[shard:agentic-gateway-server-isolated-hosted-15]  Test Files  2 passed (2)
+[shard:agentic-gateway-server-isolated-hosted-15]       Tests  6 passed (6)
+[shard:agentic-gateway-server-isolated-hosted-15]  Test Files  33 passed (33)
+[shard:agentic-gateway-server-isolated-hosted-15]       Tests  347 passed (347)
+[shard:agentic-gateway-methods-hosted-5]  Test Files  86 passed (86)
+[shard:agentic-gateway-methods-hosted-5]       Tests  989 passed (989)
+[shard:agentic-gateway-methods-hosted-5]  Test Files  4 passed (4)
+[shard:agentic-gateway-methods-hosted-5]       Tests  23 passed (23)
+[shard:agentic-agents-support-hosted-6]  Test Files  59 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  623 passed | 12 skipped (635)
+[shard:core-runtime-infra-storage-state-hosted-12]  Test Files  60 passed | 4 skipped (64)
+[shard:core-runtime-infra-storage-state-hosted-12]       Tests  835 passed | 21 skipped (856)
+16d33a13-r2 head=d118ad9063ab559030c49a9165c542ee38da223b rc=1
+[shard:agentic-gateway-server-isolated-hosted-15]  Test Files  2 passed (2)
+[shard:agentic-gateway-server-isolated-hosted-15]       Tests  6 passed (6)
+[shard:agentic-gateway-server-isolated-hosted-15]  Test Files  33 passed (33)
+[shard:agentic-gateway-server-isolated-hosted-15]       Tests  347 passed (347)
+[shard:agentic-gateway-methods-hosted-5]  Test Files  86 passed (86)
+[shard:agentic-gateway-methods-hosted-5]       Tests  989 passed (989)
+[shard:agentic-gateway-methods-hosted-5]  Test Files  4 passed (4)
+[shard:agentic-gateway-methods-hosted-5]       Tests  23 passed (23)
+[shard:agentic-agents-support-hosted-6]  Test Files  1 failed | 58 passed | 1 skipped (60)
+[shard:agentic-agents-support-hosted-6]       Tests  1 failed | 622 passed | 12 skipped (635)
+[shard:core-runtime-infra-storage-state-hosted-12]  Test Files  60 passed | 4 skipped (64)
+[shard:core-runtime-infra-storage-state-hosted-12]       Tests  835 passed | 21 skipped (856)
+[shard:agentic-agents-support-hosted-6]  × |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed 3584ms
+[shard:agentic-agents-support-hosted-6]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
+[shard-failure:agentic-agents-support-hosted-6:tail]  FAIL  |agents-support| src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T2: custody write and termination fail, then restart; the restored child is aborted, never resumed
