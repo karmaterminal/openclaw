@@ -291,12 +291,12 @@ Merge commit + receipts on the lane branch only. `output.md`: per-path resolutio
 
 TROUBLE if a composition in S1–S11 changes behaviour beyond the two sides' edits, if a fork hunk in §1b has no home while its invariant still matters, if the generator output differs between runtimes, or if the EXACT index refresh fails (fall back to the byte-verified STALE leads and say so).
 
-## 6. Scout receipts (the lane's `output.md`, which the repo gitignores)
+## 6. Scout receipts (the lane's `output.md`, which the source clone's `.git/info/exclude` keeps untracked)
 
 ### Validation (scout: no tests were run, none were required)
 
 - Files on the lane vs the composite `abd870c5`: 23 (`SCOUT.md` and 22 data files under `scout-88dca109/`). This
-  `output.md` is gitignored by the repo (`.gitignore`), so it stays an untracked worktree file; SCOUT.md §6 carries its receipts.
+  `output.md` is excluded by the source clone's `.git/info/exclude` (`/output.md`, line 35), so it stays an untracked worktree file; SCOUT.md §6 carries its receipts.
 
 - Dry merge: `git merge-tree --write-tree <full composite SHA> <full upstream SHA>` → tree `ef4ddd601e5a48a36674ba6db9b2c246f77e9dbe`
   (abbreviated SHAs give `e35e6094e1`: the marker labels differ, the 49 conflicted paths are identical),
@@ -325,7 +325,7 @@ its `lbug` must not be queried. No third attempt was started: an `abd870c5` inde
 candidate anyway, and the workorder's fallback (byte-verified STALE leads) is what every list already rests on.
 The seat-gate numbers above are the first recorded build cost at this repo scale (frond-gitnexus §3).
 
-Resume check (second run, 2026-12-04T03:4xZ): the merge-tree conflict set recomputed identical (49 paths), merge base,
+Resume check (second run, 2026-12-04T03:47Z): the merge-tree conflict set recomputed identical (49 paths), merge base,
 commit count (1,724), file counts (8,623 / 1,562 / 294) and the composite's server ref unchanged; one count was wrong
 in v1 and is corrected in v2: **60** (not 61) fork-only allocation files survive the merge
 (`git ls-tree -r ef4ddd60 -- config/test-lines-allocations`).
