@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe("createCodexDynamicToolBridge", () => {
   it.each([
-    { toolName: "continue_work", status: "scheduled" },
+    { toolName: "continue_work", status: "elected" },
     { toolName: "continue_delegate", status: "scheduled" },
     { toolName: "continue_delegate", status: "queued-for-compaction" },
     { toolName: "request_compaction", status: "compaction_requested" },
