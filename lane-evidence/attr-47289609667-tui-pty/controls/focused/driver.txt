@@ -1,0 +1,31 @@
+[2026-12-04T13:45:21Z] start r1a-composite-16d33a13 loadavg=6.32 7.68 6.15 10/2018 4189388
+r1a-composite-16d33a13 rc=0 seconds=277 loadavg_before=6.32 7.68 6.15 7/2009 4189474 loadavg_after=4.38 5.67 5.71 6/2131 84535
+[2026-12-04T13:49:58Z] end r1a-composite-16d33a13 rc=0 loadavg=4.38 5.67 5.71 3/2133 84540
+[2026-12-04T13:49:58Z] start r1b-upstream-7e596ee0 loadavg=4.38 5.67 5.71 3/2133 84544
+r1b-upstream-7e596ee0 rc=0 seconds=280 loadavg_before=4.27 5.63 5.70 4/2133 84572 loadavg_after=3.25 4.58 5.27 6/2056 97526
+[2026-12-04T13:54:38Z] end r1b-upstream-7e596ee0 rc=0 loadavg=3.25 4.58 5.27 6/2057 97530
+[2026-12-04T13:54:38Z] start r2a-upstream-7e596ee0 loadavg=3.25 4.58 5.27 5/2056 97534
+r2a-upstream-7e596ee0 rc=0 seconds=279 loadavg_before=3.25 4.58 5.27 11/2057 97565 loadavg_after=8.09 5.38 5.31 12/2037 136233
+[2026-12-04T13:59:18Z] end r2a-upstream-7e596ee0 rc=0 loadavg=8.09 5.38 5.31 16/2038 136238
+[2026-12-04T13:59:18Z] start r2b-composite-16d33a13 loadavg=8.09 5.38 5.31 12/2037 136243
+r2b-composite-16d33a13 rc=0 seconds=289 loadavg_before=8.09 5.38 5.31 2/2041 136523 loadavg_after=3.05 4.42 4.96 2/2110 211327
+[2026-12-04T14:04:08Z] end r2b-composite-16d33a13 rc=0 loadavg=3.05 4.42 4.96 1/2111 211331
+[2026-12-04T14:04:08Z] start r3a-composite-16d33a13 loadavg=3.05 4.42 4.96 1/2111 211335
+r3a-composite-16d33a13 rc=1 seconds=295 loadavg_before=3.05 4.42 4.96 10/2105 211367 loadavg_after=5.40 5.37 5.18 12/2033 227339
+[2026-12-04T14:09:03Z] end r3a-composite-16d33a13 rc=0 loadavg=5.40 5.37 5.18 9/2034 227343
+[2026-12-04T14:09:03Z] start r3b-upstream-7e596ee0 loadavg=5.40 5.37 5.18 11/2034 227347
+r3b-upstream-7e596ee0 rc=0 seconds=276 loadavg_before=5.40 5.37 5.18 3/2034 227375 loadavg_after=6.67 6.71 5.83 7/2064 782435
+[2026-12-04T14:13:40Z] end r3b-upstream-7e596ee0 rc=0 loadavg=6.67 6.71 5.83 8/2065 782445
+[2026-12-04T14:13:40Z] start r4a-upstream-7e596ee0 loadavg=6.67 6.71 5.83 8/2067 782457
+r4a-upstream-7e596ee0 rc=0 seconds=272 loadavg_before=6.67 6.71 5.83 8/2068 782921 loadavg_after=12.50 9.72 7.26 3/2124 1219729
+[2026-12-04T14:18:12Z] end r4a-upstream-7e596ee0 rc=0 loadavg=12.50 9.72 7.26 3/2125 1219737
+[2026-12-04T14:18:12Z] start r4b-composite-16d33a13 loadavg=12.50 9.72 7.26 3/2124 1219743
+r4b-composite-16d33a13 rc=0 seconds=282 loadavg_before=12.50 9.72 7.26 13/2134 1220471 loadavg_after=3.51 6.62 6.69 3/2135 1476498
+[2026-12-04T14:22:55Z] end r4b-composite-16d33a13 rc=0 loadavg=3.51 6.62 6.69 3/2136 1476505
+[2026-12-04T14:22:55Z] start r5a-composite-16d33a13 loadavg=3.51 6.62 6.69 5/2136 1476511
+r5a-composite-16d33a13 rc=0 seconds=285 loadavg_before=3.51 6.62 6.69 2/2143 1476642 loadavg_after=3.92 5.45 6.18 8/2028 1587334
+[2026-12-04T14:27:40Z] end r5a-composite-16d33a13 rc=0 loadavg=3.92 5.45 6.18 8/2027 1587341
+[2026-12-04T14:27:40Z] start r5b-upstream-7e596ee0 loadavg=3.92 5.45 6.18 7/2027 1587348
+r5b-upstream-7e596ee0 rc=0 seconds=283 loadavg_before=3.92 5.45 6.18 3/2030 1587636 loadavg_after=4.22 4.79 5.70 3/2038 1714294
+[2026-12-04T14:32:24Z] end r5b-upstream-7e596ee0 rc=0 loadavg=4.22 4.79 5.70 3/2039 1714298
+[2026-12-04T14:32:24Z] all rounds done

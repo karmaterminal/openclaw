@@ -1,0 +1,297 @@
+[shard:resources] logicalCpuCount=3 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:resource-snapshot] {"phase":"start","uptimeSeconds":3524970.38,"cpuModel":"unknown","loadAverage":[4.27,5.63,5.7],"freeMemoryBytes":110927802368,"availableMemoryBytes":34274435072,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=10.94 avg60=10.98 avg300=13.69 total=57510355319\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.00 avg60=0.54 avg300=2.46 total=26330677225\nfull avg10=0.00 avg60=0.51 avg300=2.28 total=24363196059","io":"some avg10=0.15 avg60=0.68 avg300=2.55 total=78730050878\nfull avg10=0.14 avg60=0.60 avg300=2.26 total=71584667812"}}
+[shard:core-runtime-tui-pty] begin
+[shard:core-runtime-tui-pty] [test] preparing runtime runtime before Vitest workers
+[shard:core-runtime-tui-pty] [build-all] runtime:scripts:check
+[shard:core-runtime-tui-pty] [build-all] runtime:scripts:check done in 3.64s
+[shard:core-runtime-tui-pty] [build-all] plugins:assets:build
+[shard:core-runtime-tui-pty] [clawrouter] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/clawrouter
+[shard:core-runtime-tui-pty] [deep-research] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/deep-research
+[shard:core-runtime-tui-pty] [knowledge] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/knowledge
+[shard:core-runtime-tui-pty] [mcp-relay] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/mcp-relay
+[shard:core-runtime-tui-pty] [memory-core] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/memory-core
+[shard:core-runtime-tui-pty] [nostr] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/nostr
+[shard:core-runtime-tui-pty] [openclaw-id-access] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/openclaw-id-access
+[shard:core-runtime-tui-pty] [whatsapp] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/whatsapp
+[shard:core-runtime-tui-pty] [workboard] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/workboard
+[shard:core-runtime-tui-pty] [x] build: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/x
+[shard:core-runtime-tui-pty] [build-all] plugins:assets:build done in 6.96s
+[shard:core-runtime-tui-pty] [build-all] tsdown
+[shard:core-runtime-tui-pty] [tsdown-build] invocation 1/2 finished in 0.7s
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-agent-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-gateway-protocol: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-gateway-client: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-net-policy: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-media-generation-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-media-understanding-common: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-markdown-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-normalization-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-retry: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-worker-runtime: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-sdk: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-media-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-acp-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-terminal-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-llm-core: reused
+[shard:core-runtime-tui-pty] [tsdown-cache] tsdown-runtime-model-catalog-core: reused
+[shard:core-runtime-tui-pty] extensions/browser/src/browser/page-function-runtime.ts (13:31) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]     ╭─[ extensions/browser/src/browser/page-function-runtime.ts:13:32 ]
+[shard:core-runtime-tui-pty]     │
+[shard:core-runtime-tui-pty]  13 │     const candidate: unknown = eval(`"use strict";\n(${options.fnSource})`);
+[shard:core-runtime-tui-pty]     │                                ──┬─  
+[shard:core-runtime-tui-pty]     │                                  ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]     │ 
+[shard:core-runtime-tui-pty]     │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/playwright-core@1.64.1_patch_hash=eedf680682a6840d82c6ad530a60875857aa8c0372785acf8e8e5df9c2e3ac16/node_modules/playwright-core/lib/coreBundle.js (68254:28) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]        ╭─[ node_modules/.pnpm/playwright-core@1.64.1_patch_hash=eedf680682a6840d82c6ad530a60875857aa8c0372785acf8e8e5df9c2e3ac16/node_modules/playwright-core/lib/coreBundle.js:68254:29 ]
+[shard:core-runtime-tui-pty]        │
+[shard:core-runtime-tui-pty]  68254 │               const value = eval(`(${expr})`);
+[shard:core-runtime-tui-pty]        │                             ──┬─  
+[shard:core-runtime-tui-pty]        │                               ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]        │ 
+[shard:core-runtime-tui-pty]        │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ───────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/playwright-core@1.64.1_patch_hash=eedf680682a6840d82c6ad530a60875857aa8c0372785acf8e8e5df9c2e3ac16/node_modules/playwright-core/lib/coreBundle.js (68261:28) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]        ╭─[ node_modules/.pnpm/playwright-core@1.64.1_patch_hash=eedf680682a6840d82c6ad530a60875857aa8c0372785acf8e8e5df9c2e3ac16/node_modules/playwright-core/lib/coreBundle.js:68261:29 ]
+[shard:core-runtime-tui-pty]        │
+[shard:core-runtime-tui-pty]  68261 │               const value = eval(`(${expr})`);
+[shard:core-runtime-tui-pty]        │                             ──┬─  
+[shard:core-runtime-tui-pty]        │                               ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]        │ 
+[shard:core-runtime-tui-pty]        │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ───────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js (2400:30) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]       ╭─[ node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js:2400:31 ]
+[shard:core-runtime-tui-pty]       │
+[shard:core-runtime-tui-pty]  2400 │           ASM_CONSTS[start] = eval(func);
+[shard:core-runtime-tui-pty]       │                               ──┬─  
+[shard:core-runtime-tui-pty]       │                                 ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]       │ 
+[shard:core-runtime-tui-pty]       │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ──────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js (2423:32) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]       ╭─[ node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js:2423:33 ]
+[shard:core-runtime-tui-pty]       │
+[shard:core-runtime-tui-pty]  2423 │           moduleExports[name] = eval(func);
+[shard:core-runtime-tui-pty]       │                                 ──┬─  
+[shard:core-runtime-tui-pty]       │                                   ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]       │ 
+[shard:core-runtime-tui-pty]       │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ──────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/@acemir+cssom@0.9.32/node_modules/@acemir/cssom/lib/errorUtils.js (31:8) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]     ╭─[ node_modules/.pnpm/@acemir+cssom@0.9.32/node_modules/@acemir/cssom/lib/errorUtils.js:31:9 ]
+[shard:core-runtime-tui-pty]     │
+[shard:core-runtime-tui-pty]  31 │            eval(errorType);
+[shard:core-runtime-tui-pty]     │            ──┬─  
+[shard:core-runtime-tui-pty]     │              ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]     │ 
+[shard:core-runtime-tui-pty]     │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js (2400:30) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]       ╭─[ node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js:2400:31 ]
+[shard:core-runtime-tui-pty]       │
+[shard:core-runtime-tui-pty]  2400 │           ASM_CONSTS[start] = eval(func);
+[shard:core-runtime-tui-pty]       │                               ──┬─  
+[shard:core-runtime-tui-pty]       │                                 ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]       │ 
+[shard:core-runtime-tui-pty]       │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ──────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js (2423:32) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]       ╭─[ node_modules/.pnpm/web-tree-sitter@0.27.1/node_modules/web-tree-sitter/web-tree-sitter.js:2423:33 ]
+[shard:core-runtime-tui-pty]       │
+[shard:core-runtime-tui-pty]  2423 │           moduleExports[name] = eval(func);
+[shard:core-runtime-tui-pty]       │                                 ──┬─  
+[shard:core-runtime-tui-pty]       │                                   ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]       │ 
+[shard:core-runtime-tui-pty]       │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ──────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] node_modules/.pnpm/@acemir+cssom@0.9.32/node_modules/@acemir/cssom/lib/errorUtils.js (31:8) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]     ╭─[ node_modules/.pnpm/@acemir+cssom@0.9.32/node_modules/@acemir/cssom/lib/errorUtils.js:31:9 ]
+[shard:core-runtime-tui-pty]     │
+[shard:core-runtime-tui-pty]  31 │            eval(errorType);
+[shard:core-runtime-tui-pty]     │            ──┬─  
+[shard:core-runtime-tui-pty]     │              ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]     │ 
+[shard:core-runtime-tui-pty]     │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] extensions/browser/src/browser/page-function-runtime.ts (13:31) [EVAL] Use of direct `eval` function is strongly discouraged as it poses security risks and may cause issues with minification.
+[shard:core-runtime-tui-pty]     ╭─[ extensions/browser/src/browser/page-function-runtime.ts:13:32 ]
+[shard:core-runtime-tui-pty]     │
+[shard:core-runtime-tui-pty]  13 │     const candidate: unknown = eval(`"use strict";\n(${options.fnSource})`);
+[shard:core-runtime-tui-pty]     │                                ──┬─  
+[shard:core-runtime-tui-pty]     │                                  ╰─── Use of direct `eval` here.
+[shard:core-runtime-tui-pty]     │ 
+[shard:core-runtime-tui-pty]     │ Help: Consider using indirect eval. For more information, check the documentation: https://rolldown.rs/guide/troubleshooting#avoiding-direct-eval
+[shard:core-runtime-tui-pty] ────╯
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] [tsdown-build] invocation 2/2 finished in 46.2s
+[shard:core-runtime-tui-pty] [build-all] tsdown done in 52.6s
+[shard:core-runtime-tui-pty] [build-all] external-plugins:local-dist
+[shard:core-runtime-tui-pty] [external-plugin-local-dist] built 104 plugins in 5734ms
+[shard:core-runtime-tui-pty] [build-all] external-plugins:local-dist done in 6.12s
+[shard:core-runtime-tui-pty] [build-all] check-cli-bootstrap-imports
+[shard:core-runtime-tui-pty] agents/identity-file.worker.js: 210 evaluated modules (budget 220)
+[shard:core-runtime-tui-pty] extensions/codex/catalog-page.worker.js: 68 evaluated modules (budget 100)
+[shard:core-runtime-tui-pty] CLI bootstrap import guard passed.
+[shard:core-runtime-tui-pty] [build-all] check-cli-bootstrap-imports done in 8.26s
+[shard:core-runtime-tui-pty] [build-all] plugins:assets:copy
+[shard:core-runtime-tui-pty] [browser] copy: node scripts/copy-chrome-extension.mjs
+[shard:core-runtime-tui-pty] [clawrouter] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/clawrouter --copy
+[shard:core-runtime-tui-pty] [deep-research] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/deep-research --copy
+[shard:core-runtime-tui-pty] [knowledge] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/knowledge --copy
+[shard:core-runtime-tui-pty] [mcp-relay] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/mcp-relay --copy
+[shard:core-runtime-tui-pty] [memory-core] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/memory-core --copy
+[shard:core-runtime-tui-pty] [nostr] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/nostr --copy
+[shard:core-runtime-tui-pty] [openclaw-id-access] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/openclaw-id-access --copy
+[shard:core-runtime-tui-pty] [whatsapp] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/whatsapp --copy
+[shard:core-runtime-tui-pty] [workboard] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/workboard --copy
+[shard:core-runtime-tui-pty] [x] copy: cd ../.. && node --import ./scripts/tsx.mjs scripts/build-plugin-control-ui.mts extensions/x --copy
+[shard:core-runtime-tui-pty] [build-all] plugins:assets:copy done in 1.63s
+[shard:core-runtime-tui-pty] [build-all] runtime-postbuild
+[shard:core-runtime-tui-pty] [plugin-control-plane-loads] verified 56 built modules with native require and checked doctor closures
+[shard:core-runtime-tui-pty] runtime-postbuild: 14 phases completed in 3854ms (slowest: built plugin control-plane loads 1615ms)
+[shard:core-runtime-tui-pty] [build-all] runtime-postbuild done in 4.58s
+[shard:core-runtime-tui-pty] [build-all] build-stamp
+[shard:core-runtime-tui-pty] [build-all] build-stamp done in 84ms
+[shard:core-runtime-tui-pty] [build-all] runtime-postbuild-stamp
+[shard:core-runtime-tui-pty] [build-all] runtime-postbuild-stamp done in 82ms
+[shard:core-runtime-tui-pty] [build-all] phase timings: total 1m 24.7s; slowest tsdown 52.6s; check-cli-bootstrap-imports 8.26s; plugins:assets:build 6.96s; external-plugins:local-dist 6.12s; runtime-postbuild 4.58s; runtime:scripts:check 3.64s; plugins:assets:copy 1.63s; build-stamp 84ms; runtime-postbuild-stamp 82ms
+[shard:core-runtime-tui-pty] [test] inner parallelism 1
+[shard:core-runtime-tui-pty] [test] starting test/vitest/vitest.tui-pty.config.ts
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  RUN  v5.0.5 /tmp/attr-47289609667-ctrl.0KPNkw/upstream-7e596ee0
+[shard:core-runtime-tui-pty] 
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[shard:core-runtime-tui-pty] [vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[vitest-workers] prepared 191ae361771a in 38287ms (16032 inputs, 26070 outputs)
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY 6030ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY 5139ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY 840ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request 3024ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY 5915ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 2912ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group 4245ms
+[shard:core-runtime-tui-pty] (node:90362) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: loadAuthProfileStoreForRuntime is deprecated; use loadAuthProfileStoreForRuntimeAsync instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+[shard:core-runtime-tui-pty] (Use `node --trace-deprecation ...` to show where the warning was created)
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key) 6464ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token) 6575ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY 2890ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input 3910ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart 9719ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue 1707ms
+[shard:core-runtime-tui-pty] stderr | unknown test
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.databaseProcessRole
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseLifecycle
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseBorrowers
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateReadWorkers
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStatePublication
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionStateNotices
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.devicePairingPublications
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > previews and restores the exact remembered session behind six newer prefix and label matches 2533ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > hides a stale approval when startup restores the remembered session 2078ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until global alias resolves 2066ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until startup history resolves 2447ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until reconnect history resolves 2062ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until stale restore generation resolves 2826ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > handles literal initial messages when startup history failure is true 1689ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps an explicit launch session authoritative over remembered state 1680ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > clears the provisional label after a remembered lookup error and retries on reconnect 2043ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the different choice visible and selected while remembered-session validation is pending 2026ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the return to original choice visible and selected while remembered-session validation is pending 2174ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the same choice visible and selected while remembered-session validation is pending 1991ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > starts normally when the pre-render state read throws 1601ms
+[shard:core-runtime-tui-pty] stderr | unknown test
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.databaseProcessRole
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWorkerBroker
+[shard:core-runtime-tui-pty] [sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sharedStateWorkerOwner
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input 1742ms
+[shard:core-runtime-tui-pty]  ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 20695ms
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty]  Test Files  3 passed (3)
+[shard:core-runtime-tui-pty]       Tests  28 passed (28)
+[shard:core-runtime-tui-pty]    Start at  05:51:37
+[shard:core-runtime-tui-pty]    Duration  179.65s (tests 65%, transform 33%, import 1%, worker 1%)
+[shard:core-runtime-tui-pty] 
+[shard:core-runtime-tui-pty] [test] passed 1 Vitest shard in 278.12s
+[shard:core-runtime-tui-pty] end (exit 0)
+[vitest-workers] verifying completed generation before cleanup
+[shard:resource-snapshot] {"phase":"end","uptimeSeconds":3525250,"cpuModel":"unknown","loadAverage":[3.25,4.58,5.27],"freeMemoryBytes":110936489984,"availableMemoryBytes":33039175680,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=28.26 avg60=23.10 avg300=15.95 total=57555919935\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.00 avg60=0.47 avg300=1.97 total=26336997215\nfull avg10=0.00 avg60=0.47 avg300=1.90 total=24369497105","io":"some avg10=0.30 avg60=2.28 avg300=2.34 total=78737078526\nfull avg10=0.25 avg60=1.93 avg300=2.05 total=71590969788"}}
+[shard:completion] {"version":1,"planned":1,"completed":1,"invocations":1,"failedInvocations":0}

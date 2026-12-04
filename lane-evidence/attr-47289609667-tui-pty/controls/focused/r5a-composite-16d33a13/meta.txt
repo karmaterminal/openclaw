@@ -1,0 +1,16 @@
+label=r5a-composite-16d33a13
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+tree=/tmp/attr-47289609667-ctrl.0KPNkw/composite-16d33a13
+node=v26.12.1
+runtime_root=/tmp/ocKeVdkS/.oc-ci-tmp/sLqC
+umask=0022
+include=["src/tui/tui-pty-local.e2e.test.ts","src/tui/tui-console-pty.e2e.test.ts","src/tui/tui-session-identity-pty.e2e.test.ts"]
+groups=[{"configs":["test/vitest/vitest.tui-pty.config.ts"],"env":{"OPENCLAW_TUI_PTY_INCLUDE_LOCAL":"1","OPENCLAW_TUI_PTY_USE_BUILT_CLI":"1","OPENCLAW_VITEST_MAX_WORKERS":"2"},"includePatterns":["src/tui/tui-pty-local.e2e.test.ts","src/tui/tui-console-pty.e2e.test.ts","src/tui/tui-session-identity-pty.e2e.test.ts"],"shard_name":"core-runtime-tui-pty"}]
+cgroup=0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-u394615.scope
+cpu_quota=300000 100000
+started_at=2026-12-04T14:22:55Z
+loadavg_before=3.51 6.62 6.69 2/2143 1476642
+rc=0
+seconds=285
+ended_at=2026-12-04T14:27:40Z
+loadavg_after=3.92 5.45 6.18 7/2027 1587322

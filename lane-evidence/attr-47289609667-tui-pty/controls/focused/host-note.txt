@@ -1,0 +1,1 @@
+host-note 2026-12-04T14:18:33Z: loadavg 12.34 9.88 7.37 18/2395 1250052; concurrent foreign work on ronan during r4: another lane's vitest workers (4 node-MainThread procs from source/..., ~300 s old) and a uid-1001 driver /tmp/two-pass.*/prestart-two-pass-reverted/driver.sh
