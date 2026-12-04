@@ -1,0 +1,33 @@
+# openclaw/openclaw CI run 46178324045 (pull_request, head 66f0126c) job build-artifacts: the tui-pty check
+2026-11-28T19:04:07.8957611Z  Test Files  1 passed (1)
+2026-11-28T19:04:07.8958085Z       Tests  5 passed (5)
+2026-11-28T19:04:07.8961983Z    Duration  97.89s (tests 52%, transform 45%, import 2%, worker 1%)
+2026-11-28T19:04:35.6306108Z [vitest:module] {"invocation":"abecbe9c-bfdd-418b-8ed0-66af362384e5","observationFile":"ui/src/e2e/phone-stale-build-recovery.e2e.test.ts","project":"ui-e2e-standalone","pool":"forks","file":"ui/src/e2e/phone-stale-build-recovery.e2e.test.ts","state":"passed","cases":{"passed":2,"failed":0,"skipped":0,"pending":0},"queuedEventAtMs":891.5135929999999,"endEventAtMs":2512
+2026-11-28T19:04:46.4800656Z [vitest:module] {"invocation":"abecbe9c-bfdd-418b-8ed0-66af362384e5","observationFile":"ui/src/e2e/service-worker-update.e2e.test.ts","project":"ui-e2e-standalone","pool":"forks","file":"ui/src/e2e/service-worker-update.e2e.test.ts","state":"passed","cases":{"passed":3,"failed":0,"skipped":0,"pending":0},"queuedEventAtMs":914.8472449999999,"endEventAtMs":35961.72252500
+2026-11-28T19:04:47.2377498Z [vitest:module] {"invocation":"abecbe9c-bfdd-418b-8ed0-66af362384e5","observationFile":"ui/src/e2e/template-chat-review.e2e.test.ts","project":"ui-e2e-standalone","pool":"forks","file":"ui/src/e2e/template-chat-review.e2e.test.ts","state":"passed","cases":{"passed":3,"failed":0,"skipped":0,"pending":0},"queuedEventAtMs":25410.764906,"endEventAtMs":36717.120476000004,"d
+2026-11-28T19:05:28.4633536Z [vitest:module] {"invocation":"abecbe9c-bfdd-418b-8ed0-66af362384e5","observationFile":"ui/src/e2e/gateway-fresh-visit.http.e2e.test.ts","project":"ui-e2e-standalone","pool":"forks","file":"ui/src/e2e/gateway-fresh-visit.http.e2e.test.ts","state":"passed","cases":{"passed":3,"failed":0,"skipped":0,"pending":0},"queuedEventAtMs":36340.316431,"endEventAtMs":77956.226918,
+2026-11-28T19:05:28.5271186Z  Test Files  4 passed (4)
+2026-11-28T19:05:28.5271594Z       Tests  11 passed (11)
+2026-11-28T19:05:28.5274196Z    Duration  78.02s (tests 95%, transform 4%, import 1%)
+2026-11-28T19:05:28.5305573Z  Test Files  4 passed (4)
+2026-11-28T19:05:28.5306014Z       Tests  11 passed (11)
+2026-11-28T19:05:28.5306670Z    Duration  78.02s (tests 95%, transform 4%, import 1%)
+2026-11-28T19:05:50.0435881Z   ["tui-pty"]="skipped"
+2026-11-28T19:06:09.5426155Z starting tui-pty: env NODE_OPTIONS=--max-old-space-size=8192 OPENCLAW_TUI_PTY_INCLUDE_LOCAL=1 OPENCLAW_TUI_PTY_USE_BUILT_CLI=1 OPENCLAW_VITEST_MAX_WORKERS=2 node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts src/tui/tui-pty-local.e2e.test.ts --testNamePattern launches openclaw chat as local mode through a real PTY
+2026-11-28T19:07:09.8992354Z ##[group]tui-pty log
+2026-11-28T19:07:09.9024666Z  ✓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY 8217ms
+2026-11-28T19:07:09.9027005Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY
+2026-11-28T19:07:09.9027893Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY
+2026-11-28T19:07:09.9028746Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request
+2026-11-28T19:07:09.9029533Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY
+2026-11-28T19:07:09.9030503Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit
+2026-11-28T19:07:09.9031448Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group
+2026-11-28T19:07:09.9032592Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key)
+2026-11-28T19:07:09.9033777Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token)
+2026-11-28T19:07:09.9034678Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY
+2026-11-28T19:07:09.9035687Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input
+2026-11-28T19:07:09.9036754Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart
+2026-11-28T19:07:09.9037806Z  ↓  tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue
+2026-11-28T19:07:09.9038567Z  Test Files  1 passed (1)
+2026-11-28T19:07:09.9038953Z       Tests  1 passed | 12 skipped (13)
+2026-11-28T19:07:09.9039621Z    Duration  58.12s (transform 80%, tests 14%, import 4%, worker 2%)
