@@ -1,0 +1,578 @@
+1796357629.380655 [shard:resources] logicalCpuCount=4 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+1796357629.382036 [shard:resource-snapshot] {"phase":"start","uptimeSeconds":3490400.59,"cpuModel":"unknown","loadAverage":[1.92,2.88,3.48],"freeMemoryBytes":114235510784,"availableMemoryBytes":34253172736,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.25 avg60=4.17 avg300=6.27 total=54556653010\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.00 avg60=0.01 avg300=0.43 total=25975923477\nfull avg10=0.00 avg60=0.01 avg300=0.43 total=24020251881","io":"some avg10=0.00 avg60=0.14 avg300=0.22 total=77925420748\nfull avg10=0.00 avg60=0.12 avg300=0.21 total=70842739336"}}
+1796357629.390417 [shard:agentic-control-plane-runtime-state-parallel-native-serial-stripes#selector-103-bb3285006ba3#generation-645c8ca6c4ef#part-2-of-2#include-102-6cf380c3bd34] begin
+1796357630.159797 [shard:agentic-control-plane-runtime-state-hosted-2] [test] inner parallelism 1
+1796357630.160050 [shard:agentic-control-plane-runtime-state-hosted-2] [test] starting test/vitest/vitest.gateway-server.config.ts
+1796357631.132964 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357631.133034 [shard:agentic-control-plane-runtime-state-hosted-2]  RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave
+1796357631.133053 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357649.663241 [33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+1796357649.663299 
+1796357663.563844 [shard:agentic-control-plane-runtime-state-hosted-2] [vitest] still running with no output for 30000ms.
+1796357669.743116 node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+1796357669.743256     [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+1796357669.743279     [38;5;246m│[0m
+1796357669.743295  [38;5;246m48 │[0m ''
+1796357669.743311  [38;5;240m   │[0m ─┬  
+1796357669.743338  [38;5;240m   │[0m  ╰── module level directive may not be preserved
+1796357669.743357  [38;5;240m   │[0m 
+1796357669.743396  [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+1796357669.743415 [38;5;246m────╯[0m
+1796357669.743426 
+1796357669.743513 node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+1796357669.743574    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+1796357669.743624    [38;5;246m│[0m
+1796357669.743639  [38;5;246m6 │[0m ''
+1796357669.743655  [38;5;240m  │[0m ─┬  
+1796357669.743681  [38;5;240m  │[0m  ╰── module level directive may not be preserved
+1796357669.743696  [38;5;240m  │[0m 
+1796357669.743731  [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+1796357669.743747 [38;5;246m───╯[0m
+1796357669.743757 
+1796357669.743865 node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+1796357669.743923     [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+1796357669.743942     [38;5;246m│[0m
+1796357669.743956  [38;5;246m11 │[0m ''
+1796357669.743971  [38;5;240m   │[0m ─┬  
+1796357669.743995  [38;5;240m   │[0m  ╰── module level directive may not be preserved
+1796357669.744009  [38;5;240m   │[0m 
+1796357669.744044  [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+1796357669.744060 [38;5;246m────╯[0m
+1796357669.744070 
+1796357669.744156 node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+1796357669.744212    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+1796357669.744229    [38;5;246m│[0m
+1796357669.744241  [38;5;246m9 │[0m ''
+1796357669.744255  [38;5;240m  │[0m ─┬  
+1796357669.744279  [38;5;240m  │[0m  ╰── module level directive may not be preserved
+1796357669.744294  [38;5;240m  │[0m 
+1796357669.744329  [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+1796357669.744345 [38;5;246m───╯[0m
+1796357669.744354 
+1796357669.744442 node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+1796357669.744499     [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+1796357669.744516     [38;5;246m│[0m
+1796357669.744530  [38;5;246m12 │[0m ''
+1796357669.744544  [38;5;240m   │[0m ─┬  
+1796357669.744568  [38;5;240m   │[0m  ╰── module level directive may not be preserved
+1796357669.744589  [38;5;240m   │[0m 
+1796357669.744626  [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+1796357669.744643 [38;5;246m────╯[0m
+1796357669.744652 
+1796357671.138668 [vitest-workers] prepared 201a986da1c1 in 37057ms (16242 inputs, 26397 outputs)
+1796357696.499368 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=65233.2ms
+1796357697.444506 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=66173.5ms
+1796357699.940226 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 3441.5ms total=68674.7ms start=65233.2ms rssMb=673.6 heapUsedMb=454.8 workers=1 workerHeapSamples=1/1 workerHeapMb=30.4 workerHeapSource=cached
+1796357699.940311 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 2495.3ms total=68668.8ms start=66173.5ms rssMb=677.9 heapUsedMb=453.0 workers=1 workerHeapSamples=1/1 workerHeapMb=30.7 workerHeapSource=cached
+1796357729.945610 [shard:agentic-control-plane-runtime-state-hosted-2] [vitest] still running with no output for 30000ms.
+1796357732.761612 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > delivers exactly one successor after retiring an active source 36662ms
+1796357732.997210 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=101732.1ms
+1796357732.997711 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=101732.2ms start=101732.1ms rssMb=2182.8 heapUsedMb=910.8 workers=2 workerHeapSamples=2/2 workerHeapMb=42.8 workerHeapSource=cached
+1796357733.338321 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > treats a subagent's waitFor yield for its own children as a child wait, not a pause 37233ms
+1796357733.467194 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=102196.2ms
+1796357733.467311 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=102196.3ms start=102196.2ms rssMb=2138.9 heapUsedMb=921.8 workers=2 workerHeapSamples=2/2 workerHeapMb=43.0 workerHeapSource=cached
+1796357743.919204 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > delivers exactly one successor after retiring an paused source 11152ms
+1796357744.175653 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=112910.7ms
+1796357744.175980 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=112910.8ms start=112910.7ms rssMb=2455.0 heapUsedMb=996.6 workers=2 workerHeapSamples=2/2 workerHeapMb=42.8 workerHeapSource=cached
+1796357745.491906 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > settles only claimed message waits when requester finishes before parking (later turn: false, claimed: true) 12177ms
+1796357745.617407 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=114346.5ms
+1796357745.617502 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=114346.6ms start=114346.5ms rssMb=2191.9 heapUsedMb=940.9 workers=2 workerHeapSamples=2/2 workerHeapMb=43.3 workerHeapSource=cached
+1796357753.939536 [shard:agentic-control-plane-runtime-state-hosted-2] (node:123) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: getMany is deprecated; use getManyAsync instead. Synchronous reads use committed in-process receipts; cold or inventory reads require the async replacement. Removal requires an announced ordinary stable release window.
+1796357753.939633 [shard:agentic-control-plane-runtime-state-hosted-2] (Use `node --trace-deprecation ...` to show where the warning was created)
+1796357755.926866 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > delivers exactly one successor after retiring an delete source 11983ms
+1796357756.184308 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=124919.6ms
+1796357756.184386 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=124919.7ms start=124919.6ms rssMb=2637.8 heapUsedMb=1072.1 workers=2 workerHeapSamples=2/2 workerHeapMb=42.8 workerHeapSource=cached
+1796357756.337959 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > settles only claimed message waits when requester finishes after parking (later turn: false, claimed: true) 10850ms
+1796357756.483880 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=125213.1ms
+1796357756.483978 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=125213.2ms start=125213.1ms rssMb=2407.4 heapUsedMb=943.3 workers=2 workerHeapSamples=2/2 workerHeapMb=43.0 workerHeapSource=cached
+1796357767.370313 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > delivers exactly one successor after retiring an stop source 11455ms
+1796357767.625350 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=136360.4ms
+1796357767.625448 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=136360.5ms start=136360.4ms rssMb=2689.9 heapUsedMb=1144.2 workers=2 workerHeapSamples=2/2 workerHeapMb=43.0 workerHeapSource=cached
+1796357768.080549 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > settles only claimed message waits when requester finishes before parking (later turn: true, claimed: true) 11756ms
+1796357768.184786 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=136914.0ms
+1796357768.184912 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=136914.1ms start=136914.0ms rssMb=2353.5 heapUsedMb=1032.2 workers=2 workerHeapSamples=2/2 workerHeapMb=43.8 workerHeapSource=cached
+1796357777.979347 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > settles only claimed message waits when requester finishes after parking (later turn: false, claimed: false) 9853ms
+1796357778.012195 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > resolves a yielded parent's only child after child stop with 1 continuation 10611ms
+1796357778.099964 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=146829.1ms
+1796357778.100045 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=146829.2ms start=146829.1ms rssMb=2427.2 heapUsedMb=1086.8 workers=2 workerHeapSamples=2/2 workerHeapMb=43.3 workerHeapSource=cached
+1796357778.273279 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=147008.0ms
+1796357778.273397 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=147008.1ms start=147008.0ms rssMb=2857.0 heapUsedMb=1207.3 workers=2 workerHeapSamples=2/2 workerHeapMb=42.8 workerHeapSource=cached
+1796357788.674021 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > resolves a yielded parent's only child after active child stop with 1 continuation 10675ms
+1796357788.981148 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=157716.1ms
+1796357788.981244 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.2ms total=157716.3ms start=157716.1ms rssMb=2822.5 heapUsedMb=1025.5 workers=2 workerHeapSamples=2/2 workerHeapMb=42.8 workerHeapSource=cached
+1796357790.565264 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357790.565373 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.databaseProcessRole
+1796357790.565426 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.agentDatabaseReaders
+1796357790.565476 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357790.565526 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateSnapshotOwners
+1796357790.565574 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateReadWorkers
+1796357790.565647 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357790.565696 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357790.565744 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357790.565798 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357790.565853 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357790.565903 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357790.565960 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357790.566012 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357790.566066 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357790.566117 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357790.566167 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.pluginStatePublication
+1796357790.566215 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357790.566272 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.devicePairingPublications
+1796357790.566320 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sessionStateNotices
+1796357790.566389 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357790.566440 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357790.566493 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357790.566542 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.sessionGroupCatalog
+1796357790.566596 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.devicePairSetupChanges
+1796357790.566651 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-yield-wait-scope.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357790.566674 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357790.566742 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-yield-wait-scope.product.test.ts > closes a claimed child's message wait when its requester task finishes through an adopted run 12665ms
+1796357794.102223 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=162831.4ms
+1796357794.164138 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 6.6ms total=162838.0ms start=162831.4ms rssMb=1856.2 heapUsedMb=1056.5 workers=6 workerHeapSamples=4/6 workerHeapMb=105.6 workerHeapSource=cached
+1796357799.200283 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > resolves a yielded parent's only child after child delete with 1 continuation 10471ms
+1796357799.510823 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=168245.9ms
+1796357799.510918 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=168246.0ms start=168245.9ms rssMb=2996.6 heapUsedMb=1073.5 workers=2 workerHeapSamples=1/2 workerHeapMb=30.6 workerHeapSource=cached
+1796357808.316662 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > resolves a yielded parent's only child after parent stop with 0 continuation 9225ms
+1796357808.584319 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=177319.6ms
+1796357808.584410 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=177319.7ms start=177319.6ms rssMb=2863.7 heapUsedMb=1111.2 workers=2 workerHeapSamples=1/2 workerHeapMb=30.4 workerHeapSource=cached
+1796357809.788298 [shard:agentic-control-plane-runtime-state-hosted-2] (node:124) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: getMany is deprecated; use getManyAsync instead. Synchronous reads use committed in-process receipts; cold or inventory reads require the async replacement. Removal requires an announced ordinary stable release window.
+1796357809.788370 [shard:agentic-control-plane-runtime-state-hosted-2] (Use `node --trace-deprecation ...` to show where the warning was created)
+1796357810.218102 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after followup during requester synthesis 18097ms
+1796357811.330082 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=180059.1ms
+1796357811.330212 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=180059.2ms start=180059.1ms rssMb=3179.5 heapUsedMb=1666.2 workers=6 workerHeapSamples=4/6 workerHeapMb=106.3 workerHeapSource=cached
+1796357818.747139 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > tells a parent 1 time(s) when the user stops the child of an awaited child 10385ms
+1796357819.042644 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=187777.6ms
+1796357819.042730 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=187777.7ms start=187777.6ms rssMb=2871.6 heapUsedMb=1189.7 workers=2 workerHeapSamples=1/2 workerHeapMb=30.6 workerHeapSource=cached
+1796357821.223044 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after steer during requester synthesis 11005ms
+1796357822.280600 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=191009.7ms
+1796357822.280688 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=191009.8ms start=191009.7ms rssMb=2738.4 heapUsedMb=1076.1 workers=6 workerHeapSamples=4/6 workerHeapMb=106.0 workerHeapSource=cached
+1796357829.163820 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > tells a parent 0 time(s) when the user stops the parent of an awaited child 10408ms
+1796357829.462988 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=198195.3ms
+1796357829.465409 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=198195.4ms start=198195.3ms rssMb=2800.8 heapUsedMb=1233.5 workers=2 workerHeapSamples=1/2 workerHeapMb=30.4 workerHeapSource=cached
+1796357831.552236 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after conflict during requester synthesis 10329ms
+1796357832.664030 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=201392.8ms
+1796357832.664120 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=201393.0ms start=201392.8ms rssMb=2782.3 heapUsedMb=1102.9 workers=6 workerHeapSamples=4/6 workerHeapMb=106.3 workerHeapSource=cached
+1796357840.468401 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357840.468480 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357840.468515 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.agentDatabaseReaders
+1796357840.468548 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.databaseProcessRole
+1796357840.468588 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357840.468620 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateSnapshotOwners
+1796357840.468663 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateReadWorkers
+1796357840.468696 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357840.468729 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357840.468760 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357840.468792 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357840.468829 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357840.468864 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357840.468898 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357840.468930 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.pluginStatePublication
+1796357840.468966 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357840.469002 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357840.469034 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357840.469067 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.devicePairingPublications
+1796357840.469098 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sessionStateNotices
+1796357840.469132 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357840.469165 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357840.469199 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357840.469231 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.sessionGroupCatalog
+1796357840.469263 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.devicePairSetupChanges
+1796357840.469296 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-followup.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357840.469314 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357840.469358 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-followup.product.test.ts > confirms a stopped child's kill without losing either of two overlapping confirmations 11356ms
+1796357842.372787 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after replaced during requester synthesis 10821ms
+1796357843.610555 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=212339.7ms
+1796357843.610827 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=212339.8ms start=212339.7ms rssMb=2841.6 heapUsedMb=1067.9 workers=6 workerHeapSamples=4/6 workerHeapMb=106.8 workerHeapSource=cached
+1796357846.972067 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > discovers a new worktree source once while preserving its nested cwd 5223ms
+1796357850.895041 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after revoked during requester synthesis 8522ms
+1796357851.915751 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=220644.8ms
+1796357851.915844 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=220645.0ms start=220644.8ms rssMb=2793.2 heapUsedMb=1091.7 workers=6 workerHeapSamples=4/6 workerHeapMb=106.5 workerHeapSource=cached
+1796357852.982666 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > finishes the sandbox worktree before exposing its prompt 6006ms
+1796357857.867407 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > finishes the configured bootstrap worktree before exposing its prompt 4882ms
+1796357859.684829 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after effect during requester synthesis 8790ms
+1796357860.755403 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=229484.6ms
+1796357860.755495 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=229484.7ms start=229484.6ms rssMb=2832.1 heapUsedMb=1117.4 workers=7 workerHeapSamples=6/7 workerHeapMb=164.1 workerHeapSource=cached
+1796357861.897003 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > finishes the family bootstrap listener worktree before exposing its prompt 4044ms
+1796357866.957350 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > shares source waiting through preparation and final binding without charging protected work 5022ms
+1796357868.535255 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357868.535337 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.databaseProcessRole
+1796357868.535372 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.agentDatabaseReaders
+1796357868.535418 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357868.535449 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateSnapshotOwners
+1796357868.535479 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateReadWorkers
+1796357868.535511 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357868.535541 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357868.535572 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357868.535615 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357868.535651 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357868.535682 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357868.535714 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357868.535748 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357868.535782 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357868.535814 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357868.535844 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.pluginStatePublication
+1796357868.535875 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357868.535905 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.devicePairingPublications
+1796357868.535935 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sessionStateNotices
+1796357868.535967 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357868.536000 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357868.536034 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357868.536064 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.sessionGroupCatalog
+1796357868.536097 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.devicePairSetupChanges
+1796357868.536130 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-transcript-conflict.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357868.536143 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357868.536185 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-transcript-conflict.test.ts > settles a completed child safely after send during requester synthesis 8880ms
+1796357869.162121 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=237891.4ms
+1796357869.224912 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 62.3ms total=237953.7ms start=237891.4ms rssMb=2886.3 heapUsedMb=1202.2 workers=3 workerHeapSamples=2/3 workerHeapMb=41.3 workerHeapSource=cached
+1796357871.666002 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > cancels final workspace binding on caller loss before its writer releases 4747ms
+1796357877.955727 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > cancels final workspace binding on source loss before its writer releases 6288ms
+1796357880.783244 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-settle-turnover.product.test.ts > a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: none 11775ms
+1796357880.899098 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=249628.4ms
+1796357880.899194 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=249628.5ms start=249628.4ms rssMb=3008.4 heapUsedMb=1189.5 workers=4 workerHeapSamples=3/4 workerHeapMb=51.7 workerHeapSource=cached
+1796357881.688516 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > settles a started workspace binding before releasing source custody (cancel=false) 3704ms
+1796357885.080263 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357885.080383 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357885.080437 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.agentDatabaseReaders
+1796357885.080486 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.databaseProcessRole
+1796357885.080538 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357885.080596 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateSnapshotOwners
+1796357885.080642 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateReadWorkers
+1796357885.080690 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357885.080756 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357885.080802 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357885.080849 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357885.080900 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357885.080951 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357885.081001 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357885.081047 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.pluginStatePublication
+1796357885.081100 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357885.081151 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357885.081198 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357885.081245 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.devicePairingPublications
+1796357885.081290 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.sessionStateNotices
+1796357885.081337 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357885.081386 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-preparation.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357885.081409 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357885.081473 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-preparation.test.ts > settles a started workspace binding before releasing source custody (cancel=true) 3447ms
+1796357886.924202 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=255658.9ms
+1796357886.924320 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.4ms total=255659.3ms start=255658.9ms rssMb=2328.6 heapUsedMb=1117.9 workers=1 workerHeapSamples=0/1
+1796357891.606111 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-settle-turnover.product.test.ts > a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: requester reset 10812ms
+1796357891.718989 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=260448.2ms
+1796357891.719114 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=260448.3ms start=260448.2ms rssMb=3041.0 heapUsedMb=1325.7 workers=4 workerHeapSamples=3/4 workerHeapMb=51.7 workerHeapSource=cached
+1796357893.392162 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357893.392266 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357893.392316 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.agentDatabaseReaders
+1796357893.392361 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.databaseProcessRole
+1796357893.392408 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357893.392452 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateSnapshotOwners
+1796357893.392495 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateReadWorkers
+1796357893.392542 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357893.392597 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357893.392645 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357893.392690 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357893.392740 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357893.392788 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357893.392836 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357893.392881 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.pluginStatePublication
+1796357893.392931 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357893.392982 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357893.393027 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357893.393072 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.devicePairingPublications
+1796357893.393117 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sessionStateNotices
+1796357893.393164 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357893.393208 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357893.393272 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357893.393317 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.sessionGroupCatalog
+1796357893.393363 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.devicePairSetupChanges
+1796357893.393411 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.visitor-welcome.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357893.393433 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357893.393498 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.visitor-welcome.test.ts > a guest's plugin RPC sees its visitor grant, owns the session it creates, and gets an agent message 6947ms
+1796357895.862888 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=264574.0ms
+1796357895.863314 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.2ms total=264574.2ms start=264574.0ms rssMb=2612.9 heapUsedMb=1138.0 workers=2 workerHeapSamples=1/2 workerHeapMb=34.6 workerHeapSource=cached
+1796357900.711553 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357900.711668 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357900.711720 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.agentDatabaseReaders
+1796357900.711766 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.databaseProcessRole
+1796357900.711814 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357900.711859 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateSnapshotOwners
+1796357900.711902 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateReadWorkers
+1796357900.711948 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357900.711993 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357900.712037 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357900.712082 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357900.712131 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357900.712181 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357900.712229 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357900.712274 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.pluginStatePublication
+1796357900.712341 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357900.712393 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357900.712439 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357900.712484 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.devicePairingPublications
+1796357900.712529 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sessionStateNotices
+1796357900.712585 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357900.712634 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357900.712683 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357900.712728 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.sessionGroupCatalog
+1796357900.712774 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.users-preferences.test.ts: retiring openclaw.devicePairSetupChanges
+1796357900.712796 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357900.712857 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.users-preferences.test.ts > named preferences stay profile-scoped over authenticated multi-agent Gateway RPC 6941ms
+1796357901.502059 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=270236.9ms
+1796357901.502178 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.3ms total=270237.2ms start=270236.9ms rssMb=2567.6 heapUsedMb=1199.2 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+1796357902.512718 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-settle-turnover.product.test.ts > a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: explicit stop 10898ms
+1796357902.621060 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=271350.2ms
+1796357902.621185 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=271350.3ms start=271350.2ms rssMb=3184.3 heapUsedMb=1483.2 workers=4 workerHeapSamples=3/4 workerHeapMb=51.7 workerHeapSource=cached
+1796357906.291941 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357906.292055 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357906.292108 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.agentDatabaseReaders
+1796357906.292162 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.databaseProcessRole
+1796357906.292232 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357906.292281 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateSnapshotOwners
+1796357906.292328 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateReadWorkers
+1796357906.292377 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357906.292425 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357906.292472 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357906.292519 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357906.292571 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357906.292638 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357906.292695 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357906.292743 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.pluginStatePublication
+1796357906.292795 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357906.292850 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357906.292898 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357906.292945 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.devicePairingPublications
+1796357906.292993 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sessionStateNotices
+1796357906.293044 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357906.293092 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357906.293144 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357906.293192 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.sessionGroupCatalog
+1796357906.293240 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.devicePairSetupChanges
+1796357906.293297 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.session-access.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357906.293319 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357906.293386 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.tools-effective.session-access.test.ts > authenticated session readers can preview only accessible sessions and lose access before egress 5194ms
+1796357907.072892 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=275808.0ms
+1796357907.178336 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 105.3ms total=275913.3ms start=275808.0ms rssMb=2461.6 heapUsedMb=1272.8 workers=1 workerHeapSamples=1/1 workerHeapMb=30.7 workerHeapSource=cached
+1796357914.782647 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357914.782729 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.databaseProcessRole
+1796357914.782764 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.agentDatabaseReaders
+1796357914.782797 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357914.782831 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateSnapshotOwners
+1796357914.782865 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateReadWorkers
+1796357914.782900 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357914.782933 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357914.782966 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357914.783003 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357914.783041 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357914.783073 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357914.783106 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357914.783141 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357914.783176 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357914.783222 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357914.783254 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.pluginStatePublication
+1796357914.783287 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357914.783320 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.devicePairingPublications
+1796357914.783351 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sessionStateNotices
+1796357914.783386 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357914.783419 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357914.783453 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357914.783485 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.sessionGroupCatalog
+1796357914.783517 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.devicePairSetupChanges
+1796357914.783551 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-settle-turnover.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357914.783565 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357914.783618 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-settle-turnover.product.test.ts > a runner's settle wake survives a queued follow-up turnover; revocation after acceptance: model error 12311ms
+1796357915.432206 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=284161.2ms
+1796357915.432607 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.2ms total=284161.4ms start=284161.2ms rssMb=3188.3 heapUsedMb=1351.4 workers=3 workerHeapSamples=2/3 workerHeapMb=21.3 workerHeapSource=cached
+1796357917.039160 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-result-verbatim.product.test.ts > relays a child's completion result to its requester with the original characters 10274ms
+1796357917.148903 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=285883.9ms
+1796357917.148991 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=285884.0ms start=285883.9ms rssMb=2992.9 heapUsedMb=1396.8 workers=2 workerHeapSamples=2/2 workerHeapMb=42.3 workerHeapSource=cached
+1796357923.546930 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worker-placement-startup-context.test.ts > profiles-disabled startup exposes core worker placement through real session RPCs 8222ms
+1796357923.677324 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=292406.3ms
+1796357923.677462 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=292406.4ms start=292406.3ms rssMb=3235.9 heapUsedMb=1407.9 workers=2 workerHeapSamples=1/2 workerHeapMb=10.4 workerHeapSource=cached
+1796357927.146097 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357927.146202 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357927.146256 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseReaders
+1796357927.146308 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.databaseProcessRole
+1796357927.146359 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357927.146407 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateSnapshotOwners
+1796357927.146453 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateReadWorkers
+1796357927.146503 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357927.146552 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357927.146611 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357927.146792 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357927.146846 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357927.146899 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357927.146951 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357927.147000 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.pluginStatePublication
+1796357927.147053 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357927.147108 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357927.147157 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357927.147205 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.devicePairingPublications
+1796357927.147253 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionStateNotices
+1796357927.147321 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357927.147372 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357927.147424 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357927.147473 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.sessionGroupCatalog
+1796357927.147520 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.devicePairSetupChanges
+1796357927.147572 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-result-verbatim.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357927.147605 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357927.147668 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-result-verbatim.product.test.ts > keeps a child result from closing or reopening the requester's data block 10157ms
+1796357928.463893 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=297153.2ms
+1796357928.532961 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 114.5ms total=297267.7ms start=297153.2ms rssMb=3034.4 heapUsedMb=1514.8 workers=2 workerHeapSamples=2/2 workerHeapMb=42.3 workerHeapSource=cached
+1796357930.082425 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357930.082528 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.databaseProcessRole
+1796357930.082591 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.agentDatabaseReaders
+1796357930.082643 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357930.082692 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateSnapshotOwners
+1796357930.082740 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateReadWorkers
+1796357930.082789 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357930.082837 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357930.082885 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357930.082939 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357930.082994 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357930.083058 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357930.083107 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357930.083160 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357930.083213 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357930.083263 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357930.083312 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.pluginStatePublication
+1796357930.083361 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357930.083409 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.devicePairingPublications
+1796357930.083456 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sessionStateNotices
+1796357930.083507 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357930.083556 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357930.083613 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357930.083663 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.sessionGroupCatalog
+1796357930.083712 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.devicePairSetupChanges
+1796357930.083764 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worker-placement-startup-context.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357930.083787 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357930.083852 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worker-placement-startup-context.test.ts > an ordinary token client keeps issuing requests across an unrelated config write 6642ms
+1796357930.715446 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=299444.2ms
+1796357930.715575 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=299444.3ms start=299444.2ms rssMb=3051.9 heapUsedMb=1503.3 workers=2 workerHeapSamples=1/2 workerHeapMb=10.4 workerHeapSource=cached
+1796357935.618034 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.usage-cost-agent-scope.test.ts > gateway usage request validation > rejects conflicting scope selectors and preserves valid selectors 5035ms
+1796357935.765704 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=304494.8ms
+1796357935.765824 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=304494.9ms start=304494.8ms rssMb=2948.9 heapUsedMb=1533.6 workers=2 workerHeapSamples=1/2 workerHeapMb=10.4 workerHeapSource=cached
+1796357937.471887 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357937.471996 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357937.472050 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.agentDatabaseReaders
+1796357937.472101 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.databaseProcessRole
+1796357937.472151 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357937.472200 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateSnapshotOwners
+1796357937.472247 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateReadWorkers
+1796357937.472296 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357937.472345 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357937.472392 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357937.472439 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357937.472493 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357937.472546 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357937.472613 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357937.472666 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.pluginStatePublication
+1796357937.472719 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357937.472773 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357937.472822 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357937.472871 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.devicePairingPublications
+1796357937.472947 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sessionStateNotices
+1796357937.473000 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357937.473048 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357937.473100 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357937.473148 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.sessionGroupCatalog
+1796357937.473197 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.devicePairSetupChanges
+1796357937.473249 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.subagent-stop-settlement.product.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357937.473271 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357937.473334 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.subagent-stop-settlement.product.test.ts > bounds public child Stop when the accepted agent source never settles 9775ms
+1796357938.165297 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=306900.3ms
+1796357938.165423 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 0.1ms total=306900.4ms start=306900.3ms rssMb=3258.9 heapUsedMb=1612.1 workers=1 workerHeapSamples=1/1 workerHeapMb=11.6 workerHeapSource=cached
+1796357939.126951 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357939.127059 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.databaseProcessRole
+1796357939.127111 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.agentDatabaseReaders
+1796357939.127160 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357939.127210 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateSnapshotOwners
+1796357939.127258 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateReadWorkers
+1796357939.127306 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357939.127353 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357939.127399 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357939.127450 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357939.127522 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357939.127569 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357939.127627 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357939.127682 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357939.127733 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357939.127781 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357939.127828 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.pluginStatePublication
+1796357939.127874 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357939.127920 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.devicePairingPublications
+1796357939.127965 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sessionStateNotices
+1796357939.128015 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357939.128060 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357939.128110 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357939.128157 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.sessionGroupCatalog
+1796357939.128203 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.usage-cost-agent-scope.test.ts: retiring openclaw.devicePairSetupChanges
+1796357939.128226 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357939.128296 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.usage-cost-agent-scope.test.ts > gateway usage request validation > rejects invalid UTC offsets over RPC and preserves date interpretation precedence 3612ms
+1796357940.099317 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=308828.2ms
+1796357940.258883 [shard:agentic-control-plane-runtime-state-hosted-2] [gateway] startup phase: gateway.server-start-import 158.6ms total=308986.8ms start=308828.2ms rssMb=2907.8 heapUsedMb=1303.1 workers=4 workerHeapSamples=3/4 workerHeapMb=87.7 workerHeapSource=cached
+1796357944.065952 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.tools-effective.global-agent-gateway.test.ts > tools.effective rejects a mismatched configured agent for a non-global session key 2704ms
+1796357944.471997 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357944.472089 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357944.472123 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.agentDatabaseReaders
+1796357944.472157 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.databaseProcessRole
+1796357944.472190 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357944.472222 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateSnapshotOwners
+1796357944.472252 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateReadWorkers
+1796357944.472284 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357944.472316 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357944.472348 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357944.472379 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357944.472413 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357944.472448 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357944.472482 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357944.472513 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.pluginStatePublication
+1796357944.472548 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357944.472603 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357944.472637 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357944.472669 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.devicePairingPublications
+1796357944.472699 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sessionStateNotices
+1796357944.472733 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357944.472769 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357944.472802 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357944.472833 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.sessionGroupCatalog
+1796357944.472864 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.tools-effective.global-agent-gateway.test.ts: retiring openclaw.devicePairSetupChanges
+1796357944.472878 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357948.786790 [shard:agentic-control-plane-runtime-state-hosted-2] stderr | unknown test
+1796357948.786871 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.databaseProcessRole
+1796357948.786903 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.agentDatabaseReaders
+1796357948.786934 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDatabaseLifecycle
+1796357948.786964 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateSnapshotOwners
+1796357948.786994 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateReadWorkers
+1796357948.787025 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+1796357948.787056 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sqliteWorkerBroker
+1796357948.787086 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sharedStateWorkerOwner
+1796357948.787121 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+1796357948.787156 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+1796357948.787186 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.agentDatabaseBorrowers
+1796357948.787217 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.agentDatabaseLifecycle
+1796357948.787250 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.github-publication
+1796357948.787285 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+1796357948.787318 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+1796357948.787349 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.pluginStatePublication
+1796357948.787393 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+1796357948.787424 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.devicePairingPublications
+1796357948.787453 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sessionStateNotices
+1796357948.787485 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+1796357948.787515 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.pluginStateNamespaceOwner
+1796357948.787547 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+1796357948.787590 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.sessionGroupCatalog
+1796357948.787620 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.devicePairSetupChanges
+1796357948.787653 [shard:agentic-control-plane-runtime-state-hosted-2] [sqlite-test-lifecycle] src/gateway/server.worktree-owner-restore.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+1796357948.787666 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357948.787707 [shard:agentic-control-plane-runtime-state-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.worktree-owner-restore.test.ts > lets the session owner restore its removed worktree and refuses other members 9391ms
+1796357949.098151 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357949.098200 [shard:agentic-control-plane-runtime-state-hosted-2]  Test Files  14 passed (14)
+1796357949.098220 [shard:agentic-control-plane-runtime-state-hosted-2]       Tests  49 passed (49)
+1796357949.098236 [shard:agentic-control-plane-runtime-state-hosted-2]    Start at  20:13:51
+1796357949.098257 [shard:agentic-control-plane-runtime-state-hosted-2]    Duration  317.90s (tests 79%, transform 19%, import 2%)
+1796357949.101769 [shard:agentic-control-plane-runtime-state-hosted-2] 
+1796357949.238231 [shard:agentic-control-plane-runtime-state-hosted-2] [test] passed 1 Vitest shard in 319.50s
+1796357949.265837 [shard:agentic-control-plane-runtime-state-parallel-native-serial-stripes#selector-103-bb3285006ba3#generation-645c8ca6c4ef#part-2-of-2#include-102-6cf380c3bd34] end (exit 0)
+1796357949.266293 [vitest-workers] verifying completed generation before cleanup
+1796357950.302900 [shard:resource-snapshot] {"phase":"end","uptimeSeconds":3490721.51,"cpuModel":"unknown","loadAverage":[3.71,3.11,3.36],"freeMemoryBytes":113887027200,"availableMemoryBytes":33975066624,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=6.06 avg60=6.60 avg300=6.60 total=54578848015\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.02 avg60=0.05 avg300=0.39 total=25978205171\nfull avg10=0.02 avg60=0.05 avg300=0.39 total=24022532059","io":"some avg10=0.04 avg60=0.08 avg300=0.11 total=77926966891\nfull avg10=0.04 avg60=0.08 avg300=0.11 total=70844237212"}}
+1796357950.302968 [shard:completion] {"version":1,"planned":1,"completed":1,"invocations":1,"failedInvocations":0}

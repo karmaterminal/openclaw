@@ -1,0 +1,19 @@
+label=pair5-r06
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave
+head=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
+groups=/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/lane-evidence/cl38-two-worker-interleave/groups/groups-pair5.json
+groups_sha256=4ac1013d60a24a5331a84a0a3e5d8603e3305c7fff6f2a056e6cd0c0d4454d0e
+runtime_root=/tmp/cl38b-rt.pair5-r06.0eefW3
+extra_node_options=
+vitest_results_cache=fresh (parked /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-cl38-two-worker-interleave/node_modules/.vite/vitest.pre-20261204T033125Z)
+scope=CPUQuota=400% MemoryMax=32G
+started_utc=2026-12-04T03:31:25Z
+loadavg_start=5.17 4.77 3.07 2/1986 3336565
+nproc=20
+host=ronan arch=aarch64 kernel=7.0.0-1019-nvidia
+git_status_before=1 tracked changes
+ended_utc=2026-12-04T03:33:41Z
+loadavg_end=3.09 4.02 3.02 2/1993 3339360
+rc=0
+git_status_after=1 tracked changes
+head_after=4629cb7f0c74d7b4e07d68c8df9dba0b1f51de1f
