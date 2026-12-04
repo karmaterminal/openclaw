@@ -68,5 +68,7 @@ def runtime(rs):
 mode=sys.argv[3] if len(sys.argv)>3 else 'baseline'
 if mode=='baseline':
     rs=rows(os.path.join(runs,'INDEX.tsv')); print('## Baseline runs (interleaved)\n'); table(rs); print('\n## Baseline aggregate per file × SHA\n'); aggregate(rs); print('\n## Runtime proof\n```'); runtime(rs); print('```')
+elif mode=='wtpm':
+    rs=rows(os.path.join(runs,'WTPM-EXTRA.tsv')); print('## Extra worker-task-pool.memory samples (rounds 4-9)\n'); table(rs); print('\n## Extra-sample aggregate\n'); aggregate(rs); print('\n## Runtime proof\n```'); runtime(rs); print('```')
 else:
     rs=rows(os.path.join(runs,'ENVCTL.tsv')); print('## Environment controls\n'); table(rs, extra=lambda r,m: f"— {r[4]}"); print('\n## Environment-control aggregate\n'); aggregate(rs); print('\n## Runtime proof\n```'); runtime(rs); print('```')

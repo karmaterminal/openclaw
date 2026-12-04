@@ -1,0 +1,27 @@
+label=env-nomemmax-upstream-uss
+sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream
+file=src/infra/update-startup-schedule.test.ts
+start_utc=2026-12-04T22:03:14Z
+loadavg_before=3.33 2.53 1.91 2/1650 3348670
+scope=CPUQuota=200% (no MemoryMax)
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=116007993344
+end_utc=2026-12-04T22:03:38Z
+loadavg_after=3.55 2.63 1.95 1/1640 3349247
+scope_rc=0
+max_memory_current=1673515008
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u399471.scope memory.max=max memory.current_pre=1646592 anon 651264 inactive_file 0 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":null,"availableBytes":116001505280},"hostTotal":130661138432,"hostFree":116001505280}
+  receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup-schedule.test.ts
+  VERDICT PASS [Test Files 1 passed (1); Tests 3 passed (3)]
+  oc_focused_rc=0
+failing_tests:
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/env-nomemmax-upstream-uss.log

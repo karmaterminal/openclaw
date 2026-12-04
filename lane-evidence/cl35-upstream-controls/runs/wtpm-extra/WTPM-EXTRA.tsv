@@ -1,0 +1,20 @@
+order	label	sha	file	loadavg_before	verdict	failing
+1	x4-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	3.28 2.68 2.07	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+2	x4-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	3.12 2.68 2.08	VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 1 passed (2)]	|unit-fast| src/infra/worker-task-pool.memory.test.ts > collects a completed large external payload while keeping the bounded worker warm
+3	x4-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	2.88 2.65 2.08	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+4	x5-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	4.30 2.97 2.19	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+5	x5-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	4.46 3.08 2.24	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+6	x5-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	3.84 3.01 2.23	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+7	x6-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	3.57 2.99 2.24	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+8	x6-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	3.36 2.98 2.25	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+9	x6-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	3.30 2.98 2.26	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+10	x7-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	3.30 3.00 2.28	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+11	x7-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	3.01 2.95 2.27	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+12	x7-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	3.27 3.01 2.31	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+13	x8-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	2.95 2.96 2.30	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+14	x8-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	2.66 2.90 2.29	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+15	x8-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	2.36 2.82 2.28	VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 1 passed (2)]	|unit-fast| src/infra/worker-task-pool.memory.test.ts > collects a completed large external payload while keeping the bounded worker warm
+16	x9-head-wtpm	16d33a13897316d4cb92949901f57079fbb988f3	src/infra/worker-task-pool.memory.test.ts	2.40 2.81 2.28	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+17	x9-upstream-wtpm	7e596ee06d73f1f11fa12886d4c11f9507e66c86	src/infra/worker-task-pool.memory.test.ts	2.29 2.77 2.28	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+18	x9-fork-wtpm	151019dbc95e8ee937afd07ba60759cd1ec2d14e	src/infra/worker-task-pool.memory.test.ts	1.99 2.68 2.25	VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]	
+WTPM-EXTRA-DONE 2026-12-04T22:10:41Z

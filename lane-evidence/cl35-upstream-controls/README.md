@@ -1,7 +1,7 @@
 # cl35-upstream-controls — upstream controls for Mode-B 47289609667 `compact-large-35`
 
 Evidence-only lane (deep-dive-3 F-CF-10). No product change, no PR, no Mode-B dispatch, no deploy.
-Status: WIP (interleaved baseline running; this file is updated as rows land).
+Status: complete; see `output.md` at the lane root for the full report.
 
 ## Named refs
 

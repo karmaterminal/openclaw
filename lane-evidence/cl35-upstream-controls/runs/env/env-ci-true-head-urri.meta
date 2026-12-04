@@ -1,0 +1,29 @@
+label=env-ci-true-head-urri
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head
+file=src/infra/update-retained-runtime-imports.process.test.ts
+start_utc=2026-12-04T22:01:06Z
+loadavg_before=2.51 2.00 1.66 3/1674 3341018
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=CI=true
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=116054114304
+end_utc=2026-12-04T22:02:18Z
+loadavg_after=3.02 2.27 1.78 2/1680 3346135
+scope_rc=1
+max_memory_current=4787257344
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head/node_modules/.pnpm/@typescript+typescript-linux-arm64@7.1.0-dev.20261028.1/node_modules/@typescript/typescript-linux-arm64/lib/tsc
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398900.scope memory.max=34359738368 memory.current_pre=1736704 anon 651264 inactive_file 8192 active_file 20480 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34300809216},"hostTotal":130661138432,"hostFree":115990220800}
+  receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.infra.config.ts files=src/infra/update-retained-runtime-imports.process.test.ts
+  VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 2 passed | 1 skipped (4)]
+  oc_focused_rc=1
+failing_tests:
+   × |infra| src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown 17ms
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/env-ci-true-head-urri.log
