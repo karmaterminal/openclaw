@@ -435,69 +435,6 @@ describe("detectAndLoadPromptImages", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("synthetic-private-image");
   });
 
-  it("names the failing class, code, and ref kind when a persisted image cannot be read", async () => {
-    const workspaceDir = tempDirs.make("openclaw-native-image-unreadable-");
-    const imagePath = path.join(workspaceDir, "synthetic-private-missing.png");
-    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
-
-    const result = await loadImages({
-      prompt: "",
-      media: [{ path: imagePath, contentType: "image/png" }],
-      workspaceDir,
-      workspaceOnly: true,
-    });
-
-    expect(result).toMatchObject({
-      loadedCount: 0,
-      failedMediaCount: 1,
-      skippedCount: 1,
-      images: [],
-    });
-    expect(warn.mock.calls).toEqual([
-      [
-        "Native image: failed to load",
-        {
-          refKind: "path",
-          errorName: "LocalMediaAccessError",
-          errorCode: "not-found",
-          message: expect.stringContaining("Local media file not found: <ref>"),
-        },
-      ],
-    ]);
-    expect(JSON.stringify(warn.mock.calls)).not.toContain("synthetic-private-missing");
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(workspaceDir);
-  });
-
-  it("names a managed media reference that no longer resolves in the inbound store", async () => {
-    const stateDir = tempDirs.make("openclaw-native-image-managed-missing-");
-    const workspaceDir = path.join(stateDir, "workspace-agent");
-    await fs.mkdir(path.join(stateDir, "media", "inbound"), { recursive: true });
-    await fs.mkdir(workspaceDir, { recursive: true });
-    setTestEnvValue("OPENCLAW_STATE_DIR", stateDir);
-    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
-
-    const result = await loadImages({
-      prompt: "",
-      media: [{ url: "media://inbound/synthetic-private-gone.png", contentType: "image/png" }],
-      workspaceDir,
-      workspaceOnly: true,
-    });
-
-    expect(result).toMatchObject({ loadedCount: 0, failedMediaCount: 1, images: [] });
-    expect(warn.mock.calls).toEqual([
-      [
-        "Native image: failed to load",
-        {
-          refKind: "media-uri",
-          errorName: "MediaReferenceError",
-          errorCode: "invalid-path",
-          message: expect.stringContaining("<ref>"),
-        },
-      ],
-    ]);
-    expect(JSON.stringify(warn.mock.calls)).not.toContain("synthetic-private-gone");
-  });
-
   it("loads managed inbound absolute paths when workspaceOnly is enabled", async () => {
     const stateDir = tempDirs.make("openclaw-native-image-managed-");
     const workspaceDir = path.join(stateDir, "workspace-agent");

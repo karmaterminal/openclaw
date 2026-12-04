@@ -9,7 +9,6 @@ import type {
   ProviderContext,
 } from "../../../../packages/ai/src/provider-types.js";
 import type { Context, ImageContent, TextContent } from "../../../llm/types.js";
-import { redactSensitiveText } from "../../../logging/redact.js";
 import {
   applyRunHydrationSuppression,
   isImageMediaFact,
@@ -170,62 +169,6 @@ function rawAliasDedupeKey(alias: string): string | undefined {
     : undefined;
 }
 
-const PATH_TOKEN_PATTERN = /(?<![\w.])(?:[A-Za-z]:)?[\\/][^\s"'`<>]+/g;
-const MAX_LOAD_FAILURE_MESSAGE_CHARS = 240;
-
-function readErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== "object") {
-    return undefined;
-  }
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? code : typeof code === "number" ? String(code) : undefined;
-}
-
-/**
- * Names why an attachment could not be read without naming the file: class and code identify
- * the failing boundary (store lookup, allowlist, filesystem), and the message keeps only its
- * fixed text with every spelling of the ref and any path token replaced by `<ref>`.
- */
-function describeMediaLoadFailure(
-  error: unknown,
-  ref: MediaFileRef,
-  targetPath: string,
-): Record<string, unknown> {
-  const errorCode = readErrorCode(error);
-  let causeCode: string | undefined;
-  let cause = (error as { cause?: unknown } | null)?.cause;
-  for (let depth = 0; cause && depth < 4; depth += 1) {
-    const code = readErrorCode(cause);
-    if (code && code !== errorCode) {
-      causeCode = code;
-      break;
-    }
-    cause = (cause as { cause?: unknown }).cause;
-  }
-  const refTokens = [
-    ...new Set(
-      [ref.raw, ref.resolved, targetPath].flatMap((value) => [value, path.basename(value)]),
-    ),
-  ]
-    .filter((token) => token.length >= 3)
-    .toSorted((left, right) => right.length - left.length);
-  let message = error instanceof Error ? error.message : String(error);
-  for (const token of refTokens) {
-    message = message.replaceAll(token, "<ref>");
-  }
-  message = redactSensitiveText(message.replace(PATH_TOKEN_PATTERN, "<ref>"));
-  if (message.length > MAX_LOAD_FAILURE_MESSAGE_CHARS) {
-    message = `${message.slice(0, MAX_LOAD_FAILURE_MESSAGE_CHARS)}...`;
-  }
-  return {
-    refKind: ref.type,
-    errorName: error instanceof Error ? error.name : typeof error,
-    ...(errorCode ? { errorCode } : {}),
-    ...(causeCode ? { causeCode } : {}),
-    message,
-  };
-}
-
 async function loadMediaFromRef(
   ref: MediaFileRef & { workspaceDir?: string },
   options: PromptMediaOptions,
@@ -244,8 +187,9 @@ async function loadMediaFromRef(
       )?.prepareTurnAttachments,
     );
   const sandbox = gatewayAttachment ? undefined : options.sandbox;
-  let targetPath = ref.resolved;
   try {
+    let targetPath = ref.resolved;
+
     if (!sandbox) {
       targetPath = await resolveMediaReferenceLocalPath(targetPath);
     }
@@ -300,9 +244,9 @@ async function loadMediaFromRef(
 
     options.signal?.throwIfAborted();
     return media;
-  } catch (error) {
+  } catch {
     options.signal?.throwIfAborted();
-    log.warn(`${label}: failed to load`, describeMediaLoadFailure(error, ref, targetPath));
+    log.warn(`${label}: failed to load`);
     return null;
   }
 }
