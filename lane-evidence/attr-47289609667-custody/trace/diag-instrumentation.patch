@@ -1,0 +1,51 @@
+diff --git a/src/agents/subagents/registry/subagent-registry-sweep-accepted.ts b/src/agents/subagents/registry/subagent-registry-sweep-accepted.ts
+index 0f798cd6f4..3343ea2027 100644
+--- a/src/agents/subagents/registry/subagent-registry-sweep-accepted.ts
++++ b/src/agents/subagents/registry/subagent-registry-sweep-accepted.ts
+@@ -96,6 +96,7 @@ export async function reconcileAcceptedSpawnRollback(params: {
+     rollback = recorded.acceptedSpawnRollback;
+   }
+   // One attempt per sweep pass: an unconfirmed stop keeps the row armed for the next pass.
++  console.warn(`[attr-diag] reconcile: abort attempt runId=${params.runId} record=${record.status} t=${Date.now()}`);
+   const terminated = await terminateAcceptedCollectorRun({
+     childSessionKey: params.entry.childSessionKey,
+     gatewayRunId: rollback.gatewayRunId,
+diff --git a/src/agents/subagents/registry/subagent-registry-sweeper.ts b/src/agents/subagents/registry/subagent-registry-sweeper.ts
+index 0433658c3a..1b828f5816 100644
+--- a/src/agents/subagents/registry/subagent-registry-sweeper.ts
++++ b/src/agents/subagents/registry/subagent-registry-sweeper.ts
+@@ -136,6 +136,7 @@ export function createSubagentRegistrySweeper(params: {
+       rerunRequested = true;
+       return;
+     }
++    console.warn(`[attr-diag] runTick: background tick entering sweepOnce t=${Date.now()}`);
+     try {
+       await runWithGatewayDetachedWorkAdmission(() => sweepOnce(), "subagents:sweeper");
+     } catch (error) {
+@@ -165,8 +166,10 @@ export function createSubagentRegistrySweeper(params: {
+ 
+   async function sweepOnce() {
+     if (sweepInProgress) {
++      console.warn(`[attr-diag] sweepOnce SKIPPED: another pass in flight t=${Date.now()}`);
+       return;
+     }
++    console.warn(`[attr-diag] sweepOnce START t=${Date.now()}`);
+     sweepInProgress = true;
+     const drainSignal = getGatewayRestartDrainSignal();
+     try {
+@@ -198,6 +201,7 @@ export function createSubagentRegistrySweeper(params: {
+         }
+         // Finish admitted cleanup, but leave the remaining durable backlog for the next Gateway.
+         if (drainSignal.aborted) {
++          console.warn(`[attr-diag] sweepOnce ABORTED-BY-DRAIN t=${Date.now()}`);
+           return;
+         }
+         readScope.assertCurrent();
+@@ -329,6 +333,7 @@ export function createSubagentRegistrySweeper(params: {
+       }
+       stopIfIdle();
+     } finally {
++      console.warn(`[attr-diag] sweepOnce END t=${Date.now()}`);
+       sweepInProgress = false;
+     }
+   }

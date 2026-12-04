@@ -1,0 +1,38 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "151019dbc95e8ee937afd07ba60759cd1ec2d14e",
+  "sha": "151019dbc95e8ee937afd07ba60759cd1ec2d14e",
+  "mode": "test-shard",
+  "shard": "compact-large-18",
+  "configs": [
+    "test/vitest/vitest.gateway-server-isolated.config.ts",
+    "test/vitest/vitest.gateway-database-workers.config.ts",
+    "test/vitest/vitest.auto-reply-reply.config.ts",
+    "test/vitest/vitest.agents-support.config.ts",
+    "test/vitest/vitest.infra.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-large-18)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 654
+    }
+  ],
+  "tests": {
+    "passed": 2087,
+    "failed": 1
+  },
+  "failure_count": 1,
+  "failures": [
+    {
+      "gate": "test shard (compact-large-18)",
+      "kind": "test",
+      "detail": "agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

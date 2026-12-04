@@ -1,0 +1,29 @@
+[shard:agentic-agents-support-hosted-7] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7]  FAIL   agents-support  src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts > armed registration: accepted-spawn custody (H1) > T10: a restored armed row whose conversion and abort fail stays fenced
+[shard:agentic-agents-support-hosted-7] AssertionError: expected [] to deeply equal [ 'run-acceptance' ]
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7] - Expected
+[shard:agentic-agents-support-hosted-7] + Received
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7] - [
+[shard:agentic-agents-support-hosted-7] -   "run-acceptance",
+[shard:agentic-agents-support-hosted-7] - ]
+[shard:agentic-agents-support-hosted-7] + []
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7]  ❯ src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts:666:30
+[shard:agentic-agents-support-hosted-7]     664|     abortSucceeds = true;
+[shard:agentic-agents-support-hosted-7]     665|     await testing.sweepOnceForTests();
+[shard:agentic-agents-support-hosted-7]     666|     expect(successfulAborts).toEqual([gatewayRunId]);
+[shard:agentic-agents-support-hosted-7]        |                              ^
+[shard:agentic-agents-support-hosted-7]     667|     expect(liveRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-7]     668|     expect(durableRow()).toBeUndefined();
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7] 
+[shard:agentic-agents-support-hosted-7]  Test Files  1 failed | 56 passed | 2 skipped (59)
+[shard:agentic-agents-support-hosted-7]       Tests  1 failed | 657 passed | 10 skipped (668)
+[shard:agentic-agents-support-hosted-7]    Start at  20:15:15
+[shard:agentic-agents-support-hosted-7]    Duration  104.71s (tests 82%, transform 12%, import 5%, worker 1%)
+[shard:agentic-agents-support-hosted-7] 
