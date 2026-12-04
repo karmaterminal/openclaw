@@ -1,0 +1,28 @@
+diff --git a/src/infra/host-memory.ts b/src/infra/host-memory.ts
+index 442ced853d..c67c27fc35 100644
+--- a/src/infra/host-memory.ts
++++ b/src/infra/host-memory.ts
+@@ -116,6 +116,8 @@ export function readProcessMemory(): ProcessMemory {
+ export function isMemoryPressureHigh(): boolean {
+   const view = readProcessCgroupV2View();
+   const { limitBytes, availableBytes } = readProcessMemoryIn(view);
++  const __r = (Number.isSafeInteger(limitBytes) && limitBytes > 0 && availableBytes !== undefined && availableBytes <= limitBytes * 0.2) ? "leaf" : (process.platform !== "linux" || process.versions.bun) ? "none" : ((readHostFreeMemoryBytes() > 0 && readHostFreeMemoryBytes() <= os.totalmem() * 0.2) ? "host" : isCgroupV2AncestorPressured(view) ? "ancestor" : "none");
++  process.stderr.write(`[DIAG isMemoryPressureHigh] pid=${process.pid} result=${__r} limitBytes=${limitBytes} availableBytes=${availableBytes} freemem=${os.freemem()} totalmem=${os.totalmem()} leaf=${view?.leaf} dirs=${view?.directories?.length} verified=${view?.verified} delegated=${view?.delegated} cgroup=${(()=>{try{return readFileSync("/proc/self/cgroup","utf8").trim()}catch{return "?"}})()}\n`);
+   if (
+     Number.isSafeInteger(limitBytes) &&
+     limitBytes > 0 &&
+diff --git a/src/infra/update-startup-scheduler.ts b/src/infra/update-startup-scheduler.ts
+index d18858cd4f..b7e86a225d 100644
+--- a/src/infra/update-startup-scheduler.ts
++++ b/src/infra/update-startup-scheduler.ts
+@@ -42,7 +42,9 @@ export function createGatewayUpdateCheck(params: {
+   let policy = updatePolicy();
+   let source = catalogSource();
+   const check = async () => {
+-    if (isMemoryPressureHigh()) {
++    const __p = isMemoryPressureHigh();
++    process.stderr.write(`[DIAG update.check] pressure=${__p}\n`);
++    if (__p) {
+       return 60_000;
+     }
+     let updateRuntime: typeof import("./update-startup.js") | undefined;

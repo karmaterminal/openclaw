@@ -1,0 +1,23 @@
+src/infra/package-update-permission-drift.test.ts > publication permission drift > repairs a recursive named-user POSIX ACL
+src/infra/update-retained-runtime-imports.process.test.ts > keeps bun late imports on the old generation through replacement and CLI teardown
+src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs beta registry failure without recording a completed check: {"error":"TypeError: fetch failed"}
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"exact_package_mismatch"}
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs extended-stable registry failure without recording a completed check: {"reason":"selector_query_failed"}
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > logs stable registry failure without recording a completed check: {"error":"HTTP 503"}
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > records and logs sentinel-read failure (SQLITE_READONLY)
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > rediscovers the installation after a returned failure on the next scheduled check
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > reports a failed background update check and keeps its next check scheduled
+src/infra/update-startup.campaign-apply-error.test.ts > scheduled update discovery and application > returns cleanup before slow dev git discovery schedules a campaign
+src/infra/update-startup-schedule.test.ts > uses sub-hourly windows, skips clock jumps, and rearms hot schedule changes
+src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping
+src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping
+src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due
+src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart
+src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler
+src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due
+src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly
+src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks
+src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed
+src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged
+src/infra/worker-task-pool.memory.test.ts > collects a completed large external payload while keeping the bounded worker warm

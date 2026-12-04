@@ -1,0 +1,29 @@
+label=r1-upstream-usc
+sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream
+file=src/infra/update-startup-cached.test.ts
+start_utc=2026-12-04T20:38:47Z
+loadavg_before=3.62 1.87 1.66 3/1791 3124960
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=113608646656
+end_utc=2026-12-04T20:40:22Z
+loadavg_after=2.94 2.20 1.81 1/1702 3127015
+scope_rc=1
+max_memory_current=6995734528
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream/node_modules/.pnpm/@typescript+typescript-linux-arm64@7.1.0-dev.20261028.1/node_modules/@typescript/typescript-linux-arm64/lib/tsc
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398255.scope memory.max=34359738368 memory.current_pre=1888256 anon 651264 inactive_file 0 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34299781120},"hostTotal":130661138432,"hostFree":113549828096}
+  receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup-cached.test.ts
+  VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 8 passed (9)]
+  oc_focused_rc=1
+failing_tests:
+   × |infra| src/infra/update-startup-cached.test.ts > re-reads a refreshed telemetry cache on the hourly stable schedule 147ms
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r1-upstream-usc.log

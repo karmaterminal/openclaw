@@ -1,0 +1,28 @@
+label=r1-head-wtpm
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head
+file=src/infra/worker-task-pool.memory.test.ts
+start_utc=2026-12-04T21:03:53Z
+loadavg_before=1.56 1.30 1.40 1/1710 3212859
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=115264983040
+end_utc=2026-12-04T21:04:10Z
+loadavg_after=1.25 1.24 1.38 1/1703 3213878
+scope_rc=1
+max_memory_current=1208602624
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398842.scope memory.max=34359738368 memory.current_pre=2043904 anon 651264 inactive_file 0 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34300018688},"hostTotal":130661138432,"hostFree":115236900864}
+  receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.unit-fast.config.ts files=src/infra/worker-task-pool.memory.test.ts
+  VERDICT RED [Test Files 1 failed (1); Tests 1 failed | 1 passed (2)]
+  oc_focused_rc=1
+failing_tests:
+   × |unit-fast| src/infra/worker-task-pool.memory.test.ts > collects a completed large external payload while keeping the bounded worker warm 1559ms
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r1-head-wtpm.log

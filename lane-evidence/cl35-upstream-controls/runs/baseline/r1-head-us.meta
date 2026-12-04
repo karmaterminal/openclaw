@@ -1,0 +1,37 @@
+label=r1-head-us
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head
+file=src/infra/update-startup.test.ts
+start_utc=2026-12-04T20:46:01Z
+loadavg_before=2.57 2.05 1.83 3/1738 3176059
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=115194163200
+end_utc=2026-12-04T20:54:57Z
+loadavg_after=1.44 1.23 1.50 1/1706 3195843
+scope_rc=1
+max_memory_current=2045108224
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398267.scope memory.max=34359738368 memory.current_pre=2187264 anon 606208 inactive_file 4096 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34300534784},"hostTotal":130661138432,"hostFree":115167711232}
+  receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.infra.config.ts files=src/infra/update-startup.test.ts
+  VERDICT RED [Test Files 1 failed (1); Tests 10 failed | 29 passed (39)]
+  oc_focused_rc=1
+failing_tests:
+   × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active commits read before stopping 120167ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > aborts and joins the active catalog read before stopping 120272ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > schedules enabled dev git checks hourly 246ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > uses current config for scheduled update and catalog checks 260ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > drains stopped discovery before a replacement scheduler 120205ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > does not publish triage from a stopped scheduler over a newer restart 120248ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > defers stable auto-update until rollout window is due 1155ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > ends a held stable campaign when its replacement target is not yet due 1066ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is unchanged 271ms
+   × |infra| src/infra/update-startup.test.ts > update-startup > uses the remaining stored TTL after a fresh startup check when adoption is failed 449ms
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r1-head-us.log

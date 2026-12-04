@@ -1,0 +1,28 @@
+label=r1-fork-wtpm
+sha=151019dbc95e8ee937afd07ba60759cd1ec2d14e
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-fork
+file=src/infra/worker-task-pool.memory.test.ts
+start_utc=2026-12-04T21:04:26Z
+loadavg_before=1.31 1.26 1.39 2/1716 3214323
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=115432939520
+end_utc=2026-12-04T21:05:38Z
+loadavg_after=2.39 1.57 1.48 1/1670 3215586
+scope_rc=0
+max_memory_current=6888812544
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-fork/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-fork/node_modules/.pnpm/@typescript+typescript-linux-arm64@7.1.0-dev.20261028.1/node_modules/@typescript/typescript-linux-arm64/lib/tsc
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398844.scope memory.max=34359738368 memory.current_pre=2134016 anon 651264 inactive_file 0 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34299666432},"hostTotal":130661138432,"hostFree":115390869504}
+  receipt head=151019dbc95e8ee937afd07ba60759cd1ec2d14e config=test/vitest/vitest.unit-fast.config.ts files=src/infra/worker-task-pool.memory.test.ts
+  VERDICT PASS [Test Files 1 passed (1); Tests 2 passed (2)]
+  oc_focused_rc=0
+failing_tests:
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r1-fork-wtpm.log

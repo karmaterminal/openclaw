@@ -1,0 +1,27 @@
+label=r1-head-pud
+sha=16d33a13897316d4cb92949901f57079fbb988f3
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head
+file=src/infra/package-update-permission-drift.test.ts
+start_utc=2026-12-04T20:34:50Z
+loadavg_before=0.88 1.17 1.49 1/1647 3116604
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=116118351872
+end_utc=2026-12-04T20:35:03Z
+loadavg_after=0.75 1.13 1.47 2/1659 3117041
+scope_rc=0
+max_memory_current=1258692608
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-head/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/usr/bin/bash
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398249.scope memory.max=34359738368 memory.current_pre=2043904 anon 651264 inactive_file 4096 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34300321792},"hostTotal":130661138432,"hostFree":116081074176}
+  receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.infra.config.ts files=src/infra/package-update-permission-drift.test.ts
+  VERDICT PASS [Test Files 1 passed (1); Tests 9 passed (9)]
+  oc_focused_rc=0
+failing_tests:
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r1-head-pud.log

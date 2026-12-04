@@ -1,0 +1,29 @@
+label=r2-upstream-urri
+sha=7e596ee06d73f1f11fa12886d4c11f9507e66c86
+worktree=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream
+file=src/infra/update-retained-runtime-imports.process.test.ts
+start_utc=2026-12-04T21:06:32Z
+loadavg_before=1.94 1.57 1.49 2/1709 3217263
+scope=CPUQuota=200% MemoryMax=32G
+hog_gib=0
+path_override=<none>
+extra_env=<none>
+node_on_path=v26.12.1
+umask_outer=0002
+host_mem=total=130661138432 available=114744365056
+end_utc=2026-12-04T21:07:03Z
+loadavg_after=2.56 1.76 1.55 1/1725 3218787
+scope_rc=0
+max_memory_current=5024911360
+exe=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/wt-upstream/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbuild
+exe=/home/figs/.nvm/versions/node/v26.12.1/bin/node
+exe=/tmp/oc-vt-dCmQ1R/openclaw-test-home-xPr6pG/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun
+exe=/usr/bin/bash
+exe=/usr/bin/cp
+  cgroup=/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-u398848.scope memory.max=34359738368 memory.current_pre=1921024 anon 561152 inactive_file 0 active_file 0 
+  probe={"version":"v26.12.1","bun":null,"execPath":"/home/figs/.nvm/versions/node/v26.12.1/bin/node","uid":1000,"umask":"22","isMemoryPressureHigh":false,"processMemory":{"limitBytes":34359738368,"availableBytes":34299768832},"hostTotal":130661138432,"hostFree":114738688000}
+  receipt head=7e596ee06d73f1f11fa12886d4c11f9507e66c86 config=test/vitest/vitest.infra.config.ts files=src/infra/update-retained-runtime-imports.process.test.ts
+  VERDICT PASS [Test Files 1 passed (1); Tests 3 passed | 1 skipped (4)]
+  oc_focused_rc=0
+failing_tests:
+log=/home/figs/flesh_beast_best_beast/source/WORKTREES/cl35-ctl.xmFOUF/runs/r2-upstream-urri.log
