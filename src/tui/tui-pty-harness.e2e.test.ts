@@ -1,5 +1,9 @@
 // Exercises the fake-backend TUI PTY harness and visible terminal output.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
+import { withFileLock } from "../infra/file-lock.js";
 import { exerciseTuiCommandSurface } from "./tui-pty-command-surfaces-test-support.js";
 import {
   approveWorkspaceSkill,
@@ -24,9 +28,11 @@ import {
   toolFrame,
 } from "./tui-pty-rendering-test-support.js";
 import { exerciseStartupHistoryRendering } from "./tui-pty-startup-session-fixture-test-support.js";
+import { startRuntimePty } from "./tui-pty-test-support.js";
 const STARTUP_TIMEOUT_MS = 20_000;
 const TEST_TIMEOUT_MS = 5_000;
 const STARTUP_TEST_TIMEOUT_MS = 25_000;
+const tempDirs = useAutoCleanupTempDirTracker(afterEach);
 
 const fixtureEntry =
   (method: string, fields: Record<string, unknown> = {}) =>
@@ -352,6 +358,35 @@ describe("TUI PTY harness", { concurrent: false }, () => {
       });
     },
   );
+
+  it("exits while the fd install lock is held", { timeout: STARTUP_TEST_TIMEOUT_MS }, async () => {
+    // Mode-B 47289609667: every fresh OPENCLAW_STATE_DIR TUI downloaded fd on `/exit` (the ARC image
+    // has none). The stubs ahead of PATH fail `--version`; the held install lock never settles.
+    const tempDir = tempDirs.make("openclaw-tui-tool-install-");
+    const stateDir = path.join(tempDir, "state");
+    const toolsDir = path.join(stateDir, "agents", "main", "agent", "bin");
+    await mkdir(toolsDir, { recursive: true });
+    await writeFile(path.join(tempDir, "fd"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    await symlink("fd", path.join(tempDir, "fdfind"));
+    const retries = { retries: 0, factor: 1, minTimeout: 1, maxTimeout: 1 };
+    await withFileLock(path.join(toolsDir, "fd"), { retries, stale: 600_000 }, () =>
+      withFixture(
+        { OPENCLAW_STATE_DIR: stateDir, PATH: `${tempDir}${path.delimiter}${process.env.PATH}` },
+        async (blocked) => {
+          await blocked.wait("local ready", STARTUP_TIMEOUT_MS);
+          await blocked.write("/exit\r", { delay: false });
+          expect((await blocked.run.waitForExit()).exitCode).toBe(0);
+        },
+      ),
+    );
+  });
+
+  it("still fails the exit wait when the child never exits", async ({ onTestFinished }) => {
+    const opts = { cwd: process.cwd(), env: {}, exitTimeoutMs: 300, outputTimeoutMs: 1_000 };
+    const run = await startRuntimePty(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], opts);
+    onTestFinished(() => run.forceKill());
+    await expect(run.waitForExit()).rejects.toThrow("timed out waiting for PTY exit");
+  });
 
   it.for(COMPACT_TERMINAL_SIZES)(
     "presents and resolves plugin approval in a %i×%i terminal",
