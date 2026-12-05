@@ -282,6 +282,11 @@ type PtyStartOptions = {
 function resolvePtyStartOptions(opts: PtyStartOptions) {
   const mergedEnv = {
     ...process.env,
+    // PTY children must never reach GitHub for fd/rg installs: with a fresh
+    // OPENCLAW_STATE_DIR the agent bin dir is empty, ensureTool("fd") downloads,
+    // and TUI shutdown awaits that install before it restores the terminal, so a
+    // slow network reads as "timed out waiting for PTY exit" (Mode-B 47289609667).
+    OPENCLAW_OFFLINE: "1",
     ...opts.env,
     TERM: "xterm-256color",
   };
