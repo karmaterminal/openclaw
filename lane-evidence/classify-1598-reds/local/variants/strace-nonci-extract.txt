@@ -1,0 +1,16 @@
+# strace extract: console PTY child WITHOUT CI env (lane HEAD bb847cd6, 200% CPU quota), strace -f -tt -e trace=network,process
+# full log: /tmp/classify-1598-reds.ZjEuJr/local/variants/strace-nonci.log (2179650 bytes), kept in place
+## child execve (Bun runtime, native TypeScript, no tsx loader)
+3447158 13:43:00.761238 execve("/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun", ["/home/figs/.cache/openclaw/bun/openclaw-v1.4.4-20261026-191755ec11-webkit-b82bc917e9/linux-arm64/bin/bun", "--no-install", "--input-type=module", "--eval", "\n      import { Command } from \"commander\";\n      import { registerTuiCli } from \"file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/src/cli/tui-cli.ts\";\n      import { createSubsystemLogger } from \"file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/src/logging/subsystem.ts\";\n      const log = createSubsystemLogger(\"con
+## child thread clone3 timeline
+13:43:00.775609 13:43:00.807125 13:43:02.183988 13:43:02.527691 13:43:02.841653 13:43:03.207521 13:43:03.318495 
+## child TCP connect to the fixture gateway
+3447158 13:43:03.103109 connect(16, {sa_family=AF_INET, sin_port=htons(6024), sin_addr=inet_addr("127.0.0.1")}, 16) = -1 EINPROGRESS (Operation now in progress)
+## processes the child spawned (terminal capability probe, fd lookup) right before connect
+3447182 13:43:03.034028 execve("/bin/sh", ["/bin/sh", "-c", "tmux display-message -p '#{client_termfeatures}'"], 0x559e6dd4200 /* 87 vars */ <unfinished ...>
+3447183 13:43:03.036803 execve("/usr/bin/tmux", ["tmux", "display-message", "-p", "#{client_termfeatures}"], 0xae02436ce758 /* 87 vars */ <unfinished ...>
+3447184 13:43:03.060834 execve("/usr/bin/fdfind", ["fdfind", "--version"], 0x559e5703f00 /* 87 vars */ <unfinished ...>
+## child exit
+3447158 13:43:03.420226 +++ exited with 0 +++
+
+# note: a later attempt to attach strace to the CI-mode child from outside its process tree captured 0 bytes (kernel.yama.ptrace_scope=1); attach-ci.txt records that run's result only (PASS 19727ms).

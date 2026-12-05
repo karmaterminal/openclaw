@@ -1,0 +1,936 @@
+{
+  "base": "7e596ee06d73f1f11fa12886d4c11f9507e66c86",
+  "nproc": 20,
+  "notes": [],
+  "discovery": {
+    "ok": true,
+    "commands": 39
+  },
+  "rows": [
+    {
+      "id": "check-guards",
+      "upstream": "check-shard, task guards",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 95
+      }
+    },
+    {
+      "id": "check-npm-lock",
+      "upstream": "check-shard, task npm-lock",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 31
+      }
+    },
+    {
+      "id": "check-bundled-channel-config-metadata",
+      "upstream": "check-shard, task bundled-channel-config-metadata",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 10
+      }
+    },
+    {
+      "id": "check-prod-types",
+      "upstream": "check-shard, task prod-types",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 16
+      }
+    },
+    {
+      "id": "check-lint",
+      "upstream": "check-shard, task lint",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1",
+        "CHECKOUT_BASE_SHA": "7e596ee06d73f1f11fa12886d4c11f9507e66c86"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 265
+      }
+    },
+    {
+      "id": "check-dependencies",
+      "upstream": "check-shard, task dependencies",
+      "timeoutMinutes": 20,
+      "mode": "parallel",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 207
+      }
+    },
+    {
+      "id": "check-test-types",
+      "upstream": "check-shard, task test-types",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CHECK": "0",
+        "OPENCLAW_CI_STATIC_EVIDENCE": "1"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 119
+      }
+    },
+    {
+      "id": "checks-baseline-ratchets",
+      "upstream": "checks-baseline-ratchets",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_LOCAL_CI_RATCHET_BASE": "7e596ee06d73f1f11fa12886d4c11f9507e66c86"
+      },
+      "outcome": {
+        "exit": 1,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 485
+      }
+    },
+    {
+      "id": "pnpm-check-residual",
+      "upstream": "none: pnpm check runs these, upstream's full-validation ci.yml does not",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {},
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 80
+      }
+    },
+    {
+      "id": "checks-fast-core",
+      "upstream": "checks-fast-core, task bundled-protocol (its Vitest half stays with the test lanes)",
+      "timeoutMinutes": 20,
+      "mode": "serial",
+      "env": {
+        "OPENCLAW_TEST_PROJECTS_PARALLEL": "3",
+        "PROTOCOL_SINCE_BASE_SHA": "7e596ee06d73f1f11fa12886d4c11f9507e66c86"
+      },
+      "outcome": {
+        "exit": 0,
+        "signal": null,
+        "timedOut": false,
+        "timeoutSeconds": 1200,
+        "seconds": 3
+      }
+    }
+  ],
+  "coverage": [
+    {
+      "command": "pnpm check:no-conflict-markers",
+      "row": "check-guards",
+      "label": "conflict-markers",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:script-erasability",
+      "row": "pnpm-check-residual",
+      "label": "check:script-erasability",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts (local changed-lane checks)",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:line-cap-ratchet",
+      "row": "pnpm-check-residual",
+      "label": "check:line-cap-ratchet",
+      "evidence": "run as pnpm check runs it: upstream's ratchet runner adds it only for a pull-request head (RATCHET_PR_HEAD_SHA)",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:database-worker-ratchet",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "failed",
+      "exit": 1,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:database-dialect-ratchet",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:max-lines-ratchet",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:assertion-safety",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:test-timeout-race-ratchet",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:test-mock-exports",
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "evidence": "check:baseline-ratchets runs it (recorded with a stub pnpm)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "baseline-ratchets"
+    },
+    {
+      "command": "pnpm check:changelog-attributions",
+      "row": "pnpm-check-residual",
+      "label": "check:changelog-attributions",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:agents-md-size",
+      "row": "pnpm-check-residual",
+      "label": "check:agents-md-size",
+      "evidence": "run as pnpm check runs it: upstream runs it in check-docs, only when docs change",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:database-first-legacy-stores",
+      "row": "pnpm-check-residual",
+      "label": "check:database-first-legacy-stores",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:doctor-deprecation-registry",
+      "row": "check-guards",
+      "label": "doctor-deprecation-registry",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:extensions:no-guarded-wildcard-reexports",
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-guarded-wildcard-reexports",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:extensions:no-plugin-sdk-wildcard-reexports",
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-plugin-sdk-wildcard-reexports",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:extensions:no-deprecated-channel-access",
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-deprecated-channel-access",
+      "evidence": "run as pnpm check runs it: no upstream ci.yml row runs it",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:media-download-helpers",
+      "row": "pnpm-check-residual",
+      "label": "check:media-download-helpers",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:runtime-sidecar-loaders",
+      "row": "pnpm-check-residual",
+      "label": "check:runtime-sidecar-loaders",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm tool-display:check",
+      "row": "check-guards",
+      "label": "tool-display",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:host-env-policy:swift",
+      "row": "check-guards",
+      "label": "host-env-policy",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:browser-inspect-script:swift",
+      "row": "check-guards",
+      "label": "browser-inspect-script",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm native-catalogs:check",
+      "row": "pnpm-check-residual",
+      "label": "native-catalogs:check",
+      "evidence": "run as pnpm check runs it: no upstream ci.yml row runs it",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:opengrep-rule-metadata",
+      "row": "pnpm-check-residual",
+      "label": "check:opengrep-rule-metadata",
+      "evidence": "run as pnpm check runs it: no upstream ci.yml row runs it",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm dup:check:coverage",
+      "row": "pnpm-check-residual",
+      "label": "dup:check:coverage",
+      "evidence": "run as pnpm check runs it: check-guards runs the full dup:check; the coverage mode is upstream's frozen-target fallback",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm deps:npm-lock:check",
+      "row": "check-npm-lock",
+      "label": "npm-lock",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm deps:patches:check",
+      "row": "check-guards",
+      "label": "dependency-patches",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm tsgo:prod",
+      "row": "check-prod-types",
+      "label": "prod-types",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm tsgo:scripts",
+      "row": "check-test-types",
+      "label": "script-types",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm tsgo:test:root",
+      "row": "check-test-types",
+      "label": "test-types",
+      "evidence": "package.json tsgo:test runs tsgo:test:root (upstream's root_covered test)",
+      "verdict": "ok",
+      "exit": 0,
+      "inside": "test-types"
+    },
+    {
+      "command": "pnpm lint",
+      "row": "check-lint",
+      "label": "lint",
+      "evidence": "same pnpm script (args: --threads=8; pnpm check: none)",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm format:check",
+      "row": "check-lint",
+      "label": "formatting",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:webhook:no-low-level-body-read",
+      "row": "check-guards",
+      "label": "webhook-body-read",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:no-runtime-action-load-config",
+      "row": "pnpm-check-residual",
+      "label": "check:no-runtime-action-load-config",
+      "evidence": "run as pnpm check runs it: no upstream ci.yml row runs it",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:deprecated-api-usage",
+      "row": "pnpm-check-residual",
+      "label": "check:deprecated-api-usage",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:wrapper-shadowing",
+      "row": "pnpm-check-residual",
+      "label": "check:wrapper-shadowing",
+      "evidence": "run as pnpm check runs it: upstream runs it only through scripts/check-changed.mts",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:temp-path-guardrails",
+      "row": "check-guards",
+      "label": "temp-path-guardrails",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:auth:no-pairing-store-group",
+      "row": "check-guards",
+      "label": "pairing-store-group",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint:auth:pairing-account-scope",
+      "row": "check-guards",
+      "label": "pairing-account-scope",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    },
+    {
+      "command": "pnpm check:import-cycles",
+      "row": "check-guards",
+      "label": "import-cycles",
+      "evidence": "same pnpm script",
+      "verdict": "ok",
+      "exit": 0
+    }
+  ],
+  "checks": [
+    {
+      "row": "check-guards",
+      "label": "conflict-markers",
+      "command": "pnpm check:no-conflict-markers",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "doctor-deprecation-registry",
+      "command": "pnpm check:doctor-deprecation-registry",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "tool-display",
+      "command": "pnpm tool-display:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "host-env-policy",
+      "command": "pnpm check:host-env-policy:swift",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "browser-inspect-script",
+      "command": "pnpm check:browser-inspect-script:swift",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 1,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "temp-path-guardrails",
+      "command": "pnpm check:temp-path-guardrails",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "duplicates",
+      "command": "pnpm dup:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 14,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "coercion-helpers",
+      "command": "pnpm check:coercion-helpers",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 17,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "dependency-patches",
+      "command": "pnpm deps:patches:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "webhook-body-read",
+      "command": "pnpm lint:webhook:no-low-level-body-read",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "pairing-store-group",
+      "command": "pnpm lint:auth:no-pairing-store-group",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 21,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "pairing-account-scope",
+      "command": "pnpm lint:auth:pairing-account-scope",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 20,
+      "attempts": 1
+    },
+    {
+      "row": "check-guards",
+      "label": "import-cycles",
+      "command": "pnpm check:import-cycles",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 21,
+      "attempts": 1
+    },
+    {
+      "row": "check-npm-lock",
+      "label": "npm-lock",
+      "command": "pnpm deps:npm-lock:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 31,
+      "attempts": 1
+    },
+    {
+      "row": "check-bundled-channel-config-metadata",
+      "label": "bundled-channel-config-metadata",
+      "command": "pnpm check:bundled-channel-config-metadata",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 10,
+      "attempts": 1
+    },
+    {
+      "row": "check-prod-types",
+      "label": "prod-types",
+      "command": "pnpm tsgo:prod",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 15,
+      "attempts": 1
+    },
+    {
+      "row": "check-lint",
+      "label": "lint",
+      "command": "pnpm lint --threads=8",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 262,
+      "attempts": 1
+    },
+    {
+      "row": "check-lint",
+      "label": "formatting",
+      "command": "pnpm format:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 4,
+      "attempts": 1
+    },
+    {
+      "row": "check-dependencies",
+      "label": "deadcode:dependencies",
+      "command": "pnpm deadcode:dependencies",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 207,
+      "attempts": 1
+    },
+    {
+      "row": "check-dependencies",
+      "label": "deadcode:unused-files",
+      "command": "pnpm deadcode:unused-files",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 148,
+      "attempts": 1
+    },
+    {
+      "row": "check-dependencies",
+      "label": "deadcode:exports",
+      "command": "pnpm deadcode:exports",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 148,
+      "attempts": 1
+    },
+    {
+      "row": "check-test-types",
+      "label": "test-types",
+      "command": "pnpm check:test-types",
+      "owned": [
+        {
+          "script": "tsgo:test:root",
+          "exit": 0
+        }
+      ],
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 115,
+      "attempts": 1
+    },
+    {
+      "row": "check-test-types",
+      "label": "script-types",
+      "command": "pnpm tsgo:scripts",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 4,
+      "attempts": 1
+    },
+    {
+      "row": "checks-baseline-ratchets",
+      "label": "baseline-ratchets",
+      "command": "pnpm check:baseline-ratchets --base 7e596ee06d73f1f11fa12886d4c11f9507e66c86 --no-merge-base",
+      "owned": [
+        {
+          "script": "check:database-worker-ratchet",
+          "exit": 1
+        },
+        {
+          "script": "check:max-lines-ratchet",
+          "exit": 0
+        },
+        {
+          "script": "check:database-dialect-ratchet",
+          "exit": 0
+        },
+        {
+          "script": "check:assertion-safety",
+          "exit": 0
+        },
+        {
+          "script": "check:session-identity-ratchet",
+          "exit": 0
+        },
+        {
+          "script": "check:provider-branching-ratchet",
+          "exit": 0
+        },
+        {
+          "script": "check:runtime-process-lifecycle",
+          "exit": 0
+        },
+        {
+          "script": "plugin-sdk:surface:check",
+          "exit": 0
+        },
+        {
+          "script": "check:test-timeout-race-ratchet",
+          "exit": 0
+        },
+        {
+          "script": "check:test-mock-exports",
+          "exit": 0
+        },
+        {
+          "script": "check:test-lines-ratchet",
+          "exit": 1
+        },
+        {
+          "script": "config:docs:check",
+          "exit": 0
+        },
+        {
+          "script": "plugins:inventory:check",
+          "exit": 0
+        },
+        {
+          "script": "plugin-sdk:check-exports",
+          "exit": 0
+        }
+      ],
+      "verdict": "failed",
+      "exit": 1,
+      "seconds": 485,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:script-erasability",
+      "command": "pnpm check:script-erasability",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 1,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:line-cap-ratchet",
+      "command": "pnpm check:line-cap-ratchet",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 4,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:changelog-attributions",
+      "command": "pnpm check:changelog-attributions",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:agents-md-size",
+      "command": "pnpm check:agents-md-size",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:database-first-legacy-stores",
+      "command": "pnpm check:database-first-legacy-stores",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 31,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-guarded-wildcard-reexports",
+      "command": "pnpm lint:extensions:no-guarded-wildcard-reexports",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-plugin-sdk-wildcard-reexports",
+      "command": "pnpm lint:extensions:no-plugin-sdk-wildcard-reexports",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "lint:extensions:no-deprecated-channel-access",
+      "command": "pnpm lint:extensions:no-deprecated-channel-access",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 1,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:media-download-helpers",
+      "command": "pnpm check:media-download-helpers",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:runtime-sidecar-loaders",
+      "command": "pnpm check:runtime-sidecar-loaders",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 21,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "native-catalogs:check",
+      "command": "pnpm native-catalogs:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:opengrep-rule-metadata",
+      "command": "pnpm check:opengrep-rule-metadata",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "dup:check:coverage",
+      "command": "pnpm dup:check:coverage",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 1,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:no-runtime-action-load-config",
+      "command": "pnpm check:no-runtime-action-load-config",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 0,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:deprecated-api-usage",
+      "command": "pnpm check:deprecated-api-usage",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 8,
+      "attempts": 1
+    },
+    {
+      "row": "pnpm-check-residual",
+      "label": "check:wrapper-shadowing",
+      "command": "pnpm check:wrapper-shadowing",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 13,
+      "attempts": 1
+    },
+    {
+      "row": "checks-fast-core",
+      "label": "protocol",
+      "command": "pnpm protocol:check",
+      "verdict": "ok",
+      "exit": 0,
+      "seconds": 3,
+      "attempts": 1
+    }
+  ],
+  "anomalies": [],
+  "ok": false
+}

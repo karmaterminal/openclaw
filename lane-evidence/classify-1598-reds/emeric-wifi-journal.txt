@@ -1,0 +1,71 @@
+# emeric read-only network evidence, collected 2026-12-05T21:25:51Z by classify-1598-reds (ronan)
+## timezone
+America/Los_Angeles
+## routes
+default via 10.0.0.1 dev wlan0 proto dhcp src 10.0.0.10 metric 20600 
+10.0.0.0/24 dev wlan0 proto kernel scope link src 10.0.0.10 metric 600 
+10.42.0.0/24 via 10.42.0.0 dev flannel.1 onlink 
+10.42.1.0/24 via 10.42.1.0 dev flannel.1 onlink 
+10.42.2.0/24 via 10.42.2.0 dev flannel.1 onlink 
+10.42.4.0/24 via 10.42.4.0 dev flannel.1 onlink 
+10.42.5.0/24 dev cni0 proto kernel scope link src 10.42.5.1 
+10.42.8.0/24 via 10.42.8.0 dev flannel.1 onlink 
+10.250.0.0/30 dev enp91s0 proto kernel scope link src 10.250.0.2 metric 100 
+## wifi
+wlan0:wifi:connected:FIGS_MLO
+enp91s0:ethernet:connected:cable-silas
+cni0:bridge:connected (externally):cni0
+lo:loopback:connected (externally):lo
+flannel.1:vxlan:connected (externally):flannel.1
+p2p-dev-wlan0:wifi-p2p:disconnected:
+veth88d4f1d0:ethernet:unmanaged:
+veth8a025ef8:ethernet:unmanaged:
+veth9bb5ca4c:ethernet:unmanaged:
+vethd05e7318:ethernet:unmanaged:
+Connected to 74:fe:ce:b6:26:7f (on wlan0)
+	SSID: FIGS_MLO
+	Link 2 BSSID 72:fe:ce:b6:26:7f
+		freq: 6375.0
+MLD 74:fe:ce:b6:26:7f stats:
+	RX: 365405488 bytes (358101 packets)
+	TX: 275199096 bytes (77089 packets)
+	signal: -36 dBm
+## github.com resolution + reachability now
+172.182.252.133 STREAM github.com
+github443 http=200 connect=0.020652s total=0.168095s
+## kernel wlan events 20:30-20:40Z (UTC)
+2026-12-05T20:34:52+00:00 emeric kernel: iwlwifi 0000:59:00.0: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.
+2026-12-05T20:36:25+00:00 emeric kernel: wlan0: associated
+     71 2026-12-05T20:34
+    586 2026-12-05T20:35
+     62 2026-12-05T20:36
+2026-12-05T20:36:06+00:00 emeric kernel: wlan0: Connection to AP 74:fe:ce:b6:26:7f lost
+2026-12-05T20:36:25+00:00 emeric kernel: wlan0: authenticated
+2026-12-05T20:36:25+00:00 emeric kernel: wlan0: associated
+## NetworkManager/wpa 20:30-20:40Z (UTC)
+2026-12-05T20:36:06+00:00 emeric NetworkManager[726]: <info>  [1796502966.4145] manager: NetworkManager state is now CONNECTED_SITE
+2026-12-05T20:36:06+00:00 emeric wpa_supplicant[848]: wlan0: CTRL-EVENT-DISCONNECTED bssid=74:fe:ce:b6:26:7f reason=4 locally_generated=1
+2026-12-05T20:36:06+00:00 emeric NetworkManager[726]: <info>  [1796502966.5788] device (wlan0): supplicant interface state: completed -> disconnected
+2026-12-05T20:36:06+00:00 emeric NetworkManager[726]: <info>  [1796502966.5799] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+2026-12-05T20:36:06+00:00 emeric NetworkManager[726]: <info>  [1796502966.6742] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-12-05T20:36:06+00:00 emeric NetworkManager[726]: <info>  [1796502966.6743] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9603] device (wlan0): state change: activated -> failed (reason 'ssid-not-found', managed-type: 'full')
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9606] manager: NetworkManager state is now CONNECTED_LOCAL
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9979] device (wlan0): supplicant interface state: scanning -> disconnected
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9980] device (p2p-dev-wlan0): supplicant management interface state: scanning -> disconnected
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9980] device (wlan0): supplicant interface state: disconnected -> scanning
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9980] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+2026-12-05T20:36:21+00:00 emeric NetworkManager[726]: <info>  [1796502981.9987] device (wlan0): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2101] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2300] device (wlan0): supplicant interface state: inactive -> disconnected
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2300] device (wlan0): Activation: (wifi) disconnected during association, retrying connection
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2300] device (p2p-dev-wlan0): supplicant management interface state: inactive -> disconnected
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2305] device (wlan0): supplicant interface state: disconnected -> inactive
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.2306] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> inactive
+2026-12-05T20:36:25+00:00 emeric wpa_supplicant[848]: wlan0: CTRL-EVENT-CONNECTED - Connection to 74:fe:ce:b6:26:7f completed [id=0 id_str=] ap_mld_addr=74:fe:ce:b6:26:7f
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.6723] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.6726] manager: NetworkManager state is now CONNECTED_SITE
+2026-12-05T20:36:25+00:00 emeric NetworkManager[726]: <info>  [1796502985.6737] device (wlan0): Activation: successful, device activated.
+2026-12-05T20:36:39+00:00 emeric NetworkManager[726]: <info>  [1796502999.3683] manager: NetworkManager state is now CONNECTED_GLOBAL
+## other AP-lost events today (UTC)
+2026-12-05T20:36:06+00:00 emeric kernel: wlan0: Connection to AP 74:fe:ce:b6:26:7f lost

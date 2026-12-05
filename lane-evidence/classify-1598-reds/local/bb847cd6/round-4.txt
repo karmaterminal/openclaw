@@ -1,0 +1,29 @@
+head=bb847cd6e3493846440f4a73165bba8a29ffe39d start=2026-12-05T21:20:00Z loadavg=1.02 0.96 1.49 runtime=v26.9.0
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tui-pty.config.ts
+include-file: /tmp/oc-focused.FtbO97/include.json
+include-file-contents:
+  [
+    "src/tui/tui-console-pty.e2e.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.FtbO97/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts --maxWorkers=1 src/tui/tui-console-pty.e2e.test.ts
+logs: /tmp/oc-focused.FtbO97
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds
+
+[vitest-workers] local cache hit after 2776ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared b9baf1257c8b in 2880ms (20898 inputs, 26397 outputs)
+ ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 2013ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:20:01
+   Duration  7.01s (transform 62%, tests 30%, worker 6%, setup 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=bb847cd6e3493846440f4a73165bba8a29ffe39d config=test/vitest/vitest.tui-pty.config.ts files=src/tui/tui-console-pty.e2e.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 1 passed (1)]
+rc=0 end=2026-12-05T21:20:10Z

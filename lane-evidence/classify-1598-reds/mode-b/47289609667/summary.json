@@ -1,0 +1,59 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "sha": "16d33a13897316d4cb92949901f57079fbb988f3",
+  "mode": "test-shard",
+  "shard": "compact-small-dist-2",
+  "configs": [
+    "test/vitest/vitest.tui-pty.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-small-dist-2)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 436
+    }
+  ],
+  "tests": {
+    "passed": 92,
+    "failed": 6
+  },
+  "failure_count": 6,
+  "failures": [
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output"
+    },
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit"
+    },
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group"
+    },
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key)"
+    },
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token)"
+    },
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

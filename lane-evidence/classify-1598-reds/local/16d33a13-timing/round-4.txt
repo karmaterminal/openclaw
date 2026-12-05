@@ -1,0 +1,32 @@
+head=16d33a13897316d4cb92949901f57079fbb988f3+connect-timing.patch start=2026-12-05T21:23:23Z loadavg=1.91 1.34 1.53
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tui-pty.config.ts
+include-file: /tmp/oc-focused.df3VOW/include.json
+include-file-contents:
+  [
+    "src/tui/tui-console-pty.e2e.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.df3VOW/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts --maxWorkers=1 src/tui/tui-console-pty.e2e.test.ts
+logs: /tmp/oc-focused.df3VOW
+
+ RUN  v5.0.5 /tmp/classify-1598-base-16d33a13.JSiyVE
+
+[vitest-workers] local cache hit after 2358ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared d3eb9c0642ee in 2529ms (20898 inputs, 26397 outputs)
+stdout | src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output
+[connect-timing] first-output=1766ms connected=1922ms
+
+ ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 2356ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:23:24
+   Duration  7.20s (transform 57%, tests 34%, worker 5%, setup 3%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.tui-pty.config.ts files=src/tui/tui-console-pty.e2e.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 1 passed (1)]
+rc=0 end=2026-12-05T21:23:33Z

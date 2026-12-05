@@ -1,0 +1,34 @@
+{
+  "repo": "karmaterminal/openclaw",
+  "ref": "bb847cd6e3493846440f4a73165bba8a29ffe39d",
+  "sha": "bb847cd6e3493846440f4a73165bba8a29ffe39d",
+  "mode": "test-shard",
+  "shard": "compact-small-dist-2",
+  "configs": [
+    "test/vitest/vitest.tui-pty.config.ts"
+  ],
+  "conclusion": "fail",
+  "rc": 1,
+  "gates": [
+    {
+      "name": "test shard (compact-small-dist-2)",
+      "rc": 1,
+      "ok": false,
+      "seconds": 453
+    }
+  ],
+  "tests": {
+    "passed": 99,
+    "failed": 1
+  },
+  "failure_count": 1,
+  "failures": [
+    {
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output"
+    }
+  ],
+  "flakes_greened_count": 0,
+  "flakes_greened": []
+}

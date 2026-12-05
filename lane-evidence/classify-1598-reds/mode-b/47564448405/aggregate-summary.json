@@ -1,0 +1,86 @@
+{
+  "verdict": "failure",
+  "repo": "karmaterminal/openclaw",
+  "ref": "bb847cd6e3493846440f4a73165bba8a29ffe39d",
+  "sha": "bb847cd6e3493846440f4a73165bba8a29ffe39d",
+  "workflow_repo": "karmaterminal/openclaw-bootstrap",
+  "workflow_sha": "e7de7876c29ba83a2b55ef9b5ccfdf87bef132e1",
+  "shard_jobs_planned": 180,
+  "routed_shards": 1,
+  "routed_job_count": 1,
+  "receipts_valid": true,
+  "receipts_found": 1,
+  "hosted_worker_pools": [],
+  "routed_jobs": {
+    "hosted": 0,
+    "self-hosted": 0,
+    "self-hosted-dist": 1
+  },
+  "routing_ruleset_digest": "sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a",
+  "routing_planner_digest": "sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c",
+  "selection": {
+    "mode": "subset",
+    "label": "subset: 1 of 129 shards (compact-small-dist-2)"
+  },
+  "lane_guards": [
+    "lane self-hosted-dist variant test-shard-arc-dist finished failure, not success"
+  ],
+  "summaries_found": 2,
+  "unreadable_summaries": [],
+  "shard_coverage": {
+    "available": true,
+    "routed_shards": 1,
+    "summarized_shards": 1,
+    "missing_shards": [],
+    "batches_without_artifact": []
+  },
+  "tests": {
+    "passed": 99,
+    "failed": 1
+  },
+  "flakes_greened": 0,
+  "deterministic_failures": 1,
+  "static_failure_test_fanout": {
+    "enabled": true,
+    "reason": "focused dist-2 check of openclaw#1598 (🌊 GO 1578866120482496666)"
+  },
+  "failed_jobs": [
+    {
+      "name": "static-gates",
+      "result": "failure"
+    },
+    {
+      "name": "test-shard-arc-dist",
+      "result": "failure"
+    }
+  ],
+  "failed_details": [
+    {
+      "shard": "compact-small-dist-2",
+      "gate": "test shard (compact-small-dist-2)",
+      "kind": "test",
+      "detail": "tui-pty  src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output"
+    }
+  ],
+  "shard_summaries": [
+    {
+      "shard": "compact-small-dist-2",
+      "mode": "test-shard",
+      "conclusion": "fail",
+      "tests": {
+        "passed": 99,
+        "failed": 1
+      },
+      "failure_count": 1,
+      "flakes_greened_count": 0
+    },
+    {
+      "shard": null,
+      "mode": "static-gates",
+      "conclusion": "fail",
+      "tests": null,
+      "failure_count": 0,
+      "flakes_greened_count": 0
+    }
+  ]
+}

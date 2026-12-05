@@ -1,0 +1,7 @@
+static gates (bb847cd6e349)	Set up job	2026-12-05T20:17:42.8853050Z Runner name: 'emeric'
+static gates (bb847cd6e349)	Set up job	2026-12-05T20:17:42.8854054Z Machine name: 'emeric'
+2026-12-05T20:19:04.0285417Z === static check row: check-guards (check-shard, task guards) ===
+2026-12-05T20:20:38.6541076Z === static check row: check-npm-lock (check-shard, task npm-lock) ===
+2026-12-05T20:21:09.2729264Z === static check row: check-bundled-channel-config-metadata (check-shard, task bundled-channel-config-metadata)
+2026-12-05T20:21:19.0938275Z === static check row: check-prod-types (check-shard, task prod-types) ===
+2026-12-05T20:21:34.9477933Z === static check row: check-lint (check-shard, task lint) ===

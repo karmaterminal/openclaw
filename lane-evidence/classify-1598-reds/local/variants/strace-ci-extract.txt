@@ -1,0 +1,18 @@
+# strace extract: console PTY child under CI=true (lane HEAD bb847cd6, 200% CPU quota), strace -f -tt -e trace=network,process
+# full log: /tmp/classify-1598-reds.ZjEuJr/local/variants/strace-ci.log (4963389 bytes), kept in place
+## child execve
+3443547 13:37:26.305486 execve("/home/figs/.nvm/versions/node/v26.9.0/bin/node", ["/home/figs/.nvm/versions/node/v26.9.0/bin/node", "--no-maglev", "--no-concurrent-sparkplug", "--import", "file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/.artifacts/vitest-workers/run-eRbRkt/dist/infra/runtime-worker-loader.js", "--input-type=module", "--eval", "\n      import { Command } from \"commander\";\n      import { registerTuiCli } from \"file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/src/cli/tui-cli.ts\";\n      import { createSubsystemLogger } from \"file:///home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/src/logging/subsystem.ts\";\n      const log = createSubsystemLogger(\"console-regr"...], 0x38074720 /* 87 vars */ <unfinished ...>
+## child timeline gaps >1s
+GAP 3.18s before: 3443547 13:37:29.769341 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0xffa78bffef90, parent_tid
+GAP 16.56s before: 3443547 13:37:46.326985 --- SIGTERM {si_signo=SIGTERM, si_code=SI_USER, si_pid=3443073, si_uid=1000} ---
+## child connect() calls (no TCP connect ever happened)
+3443547 13:37:26.440705 connect(22, {sa_family=AF_UNIX, sun_path="/tmp/oc-vt-FI5WsY/tsx-1000/3443073.pipe"}, 110) = -1 ENOENT (No such file or directory)
+3443547 13:37:26.457535 connect(24, {sa_family=AF_UNIX, sun_path="/tmp/oc-vt-FI5WsY/tsx-1000/3443073.pipe"}, 110) = -1 ENOENT (No such file or directory)
+## child end
+3443547 13:37:46.327515 --- SIGTERM {si_signo=SIGTERM, si_code=SI_TKILL, si_pid=3443547, si_uid=1000} ---
+3443547 13:37:46.381803 +++ killed by SIGTERM +++
+## esbuild helper spawned by tsx inside the child
+3443556 13:37:26.561595 execve("/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/node_modules/.pnpm/@esbuild+linux-arm64@0.28.2/node_modules/@esbuild/linux-arm64/bin/esbu
+3443556 13:37:46.383347 +++ killed by SIGHUP +++
+## vitest fork (parent of child) pid 3443073 execve
+3443073 13:36:11.672242 execve("/home/figs/.nvm/versions/node/v26.9.0/bin/node", ["/home/figs/.nvm/versions/node/v26.9.0/bin/node", "--experimental-import-meta-resolve", "--require", "/home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-classify-1598-reds/node_modules/.pnpm/vitest@5.0.5_patch_hash=1aca6d2c713739c6cbd32d4af2aed8655bb01cd558d5a1cc86cf8187eaa5960_24318c583770ebb632204a4b55ceab

@@ -1,0 +1,19 @@
+--- a/src/tui/tui-console-pty.e2e.test.ts
++++ b/src/tui/tui-console-pty.e2e.test.ts
+@@ -100,8 +100,16 @@
+         outputTimeoutMs: 2_000,
+       },
+     );
++    // classify-1598-reds timing probe (uncommitted, test-only): spawn -> first PTY byte -> "gateway connected".
++    const spawnedAt = Date.now();
++    let firstOutputAt: number | null = null;
++    const stopFirstOutput = run.onOutput(() => {
++      firstOutputAt ??= Date.now();
++    });
+     try {
+       await run.waitForOutput("gateway connected", 20_000);
++      stopFirstOutput();
++      console.log(`[connect-timing] first-output=${(firstOutputAt ?? Date.now()) - spawnedAt}ms connected=${Date.now() - spawnedAt}ms`);
+       await run.write("\x1b[24~", { delay: false });
+       await run.write("/exit\r", { delay: false });
+       expect((await run.waitForExit()).exitCode).toBe(0);

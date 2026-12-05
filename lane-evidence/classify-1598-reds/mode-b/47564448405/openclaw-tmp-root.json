@@ -1,0 +1,15 @@
+{
+  "variable": "OPENCLAW_TMP_DIR",
+  "override": "/tmp/oc9e6fdc/.oc-ci-tmp/sBOg/openclaw-tmp",
+  "tmpdir": "/tmp/oc9e6fdc/.oc-ci-tmp/sBOg/t",
+  "default_root": "/tmp/openclaw",
+  "probe": {
+    "resolver": "src/infra/tmp-openclaw-dir.ts",
+    "status": "not-honored",
+    "resolved": "/tmp/openclaw",
+    "detail": "the checkout resolved another root; it may predate the override"
+  },
+  "after_tests": {
+    "exists": false
+  }
+}
