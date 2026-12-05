@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { executeSqliteQuerySync, getNodeSqliteKysely } from "../infra/kysely-sync.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { revokeSqliteDatabaseAdmissionsForPath } from "../infra/sqlite-database-admission.js";
@@ -29,11 +30,25 @@ export function clearAgentDatabaseLeaseVerifications(
   database: EngineConnection,
   pathname: string,
 ): void {
+  // A released database whose file is already gone shares no file with a path that still exists.
+  // Its unconfirmed close used to revoke every live receipt (a missing path "may share" anything):
+  // a test-removed directory closed by the idle-executor cap revoked the next database mid-read.
+  // A hard-linked twin of the deleted file is the accepted edge case.
+  const releasedPresent = isPathPresent(pathname);
   for (const held of new Set([pathname, ...agentDatabaseLeasePaths(database)])) {
-    if (mayShareAgentDatabaseFile(held, pathname)) {
+    if (held === pathname || (releasedPresent && mayShareAgentDatabaseFile(held, pathname))) {
       invalidateOpenClawAgentDatabaseValidation(held, "a lease release without a confirmed close");
       revokeSqliteDatabaseAdmissionsForPath(held);
     }
+  }
+}
+
+function isPathPresent(pathname: string): boolean {
+  try {
+    return fs.statSync(pathname, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    // An unreadable path cannot prove absence; keep the conservative sharing check.
+    return true;
   }
 }
 
