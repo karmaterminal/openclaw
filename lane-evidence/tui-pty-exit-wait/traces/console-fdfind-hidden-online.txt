@@ -1,0 +1,13 @@
+1796498261870 pid=2936495 tools ensureTool(fd) start
+1796498261873 pid=2936495 tools ensureTool(fd) install start toolsDir=/tmp/oc-vt-lVShQ4/openclaw-tui-console-bo4j31/agents/main/agent/bin
+1796498262051 pid=2914900 harness write "\u001b[24~"
+1796498262052 pid=2914900 harness write "/exit\r"
+1796498262073 pid=2936495 tui requestExit
+1796498262073 pid=2936495 shutdown begin
+1796498262573 pid=2936495 tools ensureTool(fd) install done /tmp/oc-vt-lVShQ4/openclaw-tui-console-bo4j31/agents/main/agent/bin/fd
+1796498262573 pid=2936495 tui autocompleteReady settled
+1796498262574 pid=2936495 shutdown command scopes and client settled
+1796498262674 pid=2914900 harness data restore/marker chunk
+1796498262674 pid=2936495 shutdown tui stopped
+1796498262677 pid=2914900 harness data restore/marker chunk
+1796498262769 pid=2914900 harness onExit {"exitCode":0}

@@ -1,0 +1,115 @@
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-tui-pty-exit-wait
+
+[vitest-workers] local cache miss after 2575ms
+[vitest] still running with no output for 30000ms.
+../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ ../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ ../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ ../cont-v9-sentinel/node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ ../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ ../cont-v9-sentinel/node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 60000ms.
+[vitest-workers] prepared 51c4df989eee in 65216ms (20589 inputs, 26397 outputs)
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > rejects rendering oracle false positives
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft ordinary disconnected draft for Return after reconnect
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft /tmp/window97-note.txt for Return after reconnect
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps the launch thinking override active across session-level changes
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > shows startup activity while post-connect initialization is pending
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after reconnect
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after reconnect
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after reconnect
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after gap
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after gap
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after gap
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers session subscription after 4 startup failures
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > blocks submits after subscription exhaustion until reconnect succeeds
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending approvals before loading history
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > drives the real TUI terminal loop through fragmented Unicode input
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recalls submitted input history through literal terminal navigation
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > applies literal terminal shortcuts before submitting editor input
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > handles bracketed paste and rejects the pasted submit while busy
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > submits fragmented IME text and Kitty AltGr printable bytes
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves consecutive backspaces receiv…
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > deletes forward with Ctrl+D without exi…
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > cancels a buffered submit before Ctrl+D shutdown
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when Ctrl+D interrupts an active run
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when /exit interrupts an active run
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > exits inside the budget while the autocomplete tool install cannot finish 2713ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > still fails the exit wait when the child never exits 380ms
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 64×18 terminal
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 68×18 terminal
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 72×20 terminal
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 80×20 terminal
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps Enter focused on model and session pickers beside a side result in a 20×18 terminal
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers the visible conversation from session history after a Gateway event gap
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending plugin approvals after an event gap
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders an attachment-only assistant reply without exposing its source
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders long Unicode output and copy-safe URLs in narrow real PTY frames
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > sanitizes ANSI OSC and C1 payloads across real PTY display boundaries
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves xAI account limit errors in t…
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders redacted, cause-aware send fail…
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates running partial and completed tool cards in real terminal frames
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps quiet tool details available through Ctrl+O and settles prepared-only outcomes
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates a streamed prefix before the complete ordered final frame
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > lists and executes slash commands through authenticated real PTY frames
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > selects model and session pickers through authenticated real PTY frames
+ ↓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > updates settings through an authenticated real PTY overlay
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 45 skipped (47)
+   Start at  11:21:01
+   Duration  74.83s (transform 90%, tests 9%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+rc=0

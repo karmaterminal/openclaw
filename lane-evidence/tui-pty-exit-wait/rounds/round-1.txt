@@ -1,0 +1,212 @@
+head=bb847cd6e3493846440f4a73165bba8a29ffe39d start=2026-12-05T19:31:33Z loadavg=2.72 2.99 2.54
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tui-pty.config.ts
+include-file: /tmp/oc-focused.UO0ndN/include.json
+include-file-contents:
+  [
+    "src/tui/tui-console-pty.e2e.test.ts",
+    "src/tui/tui-pty-local.e2e.test.ts",
+    "src/tui/tui-session-identity-pty.e2e.test.ts",
+    "src/tui/tui-pty-harness.e2e.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.UO0ndN/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts --maxWorkers=1 src/tui/tui-console-pty.e2e.test.ts src/tui/tui-pty-local.e2e.test.ts src/tui/tui-session-identity-pty.e2e.test.ts src/tui/tui-pty-harness.e2e.test.ts
+logs: /tmp/oc-focused.UO0ndN
+[test] preparing runtime runtime before Vitest workers
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-tui-pty-exit-wait
+
+[vitest-workers] local cache miss after 4350ms
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 ]
+    │
+ 48 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 ]
+    │
+ 11 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 ]
+   │
+ 6 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 ]
+   │
+ 9 │ ''
+   │ ─┬  
+   │  ╰── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    ╭─[ node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 ]
+    │
+ 12 │ ''
+    │ ─┬  
+    │  ╰── module level directive may not be preserved
+    │ 
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[INEFFECTIVE_DYNAMIC_IMPORT] packages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 60000ms.
+[vitest-workers] prepared eef414601a36 in 60338ms (20898 inputs, 26397 outputs)
+[vitest] still running with no output for 30000ms.
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY 13473ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY 9520ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY 690ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request 4787ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY 13854ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 4163ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group 5676ms
+(node:3188611) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: loadAuthProfileStoreForRuntime is deprecated; use loadAuthProfileStoreForRuntimeAsync instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+(Use `bun --trace-warnings ...` to show where the warning was created)
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key) 11321ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token) 14275ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY 3345ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input 3434ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart 5811ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue 2024ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > keeps two Gateway-client invocations as separate real Gateway collect followup turns 1658ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStateNamespaceOwner
+
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > rejects rendering oracle false positives 6ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft ordinary disconnected draft for Return after reconnect 1748ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft /tmp/window97-note.txt for Return after reconnect 1856ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps the launch thinking override active across session-level changes 273ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > shows startup activity while post-connect initialization is pending 331ms
+[vitest] still running with no output for 30000ms.
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history 37851ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after reconnect 1894ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after reconnect 1793ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after reconnect 1925ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after gap 1824ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after gap 1820ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after gap 1900ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers session subscription after 4 startup failures 2086ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > blocks submits after subscription exhaustion until reconnect succeeds 2167ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending approvals before loading history 4ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > drives the real TUI terminal loop through fragmented Unicode input 1775ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recalls submitted input history through literal terminal navigation 1739ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > applies literal terminal shortcuts before submitting editor input 1780ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > handles bracketed paste and rejects the pasted submit while busy 1821ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > submits fragmented IME text and Kitty AltGr printable bytes 1723ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves consecutive backspaces receiv… 65ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > deletes forward with Ctrl+D without exi… 35ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > cancels a buffered submit before Ctrl+D shutdown 1843ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when Ctrl+D interrupts an active run 1864ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when /exit interrupts an active run 1838ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > exits inside the budget while the autocomplete tool install cannot finish 1673ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > still fails the exit wait when the child never exits 392ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 64×18 terminal 1754ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 68×18 terminal 1834ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 72×20 terminal 1834ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 80×20 terminal 1817ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps Enter focused on model and session pickers beside a side result in a 20×18 terminal 1769ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers the visible conversation from session history after a Gateway event gap 1785ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending plugin approvals after an event gap 64ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders an attachment-only assistant reply without exposing its source 53ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders long Unicode output and copy-safe URLs in narrow real PTY frames 1772ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > sanitizes ANSI OSC and C1 payloads across real PTY display boundaries 6174ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves xAI account limit errors in t… 57ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders redacted, cause-aware send fail… 33ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates running partial and completed tool cards in real terminal frames 1835ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps quiet tool details available through Ctrl+O and settles prepared-only outcomes 1926ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates a streamed prefix before the complete ordered final frame 1822ms
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"hint","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063",""," cleared input; press ctrl+c again to exit",""," ⠙ streaming • 0s | local ready"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"59a9a4c9-e61d-4061-8488-fb68833bb25e"}}],"pid":3200495,"logPath":"/tmp/oc-vt-fl5N1j/openclaw-tui-pty-jGyljF/fixture-log.jsonl"}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063 T064 T065 T066 T067","T068 T069 T070 T071 T072 T073 T074 T075 T076 T077 T078 T079 T080 T081 T082 T083 T084 T085 T086 T087 T088 T089 T090 T091","T092 T093 T094 T095 T096 T097 T098 T099 T100 T101 T102 T103 T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 T115","T116 T117 T118 T119 T120 T121 T122 T123 T124 T125 T126 T127",""," cleared input; press ctrl+c again to exit"," local ready | idle"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"59a9a4c9-e61d-4061-8488-fb68833bb25e"}}]}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"native-exit","exit":{"exitCode":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"59a9a4c9-e61d-4061-8488-fb68833bb25e"}},{"method":"stop"}]}
+
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear 1807ms
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"hint","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063",""," press ctrl+c again to exit",""," ⠋ streaming • 0s | local ready"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"d1793a98-7236-4222-a699-626fbea86f34"}}],"pid":3200516,"logPath":"/tmp/oc-vt-fl5N1j/openclaw-tui-pty-o2ulGK/fixture-log.jsonl"}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063 T064 T065 T066 T067","T068 T069 T070 T071 T072 T073 T074 T075 T076 T077 T078 T079 T080 T081 T082 T083 T084 T085 T086 T087 T088 T089 T090 T091","T092 T093 T094 T095 T096 T097 T098 T099 T100 T101 T102 T103 T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 T115","T116 T117 T118 T119 T120 T121 T122 T123 T124 T125 T126 T127",""," press ctrl+c again to exit"," local ready | idle"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"d1793a98-7236-4222-a699-626fbea86f34"}}]}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"native-exit","exit":{"exitCode":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"d1793a98-7236-4222-a699-626fbea86f34"}},{"method":"stop"}]}
+
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn 1758ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > lists and executes slash commands through authenticated real PTY frames 1665ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > selects model and session pickers through authenticated real PTY frames 1802ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > updates settings through an authenticated real PTY overlay 1823ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > previews and restores the exact remembered session behind six newer prefix and label matches 2459ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > hides a stale approval when startup restores the remembered session 1875ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until global alias resolves 1993ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until startup history resolves 2446ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until reconnect history resolves 1963ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until stale restore generation resolves 2728ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > handles literal initial messages when startup history failure is true 1719ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps an explicit launch session authoritative over remembered state 1780ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > clears the provisional label after a remembered lookup error and retries on reconnect 2025ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the different choice visible and selected while remembered-session validation is pending 1967ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the return to original choice visible and selected while remembered-session validation is pending 1985ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the same choice visible and selected while remembered-session validation is pending 1930ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > starts normally when the pre-render state read throws 1389ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input 1680ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sharedStateWorkerOwner
+
+ ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 1919ms
+
+ Test Files  4 passed (4)
+      Tests  76 passed (76)
+   Start at  11:31:41
+   Duration  323.60s (tests 75%, transform 24%, import 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+receipt head=bb847cd6e3493846440f4a73165bba8a29ffe39d config=test/vitest/vitest.tui-pty.config.ts files=src/tui/tui-console-pty.e2e.test.ts src/tui/tui-pty-local.e2e.test.ts src/tui/tui-session-identity-pty.e2e.test.ts src/tui/tui-pty-harness.e2e.test.ts
+VERDICT PASS [Test Files 4 passed (4); Tests 76 passed (76)]
+rc=0 end=2026-12-05T19:37:06Z loadavg=2.48 3.15 2.82

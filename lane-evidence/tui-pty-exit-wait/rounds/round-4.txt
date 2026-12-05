@@ -1,0 +1,270 @@
+head=bb847cd6e3493846440f4a73165bba8a29ffe39d start=2026-12-05T19:46:36Z loadavg=3.18 2.61 2.60
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tui-pty.config.ts
+include-file: /tmp/oc-focused.gaqxGu/include.json
+include-file-contents:
+  [
+    "src/tui/tui-console-pty.e2e.test.ts",
+    "src/tui/tui-pty-local.e2e.test.ts",
+    "src/tui/tui-session-identity-pty.e2e.test.ts",
+    "src/tui/tui-pty-harness.e2e.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.gaqxGu/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts --maxWorkers=1 src/tui/tui-console-pty.e2e.test.ts src/tui/tui-pty-local.e2e.test.ts src/tui/tui-session-identity-pty.e2e.test.ts src/tui/tui-pty-harness.e2e.test.ts
+logs: /tmp/oc-focused.gaqxGu
+[test] preparing runtime runtime before Vitest workers
+
+ RUN  v5.0.5 /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-tui-pty-exit-wait
+
+[vitest-workers] local cache hit after 2907ms
+[vitest-workers] reused local compiler outputs
+[vitest-workers] prepared eef414601a36 in 2952ms (20898 inputs, 26397 outputs)
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > rejects rendering oracle false positives 32ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft ordinary disconnected draft for Return after reconnect 1810ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > retains disconnected draft /tmp/window97-note.txt for Return after reconnect 1898ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps the launch thinking override active across session-level changes 301ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > shows startup activity while post-connect initialization is pending 332ms
+[vitest] still running with no output for 30000ms.
+ × |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history 42517ms
+   → expected completed synchronized frame
+7u openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ ⠙ starting up • 0s | subscribing to session events                                                 
+ agent main (Main) | session main | unknown | deliver:off | tokens ?                                
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+reconnect terminal proof                                                                            
+                                                                                                    
+
+PTY_RECONNECT_PARTIAL                                                                               
+
+ ⠋ streaming • 0s | local ready                                                                     
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ streaming • 0s | local ready                                                                      fixture gateway ok                                                                                 
+ local runtime stopped: fixture transport loss | idle                                               
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+reconnect terminal proof                                                                            
+                                                                                                    
+
+PTY_LATE_RECONNECT_FINAL                                                                            
+
+ gateway reconnected after transport loss                                                           
+ local ready | idle                                                                                 
+ agent main (Main) | session main (Main) | fixture-provider/fixture-model | deliver:off | tokens    
+ ?/128                                                                                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after reconnect 1843ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after reconnect 1823ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after reconnect 1855ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles replacement run membership before a replacement finishes after gap 1773ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles concurrent run membership before a replacement finishes after gap 1854ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles unknown run membership before a replacement finishes after gap 1791ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers session subscription after 4 startup failures 2091ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > blocks submits after subscription exhaustion until reconnect succeeds 2123ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending approvals before loading history 3ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > drives the real TUI terminal loop through fragmented Unicode input 1829ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recalls submitted input history through literal terminal navigation 1826ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > applies literal terminal shortcuts before submitting editor input 1783ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > handles bracketed paste and rejects the pasted submit while busy 1844ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > submits fragmented IME text and Kitty AltGr printable bytes 1800ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves consecutive backspaces receiv… 67ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > deletes forward with Ctrl+D without exi… 36ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > cancels a buffered submit before Ctrl+D shutdown 1817ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when Ctrl+D interrupts an active run 1813ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > stops the real terminal cleanly when /exit interrupts an active run 1787ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > exits inside the budget while the autocomplete tool install cannot finish 1733ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > still fails the exit wait when the child never exits 379ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 64×18 terminal 1812ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 68×18 terminal 1806ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 72×20 terminal 1815ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > presents and resolves plugin approval in a 80×20 terminal 1785ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps Enter focused on model and session pickers beside a side result in a 20×18 terminal 1773ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > recovers the visible conversation from session history after a Gateway event gap 1827ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > refreshes pending plugin approvals after an event gap 60ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders an attachment-only assistant reply without exposing its source 54ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders long Unicode output and copy-safe URLs in narrow real PTY frames 1821ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > sanitizes ANSI OSC and C1 payloads across real PTY display boundaries 5809ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves xAI account limit errors in t… 32ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > renders redacted, cause-aware send fail… 31ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates running partial and completed tool cards in real terminal frames 1788ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > keeps quiet tool details available through Ctrl+O and settles prepared-only outcomes 1857ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > authenticates a streamed prefix before the complete ordered final frame 1815ms
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"hint","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063",""," cleared input; press ctrl+c again to exit",""," ⠋ streaming • 0s | local ready"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f2fd1adb-6f93-4761-8afb-7483c7678e01"}}],"pid":3270702,"logPath":"/tmp/oc-vt-SudNOQ/openclaw-tui-pty-JU9MUd/fixture-log.jsonl"}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063 T064 T065 T066 T067","T068 T069 T070 T071 T072 T073 T074 T075 T076 T077 T078 T079 T080 T081 T082 T083 T084 T085 T086 T087 T088 T089 T090 T091","T092 T093 T094 T095 T096 T097 T098 T099 T100 T101 T102 T103 T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 T115","T116 T117 T118 T119 T120 T121 T122 T123 T124 T125 T126 T127",""," cleared input; press ctrl+c again to exit"," local ready | idle"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f2fd1adb-6f93-4761-8afb-7483c7678e01"}}]}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear
+[behavior-evidence] tui-ctrl-c {"ctrlC":"clear","phase":"native-exit","exit":{"exitCode":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f2fd1adb-6f93-4761-8afb-7483c7678e01"}},{"method":"stop"}]}
+
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects clear 1824ms
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"hint","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063",""," press ctrl+c again to exit",""," ⠋ streaming • 0s | local ready"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f25cfbb5-287b-4c45-9f8c-08178d59e874"}}],"pid":3270723,"logPath":"/tmp/oc-vt-SudNOQ/openclaw-tui-pty-coucBR/fixture-log.jsonl"}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"final","rows":[" openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main",""," session agent:main:main","","","burst streaming proof","","","PTY_STREAM_BURST: T000 T001 T002 T003 T004 T005 T006 T007 T008 T009 T010 T011 T012 T013 T014 T015 T016 T017 T018 T019","T020 T021 T022 T023 T024 T025 T026 T027 T028 T029 T030 T031 T032 T033 T034 T035 T036 T037 T038 T039 T040 T041 T042 T043","T044 T045 T046 T047 T048 T049 T050 T051 T052 T053 T054 T055 T056 T057 T058 T059 T060 T061 T062 T063 T064 T065 T066 T067","T068 T069 T070 T071 T072 T073 T074 T075 T076 T077 T078 T079 T080 T081 T082 T083 T084 T085 T086 T087 T088 T089 T090 T091","T092 T093 T094 T095 T096 T097 T098 T099 T100 T101 T102 T103 T104 T105 T106 T107 T108 T109 T110 T111 T112 T113 T114 T115","T116 T117 T118 T119 T120 T121 T122 T123 T124 T125 T126 T127",""," press ctrl+c again to exit"," local ready | idle"," agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────","","────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"],"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f25cfbb5-287b-4c45-9f8c-08178d59e874"}}]}
+
+stdout | src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn
+[behavior-evidence] tui-ctrl-c {"ctrlC":"warn","phase":"native-exit","exit":{"exitCode":0},"calls":[{"method":"sendChat","payload":{"sessionKey":"agent:main:main","sessionId":null,"message":"burst streaming proof","deliver":false,"runId":"f25cfbb5-287b-4c45-9f8c-08178d59e874"}},{"method":"stop"}]}
+
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > preserves streaming activity when Ctrl+C selects warn 1775ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > lists and executes slash commands through authenticated real PTY frames 1663ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > selects model and session pickers through authenticated real PTY frames 1847ms
+ ✓ |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > updates settings through an authenticated real PTY overlay 1856ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw chat as local mode through a real PTY 10221ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > launches openclaw terminal as local mode through a real PTY 9151ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > rejects Gateway options on a local TUI alias through a real PTY 765ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > prints local usage costs without submitting a model request 4661ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > lists local session history through a real PTY 14026ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > confirms and renders local shell output, then extinguishes descendants before TUI exit 3848ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > reports a flooded local-shell control pipe and reclaims its command group 6256ms
+(node:3268531) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: loadAuthProfileStoreForRuntime is deprecated; use loadAuthProfileStoreForRuntimeAsync instead. The legacy contract remains supported during its deprecation period. Final compatibility day: 2026-12-31. Removal ships in the first January 2027 stable release; no SDK major is required.
+(Use `bun --trace-warnings ...` to show where the warning was created)
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (inline API key) 11075ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > authenticates a manifest-discovered provider and resumes the unchanged local model (store-backed token) 13701ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > authenticates valid tokens and rejects invalid tokens through a real Gateway PTY 3226ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > loads completed Gateway history on a fresh TUI attach before user input 3287ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > preserves a disconnected draft across a real Gateway restart 5830ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > forwards an active-run prompt through the real Gateway followup queue 1904ms
+ ✓ |tui-pty| src/tui/tui-pty-local.e2e.test.ts > TUI PTY real backends > with shared Gateway fixture > keeps two Gateway-client invocations as separate real Gateway collect followup turns 1453ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/tui/tui-pty-local.e2e.test.ts: retiring openclaw.pluginStateNamespaceOwner
+
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > previews and restores the exact remembered session behind six newer prefix and label matches 2495ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > hides a stale approval when startup restores the remembered session 1964ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until global alias resolves 1928ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until startup history resolves 2382ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until reconnect history resolves 1972ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps input editable without sending until stale restore generation resolves 2728ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > handles literal initial messages when startup history failure is true 1666ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps an explicit launch session authoritative over remembered state 1724ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > clears the provisional label after a remembered lookup error and retries on reconnect 2060ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the different choice visible and selected while remembered-session validation is pending 2030ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the return to original choice visible and selected while remembered-session validation is pending 2002ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > keeps the same choice visible and selected while remembered-session validation is pending 1979ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > starts normally when the pre-render state read throws 1364ms
+ ✓ |tui-pty| src/tui/tui-session-identity-pty.e2e.test.ts > persists the selected session before returning from Ctrl+D exit with empty input 1759ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/tui/tui-session-identity-pty.e2e.test.ts: retiring openclaw.sharedStateWorkerOwner
+
+ ✓ |tui-pty| src/tui/tui-console-pty.e2e.test.ts > keeps subsystem warnings off a remote terminal while retaining file logs and restoring console output 2045ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history
+Error: expected completed synchronized frame
+7u openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ ⠙ starting up • 0s | subscribing to session events                                                 
+ agent main (Main) | session main | unknown | deliver:off | tokens ?                                
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ session agent:main:main                                                                            
+ local ready | idle                                                                                 
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+reconnect terminal proof                                                                            
+                                                                                                    
+
+PTY_RECONNECT_PARTIAL                                                                               
+
+ ⠋ streaming • 0s | local ready                                                                     
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── ⠙ streaming • 0s | local ready                                                                      fixture gateway ok                                                                                 
+ local runtime stopped: fixture transport loss | idle                                               
+ agent main (Main) | session main | fixture-provider/fixture-model | deliver:off | tokens ?/128     
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+──────────────────────────────────────────────────────────────────────────────────────────────────── openclaw tui pty fixture - pty-fixture://local - agent main (Main) - session main                  
+
+ session agent:main:main                                                                            
+
+                                                                                                    
+reconnect terminal proof                                                                            
+                                                                                                    
+
+PTY_LATE_RECONNECT_FINAL                                                                            
+
+ gateway reconnected after transport loss                                                           
+ local ready | idle                                                                                 
+ agent main (Main) | session main (Main) | fixture-provider/fixture-model | deliver:off | tokens    
+ ?/128                                                                                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ❯ onTimeout src/tui/tui-pty-terminal-evidence-test-support.ts:240:22
+    238|       return rows && predicate(rows) ? rows : null;
+    239|     },
+    240|     onTimeout: () => new Error(`expected completed synchronized frame\…
+       |                      ^
+    241|   });
+    242| }
+ ❯ tick src/tui/tui-pty-test-support.ts:224:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 75 passed (76)
+   Start at  11:46:39
+   Duration  252.87s (tests 96%, transform 3%, import 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[vitest-workers] retained completed compiler outputs for reuse
+[test] FAILED (exit 1)
+receipt head=bb847cd6e3493846440f4a73165bba8a29ffe39d config=test/vitest/vitest.tui-pty.config.ts files=src/tui/tui-console-pty.e2e.test.ts src/tui/tui-pty-local.e2e.test.ts src/tui/tui-session-identity-pty.e2e.test.ts src/tui/tui-pty-harness.e2e.test.ts
+failing-tests:
+ × |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > reconciles active, replacement, and terminal runs after reconnect history 42517ms
+VERDICT RED [Test Files 1 failed | 3 passed (4); Tests 1 failed | 75 passed (76)]
+rc=1 end=2026-12-05T19:50:53Z loadavg=1.85 1.98 2.32

@@ -1,0 +1,22 @@
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.tui-pty.config.ts
+include-file: /tmp/oc-focused.Ixbc2h/include.json
+include-file-contents:
+  [
+    "src/tui/tui-pty-harness.e2e.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.Ixbc2h/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.tui-pty.config.ts --maxWorkers=1 src/tui/tui-pty-harness.e2e.test.ts
+logs: /tmp/oc-focused.Ixbc2h
+reverted: src/tui/tui-pty-test-support.ts (modified; --revert)
+kept: src/tui/tui-pty-harness.e2e.test.ts (named test file)
+kept: src/tui/tui-reset-transition-pty.e2e.test.ts (openclaw isTestFileTarget)
+receipt head=bb847cd6e3493846440f4a73165bba8a29ffe39d base=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.tui-pty.config.ts files=src/tui/tui-pty-harness.e2e.test.ts
+GREEN: Test Files 1 passed (1); Tests 47 passed (47)
+recovery if this run is killed: git --literal-pathspecs -C /home/figs/flesh_beast_best_beast/source/WORKTREES/openclaw-tui-pty-exit-wait checkout --no-overlay HEAD --pathspec-from-file=/tmp/oc-focused.Ixbc2h/revert.paths --pathspec-file-nul
+restored: 1 path(s) to HEAD
+RED: Test Files 1 failed (1); Tests 1 failed | 46 passed (47)
+red-failing-tests:
+ × |tui-pty| src/tui/tui-pty-harness.e2e.test.ts > TUI PTY harness > exits inside the budget while the autocomplete tool install cannot finish 6047ms
+VERDICT PROVEN GREEN=[Test Files 1 passed (1); Tests 47 passed (47)] RED=[Test Files 1 failed (1); Tests 1 failed | 46 passed (47)]
+rc=0

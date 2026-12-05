@@ -1,0 +1,162 @@
+diff --git a/src/agents/utils/tools-manager.ts b/src/agents/utils/tools-manager.ts
+index 1f90ee3729..c097f2c1a3 100644
+--- a/src/agents/utils/tools-manager.ts
++++ b/src/agents/utils/tools-manager.ts
+@@ -3,7 +3,7 @@
+  */
+ import { spawnSync } from "node:child_process";
+ import { randomUUID } from "node:crypto";
+-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
++import { appendFileSync, chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+ import { arch, platform } from "node:os";
+ import { join } from "node:path";
+ import { extractArchive } from "../../infra/archive.js";
+@@ -284,22 +284,36 @@ function installTool(tool: "fd" | "rg", toolsDir: string): Promise<string> {
+ }
+ 
+ /** Returns the existing or installed binary path, or undefined when unavailable. */
++function traceTool(line: string) {
++  const file = process.env.OPENCLAW_TUI_EXIT_TRACE;
++  if (file) {
++    appendFileSync(file, `${Date.now()} pid=${process.pid} tools ${line}\n`);
++  }
++}
++
+ export async function ensureTool(tool: "fd" | "rg"): Promise<string | undefined> {
++  traceTool(`ensureTool(${tool}) start`);
+   const toolsDir = getBinDir();
+   const existingPath = getToolPath(tool, toolsDir);
+   if (existingPath) {
++    traceTool(`ensureTool(${tool}) existing=${existingPath}`);
+     return existingPath;
+   }
+ 
+   // On Android/Termux, Linux binaries don't work due to Bionic libc incompatibility.
+   // Users must install via pkg.
+   if (!toolsDir || isTruthyEnvValue(process.env.OPENCLAW_OFFLINE) || platform() === "android") {
++    traceTool(`ensureTool(${tool}) skipped toolsDir=${toolsDir} offline=${process.env.OPENCLAW_OFFLINE}`);
+     return undefined;
+   }
+ 
+   try {
+-    return await installTool(tool, toolsDir);
+-  } catch {
++    traceTool(`ensureTool(${tool}) install start toolsDir=${toolsDir}`);
++    const installed = await installTool(tool, toolsDir);
++    traceTool(`ensureTool(${tool}) install done ${installed}`);
++    return installed;
++  } catch (error) {
++    traceTool(`ensureTool(${tool}) install failed ${String(error)}`);
+     return undefined;
+   }
+ }
+diff --git a/src/tui/tui-pty-test-support.ts b/src/tui/tui-pty-test-support.ts
+index 2c5df8fdab..b2b88aef3a 100644
+--- a/src/tui/tui-pty-test-support.ts
++++ b/src/tui/tui-pty-test-support.ts
+@@ -361,6 +361,9 @@ function createPtyRun(
+   const dataSubscription = asSubscription(
+     pty.onData((data) => {
+       output += data;
++      if (process.env.OPENCLAW_TUI_EXIT_TRACE && (data.includes("\x1b[?25h") || data.includes("RESTORED_SUBSYSTEM_WARNING"))) {
++        appendFileSync(process.env.OPENCLAW_TUI_EXIT_TRACE, `${Date.now()} pid=${process.pid} harness data restore/marker chunk\n`);
++      }
+       // PTY line wrapping and ANSI chunks must not hide visible text from behavior checks.
+       const visibleChunk = ansiStripper.write(data).replace(/\s+/gu, " ");
+       visibleOutput +=
+@@ -375,6 +378,9 @@ function createPtyRun(
+   );
+   const exitSubscription = asSubscription(
+     pty.onExit((event) => {
++      if (process.env.OPENCLAW_TUI_EXIT_TRACE) {
++        appendFileSync(process.env.OPENCLAW_TUI_EXIT_TRACE, `${Date.now()} pid=${process.pid} harness onExit ${JSON.stringify(event)}\n`);
++      }
+       exitEvent = event;
+       exited.resolve(event);
+     }),
+@@ -445,7 +451,12 @@ function createPtyRun(
+     pid: pty.pid,
+     rows,
+     visibleOutput: () => visibleOutput,
+-    write: async (data, writeOpts) => await writePtyInput(pty, data, env, writeOpts),
++    write: async (data, writeOpts) => {
++      if (process.env.OPENCLAW_TUI_EXIT_TRACE) {
++        appendFileSync(process.env.OPENCLAW_TUI_EXIT_TRACE, `${Date.now()} pid=${process.pid} harness write ${JSON.stringify(data)}\n`);
++      }
++      return await writePtyInput(pty, data, env, writeOpts);
++    },
+     waitForOutput: async (needle, timeoutMs = opts.outputTimeoutMs) =>
+       await waitForVisibleOutput(needle, timeoutMs),
+     waitForExit,
+diff --git a/src/tui/tui-shutdown.ts b/src/tui/tui-shutdown.ts
+index 2f546cdd60..c9875546b0 100644
+--- a/src/tui/tui-shutdown.ts
++++ b/src/tui/tui-shutdown.ts
+@@ -1,4 +1,11 @@
+ import { throwCollectedErrors } from "../infra/error-graph-internal.js";
++import { appendFileSync as __traceAppend } from "node:fs";
++const __exitTrace = (line: string) => {
++  const file = process.env.OPENCLAW_TUI_EXIT_TRACE;
++  if (file) {
++    __traceAppend(file, `${Date.now()} pid=${process.pid} shutdown ${line}\n`);
++  }
++};
+ 
+ type TuiShutdownTask = () => void | Promise<void>;
+ 
+@@ -12,6 +19,7 @@ export async function beginTuiShutdown(params: {
+ }): Promise<void> {
+   // Stop referenced animations before transport teardown can stall or redraw.
+   params.disposeStatus();
++  __exitTrace("begin");
+   try {
+     const errors: unknown[] = [];
+     const runtimeTasks = [params.stopCommandScopes, params.stopClient].map(async (task) =>
+@@ -22,9 +30,11 @@ export async function beginTuiShutdown(params: {
+         errors.push(result.reason);
+       }
+     }
++    __exitTrace("command scopes and client settled");
+     // Terminal ownership must be released even when transport teardown fails.
+     try {
+       await params.stopTui();
++      __exitTrace("tui stopped");
+     } catch (error) {
+       errors.push(error);
+     }
+diff --git a/src/tui/tui.ts b/src/tui/tui.ts
+index 4df66201c7..ff6f5b1a86 100644
+--- a/src/tui/tui.ts
++++ b/src/tui/tui.ts
+@@ -71,6 +71,13 @@ import { createTuiQuestionController } from "./tui-questions.js";
+ import { createSessionActions } from "./tui-session-actions.js";
+ import { createTuiRunIdTracker } from "./tui-session-run-coordinator.js";
+ import { beginTuiShutdown } from "./tui-shutdown.js";
++import { appendFileSync as __traceAppend } from "node:fs";
++const __exitTrace = (line: string) => {
++  const file = process.env.OPENCLAW_TUI_EXIT_TRACE;
++  if (file) {
++    __traceAppend(file, `${Date.now()} pid=${process.pid} tui ${line}\n`);
++  }
++};
+ import {
+   createEditorSubmitHandler,
+   createSubmitBurstCoalescer,
+@@ -680,7 +687,8 @@ async function runTuiUnlocked(
+         applyAutocompleteProvider();
+       }
+     })
+-    .catch(() => undefined);
++    .catch(() => undefined)
++    .then(() => __exitTrace("autocompleteReady settled"));
+ 
+   const clearDynamicSlashCommandsRefreshTimer = () => {
+     clearTimeout(dynamicSlashCommandsRefreshTimer ?? undefined);
+@@ -1228,6 +1236,7 @@ async function runTuiUnlocked(
+       return;
+     }
+     exitRequested = true;
++    __exitTrace("requestExit");
+     authAbort.abort();
+     const sessionMemoryClosed = sessionMemory.close();
+     const authChildClosed = authChild.close();

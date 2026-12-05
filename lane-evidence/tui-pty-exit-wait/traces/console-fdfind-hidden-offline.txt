@@ -1,0 +1,12 @@
+1796498275122 pid=2942265 tools ensureTool(fd) start
+1796498275127 pid=2942265 tools ensureTool(fd) skipped toolsDir=/tmp/oc-vt-bn7pp8/openclaw-tui-console-kCKZDn/agents/main/agent/bin offline=1
+1796498275127 pid=2942265 tui autocompleteReady settled
+1796498275208 pid=2939239 harness write "\u001b[24~"
+1796498275208 pid=2939239 harness write "/exit\r"
+1796498275228 pid=2942265 tui requestExit
+1796498275228 pid=2942265 shutdown begin
+1796498275232 pid=2942265 shutdown command scopes and client settled
+1796498275333 pid=2939239 harness data restore/marker chunk
+1796498275333 pid=2942265 shutdown tui stopped
+1796498275335 pid=2939239 harness data restore/marker chunk
+1796498275413 pid=2939239 harness onExit {"exitCode":0}
