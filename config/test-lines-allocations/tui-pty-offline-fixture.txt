@@ -1,0 +1,5 @@
+# PTY harness offline default (karmaterminal/openclaw#1598): the failing-first case holds the fd
+# install lock behind PATH stubs and proves `/exit` still finishes inside the exit budget; the
+# never-exiting child proves the exit wait still rejects. Shared temp-dir and fixture helpers trimmed
+# the two cases from +59 to +34 net lines; this grants only the 8 left over the composite's slack.
+8
