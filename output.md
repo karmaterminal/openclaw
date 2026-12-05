@@ -9,7 +9,7 @@ regression and a revert-proof; **no PR opened, nothing pushed to any PR branch.*
 | ref | value | local = tracking = server |
 |---|---|---|
 | product/base | `16d33a13897316d4cb92949901f57079fbb988f3` | yes (`origin/codeagent/recorder-source-first` history) |
-| this lane's branch | `codeagent/recorder-source-first` @ `see final commit (output.md commit on top of 8c5f83d1)` | yes |
+| this lane's branch | `codeagent/recorder-source-first` @ `ef8366a2d47dc2ef1d995dce05055ed319d43406` | yes |
 | CI/workflow ref | reference Mode-B 47289609667, workflow `844e500c3ea3abdaca913a2bbbbc49f84b496c8f` (`ronan/modeb-pin-844e500c`); **no dispatch/rerun by this lane** | N/A (read-only) |
 | presentation ref | N/A | N/A |
 | docs/proof ref | bootstrap `codeagent/x64-amd64-pair` @ `92fdfad30e2d94213eb0d5a7d0879c0eaaef7cc5` (reference shard files); upstream `7e596ee06d73f1f11fa12886d4c11f9507e66c86`, fork bases `151019dbc95e8ee937afd07ba60759cd1ec2d14e`, `abd870c50122a64683c2ed2924db77a3bb0bd600` | yes |
