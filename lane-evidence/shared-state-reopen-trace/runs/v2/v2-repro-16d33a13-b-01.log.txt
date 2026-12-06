@@ -1,0 +1,126 @@
+START 2026-12-06T15:14:33Z tree=repro-16d33a13 head=16d33a13897316d4cb92949901f57079fbb988f3 patch=dbbf9d461371 loadavg=8.10 7.43 6.19 env=[RACE_SLOW_OPEN_MS=1500 SUPPRESS= ARM=1 GATE_MS=20000]
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/repro-16d33a13
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[vitest-workers] prepared 7346bd406d93 in 53191ms (16242 inputs, 26397 outputs)
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/work-only under {"harness":"enabled"} 3859ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects work-provider/work-only under {"harness":"denied","denied":true} 2620ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects main-provider/main-only under {"agentAllow":["work-provider/work-only"],"explicitAgent":true,"denied":true} 1420ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/uncataloged under {"globalAllow":["main-provider/main-only"],"agentAllow":[]} 2045ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects agent-choice under {"globalAllow":["main-provider/main-only"],"agentAllow":["work-provider/work-only"],"explicitAgent":true,"globalAlias":"shared-choice","agentAlias":"agent-choice"} 1947ms
+ × |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice 7048ms
+   → Internal state ownership error at /tmp/oc-vt-hdYg6H/openclaw-gateway-home-SSPzC1/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for main-provider/main-only 1603ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: false) 2157ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: true) 2189ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice
+StateDatabaseMaintenanceScopeError: Internal state ownership error at /tmp/oc-vt-hdYg6H/openclaw-gateway-home-SSPzC1/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+ ❯ assertMaintenance src/infra/gateway-state-owner.ts:689:13
+    687|     const scope = captured ? captured.maintenanceScope : getOpenClawDa…
+    688|     if (!scope) {
+    689|       throw new StateDatabaseMaintenanceScopeError(databasePath);
+       |             ^
+    690|     }
+    691|     scope.assertDatabaseAccess(databasePath);
+ ❯ assertStateDatabaseAccessAtOwnerPath src/infra/gateway-state-owner.ts:703:7
+ ❯ assertStateDatabaseReadAtOwnerPath src/infra/gateway-state-owner.ts:557:5
+ ❯ assertStateDatabaseReadAllowed src/infra/gateway-state-owner.ts:526:3
+ ❯ Object.assertOpenClawStateDatabaseOpenAllowed src/state/openclaw-state-db-cache.ts:444:5
+ ❯ Object.assertCurrent src/state/openclaw-state-read-operation.ts:155:34
+ ❯ run src/state/openclaw-state-read-operation.ts:327:17
+ ❯ src/state/openclaw-state-read-operation.ts:439:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  07:14:35
+   Duration  90.65s (transform 68%, tests 28%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+[test] FAILED (exit 1)
+END 2026-12-06T15:16:07Z rc=1 loadavg=10.42 8.85 6.85

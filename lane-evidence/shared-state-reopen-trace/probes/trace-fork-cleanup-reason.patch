@@ -1,0 +1,53 @@
+diff --git a/src/agents/subagents/registry/subagent-session-cleanup.ts b/src/agents/subagents/registry/subagent-session-cleanup.ts
+index d1207a0d09..e2458bc4ec 100644
+--- a/src/agents/subagents/registry/subagent-session-cleanup.ts
++++ b/src/agents/subagents/registry/subagent-session-cleanup.ts
+@@ -67,12 +67,32 @@ function clearDeferredCleanupRetry(childSessionKey: string): void {
+   cleanupRetryTimers.delete(childSessionKey);
+ }
+ 
++function probeRecord(event: string, extra: Record<string, unknown>): void {
++  // REPRO PROBE (shared-state-reopen-trace): the deferred cleanup retry's arms and fires.
++  const worker = (globalThis as { __vitest_worker__?: { current?: { name?: string; file?: { name?: string } } } })
++    .__vitest_worker__;
++  (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++    .getBuiltinModule("node:fs")
++    .appendFileSync(
++      process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++      `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event, stateDir: process.env.OPENCLAW_STATE_DIR, test: worker?.current?.name, file: worker?.current?.file?.name, ...extra })}\n`,
++    );
++}
++
+ function scheduleDeferredCleanupRetry(params: DeleteSubagentSessionForCleanupParams): void {
+   if (cleanupRetryTimers.has(params.childSessionKey)) {
+     return;
+   }
++  // REPRO SUPPRESSION (shared-state-reopen-trace, probe only, not a fix): SSRT_SUPPRESS=retry
++  // drops only this deferred re-entry; the call still returns its outcome.
++  if (process.env.SSRT_SUPPRESS === "retry") {
++    probeRecord("cleanup-retry-suppressed", { child: params.childSessionKey, deleteFailureRetries: params.deleteFailureRetries });
++    return;
++  }
++  probeRecord("cleanup-retry-armed", { child: params.childSessionKey, deleteFailureRetries: params.deleteFailureRetries });
+   const handle = setTimeout(() => {
+     cleanupRetryTimers.delete(params.childSessionKey);
++    probeRecord("cleanup-retry-fired", { child: params.childSessionKey, deleteFailureRetries: params.deleteFailureRetries });
+     // The retry outlives the request that deferred it; the timer still carries
+     // that request's (now drained) work scope, whose cancellation would abort the
+     // prepared descendant read. Run it as its own delayed Gateway work.
+@@ -177,6 +197,7 @@ export async function deleteSubagentSessionForCleanup(
+   try {
+     guard = await runOutsideAsyncWorkScope(() => runCleanupContinuationGuards(params));
+   } catch (error) {
++    probeRecord("cleanup-guard-failed", { child: params.childSessionKey, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
+     log.warn(
+       `[subagent-session-cleanup-guard-failed] child=${params.childSessionKey} error=${error instanceof Error ? error.message : String(error)}`,
+     );
+@@ -280,6 +301,7 @@ export async function deleteSubagentSessionForCleanup(
+     }
+     const deleteFailureRetries =
+       params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES;
++    probeRecord("cleanup-delete-failed", { child: params.childSessionKey, deleteFailureRetries, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error), bound: Boolean(params.gatewayBinding?.resolveGatewayContext) });
+     log.warn(
+       `[subagent-session-cleanup-delete-failed] child=${params.childSessionKey} retriesRemaining=${deleteFailureRetries} error=${error instanceof Error ? error.message : String(error)}`,
+     );

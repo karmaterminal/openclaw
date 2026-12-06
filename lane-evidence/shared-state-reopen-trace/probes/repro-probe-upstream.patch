@@ -1,0 +1,350 @@
+diff --git a/src/agents/sandbox/local-workspace-quiescence.ts b/src/agents/sandbox/local-workspace-quiescence.ts
+index 223a4150c2..6e36e8d46c 100644
+--- a/src/agents/sandbox/local-workspace-quiescence.ts
++++ b/src/agents/sandbox/local-workspace-quiescence.ts
+@@ -327,7 +327,7 @@ export async function quiesceLocalWorkspace(params: {
+       target,
+       id,
+       isPaused: isPaused === "true",
+-      observedAt: performance.now(),
++      observedAt: performance.timeOrigin + performance.now(),
+     });
+   }
+   // Inspect every writer before freezing any; engine admission can wait behind cleanup.
+diff --git a/src/gateway/control-ui-document-diagnostics.ts b/src/gateway/control-ui-document-diagnostics.ts
+index 161b9029af..c1c3fed4d1 100644
+--- a/src/gateway/control-ui-document-diagnostics.ts
++++ b/src/gateway/control-ui-document-diagnostics.ts
+@@ -21,7 +21,7 @@ export function startControlUiDocumentDiagnostics(startedAt: number) {
+     scope(stage: DocumentStage) {
+       const phase: DocumentPhase = {
+         name: `control-ui.document.${stage}`,
+-        startedAt: performance.now(),
++        startedAt: performance.timeOrigin + performance.now(),
+       };
+       phases.push(phase);
+       return {
+diff --git a/src/gateway/server.sessions.agent-model-catalog.test.ts b/src/gateway/server.sessions.agent-model-catalog.test.ts
+index f78ca61acd..1c5bd6c9f5 100644
+--- a/src/gateway/server.sessions.agent-model-catalog.test.ts
++++ b/src/gateway/server.sessions.agent-model-catalog.test.ts
+@@ -102,6 +102,29 @@ test.each<["create" | "patch", string, ModelOptions]>([
+ ])("%s selects %s under %j", async (method, model, scenario) => {
+   const expectedModel = model === "agent-choice" ? workRef : model;
+   const { dir, workStorePath } = await createSelectedGlobalSessionStore();
++  // REPRO ARM (shared-state-reopen-trace): in case 1, the same call the agent-execution-shutdown
++  // finalizer makes after its Gateway closed: subagent session cleanup whose delete cannot be
++  // dispatched. The product decides what follows (a retry or nothing).
++  if (process.env.SSRT_ARM === "1" && scenario.harness === "enabled") {
++    const { deleteSubagentSessionForCleanup } = await import(
++      "../agents/subagents/registry/subagent-session-cleanup.js"
++    );
++    const outcome = await deleteSubagentSessionForCleanup({
++      callGateway: async () => {
++        throw new Error("Gateway closed (repro arm)");
++      },
++      childSessionKey: "agent:work:subagent:repro-cleanup",
++      expectedSessionId: "repro-session",
++      expectedLifecycleRevision: "repro-revision",
++      isCurrent: () => true,
++    });
++    (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++      .getBuiltinModule("node:fs")
++      .appendFileSync(
++        process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++        `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "arm-outcome", outcome })}\n`,
++      );
++  }
+   configureAgentModels(scenario, expectedModel);
+   let fixture: ReturnType<typeof coldPlugins.createColdPluginFixture> | undefined;
+   const { writeConfigFile, readConfigFileSnapshot } = await sessions.getGatewayConfigModule();
+@@ -183,6 +206,38 @@ test.each([
+     ok: true,
+     value: {},
+   }));
++  // REPRO GATE (shared-state-reopen-trace): before case 6's own work, wait (up to SSRT_GATE_MS)
++  // for a cold open of this file's state DB that case 6 did not start, and hold that open's
++  // schema lease RACE_SLOW_OPEN_MS (one-shot) so case 6 runs inside its window. No cold open
++  // arrives: the gate times out and case 6 runs as shipped.
++  const gateMs = Number(process.env.SSRT_GATE_MS ?? 0);
++  if (gateMs > 0 && scenario.model === "agent-choice") {
++    const probe = globalThis as {
++      __ssrtOnAcquireSchema?: (databasePath: string) => void;
++      __ssrtSlowOpenArmed?: boolean;
++    };
++    const record = (event: string, extra: Record<string, unknown> = {}) =>
++      (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++        .getBuiltinModule("node:fs")
++        .appendFileSync(
++        process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++        `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event, stateDir: process.env.OPENCLAW_STATE_DIR, ...extra })}\n`,
++      );
++    record("gate-armed", { gateMs });
++    probe.__ssrtSlowOpenArmed = true;
++    const hit = await new Promise<string | undefined>((resolve) => {
++      const timer = setTimeout(() => resolve(undefined), gateMs);
++      probe.__ssrtOnAcquireSchema = (databasePath) => {
++        if (databasePath.endsWith(`${path.sep}state${path.sep}openclaw.sqlite`)) {
++          clearTimeout(timer);
++          resolve(databasePath);
++        }
++      };
++    });
++    probe.__ssrtOnAcquireSchema = undefined;
++    probe.__ssrtSlowOpenArmed = false;
++    record(hit ? "gate-hit" : "gate-timeout", { databasePath: hit });
++  }
+ 
+   const result = await createGatewaySession({
+     cfg: getRuntimeConfig(),
+diff --git a/src/infra/diagnostics-timeline.ts b/src/infra/diagnostics-timeline.ts
+index 7bb16c5954..e0c35c0200 100644
+--- a/src/infra/diagnostics-timeline.ts
++++ b/src/infra/diagnostics-timeline.ts
+@@ -492,7 +492,7 @@ function startDiagnosticsTimelineSpan(
+     env,
+     ...(options.config ? { config: options.config } : {}),
+     spanId: randomUUID(),
+-    startedAt: performance.now(),
++    startedAt: performance.timeOrigin + performance.now(),
+     ...(phase ? { phase } : {}),
+     ...(parentSpanId ? { parentSpanId } : {}),
+     ...(options.attributes ? { attributes: options.attributes } : {}),
+diff --git a/src/infra/sqlite-worker-broker-reply.ts b/src/infra/sqlite-worker-broker-reply.ts
+index 33b6d1b998..6e17ffb903 100644
+--- a/src/infra/sqlite-worker-broker-reply.ts
++++ b/src/infra/sqlite-worker-broker-reply.ts
+@@ -188,7 +188,18 @@ export async function dispatchSqliteWorkerJob(
+               schemaLease: schemaLease ?? job.cleanupAccess,
+             };
+             if (assertStateAccess) {
+-              assertStateAccess(captured);
++              try {
++                assertStateAccess(captured);
++              } catch (error) {
++                // REPRO PROBE (shared-state-reopen-trace): a refused grant, its job and the error.
++                (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                .getBuiltinModule("node:fs")
++                .appendFileSync(
++                  process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++                  `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "grant-refused", job: job.request.type, existingOnly: (job.request as { existingOnly?: boolean }).existingOnly, databasePath, ownLease: Boolean(schemaLease ?? job.cleanupAccess), maintenanceScope: Boolean(job.maintenanceScope), test: (globalThis as { __vitest_worker__?: { current?: { name?: string } } }).__vitest_worker__?.current?.name, file: (globalThis as { __vitest_worker__?: { current?: { file?: { name?: string } } } }).__vitest_worker__?.current?.file?.name, error: (error as Error).name })}\n`,
++                );
++                throw error;
++              }
+             } else {
+               // Closing still services native cleanup under its original schema custody.
+               actor?.stateAccess.assertReadAllowed(captured);
+@@ -214,6 +225,29 @@ export async function dispatchSqliteWorkerJob(
+               const acquire = () => acquireStateDatabaseSchemaLease(databasePath);
+               const lease = job.maintenanceScope ? job.maintenanceScope.run(acquire) : acquire();
+               schemaLease = lease;
++              // REPRO PROBE (shared-state-reopen-trace): every cold-open schema lease, and a hook
++              // that lets a test gate observe it (no hook installed: no behaviour change).
++              (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                .getBuiltinModule("node:fs")
++                .appendFileSync(
++                  process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++                  `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "acquireSchema", job: job.request.type, existingOnly: (job.request as { existingOnly?: boolean }).existingOnly, databasePath, ownLease: Boolean(schemaLease ?? job.cleanupAccess), maintenanceScope: Boolean(job.maintenanceScope), test: (globalThis as { __vitest_worker__?: { current?: { name?: string } } }).__vitest_worker__?.current?.name, file: (globalThis as { __vitest_worker__?: { current?: { file?: { name?: string } } } }).__vitest_worker__?.current?.file?.name, phase: "acquire" })}\n`,
++                );
++              (globalThis as { __ssrtOnAcquireSchema?: (databasePath: string) => void }).__ssrtOnAcquireSchema?.(
++                databasePath,
++              );
++              {
++                const releaseNow = lease.release.bind(lease);
++                (lease as { release: () => void }).release = () => {
++                  (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                .getBuiltinModule("node:fs")
++                .appendFileSync(
++                  process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++                  `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "releaseSchema", job: job.request.type, existingOnly: (job.request as { existingOnly?: boolean }).existingOnly, databasePath, ownLease: Boolean(schemaLease ?? job.cleanupAccess), maintenanceScope: Boolean(job.maintenanceScope), test: (globalThis as { __vitest_worker__?: { current?: { name?: string } } }).__vitest_worker__?.current?.name, file: (globalThis as { __vitest_worker__?: { current?: { file?: { name?: string } } } }).__vitest_worker__?.current?.file?.name, phase: "release" })}\n`,
++                );
++                  releaseNow();
++                };
++              }
+               job.maintenanceScope?.own(lease, "shared-resources", () => lease.release());
+               return lease;
+             },
+diff --git a/src/infra/sqlite-worker-operation-admission.ts b/src/infra/sqlite-worker-operation-admission.ts
+index 5c400c17d9..e9f3b89cfb 100644
+--- a/src/infra/sqlite-worker-operation-admission.ts
++++ b/src/infra/sqlite-worker-operation-admission.ts
+@@ -491,6 +491,30 @@ function createOperationAdmission(
+           authority.lease ??= authority.acquireSchema();
+           authority.assertAccess();
+           authority.lease.assertCurrent();
++          // REPRO PROBE (shared-state-reopen-trace, after classify-906c2387-new's slow-open): a slow
++          // pod's cold open holds its schema lease longer before the grant. One-shot: only the cold
++          // open a test gate armed (globalThis.__ssrtSlowOpenArmed) is delayed.
++          const probeGlobal = globalThis as { __ssrtSlowOpenArmed?: boolean };
++          const slowOpenMs =
++            probeGlobal.__ssrtSlowOpenArmed &&
++            authority.databasePath.endsWith("/state/openclaw.sqlite")
++              ? Number(process.env.RACE_SLOW_OPEN_MS ?? 0)
++              : 0;
++          if (slowOpenMs > 0) {
++            probeGlobal.__ssrtSlowOpenArmed = false;
++            preparing = true;
++            const callbacksAtGrant = currentCallbacks;
++            setTimeout(() => {
++              try {
++                callbacksAtGrant?.inOwnerContext(() => grant());
++              } catch (error) {
++                refuse(decision, error, "authority");
++              } finally {
++                finishDecision();
++              }
++            }, slowOpenMs);
++            return;
++          }
+           grant();
+         });
+       } else {
+diff --git a/src/infra/worker-cpu.ts b/src/infra/worker-cpu.ts
+index 7cb4a7d302..948cc4bcde 100644
+--- a/src/infra/worker-cpu.ts
++++ b/src/infra/worker-cpu.ts
+@@ -468,7 +468,7 @@ async function refreshWorkerHeap(worker: WorkerCpuHandle, source: WorkerSource):
+           external: heap.external_memory,
+           heapSizeLimitBytes: process.versions.bun ? undefined : heap.heap_size_limit,
+         },
+-        sampledAt: performance.now(),
++        sampledAt: performance.timeOrigin + performance.now(),
+       };
+       source.memoryUnavailable = false;
+     }
+diff --git a/src/process/spawn-diagnostics.ts b/src/process/spawn-diagnostics.ts
+index 6c4ef360af..9ff15f8614 100644
+--- a/src/process/spawn-diagnostics.ts
++++ b/src/process/spawn-diagnostics.ts
+@@ -18,7 +18,7 @@ import { resolveOomScoreWrappedCommand } from "./linux-oom-score-spawn.js";
+ 
+ const spawnCounts = resolveGlobalSingleton(Symbol.for("openclaw.childProcessSpawnCounts"), () => ({
+   counts: new Map<string, Omit<DiagnosticChildProcessSpawnFields, "type" | "intervalMs">>(),
+-  sampledAt: performance.now(),
++  sampledAt: performance.timeOrigin + performance.now(),
+ }));
+ const COMMAND_FAMILIES =
+   /^(node|bun|git|ps|pgrep|lsof|sh|bash|zsh|cmd|powershell|pwsh|npm|pnpm|python|python3|uv|ssh|openclaw|ffprobe|ffmpeg|xdg-open)$/;
+diff --git a/src/state/openclaw-state-worker-owner.ts b/src/state/openclaw-state-worker-owner.ts
+index c4e957ac03..3cd2e7732c 100644
+--- a/src/state/openclaw-state-worker-owner.ts
++++ b/src/state/openclaw-state-worker-owner.ts
+@@ -405,6 +405,16 @@ function createSharedStateWorkerOwner() {
+       );
+       const ownsOpening = !entry;
+       if (!entry) {
++        // TRACE PROBE (shared-state-reopen-trace): which store entry caused this cold owner open.
++        {
++          const worker = (globalThis as { __vitest_worker__?: { current?: { name?: string; file?: { name?: string } } } }).__vitest_worker__;
++          (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++            .getBuiltinModule("node:fs")
++            .appendFileSync(
++              process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++              `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "owner-open", probeId: (options as { probeId?: string }).probeId, probeEntry: (options as { probeEntry?: string }).probeEntry, databasePath: admission.databasePath, existingOnly, maintenance: Boolean(context.maintenanceScope), test: worker?.current?.name, file: worker?.current?.file?.name })}\n`,
++            );
++        }
+         const openingGuard = captureOpenClawStateWorkerOpeningGuard(context);
+         const nativeLostListeners = new Set<() => void>();
+         const open = () =>
+@@ -450,6 +460,13 @@ function createSharedStateWorkerOwner() {
+         admitted.opening = context.maintenanceScope ? open() : runInDetachedAsyncContext(open);
+         entry = admitted;
+         admitted.opening = admitted.opening.then((store) => {
++          // TRACE PROBE (shared-state-reopen-trace): the cold owner open settled.
++          (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++            .getBuiltinModule("node:fs")
++            .appendFileSync(
++              process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++              `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "owner-opened", probeId: (options as { probeId?: string }).probeId, databasePath: admission.databasePath, store: Boolean(store) })}\n`,
++            );
+           if (store) {
+             admitted.store = store;
+             admitted.actor = getSqliteWorkerActorIdentity(store);
+diff --git a/src/state/openclaw-state-worker-store.ts b/src/state/openclaw-state-worker-store.ts
+index faa84b038f..1c0223f39c 100644
+--- a/src/state/openclaw-state-worker-store.ts
++++ b/src/state/openclaw-state-worker-store.ts
+@@ -27,6 +27,26 @@ import type { DomainScope } from "./openclaw-state-worker-store.types.js";
+ 
+ export type { OpenClawStateWorkerLease } from "./openclaw-state-worker-lease.js";
+ 
++// TRACE PROBE (shared-state-reopen-trace): synchronous caller stack at each public store entry,
++// tagged with the running vitest test, carried to the owner's cold open.
++type ProbeTag = { probeId: string; probeEntry: string };
++const probeGlobal = globalThis as { __ssrtProbeSeq?: number };
++function probeEntry(entry: string, databasePath: string, extra?: Record<string, unknown>): ProbeTag {
++  const limit = Error.stackTraceLimit;
++  Error.stackTraceLimit = 200;
++  const stack = new Error(`store-entry:${entry}`).stack;
++  Error.stackTraceLimit = limit;
++  const probeId = `${process.pid}-${performance.timeOrigin}-${(probeGlobal.__ssrtProbeSeq = (probeGlobal.__ssrtProbeSeq ?? 0) + 1)}`;
++  const worker = (globalThis as { __vitest_worker__?: { current?: { name?: string; file?: { name?: string } } } }).__vitest_worker__;
++  (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++    .getBuiltinModule("node:fs")
++    .appendFileSync(
++      process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++      `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "store-entry", probeId, entry, databasePath, ...extra, test: worker?.current?.name, file: worker?.current?.file?.name, stack })}\n`,
++    );
++  return { probeId, probeEntry: entry };
++}
++
+ /** Retired cleanup uses the retained owner's backend without renewing read admission. */
+ export function openOpenClawStateWorkerCleanupStore(
+   databasePath: string,
+@@ -42,7 +62,8 @@ export async function executeOpenClawStateWorker<Key extends keyof OpenClawState
+   context: OpenClawStateWorkerContext,
+   command: { type: Key; input: OpenClawStateWorkerOperations[Key]["input"] },
+ ): Promise<OpenClawStateWorkerOperations[Key]["output"]> {
+-  const result = await runOpenClawStateWorkerOperation(context, (scope) => scope.execute(command));
++  const tag = probeEntry("execute", context.admission.databasePath, { command: String(command.type) });
++  const result = await runOpenClawStateWorkerOperation(context, (scope) => scope.execute(command), tag as never);
+   context.admission.assertCurrent();
+   return result;
+ }
+@@ -53,10 +74,11 @@ export function createOpenClawStateWorkerLease(
+   finalize?: (scope: DomainScope) => Promise<void>,
+   onNativeLost?: () => void,
+ ): OpenClawStateWorkerLease {
++  const tag = probeEntry("lease", context.admission.databasePath);
+   return retainOpenClawStateWorkerLease(
+     context,
+     {
+-      open: (captured) => owner().open(captured),
++      open: (captured) => owner().open(captured, tag as never),
+       retainOperation: (store, listener) => owner().retainOperation(store, listener),
+     },
+     finalize,
+@@ -80,6 +102,11 @@ export async function runOpenClawStateWorkerOperation<T>(
+   operation: (scope: DomainScope) => Promise<T>,
+   options?: OperationOptions,
+ ): Promise<T | undefined> {
++  const probeTag =
++    (options as Partial<ProbeTag> | undefined)?.probeId !== undefined
++      ? (options as unknown as ProbeTag)
++      : probeEntry("operation", context.admission.databasePath, { existingOnly: options?.existingOnly });
++  options = { ...options, ...probeTag } as OperationOptions;
+   return runPluginSharedStateWork(() =>
+     runWithCapturedWorkerContext(context, async () => {
+       try {
+diff --git a/src/worker/worker-connection.ts b/src/worker/worker-connection.ts
+index f2606498c2..443a7a678a 100644
+--- a/src/worker/worker-connection.ts
++++ b/src/worker/worker-connection.ts
+@@ -271,7 +271,7 @@ export class WorkerConnection {
+   }
+ 
+   private async connectUntilReady(): Promise<WorkerHelloOk> {
+-    const retry = (this.retryWindow ??= { startedAt: performance.now(), attempt: 0 });
++    const retry = (this.retryWindow ??= { startedAt: performance.timeOrigin + performance.now(), attempt: 0 });
+     while (!this.isTerminal()) {
+       let remainingMs = this.admissionDeadlineMs - (performance.now() - retry.startedAt);
+       if (remainingMs <= 0) {
+@@ -386,7 +386,7 @@ export class WorkerConnection {
+       return;
+     }
+     if (!this.reconnectPromise) {
+-      const retry = (this.retryWindow ??= { startedAt: performance.now(), attempt: 0 });
++      const retry = (this.retryWindow ??= { startedAt: performance.timeOrigin + performance.now(), attempt: 0 });
+       retry.attempt += 1;
+       retry.lastFailure = new WorkerConnectionInterruptedError();
+       this.reconnectPromise = this.reconnectAfterClose();

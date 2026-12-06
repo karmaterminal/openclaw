@@ -1,0 +1,73 @@
+diff --git a/src/gateway/server.sessions.agent-model-catalog.test.ts b/src/gateway/server.sessions.agent-model-catalog.test.ts
+index f78ca61acd..1c5bd6c9f5 100644
+--- a/src/gateway/server.sessions.agent-model-catalog.test.ts
++++ b/src/gateway/server.sessions.agent-model-catalog.test.ts
+@@ -102,6 +102,29 @@ test.each<["create" | "patch", string, ModelOptions]>([
+ ])("%s selects %s under %j", async (method, model, scenario) => {
+   const expectedModel = model === "agent-choice" ? workRef : model;
+   const { dir, workStorePath } = await createSelectedGlobalSessionStore();
++  // REPRO ARM (shared-state-reopen-trace): in case 1, the same call the agent-execution-shutdown
++  // finalizer makes after its Gateway closed: subagent session cleanup whose delete cannot be
++  // dispatched. The product decides what follows (a retry or nothing).
++  if (process.env.SSRT_ARM === "1" && scenario.harness === "enabled") {
++    const { deleteSubagentSessionForCleanup } = await import(
++      "../agents/subagents/registry/subagent-session-cleanup.js"
++    );
++    const outcome = await deleteSubagentSessionForCleanup({
++      callGateway: async () => {
++        throw new Error("Gateway closed (repro arm)");
++      },
++      childSessionKey: "agent:work:subagent:repro-cleanup",
++      expectedSessionId: "repro-session",
++      expectedLifecycleRevision: "repro-revision",
++      isCurrent: () => true,
++    });
++    (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++      .getBuiltinModule("node:fs")
++      .appendFileSync(
++        process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++        `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event: "arm-outcome", outcome })}\n`,
++      );
++  }
+   configureAgentModels(scenario, expectedModel);
+   let fixture: ReturnType<typeof coldPlugins.createColdPluginFixture> | undefined;
+   const { writeConfigFile, readConfigFileSnapshot } = await sessions.getGatewayConfigModule();
+@@ -183,6 +206,38 @@ test.each([
+     ok: true,
+     value: {},
+   }));
++  // REPRO GATE (shared-state-reopen-trace): before case 6's own work, wait (up to SSRT_GATE_MS)
++  // for a cold open of this file's state DB that case 6 did not start, and hold that open's
++  // schema lease RACE_SLOW_OPEN_MS (one-shot) so case 6 runs inside its window. No cold open
++  // arrives: the gate times out and case 6 runs as shipped.
++  const gateMs = Number(process.env.SSRT_GATE_MS ?? 0);
++  if (gateMs > 0 && scenario.model === "agent-choice") {
++    const probe = globalThis as {
++      __ssrtOnAcquireSchema?: (databasePath: string) => void;
++      __ssrtSlowOpenArmed?: boolean;
++    };
++    const record = (event: string, extra: Record<string, unknown> = {}) =>
++      (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++        .getBuiltinModule("node:fs")
++        .appendFileSync(
++        process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++        `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event, stateDir: process.env.OPENCLAW_STATE_DIR, ...extra })}\n`,
++      );
++    record("gate-armed", { gateMs });
++    probe.__ssrtSlowOpenArmed = true;
++    const hit = await new Promise<string | undefined>((resolve) => {
++      const timer = setTimeout(() => resolve(undefined), gateMs);
++      probe.__ssrtOnAcquireSchema = (databasePath) => {
++        if (databasePath.endsWith(`${path.sep}state${path.sep}openclaw.sqlite`)) {
++          clearTimeout(timer);
++          resolve(databasePath);
++        }
++      };
++    });
++    probe.__ssrtOnAcquireSchema = undefined;
++    probe.__ssrtSlowOpenArmed = false;
++    record(hit ? "gate-hit" : "gate-timeout", { databasePath: hit });
++  }
+ 
+   const result = await createGatewaySession({
+     cfg: getRuntimeConfig(),

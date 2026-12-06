@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# run-batch1.sh <tree> <label> <iter> : CI's batch 1 (13 files, CI order) of compact-large-40's agentic-control-plane-agent-chat-hosted-2.
+FILES=(src/gateway/server.sessions.archive-worktree-lifecycle.test.ts src/gateway/server.agent-input-authority.test.ts src/gateway/server.agent-runtime-authority-proof.test.ts src/gateway/server.sessions-send-guest.test.ts src/gateway/server.chat-abort-sibling-fanout.test.ts src/gateway/server.chat.cli-history.test.ts src/gateway/server.chat-first-turn-binding.test.ts src/gateway/server.agent-execution-shutdown.test.ts src/gateway/server.sessions.agent-model-catalog.test.ts src/gateway/server.agent.gateway-server-agent-b.test.ts src/gateway/server.sessions.archive-undo.integration.test.ts src/gateway/server.chat-preparation-failure.test.ts src/gateway/server.sessions.compaction-model.test.ts)
+exec /tmp/ssrt-sc.moCnHA/run-focused.sh "$1" "$2" "$3" "${FILES[@]}"
