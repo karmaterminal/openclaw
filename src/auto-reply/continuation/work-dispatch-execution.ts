@@ -303,6 +303,11 @@ async function driveContinuationTurn(
   ) {
     return { status: "skipped", reason: CONTINUATION_TURN_LIFECYCLE_CHANGED_REASON };
   }
+  // NEGATIVE CONTROL N2 (cwt-event-wait, never merge): every fence is passed, but the re-drive is
+  // suppressed: getReplyFromConfig is never called and the wake is refused as if admission failed.
+  if (work.sessionKey) {
+    return { status: "skipped", reason: CONTINUATION_TURN_ADMISSION_REFUSED_REASON };
+  }
   let replyRunId: string | undefined;
   let replyRunTerminalOutcome: "completed" | "failed" | undefined;
   let admissionRefused = false;
