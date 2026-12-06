@@ -1,0 +1,26 @@
+## run 47289609667 (16d33a13) compact-large-16, same sub-shard selector
+core-runtime-infra-storage-state#selector-1855-718a3c4beb8f#generation-02228218ea7b#part-28-of-31#include-64-df05dd4ae349]
+✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > invalidates in-flight delete cleanup when an authoritative yield revives the run 209ms
+✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > rejects a yield after direct delete cleanup has been dispatched 668ms
+✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > persists a required completion before delete cleanup for pending delivery 232ms
+✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > persists a required completion before delete cleanup for queued delivery 208ms
+✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > does not hand off delete cleanup when the replay payload cannot be persisted 235ms
+Test Files  63 passed | 1 skipped (64)
+Tests  760 passed | 12 skipped (772)
+Duration  212.50s (tests 79%, import 10%, transform 9%, setup 2%)
+
+## pod ENV + gnu-time, prior vs new
+=== ENV user=runner arch=x86_64 cpus=32 mem=187GB ===
+	User time (seconds): 3115.62
+	Percent of CPU this job got: 421%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:33.36
+=== ENV user=runner arch=x86_64 cpus=20 mem=62GB ===
+	User time (seconds): 4521.03
+	Percent of CPU this job got: 447%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 18:34.11
+
+## prior agentic-plugins pod (ARM64) capture refusal
+(node:9407) Warning: Plugin source capture cleanup: Error: Plugin source capture refused: 67104768 bytes available at /dev/shm/openclaw-native-state-GJSqt3/tmp/plugin-captures/63681455-b396-4d24-ada1-ee749657975c/captures; at least 512 MiB required. Free space on this volume and retry the plugin loa
+(node:20850) Warning: Plugin source capture cleanup: Error: Plugin source capture refused: 67104768 bytes available at /dev/shm/openclaw-native-state-24JhzV/tmp/plugin-captures/1234fdeb-3214-4417-ba94-059f954bd576/captures; at least 512 MiB required. Free space on this volume and retry the plugin lo
+=== ENV user=runner arch=aarch64 cpus=20 mem=121GB ===
+=== ENV user=runner arch=x86_64 cpus=16 mem=62GB ===

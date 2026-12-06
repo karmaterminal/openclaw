@@ -1,0 +1,95 @@
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { record: { id: 'setup-owner', categories: undefined, backupResources: undefined, doctorContract: undefined, doctorHealthChecks: undefined, sessionRouteStateOwners: '<redacted len=9>', name: '@example/setup-owner', description: undefined, recommendedPrompts: undefined, catalog: undefined, iconPath: undefined, activityIconPath: undefined, version: '1.0.0', packageName: '@example/setup-owner', packageVersion: '1.0.0', packageDescription: undefined, enabledByDefault: undefined, enabledByDefaultOnPlatforms: undefined, generationOverlap: undefined, autoEnableWhenConfiguredProviders: undefined, legacyPluginIds: undefined, format: 'openclaw', bundleFormat: undefined, kind: undefined, memoryBackends: undefined, contextEngineIds: undefined, reload: undefined, channels: [ 'setup-owner' ], channelAccountKeyPolicies: undefined, providers: [], managesOwnAvailability: undefined, providerDiscoverySource: undefined, capabilityCatalogSource: undefined, modelSupport: undefined, modelCatalog: undefined, modelPricing: undefined, modelIdNormalization: undefined, providerEndpoints: undefined, providerRequest: undefined, secretProviderIntegrations: '<redacted len=9>', cliBackends: [], syntheticAuthRefs: [], nonSecretAuthMarkers: '<redacted len=2>', commandAliases: undefined, cliCommands: undefined, providerUsageAuthEnvVars: undefined, providerAuthAliases: undefined, providerAuthChoices: undefined, activation: undefined, setup: { requiresRuntime: true }, packageManifest: { extensions: [ './index.cjs' ], setupEntry: './setup-api.cjs' }, packageDependencies: {}, packageOptionalDependencies: {}, packageChannel: undefined, packageInstall: undefined, trustedOfficialInstall: undefined, trust: { reason: 'record-missing', registryPath: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/home/.openclaw/state/openclaw.sqlite', origin: 'config', installSource: undefined, installSpec: undefined }, qaRunners: undefined, dashboard: undefined, controlUi: undefined, uiCapabilities: undefined, themes: undefined, themeDefinitions: undefined, mcpServers: undefined, skills: [], settingsFiles: [], hooks: [], origin: 'config', workspaceDir: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/home/workspace', rootDir: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin', source: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin/index.cjs', setupSource: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin/setup-api.cjs', manifestPath: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin/openclaw.plugin.json', schemaCacheKey: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin/openclaw.plugin.json:215cc4312901f26c1425cc64f6541ed19d753634328aea603933f31391cf218e', configSchema: { type: 'object', properties: {} }, configUiHints: undefined, configGroups: undefined, contracts: undefined, transcriptSources: undefined, decisionModels: undefined, mediaUnderstandingProviderMetadata: undefined, imageGenerationProviderMetadata: undefined, videoGenerationProviderMetadata: undefined, musicGenerationProviderMetadata: undefined, toolMetadata: undefined, configContracts: undefined, channelConfigs: undefined }, source: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin/setup-api.cjs', rootDir: '/tmp/oc6515ad/.oc-ci-tmp/s2jr/t/oc-vt-mEHKLg/openclaw-test-state-effective-plugin-setup-ZZ1dQY/plugin', stateOperations: undefined }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL   plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > captures native companions into state on another filesystem
+AssertionError: expected 38 to be 97 // Object.is equality
+
+- Expected
++ Received
+
+- 97
++ 38
+
+ ❯ src/plugins/plugin-generation-artifact.native-reference.test.ts:345:41
+    343|       const captured = artifact.resolve(companion);
+    344|       expect(readText(captured)).toBe("native companion sentinel");
+    345|       expect(fs.statSync(captured).dev).toBe(fs.statSync(captureState)…
+       |                                         ^
+    346|       expect(fs.statSync(companion).nlink).toBe(1);
+    347|       expect(fs.realpathSync(captured)).not.toBe(companion);
+ ❯ src/test-utils/openclaw-test-state.ts:468:64
+ ❯ src/shared/async-work-scope.ts:70:14
+ ❯ AsyncLocalStorage.enterAsyncStore src/shared/async-store.ts:9:10
+ ❯ runWithAsyncStore src/shared/async-store.ts:21:50
+ ❯ AsyncWorkScope.enter src/shared/async-work-scope.ts:68:12
+ ❯ AsyncWorkScope.track src/shared/async-work-scope.ts:113:30
+ ❯ withOpenClawTestState src/test-utils/openclaw-test-state.ts:468:52
+ ❯ src/plugins/plugin-generation-artifact.native-reference.test.ts:302:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+
+ Test Files  2 failed | 513 passed | 2 skipped (517)
+      Tests  3 failed | 5863 passed | 19 skipped (5885)
+   Start at  02:24:04
+   Duration  2526.16s (tests 56%, import 25%, setup 10%, transform 8%)
+
+
+## confirm-determinism rerun of the file alone
+[vitest-workers] prepared a6298d6d57ae in 62209ms (16242 inputs, 26397 outputs)
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > records a native host mismatch while preserving unrelated channel accounts 1585ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > validates hardlink placements through recovery 519ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > validates copy placements through recovery 762ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: false, aliased: false) 61ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device archive native artifacts (hoisted: false, aliased: false) 43ms
+(node:21129) Warning: Plugin source capture cleanup: Error: Plugin source capture refused: 67104768 bytes available at /dev/shm/openclaw-native-state-7JSM2p/tmp/plugin-captures/8315e771-e025-4523-a482-bb4c3704d181/captures; at least 512 MiB required. Free space on this volume and retry the plugin load.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: true, aliased: true) 61ms
+ ×  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > captures native companions into state on another filesystem 56ms
+   → expected 38 to be 97 // Object.is equality
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps temporary native inspections from hardlinking rehearsal companions 58ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected state root within one cache 1724ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected temporary placement within one cache 1625ms
+ ✓  plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected publication root within one cache 2233ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL   plugins  src/plugins/plugin-generation-artifact.native-reference.test.ts > captures native companions into state on another filesystem
+AssertionError: expected 38 to be 97 // Object.is equality
+
+- Expected
++ Received
+
+- 97
++ 38
+
+ ❯ src/plugins/plugin-generation-artifact.native-reference.test.ts:345:41
+    343|       const captured = artifact.resolve(companion);
+    344|       expect(readText(captured)).toBe("native companion sentinel");
+    345|       expect(fs.statSync(captured).dev).toBe(fs.statSync(captureState)…
+       |                                         ^
+    346|       expect(fs.statSync(companion).nlink).toBe(1);
+    347|       expect(fs.realpathSync(captured)).not.toBe(companion);
+ ❯ src/test-utils/openclaw-test-state.ts:468:64
+ ❯ src/shared/async-work-scope.ts:70:14
+ ❯ AsyncLocalStorage.enterAsyncStore src/shared/async-store.ts:9:10
+ ❯ runWithAsyncStore src/shared/async-store.ts:21:50
+ ❯ AsyncWorkScope.enter src/shared/async-work-scope.ts:68:12
+ ❯ AsyncWorkScope.track src/shared/async-work-scope.ts:113:30
+ ❯ withOpenClawTestState src/test-utils/openclaw-test-state.ts:468:52
+ ❯ src/plugins/plugin-generation-artifact.native-reference.test.ts:302:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  03:07:27
+   Duration  77.28s (transform 86%, tests 11%, import 2%, setup 1%)
+
+
+## capture refusal (same pod)
+2459:(node:9291) Warning: Plugin source capture cleanup: Error: Plugin source capture refused: 67104768 bytes available at /dev/shm/openclaw-native-state-7O1Cux/tmp/plugin-captures/8affa738-fc1b-43f3-8d30-bc181ebca426/captures; at least 512 MiB required. Free space on this volume and retry the plugin load.
+6506:(node:21129) Warning: Plugin source capture cleanup: Error: Plugin source capture refused: 67104768 bytes available at /dev/shm/openclaw-native-state-7JSM2p/tmp/plugin-captures/8315e771-e025-4523-a482-bb4c3704d181/captures; at least 512 MiB required. Free space on this volume and retry the plugin load.

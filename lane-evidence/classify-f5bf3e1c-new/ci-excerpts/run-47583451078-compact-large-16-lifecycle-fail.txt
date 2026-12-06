@@ -1,0 +1,48 @@
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/infra/state-migrations.agent-owner-recovery.test.ts > does not quarantine a hardlink alias as a copied database 4154ms
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28]  FAIL   infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > rejects a yield after direct delete cleanup has been dispatched
+[shard:core-runtime-infra-storage-state-hosted-28] AssertionError: expected undefined to be type of 'number'
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28] Expected: "number"
+[shard:core-runtime-infra-storage-state-hosted-28] Received: "undefined"
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28]  ❯ src/agents/subagents/registry/subagent-registry-lifecycle.test.ts:1577:65
+[shard:core-runtime-infra-storage-state-hosted-28]     1575|     await completeRun(controller, entry, { triggerCleanup: true });
+[shard:core-runtime-infra-storage-state-hosted-28]     1576|     await waitForLifecycleState(() =>
+[shard:core-runtime-infra-storage-state-hosted-28]     1577|       expect(readLifecycleRun(entry).deleteCleanupDispatchedAt).toBeTy…
+[shard:core-runtime-infra-storage-state-hosted-28]        |                                                                 ^
+[shard:core-runtime-infra-storage-state-hosted-28]     1578|     );
+[shard:core-runtime-infra-storage-state-hosted-28]     1579|
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28]  Test Files  1 failed | 62 passed | 1 skipped (64)
+[shard:core-runtime-infra-storage-state-hosted-28]       Tests  1 failed | 759 passed | 12 skipped (772)
+[shard:core-runtime-infra-storage-state-hosted-28]    Start at  00:10:02
+[shard:core-runtime-infra-storage-state-hosted-28]    Duration  299.03s (tests 78%, import 10%, transform 10%, setup 2%)
+[shard:core-runtime-infra-storage-state-hosted-28] 
+[shard:core-runtime-infra-storage-state-hosted-28] [test] failed 1 Vitest shard in 301.13s
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > preserves an admitted yield before a late error completion is planned 9ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > preserves an admitted yield before a late reply completion is planned 8ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > preserves an admitted yield before a late snapshot completion is planned 6ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/commands/doctor/auth-alias-preservation.test.ts > Doctor auth alias preservation > defers dependent aliases when inherited rotation reference cannot be renamed 855ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > invalidates in-flight keep cleanup when an authoritative yield revives the run 414ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > invalidates in-flight delete cleanup when an authoritative yield revives the run 353ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/commands/doctor/auth-alias-preservation.test.ts > Doctor auth alias preservation > defers dependent aliases when opaque inherited rotation state cannot be renamed 817ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ×  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > rejects a yield after direct delete cleanup has been dispatched 1026ms
+[shard:core-runtime-infra-storage-state-hosted-28]    → expected undefined to be type of 'number'
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/commands/doctor/auth-alias-preservation.test.ts > Doctor auth alias preservation > defers dependent aliases when uninspectable sibling owner cannot be renamed 891ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > persists a required completion before delete cleanup for pending delivery 348ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > persists a required completion before delete cleanup for queued delivery 317ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagent-announce.continuation-drain.tool-hop-order.test.ts > subagent-announce continuation drain (F7) > omits model from the in-function chain-hop spawn when the tool delegate has none 3010ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/commands/doctor/auth-alias-preservation.test.ts > Doctor auth alias preservation > defers dependent aliases when opaque state-only owner cannot be renamed 837ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > does not hand off delete cleanup when the replay payload cannot be persisted 324ms
+[shard:core-runtime-infra-storage-state-hosted-28]  ✓  infra  src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > discards completion capture when an authoritative yield arrives during the await 351ms
+[shard:core-runtime-infra-storage-state-hosted-28] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-infra-storage-state-hosted-28]  Test Files  1 failed | 62 passed | 1 skipped (64)
+[shard:core-runtime-infra-storage-state-hosted-28]       Tests  1 failed | 759 passed | 12 skipped (772)
+[shard:core-runtime-infra-storage-state-hosted-28]    Start at  00:10:02
+[shard:core-runtime-infra-storage-state-hosted-28]    Duration  299.03s (tests 78%, import 10%, transform 10%, setup 2%)
