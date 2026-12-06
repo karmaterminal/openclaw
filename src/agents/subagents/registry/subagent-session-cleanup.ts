@@ -14,7 +14,10 @@ import {
   runWithGatewayDetachedWorkAdmission,
 } from "../../../process/gateway-work-admission.js";
 import { runWithSessionControllerCleanup } from "../../../sessions/session-controller.owner-context.js";
-import { runOutsideAsyncWorkScope } from "../../../shared/async-work-scope.js";
+import {
+  AsyncWorkScopeClosedError,
+  runOutsideAsyncWorkScope,
+} from "../../../shared/async-work-scope.js";
 import { createLazyRuntimeModule } from "../../../shared/lazy-runtime.js";
 import type { SpawnSubagentMode } from "../spawn/subagent-spawn.types.js";
 import { resolveSubagentChildAgentId } from "./subagent-child-owner-match.js";
@@ -278,8 +281,12 @@ export async function deleteSubagentSessionForCleanup(
     if (isSessionLifecycleChangedGatewayError(error)) {
       return "changed";
     }
+    // A bound cleanup retries into the same Gateway, whose closed execution scope never
+    // reopens, so no retry can delete the child: report the failure once.
     const deleteFailureRetries =
-      params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES;
+      params.gatewayBinding?.resolveGatewayContext && error instanceof AsyncWorkScopeClosedError
+        ? 0
+        : (params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES);
     log.warn(
       `[subagent-session-cleanup-delete-failed] child=${params.childSessionKey} retriesRemaining=${deleteFailureRetries} error=${error instanceof Error ? error.message : String(error)}`,
     );

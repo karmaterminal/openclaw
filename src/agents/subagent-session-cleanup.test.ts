@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { callGateway as defaultCallGateway, CallGatewayOptions } from "../gateway/call.js";
+import type { GatewayContextResolver } from "../gateway/server-methods/types.js";
+import { AsyncWorkScope, AsyncWorkScopeClosedError } from "../shared/async-work-scope.js";
 import {
   deleteSubagentSessionForCleanup,
   resetSubagentSessionCleanupForTests,
@@ -226,5 +228,55 @@ describe("deleteSubagentSessionForCleanup", () => {
 
     expect(callGateway).toHaveBeenCalledTimes(4);
     expect(logWarnMock).toHaveBeenCalledTimes(4);
+  });
+
+  describe("bound to a Gateway", () => {
+    const cleanupInto = (
+      trackExecution: (run: () => Promise<void>) => Promise<void>,
+      onError?: (error: unknown) => void,
+    ) =>
+      deleteSubagentSessionForCleanup({
+        callGateway: async () => {
+          throw new Error("a bound cleanup dispatches through its Gateway");
+        },
+        gatewayBinding: {
+          resolveGatewayContext: (() => ({ trackExecution })) as unknown as GatewayContextResolver,
+        },
+        isCurrent: () => true,
+        childSessionKey: "agent:main:subagent:bound",
+        ...cleanupSessionIdentity,
+        deleteFailureRetries: 1,
+        onError,
+      });
+
+    it("still retries an ordinary delete failure with one fewer retry", async () => {
+      const trackExecution = vi.fn(async () => {
+        throw new Error("transient Gateway failure");
+      });
+
+      await expect(cleanupInto(trackExecution)).resolves.toBe("failed");
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(trackExecution).toHaveBeenCalledTimes(2);
+      expect(
+        logWarnMock.mock.calls.map(([line]) => /retriesRemaining=(\d+)/.exec(String(line))?.[1]),
+      ).toEqual(["1", "0"]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("reports a delete into its closed Gateway once, leaving no retry", async () => {
+      // A retired Gateway's drained connection work never reopens.
+      const closed = new AsyncWorkScope();
+      await closed.drain();
+      const onError = vi.fn();
+
+      await expect(cleanupInto((run) => closed.track(run), onError)).resolves.toBe("failed");
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(onError.mock.calls).toEqual([[expect.any(AsyncWorkScopeClosedError)]]);
+      expect(hasLiveContinuationCustodyMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
