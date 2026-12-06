@@ -330,7 +330,8 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
               sessionEntry: params.sessionStore?.[params.sessionKey] ?? params.sessionEntry,
               sessionStore: params.sessionStore,
               storePath: params.storePath,
-              requests,
+              // NEGATIVE CONTROL N3 (cwt-event-wait, never merge): the token arms its wake twice.
+              requests: [...requests, ...requests],
               cfg: params.cfg,
               runResult: embeddedRunResult,
               originRunId: params.runId,
