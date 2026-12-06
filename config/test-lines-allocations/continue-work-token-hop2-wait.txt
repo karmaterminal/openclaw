@@ -1,0 +1,7 @@
+# CONTINUE_WORK:N token hop-2 case (codeagent/cwt-event-wait): the case waited a fixed 150 ms for the
+# detached work timer's re-drive, which a loaded CI pod outlasted (Mode-B 47623134575). It now waits on
+# the hop-2 getReplyFromConfig call itself under a 10 s withTestTimeout deadline, and pins the one
+# durable wake the token arms, so "re-driven exactly once" no longer rides on the old 150 ms window; the
+# re-drive assertions are unchanged. Grants the 9 net lines candidate 3 (906c2387) has no slack left for.
+# Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
+9
