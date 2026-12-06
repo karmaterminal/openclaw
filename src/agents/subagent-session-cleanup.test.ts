@@ -250,29 +250,16 @@ describe("deleteSubagentSessionForCleanup", () => {
         ...params,
       });
     };
-    const closedScope = async () => {
-      throw new AsyncWorkScopeClosedError();
-    };
+    const closedScope = () => Promise.reject(new AsyncWorkScopeClosedError());
+    const join = (run: () => Promise<void>) => run();
 
     it.each([
-      [
-        "an ordinary delete failure",
-        () =>
-          cleanupInto(async () => {
-            throw new Error("transient Gateway failure");
-          }),
-      ],
-      // Only the Gateway's own refusal is final: these closed scopes are the registry's.
-      [
-        "a closed scope before dispatch",
-        () => cleanupInto((run) => run(), { onBeforeDispatch: closedScope }),
-      ],
-      [
-        "a closed scope inside the joined Gateway",
-        () => cleanupInto((run) => run(), { prepareCurrent: closedScope }),
-      ],
-    ])("still retries %s with one fewer retry", async (_failure, cleanup) => {
-      await expect(cleanup()).resolves.toBe("failed");
+      ["an ordinary delete failure", () => Promise.reject(new Error("transient")), {}],
+      // Only the Gateway refusing the delete is final; the registry's closed scopes are not.
+      ["a closed scope before dispatch", join, { onBeforeDispatch: closedScope }],
+      ["a closed scope inside the joined Gateway", join, { prepareCurrent: closedScope }],
+    ])("still retries %s with one fewer retry", async (_failure, trackExecution, params) => {
+      await expect(cleanupInto(trackExecution, params)).resolves.toBe("failed");
       expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(20_000);
 

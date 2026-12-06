@@ -1,7 +1,9 @@
-# Gateway-bound subagent session cleanup: a delete into a really drained AsyncWorkScope reports
-# "failed" once and leaves no retry timer (red on the pre-fix base), and an ordinary bound delete
-# failure still retries once with one fewer retry (the control). Exact net growth.
+# Gateway-bound subagent session cleanup: a delete its captured Gateway refuses (a really drained
+# AsyncWorkScope) reports "failed" once and leaves no retry timer (red on the pre-fix base). An ordinary
+# bound delete failure, and an AsyncWorkScopeClosedError met before dispatch (onBeforeDispatch) or inside
+# the joined Gateway (prepareCurrent), each still retry once with one fewer retry (the closed-scope rows
+# are red on 06c93164, which zeroed retries for any closed scope). Exact net growth.
 # Known separate issue, not fixed here: the guard-failure branch of deleteSubagentSessionForCleanup
 # re-arms scheduleDeferredCleanupRetry(params) with params unchanged, so deleteFailureRetries never
 # decrements there and a guard that keeps failing retries every 5 s for the life of the process.
-52
+56
