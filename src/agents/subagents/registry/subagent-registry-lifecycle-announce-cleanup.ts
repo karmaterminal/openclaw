@@ -285,6 +285,9 @@ export const startSubagentAnnounceCleanupFlow = (
             // a successor that reused this child session after cleanup yielded.
             await suppressChildSessionEffects();
           } else {
+            await commit((draft) => {
+              draft.deleteCleanupDispatchedAt ??= Date.now();
+            });
             const sessionCleanup = await deleteSubagentSessionForCleanup({
               callGateway: params.callGateway,
               gatewayBinding: { resolveGatewayContext: getGatewayContextResolver(entry) },
@@ -299,11 +302,6 @@ export const startSubagentAnnounceCleanupFlow = (
               // exact handoff to sessions.delete. This durable boundary prevents a
               // late yield from reviving a run after deletion may already have
               // reached the gateway.
-              onBeforeDispatch: async () => {
-                await commit((draft) => {
-                  draft.deleteCleanupDispatchedAt ??= Date.now();
-                });
-              },
               onError: (error) =>
                 params.warn("sessions.delete failed during subagent cleanup", {
                   error: buildSafeLifecycleErrorMeta(error),
