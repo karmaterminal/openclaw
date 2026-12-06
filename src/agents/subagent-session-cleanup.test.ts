@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { callGateway as defaultCallGateway, CallGatewayOptions } from "../gateway/call.js";
+import type { GatewayContextResolver } from "../gateway/server-methods/types.js";
+import { AsyncWorkScope, AsyncWorkScopeClosedError } from "../shared/async-work-scope.js";
 import {
   deleteSubagentSessionForCleanup,
   resetSubagentSessionCleanupForTests,
@@ -226,5 +228,60 @@ describe("deleteSubagentSessionForCleanup", () => {
 
     expect(callGateway).toHaveBeenCalledTimes(4);
     expect(logWarnMock).toHaveBeenCalledTimes(4);
+  });
+
+  describe("bound to a Gateway", () => {
+    const callGateway = vi.fn();
+    const onError = vi.fn();
+    beforeEach(() => {
+      callGateway.mockClear();
+      onError.mockClear();
+    });
+    const cleanupInto = (trackExecution: (run: () => Promise<void>) => Promise<void>) =>
+      deleteSubagentSessionForCleanup({
+        callGateway: callGateway as unknown as typeof defaultCallGateway,
+        gatewayBinding: {
+          resolveGatewayContext: (() => ({ trackExecution })) as unknown as GatewayContextResolver,
+        },
+        isCurrent: () => true,
+        childSessionKey: "agent:main:subagent:bound",
+        ...cleanupSessionIdentity,
+        deleteFailureRetries: 1,
+        onError,
+      });
+    const retriesRemaining = () =>
+      logWarnMock.mock.calls.map(([line]) => /retriesRemaining=(\d+)/.exec(String(line))?.[1]);
+
+    it("still retries an ordinary delete failure with one fewer retry", async () => {
+      const trackExecution = vi.fn(async () => {
+        throw new Error("transient Gateway failure");
+      });
+
+      await expect(cleanupInto(trackExecution)).resolves.toBe("failed");
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(trackExecution).toHaveBeenCalledTimes(2);
+      expect(retriesRemaining()).toEqual(["1", "0"]);
+      expect(onError).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("reports a delete into its closed Gateway once, leaving no retry", async () => {
+      // A retired Gateway's drained connection work never reopens.
+      const closed = new AsyncWorkScope();
+      await closed.drain();
+      const trackExecution = vi.fn((run: () => Promise<void>) => closed.track(run));
+
+      await expect(cleanupInto(trackExecution)).resolves.toBe("failed");
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(onError.mock.calls).toEqual([[expect.any(AsyncWorkScopeClosedError)]]);
+      expect(retriesRemaining()).toEqual(["0"]);
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+      expect(hasLiveContinuationCustodyMock).toHaveBeenCalledTimes(1);
+      expect(callGateway).not.toHaveBeenCalled();
+    });
   });
 });
