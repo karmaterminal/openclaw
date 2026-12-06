@@ -299,17 +299,15 @@ export const startSubagentAnnounceCleanupFlow = (
               // exact handoff to sessions.delete. This durable boundary prevents a
               // late yield from reviving a run after deletion may already have
               // reached the gateway.
-              onBeforeDispatch: async () => {
-                await commit((draft) => {
-                  draft.deleteCleanupDispatchedAt ??= Date.now();
-                });
-              },
               onError: (error) =>
                 params.warn("sessions.delete failed during subagent cleanup", {
                   error: buildSafeLifecycleErrorMeta(error),
                   runId,
                   childSessionKey: entry.childSessionKey,
                 }),
+            });
+            await commit((draft) => {
+              draft.deleteCleanupDispatchedAt ??= Date.now();
             });
             if (sessionCleanup === "failed") {
               throw new Error("subagent session cleanup did not complete");
