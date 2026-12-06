@@ -1,0 +1,38 @@
+diff --git a/src/infra/sqlite-worker-broker-reply.ts b/src/infra/sqlite-worker-broker-reply.ts
+index 33b6d1b998..63ed2150a6 100644
+--- a/src/infra/sqlite-worker-broker-reply.ts
++++ b/src/infra/sqlite-worker-broker-reply.ts
+@@ -188,7 +188,18 @@ export async function dispatchSqliteWorkerJob(
+               schemaLease: schemaLease ?? job.cleanupAccess,
+             };
+             if (assertStateAccess) {
+-              assertStateAccess(captured);
++              try {
++                assertStateAccess(captured);
++              } catch (error) {
++                // RACE PROBE (classify-906c2387-new): record the refused grant and its job.
++                (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                  .getBuiltinModule("node:fs")
++                  .appendFileSync(
++                    process.env.RACE_OUT ?? "/tmp/race-probe.jsonl",
++                    `${JSON.stringify({ t: performance.now(), pid: process.pid, event: "grant-refused", name: (error as Error).name, job: job.request.type, databasePath: actor?.databasePath, test: (globalThis as { expect?: { getState?: () => { currentTestName?: string; testPath?: string } } }).expect?.getState?.()?.currentTestName, stack: new Error("grant").stack })}\n`,
++                  );
++                throw error;
++              }
+             } else {
+               // Closing still services native cleanup under its original schema custody.
+               actor?.stateAccess.assertReadAllowed(captured);
+@@ -211,6 +222,13 @@ export async function dispatchSqliteWorkerJob(
+             ...(job.request.type === "close" ? {} : creation),
+             acquireSchema() {
+               assertAccess();
++              // RACE PROBE (classify-906c2387-new): record every cold-open schema lease and its caller.
++              (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                .getBuiltinModule("node:fs")
++                .appendFileSync(
++                  process.env.RACE_OUT ?? "/tmp/race-probe.jsonl",
++                  `${JSON.stringify({ t: performance.now(), pid: process.pid, event: "acquireSchema", job: job.request.type, databasePath, test: (globalThis as { expect?: { getState?: () => { currentTestName?: string } } }).expect?.getState?.()?.currentTestName, stack: new Error("acquireSchema").stack })}\n`,
++                );
+               const acquire = () => acquireStateDatabaseSchemaLease(databasePath);
+               const lease = job.maintenanceScope ? job.maintenanceScope.run(acquire) : acquire();
+               schemaLease = lease;

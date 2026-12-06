@@ -1,0 +1,42 @@
+diff --git a/src/agents/command/attempt-execution.continue-work-token.test.ts b/src/agents/command/attempt-execution.continue-work-token.test.ts
+index 9fa8812eb8..de8ac1f135 100644
+--- a/src/agents/command/attempt-execution.continue-work-token.test.ts
++++ b/src/agents/command/attempt-execution.continue-work-token.test.ts
+@@ -204,12 +204,37 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
+   }
+ 
+   it("bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)", async () => {
++    // PROBE (classify-906c2387-new): measure runTurnOne -> hop-2 latency; keep the original 150 ms verdict.
++    let hop2At: number | undefined;
++    getReplyFromConfigMock.mockImplementation(async () => {
++      hop2At ??= performance.now();
++      return { text: "hop-2 ran" };
++    });
++    const turnStart = performance.now();
+     await runTurnOne("CONTINUE_WORK:1");
++    const turnEnd = performance.now();
+ 
+     // Let the post-turn scheduler arm + the (zero-delay) work timer fire.
+     await new Promise((resolve) => {
+       setTimeout(resolve, 150);
+     });
++    const callsAt150 = getReplyFromConfigMock.mock.calls.length;
++    const waitedEnd = performance.now();
++    await vi.waitFor(() => expect(getReplyFromConfigMock).toHaveBeenCalledTimes(1), {
++      timeout: 60_000,
++      interval: 2,
++    });
++    (await import("node:fs")).appendFileSync(
++      process.env.PROBE_OUT ?? "/tmp/cwt-probe.jsonl",
++      `${JSON.stringify({
++        label: process.env.PROBE_LABEL ?? "",
++        turnMs: Math.round(turnEnd - turnStart),
++        hop2AfterTurnMs: hop2At === undefined ? null : Math.round(hop2At - turnEnd),
++        timerWaitMs: Math.round(waitedEnd - turnEnd),
++        callsAt150,
++      })}\n`,
++    );
++    expect(callsAt150).toBe(1);
+ 
+     // hop-2: the work dispatcher re-drove the subagent session through the
+     // normal reply entrypoint with the work-wake trigger.

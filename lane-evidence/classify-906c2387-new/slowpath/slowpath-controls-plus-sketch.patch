@@ -1,0 +1,121 @@
+diff --git a/src/agents/command/attempt-execution.continue-work-token.test.ts b/src/agents/command/attempt-execution.continue-work-token.test.ts
+index 9fa8812eb8..b51276fc6a 100644
+--- a/src/agents/command/attempt-execution.continue-work-token.test.ts
++++ b/src/agents/command/attempt-execution.continue-work-token.test.ts
+@@ -18,12 +18,14 @@ import fs from "node:fs/promises";
+ import os from "node:os";
+ import path from "node:path";
+ import { expectDefined } from "@openclaw/normalization-core";
++import { createDeferred } from "../../../test/helpers/promise.js";
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import {
+   custodyStateForTest,
+   listCustodyRecordsForTest,
+   useContinuationCustodyTestState,
+ } from "../../auto-reply/continuation/custody/custody.test-support.js";
++import { markPendingWorkTurnStarted } from "../../auto-reply/continuation/work-store.js";
+ import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../config/config.js";
+ import type { SessionEntry } from "../../config/sessions.js";
+ import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
+@@ -35,9 +37,13 @@ import {
+ } from "../../infra/diagnostic-trace-context.js";
+ import { resetSystemEventsForTest } from "../../infra/system-events.js";
+ import { createTestPreparedRunAdmission } from "../admitted-run-context.test-support.js";
++import { createEnteredGate } from "../entered-gate.test-support.js";
+ import type { EmbeddedAgentRunResult } from "../embedded-agent.js";
+ import { runAgentAttempt } from "./attempt-execution.js";
+ 
++// SLOW-PATH CONTROL (classify-906c2387-new): spy on the durable turn-start fence hop-2 must commit.
++vi.mock("../../auto-reply/continuation/work-store.js", { spy: true });
++
+ const runEmbeddedAgentMock = vi.hoisted(() => vi.fn());
+ const runCliAgentMock = vi.hoisted(() => vi.fn());
+ const getReplyFromConfigMock = vi.hoisted(() => vi.fn());
+@@ -204,12 +210,15 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
+   }
+ 
+   it("bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)", async () => {
+-    await runTurnOne("CONTINUE_WORK:1");
+-
+-    // Let the post-turn scheduler arm + the (zero-delay) work timer fire.
+-    await new Promise((resolve) => {
+-      setTimeout(resolve, 150);
++    // hop-2 is the detached work timer's re-drive. Its durable reads have no time bound on a loaded
++    // CI pod, so wait on the re-drive itself; a missing one fails at the test timeout.
++    const hop2 = createDeferred();
++    getReplyFromConfigMock.mockImplementationOnce(async () => {
++      hop2.resolve();
++      return { text: "hop-2 ran" };
+     });
++    await runTurnOne("CONTINUE_WORK:1");
++    await hop2.promise;
+ 
+     // hop-2: the work dispatcher re-drove the subagent session through the
+     // normal reply entrypoint with the work-wake trigger.
+@@ -222,6 +231,66 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
+     expect((optsArg as { continuationTrigger?: string }).continuationTrigger).toBe("work-wake");
+   });
+ 
++  // SLOW-PATH CONTROLS (classify-906c2387-new). Hold hop-2's durable turn-start fence, the last
++  // durable step before getReplyFromConfig, as a loaded CI pod's slow SQLite round-trips would.
++  function holdTurnStartFence() {
++    const fence = createEnteredGate();
++    vi.mocked(markPendingWorkTurnStarted).mockImplementationOnce(async (work, runId) => {
++      await fence.wait();
++      return markPendingWorkTurnStarted(work, runId);
++    });
++    return fence;
++  }
++
++  it("SLOW-PATH CONTROL A (fixed 150 ms wait, as shipped): a fence slower than 150 ms reds", async () => {
++    const fence = holdTurnStartFence();
++    const hop2 = createEnteredGate();
++    getReplyFromConfigMock.mockImplementationOnce(async () => {
++      void hop2.wait();
++      return { text: "hop-2 ran" };
++    });
++    try {
++      await runTurnOne("CONTINUE_WORK:1");
++      await new Promise((resolve) => {
++        setTimeout(resolve, 150);
++      });
++      expect(getReplyFromConfigMock).toHaveBeenCalledTimes(1);
++    } finally {
++      // Drain the held re-drive so it cannot land in the next case.
++      fence.release();
++      await hop2.entered;
++      hop2.release();
++    }
++  });
++
++  it("SLOW-PATH CONTROL B (event wait, sketch): the same slow fence still re-drives hop-2", async () => {
++    const fence = holdTurnStartFence();
++    const hop2 = createEnteredGate();
++    getReplyFromConfigMock.mockImplementationOnce(async () => {
++      void hop2.wait();
++      return { text: "hop-2 ran" };
++    });
++    try {
++      await runTurnOne("CONTINUE_WORK:1");
++      // The detached work timer reached the fence; hop-2 has not run while the fence is held.
++      await fence.entered;
++      expect(getReplyFromConfigMock).not.toHaveBeenCalled();
++      fence.release();
++      // Wait on the re-drive itself, not on wall time; a missing re-drive fails at the test timeout.
++      await hop2.entered;
++    } finally {
++      fence.release();
++      hop2.release();
++    }
++    expect(getReplyFromConfigMock).toHaveBeenCalledTimes(1);
++    const [ctxArg, optsArg] = expectDefined(
++      getReplyFromConfigMock.mock.calls.at(0),
++      "getReplyFromConfig call",
++    );
++    expect((ctxArg as { SessionKey?: string }).SessionKey).toBe(sessionKey);
++    expect((optsArg as { continuationTrigger?: string }).continuationTrigger).toBe("work-wake");
++  });
++
+   it("does NOT re-drive when the final output carries no CONTINUE_WORK token", async () => {
+     await runTurnOne("(all done)");
+ 

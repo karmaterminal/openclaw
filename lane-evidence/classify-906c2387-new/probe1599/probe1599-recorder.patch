@@ -1,0 +1,32 @@
+diff --git a/src/state/openclaw-agent-db-lease-rows.ts b/src/state/openclaw-agent-db-lease-rows.ts
+index 1eac0809a6..c985fa6c85 100644
+--- a/src/state/openclaw-agent-db-lease-rows.ts
++++ b/src/state/openclaw-agent-db-lease-rows.ts
+@@ -35,6 +35,27 @@ export function clearAgentDatabaseLeaseVerifications(
+   // a test-removed directory closed by the idle-executor cap revoked the next database mid-read.
+   // A hard-linked twin of the deleted file is the accepted edge case.
+   const releasedPresent = isPathPresent(pathname);
++  // PROBE (classify-906c2387-new): record every call and where #1599 changed the decision.
++  {
++    const heldPaths = [...new Set([pathname, ...agentDatabaseLeasePaths(database)])];
++    const preFix = heldPaths.filter((held) => mayShareAgentDatabaseFile(held, pathname));
++    const postFix = heldPaths.filter(
++      (held) => held === pathname || (releasedPresent && mayShareAgentDatabaseFile(held, pathname)),
++    );
++    fs.appendFileSync(
++      process.env.PROBE1599_OUT ?? "/tmp/probe1599.jsonl",
++      `${JSON.stringify({
++        file: process.env.VITEST_POOL_ID ?? "",
++        test: (globalThis as { expect?: { getState?: () => { currentTestName?: string; testPath?: string } } }).expect?.getState?.(),
++        pathname,
++        releasedPresent,
++        held: heldPaths.length,
++        preFixRevoked: preFix.length,
++        postFixRevoked: postFix.length,
++        diverges: preFix.length !== postFix.length,
++      })}\n`,
++    );
++  }
+   for (const held of new Set([pathname, ...agentDatabaseLeasePaths(database)])) {
+     if (held === pathname || (releasedPresent && mayShareAgentDatabaseFile(held, pathname))) {
+       invalidateOpenClawAgentDatabaseValidation(held, "a lease release without a confirmed close");
