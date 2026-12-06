@@ -1588,7 +1588,6 @@ describe("subagent registry lifecycle hardening", () => {
       guard.release();
       await awaitGateBeforeSettlement(deleteDispatch.entered, cleanup, "Delete was not dispatched");
       expect(readLifecycleRun(entry).deleteCleanupDispatchedAt).toBeTypeOf("number");
-
       expect(
         markSubagentRunPausedAfterYield({
           entry: structuredClone(readLifecycleRun(entry)),
