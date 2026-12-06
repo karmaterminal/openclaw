@@ -211,6 +211,10 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
       return { text: "hop-2 ran" };
     });
     await runTurnOne("CONTINUE_WORK:1");
+    // Exactly one durable wake: with zero delay a second one would re-drive again in the same pass.
+    expect(
+      await listCustodyRecordsForTest({ ownerSessionKey: sessionKey, kinds: ["work"] }),
+    ).toHaveLength(1);
 
     // The detached work timer re-drives after durable round trips with no time bound on a loaded
     // runner (up to 698 ms at CPUQuota 50 %): wait on the call itself; 10 s bounds a missing hop.
