@@ -1,0 +1,7 @@
+START 2026-12-06T05:28:44Z sha=7e596ee0 head=7e596ee06d which=cl16 node=v26.12.1 loadavg_before=3.95 5.79 5.52
+✓ |infra| src/agents/subagents/registry/subagent-registry-lifecycle.test.ts > subagent registry lifecycle hardening > rejects a yield after direct delete cleanup has been dispatched 234ms
+Test Files  58 passed | 1 skipped (59)
+Tests  712 passed | 12 skipped (724)
+Duration  768.53s (tests 79%, transform 11%, import 9%, setup 2%)
+end (exit 0)
+END 2026-12-06T05:42:34Z rc=0 wall=830.3 loadavg_after=5.01 4.99 5.23

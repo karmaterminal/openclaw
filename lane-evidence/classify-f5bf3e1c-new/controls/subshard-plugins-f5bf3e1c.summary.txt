@@ -1,0 +1,19 @@
+START 2026-12-06T05:44:10Z sha=f5bf3e1c head=13b372fbfa which=plugins node=v26.12.1 loadavg_before=3.53 4.60 5.06
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > records a native host mismatch while preserving unrelated channel accounts 684ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > validates hardlink placements through recovery 139ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > validates copy placements through recovery 333ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: false, aliased: false) 36ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device archive native artifacts (hoisted: false, aliased: false) 23ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: true, aliased: true) 32ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > captures native companions into state on another filesystem 17ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps temporary native inspections from hardlinking rehearsal companions 30ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected state root within one cache 961ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected temporary placement within one cache 920ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected publication root within one cache 1500ms
+ × |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: false) 39ms
+ × |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: true) 14ms
+ FAIL  |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: false)
+ FAIL  |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: true)
+ Test Files  1 failed | 514 passed | 2 skipped (517)
+   Duration  1727.06s (tests 54%, import 22%, transform 15%, setup 9%)
+END 2026-12-06T06:15:02Z rc=1 wall=1851.7 loadavg_after=5.01 5.34 5.34

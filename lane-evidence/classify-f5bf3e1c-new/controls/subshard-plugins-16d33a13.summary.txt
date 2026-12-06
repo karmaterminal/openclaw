@@ -1,0 +1,21 @@
+START 2026-12-06T05:44:10Z sha=16d33a13 head=16d33a1389 which=plugins node=v26.12.1 loadavg_before=3.53 4.60 5.06
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > records a native host mismatch while preserving unrelated channel accounts 660ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > validates hardlink placements through recovery 146ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > validates copy placements through recovery 346ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: false, aliased: false) 44ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device archive native artifacts (hoisted: false, aliased: false) 25ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > handles cross-device npm native artifacts (hoisted: true, aliased: true) 39ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > captures native companions into state on another filesystem 25ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps temporary native inspections from hardlinking rehearsal companions 31ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected state root within one cache 1007ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected temporary placement within one cache 999ms
+ ✓ |plugins| src/plugins/plugin-generation-artifact.native-reference.test.ts > keeps native admission in its selected publication root within one cache 1403ms
+ × |plugins| src/plugins/doctor-contract-artifact.test.ts > Doctor artifact hash and loading agreement > keeps the selected bytes consistent across source and built hosts 60478ms
+ × |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: false) 41ms
+ × |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: true) 12ms
+ FAIL  |plugins| src/plugins/doctor-contract-artifact.test.ts > Doctor artifact hash and loading agreement > keeps the selected bytes consistent across source and built hosts
+ FAIL  |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: false)
+ FAIL  |plugins| src/plugins/effective-plugin-ids.setup.test.ts > prepares cold setup before resolving effective plugin ids (metadata snapshot: true)
+ Test Files  2 failed | 513 passed | 2 skipped (517)
+   Duration  1746.07s (tests 55%, import 21%, transform 15%, setup 9%)
+END 2026-12-06T06:15:26Z rc=1 wall=1876.0 loadavg_after=4.33 5.15 5.28
