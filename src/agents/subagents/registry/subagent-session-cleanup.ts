@@ -219,6 +219,7 @@ export async function deleteSubagentSessionForCleanup(
         }
       }
     : undefined;
+  let awaitingGatewayExecution = false;
   try {
     await params.onBeforeDispatch?.();
     const run = async () => {
@@ -239,7 +240,9 @@ export async function deleteSubagentSessionForCleanup(
             assertCurrent();
           };
           // Join the captured Gateway before yielding; its closed ingress is not this cleanup's owner.
+          awaitingGatewayExecution = true;
           return context.trackExecution(async () => {
+            awaitingGatewayExecution = false;
             assertOwner();
             await prepareDispatchCurrent?.();
             const { deleteGatewaySession } = await loadSubagentSessionCleanupRuntime();
@@ -281,10 +284,11 @@ export async function deleteSubagentSessionForCleanup(
     if (isSessionLifecycleChangedGatewayError(error)) {
       return "changed";
     }
-    // A bound cleanup retries into the same Gateway, whose closed execution scope never
-    // reopens, so no retry can delete the child: report the failure once.
+    // The captured Gateway refused to start the delete. Its closed execution scope never
+    // reopens and every retry dispatches into it, so report the failure once. A closed scope
+    // met before dispatch or inside the joined delete keeps the ordinary retry.
     const deleteFailureRetries =
-      params.gatewayBinding?.resolveGatewayContext && error instanceof AsyncWorkScopeClosedError
+      awaitingGatewayExecution && error instanceof AsyncWorkScopeClosedError
         ? 0
         : (params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES);
     log.warn(

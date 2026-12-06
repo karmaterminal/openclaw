@@ -233,32 +233,49 @@ describe("deleteSubagentSessionForCleanup", () => {
   describe("bound to a Gateway", () => {
     const cleanupInto = (
       trackExecution: (run: () => Promise<void>) => Promise<void>,
-      onError?: (error: unknown) => void,
-    ) =>
-      deleteSubagentSessionForCleanup({
+      params?: Partial<Parameters<typeof deleteSubagentSessionForCleanup>[0]>,
+    ) => {
+      const context = { trackExecution };
+      return deleteSubagentSessionForCleanup({
         callGateway: async () => {
           throw new Error("a bound cleanup dispatches through its Gateway");
         },
         gatewayBinding: {
-          resolveGatewayContext: (() => ({ trackExecution })) as unknown as GatewayContextResolver,
+          resolveGatewayContext: (() => context) as unknown as GatewayContextResolver,
         },
         isCurrent: () => true,
         childSessionKey: "agent:main:subagent:bound",
         ...cleanupSessionIdentity,
         deleteFailureRetries: 1,
-        onError,
+        ...params,
       });
+    };
+    const closedScope = async () => {
+      throw new AsyncWorkScopeClosedError();
+    };
 
-    it("still retries an ordinary delete failure with one fewer retry", async () => {
-      const trackExecution = vi.fn(async () => {
-        throw new Error("transient Gateway failure");
-      });
-
-      await expect(cleanupInto(trackExecution)).resolves.toBe("failed");
+    it.each([
+      [
+        "an ordinary delete failure",
+        () =>
+          cleanupInto(async () => {
+            throw new Error("transient Gateway failure");
+          }),
+      ],
+      // Only the Gateway's own refusal is final: these closed scopes are the registry's.
+      [
+        "a closed scope before dispatch",
+        () => cleanupInto((run) => run(), { onBeforeDispatch: closedScope }),
+      ],
+      [
+        "a closed scope inside the joined Gateway",
+        () => cleanupInto((run) => run(), { prepareCurrent: closedScope }),
+      ],
+    ])("still retries %s with one fewer retry", async (_failure, cleanup) => {
+      await expect(cleanup()).resolves.toBe("failed");
       expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(20_000);
 
-      expect(trackExecution).toHaveBeenCalledTimes(2);
       expect(
         logWarnMock.mock.calls.map(([line]) => /retriesRemaining=(\d+)/.exec(String(line))?.[1]),
       ).toEqual(["1", "0"]);
@@ -271,7 +288,7 @@ describe("deleteSubagentSessionForCleanup", () => {
       await closed.drain();
       const onError = vi.fn();
 
-      await expect(cleanupInto((run) => closed.track(run), onError)).resolves.toBe("failed");
+      await expect(cleanupInto((run) => closed.track(run), { onError })).resolves.toBe("failed");
       expect(vi.getTimerCount()).toBe(0);
       await vi.advanceTimersByTimeAsync(20_000);
 
