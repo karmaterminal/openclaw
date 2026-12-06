@@ -1,0 +1,56 @@
+[shard:agentic-control-plane-agent-chat-hosted-2] [sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[shard:agentic-control-plane-agent-chat-hosted-2] [sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.devicePairSetupChanges
+[shard:agentic-control-plane-agent-chat-hosted-2] [sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.agent-execution-shutdown.test.ts > Gateway detached execution during graceful > settles the original command and finalizer before retiring its Gateway 3189ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves an archived conversation on expired restore failure 5072ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/work-only under {"harness":"enabled"} 2470ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects work-provider/work-only under {"harness":"denied","denied":true} 1858ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > create selects main-provider/main-only under {"agentAllow":["work-provider/work-only"],"explicitAgent":true,"denied":true} 1519ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves an archived conversation on source-missing restore failure 5055ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/uncataloged under {"globalAllow":["main-provider/main-only"],"agentAllow":[]} 2139ms
+[shard:agentic-control-plane-agent-chat-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=164011.0ms
+[shard:agentic-control-plane-agent-chat-hosted-2] [gateway] startup phase: gateway.server-start-import 0.3ms total=164011.2ms start=164011.0ms rssMb=1324.4 heapUsedMb=577.1 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects agent-choice under {"globalAllow":["main-provider/main-only"],"agentAllow":["work-provider/work-only"],"explicitAgent":true,"globalAlias":"shared-choice","agentAlias":"agent-choice"} 1751ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ×  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice 1006ms
+[shard:agentic-control-plane-agent-chat-hosted-2]    → Internal state ownership error at /tmp/oc5c48b7/.oc-ci-tmp/sapQ/t/oc-vt-KD5nXU/oc-vt-L1mgnn/openclaw-gateway-home-v0Pzd5/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for main-provider/main-only 1462ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.agent.gateway-server-agent-b.test.ts > write-scoped callers cannot reset conversations via agent 1779ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: false) 2597ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.agent.gateway-server-agent-b.test.ts > a hanging agent dispatch durably admits its turn before ACK and completion 1978ms
+[shard:agentic-control-plane-agent-chat-hosted-2] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  FAIL   gateway-server (gateway-server-parallel)  src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice
+[shard:agentic-control-plane-agent-chat-hosted-2] StateDatabaseMaintenanceScopeError: Internal state ownership error at /tmp/oc5c48b7/.oc-ci-tmp/sapQ/t/oc-vt-KD5nXU/oc-vt-L1mgnn/openclaw-gateway-home-v0Pzd5/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertMaintenance src/infra/gateway-state-owner.ts:689:13
+[shard:agentic-control-plane-agent-chat-hosted-2]     687|     const scope = captured ? captured.maintenanceScope : getOpenClawDa…
+[shard:agentic-control-plane-agent-chat-hosted-2]     688|     if (!scope) {
+[shard:agentic-control-plane-agent-chat-hosted-2]     689|       throw new StateDatabaseMaintenanceScopeError(databasePath);
+[shard:agentic-control-plane-agent-chat-hosted-2]        |             ^
+[shard:agentic-control-plane-agent-chat-hosted-2]     690|     }
+[shard:agentic-control-plane-agent-chat-hosted-2]     691|     scope.assertDatabaseAccess(databasePath);
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertStateDatabaseAccessAtOwnerPath src/infra/gateway-state-owner.ts:703:7
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertStateDatabaseReadAtOwnerPath src/infra/gateway-state-owner.ts:557:5
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ heartbeat src/infra/gateway-state-owner.ts:623:11
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ Object.assertAccess src/infra/sqlite-worker-broker-reply.ts:191:15
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ src/infra/sqlite-worker-operation-admission.ts:439:66
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ grant src/infra/sqlite-worker-operation-admission.ts:439:26
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  Test Files  1 failed | 12 passed (13)
+[shard:agentic-control-plane-agent-chat-hosted-2]       Tests  1 failed | 91 passed (92)
+[shard:agentic-control-plane-agent-chat-hosted-2]    Start at  09:00:18
+[shard:agentic-control-plane-agent-chat-hosted-2]    Duration  184.45s (tests 82%, transform 14%, import 3%, worker 1%)
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓  gateway-server (gateway-server-parallel)  src/gateway/server.sessions.create.attachments.test.ts > follow-up attachment reaches the prepared worktree with its original bytes 9675ms
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  Test Files  13 passed (13)
+[shard:agentic-control-plane-agent-chat-hosted-2]       Tests  113 passed (113)
+[shard:agentic-control-plane-agent-chat-hosted-2]    Start at  09:03:23
+[shard:agentic-control-plane-agent-chat-hosted-2]    Duration  146.82s (tests 91%, transform 5%, import 3%)
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:resources] logicalCpuCount=20 totalMemoryBytes=130661138432 requested plans=1 admitted plans=1
+[shard:resource-snapshot] {"phase":"start","uptimeSeconds":3670605.31,"cpuModel":"unknown","loadAverage":[1.85,2.13,2.35],"freeMemoryBytes":116487241728,"availableMemoryBytes":18012536832,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.00 avg60=0.01 avg300=0.07 total=12425365775\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.00 avg60=0.00 avg300=0.00 total=1822951270\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1742095325","io":"some avg10=0.00 avg60=0.01 avg300=0.03 total=21914566208\nfull avg10=0.00 avg60=0.00 avg300=0.03 total=21000668809"}}
+{"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}

@@ -1,0 +1,53 @@
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > preserves file_inherit,directory_inherit ACLs like native Git checkout
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > reevaluates destination ACLs before reusing a clean template
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > does not transplant ACLs from a cached template root
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > uses Git if parent ACLs change during native cloning
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > uses Git if template ACLs change during native cloning
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > uses Git when ACL inspection is unavailable
+[shard:core-runtime-infra-storage-state-hosted-9]  ↓  infra  src/agents/worktrees/service.apfs.test.ts > managed worktrees on native APFS > clones through creation, independent provisioning, restore, invalidation and cleanup
+[shard:core-runtime-infra-storage-state-hosted-9]  ×  infra  src/agents/command/attempt-execution.continue-work-token.test.ts > subagent CONTINUE_WORK token self-continuation (token-form parity) > bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes) 5288ms
+[shard:core-runtime-infra-storage-state-hosted-9]    → expected "vi.fn()" to be called 1 times, but got 0 times
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-node-authority.test.ts > webchat admission to plugin node duplex authority > carries only current admitted Full through the request envelope: admission (policy) 5764ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/agents/command/attempt-execution.continue-work-token.test.ts > subagent CONTINUE_WORK token self-continuation (token-form parity) > does NOT re-drive when the final output carries no CONTINUE_WORK token 4094ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/agents/command/attempt-execution.continue-work-token.test.ts > subagent CONTINUE_WORK token self-continuation (token-form parity) > captures active internal trace context for spawn-init bracket work when opts are empty 4514ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-node-authority.test.ts > webchat admission to plugin node duplex authority > carries only current admitted Full through the request envelope: gateway (startup) 6320ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > suppresses progress callbacks after message-tool-only delivery completes 4719ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > settles the continuation metadata of a Discord message-tool-only turn 443ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > settles the continuation metadata of a silent turn 389ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > settles failed recording without replaying the turn 410ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > clears run ownership when model preflight fails 31ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/agents/command/attempt-execution.continue-work-token.test.ts > subagent CONTINUE_WORK token self-continuation (token-form parity) > prefers inherited trusted opts traceparent over active context 4916ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > preserves message-tool-only suppression across fallback candidates 1234ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/auto-reply/reply/agent-runner-execution-message-tools.test.ts > keeps progress callbacks active after message-tool-only reads 550ms
+[shard:core-runtime-infra-storage-state-hosted-9]  ✓  infra  src/cli/update-cli.candidate-admission.test.ts > update-cli > candidate admission: keeps dry-run on installed checks without staging 2111ms
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9] ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9]  FAIL   infra  src/agents/command/attempt-execution.continue-work-token.test.ts > subagent CONTINUE_WORK token self-continuation (token-form parity) > bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)
+[shard:core-runtime-infra-storage-state-hosted-9] AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+[shard:core-runtime-infra-storage-state-hosted-9]  ❯ src/agents/command/attempt-execution.continue-work-token.test.ts:216:36
+[shard:core-runtime-infra-storage-state-hosted-9]     214|     // hop-2: the work dispatcher re-drove the subagent session throug…
+[shard:core-runtime-infra-storage-state-hosted-9]     215|     // normal reply entrypoint with the work-wake trigger.
+[shard:core-runtime-infra-storage-state-hosted-9]     216|     expect(getReplyFromConfigMock).toHaveBeenCalledTimes(1);
+[shard:core-runtime-infra-storage-state-hosted-9]        |                                    ^
+[shard:core-runtime-infra-storage-state-hosted-9]     217|     const [ctxArg, optsArg] = expectDefined(
+[shard:core-runtime-infra-storage-state-hosted-9]     218|       getReplyFromConfigMock.mock.calls.at(0),
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9]  Test Files  1 failed | 60 passed | 3 skipped (64)
+[shard:core-runtime-infra-storage-state-hosted-9]       Tests  1 failed | 687 passed | 16 skipped (704)
+[shard:core-runtime-infra-storage-state-hosted-9]    Start at  10:17:48
+[shard:core-runtime-infra-storage-state-hosted-9]    Duration  438.90s (tests 84%, import 8%, transform 6%, setup 2%)
+[shard:core-runtime-infra-storage-state-hosted-9] 
+[shard:core-runtime-infra-storage-state-hosted-9] [test] failed 1 Vitest shard in 494.17s
+[shard:core-runtime-infra-storage-state-hosted-9] [test] FAILED (exit 1)
+[shard:core-runtime-infra-storage-state#selector-1855-718a3c4beb8f#generation-02228218ea7b#part-9-of-31#include-64-6ee9327f9bcb] end (exit 1)
+[shard-failure:core-runtime-infra-storage-state-hosted-9] FAILED (exit 1)
+[shard-failure:core-runtime-infra-storage-state-hosted-9:tail] sqlite-writer-admission-client.test.ts > refuses cleanup effects when the borrowed physical identity changes: birthtime 3ms
+[shard-failure:core-runtime-infra-storage-state-hosted-9:tail]  ✓  infra  src/infra/sqlite-writer-admission-client.test.ts > keeps worker admission requests independent of host lock-record loading 369ms
+[shard:resources] logicalCpuCount=16 totalMemoryBytes=67261194240 requested plans=1 admitted plans=1
+[shard:resource-snapshot] {"phase":"start","uptimeSeconds":3679249.57,"cpuModel":"AMD Ryzen 9 5900HX with Radeon Graphics","loadAverage":[3.52,4.27,4.45],"freeMemoryBytes":43275894784,"availableMemoryBytes":33144832000,"constrainedMemoryBytes":34359738368,"pressure":{"cpu":"some avg10=0.19 avg60=0.69 avg300=0.89 total=40990726538\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0","memory":"some avg10=0.24 avg60=2.20 avg300=2.38 total=11689910802\nfull avg10=0.24 avg60=2.16 avg300=2.34 total=11060616305","io":"some avg10=0.48 avg60=1.23 avg300=1.68 total=67786659862\nfull avg10=0.47 avg60=0.87 av
+TEST_GATE: 1 deterministic test FAIL -> FAIL
+{"plan_concurrency_requested":1,"plan_concurrency":1,"upstream_workers":4,"memory_cap_workers":6,"workers":4,"capped_by":"none","share":{"slots":1,"cpus":8,"memory_bytes":34359738368,"constrained":false},"host":{"cpus":8,"memory_bytes":34359738368,"in_pod":true,"sources":{"cpus":"pod CPU request 8 (cgroup cpu.weight 313)","memory":"cgroup memory.max 34359738368 bytes"}}}
