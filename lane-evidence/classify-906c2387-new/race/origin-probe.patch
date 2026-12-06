@@ -1,0 +1,93 @@
+diff --git a/src/infra/sqlite-worker-broker-reply.ts b/src/infra/sqlite-worker-broker-reply.ts
+index 33b6d1b998..f7757f998c 100644
+--- a/src/infra/sqlite-worker-broker-reply.ts
++++ b/src/infra/sqlite-worker-broker-reply.ts
+@@ -188,7 +188,18 @@ export async function dispatchSqliteWorkerJob(
+               schemaLease: schemaLease ?? job.cleanupAccess,
+             };
+             if (assertStateAccess) {
+-              assertStateAccess(captured);
++              try {
++                assertStateAccess(captured);
++              } catch (error) {
++                // RACE PROBE (classify-906c2387-new): record the refused grant and its job.
++                (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                  .getBuiltinModule("node:fs")
++                  .appendFileSync(
++                    process.env.RACE_OUT ?? "/tmp/race-probe.jsonl",
++                    `${JSON.stringify({ t: performance.now(), pid: process.pid, event: "grant-refused", name: (error as Error).name, job: job.request.type, databasePath: actor?.databasePath, test: (globalThis as { expect?: { getState?: () => { currentTestName?: string; testPath?: string } } }).expect?.getState?.()?.currentTestName, stack: new Error("grant").stack, origin: (job as unknown as { originStack?: string }).originStack })}\n`,
++                  );
++                throw error;
++              }
+             } else {
+               // Closing still services native cleanup under its original schema custody.
+               actor?.stateAccess.assertReadAllowed(captured);
+@@ -211,8 +222,23 @@ export async function dispatchSqliteWorkerJob(
+             ...(job.request.type === "close" ? {} : creation),
+             acquireSchema() {
+               assertAccess();
++              // RACE PROBE (classify-906c2387-new): record every cold-open schema lease and its caller.
++              (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++                .getBuiltinModule("node:fs")
++                .appendFileSync(
++                  process.env.RACE_OUT ?? "/tmp/race-probe.jsonl",
++                  `${JSON.stringify({ t: performance.now(), pid: process.pid, event: "acquireSchema", job: job.request.type, databasePath, test: (globalThis as { expect?: { getState?: () => { currentTestName?: string } } }).expect?.getState?.()?.currentTestName, stack: new Error("acquireSchema").stack, origin: (job as unknown as { originStack?: string }).originStack })}\n`,
++                );
+               const acquire = () => acquireStateDatabaseSchemaLease(databasePath);
+               const lease = job.maintenanceScope ? job.maintenanceScope.run(acquire) : acquire();
++              // WIDEN PROBE (classify-906c2387-new): keep the cold-open schema window open RACE_HOLD_MS longer.
++              const holdMs = Number(process.env.RACE_HOLD_MS ?? 0);
++              if (holdMs > 0) {
++                const releaseNow = lease.release.bind(lease);
++                (lease as { release: () => void }).release = () => {
++                  setTimeout(releaseNow, holdMs);
++                };
++              }
+               schemaLease = lease;
+               job.maintenanceScope?.own(lease, "shared-resources", () => lease.release());
+               return lease;
+diff --git a/src/infra/sqlite-worker-broker.ts b/src/infra/sqlite-worker-broker.ts
+index 2952a29778..194d53538c 100644
+--- a/src/infra/sqlite-worker-broker.ts
++++ b/src/infra/sqlite-worker-broker.ts
+@@ -539,6 +539,13 @@ export class SqliteWorkerBroker {
+       reject: result.reject,
+       detach: () => signal?.removeEventListener("abort", abort),
+     };
++    // ORIGIN PROBE (classify-906c2387-new): keep the enqueuing caller's async stack on the job.
++    {
++      const limit = Error.stackTraceLimit;
++      Error.stackTraceLimit = 80;
++      (job as unknown as { originStack?: string }).originStack = new Error("origin").stack;
++      Error.stackTraceLimit = limit;
++    }
+     const abort = () => {
+       job.custody.cancel();
+       const index = slot.queue.indexOf(job);
+diff --git a/src/infra/sqlite-worker-operation-admission.ts b/src/infra/sqlite-worker-operation-admission.ts
+index 5c400c17d9..4a9b1a9ada 100644
+--- a/src/infra/sqlite-worker-operation-admission.ts
++++ b/src/infra/sqlite-worker-operation-admission.ts
+@@ -491,6 +491,22 @@ function createOperationAdmission(
+           authority.lease ??= authority.acquireSchema();
+           authority.assertAccess();
+           authority.lease.assertCurrent();
++          // SLOW-OPEN PROBE (classify-906c2387-new): a slow pod's cold open holds the schema lease longer.
++          const slowOpenMs = Number(process.env.RACE_SLOW_OPEN_MS ?? 0);
++          if (slowOpenMs > 0) {
++            preparing = true;
++            const callbacksAtGrant = currentCallbacks;
++            setTimeout(() => {
++              try {
++                callbacksAtGrant?.inOwnerContext(() => grant());
++              } catch (error) {
++                refuse(decision, error, "authority");
++              } finally {
++                finishDecision();
++              }
++            }, slowOpenMs);
++            return;
++          }
+           grant();
+         });
+       } else {
