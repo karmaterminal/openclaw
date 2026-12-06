@@ -19,7 +19,7 @@ umask 022
 cd "$dir" || exit 2
 mkdir -p "$EVID/subshard"
 log="$EVID/subshard/$which-$sha-$(printf '%02d' "$iter").log"
-if [ -f "$log" ] && grep -q '^END ' "$log"; then echo "skip $log"; exit 0; fi
+if [ -e "$log" ]; then echo "skip (started elsewhere) $log"; exit 0; fi
 # The group's own env (OPENCLAW_VITEST_MAX_WORKERS) is overridden to 1 worker locally.
 groups="[$(python3 -I -c 'import json,sys; g=json.load(open(sys.argv[1])); g["env"]=None; print(json.dumps(g,separators=(",",":")))' "$group")]"
 {

@@ -18,3 +18,7 @@
 {"label":"q50-ci-1","turnMs":7501,"hop2AfterTurnMs":308,"timerWaitMs":233,"callsAt150":0}
 {"label":"q100-ci-2","turnMs":3726,"hop2AfterTurnMs":177,"timerWaitMs":150,"callsAt150":0}
 {"label":"q50-ci-2","turnMs":7323,"hop2AfterTurnMs":294,"timerWaitMs":284,"callsAt150":0}
+{"label":"q100-ci-3","turnMs":3466,"hop2AfterTurnMs":187,"timerWaitMs":172,"callsAt150":0}
+{"label":"q50-ci-3","turnMs":8203,"hop2AfterTurnMs":698,"timerWaitMs":229,"callsAt150":0}
+{"label":"q100-ci-4","turnMs":3900,"hop2AfterTurnMs":120,"timerWaitMs":150,"callsAt150":1}
+{"label":"q50-ci-4","turnMs":7511,"hop2AfterTurnMs":589,"timerWaitMs":302,"callsAt150":0}

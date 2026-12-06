@@ -1,0 +1,40 @@
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice
+StateDatabaseMaintenanceScopeError: Internal state ownership error at /tmp/oc-vt-SDbyu4/openclaw-gateway-home-RdzRo1/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+ ❯ assertMaintenance src/infra/gateway-state-owner.ts:689:13
+    687|     const scope = captured ? captured.maintenanceScope : getOpenClawDa…
+    688|     if (!scope) {
+    689|       throw new StateDatabaseMaintenanceScopeError(databasePath);
+       |             ^
+    690|     }
+    691|     scope.assertDatabaseAccess(databasePath);
+ ❯ assertStateDatabaseAccessAtOwnerPath src/infra/gateway-state-owner.ts:703:7
+ ❯ assertStateDatabaseReadAtOwnerPath src/infra/gateway-state-owner.ts:557:5
+ ❯ assertStateDatabaseReadAllowed src/infra/gateway-state-owner.ts:526:3
+ ❯ Object.assertOpenClawStateDatabaseOpenAllowed src/state/openclaw-state-db-cache.ts:444:5
+ ❯ Object.assertCurrent src/state/openclaw-state-read-operation.ts:155:34
+ ❯ prepareDispatch src/state/openclaw-state-read-worker.ts:359:21
+ ❯ prepareWorkerTaskInput packages/worker-runtime/src/worker-task-pool-owned.ts:269:12
+ ❯ packages/worker-runtime/src/worker-task-pool-core.ts:422:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice
+StateDatabaseMaintenanceScopeError: Internal state ownership error at /tmp/oc-vt-SDbyu4/openclaw-gateway-home-RdzRo1/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+ ❯ assertMaintenance src/infra/gateway-state-owner.ts:689:13
+    687|     const scope = captured ? captured.maintenanceScope : getOpenClawDa…
+    688|     if (!scope) {
+    689|       throw new StateDatabaseMaintenanceScopeError(databasePath);
+       |             ^
+    690|     }
+    691|     scope.assertDatabaseAccess(databasePath);
+ ❯ assertStateDatabaseAccessAtOwnerPath src/infra/gateway-state-owner.ts:703:7
+ ❯ assertStateDatabaseAccessAllowed src/infra/gateway-state-owner.ts:578:3
+ ❯ assertOpenClawStateDatabaseOpenAllowed src/state/openclaw-state-db-cache.ts:444:5
+ ❯ Object.assertOpenClawStateDatabaseFreshOpenAllowedAtPath src/state/openclaw-state-db-cache.ts:472:3
+ ❯ withFreshOpenClawStateDatabaseReadOnly src/state/openclaw-state-db-readonly.ts:385:30
+ ❯ withExistingOpenClawStateDatabaseReadOnly src/state/openclaw-state-db-readonly.ts:488:7
+ ❯ readRegisteredAgentDatabases src/state/openclaw-agent-db-registry-listing.ts:468:14
+ ❯ listOpenClawRegisteredAgentDatabases src/state/openclaw-agent-db-registry-listing.ts:495:37
+ ❯ releaseGatewaySessionStoreFixture src/gateway/test/server-sessions-resources.test-helpers.ts:111:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯

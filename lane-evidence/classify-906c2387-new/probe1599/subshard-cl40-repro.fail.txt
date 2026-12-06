@@ -1,0 +1,40 @@
+[shard:agentic-control-plane-agent-chat-hosted-2]  FAIL  |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice
+[shard:agentic-control-plane-agent-chat-hosted-2] StateDatabaseMaintenanceScopeError: Internal state ownership error at /tmp/oc-vt-dV5263/oc-vt-khtXjF/openclaw-gateway-home-44lvNC/.openclaw/state/openclaw.sqlite: this process holds maintenance ownership without an active schema lease or maintenance scope. Retry the command; if it persists, report this error.
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertMaintenance src/infra/gateway-state-owner.ts:689:13
+[shard:agentic-control-plane-agent-chat-hosted-2]     687|     const scope = captured ? captured.maintenanceScope : getOpenClawDa…
+[shard:agentic-control-plane-agent-chat-hosted-2]     688|     if (!scope) {
+[shard:agentic-control-plane-agent-chat-hosted-2]     689|       throw new StateDatabaseMaintenanceScopeError(databasePath);
+[shard:agentic-control-plane-agent-chat-hosted-2]        |             ^
+[shard:agentic-control-plane-agent-chat-hosted-2]     690|     }
+[shard:agentic-control-plane-agent-chat-hosted-2]     691|     scope.assertDatabaseAccess(databasePath);
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertStateDatabaseAccessAtOwnerPath src/infra/gateway-state-owner.ts:703:7
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ assertStateDatabaseReadAtOwnerPath src/infra/gateway-state-owner.ts:557:5
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ heartbeat src/infra/gateway-state-owner.ts:623:11
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ Object.assertAccess src/infra/sqlite-worker-broker-reply.ts:191:15
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ src/infra/sqlite-worker-operation-admission.ts:439:66
+[shard:agentic-control-plane-agent-chat-hosted-2]  ❯ grant src/infra/sqlite-worker-operation-admission.ts:439:26
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  Test Files  1 failed | 12 passed (13)
+[shard:agentic-control-plane-agent-chat-hosted-2]       Tests  1 failed | 91 passed (92)
+[shard:agentic-control-plane-agent-chat-hosted-2]    Start at  04:20:15
+[shard:agentic-control-plane-agent-chat-hosted-2]    Duration  510.14s (tests 77%, transform 20%, import 2%)
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] [test] starting test/vitest/vitest.gateway-server.config.ts
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2]  RUN  v5.0.5 /tmp/classify-906c2387-wt.qF9xQn/probe1599-906c2387
+[shard:agentic-control-plane-agent-chat-hosted-2] 
+[shard:agentic-control-plane-agent-chat-hosted-2] [gateway] startup phase: gateway.server-start-import starting total=17233.5ms
+[shard:agentic-control-plane-agent-chat-hosted-2] [gateway] startup phase: gateway.server-start-import 0.4ms total=17233.9ms start=17233.5ms rssMb=640.9 heapUsedMb=453.3 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete protects the sole explicit agent's global session before cleanup 1895ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rejects main and aborts active runs 1830ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete preserves locked archived sessions and deletes ordinary archived sessions 1679ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete removes a locked plugin-owned session from its persisted alias 3056ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete interrupts work admitted before runtime registration 1802ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rechecks expected session id before interrupting replacement work 1358ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rechecks expected updated at before interrupting replacement work 1321ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rejects a replacement with the same updated-at timestamp 1182ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rejects a same-key successor created during controller cancellation without a caller identity guard 1124ms
+[shard:agentic-control-plane-agent-chat-hosted-2]  ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.delete-lifecycle.test.ts > sessions.delete rejects a same-key successor created during cleanup without a caller identity guard 1167ms
