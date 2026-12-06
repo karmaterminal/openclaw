@@ -735,8 +735,8 @@ export async function scheduleContinuationWork(
     );
     registerIdleRetry(params.sessionKey, { kind: "reply-run-ended" });
   }
-  // Defer even zero-delay work until callers can persist advanced chain state.
-  await armNextWorkTimer(params.sessionKey, enqueueResult.work.dueAt);
+  // NEGATIVE CONTROL N1 (cwt-event-wait, never merge): the durable record is enqueued but its
+  // wake timer is never armed, so hop-2 never re-drives the session.
   return {
     scheduled: true,
     capped: false,
