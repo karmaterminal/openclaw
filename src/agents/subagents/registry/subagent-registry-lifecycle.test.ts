@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { awaitGateBeforeSettlement, withinTest } from "../../../../test/helpers/promise.js";
+import { hasLiveContinuationCustody } from "../../../auto-reply/continuation/work-store.js";
 import { getRuntimeConfig } from "../../../config/config.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../../config/io.js";
 import * as sessionAccessor from "../../../config/sessions/session-accessor.js";
@@ -128,6 +129,7 @@ type AnnounceFlowOutcome = Awaited<
   ReturnType<LifecycleControllerParams["runSubagentAnnounceFlow"]>
 >;
 
+vi.mock("../../../auto-reply/continuation/work-store.js", { spy: true });
 vi.mock("../../../config/config.js", { spy: true });
 vi.mock("../../../context-engine/init.js", () => ({ ensureContextEnginesInitialized: vi.fn() }));
 // mock-isolation: Lifecycle fixtures supply their own registries without loading installed plugins.
@@ -1561,34 +1563,46 @@ describe("subagent registry lifecycle hardening", () => {
       childSessionIdentity: { ...childSessionIdentity },
     });
     const runs = new Map([[entry.runId, entry]]);
-    let releaseDelete: (() => void) | undefined;
-    gatewayMocks.callGateway.mockImplementation((opts) => {
-      if (opts.method !== "sessions.delete") {
-        return Promise.resolve({});
+    // The continuation guard's durable reads precede the fence and have no time bound (a cold
+    // store open outlasted a 1 s wait on a loaded CI pod); hold it, then let the real read run.
+    const guard = createEnteredGate();
+    vi.mocked(hasLiveContinuationCustody).mockImplementationOnce(async (sessionKey) => {
+      await guard.wait();
+      return hasLiveContinuationCustody(sessionKey);
+    });
+    const deleteDispatch = createEnteredGate();
+    gatewayMocks.callGateway.mockImplementation(async (opts) => {
+      if (opts.method === "sessions.delete") {
+        await deleteDispatch.wait();
       }
-      return new Promise<Record<string, unknown>>((resolve) => {
-        releaseDelete = () => resolve({});
-      });
+      return {};
     });
     const controller = createLifecycleController({ entry, runs });
 
+    const join = observeRootWork();
     await completeRun(controller, entry, { triggerCleanup: true });
-    await waitForLifecycleState(() =>
-      expect(readLifecycleRun(entry).deleteCleanupDispatchedAt).toBeTypeOf("number"),
-    );
-
-    expect(
-      markSubagentRunPausedAfterYield({
-        entry: structuredClone(readLifecycleRun(entry)),
-        endedAt: 4_001,
-      }),
-    ).toBe(false);
-    expect(getActiveGatewayRootWorkCount()).toBe(1);
-    expect(readLifecycleRun(entry).pauseReason).toBeUndefined();
-    expect(readLifecycleRun(entry).endedReason).toBe(SUBAGENT_ENDED_REASON_COMPLETE);
-
-    releaseDelete?.();
-    await waitForLifecycleState(() => expect(getActiveGatewayRootWorkCount()).toBe(0));
+    const cleanup = join();
+    try {
+      await awaitGateBeforeSettlement(guard.entered, cleanup, "Cleanup skipped the guard");
+      expect(readLifecycleRun(entry).deleteCleanupDispatchedAt).toBeUndefined();
+      guard.release();
+      await awaitGateBeforeSettlement(deleteDispatch.entered, cleanup, "Delete was not dispatched");
+      expect(readLifecycleRun(entry).deleteCleanupDispatchedAt).toBeTypeOf("number");
+      expect(
+        markSubagentRunPausedAfterYield({
+          entry: structuredClone(readLifecycleRun(entry)),
+          endedAt: 4_001,
+        }),
+      ).toBe(false);
+      expect(getActiveGatewayRootWorkCount()).toBe(1);
+      expect(readLifecycleRun(entry).pauseReason).toBeUndefined();
+      expect(readLifecycleRun(entry).endedReason).toBe(SUBAGENT_ENDED_REASON_COMPLETE);
+    } finally {
+      guard.release();
+      deleteDispatch.release();
+      await cleanup;
+    }
+    expect(getActiveGatewayRootWorkCount()).toBe(0);
     expect(runs.has(entry.runId)).toBe(false);
   });
 
