@@ -99,6 +99,8 @@ export function resetSubagentSessionCleanupForTests(): void {
   cleanupRetryTimers.clear();
 }
 
+let slowPathControlFirstGuard = true;
+
 async function runCleanupContinuationGuards(
   params: DeleteSubagentSessionForCleanupParams,
 ): Promise<"stale" | "deferred" | "clear"> {
@@ -113,6 +115,12 @@ async function runCleanupContinuationGuards(
     import("./subagent-registry-read.js"),
     import("./subagent-session-reconciliation.js"),
   ]);
+  // SLOW-PATH CONTROL (lane lifecycle-wait-margin2, never merged): the first guard read in the
+  // process takes 1.5 s, as a cold continuation-store open did on the loaded CI pod.
+  if (slowPathControlFirstGuard) {
+    slowPathControlFirstGuard = false;
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+  }
   if (params.isCurrent?.() === false) {
     return "stale";
   }
