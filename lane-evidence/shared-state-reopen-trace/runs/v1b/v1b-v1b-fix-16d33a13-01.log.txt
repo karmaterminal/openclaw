@@ -1,0 +1,539 @@
+START 2026-12-06T15:36:25Z tree=v1b-fix-16d33a13 head=16d33a13897316d4cb92949901f57079fbb988f3 patch=0316849db90a loadavg=4.60 7.31 7.31 env=[RACE_SLOW_OPEN_MS=1500 SUPPRESS= ARM= GATE_MS=20000]
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/v1b-fix-16d33a13
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[vitest-workers] prepared 12615819c78d in 54927ms (16242 inputs, 26397 outputs)
+[vitest] still running with no output for 30000ms.
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany releases unrelated writes while restore waits for allocation 9784ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > explicit Archive Undo preserves a retired checkout while ordinary Restore recovers it 7205ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > unarchive before cleanup preserves the live checkout 5135ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > unarchive waits for cleanup and restores its finalized snapshot 5303ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany leaves a failed restore's label available to a later target 5166ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves identity changes during restoration 7400ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves label-owner changes during restoration 6877ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves participants changes during restoration 7260ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves removed changes during restoration 6615ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany retains earlier permission authority across restore (accepted) 7099ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany retains earlier permission authority across restore (revoked) 7222ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany retains earlier permission authority across restore (replacement) 7209ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch prepares the catalog before restoring dirty work (ready) 7854ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch prepares the catalog before restoring dirty work (cleared-selection) 8060ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patchMany preserves the checkout on archive commit refusal 5435ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > sessions.patch commits archives and permits cleanup retry when cleanup is busy 5475ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > sessions.patchMany commits archives and permits cleanup retry when cleanup is snapshot-failed 5497ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > automatic archive snapshots the checkout and restores its conversation 7616ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > automatic archive preserves a checkout rearchived during cleanup 5466ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves an archived conversation on expired restore failure 5524ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-worktree-lifecycle.test.ts > patch preserves an archived conversation on source-missing restore failure 5117ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-worktree-lifecycle.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+[gateway] startup phase: gateway.server-start-import starting total=230814.4ms
+[gateway] startup phase: gateway.server-start-import 0.3ms total=230814.7ms start=230814.4ms rssMb=1314.2 heapUsedMb=589.8 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+(node:542228) [DEP_PLUGIN_SDK] DeprecationWarning: Plugin SDK: getMany is deprecated; use getManyAsync instead. Synchronous reads use committed in-process receipts; cold or inventory reads require the async replacement. Removal requires an announced ordinary stable release window.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at slow acceptance 6549ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at slow kickoff failure 1490ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at before acceptance 1677ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at after acceptance 1580ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at guest after acceptance 1593ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at participant after creation 1561ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at participant after acceptance 1539ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at target abort 1585ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at target replacement 1638ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > transfers independently created input at operator revocation 1607ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > delivers a native reply after the requester ends before child dispatch 2027ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > delivers a peer reply after the requester ends before child dispatch 1082ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > delivers a native reply after the requester ends before child completion 1424ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > delivers a peer reply after the requester ends before child completion 1011ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > revokes prepared watched followup requester access before real Gateway child admission 1250ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > revokes prepared watched followup child access before real Gateway child admission 1154ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > rechecks directed send policy at Gateway input admission (before staging) 1947ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > rechecks directed send policy at Gateway input admission (after acceptance) 1958ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > rechecks directed send policy at Gateway input admission (before acknowledgement) 1700ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > keeps accepted input with its child until completed 1568ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-input-authority.test.ts > spawn input ownership transfer > keeps accepted input with its child until aborted 1168ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.agent-input-authority.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+[gateway] startup phase: gateway.server-start-import starting total=276737.6ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=276737.7ms start=276737.6ms rssMb=1812.2 heapUsedMb=849.7 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > real pending-input transaction: accepted custody 2951ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > real pending-input transaction: ordinary raw input 1519ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > real pending-input transaction: replaced after reset 1615ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > persists real managed media for an admitted caller 1211ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > delayed reset final delivery: live caller 1610ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > delayed reset final delivery: stopped caller 1240ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > delayed reset final delivery: replaced caller 866ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > keeps alias ownership during pre-registration (replacement=false) 591ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > keeps alias ownership during pre-registration (replacement=true) 613ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > keeps alias ownership during preaccept revalidation (replacement=false) 610ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > keeps alias ownership during preaccept revalidation (replacement=true) 585ms
+stderr | src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > preserves ordinary reset delivery failure on same-key retry: best effort
+Delivery failed (matrix to !proof:example.test): Error: proof strict reset delivery failure
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > preserves ordinary reset delivery failure on same-key retry: best effort 1563ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-runtime-authority-proof.test.ts > agent RPC real delegated-authority effects > preserves ordinary reset delivery failure on same-key retry: ambiguous 1355ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.agent-runtime-authority-proof.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+[gateway] startup phase: gateway.server-start-import starting total=297661.7ms
+[gateway] startup phase: gateway.server-start-import 0.2ms total=297661.9ms start=297661.7ms rssMb=1979.2 heapUsedMb=957.8 workers=1 workerHeapSamples=1/1 workerHeapMb=34.1 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > persists narrow followups but denies raw agent calls 2685ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > settles a guest's accepted same-session followup with its actual success outcome 1467ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > settles a guest's accepted same-session followup with its actual failure outcome 1384ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > settles a guest's accepted same-session followup with its actual cancelled outcome 1432ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > rejects late self-followup delivery after the accepted session is replaced 861ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > rejects an unrelated target without persisting or executing input 1403ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions-send-guest.test.ts > retains an admitted followup through runtime preparation after access revocation 1346ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions-send-guest.test.ts: retiring openclaw.devicePairSetupChanges
+
+[gateway] startup phase: gateway.server-start-import starting total=311646.5ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=311646.6ms start=311646.5ms rssMb=2010.2 heapUsedMb=1024.2 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-abort-sibling-fanout.test.ts > chat.abort interrupts all siblings before cleanup and preserves failure accounting 2810ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-abort-sibling-fanout.test.ts > typed Stop rejects a replaced parent while retaining its accepted child cancellation 2036ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.chat-abort-sibling-fanout.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+[gateway] startup phase: gateway.server-start-import starting total=319993.3ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=319993.4ms start=319993.3ms rssMb=2177.9 heapUsedMb=1117.5 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat.cli-history.test.ts > chat.history keeps the submitted documents instead of a second expanded Claude prompt 2106ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat.cli-history.test.ts > chat.history refreshes a warm worker after an accepted document steer is stamped 1703ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat.cli-history.test.ts > chat.history deduplicates a structured local Claude delivery with managed audio 1739ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat.cli-history.test.ts > chat.history pages the full local prefix and external-only claude-cli rows 1727ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat.cli-history.test.ts > chat.history pages when every older claude-cli import duplicates a local row 1639ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.chat.cli-history.test.ts: retiring openclaw.devicePairSetupChanges
+
+[gateway] startup phase: gateway.server-start-import starting total=332361.9ms
+[gateway] startup phase: gateway.server-start-import 103.8ms total=332465.7ms start=332361.9ms rssMb=1721.6 heapUsedMb=1206.4 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-first-turn-binding.test.ts > binds native chat.send through stop, resume, and completed-turn follow-up 26064ms
+[gateway] startup phase: gateway.server-start-import starting total=358396.1ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=358396.1ms start=358396.1ms rssMb=3503.5 heapUsedMb=1987.3 workers=1 workerHeapSamples=1/1 workerHeapMb=11.6 workerHeapSource=cached
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.chat-first-turn-binding.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-first-turn-binding.test.ts > answers a follow-up when a GitHub publication receipt arrives during startup 10407ms
+[gateway] startup phase: gateway.server-start-import starting total=369166.0ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=369166.1ms start=369166.0ms rssMb=3211.0 heapUsedMb=1248.7 workers=1 workerHeapSamples=1/1 workerHeapMb=11.6 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-execution-shutdown.test.ts > Gateway detached execution during stop > settles the original command and finalizer before retiring its Gateway 4546ms
+[gateway] startup phase: gateway.server-start-import starting total=376939.8ms
+[gateway] startup phase: gateway.server-start-import 0.2ms total=376940.0ms start=376939.8ms rssMb=3197.7 heapUsedMb=1267.8 workers=1 workerHeapSamples=1/1 workerHeapMb=11.6 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-execution-shutdown.test.ts > Gateway detached execution during restart > settles the original command and finalizer before retiring its Gateway 4721ms
+[gateway] startup phase: gateway.server-start-import starting total=385370.8ms
+[gateway] startup phase: gateway.server-start-import 0.2ms total=385371.0ms start=385370.8ms rssMb=2081.2 heapUsedMb=1170.6 workers=1 workerHeapSamples=1/1 workerHeapMb=11.6 workerHeapSource=cached
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.agent-execution-shutdown.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent-execution-shutdown.test.ts > Gateway detached execution during graceful > settles the original command and finalizer before retiring its Gateway 4677ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/work-only under {"harness":"enabled"} 2582ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects work-provider/work-only under {"harness":"denied","denied":true} 1667ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects main-provider/main-only under {"agentAllow":["work-provider/work-only"],"explicitAgent":true,"denied":true} 1542ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/uncataloged under {"globalAllow":["main-provider/main-only"],"agentAllow":[]} 2127ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects agent-choice under {"globalAllow":["main-provider/main-only"],"agentAllow":["work-provider/work-only"],"explicitAgent":true,"globalAlias":"shared-choice","agentAlias":"agent-choice"} 1453ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice 22301ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for main-provider/main-only 1511ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: false) 2217ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: true) 2245ms
+[gateway] startup phase: gateway.server-start-import starting total=431974.9ms
+[gateway] startup phase: gateway.server-start-import 0.2ms total=431975.1ms start=431974.9ms rssMb=2384.2 heapUsedMb=1177.3 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent.gateway-server-agent-b.test.ts > write-scoped callers cannot reset conversations via agent 2393ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent.gateway-server-agent-b.test.ts > a hanging agent dispatch durably admits its turn before ACK and completion 3262ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent.gateway-server-agent-b.test.ts > a hanging agent dispatch durably admits its turn before ACK and abort 2232ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent.gateway-server-agent-b.test.ts > agent returns a wire error when durable user-turn admission fails 1594ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.agent.gateway-server-agent-b.test.ts > agent final response surfaces redacted ACP runtime cause details 1290ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.agent.gateway-server-agent-b.test.ts: retiring openclaw.devicePairSetupChanges
+
+[gateway] startup phase: gateway.server-start-import starting total=446630.9ms
+[gateway] startup phase: gateway.server-start-import 0.2ms total=446631.1ms start=446630.9ms rssMb=2771.0 heapUsedMb=1250.8 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.archive-undo.integration.test.ts: retiring openclaw.devicePairSetupChanges
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.archive-undo.integration.test.ts > guarded Archive Undo restores only the committed shared pin and refuses superseded receipts 5743ms
+[gateway] startup phase: gateway.server-start-import starting total=452710.3ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=452710.4ms start=452710.3ms rssMb=2641.8 heapUsedMb=1327.6 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-preparation-failure.test.ts > retains a direct failure returned before the agent run started 3792ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.chat-preparation-failure.test.ts > retains a queued failure returned before the agent run started 2120ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.chat-preparation-failure.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+[gateway] startup phase: gateway.server-start-import starting total=462564.7ms
+[gateway] startup phase: gateway.server-start-import 0.1ms total=462564.8ms start=462564.7ms rssMb=2742.1 heapUsedMb=1392.7 workers=0 workerHeapSamples=0/0 workerHeapMb=0.0 workerHeapSource=cached
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.compaction-model.test.ts > sessions.compact uses the model a child session inherits from its parent 3255ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.sessions.compaction-model.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+
+ Test Files  13 passed (13)
+      Tests  92 passed (92)
+   Start at  07:36:27
+   Duration  469.20s (tests 80%, transform 18%, import 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+END 2026-12-06T15:44:17Z rc=0 loadavg=11.33 11.53 9.37

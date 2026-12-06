@@ -1,0 +1,18 @@
+15:28:14Z VERDICT PASS [Test Files 1 passed (1); Tests 7 passed (7)] src/agents/subagent-session-cleanup.test.ts
+15:30:04Z VERDICT PASS [Test Files 1 passed (1); Tests 3 passed (3)] src/gateway/server.agent-execution-shutdown.test.ts
+15:31:19Z VERDICT PASS [Test Files 1 passed (1); Tests 10 passed (10)] src/gateway/hosted-lifecycle-dispatch.test.ts
+15:33:42Z VERDICT PASS [Test Files 1 passed (1); Tests 66 passed (66)] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts
+15:35:07Z VERDICT PASS [Test Files 1 passed (1); Tests 17 passed (17)] src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts
+15:36:27Z VERDICT PASS [Test Files 1 passed (1); Tests 12 passed (12)] src/auto-reply/continuation/work-dispatch.durable-2.test.ts
+15:37:51Z VERDICT PASS [Test Files 1 passed (1); Tests 9 passed (9)] src/auto-reply/continuation/work-dispatch.durable-3.test.ts
+15:38:58Z VERDICT PASS [Test Files 1 passed (1); Tests 8 passed (8)] src/auto-reply/continuation/work-dispatch.durable-4.test.ts
+15:40:09Z VERDICT PASS [Test Files 1 passed (1); Tests 10 passed (10)] src/auto-reply/continuation/work-dispatch.durable-5.test.ts
+15:41:15Z VERDICT PASS [Test Files 1 passed (1); Tests 8 passed (8)] src/auto-reply/continuation/work-dispatch.durable-6.test.ts
+15:42:34Z VERDICT PASS [Test Files 1 passed (1); Tests 14 passed (14)] src/auto-reply/continuation/work-dispatch.durable-7.test.ts
+15:43:32Z VERDICT PASS [Test Files 1 passed (1); Tests 4 passed (4)] src/auto-reply/continuation/work-dispatch.durable-8.test.ts
+15:44:43Z VERDICT PASS [Test Files 1 passed (1); Tests 11 passed (11)] src/auto-reply/continuation/work-dispatch.finalization-1.test.ts
+15:45:42Z VERDICT PASS [Test Files 1 passed (1); Tests 6 passed (6)] src/auto-reply/continuation/work-dispatch.finalization-2.test.ts
+15:47:02Z VERDICT PASS [Test Files 1 passed (1); Tests 17 passed (17)] src/auto-reply/continuation/work-dispatch.parent-lineage-and-restart.test.ts
+15:48:02Z VERDICT PASS [Test Files 1 passed (1); Tests 6 passed (6)] src/auto-reply/continuation/work-dispatch.retry-exhaustion.test.ts
+15:49:26Z VERDICT PASS [Test Files 1 passed (1); Tests 16 passed (16)] src/auto-reply/continuation/work-dispatch.test.ts
+CONSUMERS-DONE

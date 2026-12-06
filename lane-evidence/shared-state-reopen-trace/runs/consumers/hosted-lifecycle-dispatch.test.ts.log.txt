@@ -1,0 +1,110 @@
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.gateway-database-workers.config.ts
+include-file: /tmp/oc-focused.cPPAme/include.json
+include-file-contents:
+  [
+    "src/gateway/hosted-lifecycle-dispatch.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.cPPAme/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.gateway-database-workers.config.ts --maxWorkers=1 src/gateway/hosted-lifecycle-dispatch.test.ts
+logs: /tmp/oc-focused.cPPAme
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/unit-16d33a13
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[vitest-workers] prepared e3d24c0fce0c in 40782ms (16242 inputs, 26397 outputs)
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > reads cron/subagent history and session ownership without a transport 399ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > keeps cron and detached subagent cleanup on their Gateway with lifecycle preconditions 1211ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > keeps omitted and explicitly unbound cleanup owners distinct: false 13ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > keeps omitted and explicitly unbound cleanup owners distinct: true 22ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > keeps transferred cleanup independent of expired tool authority and checks its owner before commit 16ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > re-admits transferred plugin cleanup and history reads after the caller closes, owner current=true 23ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > re-admits transferred plugin cleanup and history reads after the caller closes, owner current=false 15ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/hosted-lifecycle-dispatch.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > answers on the same Gateway and rejects replacement during source authorization 13ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > resolves hosted command SecretRefs from the active Gateway snapshot 19ms
+ ✓ |gateway-database-workers| src/gateway/hosted-lifecycle-dispatch.test.ts > hosted lifecycle Gateway dispatch > preserves an explicit remote question destination inside a hosted scope 5ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:30:06
+   Duration  71.79s (transform 91%, import 5%, tests 2%, worker 2%)
+
+[vitest-workers] verifying completed generation before cleanup
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.gateway-database-workers.config.ts files=src/gateway/hosted-lifecycle-dispatch.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 10 passed (10)]

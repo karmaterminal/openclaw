@@ -1,0 +1,95 @@
+diff --git a/src/gateway/server.sessions.agent-model-catalog.test.ts b/src/gateway/server.sessions.agent-model-catalog.test.ts
+index f78ca61acd..6afba89686 100644
+--- a/src/gateway/server.sessions.agent-model-catalog.test.ts
++++ b/src/gateway/server.sessions.agent-model-catalog.test.ts
+@@ -12,6 +12,7 @@ import { loadGatewayTestConfig } from "./test-helpers.config-runtime.js";
+ import { writeSessionStore } from "./test-helpers.js";
+ import { testState } from "./test-helpers.runtime-state.js";
+ import * as sessions from "./test/server-sessions.test-helpers.js";
++import { ssrtArm, ssrtGate } from "./ssrt-repro-gate.test-support.js";
+ 
+ // Prepared runtime eligibility is covered by the native choice owner tests.
+ vi.mock("../agents/model-runtime-choice.js", () => ({
+@@ -102,6 +103,7 @@ test.each<["create" | "patch", string, ModelOptions]>([
+ ])("%s selects %s under %j", async (method, model, scenario) => {
+   const expectedModel = model === "agent-choice" ? workRef : model;
+   const { dir, workStorePath } = await createSelectedGlobalSessionStore();
++  await ssrtArm(scenario.harness === "enabled");
+   configureAgentModels(scenario, expectedModel);
+   let fixture: ReturnType<typeof coldPlugins.createColdPluginFixture> | undefined;
+   const { writeConfigFile, readConfigFileSnapshot } = await sessions.getGatewayConfigModule();
+@@ -183,6 +185,7 @@ test.each([
+     ok: true,
+     value: {},
+   }));
++  await ssrtGate(scenario.model === "agent-choice");
+ 
+   const result = await createGatewaySession({
+     cfg: getRuntimeConfig(),
+diff --git a/src/gateway/ssrt-repro-gate.test-support.ts b/src/gateway/ssrt-repro-gate.test-support.ts
+new file mode 100644
+index 0000000000..58b0f747cb
+--- /dev/null
++++ b/src/gateway/ssrt-repro-gate.test-support.ts
+@@ -0,0 +1,61 @@
++// REPRO GATE (shared-state-reopen-trace, throwaway probe): the catalog test's arm and case-6 gate, kept
++// out of the test file so its size (vitest's order fallback for uncached files) stays as shipped.
++import path from "node:path";
++
++function record(event: string, extra: Record<string, unknown> = {}): void {
++  (process as unknown as { getBuiltinModule(id: string): typeof import("node:fs") })
++    .getBuiltinModule("node:fs")
++    .appendFileSync(
++      process.env.TRACE_OUT ?? "/tmp/ssrt-trace.jsonl",
++      `${JSON.stringify({ t: performance.timeOrigin + performance.now(), event, stateDir: process.env.OPENCLAW_STATE_DIR, ...extra })}\n`,
++    );
++}
++
++/** SSRT_ARM=1: the agent-execution-shutdown finalizer's post-close cleanup call; the product decides what follows. */
++export async function ssrtArm(enabled: boolean): Promise<void> {
++  if (process.env.SSRT_ARM !== "1" || !enabled) {
++    return;
++  }
++  const { deleteSubagentSessionForCleanup } = await import(
++    "../agents/subagents/registry/subagent-session-cleanup.js"
++  );
++  const outcome = await deleteSubagentSessionForCleanup({
++    callGateway: async () => {
++      throw new Error("Gateway closed (repro arm)");
++    },
++    childSessionKey: "agent:work:subagent:repro-cleanup",
++    expectedSessionId: "repro-session",
++    expectedLifecycleRevision: "repro-revision",
++    isCurrent: () => true,
++  });
++  record("arm-outcome", { outcome });
++}
++
++/**
++ * SSRT_GATE_MS: before case 6's own work, wait for a cold open of this file's state DB that case 6 did not
++ * start, and hold that open's schema lease RACE_SLOW_OPEN_MS (one-shot). No cold open: time out, run as shipped.
++ */
++export async function ssrtGate(enabled: boolean): Promise<void> {
++  const gateMs = Number(process.env.SSRT_GATE_MS ?? 0);
++  if (!(gateMs > 0) || !enabled) {
++    return;
++  }
++  const probe = globalThis as {
++    __ssrtOnAcquireSchema?: (databasePath: string) => void;
++    __ssrtSlowOpenArmed?: boolean;
++  };
++  record("gate-armed", { gateMs });
++  probe.__ssrtSlowOpenArmed = true;
++  const hit = await new Promise<string | undefined>((resolve) => {
++    const timer = setTimeout(() => resolve(undefined), gateMs);
++    probe.__ssrtOnAcquireSchema = (databasePath) => {
++      if (databasePath.endsWith(`${path.sep}state${path.sep}openclaw.sqlite`)) {
++        clearTimeout(timer);
++        resolve(databasePath);
++      }
++    };
++  });
++  probe.__ssrtOnAcquireSchema = undefined;
++  probe.__ssrtSlowOpenArmed = false;
++  record(hit ? "gate-hit" : "gate-timeout", { databasePath: hit });
++}

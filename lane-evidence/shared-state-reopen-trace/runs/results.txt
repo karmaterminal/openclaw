@@ -24,3 +24,11 @@ RUN v2-repro-16d33a13-suppress-02 rc=0 tests=[9 passed (9)] fails=[] scopeErr=0 
 RUN v2-repro-906c2387-suppress-02 rc=0 tests=[9 passed (9)] fails=[] scopeErr=0 entries=8 ownerOpens=5 gate="event":"gate-armed" arms=0 refused=0
 RUN v2-repro-906c2387-suppress-03 rc=0 tests=[9 passed (9)] fails=[] scopeErr=0 entries=8 ownerOpens=5 gate="event":"gate-armed" arms=0 refused=0
 RUN v2-repro-16d33a13-suppress-03 rc=0 tests=[9 passed (9)] fails=[] scopeErr=0 entries=8 ownerOpens=5 gate="event":"gate-armed" arms=0 refused=0
+RUN v1-v1-7e596ee0-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1638 ownerOpens=40 gate="event":"gate-armed" arms=0 refused=0
+RUN v1-v1-16d33a13-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1801 ownerOpens=44 gate="event":"gate-armed" arms=10 refused=0
+RUN v1-fix-16d33a13-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1791 ownerOpens=43 gate="event":"gate-armed" arms=0 refused=0
+RUN v1-v1-906c2387-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1803 ownerOpens=43 gate="event":"gate-armed" arms=9 refused=0
+RUN v1b-v1b-16d33a13-01 rc=1 tests=[1 failed | 91 passed (92)] fails=[|gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session li|] scopeErr=2 entries=1813 ownerOpens=47 gate="event":"gate-armed" arms=9 refused=0
+RUN v1b-v1b-906c2387-01 rc=1 tests=[1 failed | 91 passed (92)] fails=[|gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session li|] scopeErr=2 entries=1808 ownerOpens=45 gate="event":"gate-armed" arms=10 refused=0
+RUN v1b-v1b-7e596ee0-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1635 ownerOpens=40 gate="event":"gate-armed" arms=0 refused=0
+RUN v1b-v1b-fix-16d33a13-01 rc=0 tests=[92 passed (92)] fails=[] scopeErr=0 entries=1783 ownerOpens=43 gate="event":"gate-armed" arms=0 refused=0

@@ -1,0 +1,87 @@
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.9NYsmF/include.json
+include-file-contents:
+  [
+    "src/auto-reply/continuation/work-dispatch.durable-2.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.9NYsmF/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/auto-reply/continuation/work-dispatch.durable-2.test.ts
+logs: /tmp/oc-focused.9NYsmF
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[vitest-workers] prepared 620b523521b3 in 37539ms (16242 inputs, 26397 outputs)
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/unit-16d33a13
+
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > uses the idle-retry timer while hot-disabled idle recovery waits 2416ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > preserves queued idle-retry mode across disabled-continuation rechecks 2071ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > re-enters the persisted work.traceparent around the continuation turn 2042ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > forwards the resolved persisted traceparent to work fire spans 1997ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > does not forward an unmarked persisted traceparent to work fire spans 1946ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > does not replay a turn when the durable delivered-mark loses the revision race 1970ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > retains a continue_delegate child session while its continue_work wake is pending 2014ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > retains a child session while a queued continuation delegate is pending 1523ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > retains a child session while a claimed (running) continuation delegate is dispatching 1392ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > re-arms a delayed continue_work election after simulated gateway restart 1802ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > writes continuation chainId into the custody record 1769ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.durable-2.test.ts > durable continuation_work dispatch > resolves normalized accessor aliases before treating work as missing-session 2166ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:35:47
+   Duration  38.87s (tests 60%, transform 32%, import 7%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.infra.config.ts files=src/auto-reply/continuation/work-dispatch.durable-2.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 12 passed (12)]

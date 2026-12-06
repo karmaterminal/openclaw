@@ -1,0 +1,92 @@
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.infra.config.ts
+include-file: /tmp/oc-focused.12Qzhh/include.json
+include-file-contents:
+  [
+    "src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.12Qzhh/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.infra.config.ts --maxWorkers=1 src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts
+logs: /tmp/oc-focused.12Qzhh
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+[vitest-workers] prepared 0a23b56659d5 in 43163ms (16242 inputs, 26397 outputs)
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/unit-16d33a13
+
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > Pillar-0 computeBusySkipBackoffMs (exp-backoff) > grows by factor per consecutive busy-skip and caps at the ceiling 935ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > Pillar-0 computeBusySkipBackoffMs (exp-backoff) > clamps to the ceiling without overflow for very large counts 689ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > Pillar-0 computeBusySkipBackoffMs (exp-backoff) > honors tunable baseMs and factor 764ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > classifyContinuationWorkReason > keeps wait-shaped continuation reasons observable without text-driving dispatch 691ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > passes a single matured work through untouched 719ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > never collapses when grace is non-positive (guard disabled) 662ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > folds stale older siblings into the newest-elected member (backlog) 736ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > preserves a close burst that is not yet stale (within grace) 651ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > keeps the newest even if it is itself overdue, folds only stale older 852ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > tie-breaks same-millisecond electedAt by hop — keeps the highest-hop newest intent 671ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > never supersedes a recovered running member even when stale and not newest 679ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > still folds a stale queued member into a newer election (Guard 2 intact) 664ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > partitionSupersededWork (drain-superseded) > mixed batch: stale running drives, stale queued folds, newest queued drives 851ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > maxPendingWork cap (Guard 1) > rejects a new election once pendingWorkCount is at maxPendingWork 3458ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > maxPendingWork cap (Guard 1) > batch ends early on pending-cap but preserves earlier scheduled elections (partial-success) 1975ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > maxPendingWork cap (Guard 1) > does NOT count the active driving (running) wake against the cap — serial maxPendingWork:1 still schedules its successor 1831ms
+ ✓ |infra| src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts > maxPendingWork cap (Guard 1) > preserves prior parked work when cross-turn coalescing is disabled 1868ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  07:34:27
+   Duration  38.29s (tests 49%, transform 44%, import 6%, setup 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.infra.config.ts files=src/auto-reply/continuation/work-dispatch.classification-and-cap.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 17 passed (17)]

@@ -1,0 +1,170 @@
+planner: scripts/test-projects.test-support.mts createVitestRunSpecs (what pnpm test <file> runs)
+config: test/vitest/vitest.agents-support.config.ts
+include-file: /tmp/oc-focused.5Bdew0/include.json
+include-file-contents:
+  [
+    "src/agents/subagents/registry/subagent-registry.completion-authority.test.ts"
+  ]
+env: FORCE_COLOR=<unset> OPENCLAW_VITEST_INCLUDE_FILE=/tmp/oc-focused.5Bdew0/include.json umask=0022
+argv: node scripts/run-vitest.mjs run --config test/vitest/vitest.agents-support.config.ts --maxWorkers=1 src/agents/subagents/registry/subagent-registry.completion-authority.test.ts
+logs: /tmp/oc-focused.5Bdew0
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/unit-16d33a13
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+[vitest-workers] prepared 2b9e830d4811 in 41126ms (16242 inputs, 26397 outputs)
+[vitest] still running with no output for 30000ms.
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > keeps same-key child registrations owned by different agents separate 986ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > retains raw child ownership across store changes and refuses unresolved historical replay 813ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (persisted owner) 2622ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (persisted unknown owner) 1691ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (persisted unknown incarnation) 1652ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (resident owner) 1804ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (other agent) 2415ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused ordinary intent (no sibling) 2091ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (persisted owner) 1647ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (persisted unknown owner) 1662ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (persisted unknown incarnation) 1693ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (resident owner) 1835ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (other agent) 2098ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves retained sibling session and transcript after refused queued intent (no sibling) 2221ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > uses resident unknown-owner generations as a floor without superseding their retained obligations 744ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > uses persisted only unknown-owner generations as a floor without superseding their retained obligations 711ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > registers successive children from committed generation receipts 641ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > persists the explicit child owner and original incarnation for global 641ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > persists the explicit child owner and original incarnation for agent:research:subagent:owned-child 650ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"childSessionKey":"<redacted len=6>"}: child agent 146ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"childSessionKey":"<redacted len=27>"}: child agent 158ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"childSessionKey":"<redacted len=6>","childAgentId":"research!"}: child agent 158ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"childSessionKey":"<redacted len=31>","childAgentId":"research"}: child agent 172ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"childSessionKey":"<redacted len=34>","childAgentId":"research"}: child agent 155ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {}: original child sessionId 162ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"sessionEntry":<redacted len=16>}: original child sessionId 185ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > refuses invalid new registration {"sessionEntry":<redacted len=22>}: original child sessionId 148ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves historical ownership on replay or replacement (replay=true) 642ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves historical ownership on replay or replacement (replay=undefined) 659ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > separates complete participant restrictions, including cancellation=false 6ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > separates complete participant restrictions, including cancellation=true 5ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > keeps completed-result and followup custody independent when the original result is released 1228ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > keeps completed-result and followup custody independent when the successor result is released 740ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > retains the exact channel requester across completion without borrowing a sibling 713ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > publishes accepted-run registration with current authority at each boundary (current) 684ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > publishes accepted-run registration with current authority at each boundary (before commit) 8ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > publishes accepted-run registration with current authority at each boundary (publication after commit) 642ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > publishes accepted-run registration with current authority at each boundary (caller after ownership publication) 779ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > publishes accepted-run registration with current authority at each boundary (gateway after ownership publication) 776ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > delivers registered completion at the final outbound adapter 4416ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > settles with original completion custody after a same-human chat admission revokes automation 2107ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > resumes an asserted channel owner's yielded turn as owner with its channel identity 1664ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves registered completion authority for completed System parent 780ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves registered completion authority for missing System custody 614ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves registered completion authority for revoked System custody 644ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves registered completion authority for mixed System scopes 651ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when admission changes during preparation 142ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when lifecycle changes during preparation 139ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when replacement changes during preparation 632ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when failed child replacement changes during preparation 959ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when unrelated child changes during preparation 765ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > preserves the selected registration owner when store changes during preparation 865ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on settle 621ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on non-announcing-settle 696ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on gateway-close 663ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on replace 797ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on release-rejected 846ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on registration-rejected 673ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on cancelled-with-requester-custody 836ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on cancelled-with-missing-custody 846ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on cancelled-with-distinct-custody 826ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on cancelled-with-independent-invocation 790ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on mixed-cancellation-source 835ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on mixed-cancellation-independent-invocation 802ms
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on mixed-cancellation-same-source 836ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/agents/subagents/registry/subagent-registry.completion-authority.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+ ✓ |agents-support| src/agents/subagents/registry/subagent-registry.completion-authority.test.ts > registered completion source custody > outlives execution and closes on stale-batch-member 785ms
+
+ Test Files  1 passed (1)
+      Tests  66 passed (66)
+   Start at  07:31:21
+   Duration  139.86s (transform 52%, tests 45%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+receipt head=16d33a13897316d4cb92949901f57079fbb988f3 config=test/vitest/vitest.agents-support.config.ts files=src/agents/subagents/registry/subagent-registry.completion-authority.test.ts
+VERDICT PASS [Test Files 1 passed (1); Tests 66 passed (66)]
