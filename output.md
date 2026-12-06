@@ -10,7 +10,7 @@ merge or deploy. `src/skills/**` untouched. No product or test edit was committe
 | # | red (shard, pod) | 🌻 class | cause class | implicates #1598 / #1599 / #1600? | composite code? |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `src/agents/command/attempt-execution.continue-work-token.test.ts:216:36` › "bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)", `expected "vi.fn()" to be called 1 times, but got 0 times` (compact-large-3 / `core-runtime-infra-storage-state-hosted-9`, X64 AMD Ryzen 9 5900HX pod) | **shared** between the candidate and the fork base (906c2387 = 16d33a13). The test does not exist upstream (7e596ee0: absent). | **Fixed real-time margin.** The test waits a fixed `setTimeout(150)` after `runTurnOne` returns; the detached work timer's re-drive lands 90–157 ms later on ronan at CPUQuota 200 %, 120–187 ms at 100 %, and 294–698 ms at 50 %. The cand3 pod ran the same 64-file sub-shard 73 % slower than A's pod. | **No.** 16d33a13..906c2387 touches nothing on this path except `openclaw-agent-db-lease-rows.ts`. #1599's function runs 4× in this file with 0 changed decisions (recorder). The base reds the same way. | **Yes, as the owner of the margin**, not as a new defect: the test and its whole product path (continuation work dispatch) are fork-only. |
-| 2 | `src/gateway/server.sessions.agent-model-catalog.test.ts` › "prepares session lifecycle selection for agent-choice", `StateDatabaseMaintenanceScopeError` at `gateway-state-owner.ts:689` ← `:703` ← `:557` ← `:623` ← `sqlite-worker-broker-reply.ts:191` ← `sqlite-worker-operation-admission.ts:439` (compact-large-40 / `agentic-control-plane-agent-chat-hosted-2`, ARM64 pod) | **composite-only (provisional, rate-limited)**: reproduced naturally at 906c2387 only (1 of 10 batch-context runs; 0 of 9 at 7e596ee0; 0 of 3 at 16d33a13; 0 of 18 focused at each SHA). The throw path and all 26 files of the sub-shard are byte-identical upstream. | **Same-process state-DB race.** A cold open of the file's state DB holds a per-job schema lease (owner record `sqlite-maintenance`, this pid) across awaits. A second, lease-less job on the same DB inside that window throws. Under a slowed cold open, 906c2387 shows an extra concurrent state-DB open in 3 of 7 batch runs and 7e596ee0 in 0 of 7 (§2.4). | **No.** `clearAgentDatabaseLeaseVerifications` (the only #1599 code) is called **0** times in the focused file ×3 and in the whole 26-file sub-shard that reproduced the red; the recorder's positive control fires (2 calls, 1 diverging). #1598 (TUI PTY) and #1600 (lifecycle test) are not on the path. | **Likely, unproven.** The extra concurrent open only appears at 906c2387; its caller is not yet identified (§2.4). |
+| 2 | `src/gateway/server.sessions.agent-model-catalog.test.ts` › "prepares session lifecycle selection for agent-choice", `StateDatabaseMaintenanceScopeError` at `gateway-state-owner.ts:689` ← `:703` ← `:557` ← `:623` ← `sqlite-worker-broker-reply.ts:191` ← `sqlite-worker-operation-admission.ts:439` (compact-large-40 / `agentic-control-plane-agent-chat-hosted-2`, ARM64 pod) | **composite-only, carried from the fork base** (low rate): reproduced naturally at 906c2387 only (1 of 10 batch-context runs; 0 of 9 at 7e596ee0; 0 of 3 at 16d33a13; 0 of 18 focused at each SHA). The throw path and all 26 files of the sub-shard are byte-identical upstream. | **Same-process state-DB race, upstream mechanism, composite partner.** A cold open of the file's state DB holds a per-job schema lease (owner record `sqlite-maintenance`, this pid) across awaits. A second, lease-less job on the same DB inside that window throws. The composites (906c2387 and 16d33a13) re-open the shared-state store more often in this batch (44–45 vs 40; catalog file 8 vs 5). Under a slowed cold open, only 906c2387 put a concurrent second open inside case 6's window (3 of 7 vs 0 of 7) (§2.4). | **No.** `clearAgentDatabaseLeaseVerifications` (the only #1599 code) is called **0** times in the focused file ×3 and in the whole 26-file sub-shard that reproduced the red; the recorder's positive control fires (2 calls, 1 diverging). The fork base 16d33a13 already shows the extra re-opens (44). #1598 (TUI PTY tests) and #1600 (lifecycle test) are test-only. | **Yes, as the race partner (fork-base behaviour):** the composite's `sessions.patch` / denied `sessions.create` paths reach the shared-state store where upstream's do not. The exact fork caller is not named (async stacks end at the store worker). |
 
 ## 1. `attempt-execution.continue-work-token.test.ts` — fixed 150 ms margin
 
@@ -134,10 +134,31 @@ whole repo (12,863 files, 549 fork delta), so import reachability cannot attribu
     case 6's open of the same DB and was refused with `StateDatabaseMaintenanceScopeError`. Once it landed just after the file ended, on
     the worker's default test-env home DB (`test/test-env.ts:544`). This is consistent with one detached state-DB job, started earlier in
     the batch, that resolves `OPENCLAW_STATE_DIR` when it fires.
-- The extra open's enqueue stack stops at the store-writer queue (`store-writer-queue.ts:200` → `runActiveStoreWriter` → `SqliteWorkerBroker.openAdmitted`).
-  ORIGIN2-TBD
-- Reading: the race window and the throw path are upstream, but the concurrent partner that fills the window appears only on the composite.
-  This is evidence for **composite-only**. It is statistical (3/7 vs 0/7 under slow open; 1/10 vs 0/9 natural), and the partner's caller is not named.
+- **Who opens the state DB, per file** (`race/origin3-probe.patch`: every broker `open` job recorded with its enqueue stack; batch 1 in CI's
+  file order). The composites re-open the shared-state store more often than upstream, in the same files:
+
+  | run | state-DB opens | per gateway-home file (files 1–13 in batch order) |
+  | --- | --- | --- |
+  | 906c2387 #1 / #2 / origin4 | 45 / 44 / 45 | `1 1 1 1 1 2 2 2 6 2 1 1 1` / `1 2 2 2 6 1 …` (other order) / `1 1 1 1 1 2 2 2 7 1 1 1 1` |
+  | **16d33a13** | **44** | `1 1 1 1 1 2 2 2 6 1 1 1 1` |
+  | 7e596ee0 #1 / #2 / origin4 | 40 / 40 / 40 | `1 1 1 1 1 1 1 1 5 1 1 1 1` / `1 1 1 1 1 5 1 …` (other order) / `1 1 1 1 1 1 1 1 5 1 1 1 1` |
+
+  Files 6–9 (`server.chat.cli-history`, `server.chat-first-turn-binding`, `server.agent-execution-shutdown`, `server.sessions.agent-model-catalog`)
+  re-open their state DB one extra time on both composites. Inside the catalog file the shared-state owner (`openclaw-state-worker-owner.ts`
+  `open`, `race/origin4`) opens the store **8×** at 906c2387 vs **5×** at 7e596ee0. Every one of those opens goes through the same upstream path
+  (`openclaw-state-worker-store.ts` → owner `open` → `SqliteWorkerInputAdmission.open` → store-writer queue → broker `openAdmitted`), and the
+  async stack stops at `openclaw-state-worker-store.ts`, so the product caller that triggers the extra re-opens is not named here.
+  Tagged with the current vitest test (`race/origin4-probe.patch`, batch 1 #2), the catalog file's store opens fall in these cases:
+  - 906c2387: cases 1, **2** ("patch … harness denied"), **3** ("create … main-provider/main-only … denied"), 4, **5** ("patch selects agent-choice", +7.80 s), 6 (+9.87 s), 8, 9;
+  - 7e596ee0: cases 1, 4, 6, 8, 9.
+
+  The composite's `sessions.patch` and denied `sessions.create` paths reach the shared-state store, and upstream's do not. Case 5's store
+  access sits about 2 s before case 6's cold open. In `server.agent-execution-shutdown.test.ts`, "settles the original command and finalizer
+  before retiring its Gateway" opens the store 3× at 906c2387 and 0× at 7e596ee0. These cases are the lead for whoever names the fork caller.
+- Reading: the race window and the throw path are upstream code. The composite (already at the fork base 16d33a13) issues extra shared-state
+  re-opens in exactly the files around the catalog file, and only the composite showed a concurrent second open inside case 6's cold-open
+  window (3/7 under slow open) and the natural red (1/10). This supports **composite-only**, carried from the fork base, with the race in upstream
+  code as the mechanism. The evidence is counts and correlation; the fork caller behind the extra re-opens is not named.
 
 ### 2.5 #1599 behavioural reachability (`lane-evidence/.../probe1599/`)
 A passive recorder in `clearAgentDatabaseLeaseVerifications` logs every call, and whether #1599 changed the revocation decision
@@ -175,8 +196,14 @@ Within a stream: iter 1..9 × {CI=true, no CI} × {cwt, amc}. Raw logs: `/tmp/cl
 ## What this lane did not do
 - No dispatch, rerun, merge, deploy; no `gh auth switch`; no edits under `src/skills/**`; no product or test edits committed.
 - Local runs used 1 worker (CI: 4 for cl3, 2 for cl40). Load was logged rather than emulated; CPU throttling stood in for pod speed.
-- (2)'s concurrent partner is not identified (§2.4). The composite-only reading rests on 3/7 vs 0/7 slow-open counts and 1/10 vs 0/9
-  natural counts, not on a named caller.
+- (2)'s fork caller is not named (§2.4). The composite-only reading rests on three things: open counts (44–45 vs 40, the same at the fork base),
+  slow-open overlap counts (3/7 vs 0/7) and natural counts (1/10 vs 0/9). No single deterministic red-at-composite, green-at-upstream test
+  was built for (2). The post-open hold reds both SHAs, so it does not discriminate.
+- Worktrees left in place (all detached, deps hardlinked from `WORKTREES/cont-v9-sentinel`, registered in the shared repo):
+  `/tmp/classify-906c2387-wt.qF9xQn/{16d33a13,7e596ee0,replay-*,replay2-*}` (clean) and
+  `{probe,probe1599,slowpath,race-*,widen-*,origin-*,origin2-*,origin3-*,origin4-*}` (probe patches only). Evidence dir
+  `/tmp/classify-906c2387-evidence.zWRKXf`, scripts `/tmp/classify-906c2387-scripts.kVXVzN`. The lane worktree's `node_modules` is now a
+  hardlinked copy (it was a symlink to `source/openclaw/node_modules`).
 
 ## Named refs
 See `lane-evidence/classify-906c2387-new/REFS.md`.
