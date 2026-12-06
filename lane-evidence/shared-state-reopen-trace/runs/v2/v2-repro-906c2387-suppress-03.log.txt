@@ -1,0 +1,102 @@
+START 2026-12-06T15:23:21Z tree=repro-906c2387 head=906c238733495e06ad961fdc3e5435146ca1f23c patch=dbbf9d461371 loadavg=4.06 6.96 6.96 env=[RACE_SLOW_OPEN_MS=1500 SUPPRESS=retry ARM=1 GATE_MS=20000]
+
+ RUN  v5.0.5 /tmp/ssrt-wt.kMRWIc/repro-906c2387
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mpackages/memory-host-sdk/src/host/session-files.ts is dynamically imported by packages/memory-host-sdk/src/host/openclaw-runtime-session.ts but also statically imported by packages/memory-host-sdk/src/engine-sessions.ts, dynamic import will not move module into another chunk.
+
+[vitest] still running with no output for 30000ms.
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js (48:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/resolve-evaluate-options.js:48:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m48 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js (11:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-is-declaration.js:11:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m11 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js (6:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/@mdx-js+mdx@3.1.1_supports-color@10.2.2/node_modules/@mdx-js/mdx/lib/util/estree-util-create.js:6:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m6 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js (12:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js" may not be preserved when bundling.
+    [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/comment.js:12:1 [38;5;246m][0m
+    [38;5;246m│[0m
+ [38;5;246m12 │[0m ''
+ [38;5;240m   │[0m ─┬  
+ [38;5;240m   │[0m  ╰── module level directive may not be preserved
+ [38;5;240m   │[0m 
+ [38;5;240m   │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m────╯[0m
+
+node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js (9:0) [33m[MODULE_LEVEL_DIRECTIVE] [0mThe semantics of the module level directive "" in "node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js" may not be preserved when bundling.
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m node_modules/.pnpm/hast-util-to-estree@3.1.3_supports-color@10.2.2/node_modules/hast-util-to-estree/lib/handlers/text.js:9:1 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m9 │[0m ''
+ [38;5;240m  │[0m ─┬  
+ [38;5;240m  │[0m  ╰── module level directive may not be preserved
+ [38;5;240m  │[0m 
+ [38;5;240m  │[0m [38;5;115mHelp[0m: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+[38;5;246m───╯[0m
+
+[vitest-workers] prepared 1430729c0dbf in 51326ms (16242 inputs, 26397 outputs)
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/work-only under {"harness":"enabled"} 3919ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects work-provider/work-only under {"harness":"denied","denied":true} 2098ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects main-provider/main-only under {"agentAllow":["work-provider/work-only"],"explicitAgent":true,"denied":true} 1390ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > create selects work-provider/uncataloged under {"globalAllow":["main-provider/main-only"],"agentAllow":[]} 2028ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > patch selects agent-choice under {"globalAllow":["main-provider/main-only"],"agentAllow":["work-provider/work-only"],"explicitAgent":true,"globalAlias":"shared-choice","agentAlias":"agent-choice"} 1405ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for agent-choice 22123ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > prepares session lifecycle selection for main-provider/main-only 1440ms
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: false) 2198ms
+stderr | unknown test
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.databaseProcessRole
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseReaders
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateSnapshotOwners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateReadWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWalCheckpointListeners
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sqliteWorkerBroker
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sharedStateWorkerOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.personal-model-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.auth-profile-credentials
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseBorrowers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.agentDatabaseLifecycle
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.github-publication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.repository-workspace
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.plugin-state
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStatePublication
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionDiskBudgetWorkers
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairingPublications
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.devicePairSetupChanges
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionStateNotices
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.pluginStateNamespaceOwner
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.exec-approvals
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.sessionGroupCatalog
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.sandbox-registry
+[sqlite-test-lifecycle] src/gateway/server.sessions.agent-model-catalog.test.ts: retiring openclaw.stateDomainPublication.workspace-state
+
+ ✓ |gateway-server (gateway-server-parallel)| src/gateway/server.sessions.agent-model-catalog.test.ts > preserves write-scoped adoption (subagent: true) 2268ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  07:23:23
+   Duration  102.85s (transform 58%, tests 38%, import 3%, worker 1%)
+
+[vitest-workers] verifying completed generation before cleanup
+END 2026-12-06T15:25:07Z rc=0 loadavg=5.81 6.82 6.92

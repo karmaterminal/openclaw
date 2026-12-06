@@ -1,0 +1,66 @@
+diff --git a/src/agents/subagent-session-cleanup.test.ts b/src/agents/subagent-session-cleanup.test.ts
+index 7d697334a0..7ff045106f 100644
+--- a/src/agents/subagent-session-cleanup.test.ts
++++ b/src/agents/subagent-session-cleanup.test.ts
+@@ -1,5 +1,7 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import type { callGateway as defaultCallGateway, CallGatewayOptions } from "../gateway/call.js";
++import type { GatewayContextResolver } from "../gateway/server-methods/types.js";
++import { AsyncWorkScopeClosedError } from "../shared/async-work-scope.js";
+ import {
+   deleteSubagentSessionForCleanup,
+   resetSubagentSessionCleanupForTests,
+@@ -227,4 +229,26 @@ describe("deleteSubagentSessionForCleanup", () => {
+     expect(callGateway).toHaveBeenCalledTimes(4);
+     expect(logWarnMock).toHaveBeenCalledTimes(4);
+   });
++
++  it("does not retry a bound cleanup into its closed Gateway", async () => {
++    const callGateway = vi.fn(async () => undefined) as unknown as typeof defaultCallGateway;
++    // A retired Gateway's connection work scope rejects every new execution.
++    const trackExecution = vi.fn(() => Promise.reject(new AsyncWorkScopeClosedError()));
++    const resolveGatewayContext = (() => ({ trackExecution })) as unknown as GatewayContextResolver;
++
++    await expect(
++      deleteSubagentSessionForCleanup({
++        callGateway,
++        gatewayBinding: { resolveGatewayContext },
++        isCurrent: () => true,
++        childSessionKey: "agent:main:subagent:closed-gateway",
++        ...cleanupSessionIdentity,
++      }),
++    ).resolves.toBe("failed");
++    await vi.advanceTimersByTimeAsync(20_000);
++
++    expect(trackExecution).toHaveBeenCalledTimes(1);
++    expect(hasLiveContinuationCustodyMock).toHaveBeenCalledTimes(1);
++    expect(callGateway).not.toHaveBeenCalled();
++  });
+ });
+diff --git a/src/agents/subagents/registry/subagent-session-cleanup.ts b/src/agents/subagents/registry/subagent-session-cleanup.ts
+index d1207a0d09..fb0455649b 100644
+--- a/src/agents/subagents/registry/subagent-session-cleanup.ts
++++ b/src/agents/subagents/registry/subagent-session-cleanup.ts
+@@ -14,7 +14,7 @@ import {
+   runWithGatewayDetachedWorkAdmission,
+ } from "../../../process/gateway-work-admission.js";
+ import { runWithSessionControllerCleanup } from "../../../sessions/session-controller.owner-context.js";
+-import { runOutsideAsyncWorkScope } from "../../../shared/async-work-scope.js";
++import { AsyncWorkScopeClosedError, runOutsideAsyncWorkScope } from "../../../shared/async-work-scope.js";
+ import { createLazyRuntimeModule } from "../../../shared/lazy-runtime.js";
+ import type { SpawnSubagentMode } from "../spawn/subagent-spawn.types.js";
+ import { resolveSubagentChildAgentId } from "./subagent-child-owner-match.js";
+@@ -278,8 +278,12 @@ export async function deleteSubagentSessionForCleanup(
+     if (isSessionLifecycleChangedGatewayError(error)) {
+       return "changed";
+     }
++    // A cleanup bound to a Gateway whose execution scope has closed would retry into that same
++    // closed scope, so no retry can delete the child: report the failure once.
+     const deleteFailureRetries =
+-      params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES;
++      params.gatewayBinding && error instanceof AsyncWorkScopeClosedError
++        ? 0
++        : (params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES);
+     log.warn(
+       `[subagent-session-cleanup-delete-failed] child=${params.childSessionKey} retriesRemaining=${deleteFailureRetries} error=${error instanceof Error ? error.message : String(error)}`,
+     );
