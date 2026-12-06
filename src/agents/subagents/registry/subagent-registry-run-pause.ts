@@ -175,8 +175,7 @@ export function markSubagentRunPausedAfterYield(params: {
       (resolveSubagentChildAuthority(entry).status !== "legacy-unverified" ||
         (entry.execution.status === "terminal" && !isSubagentPausedByYield(entry)))) ||
     entry.endedReason === SUBAGENT_ENDED_REASON_KILLED ||
-    entry.suppressAnnounceReason === "killed" ||
-    (entry.cleanup === "delete" && Number.isFinite(entry.deleteCleanupDispatchedAt))
+    entry.suppressAnnounceReason === "killed"
   ) {
     // agent.wait and lifecycle events can report an old yield after terminal
     // ownership settles. Reviving the row would expose a run whose session may
