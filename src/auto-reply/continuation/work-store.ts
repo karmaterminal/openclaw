@@ -104,6 +104,11 @@ export async function markPendingWorkTurnStarted(
   work: PendingContinuationWork,
   runId: string,
 ): Promise<ContinuationWorkTurnFenceResult> {
+  // PROOF CONTROL (cwt-event-wait, never merge): hold the durable turn-start fence 1 s, a slow
+  // SQLite round trip on a loaded CI pod, so hop-2 lands well past the old fixed 150 ms wait.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 1_000);
+  });
   if (!work.flowId || work.expectedRevision === undefined) {
     return { allowed: false, reason: "stale" };
   }
