@@ -14,7 +14,10 @@ import {
   runWithGatewayDetachedWorkAdmission,
 } from "../../../process/gateway-work-admission.js";
 import { runWithSessionControllerCleanup } from "../../../sessions/session-controller.owner-context.js";
-import { runOutsideAsyncWorkScope } from "../../../shared/async-work-scope.js";
+import {
+  AsyncWorkScopeClosedError,
+  runOutsideAsyncWorkScope,
+} from "../../../shared/async-work-scope.js";
 import { createLazyRuntimeModule } from "../../../shared/lazy-runtime.js";
 import type { SpawnSubagentMode } from "../spawn/subagent-spawn.types.js";
 import { resolveSubagentChildAgentId } from "./subagent-child-owner-match.js";
@@ -216,6 +219,7 @@ export async function deleteSubagentSessionForCleanup(
         }
       }
     : undefined;
+  let awaitingGatewayExecution = false;
   try {
     await params.onBeforeDispatch?.();
     const run = async () => {
@@ -236,7 +240,9 @@ export async function deleteSubagentSessionForCleanup(
             assertCurrent();
           };
           // Join the captured Gateway before yielding; its closed ingress is not this cleanup's owner.
+          awaitingGatewayExecution = true;
           return context.trackExecution(async () => {
+            awaitingGatewayExecution = false;
             assertOwner();
             await prepareDispatchCurrent?.();
             const { deleteGatewaySession } = await loadSubagentSessionCleanupRuntime();
@@ -278,8 +284,13 @@ export async function deleteSubagentSessionForCleanup(
     if (isSessionLifecycleChangedGatewayError(error)) {
       return "changed";
     }
+    // The captured Gateway refused to start the delete. Its closed execution scope never
+    // reopens and every retry dispatches into it, so report the failure once. A closed scope
+    // met before dispatch or inside the joined delete keeps the ordinary retry.
     const deleteFailureRetries =
-      params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES;
+      awaitingGatewayExecution && error instanceof AsyncWorkScopeClosedError
+        ? 0
+        : (params.deleteFailureRetries ?? DEFAULT_SESSION_CLEANUP_DELETE_FAILURE_RETRIES);
     log.warn(
       `[subagent-session-cleanup-delete-failed] child=${params.childSessionKey} retriesRemaining=${deleteFailureRetries} error=${error instanceof Error ? error.message : String(error)}`,
     );
