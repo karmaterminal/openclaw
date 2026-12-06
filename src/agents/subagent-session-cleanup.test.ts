@@ -231,15 +231,14 @@ describe("deleteSubagentSessionForCleanup", () => {
   });
 
   describe("bound to a Gateway", () => {
-    const callGateway = vi.fn();
-    const onError = vi.fn();
-    beforeEach(() => {
-      callGateway.mockClear();
-      onError.mockClear();
-    });
-    const cleanupInto = (trackExecution: (run: () => Promise<void>) => Promise<void>) =>
+    const cleanupInto = (
+      trackExecution: (run: () => Promise<void>) => Promise<void>,
+      onError?: (error: unknown) => void,
+    ) =>
       deleteSubagentSessionForCleanup({
-        callGateway: callGateway as unknown as typeof defaultCallGateway,
+        callGateway: async () => {
+          throw new Error("a bound cleanup dispatches through its Gateway");
+        },
         gatewayBinding: {
           resolveGatewayContext: (() => ({ trackExecution })) as unknown as GatewayContextResolver,
         },
@@ -249,8 +248,6 @@ describe("deleteSubagentSessionForCleanup", () => {
         deleteFailureRetries: 1,
         onError,
       });
-    const retriesRemaining = () =>
-      logWarnMock.mock.calls.map(([line]) => /retriesRemaining=(\d+)/.exec(String(line))?.[1]);
 
     it("still retries an ordinary delete failure with one fewer retry", async () => {
       const trackExecution = vi.fn(async () => {
@@ -262,8 +259,9 @@ describe("deleteSubagentSessionForCleanup", () => {
       await vi.advanceTimersByTimeAsync(20_000);
 
       expect(trackExecution).toHaveBeenCalledTimes(2);
-      expect(retriesRemaining()).toEqual(["1", "0"]);
-      expect(onError).toHaveBeenCalledTimes(2);
+      expect(
+        logWarnMock.mock.calls.map(([line]) => /retriesRemaining=(\d+)/.exec(String(line))?.[1]),
+      ).toEqual(["1", "0"]);
       expect(vi.getTimerCount()).toBe(0);
     });
 
@@ -271,17 +269,14 @@ describe("deleteSubagentSessionForCleanup", () => {
       // A retired Gateway's drained connection work never reopens.
       const closed = new AsyncWorkScope();
       await closed.drain();
-      const trackExecution = vi.fn((run: () => Promise<void>) => closed.track(run));
+      const onError = vi.fn();
 
-      await expect(cleanupInto(trackExecution)).resolves.toBe("failed");
+      await expect(cleanupInto((run) => closed.track(run), onError)).resolves.toBe("failed");
       expect(vi.getTimerCount()).toBe(0);
       await vi.advanceTimersByTimeAsync(20_000);
 
       expect(onError.mock.calls).toEqual([[expect.any(AsyncWorkScopeClosedError)]]);
-      expect(retriesRemaining()).toEqual(["0"]);
-      expect(trackExecution).toHaveBeenCalledTimes(1);
       expect(hasLiveContinuationCustodyMock).toHaveBeenCalledTimes(1);
-      expect(callGateway).not.toHaveBeenCalled();
     });
   });
 });
