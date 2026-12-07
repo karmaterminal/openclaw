@@ -171,7 +171,7 @@ describe("continue_work tool", () => {
     ]) {
       expect(tool.description).toContain(sentence);
     }
-    // The callable tools differ by runtime; nothing else wakes you is false.
+    // Runtimes expose different yield tools, and messages and automations wake you too.
     expect(tool.description).not.toMatch(/sessions_spawn|sessions_yield|nothing else wakes you/);
     const schema = JSON.stringify(tool.parameters);
     expect(schema).toContain("The next step you will take. Write it to stand alone");

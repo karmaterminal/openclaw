@@ -164,19 +164,18 @@ describe("continue_delegate tool", () => {
     }
     // normal wakes too, and the callable tools differ by runtime.
     expect(description).not.toMatch(/sessions_spawn|sessions_yield|\bscheduled\b|only silent-wake/);
-    const { task, delaySeconds, mode } = (
-      parameters as { properties: Record<string, { description: string }> }
-    ).properties;
-    expect(task?.description).toContain("a letter the sub-agent can act on alone");
-    expect(task?.description).not.toContain("your future self");
-    // A delegate's clock starts at the call; continue_work's starts when the reply ends.
-    expect(delaySeconds?.description).toContain(
+    const schema = JSON.stringify(parameters);
+    for (const phrase of [
+      "a letter the sub-agent can act on alone",
+      // A delegate's clock starts at the call; continue_work's starts when the reply ends.
       "Seconds after this call before the delegate starts",
-    );
-    expect(mode?.description).toContain('"normal" (default): the turn that receives it reports it');
-    expect(mode?.description).toContain('"silent": does not wake you and is not posted');
-    expect(mode?.description).toContain("Use for a bounded handoff:");
-    expect(mode?.description).not.toContain("generation cycle");
+      "(default): the turn that receives it reports it in the channel.",
+      "does not wake you and is not posted; you see it on your next turn.",
+      "Use for a bounded handoff:",
+    ]) {
+      expect(schema).toContain(phrase);
+    }
+    expect(schema).not.toMatch(/your future self|generation cycle/);
   });
 
   it.each(["normal", "post-compaction"] as const)(

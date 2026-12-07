@@ -1,2 +1,2 @@
 # Continuation prose, #1593 revision 2: phrase pins for each load-bearing sentence of the new continue_work, continue_delegate and system-prompt text (the How-you-wake lines, the return-mode block, the minimal Chain Delegation wording a room heartbeat reads, the tool-conditional several-calls line and the fold-note negative), and the behavior pin the #1593 review (comment 7299210699) asked for before "call it several times to arm several" ships: two delayed elections keep their own due times through finalization and a later turn's election. Exact measured net test LF growth; not a cap. Pending review; no approval claimed.
-62
+60

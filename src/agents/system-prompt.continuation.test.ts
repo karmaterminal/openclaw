@@ -56,7 +56,6 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt.indexOf("delegate scheduling when")).toBeLessThan(
         prompt.indexOf("### Compaction"),
       );
-      expect(prompt).not.toContain("when you need:");
     });
 
     it("leads with the wake model and drops RFC jargon", () => {
@@ -308,16 +307,16 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain("## Chain Delegation");
       expect(prompt).not.toContain("### How you wake");
       expect(prompt).toContain("— silent return + wakes the session that sent it");
-      expect(prompt).not.toMatch(/triggers parent turn|your branch keeps working|the parent's/);
+      expect(prompt).toContain("The session that sends a delegate stays free while it works.");
+      expect(prompt).toContain("the result should enrich the sending session and wake it to act.");
     });
 
     // A room heartbeat reads the delegate wake rule and the Chain Delegation lines together.
     it("tells a heartbeat who its delegate's result wakes", () => {
       const prompt = render(["continue_work", "continue_delegate"], "minimal");
-      expect(prompt).toContain("Each call arms one future turn");
       expect(prompt).toContain("Its result wakes you unless you send it in silent mode");
+      expect(prompt).toContain("The session that sends a delegate stays free while it works.");
       expect(prompt).toContain("— silent return + wakes the session that sent it");
-      expect(prompt).not.toMatch(/triggers parent turn|your branch keeps working/);
     });
   });
 
