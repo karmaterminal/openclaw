@@ -819,6 +819,38 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     expect(queued).toHaveLength(2);
   });
 
+  // #1593: "Each call arms one future turn; call it several times to arm several."
+  it("keeps delayed elections on their own clocks through finalization and a later turn's election", async () => {
+    const sessionKey = "agent:main:several-delayed";
+    mockSessionStore[sessionKey] = { sessionKey };
+    activeSessions.add(sessionKey);
+    const dayConfig = { ...config, maxDelayMs: 86_400_000 };
+    const chainState = { currentChainCount: 0, chainStartedAt: 0, accumulatedChainTokens: 0 };
+    const requests = [
+      { reason: "in a minute", delaySeconds: 60 },
+      { reason: "in an hour", delaySeconds: 3_600 },
+    ];
+    await scheduleContinuationWorkBatch({ sessionKey, chainState, requests, config: dayConfig });
+    await waitForMockWaiter(replyIdleWaiters, sessionKey);
+    resolveReplyRunIdle(sessionKey);
+    await flushAsyncWork();
+    const finalizedAt = Date.now();
+    activeSessions.add(sessionKey);
+    await scheduleContinuationWorkBatch({
+      sessionKey,
+      chainState: { ...chainState, currentChainCount: 2 },
+      requests: [{ reason: "later turn", delaySeconds: 30 }],
+      config: dayConfig,
+    });
+
+    const queued = (await custodyRecords()).filter((flow) => flow.status === "queued");
+    expect(queued.map((flow) => flow.stateJson)).toEqual([
+      expect.objectContaining({ reason: "in a minute", dueAt: finalizedAt + 60_000 }),
+      expect.objectContaining({ reason: "in an hour", dueAt: finalizedAt + 3_600_000 }),
+      expect.objectContaining({ reason: "later turn", anchorPending: true }),
+    ]);
+  });
+
   it("retains the exact superseded snapshot when cancellation stops a batch mid-flight", async () => {
     const sessionKey = "agent:main:coalesce-cancelled-batch";
     mockSessionStore[sessionKey] = { sessionKey };
