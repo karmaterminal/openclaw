@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred, withTestTimeout } from "../../../test/helpers/promise.js";
+import { createDeferred, withinTest } from "../../../test/helpers/promise.js";
 import {
   custodyStateForTest,
   listCustodyRecordsForTest,
@@ -204,7 +204,9 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
     return record ? custodyStateForTest(record) : {};
   }
 
-  it("bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)", async () => {
+  it("bare CONTINUE_WORK:N token arms a durable wake and re-drives the SAME subagent (hop-2 executes)", async ({
+    signal,
+  }) => {
     const hop2 = createDeferred();
     getReplyFromConfigMock.mockImplementationOnce(async () => {
       hop2.resolve();
@@ -217,8 +219,8 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
     ).toHaveLength(1);
 
     // The detached work timer re-drives after durable round trips with no time bound on a loaded
-    // runner (up to 698 ms at CPUQuota 50 %): wait on the call itself; 10 s bounds a missing hop.
-    await withTestTimeout(hop2.promise, 10_000, "hop-2 never re-drove the subagent within 10 s");
+    // runner (up to 698 ms at CPUQuota 50 %): wait on hop-2's call; the test timeout fails a miss.
+    await withinTest(hop2.promise, signal);
 
     // hop-2: the work dispatcher re-drove the subagent session through the
     // normal reply entrypoint with the work-wake trigger.
