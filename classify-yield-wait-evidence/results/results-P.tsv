@@ -1,0 +1,2 @@
+id	kind	label	head	runtime	quota	start_utc	end_utc	wall_s	load_before	load_after	load_max	probe	verdict	target_status	target_ms	case_ms	file_or_slices	cpu_usage_s	nr_throttled	throttled_s	log
+ph-r1-q200-ci-C	phase	C	99860b13	ci	200%	2026-12-07T01:31:49Z	2026-12-07T01:35:22Z	213	6.92/5.74/4.25	8.25/6.44/4.81	8.44	bash:2 esbuild:3 MainThread:5	RED	pass	10059	42137,11177,10853,x33091,10059,11438,x33091	208.48s	295.6	731	105.2	/home/figs/flesh_beast_best_beast/source/WORKTREES/classify-yield-wait-ctl.2vYo5B/logs/ph-r1-q200-ci-C.log

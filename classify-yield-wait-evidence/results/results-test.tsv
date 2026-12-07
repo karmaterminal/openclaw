@@ -1,0 +1,2 @@
+id	kind	label	head	runtime	quota	start_utc	end_utc	wall_s	load_before	load_after	load_max	probe	verdict	target_status	target_ms	case_ms	file_or_slices	cpu_usage_s	nr_throttled	throttled_s	log
+t1	focused	C	99860b13	ci	200%	2026-12-07T01:18:48Z	2026-12-07T01:22:04Z	196	3.08/4.19/2.96	3.73/3.54/2.91	3.73	bash:2 esbuild:3 MainThread:5	PASS	pass	8993	41687,10981,10634,10121,8993,11565	191.49s	301.1	766	131.6	/home/figs/flesh_beast_best_beast/source/WORKTREES/classify-yield-wait-ctl.2vYo5B/logs/t1.log

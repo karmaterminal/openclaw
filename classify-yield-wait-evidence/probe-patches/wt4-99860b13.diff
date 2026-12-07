@@ -1,0 +1,206 @@
+diff --git a/src/gateway/server.subagent-yield-wait-scope.product.test.ts b/src/gateway/server.subagent-yield-wait-scope.product.test.ts
+index 2bf9ee2908..9c2ebeec7e 100644
+--- a/src/gateway/server.subagent-yield-wait-scope.product.test.ts
++++ b/src/gateway/server.subagent-yield-wait-scope.product.test.ts
+@@ -1,4 +1,5 @@
+ import { randomUUID } from "node:crypto";
++import { appendFileSync } from "node:fs";
+ import type { IncomingMessage, ServerResponse } from "node:http";
+ import { afterEach, expect, it } from "vitest";
+ import { readRequestText } from "../../test/helpers/gateway-integration-fixtures.js";
+@@ -24,6 +25,9 @@ import {
+   type SpawnReceipt,
+ } from "./server.subagent-stop-settlement.product.test-support.js";
+ import { disconnectGatewayClient, startGatewayWithClient } from "./test-helpers.e2e.js";
++import { probeFinish, probeStart, probeTake } from "./cyw-coverage-probe.test-support.js";
++import { listCommandLaneTotals } from "../process/command-queue.js";
++import { getAgentRunContext, listLiveAgentRunIds } from "../infra/agent-run-registry.js";
+ 
+ const rootPrompt = "Run the route through a middle runner and report its result.";
+ const middleTask = "Middle runner: delegate the leaf check, then report the leaf answer.";
+@@ -34,6 +38,21 @@ const HANDOFF = "Handoff: middle runner\nPending: leaf check";
+ const PAUSE_NOTICE = "A child is paused awaiting a continuation";
+ const FOLLOWUP = "Continue with the follow-up check after requester completion.";
+ const CLAIM = "Wait for a message from the middle runner.";
++const phaseFile = process.env.CYW_PHASE_FILE;
++function laneState() {
++  return {
++    lanes: listCommandLaneTotals().filter((lane) => lane.activeCount > 0 || lane.queuedCount > 0),
++    runs: listLiveAgentRunIds().map((id) => {
++      const context = getAgentRunContext(id) as { sessionKey?: string } | undefined;
++      return { id, sessionKey: context?.sessionKey };
++    }),
++  };
++}
++function phase(record: Record<string, unknown>) {
++  if (phaseFile) {
++    appendFileSync(phaseFile, `${JSON.stringify({ t: Date.now(), ...record })}\n`);
++  }
++}
+ 
+ function waitForRun(client: GatewayClient, runId: string) {
+   // The transport must outlive the server's observation window.
+@@ -94,9 +113,16 @@ async function startModelServer(
+   const leafSpawned = createDeferred<SpawnReceipt>();
+   const claimed = createDeferred<SpawnReceipt>();
+   const allowFollowup = createDeferred();
++  const serverTag = `${completion}-${randomUUID().slice(0, 8)}`;
+   async function handleRequest(request: IncomingMessage, response: ServerResponse) {
++    const arrivedAt = Date.now();
+     const raw = await readRequestText(request);
+     const body = JSON.parse(raw) as unknown;
++    {
++      const kind = raw.includes(FOLLOWUP) ? "followup" : raw.includes(rootPrompt) ? "root" : raw.includes(middleTask) ? "middle" : raw.includes(leafTask) ? "leaf" : "other";
++      const spawnOut = toolOutput(body, "sessions_spawn");
++      phase({ ev: "model-request", server: serverTag, kind, arrivedAt, calls: calledTools(body), spawnOutput: spawnOut?.slice(0, 300), receipt: Boolean(findSubagentSpawnReceipt(spawnOut)) });
++    }
+     const reply = (text: string, id: string) =>
+       writeOpenAiResponsesText(response, { text, messageId: id, responseId: `${id}_response` });
+     if (raw.includes(FOLLOWUP)) {
+@@ -358,6 +384,10 @@ it.each([
+ ] as const)(
+   "settles only claimed message waits when requester finishes %s parking (later turn: %s, claimed: %s)",
+   async (order, laterTurn, claimed) => {
++    const probe = order === "after" && !claimed;
++    if (probe) {
++      await probeStart();
++    }
+     const model = await startModelServer(claimed ? "claimed" : "unclaimed");
+     const state = await createOpenClawTestState({ label: "subagent-message-wait-requester-done" });
+     const gateway = await startGatewayWithClient({
+@@ -402,6 +432,12 @@ it.each([
+     });
+     try {
+       await gateway.server.startupSettled;
++      if (probe) {
++        await probeTake("A-startup");
++      }
++      const chatSendAt = Date.now();
++      phase({ ev: "chat-send", case: `${order}/${laterTurn}/${claimed}`, chatSendAt, ...laneState() });
++      const sampler = setInterval(() => phase({ ev: "sample", case: `${order}/${laterTurn}/${claimed}`, ...laneState() }), 5_000);
+       const requester = await gateway.client.request<{ runId: string }>("chat.send", {
+         sessionKey: "main",
+         message: rootPrompt,
+@@ -412,7 +448,29 @@ it.each([
+         model.spawned,
+         30_000,
+         () => "requester never spawned the child",
+-      );
++      ).finally(() => clearInterval(sampler)).catch(async (error: unknown) => {
++        const rows = [...subagentRuns.values()].map((row) => ({
++          runId: row.runId,
++          childSessionKey: row.childSessionKey,
++          requesterSessionKey: row.requesterSessionKey,
++          pauseReason: row.pauseReason,
++          execution: row.execution,
++        }));
++        const main = await Promise.race([
++          readSessionEntryReadOnlyInWorker({ agentId: "main", sessionKey: "main" }).then(
++            (entry) => ({ status: entry?.status, lastRunId: entry?.lastRunId, lifecycleRunId: entry?.lifecycleRunId }),
++            (readError: unknown) => ({ readError: String(readError) }),
++          ),
++          new Promise((resolve) => setTimeout(() => resolve({ readError: "timeout" }), 3_000)),
++        ]);
++        phase({ ev: "spawn-timeout", case: `${order}/${laterTurn}/${claimed}`, requesterRunId: requester.runId, rows, main, ...laneState() });
++        throw error;
++      });
++      phase({ ev: "spawned", case: `${order}/${laterTurn}/${claimed}`, ms: Date.now() - chatSendAt });
++      if (probe) {
++        await probeTake("B-chat-to-spawn", { chatSendAt, spawnAt: Date.now() });
++        await probeFinish((url) => url.includes("/wt4-99860b13/src/") || url.includes("/wt4-99860b13/packages/"));
++      }
+       child = bootstrap;
+       if (claimed) {
+         await expect(waitForRun(gateway.client, bootstrap.runId)).resolves.toMatchObject({
+diff --git a/src/infra/sqlite-worker-broker-reply.ts b/src/infra/sqlite-worker-broker-reply.ts
+index 33b6d1b998..d6f4b2dad9 100644
+--- a/src/infra/sqlite-worker-broker-reply.ts
++++ b/src/infra/sqlite-worker-broker-reply.ts
+@@ -1,3 +1,4 @@
++import { appendFileSync as cywAppendFileSync } from "node:fs";
+ import { deserialize, serialize } from "node:v8";
+ import { toErrorObject } from "@openclaw/normalization-core/error-coercion";
+ import { sleepWithAbort } from "@openclaw/retry";
+@@ -551,6 +552,7 @@ export function withSqliteWorkerCleanupFailure(failure: Error, cleanupError: unk
+   if (cleanupError === undefined) {
+     return failure;
+   }
++  cywRecord({ ev: "sqlite-cleanup-failure", failure: cywDescribe(failure), cleanup: cywDescribe(cleanupError), site: new Error("site").stack });
+   const combined = new AggregateError(
+     [failure, cleanupError],
+     "SQLite worker failure and cleanup failed",
+@@ -715,3 +717,23 @@ export function settleSqliteWorkerJob(
+   }
+   complete();
+ }
++
++const cywDescribe = (value: unknown, depth = 0): unknown =>
++  value instanceof Error
++    ? {
++        name: value.name,
++        message: value.message,
++        code: (value as { code?: unknown }).code,
++        stack: value.stack?.split("\n").slice(0, 14).join("\n"),
++        cause: depth < 4 && value.cause !== undefined ? cywDescribe(value.cause, depth + 1) : undefined,
++        errors:
++          depth < 4 && value instanceof AggregateError
++            ? value.errors.map((inner: unknown) => cywDescribe(inner, depth + 1))
++            : undefined,
++      }
++    : { value: String(value) };
++const cywRecord = (record: Record<string, unknown>) => {
++  if (process.env.CYW_PHASE_FILE) {
++    cywAppendFileSync(process.env.CYW_PHASE_FILE, `${JSON.stringify({ t: Date.now(), ...record })}\n`);
++  }
++};
+diff --git a/src/infra/sqlite-worker-operation-admission.ts b/src/infra/sqlite-worker-operation-admission.ts
+index 5c400c17d9..27582b2616 100644
+--- a/src/infra/sqlite-worker-operation-admission.ts
++++ b/src/infra/sqlite-worker-operation-admission.ts
+@@ -1,3 +1,4 @@
++import { appendFileSync as cywAppendFileSync } from "node:fs";
+ import { AsyncLocalStorage } from "node:async_hooks";
+ import { MessageChannel, type MessagePort, receiveMessageOnPort } from "node:worker_threads";
+ import { toErrorObject } from "@openclaw/normalization-core/error-coercion";
+@@ -327,7 +328,8 @@ function createOperationAdmission(
+               assertCurrent();
+               publishFacts(admissions);
+             } catch (error) {
+-              failFacts(error, coldOpenPath);
++              cywRecord({ ev: "admission-facts-failure", coldOpenPath, error: cywDescribe(error) });
++        failFacts(error, coldOpenPath);
+             } finally {
+               decisions.delete(decision);
+               finishFacts();
+@@ -388,6 +390,7 @@ function createOperationAdmission(
+         );
+         publishFacts(admissions);
+       } catch (error) {
++        cywRecord({ ev: "admission-facts-failure", coldOpenPath, error: cywDescribe(error) });
+         failFacts(error, coldOpenPath);
+       } finally {
+         if (!preparing) {
+@@ -700,3 +703,23 @@ function createOperationAdmission(
+   });
+   return admission;
+ }
++
++const cywDescribe = (value: unknown, depth = 0): unknown =>
++  value instanceof Error
++    ? {
++        name: value.name,
++        message: value.message,
++        code: (value as { code?: unknown }).code,
++        stack: value.stack?.split("\n").slice(0, 14).join("\n"),
++        cause: depth < 4 && value.cause !== undefined ? cywDescribe(value.cause, depth + 1) : undefined,
++        errors:
++          depth < 4 && value instanceof AggregateError
++            ? value.errors.map((inner: unknown) => cywDescribe(inner, depth + 1))
++            : undefined,
++      }
++    : { value: String(value) };
++const cywRecord = (record: Record<string, unknown>) => {
++  if (process.env.CYW_PHASE_FILE) {
++    cywAppendFileSync(process.env.CYW_PHASE_FILE, `${JSON.stringify({ t: Date.now(), ...record })}\n`);
++  }
++};

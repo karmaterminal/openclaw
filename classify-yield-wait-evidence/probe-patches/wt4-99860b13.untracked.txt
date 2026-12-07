@@ -1,0 +1,59 @@
+=== untracked src/gateway/cyw-coverage-probe.test-support.ts
+// Scratch probe for lane classify-yield-wait (never committed): V8 precise coverage of the
+// in-process Gateway between chat.send and the requester's spawn receipt.
+import fs from "node:fs";
+import { Session } from "node:inspector/promises";
+
+const dir = process.env.CYW_PROBE_DIR;
+let session: Session | undefined;
+const taken: Array<{ label: string; scripts: Array<{ scriptId: string; url: string }> }> = [];
+
+export async function probeStart(): Promise<void> {
+  if (!dir) {
+    return;
+  }
+  session = new Session();
+  session.connect();
+  await session.post("Profiler.enable");
+  await session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
+}
+
+export async function probeTake(label: string, extra: Record<string, unknown> = {}): Promise<void> {
+  if (!dir || !session) {
+    return;
+  }
+  const at = Date.now();
+  const { result } = await session.post("Profiler.takePreciseCoverage");
+  fs.writeFileSync(`${dir}/${label}.json`, JSON.stringify({ label, at, extra, result }));
+  taken.push({ label, scripts: result.map((s) => ({ scriptId: s.scriptId, url: s.url })) });
+}
+
+export async function probeFinish(match: (url: string) => boolean): Promise<void> {
+  if (!dir || !session) {
+    return;
+  }
+  await session.post("Profiler.stopPreciseCoverage");
+  await session.post("Debugger.enable");
+  const seen = new Set<string>();
+  const sources: Record<string, { url: string; source: string }> = {};
+  for (const take of taken) {
+    for (const script of take.scripts) {
+      if (seen.has(script.scriptId) || !match(script.url)) {
+        continue;
+      }
+      seen.add(script.scriptId);
+      try {
+        const { scriptSource } = await session.post("Debugger.getScriptSource", {
+          scriptId: script.scriptId,
+        });
+        sources[script.scriptId] = { url: script.url, source: scriptSource };
+      } catch (error) {
+        sources[script.scriptId] = { url: script.url, source: `<<unavailable: ${String(error)}>>` };
+      }
+    }
+  }
+  fs.writeFileSync(`${dir}/sources.json`, JSON.stringify(sources));
+  await session.post("Debugger.disable");
+  session.disconnect();
+  session = undefined;
+}

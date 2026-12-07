@@ -1,0 +1,21 @@
+47583451078	ronan/modeb-pin-844e500c	2026-12-05T23:37:49Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	X64	oc-8cpu-32gb-dx6fd-runner-z5tmf	target=✓6667	file=✓12834,✓7765,✓7493,✓7949,✓6667,✓8920	stopfollowup_max=12883
+47564448405	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+47530154927	('compact-large-39', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+47524834524	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+47370028508	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+47289609667	ronan/modeb-pin-844e500c	2026-12-04T07:29:29Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	X64	oc-8cpu-32gb-dx6fd-runner-2n2w4	target=✓12180	file=✓23015,✓14447,✓13882,✓13977,✓12180,✓16370	stopfollowup_max=23386
+47278966716	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=hosted-batch-013	no-batch-artifact
+47101179775	ronan/modeb-pin-844e500c	2026-12-03T11:59:23Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	X64	oc-8cpu-32gb-dx6fd-runner-6wsmg	target=✓7867	file=✓12015,✓7085,✓7218,✓7565,✓7867,✓8973	stopfollowup_max=11702
+47053171679	scribe/modeb-pin-99a2ca9b	2026-12-03T06:50:48Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	ARM64	oc-8cpu-32gb-dx6fd-runner-7zpl7	target=✓7760	file=✓14779,✓8955,✓8749,✓8973,✓7760,✓9795	stopfollowup_max=14848
+47052469590	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=hosted-batch-013	no-batch-artifact
+47047368260	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+47017739672	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+46848944809	main	2026-12-02T09:14:09Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	X64	oc-8cpu-32gb-dx6fd-runner-mbht9	target=✓12441	file=✓22681,✓14371,✓13558,✓14128,✓12441,✓15508	stopfollowup_max=22977
+46821957748	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=hosted-batch-013	no-batch-artifact
+46491089202	main	2026-11-30T19:03:51Z	('compact-large-38', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	ARM64	oc-8cpu-32gb-dx6fd-runner-6gnvd	target=✓8226	file=✓16914,✓8567,✓9058,✓8649,✓8226,✓10000	stopfollowup_max=16662
+46285667117	main	2026-11-29T16:44:07Z	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	ARM64	oc-8cpu-32gb-dx6fd-runner-lvbft	target=absent	file=✓29213,✓7412,✓8059,✓8059	stopfollowup_max=28900
+46251192871	main	2026-11-29T10:12:50Z	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	X64	oc-8cpu-32gb-dx6fd-runner-npq46	target=absent	file=✓15991,✓7942,✓8203	stopfollowup_max=16164
+46244570046	main	2026-11-29T08:51:23Z	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	ARM64	oc-8cpu-32gb-dx6fd-runner-vc5s5	target=absent	file=✓20596,✓9081,✓8130	stopfollowup_max=20513
+46121645369	main	2026-11-28T07:32:07Z	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	hosted-batch-013	ARM64	oc-8cpu-32gb-dx6fd-runner-zqlhd	target=absent	file=✓19337,✓7821,✓7822	stopfollowup_max=19090
+46111910033	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	batch=None	no-batch-artifact
+46066879225	main	2026-11-27T20:55:28Z	('compact-large-42', 'agentic-control-plane-runtime-state-hosted-2', '2')	local-batch-050	X64	oc-8cpu-32gb-dx6fd-runner-k7n59	target=absent	file=✓30925,✓15417,✓15307,✓15307	stopfollowup_max=31275
