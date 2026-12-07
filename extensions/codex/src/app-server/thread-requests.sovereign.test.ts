@@ -144,6 +144,9 @@ describe.skipIf(process.platform === "win32")("Codex route: sovereign prompt tex
     const base = start.baseInstructions ?? "";
     expect(base.split("\n")[0]).toBe(BODIES["identity-section.md"]);
     expect(base).toContain("## Continuation & Delegation\n### How you wake");
+    expect(base).toContain(
+      "Each woken turn can arm the next, up to the chain limit its wake shows",
+    );
     expect(base).not.toContain(CONTINUATION_BODY);
     expect(resume.baseInstructions).toBe(base);
     for (const [site, request] of [
