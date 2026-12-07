@@ -46,6 +46,7 @@ loaded the host during the timing controls, so the workorder's fallback (source)
   (`sqlite-worker-broker-reply.ts:682`, upstream-identical).
 - Every case's fresh agent DB also logs `[health] transcript cold storage failed: SQLite database path identity changed`
   (5 per run, passing runs included, both SHAs): the Gateway's startup maintenance (`server-maintenance.ts`, upstream-identical)
-  races the turn for the cold agent DB in every case; usually the maintenance job loses, sometimes the turn does.
+  meets the cold agent DB in every case. **Hypothesis, not yet shown:** the turn's facts-exchange refusal is the same cold-open race,
+  lost by the turn instead of the maintenance job. The host-side refusal reason is being captured (P6).
 - CI's shard log cannot show any of this: tests silence Gateway console logs unless `OPENCLAW_TEST_CONSOLE=1`
   (`src/logging/console.ts:30`). The "no `subagent-session-cleanup` warning" fact is vacuous.
