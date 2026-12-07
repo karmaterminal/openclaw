@@ -47,6 +47,15 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt.split("## Continuation & Delegation")[1]).not.toMatch(
         /sessions_spawn|sessions_yield/,
       );
+      expect(prompt).toContain(
+        "How the result comes back (`mode`): every mode except silent wakes you; mode decides whether the result is posted.",
+      );
+      expect(prompt).toContain(
+        '"normal" (default) — wakes you with the result, or joins your running turn',
+      );
+      expect(prompt.indexOf("delegate scheduling when")).toBeLessThan(
+        prompt.indexOf("### Compaction"),
+      );
     });
 
     it("leads with the wake model and drops RFC jargon", () => {
@@ -59,13 +68,20 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain(
         "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
       );
-      expect(prompt).toContain(
-        [
-          "If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
-          "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK).",
-          "- Work that should run beside you or later: `continue_delegate`.",
-        ].join("\n"),
-      );
+      for (const line of [
+        "You can choose this session's next turn yourself: right after this reply, or minutes or hours later.",
+        "(or CONTINUE_WORK). Each call arms one future turn; call it several times for several, each with its own delay.",
+        "`continue_delegate`. Its result wakes you unless you send it in silent mode; silent-wake posts nothing, and normal (the default) reports it in the channel.",
+        "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn",
+        "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row (only re-arming, each within five minutes of the last) drop the next wake.",
+        "A turn you armed opens with `[continuation:wake]` and quotes any reason you gave. If it comes due while you are mid-turn, it arrives in that turn as a `[system:continuation-note]` instead",
+        'continue_work({reason: "read the build\'s final receipt; fix any red", delaySeconds: 900})',
+        "Space the wakes to fit the chain limit.",
+      ]) {
+        expect(prompt).toContain(line);
+      }
+      // A fold details only the newest intents; the prompt must not promise it restates yours.
+      expect(prompt).not.toMatch(/continuation-note\][^.]*reason/);
       expect(prompt).not.toContain("nothing else wakes you");
       expect(prompt.indexOf("### How you wake")).toBeLessThan(
         prompt.indexOf("### Self-elected turns"),
@@ -108,7 +124,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain("End your response with [[CONTINUE_DELEGATE: task description]]");
       expect(prompt).toContain("[[CONTINUE_DELEGATE: task +30s | silent-wake]]");
       expect(prompt).toContain(
-        "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs",
+        "Bracket syntax cannot carry attachment blobs; reference an existing workspace file instead.",
       );
     });
 
@@ -137,7 +153,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain("`continue_work` tool");
       expect(prompt).toContain("End your response with [[CONTINUE_DELEGATE: task description]]");
       expect(prompt).toContain(
-        "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs",
+        "Bracket syntax cannot carry attachment blobs; reference an existing workspace file instead.",
       );
       expect(prompt).not.toContain("`continue_delegate` tool");
       expect(prompt).not.toContain("Use `request_compaction` to trigger compaction");
@@ -151,6 +167,8 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       });
 
       expect(prompt).toContain("End your response with CONTINUE_WORK to request another turn");
+      // One bracket is one election.
+      expect(prompt).not.toContain("Each call arms one future turn");
       expect(prompt).toContain("`continue_delegate` tool");
       expect(prompt).toContain(
         "The typed `continue_delegate` tool can carry inline attachments into its new child workspace.",
@@ -288,6 +306,17 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       const prompt = render([], "minimal");
       expect(prompt).toContain("## Chain Delegation");
       expect(prompt).not.toContain("### How you wake");
+      expect(prompt).toContain("— silent return + wakes the session that sent it");
+      expect(prompt).toContain("The session that sends a delegate stays free while it works.");
+      expect(prompt).toContain("the result should enrich the sending session and wake it to act.");
+    });
+
+    // A room heartbeat reads the delegate wake rule and the Chain Delegation lines together.
+    it("tells a heartbeat who its delegate's result wakes", () => {
+      const prompt = render(["continue_work", "continue_delegate"], "minimal");
+      expect(prompt).toContain("Its result wakes you unless you send it in silent mode");
+      expect(prompt).toContain("The session that sends a delegate stays free while it works.");
+      expect(prompt).toContain("— silent return + wakes the session that sent it");
     });
   });
 

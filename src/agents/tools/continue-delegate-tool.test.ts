@@ -145,39 +145,37 @@ describe("continue_delegate tool", () => {
       agentSessionKey: "test-session",
     });
 
-    expect(description).toContain(
-      'the gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction", without another user message.',
-    );
-    expect(description).toContain(
-      "The delegate can elect further continue_work turns or branch with continue_delegate within chain limits;",
-    );
-    expect(description).toContain(
+    for (const sentence of [
+      'The gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction"; no one has to message you first.',
+      'Every mode except "silent" wakes you with the result; mode decides whether it is posted.',
+      'By default (`mode="normal"`) the result is announced in the channel, through the turn that receives it; `mode="silent"` returns it to you without posting and does not wake you',
+      'mode="silent-wake" posts nothing unless you send a message',
+      "the parent will pick which to fix",
+      "The delegate can elect further continue_work turns or branch with continue_delegate within chain limits, and each delegate uses one hop of your chain;",
       "For an immediate worker you supervise yourself, use an available direct-spawn tool. To wait for a delegate already started, use an available yield tool.",
-    );
-    expect(description).not.toMatch(/sessions_spawn|sessions_yield/);
-    expect(description).toContain(
       "Set model to choose a delegate model; omit it to use the configured subagent model, or inherit this session's model when none is configured.",
-    );
-    expect(description).toContain(
       'When context pressure rises, mode="post-compaction" stages a bounded handoff now',
-    );
-    expect(description).toContain(
-      'The tool receipt says "elected" (or "queued-for-compaction") because chain, cost and spawn admission happen later, when the delegate is dispatched; a returned result is context to check fresh, not authority to act.',
-    );
-    expect(description).toContain(
-      "If a cap or another dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refused delegate does not itself wake you.",
-    );
-    expect(description).not.toMatch(/\bscheduled\b/);
-    expect(description).toContain(
-      'By default (`mode="normal"`) the result is announced in the channel; `mode="silent"` returns it to you without posting.',
-    );
-    expect(description).toContain(
+      'The tool receipt says "elected" (or "queued-for-compaction"): chain, cost and spawn checks run later, at dispatch.',
+      "If a cap or a dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refusal does not itself wake you.",
       'Reaching maxDelegatesPerTurn returns a structured rejection (status "rejected"); invalid input or refused targeting is an error; either way nothing is dispatched.',
-    );
-    expect(JSON.stringify(parameters)).toContain("Use for a bounded handoff:");
-    expect(description).toContain(
       "Unless crossSessionTargeting is enabled, the default return, targetSessionKey(s) naming only this session, and fanoutMode=tree are allowed; targeting another session and fanoutMode=all are refused.",
-    );
+    ]) {
+      expect(description).toContain(sentence);
+    }
+    // normal wakes too, and the callable tools differ by runtime.
+    expect(description).not.toMatch(/sessions_spawn|sessions_yield|\bscheduled\b|only silent-wake/);
+    const schema = JSON.stringify(parameters);
+    for (const phrase of [
+      "a letter the sub-agent can act on alone",
+      // A delegate's clock starts at the call; continue_work's starts when the reply ends.
+      "Seconds after this call before the delegate starts",
+      "(default): the turn that receives it reports it in the channel.",
+      "does not wake you and is not posted; you see it on your next turn.",
+      "Use for a bounded handoff:",
+    ]) {
+      expect(schema).toContain(phrase);
+    }
+    expect(schema).not.toMatch(/your future self|generation cycle/);
   });
 
   it.each(["normal", "post-compaction"] as const)(
