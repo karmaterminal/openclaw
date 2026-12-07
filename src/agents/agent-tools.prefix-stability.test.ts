@@ -337,7 +337,7 @@ it("offers one continue_delegate definition, with its elected-receipt boundary, 
   ]) {
     expect(surface([delegate(options)])).toEqual(surface([expected]));
   }
-  expect(expected.description).toContain('The tool receipt says "elected"');
+  expect(expected.description).toContain('The receipt says "elected"');
 });
 it("offers the same message definition on a source-bound completion turn", () => {
   const assemble = (sourceReplyOnly: boolean) =>

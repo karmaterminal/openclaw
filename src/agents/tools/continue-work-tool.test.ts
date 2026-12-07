@@ -156,16 +156,11 @@ describe("continue_work tool", () => {
   it("tells models when the armed turn starts and not to use continue_work for wait or park loops", () => {
     const tool = makeTool();
 
-    expect(tool.description).toContain("You control your own turn cycle");
+    expect(tool.description).toContain("You control when your next turn happens");
     expect(tool.description).toContain("take your next turn in this same session");
     expect(tool.description).toContain("Put the action you will take in reason");
     expect(tool.description).toContain("Do not use continue_work to wait, yield, stand by, park");
-    expect(tool.description).toContain("use sessions_yield");
     expect(tool.description).toContain("An unarmed intention will not wake you by itself");
-    expect(tool.description).toContain(
-      'The tool receipt says "elected" because final scheduling admission happens after this turn ends.',
-    );
-    expect(tool.description).not.toContain("nothing else wakes you");
     expect(tool.description).toContain("right after this reply or delaySeconds later");
     expect(tool.description).toContain(
       "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
@@ -173,9 +168,38 @@ describe("continue_work tool", () => {
     expect(tool.description).toContain(
       "an external build's final receipt that no background command will wake you for",
     );
+    // #1593 revision 2: several armed turns, the chain's bounds, and a receipt that names when
+    // the turn is armed. The yield tool is not named; only a yield tool that exists is meant.
+    for (const phrase of [
+      "Each call arms one future turn",
+      "up to the chain limit its wake shows",
+      "a message or heartbeat starts a fresh count",
+      "Four idle woken turns in a row",
+      "does nothing but re-arm, yield, or read or react to messages",
+      "continue_work({reason: ",
+      "your woken turn quotes it",
+      "an available yield tool, not another continue_work",
+      'The receipt says "elected"',
+      "the turn is armed, and the caps checked, when this reply ends",
+    ]) {
+      expect(tool.description).toContain(phrase);
+    }
+    expect(tool.description).not.toMatch(/sessions_spawn|sessions_yield/);
+    expect(tool.description).not.toContain('"scheduled"');
+    expect(tool.description).not.toMatch(
+      /nothing else wakes you|wakes you only|only silent-wake|generation cycle/,
+    );
     const schema = JSON.stringify(tool.parameters);
-    expect(schema).toContain("The next step you will take.");
-    expect(schema).toContain("0 or omitted = right after this reply ends.");
+    for (const phrase of [
+      "The next step you will take.",
+      "Write it to stand alone: your woken turn quotes it.",
+      "counted from the end of this reply",
+      "0 or omitted = right after this reply ends.",
+      "up to 24 h by default",
+      "the receipt gives the delay actually used",
+    ]) {
+      expect(schema).toContain(phrase);
+    }
   });
 
   it("does not expose diagnostic traceparent as a model-facing parameter", () => {

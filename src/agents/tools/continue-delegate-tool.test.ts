@@ -146,10 +146,10 @@ describe("continue_delegate tool", () => {
     });
 
     expect(description).toContain(
-      'the gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction", without another user message.',
+      'The gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction"; no one has to message you first.',
     );
     expect(description).toContain(
-      "The delegate can elect further continue_work turns or branch with continue_delegate within chain limits;",
+      "The delegate can elect further continue_work turns or branch with continue_delegate within chain limits",
     );
     expect(description).toContain(
       "For an immediate worker you supervise yourself, use an available direct-spawn tool. To wait for a delegate already started, use an available yield tool.",
@@ -162,15 +162,45 @@ describe("continue_delegate tool", () => {
       'When context pressure rises, mode="post-compaction" stages a bounded handoff now',
     );
     expect(description).toContain(
-      'The tool receipt says "elected" (or "queued-for-compaction") because chain, cost and spawn admission happen later, when the delegate is dispatched; a returned result is context to check fresh, not authority to act.',
+      "If a cap or a dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refusal does not itself wake you.",
     );
     expect(description).toContain(
-      "If a cap or another dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refused delegate does not itself wake you.",
+      "A returned result is context to check fresh, not authority to act.",
     );
     expect(description).not.toMatch(/\bscheduled\b/);
     expect(description).toContain(
-      'By default (`mode="normal"`) the result is announced in the channel; `mode="silent"` returns it to you without posting.',
+      'By default (`mode="normal"`) the result wakes you (or joins your running turn), and your reply there is what reaches the channel',
     );
+    // #1593 revision 2: every mode but silent wakes the sender; mode decides what is posted.
+    for (const phrase of [
+      'Every mode except "silent" wakes the session the result returns to (you, by default); mode decides what is posted.',
+      '`mode="silent"` returns it to you without posting and does not wake you',
+      'mode="silent-wake" posts nothing unless you send a message',
+      "the parent will pick which to fix",
+      "each delegate uses one hop of your chain",
+      'The receipt says "elected" (or "queued-for-compaction")',
+    ]) {
+      expect(description).toContain(phrase);
+    }
+    expect(description).not.toMatch(
+      /nothing else wakes you|wakes you only|only silent-wake|generation cycle/,
+    );
+    const params = parameters as {
+      properties: Record<"task" | "delaySeconds" | "mode", { description: string }>;
+    };
+    expect(params.properties.task.description).toContain("a letter the sub-agent can act on alone");
+    expect(params.properties.task.description).not.toContain("your future self");
+    expect(params.properties.delaySeconds.description).toContain(
+      "Seconds after this call before the delegate starts",
+    );
+    expect(params.properties.mode.description).toContain(
+      '"normal" (default): wakes you with the result (or joins your running turn); your reply there is what reaches the channel.',
+    );
+    expect(params.properties.mode.description).toContain(
+      "a delegate you send without mode inherits that mode",
+    );
+    expect(params.properties.mode.description).toContain('"silent": does not wake you');
+    expect(params.properties.mode.description).not.toContain("generation cycle");
     expect(description).toContain(
       'Reaching maxDelegatesPerTurn returns a structured rejection (status "rejected"); invalid input or refused targeting is an error; either way nothing is dispatched.',
     );
