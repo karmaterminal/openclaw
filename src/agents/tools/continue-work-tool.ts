@@ -17,16 +17,15 @@ export type { ContinueWorkRequest } from "../../auto-reply/continuation/types.js
 
 const ContinueWorkToolSchema = Type.Object({
   reason: Type.String({
-    description:
-      "Why another turn is needed before you yield. Logged for diagnostics and continuation context.",
+    description: "The next step you will take. Write it to stand alone: your woken turn quotes it.",
     maxLength: 1024,
   }),
   delaySeconds: Type.Optional(
     Type.Number({
       minimum: 0,
       description:
-        "Seconds to wait before the next turn fires. 0 or omitted = immediate. " +
-        "Positive delays are clamped to continuation.minDelayMs / maxDelayMs from config.",
+        "Seconds to wait before the next turn fires, counted from the end of this reply. 0 or omitted = right after this reply ends. " +
+        "120 = two minutes later. Clamped to the configured range (up to five minutes by default); the receipt gives the delay actually used.",
     }),
   ),
 });
@@ -45,11 +44,16 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
     // Code Mode never catalog it. Availability stays with the continuation gates.
     catalogMode: "direct-only",
     description: [
-      "Need to come back and do a specific next step after this reply? Call continue_work now to arrange your own next turn in this same session; you do not need another message from the user.",
-      "For example, after starting an external build, schedule a turn to inspect its final receipt. Put the action you will take in reason, not just 'check later'; the turn starts after this one ends, or delaySeconds later.",
-      "Before ending with unfinished work, choose whether you will do it now, arm this next turn, or delegate a bounded independent part with continue_delegate. An unarmed intention will not wake you by itself.",
-      "Do not use continue_work to wait, yield, stand by, park, or keep the session alive after all tasks are complete.",
-      "To wait for a delegate or sub-agent you already started, use sessions_yield; its result wakes you. Otherwise schedule no continuation.",
+      "You control when your next turn happens: call continue_work to take your next turn in this same session, right after this reply or delaySeconds later. No one has to message you first.",
+      "Each call arms one future turn; call it several times to arm several (delaySeconds 0 and 120: one now, one two minutes later).",
+      "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row (only re-arming, each within five minutes of the last) drop the next wake.",
+      "Example, for an external build's final receipt that no background command will wake you for: continue_work({reason: \"read build 4612's final receipt; fix any red shard\", delaySeconds: 180}).",
+      "Put the action you will take in reason, not just 'check later'; your woken turn quotes it.",
+      "Before ending with unfinished work, do it now, arm its next turn, or hand a bounded independent part to continue_delegate. An unarmed intention will not wake you by itself.",
+      "Do not use continue_work to wait, yield, stand by, park, or keep the session alive with nothing chosen to do.",
+      'A sub-agent already running will report back: wait for it with an available yield tool, not another continue_work; a delegate sent with mode="silent-wake" wakes you itself.',
+      'The receipt says "scheduled" and gives the delay actually used; the turn is armed when this reply ends.',
+      "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
     ].join(" "),
     parameters: ContinueWorkToolSchema,
     execute: async (_toolCallId, args) => {
