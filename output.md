@@ -32,3 +32,20 @@ loaded the host during the timing controls, so the workorder's fallback (source)
   fork-delta files with executed changed lines. The candidate-only delta over `16d33a13` (#1599 `openclaw-agent-db-lease-rows.ts`, #1602
   `subagent-session-cleanup.ts`) executed **no** changed line in case 5's setup or its chat→spawn window. #1598, #1600 and #1601 are
   test-only and outside this file's import closure.
+
+## Mechanism (from logged probes, 2026-12-07 ~02:30Z)
+
+- With `OPENCLAW_TEST_CONSOLE=1 OPENCLAW_LOG_LEVEL=warn`, every red has a matching failed requester turn: `[diagnostic] message processed:
+  channel=webchat messageId=<the case's chat.send idempotency key> sessionKey=agent:main:main outcome=error duration≈1.5 s
+  error="AggregateError: SQLite worker failure and cleanup failed"`. Seen at the candidate (`ph4-r2` ×2, `ph4-r3`) and at upstream
+  `7e596ee0` (`ph4-r3-U`). One failed turn = one failed case, both ways.
+- The test only waits on the spawn deferred, so a turn that failed after 1.5 s reads as `requester never spawned the child`
+  (or `root never spawned the requester`) after the 30 s `within`.
+- Inner layers (instrumented scratch tree): `SqliteWorkerError code=unavailable "SQLite admission facts exchange failed"`
+  (`sqlite-worker-database-admission-relay.ts:158`, upstream-identical) + `AggregateError "SQLite worker admission cleanup failed"`
+  (`sqlite-worker-broker-reply.ts:682`, upstream-identical).
+- Every case's fresh agent DB also logs `[health] transcript cold storage failed: SQLite database path identity changed`
+  (5 per run, passing runs included, both SHAs): the Gateway's startup maintenance (`server-maintenance.ts`, upstream-identical)
+  races the turn for the cold agent DB in every case; usually the maintenance job loses, sometimes the turn does.
+- CI's shard log cannot show any of this: tests silence Gateway console logs unless `OPENCLAW_TEST_CONSOLE=1`
+  (`src/logging/console.ts:30`). The "no `subagent-session-cleanup` warning" fact is vacuous.
