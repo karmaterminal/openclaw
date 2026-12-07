@@ -156,26 +156,27 @@ describe("continue_work tool", () => {
   it("tells models when the armed turn starts and not to use continue_work for wait or park loops", () => {
     const tool = makeTool();
 
-    expect(tool.description).toContain("You control your own turn cycle");
-    expect(tool.description).toContain("take your next turn in this same session");
-    expect(tool.description).toContain("Put the action you will take in reason");
-    expect(tool.description).toContain("Do not use continue_work to wait, yield, stand by, park");
-    expect(tool.description).toContain("use sessions_yield");
-    expect(tool.description).toContain("An unarmed intention will not wake you by itself");
-    expect(tool.description).toContain(
-      'The tool receipt says "elected" because final scheduling admission happens after this turn ends.',
-    );
-    expect(tool.description).not.toContain("nothing else wakes you");
-    expect(tool.description).toContain("right after this reply or delaySeconds later");
-    expect(tool.description).toContain(
+    for (const sentence of [
+      "You control when your next turn happens: call continue_work to take your next turn in this same session, right after this reply or delaySeconds later.",
+      "Each call arms one future turn; call it several times to arm several",
+      "up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count.",
+      "Four idle woken turns in a row (only re-arming, each within five minutes of the last) drop the next wake.",
+      "an external build's final receipt that no background command will wake you for: continue_work({reason: ",
+      "Put the action you will take in reason, not just 'check later'; your woken turn quotes it.",
+      "An unarmed intention will not wake you by itself.",
+      "Do not use continue_work to wait, yield, stand by, park",
+      "wait for it with an available yield tool, not another continue_work",
+      'The tool receipt says "elected" and gives the delay actually used; the turn is armed, and the caps checked, when this reply ends.',
       "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
-    );
-    expect(tool.description).toContain(
-      "an external build's final receipt that no background command will wake you for",
-    );
+    ]) {
+      expect(tool.description).toContain(sentence);
+    }
+    // The callable tools differ by runtime; nothing else wakes you is false.
+    expect(tool.description).not.toMatch(/sessions_spawn|sessions_yield|nothing else wakes you/);
     const schema = JSON.stringify(tool.parameters);
-    expect(schema).toContain("The next step you will take.");
-    expect(schema).toContain("0 or omitted = right after this reply ends.");
+    expect(schema).toContain("The next step you will take. Write it to stand alone");
+    expect(schema).toContain("counted from the end of this reply. 0 or omitted = right after");
+    expect(schema).toContain("(by default 5 seconds to 24 hours); the receipt gives the delay");
   });
 
   it("does not expose diagnostic traceparent as a model-facing parameter", () => {
