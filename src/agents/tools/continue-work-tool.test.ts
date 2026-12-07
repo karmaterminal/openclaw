@@ -175,6 +175,7 @@ describe("continue_work tool", () => {
       "up to the chain limit its wake shows",
       "a message or heartbeat starts a fresh count",
       "Four idle woken turns in a row",
+      "does nothing but re-arm, yield, or read or react to messages",
       "continue_work({reason: ",
       "your woken turn quotes it",
       "an available yield tool, not another continue_work",

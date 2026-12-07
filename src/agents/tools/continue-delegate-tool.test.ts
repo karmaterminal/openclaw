@@ -169,11 +169,11 @@ describe("continue_delegate tool", () => {
     );
     expect(description).not.toMatch(/\bscheduled\b/);
     expect(description).toContain(
-      'By default (`mode="normal"`) the result is announced in the channel',
+      'By default (`mode="normal"`) the result wakes you (or joins your running turn), and your reply there is what reaches the channel',
     );
     // #1593 revision 2: every mode but silent wakes the sender; mode decides what is posted.
     for (const phrase of [
-      'Every mode except "silent" wakes you with the result; mode decides whether it is posted.',
+      'Every mode except "silent" wakes the session the result returns to (you, by default); mode decides what is posted.',
       '`mode="silent"` returns it to you without posting and does not wake you',
       'mode="silent-wake" posts nothing unless you send a message',
       "the parent will pick which to fix",
@@ -194,7 +194,10 @@ describe("continue_delegate tool", () => {
       "Seconds after this call before the delegate starts",
     );
     expect(params.properties.mode.description).toContain(
-      '"normal" (default): the turn that receives it reports it',
+      '"normal" (default): wakes you with the result (or joins your running turn); your reply there is what reaches the channel.',
+    );
+    expect(params.properties.mode.description).toContain(
+      "a delegate you send without mode inherits that mode",
     );
     expect(params.properties.mode.description).toContain('"silent": does not wake you');
     expect(params.properties.mode.description).not.toContain("generation cycle");
