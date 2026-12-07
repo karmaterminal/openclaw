@@ -818,6 +818,50 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     expect(queued).toHaveLength(2);
   });
 
+  // #1593: "Each call arms one future turn; call it several times to arm several." Anchored rows
+  // are no longer parked, so a later turn's election supersedes neither.
+  it("keeps one turn's staggered elections at their own due times when a later turn elects", async () => {
+    const sessionKey = "agent:main:staggered-elections";
+    const dayConfig = { ...config, maxDelayMs: 86_400_000 } satisfies ContinuationRuntimeConfig;
+    const chainState = {
+      currentChainCount: 0,
+      chainStartedAt: Date.now(),
+      accumulatedChainTokens: 0,
+      chainId: "chain-staggered",
+    };
+    mockSessionStore[sessionKey] = { sessionKey };
+    activeSessions.add(sessionKey);
+    await scheduleContinuationWorkBatch({
+      sessionKey,
+      chainState,
+      requests: [
+        { reason: "check the build in a minute", delaySeconds: 60 },
+        { reason: "read the nightly report in an hour", delaySeconds: 3600 },
+      ],
+      config: dayConfig,
+    });
+    const finalizedAt = Date.now();
+    resolveReplyRunIdle(sessionKey);
+    await advanceTimers(0);
+    await flushAsyncWork();
+
+    activeSessions.add(sessionKey);
+    await scheduleContinuationWorkBatch({
+      sessionKey,
+      chainState,
+      requests: [{ reason: "answer the reviewer", delaySeconds: 0 }],
+      config: dayConfig,
+    });
+
+    const queued = (await custodyRecords(sessionKey)).filter((flow) => flow.status === "queued");
+    expect(queued.map((flow) => [flow.stateJson.reason, flow.stateJson.dueAt])).toEqual([
+      ["check the build in a minute", finalizedAt + 60_000],
+      ["read the nightly report in an hour", finalizedAt + 3_600_000],
+      ["answer the reviewer", expect.any(Number)],
+    ]);
+    expect(turnGrants).toHaveLength(0);
+  });
+
   it("retains the exact superseded snapshot when cancellation stops a batch mid-flight", async () => {
     const sessionKey = "agent:main:coalesce-cancelled-batch";
     mockSessionStore[sessionKey] = { sessionKey };

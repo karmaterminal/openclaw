@@ -602,6 +602,10 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     expect(note).toContain("7 prior same-session continue_work intents matured");
     expect(note).toContain("older folded continuations omitted");
     expect(note).toContain("sample flowIds");
+    // #1593: only the newest five are detailed, so the prompt never says the note quotes a reason.
+    expect(note.match(/Folded intent \d\/7:/g)).toHaveLength(5);
+    expect(note).toContain('Prior reason: "folded row 0"');
+    expect(note).not.toContain('Prior reason: "folded row 6"');
     expect((await custodyRecords()).filter((flow) => flow.status === "succeeded")).toHaveLength(7);
     expect(turnGrants).toHaveLength(0);
   });
