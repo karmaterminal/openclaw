@@ -163,9 +163,6 @@ describe("continue_work tool", () => {
     expect(tool.description).toContain("An unarmed intention will not wake you by itself");
     expect(tool.description).toContain("right after this reply or delaySeconds later");
     expect(tool.description).toContain(
-      "the turn starts after this one ends, or delaySeconds later",
-    );
-    expect(tool.description).toContain(
       "an external build's final receipt that no background command will wake you for",
     );
     // #1593 revision 2: several armed turns, the chain's bounds, and a receipt that names when
