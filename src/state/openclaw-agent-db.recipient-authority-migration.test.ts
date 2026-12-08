@@ -563,6 +563,11 @@ describe("openclaw agent database", () => {
       },
     ]);
     expect(migrated.db.prepare("SELECT * FROM agent_tool_usage").all()).toEqual([]);
+    expect(
+      migrated.db
+        .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ entry_json: CAPTURED_SESSION.entryJson });
     closeOpenClawAgentDatabasesForTest();
     const after = new DatabaseSync(databasePath, { readOnly: true });
     const finalCounts = counts(after);
