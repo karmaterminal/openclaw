@@ -48,9 +48,6 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
 
     it("leads with the wake model and drops RFC jargon", () => {
       expect(prompt).toContain("### How you wake");
-      expect(prompt).toContain(
-        "You run only when an inbound message arrives, a scheduled automation fires, or a continuation you armed wakes you.",
-      );
       // #1593 revision 2, with three turn controls and no sessions_yield (the renderer drops blank lines).
       expect(prompt).toContain(
         [

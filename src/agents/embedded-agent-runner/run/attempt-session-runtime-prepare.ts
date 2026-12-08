@@ -19,7 +19,6 @@ import {
 } from "../../sessions/session-manager-view-types.js";
 import { assertSovereignPromptRoute } from "../../sovereign-prompts/runtime.js";
 import { SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE } from "../../sovereign-prompts/verification.js";
-import { resolveToolSearchConfig } from "../../tool-search-config.js";
 import {
   readToolUsageRankingSnapshot,
   type ToolUsageRankingSnapshot,

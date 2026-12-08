@@ -19,7 +19,6 @@ import {
   resolveSovereignPromptSnapshot,
   type SovereignPromptSpans,
 } from "./sovereign-prompts/runtime.js";
-import { buildContinuationLines, delegateToolHint } from "./system-prompt-continuation.js";
 import type { ProviderSystemPromptContribution } from "./system-prompt-contribution.js";
 import { buildOpenClawControlSection } from "./system-prompt-control.js";
 import { buildDocumentationSection } from "./system-prompt-documentation.js";

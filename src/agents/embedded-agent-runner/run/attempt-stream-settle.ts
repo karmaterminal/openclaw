@@ -22,7 +22,8 @@ import { configuredModelSupportsNativeVideo } from "../../model-input.js";
 import { wrapStreamFnTextTransforms } from "../../plugin-text-transforms.js";
 import { registerProviderStreamForModel } from "../../provider-stream.js";
 import { resolveModelCallUrgency } from "../../run-trigger.js";
-import type { AgentSession, SessionManager } from "../../sessions/index.js";
+import type { SandboxContext } from "../../sandbox/types.js";
+import type { AgentSession, SessionManager, SettingsManager } from "../../sessions/index.js";
 import { withSessionManagerAppend } from "../../sessions/session-manager-append-admission.js";
 import { wrapStreamFnWithSovereignRequestCheck } from "../../sovereign-prompts/provider-request.js";
 import { withPreparedSessionCapabilityRead } from "../../subagents/spawn/subagent-session-store.js";
@@ -43,6 +44,7 @@ import { resolveCacheRetention } from "../prompt-cache-retention.js";
 import {
   readSettledTurnRequest,
   wrapStreamFnWithProviderPromptState,
+  type ProviderPromptState,
 } from "../provider-prompt-state.js";
 import { applySessionForkRequest, applySettledTurnRequest } from "../session-fork-request.js";
 import type { ToolResultPromptProjectionState } from "../session-prompt-state.js";
@@ -51,6 +53,7 @@ import {
   resolveEmbeddedAgentBaseStreamFn,
   selectEmbeddedAgentStream,
 } from "../stream-resolution.js";
+import type { ProviderThinkLevel } from "../utils.js";
 import { joinWithRunLivenessDeadline, RUN_LIVENESS_JOIN_TIMEOUT_MS } from "./abortable.js";
 import { prepareEmbeddedAccessProgramGuard } from "./access-program.js";
 import {
@@ -340,30 +343,32 @@ export async function settleEmbeddedAttemptStream(input: {
   };
 }
 
-export async function prepareEmbeddedAttemptTransport(input: {
-  assertCronRootCurrent?: () => void;
-  attempt: EmbeddedRunAttemptParams;
-  session: AgentSession;
-  settingsManager: SettingsManager;
-  providerThinkingLevel: ProviderThinkLevel | undefined;
-  onCurrentTurnImageFailure?: (count: number) => void;
-  sessionAgentId: string;
-  workspaceDir: string;
-  workspaceOnly: boolean;
-  agentDir: string;
-  abortSignal: AbortSignal;
-  getProviderRuntimeHandle: () => ProviderRuntimePluginHandle;
-  sandboxSessionKey: string;
-  sandbox?: SandboxContext | null;
-  codeModeControlsEnabled: boolean;
-  /** Hidden catalog entries that a direct call hydrates in this run. */
-  getDeferredToolEntries?: () => readonly { name: string }[] | undefined;
-  providerPromptState: {
-    state: ProviderPromptState;
-    effectiveContextTokenBudget: number;
-    recordEvent?: (type: string, data?: Record<string, unknown>) => void;
-  };
-}) {
+export async function prepareEmbeddedAttemptTransport(
+  input: Parameters<typeof wrapStreamFnWithSovereignRequestCheck>[1] & {
+    assertCronRootCurrent?: () => void;
+    attempt: EmbeddedRunAttemptParams;
+    session: AgentSession;
+    settingsManager: SettingsManager;
+    providerThinkingLevel: ProviderThinkLevel | undefined;
+    onCurrentTurnImageFailure?: (count: number) => void;
+    sessionAgentId: string;
+    workspaceDir: string;
+    workspaceOnly: boolean;
+    agentDir: string;
+    abortSignal: AbortSignal;
+    getProviderRuntimeHandle: () => ProviderRuntimePluginHandle;
+    sandboxSessionKey: string;
+    sandbox?: SandboxContext | null;
+    codeModeControlsEnabled: boolean;
+    /** Hidden catalog entries that a direct call hydrates in this run. */
+    getDeferredToolEntries?: () => readonly { name: string }[] | undefined;
+    providerPromptState: {
+      state: ProviderPromptState;
+      effectiveContextTokenBudget: number;
+      recordEvent?: (type: string, data?: Record<string, unknown>) => void;
+    };
+  },
+) {
   const attempt = input.attempt;
   const session = input.session;
   const assertAdmittedCurrent = resolveAdmittedRunActiveAssertion(
