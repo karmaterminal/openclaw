@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Inspect a seat's agent database only through sqlite3's read-only .backup into isolated state. */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -68,6 +69,23 @@ try {
           ?.count,
       ]),
     );
+    const catalogDigest = database
+      .prepare("SELECT type, name, sql FROM sqlite_schema ORDER BY type, name")
+      .all()
+      .map((row) => {
+        if (
+          typeof row.type !== "string" ||
+          typeof row.name !== "string" ||
+          (row.sql !== null && typeof row.sql !== "string")
+        ) {
+          throw new Error("Invalid SQLite catalog entry");
+        }
+        return {
+          type: row.type,
+          name: row.name,
+          sqlHash: row.sql === null ? null : createHash("sha256").update(row.sql).digest("hex"),
+        };
+      });
     return {
       versionMetadata: {
         userVersion: database.prepare("PRAGMA user_version").get()?.user_version,
@@ -75,6 +93,7 @@ try {
       },
       tables,
       rowCounts,
+      catalogDigest,
       integrityCheck: database.prepare("PRAGMA integrity_check").get()?.integrity_check,
     };
   };
@@ -89,7 +108,21 @@ try {
     database.close();
   }
   const after = inspect();
-  console.log(JSON.stringify({ before, after }, null, 2));
+  const current = new Map(
+    after.catalogDigest.map((entry) => [`${entry.type}:${entry.name}`, entry]),
+  );
+  const catalogDropped = before.catalogDigest.filter(
+    (entry) => !current.has(`${entry.type}:${entry.name}`),
+  );
+  const catalogChanged = before.catalogDigest.filter(
+    (entry) =>
+      (entry.type === "index" || entry.type === "trigger") &&
+      current.get(`${entry.type}:${entry.name}`)?.sqlHash !== entry.sqlHash,
+  );
+  console.log(JSON.stringify({ before, after, catalogDropped, catalogChanged }, null, 2));
+  if (catalogDropped.length > 0 || catalogChanged.length > 0) {
+    process.exitCode = 1;
+  }
 } catch {
   console.error("Copy proof failed; no seat database was opened for write.");
   process.exitCode = 1;
