@@ -128,7 +128,7 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
       workspaceDir: effectiveWorkspace,
       apiRegistry: getModelRegistryRuntime(modelRegistry).apiRegistry,
     });
-    const initialSystemPromptText = await buildSystemPromptText();
+    const { text: initialSystemPromptText, sovereignSpans } = await buildSystemPromptText();
     const sessionManager = guardSessionManager(
       memoryTranscript?.sessionManager ??
         (await SessionManager.openAsync(
@@ -243,6 +243,7 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
           thinkLevel,
           providerStreamFn,
           session,
+          sovereignSpans,
         );
         const diagnostics = startCompactionDiagnosticStream(
           runtime,

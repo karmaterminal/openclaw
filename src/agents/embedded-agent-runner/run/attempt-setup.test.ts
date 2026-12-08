@@ -12,8 +12,10 @@ import { attachRuntimePromptMediaFacts } from "../../../media/media-facts.js";
 import type { ProviderRuntimePluginHandle } from "../../../plugins/provider-hook-runtime.js";
 import { withOpenClawTestState } from "../../../test-utils/openclaw-test-state.js";
 import { createSandboxTestContext } from "../../sandbox/test-fixtures.js";
+import type { SandboxContext } from "../../sandbox/types.js";
 import { castAgentMessage } from "../../test-helpers/agent-message-fixtures.js";
 import { makeProviderModelFixture } from "../../test-helpers/provider-model-fixture.js";
+import { createUnsafeMountedSandbox } from "../../test-helpers/unsafe-mounted-sandbox.js";
 import { resolveAttemptWorkspaceSandbox } from "../../workspace-sandbox.js";
 import { log } from "../logger.js";
 import { createToolResultPromptProjectionState } from "../session-prompt-state.js";
@@ -277,6 +279,7 @@ describe("prepareEmbeddedAttemptSetup", () => {
       canonicalWorkspace: string;
       imagePath: string;
       factWorkspaceDir: string;
+      sandbox?: SandboxContext | null;
     }) {
       const agent = {} as {
         transformContext?: (messages: unknown[], signal?: AbortSignal) => Promise<unknown[]>;
@@ -302,6 +305,7 @@ describe("prepareEmbeddedAttemptSetup", () => {
         getPrePromptMessageCount: () => 0,
         getPromptCache: () => undefined,
         getPromptCacheRetention: () => undefined,
+        getCompactionReplayEnabled: () => false,
         getServerToolClearingEnabled: () => false,
         toolResultPromptProjectionState: createToolResultPromptProjectionState(),
         getSystemPrompt: () => "",
@@ -310,6 +314,7 @@ describe("prepareEmbeddedAttemptSetup", () => {
         sessionAgentId: "main",
         sessionManager: {} as never,
         settingsManager: settingsManager as never,
+        sandbox: params.sandbox,
       });
       try {
         if (!agent.transformContext) {
@@ -369,7 +374,9 @@ describe("prepareEmbeddedAttemptSetup", () => {
     // Refused by the host allowlist itself, not by a missing file or a sandbox check.
     const refused = {
       images: [],
-      warnings: ["Native image: failed to load (reason=path-not-allowed, ref=path)"],
+      warnings: [
+        "Native image: failed to load (reason=path-not-allowed, ref=path, gatewayAttachment=false, roots=configured)",
+      ],
     };
 
     it("replays an image staged inside the session's own worktree", async () => {
@@ -381,6 +388,20 @@ describe("prepareEmbeddedAttemptSetup", () => {
             canonicalWorkspace,
             imagePath,
             factWorkspaceDir: worktree,
+          }),
+        ).toEqual(loaded);
+      });
+    });
+
+    it("replays an image staged in the canonical workspace (positive control)", async () => {
+      await withWorktreeWorld(async ({ canonicalWorkspace, stage }) => {
+        const imagePath = await stage(canonicalWorkspace, "canonical.png");
+        expect(
+          await replayStagedImage({
+            effectiveWorkspace: canonicalWorkspace,
+            canonicalWorkspace,
+            imagePath,
+            factWorkspaceDir: canonicalWorkspace,
           }),
         ).toEqual(loaded);
       });
@@ -426,6 +447,46 @@ describe("prepareEmbeddedAttemptSetup", () => {
         );
       },
     );
+
+    it("leaves a bridged sandbox session on its bridge without consulting host roots", async () => {
+      await withWorktreeWorld(async ({ stateDir, canonicalWorkspace, stage }) => {
+        const sandboxRoot = path.join(stateDir, "sandboxes", "session-a");
+        const imagePath = await stage(sandboxRoot, "sandboxed.png");
+        const sandbox = createUnsafeMountedSandbox({ sandboxRoot, agentRoot: canonicalWorkspace });
+        using roots = vi.spyOn(mediaLocalRoots, "getAgentScopedMediaLocalRoots");
+        expect(
+          await replayStagedImage({
+            effectiveWorkspace: sandboxRoot,
+            canonicalWorkspace,
+            imagePath: path.relative(sandboxRoot, imagePath),
+            factWorkspaceDir: sandboxRoot,
+            sandbox,
+          }),
+        ).toEqual(loaded);
+        expect(roots).not.toHaveBeenCalled();
+      });
+    });
+
+    it("does not widen host roots for a sandbox session without a bridge", async () => {
+      await withWorktreeWorld(async ({ stateDir, canonicalWorkspace, stage }) => {
+        const sandboxRoot = path.join(stateDir, "sandboxes", "session-a");
+        const imagePath = await stage(sandboxRoot, "sandboxed.png");
+        const sandbox = {
+          ...createUnsafeMountedSandbox({ sandboxRoot, agentRoot: canonicalWorkspace }),
+          fsBridge: undefined,
+        };
+        // Host roots apply here, and they must not gain this session's sandbox directory.
+        expect(
+          await replayStagedImage({
+            effectiveWorkspace: sandboxRoot,
+            canonicalWorkspace,
+            imagePath,
+            factWorkspaceDir: sandboxRoot,
+            sandbox,
+          }),
+        ).toEqual(refused);
+      });
+    });
   });
 
   it("prepares one closed session permission policy", async () => {

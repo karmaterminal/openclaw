@@ -458,6 +458,7 @@ export function installEmbeddedAttemptContextGuards(input: {
             cfg: attempt.config,
             agentId: input.sessionAgentId,
             sessionWorkspaceDir: input.effectiveWorkspace,
+            sandboxed: input.sandbox?.enabled,
           }),
       sandbox:
         input.sandbox?.enabled && input.sandbox.fsBridge

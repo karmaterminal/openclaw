@@ -57,6 +57,7 @@ export async function prepareEmbeddedAttemptPromptExecution(input: {
           cfg: attempt.config,
           agentId: input.mediaOwnerAgentId,
           sessionWorkspaceDir: input.effectiveWorkspace,
+          sandboxed: input.sandbox?.enabled,
         }),
     sandbox:
       input.sandbox?.enabled && input.sandbox.fsBridge

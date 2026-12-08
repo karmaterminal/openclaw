@@ -22,9 +22,9 @@ import { configuredModelSupportsNativeVideo } from "../../model-input.js";
 import { wrapStreamFnTextTransforms } from "../../plugin-text-transforms.js";
 import { registerProviderStreamForModel } from "../../provider-stream.js";
 import { resolveModelCallUrgency } from "../../run-trigger.js";
-import type { SandboxContext } from "../../sandbox/types.js";
-import type { AgentSession, SessionManager, SettingsManager } from "../../sessions/index.js";
+import type { AgentSession, SessionManager } from "../../sessions/index.js";
 import { withSessionManagerAppend } from "../../sessions/session-manager-append-admission.js";
+import { wrapStreamFnWithSovereignRequestCheck } from "../../sovereign-prompts/provider-request.js";
 import { withPreparedSessionCapabilityRead } from "../../subagents/spawn/subagent-session-store.js";
 import { isToolExecutionAllowed } from "../../tool-policy-shared.js";
 import { hasNonzeroUsage, normalizeUsage } from "../../usage.js";
@@ -41,7 +41,6 @@ import { createAttemptModelRequestTransformer } from "../model-request-hook.js";
 import type { PromptCacheRequestObservation } from "../prompt-cache-request-observer.js";
 import { resolveCacheRetention } from "../prompt-cache-retention.js";
 import {
-  type ProviderPromptState,
   readSettledTurnRequest,
   wrapStreamFnWithProviderPromptState,
 } from "../provider-prompt-state.js";
@@ -52,7 +51,6 @@ import {
   resolveEmbeddedAgentBaseStreamFn,
   selectEmbeddedAgentStream,
 } from "../stream-resolution.js";
-import type { ProviderThinkLevel } from "../utils.js";
 import { joinWithRunLivenessDeadline, RUN_LIVENESS_JOIN_TIMEOUT_MS } from "./abortable.js";
 import { prepareEmbeddedAccessProgramGuard } from "./access-program.js";
 import {
@@ -509,6 +507,7 @@ export async function prepareEmbeddedAttemptTransport(input: {
               cfg: attempt.config,
               agentId: input.sessionAgentId,
               sessionWorkspaceDir: input.workspaceDir,
+              sandboxed: input.sandbox?.enabled,
             }),
         onCurrentTurnImageFailure: input.onCurrentTurnImageFailure,
         sandbox:
@@ -555,6 +554,8 @@ export async function prepareEmbeddedAttemptTransport(input: {
       boundaryStreamFn(model, context, providerOptions),
     );
   };
+  // Innermost of the host wrappers: hooks, provider and config wrappers all edit first.
+  session.agent.streamFn = wrapStreamFnWithSovereignRequestCheck(session.agent.streamFn, input);
   // Install inside provider/config wrappers so their full onPayload chain runs
   // before admission hashes the request body that the built-in transport sends.
   const sessionFork = attempt.sessionForkRequest;

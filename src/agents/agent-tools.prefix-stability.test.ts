@@ -453,6 +453,24 @@ it("lists skill_library from a channel-first turn and runs it on the granted ope
     .execute("operator-list", { action: "list" });
   expect(calls).toBe(1);
 });
+
+// The receipt boundary lives in the cached prefix, so it must not vary by turn kind (#1589).
+it("offers one continue_delegate definition, with its elected-receipt boundary, on every turn kind", () => {
+  const delegate = (options: ToolOptions) =>
+    expectDefined(
+      createOpenClawCodingTools(options).find((tool) => tool.name === "continue_delegate"),
+      "continue_delegate offered while continuation is enabled",
+    );
+  const expected = delegate(userTurn);
+  for (const options of [
+    completionTurn("subagent_announce"),
+    { ...session, trigger: "cron" as const, jobId: "scheduled-continuation" },
+    { ...session, trigger: "heartbeat" as const },
+  ]) {
+    expect(surface([delegate(options)])).toEqual(surface([expected]));
+  }
+  expect(expected.description).toContain('The receipt says "elected"');
+});
 it("offers the same message definition on a source-bound completion turn", () => {
   const assemble = (sourceReplyOnly: boolean) =>
     surface(

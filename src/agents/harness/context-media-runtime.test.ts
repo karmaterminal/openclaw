@@ -14,9 +14,11 @@ import { prepareSystemAgentRunAdmission } from "../admitted-run-context.js";
 import { createTestOperatorAuthority } from "../admitted-run-context.test-support.js";
 import type { EmbeddedRunAttemptParams } from "../embedded-agent-runner/run/types.js";
 import { prepareParticipationTestRun } from "../participation-ceiling.test-support.js";
+import type { SandboxContext } from "../sandbox/types.js";
 import { SessionManager } from "../sessions/session-manager.js";
 import { makeAssistantMessageFixture } from "../test-helpers/assistant-message-fixtures.js";
 import { makeProviderModelFixture } from "../test-helpers/provider-model-fixture.js";
+import { createUnsafeMountedSandbox } from "../test-helpers/unsafe-mounted-sandbox.js";
 import { prepareHarnessContextMedia } from "./context-media-runtime.js";
 import { bindHarnessMedia } from "./host-media.js";
 
@@ -231,6 +233,7 @@ describe("prepareHarnessContextMedia", () => {
           workspaceDir: string;
           imagePath: string;
           factWorkspaceDir: string;
+          sandbox?: SandboxContext;
           policy?: Pick<EmbeddedRunAttemptParams, "permissionMode" | "requireWorkspaceOnly">;
           configWorkspaceOnly?: true;
           admittedRunContext?: EmbeddedRunAttemptParams["admittedRunContext"];
@@ -239,6 +242,7 @@ describe("prepareHarnessContextMedia", () => {
             attempt: {
               agentId: "main",
               workspaceDir: params.workspaceDir,
+              ...(params.sandbox ? { sandbox: params.sandbox } : {}),
               ...params.policy,
               ...(params.admittedRunContext
                 ? { admittedRunContext: params.admittedRunContext }
@@ -293,28 +297,44 @@ describe("prepareHarnessContextMedia", () => {
         }),
     );
 
-    it("widens a worktree attempt with Full permission like an unset mode", () =>
+    it.each([
+      ["workspace", { permissionMode: "workspace" }],
+      ["guarded", { permissionMode: "guarded" }],
+      ["read-only", { permissionMode: "read-only" }],
+      ["required-workspace", { permissionMode: "full", requireWorkspaceOnly: true }],
+    ] as const)("keeps a %s attempt in a worktree on its session roots", (_, policy) =>
       withWorktreeWorld(false, async ({ canonicalWorkspace, worktree, stage, replay }) => {
         const imagePath = await stage(canonicalWorkspace, "before-worktree.png");
-        const read = { workspaceDir: worktree, imagePath, factWorkspaceDir: canonicalWorkspace };
-        expect(await replay({ ...read, policy: { permissionMode: "full" } })).toEqual(loaded);
-      }));
-
-    it.each([
-      ["a required workspace", { policy: { requireWorkspaceOnly: true } }],
-      ["tools.fs.workspaceOnly", { configWorkspaceOnly: true }],
-      ["the workspace permission mode", { policy: { permissionMode: "workspace" } }],
-      ["the guarded permission mode", { policy: { permissionMode: "guarded" } }],
-      ["the read-only permission mode", { policy: { permissionMode: "read-only" } }],
-    ] as const)("keeps a worktree attempt with %s on its own workspace", (_, narrowing) =>
-      withWorktreeWorld(false, async ({ canonicalWorkspace, worktree, stage, replay }) => {
-        const canonical = await stage(canonicalWorkspace, "before-worktree.png");
+        const factWorkspaceDir = canonicalWorkspace;
+        expect(
+          await replay({ workspaceDir: worktree, imagePath, factWorkspaceDir, policy }),
+        ).toEqual(refused);
         const own = await stage(worktree, "own.png");
-        const read = (imagePath: string, factWorkspaceDir: string) =>
-          replay({ workspaceDir: worktree, imagePath, factWorkspaceDir, ...narrowing });
-        expect(await read(canonical, canonicalWorkspace)).toEqual(refused);
-        expect(await read(own, worktree)).toEqual(loaded);
+        expect(
+          await replay({
+            workspaceDir: worktree,
+            imagePath: own,
+            factWorkspaceDir: worktree,
+            policy,
+          }),
+        ).toEqual(loaded);
       }),
+    );
+
+    // An unset mode has no session permission policy: it is the unrestricted default.
+    it.each([
+      ["an unset permission mode", {}],
+      ["Full permission", { permissionMode: "full" }],
+    ] as const)(
+      "widens a worktree attempt with %s only while config leaves it unrestricted",
+      (_, policy) =>
+        withWorktreeWorld(false, async ({ canonicalWorkspace, worktree, stage, replay }) => {
+          const imagePath = await stage(canonicalWorkspace, "before-worktree.png");
+          const factWorkspaceDir = canonicalWorkspace;
+          const read = { workspaceDir: worktree, imagePath, factWorkspaceDir, policy };
+          expect(await replay(read)).toEqual(loaded);
+          expect(await replay({ ...read, configWorkspaceOnly: true })).toEqual(refused);
+        }),
     );
 
     it.each(["guarded", "full"] as const)(
@@ -352,6 +372,15 @@ describe("prepareHarnessContextMedia", () => {
         }),
     );
 
+    it("loads the session's own worktree media and the canonical session's media (controls)", () =>
+      withWorktreeWorld(false, async ({ canonicalWorkspace, worktree, stage, replay }) => {
+        for (const workspaceDir of [worktree, canonicalWorkspace]) {
+          const imagePath = await stage(workspaceDir, "own.png");
+          const factWorkspaceDir = workspaceDir;
+          expect(await replay({ workspaceDir, imagePath, factWorkspaceDir })).toEqual(loaded);
+        }
+      }));
+
     it.each(["sibling worktree", "shared worktrees parent", "worktrees root", "../ path"] as const)(
       "refuses a %s even when the retained fact names it",
       (where) =>
@@ -374,5 +403,20 @@ describe("prepareHarnessContextMedia", () => {
           );
         }),
     );
+
+    it("keeps a sandbox session without a bridge on its own sandbox roots", () =>
+      withWorktreeWorld(false, async ({ stateDir, canonicalWorkspace, stage, replay }) => {
+        const sandboxRoot = path.join(stateDir, "sandboxes", "session-a");
+        const sandbox = {
+          ...createUnsafeMountedSandbox({ sandboxRoot, agentRoot: canonicalWorkspace }),
+          fsBridge: undefined,
+        };
+        const read = async (imagePath: string, factWorkspaceDir: string) =>
+          await replay({ workspaceDir: canonicalWorkspace, imagePath, factWorkspaceDir, sandbox });
+        const own = await stage(sandboxRoot, "sandboxed.png");
+        expect(await read(own, sandboxRoot)).toEqual(loaded);
+        const shared = await stage(canonicalWorkspace, "shared.png");
+        expect(await read(shared, canonicalWorkspace)).toEqual(refused);
+      }));
   });
 });

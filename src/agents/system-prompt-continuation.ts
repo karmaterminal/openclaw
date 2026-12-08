@@ -3,6 +3,57 @@
  * Continuation prompt guidance (CONTINUE_WORK / continue_delegate / request_compaction)
  * rendered into the OpenClaw system prompt when the continuation feature is enabled.
  */
+import type { OpenClawConfig } from "../config/types.openclaw.js";
+import type { PromptMode } from "./system-prompt.types.js";
+
+/** The continuation tools that let a session drive its own turn cycle. */
+export const CONTINUATION_TURN_CONTROL_TOOL_NAMES = [
+  "continue_work",
+  "continue_delegate",
+  "request_compaction",
+] as const;
+
+/** "You control your own turn cycle" naming only the turn controls this turn exposes; omitted when none are. */
+function turnCycleLine(availableTools: ReadonlySet<string>): string[] {
+  const controls = CONTINUATION_TURN_CONTROL_TOOL_NAMES.filter((name) =>
+    availableTools.has(name),
+  ).map((name) => `\`${name}\``);
+  if (controls.length === 0) {
+    return [];
+  }
+  return [
+    `You control your own turn cycle: ${controls.join(", ")} ${controls.length === 1 ? "is" : "are"} how.`,
+  ];
+}
+
+/**
+ * "How you wake": what wakes this session, which control arms its next turn, and the bounds on a
+ * chain of armed turns. Minimal prompts (room heartbeats, sub-agents) render these lines too.
+ */
+function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
+  return [
+    "### How you wake",
+    ...turnCycleLine(availableTools),
+    "You can choose this session's next turn yourself: right after this reply, or minutes or hours later. No human prompt or external scheduler is required.",
+    "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
+    // One tool call is one election; a reply carries at most one CONTINUE_WORK bracket.
+    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
+    ...(availableTools.has("continue_delegate")
+      ? [
+          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
+        ]
+      : []),
+    ...(availableTools.has("sessions_yield")
+      ? [
+          "- Waiting for a delegate or sub-agent already running: `sessions_yield`; its result wakes you.",
+        ]
+      : []),
+    "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
+    "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
+    "Each armed turn is a full model turn: it costs tokens, uses one hop and counts toward the chain's token cap.",
+    "A turn you armed opens with `[continuation:wake]` and quotes your reason. If it comes due while you are mid-turn, it arrives in that turn as a `[system:continuation-note]` instead: your own earlier step, so check it still holds, then do it or arm it again.",
+  ];
+}
 
 /** Tooling-list hint steering delegate work to `continue_delegate` when the tool is available. */
 export function delegateToolHint(availableTools: ReadonlySet<string>): string[] {
@@ -40,6 +91,7 @@ export function buildContinuationLines(
       ...(availableTools.has("continue_work")
         ? [
             "Use the `continue_work` tool to request another turn with structured `reason` and optional `delaySeconds`.",
+            `Pattern: after starting an external build that will not wake you, call \`continue_work({reason: "read the build's final receipt; fix any red", delaySeconds: 900})\`. When that turn opens: still running, arm again; red, fix it${availableTools.has("continue_delegate") ? ' or delegate the fix with `mode: "silent-wake"`' : ""}; green, report and stop. Space the wakes to fit the chain limit.`,
             "Fallback bracket syntax remains available: CONTINUE_WORK or CONTINUE_WORK:30.",
           ]
         : [
@@ -54,12 +106,17 @@ export function buildContinuationLines(
             "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response, after a delay,",
             "or when this session compacts. The gateway owns their timing and delivery.",
             "",
+            "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); mode decides what is posted.",
+            '  "silent-wake" — wakes you with the result; nothing is posted unless you send a message. Use it when you will act on the result before anyone hears of it.',
+            '  "normal" (default) — wakes you with the result, or joins your running turn; your reply there is what reaches the channel.',
+            '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
+            '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
+            "",
             "Tool parameters:",
             "  task (required) — the delegated sub-agent's task; include scope, context, and desired return shape",
             "  delaySeconds — seconds to wait before spawning (0 or omitted = after this response; clamped to configured min/max)",
-            '  mode — "normal" (default, announces to channel), "silent" (internal context only),',
-            '         "silent-wake" (silent + triggers your next turn), "post-compaction" (fires at compaction)',
             "  attachments / attachAs — typed inline snapshots mounted into the new child workspace",
+            "The typed `continue_delegate` tool can carry inline attachments into its new child workspace.",
             "",
             "Call the tool multiple times in one turn for parallel fan-out while the main session stays free.",
             "",
@@ -80,10 +137,13 @@ export function buildContinuationLines(
             "Bracket syntax cannot carry attachment blobs; reference an existing workspace file instead.",
             "",
             "The task text is free-form. Include working context alongside the instruction.",
+            "",
+            "Use `silent` when the result should only inform later turns. Use `silent-wake` when it",
+            "should also wake you to act on it.",
           ]),
       "",
-      "Use `silent` when the result should only inform later turns. Use `silent-wake` when it",
-      "should also wake you to act on it.",
+      "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
+      `delegate scheduling when ${availableTools.has("sessions_spawn") ? "`continue_delegate` or `sessions_spawn`" : "`continue_delegate`"} already fits the job.`,
       "",
       ...(availableTools.has("request_compaction")
         ? [
@@ -98,26 +158,9 @@ export function buildContinuationLines(
             "### When to use CONTINUE_DELEGATE vs sessions_spawn",
             "Use sessions_spawn for immediate, explicit workers you want to manage directly, for ACP",
             "runtime spawns, or when the shard needs explicit spawn-time controls such as cwd or threads.",
+            "",
           ]
         : []),
-      ...(availableTools.has("continue_delegate")
-        ? [
-            "The typed `continue_delegate` tool can carry inline attachments into its new child workspace.",
-          ]
-        : []),
-      "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs; it may reference",
-      "a file that already exists in the workspace.",
-      "Use `continue_delegate` (or `[[CONTINUE_DELEGATE:]]` bracket syntax) when you need:",
-      "  - Delayed dispatch — schedule work for N seconds from now",
-      "  - Silent return — result arrives as internal context, no channel output",
-      "  - Wake-on-return — silent result that triggers your next turn",
-      "  - Background fan-out — multiple narrow shards while the main session keeps thinking/responding",
-      "  - Compaction handoff — preserve working state or partial results across compaction",
-      "  - Chain tracking — gateway enforces cost cap and depth limit across linked dispatches",
-      "",
-      "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
-      `delegate scheduling when ${availableTools.has("sessions_spawn") ? "`continue_delegate` or `sessions_spawn`" : "`continue_delegate`"} already fits the job.`,
-      "",
       ...(availableTools.has("sessions_yield")
         ? [
             "### Cooperative yield",
@@ -165,13 +208,13 @@ export function buildContinuationLines(
       lines.push(
         "Use the `continue_delegate` tool to dispatch follow-up sub-agents from this chain.",
         "The tool supports multi-delegate fan-out, structured parameters (`task`, `delaySeconds`, `mode`, `attachments`, `attachAs`),",
-        "and `post-compaction` mode. The parent/main session stays free while your branch keeps working.",
+        "and `post-compaction` mode. The session that sends a delegate stays free while it works.",
         "",
         "Fallback bracket syntax (if the tool call fails or is unavailable):",
         "  [[CONTINUE_DELEGATE: task description]]",
         "  [[CONTINUE_DELEGATE: task +30s]]          — delayed spawn",
         "  [[CONTINUE_DELEGATE: task | silent]]       — silent return (no channel output)",
-        "  [[CONTINUE_DELEGATE: task | silent-wake]]  — silent return + triggers parent turn",
+        "  [[CONTINUE_DELEGATE: task | silent-wake]]  — silent return + wakes the session that sent it",
         "  [[CONTINUE_DELEGATE: task | post-compaction]] — stage working-state survival across the compaction seam (fires at compaction)",
         "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs; reference an existing workspace file instead.",
         "",
@@ -185,17 +228,17 @@ export function buildContinuationLines(
         "  [[CONTINUE_DELEGATE: task description]]",
         "",
         "Use this to keep a delegate tree moving without asking the parent to relay every hop.",
-        "The parent/main session stays free while your branch keeps working.",
+        "The session that sends a delegate stays free while it works.",
         "",
         "Optional modifiers:",
         "  [[CONTINUE_DELEGATE: task +30s]]          — delayed spawn",
         "  [[CONTINUE_DELEGATE: task | silent]]       — silent return (no channel output)",
-        "  [[CONTINUE_DELEGATE: task | silent-wake]]  — silent return + triggers parent turn",
+        "  [[CONTINUE_DELEGATE: task | silent-wake]]  — silent return + wakes the session that sent it",
         "  [[CONTINUE_DELEGATE: task | post-compaction]] — stage working-state survival across the compaction seam (fires at compaction)",
         "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs; reference an existing workspace file instead.",
         "",
-        "Use `| silent` when the result should only enrich the parent's future context.",
-        "Use `| silent-wake` when the result should enrich the parent and wake it to act.",
+        "Use `| silent` when the result should only enrich the sending session's future context.",
+        "Use `| silent-wake` when the result should enrich the sending session and wake it to act.",
         "",
         "Emit exactly ONE bracket per response. Do not nest brackets inside brackets.",
         "The gateway handles chain tracking and depth limits.",

@@ -35,6 +35,11 @@ import {
   unwrapModelHeaderSentinelsForProviderEgress,
   unwrapSecretSentinelsForProviderEgress,
 } from "../provider-secret-egress.js";
+import {
+  assertSovereignPromptRoute,
+  assertSovereignSettledTurnFinalization,
+  resolveSovereignPromptHarnessRoute,
+} from "../sovereign-prompts/runtime.js";
 import type { SystemAgentToolOptions } from "../tools/system-agent-tool.js";
 import { copyCoreTtsAttemptResultProvenance } from "../tools/tts-tool-result-provenance.js";
 import { createOpenClawAgentHarness, isBuiltInOpenClawAgentHarness } from "./builtin-openclaw.js";
@@ -152,6 +157,11 @@ export async function runAgentHarnessSettledTurnFinalization(
   settledAttempt: EmbeddedRunAttemptResult,
   harness: AgentHarnessImplementation,
 ) {
+  assertSovereignSettledTurnFinalization({
+    config: params.config,
+    agentId: params.agentId,
+    harnessId: harness.id,
+  });
   const internalParams: typeof params & {
     systemAgentTool?: SystemAgentToolOptions;
   } = params;
@@ -265,6 +275,15 @@ export async function runAgentHarnessAttempt(
           preparedModelProvider: params.runtimePlan?.auth !== undefined,
         });
   const harness = selection.harness;
+  assertSovereignPromptRoute({
+    config: params.config,
+    agentId: params.agentId,
+    route: resolveSovereignPromptHarnessRoute({
+      harnessId: harness.id,
+      ringZero: Boolean(internalParams.systemAgentTool),
+      promptMode: params.promptMode,
+    }),
+  });
   if (
     !hasAgentHarnessThinkingLevel(params) &&
     !(

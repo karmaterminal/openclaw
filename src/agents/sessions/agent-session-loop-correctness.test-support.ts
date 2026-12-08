@@ -135,6 +135,7 @@ type TestSessionOptions = Partial<
     | "resolveCompactionThinkingLevel"
     | "withSessionWriteSettlement"
     | "callableToolNames"
+    | "assertSystemPromptReplacementAllowed"
   >
 > & { extension?: Parameters<typeof createResourceLoader>[0] };
 

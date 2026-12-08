@@ -10,13 +10,15 @@ import { getAgentScopedMediaLocalRoots } from "./local-roots.js";
  * a managed worktree re-reads media staged there, and media from the agent workspace stays
  * readable after a session moves into a worktree. Sibling worktrees and shared parents stay out.
  * `sessionOnly` drops the shared agent workspace too (Codex steering keeps that isolation).
- * Sandboxed sessions read through their sandbox bridge and never consult these roots.
+ * Sandboxed sessions normally read through their sandbox bridge. Without one, host reads keep
+ * agent roots but never add the sandbox directory as a host root.
  */
 export function sessionMediaLocalRoots(params: {
   cfg?: OpenClawConfig;
   agentId?: string;
   sessionWorkspaceDir: string;
   sessionOnly?: boolean;
+  sandboxed?: boolean;
 }): () => readonly string[] {
   let roots: readonly string[] | undefined;
   return () => {
@@ -26,8 +28,12 @@ export function sessionMediaLocalRoots(params: {
         roots = getAgentScopedMediaLocalRoots(cfg, params.agentId, params.sessionWorkspaceDir);
       } else {
         const agentRoots = getAgentScopedMediaLocalRoots(cfg, params.agentId);
-        const sessionRoot = path.resolve(params.sessionWorkspaceDir);
-        roots = agentRoots.includes(sessionRoot) ? agentRoots : [...agentRoots, sessionRoot];
+        if (params.sandboxed) {
+          roots = agentRoots;
+        } else {
+          const sessionRoot = path.resolve(params.sessionWorkspaceDir);
+          roots = agentRoots.includes(sessionRoot) ? agentRoots : [...agentRoots, sessionRoot];
+        }
       }
     }
     return roots;

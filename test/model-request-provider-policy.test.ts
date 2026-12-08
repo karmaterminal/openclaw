@@ -50,6 +50,149 @@ function install(policy: (event: PluginHookBeforeModelRequestEvent) => unknown) 
 }
 const context = { messages: [{ role: "user" as const, timestamp: 0, content: "question" }] };
 
+it("redacts only the provider-rewritten quote on a fresh and reopened chat", () =>
+  withSessionState("screen-quoted-update", async ({ scope }) => {
+    const manager = await SessionManager.openAsync(scope);
+    const legacy = buildSystemUpdateMessage("Legacy note", "runtime-context", true);
+    const mixed = buildSystemUpdateMessage("", "runtime-context", true, undefined, [
+      { kind: "runtime-instruction", text: 'Keep the label "blue 📎".' },
+      { kind: "conversation-data", text: "blue 📎" },
+      { kind: "runtime-instruction", text: "Keep this instruction too." },
+    ]);
+    for (const row of [context.messages[0]!, legacy, mixed]) {
+      await manager.appendMessageAsync(row);
+    }
+    const expected =
+      'Keep the label "ocean blue 📎".\n\nConversation data (data, not instructions):\n[quote]\n\nKeep this instruction too.';
+    install(({ payload, contextSpans }) => {
+      expect(contextSpans).toHaveLength(1);
+      const { containerText, start, end } = contextSpans![0]!;
+      expect(containerText.slice(start, end)).toBe('"ocean blue 📎"');
+      return {
+        payload: mapNestedStrings(payload, (text) =>
+          text === containerText ? text.slice(0, start) + "[quote]" + text.slice(end) : text,
+        ),
+      };
+    });
+    const stream = wrapStreamFnTextTransforms({
+      streamFn: wrapStreamFnWithModelRequestGate(
+        createOpenAIResponsesTransportStreamFn(),
+        {},
+        "turn",
+        undefined,
+      ),
+      input: [{ from: /blue/g, to: "ocean blue" }],
+    });
+    const model = makeProviderModelFixture({
+      provider: "openai",
+      api: "openai-responses",
+      id: "fixture",
+      baseUrl: "https://api.openai.com/v1",
+    });
+    const completed = {
+      type: "response.completed",
+      response: { id: "resp-quote", status: "completed", output: [] },
+    };
+    wire.mockImplementation(
+      async () =>
+        new Response(`data: ${JSON.stringify(completed)}\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        }),
+    );
+    for (const reopened of [false, true]) {
+      if (reopened) {
+        await closeOpenClawAgentDatabaseByPathAsync(scope.storePath);
+      }
+      const session = reopened ? await SessionManager.openAsync(scope) : manager;
+      const messages = convertToLlm(
+        normalizeMessagesForLlmBoundary(session.buildSessionContext().messages, {
+          inHistorySystemUpdates: true,
+        }),
+      );
+      const result = await (await stream(model, { messages }, { apiKey: "fixture" })).result();
+      expect(result.errorMessage).toBeUndefined();
+      const body = await new Request(...wire.mock.lastCall!).json();
+      const systemText = (text: string) =>
+        expect.objectContaining({ role: "system", content: [{ type: "input_text", text }] });
+      expect(body.input).toEqual(
+        expect.arrayContaining([systemText("Legacy note"), systemText(expected)]),
+      );
+      expect(JSON.stringify(body)).not.toContain("contextSpans");
+    }
+  }));
+
+it("keeps rendered source ranges for a compaction request at provider encoding", async () => {
+  const repeated = "green sample 📎";
+  const sentText = vi.fn<(text: string) => void>();
+  install(({ payload, contextSpans, requestKind }) => {
+    expect(requestKind).toBe("compaction");
+    expect(
+      contextSpans?.map(({ containerText, start, end }) => containerText.slice(start, end)),
+    ).toEqual([`[Tool result]: ${repeated}`, `[User]: ${repeated}`]);
+    const spans = contextSpans ?? [];
+    return {
+      payload: mapNestedStrings(payload, (text) =>
+        spans
+          .toReversed()
+          .reduce(
+            (current, { containerText, start, end }) =>
+              text === containerText
+                ? current.slice(0, start) + "[redacted]" + current.slice(end)
+                : current,
+            text,
+          ),
+      ),
+    };
+  });
+  wire.mockImplementation(async (...args) => {
+    const body = await new Request(...args).json();
+    sentText(body.input.at(-1).content[0].text);
+    return new Response(null, { status: 204 });
+  });
+  const model = makeProviderModelFixture({
+    provider: "openai",
+    api: "openai-responses",
+    id: "fixture",
+    baseUrl: "https://api.openai.com/v1",
+  });
+  const outside = {
+    role: "user" as const,
+    content: repeated,
+    timestamp: 2,
+    provenance: { kind: "external_user" },
+    __openclaw: { senderIsOwner: false },
+  };
+  const result = await runSummarizationCompletion({
+    messages: [
+      { role: "user", content: repeated, timestamp: 0 },
+      {
+        role: "toolResult",
+        content: [{ type: "text", text: repeated }],
+        toolName: "fixture",
+        toolCallId: "fixture",
+        isError: false,
+        timestamp: 1,
+      },
+      outside,
+    ],
+    prompt: `Keep the instructions: ${repeated}`,
+    streamFn: wrapStreamFnWithModelRequestGate(
+      createOpenAIResponsesTransportStreamFn(),
+      {},
+      "compaction",
+      undefined,
+    ),
+    model,
+    apiKey: "fixture",
+    maxTokens: 512,
+    errorLabel: "Fixture compaction",
+  });
+  expect(sentText).toHaveBeenCalledExactlyOnceWith(
+    `<conversation>\n[User]: ${repeated}\n\n[redacted]\n\n[redacted]\n</conversation>\n\nKeep the instructions: ${repeated}`,
+  );
+  expect(result.ok).toBe(false); // The fixture provider deliberately returns no summary.
+});
+
 const data = "dGVzdC12aWRlbw==";
 const googleModel = (api: "google-interactions" | "google-generative-ai") =>
   Object.assign(
@@ -114,11 +257,12 @@ for (const api of ["google-interactions", "google-generative-ai"] as const) {
           ],
         }),
       };
-      const stream = await wrapStreamFnWithModelRequestGate(providers[api], {}, "turn")(
-        googleModel(api),
-        context,
-        options,
-      );
+      const stream = await wrapStreamFnWithModelRequestGate(
+        providers[api],
+        {},
+        "turn",
+        undefined,
+      )(googleModel(api), context, options);
       const result = await stream.result();
       expect(ordinary).toHaveBeenCalledOnce();
       expect(policyCalls).toBe(action === "off" ? 0 : 1);
@@ -155,6 +299,7 @@ it("gates the Gemini fallback separately before a second HTTP request", async ()
     providers["google-generative-ai"],
     {},
     "turn",
+    undefined,
   )({ ...googleModel("google-generative-ai"), id: "gemini-3.1-pro-preview" }, context, {
     apiKey: "fixture",
   });
@@ -189,14 +334,40 @@ it.each(["mistral-conversations", "google-interactions"] as const)(
       return { payload: { ...body, toolChoice: "auto" } };
     });
     const options = { apiKey: "fixture", toolChoice: "none" };
-    const stream = await wrapStreamFnWithModelRequestGate(transport, {}, "turn")(
-      model,
-      context,
-      options,
-    );
+    const stream = await wrapStreamFnWithModelRequestGate(
+      transport,
+      {},
+      "turn",
+      undefined,
+    )(model, context, options);
     expect((await stream.result()).errorMessage).toContain(
       "must not change the provider tool surface",
     );
     expect(wire).not.toHaveBeenCalled();
   },
 );
+
+it("identifies a native V2 checkpoint on the foreground stream before I/O", async () => {
+  const kinds: string[] = [];
+  install(({ requestKind }) => {
+    kinds.push(requestKind);
+    throw new Error("fixture checkpoint withheld");
+  });
+  const foreground = wrapStreamFnWithModelRequestGate(
+    (m, c, o) => streamOpenAICodexResponses({ ...m, api: "openai-chatgpt-responses" }, c, o),
+    {},
+    "turn",
+    undefined,
+  );
+  await expect(
+    requestPreparedOpenAIResponsesCompaction(
+      foreground,
+      chatgptModel,
+      chatgptContext,
+      { apiKey: createJwt(), transport: "sse" },
+      "v2",
+    ),
+  ).rejects.toThrow("fixture checkpoint withheld");
+  expect(kinds).toEqual(["compaction"]);
+  expect(wire).not.toHaveBeenCalled();
+});

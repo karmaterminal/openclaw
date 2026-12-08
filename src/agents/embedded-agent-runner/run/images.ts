@@ -234,6 +234,16 @@ async function loadMediaFromRef(
       )?.prepareTurnAttachments,
     );
   const sandbox = gatewayAttachment ? undefined : options.sandbox;
+  // Which boundary judged the read; mirrors the localRoots choice below.
+  const rootSet = sandbox
+    ? "sandbox"
+    : gatewayAttachment
+      ? "media-dir"
+      : options.localRoots
+        ? "configured"
+        : options.workspaceOnly
+          ? "workspace"
+          : "default";
   try {
     let targetPath = ref.resolved;
 
@@ -294,7 +304,8 @@ async function loadMediaFromRef(
   } catch (error) {
     options.signal?.throwIfAborted();
     log.warn(
-      `${label}: failed to load (reason=${describeMediaLoadFailure(error)}, ref=${ref.type})`,
+      `${label}: failed to load (reason=${describeMediaLoadFailure(error)}, ref=${ref.type}, ` +
+        `gatewayAttachment=${gatewayAttachment}, roots=${rootSet})`,
     );
     return null;
   }
