@@ -193,7 +193,9 @@ it.for([
   {
     source: "live",
     change: "agent excluded",
-    expected: { refused: operatorRefusalText("role-denies", 'start a session for agent "main"') },
+    expected: {
+      refused: operatorRefusalText("agent-not-in-role", 'start a session for agent "main"'),
+    },
   },
   {
     source: "live",
@@ -244,9 +246,11 @@ it.for([
       }
       const turn = await context(admin.identity.senderId);
       // The channel turn's own operator authority, as reply preparation pins it.
+      const requesterAuthority = getRequesterProfile(turn)?.operatorAuthority;
       const authority = expectDefined(
-        getRequesterProfile(turn)?.operatorAuthority ??
-          getCommandOwnerAuthority(turn)?.operatorAuthority,
+        requesterAuthority && !("refusal" in requesterAuthority)
+          ? requesterAuthority
+          : getCommandOwnerAuthority(turn)?.operatorAuthority,
         "channel operator authority",
       );
       expect(authority.scopes).toEqual(change === "role promoted" ? MEMBER : ADMIN);
