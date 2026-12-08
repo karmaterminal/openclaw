@@ -1009,6 +1009,10 @@ This is a focused-only handoff: this lane does not dispatch Mode-B.
 
 ### T-B3 reset mark crash interval
 
+**Stage D correction:** the following Stage B account describes a graceful-terminal
+row, not the running-child crash interval. The Stage D section at the end of this
+resolution records the actual RED/GREEN/revert-RED boot proof and owner repair.
+
 If a reset-retention mark commits and the process dies before
 `resolveContinuationResetRetentions` calls `resumeSubagentRun`, Gateway boot
 loads the durable child row through `activateSubagentRegistry` and starts
@@ -1238,6 +1242,12 @@ sibling is upstream's compaction checkpoint and the delegate lifecycle event;
 the tests cover normal return, queueing, cancellation/recovery and Doctor's
 retired-key deletion.
 
+**Stage D correction to the T-B3 row:** j13c's test called
+`shutDownGracefully` before settling the reset mark. Its negative control
+removed a separate resume call and did not show a running child surviving a
+committed mark. The production owner still emitted a generic batch completion
+in that interval. The Stage D result below supersedes that row's T-B3 verdict.
+
 ### Stage C final-head validation
 
 - Final source SHA: `5b2d8433e8a6b8770c4c54cbc0b472cedbc7a7fa`.
@@ -1254,3 +1264,76 @@ retired-key deletion.
 No Mode-B, Gate 3g, deployment, PR or presentation push occurred in stage C;
 the CI path is **focused-only** by workorder. 🌿 owns final Mode-B dispatch
 after 🌊's GO.
+
+## Stage D: true T-B3 abrupt-crash recovery
+
+| category     | named ref                            | full SHA                                                 | local / tracking / server                                    |
+| ------------ | ------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
+| product/base | `codeagent/j13c-fixes`               | `5b2d8433e8a6b8770c4c54cbc0b472cedbc7a7fa`               | equal                                                        |
+| safe lane    | `codeagent/j13d-tb3`                 | `b62ec12e4e3aac6a685ec95bf624aa10ef94547b`               | equal; unchanged branch published before lane identity proof |
+| CI/workflow  | N/A                                  | N/A                                                      | 🌿 owns Mode-B after 🌊's GO                                 |
+| presentation | N/A                                  | N/A                                                      | no push authorized                                           |
+| docs/proof   | `codeagent/j13b-8695ff13-resolution` | `55b8cd73b2074424a03a021a2f25a44cec8f28cc` at lane start | equal; this section is its successor                         |
+
+The j13c T-B3 test shut down the child gracefully before resolving the mark,
+so its boot row was already terminal. Its fake `enqueueContinuationReturnDeliveries`
+fixture also made an initial j13d probe falsely GREEN; that observation was
+retracted in #sprites. The corrected test uses the real continuation return
+producer and inspects the SQLite delivery queue and system-event queue.
+
+**Invariant and owner.** After a reset mark is committed as `adopted` while a
+retained continuation child is still running, boot owes one direct child
+continuation return to the successor requester. The old requester settle wake
+must not turn it into a generic batch completion or another child turn. The
+boot owner is `settleOwnerlessContinuationChildren` in
+`src/agents/subagents/registry/subagent-registry-restart-custody.ts`.
+At `5b2d8433`, its durable terminalization kept the obsolete
+`requesterSettleWake`; `prepareRestartCompletionCustody` then resumed that wake,
+which emitted generic `outcome:undefined`, marked the child delivered, and
+queued zero direct continuation return rows. The new five-line production
+change clears that wake in the same persisted terminalization when the mark is
+`adopted`. It leaves the mark and pending delivery in custody, so
+`resumeSubagentRun` uses the child's direct return producer. A second boot
+finds the same queued return ID and adds neither a return nor a restart input.
+
+**Causal proof.** The test starts a running retained child, commits and settles
+its reset mark, confirms the persisted row is still `running`, and reloads the
+registry through `activateSubagentRegistry` and restart completion custody
+without `shutDownGracefully` or a terminal row. The corrected test was RED at
+`5b2d8433` for zero return rows (`/tmp/j13d-inspect-exact.log`). At
+`b62ec12e4e3aac6a685ec95bf624aa10ef94547b`, the complete custody file is
+GREEN 30/30. `oc-focused --revert-proof` reverted only the production file to
+base, retained the new test, and reproduced exactly one RED row with 29 sibling
+passes; it restored the file afterward (`/tmp/j13d-revert-proof.log`,
+`/tmp/oc-focused.CK9qQX/green.log`, `/tmp/oc-focused.CK9qQX/red.log`).
+The GREEN test sees one direct SQLite return row, one queued event and one
+`delegate-return` wake; it sees no generic outcome, root restart input or new
+child turn. The adopted mark and the same return ID persist through a second
+boot. The sibling reset-retention file passes 15/15, including adopted,
+aborted and orphaned marks, a killed child, and a reset stop whose mutation
+gave up. Its fresh-process restart file passes 1/1. Sweeper recovery passes
+37/37 (`/tmp/j13d-reset-retention.log`, `/tmp/j13d-reset-restart.log`,
+`/tmp/j13d-sweeper-sibling.log`). These are the adjacent rollback, restart
+and partial-failure controls; the new test specifically owns the after-mark
+running-child interval.
+
+**Static gates and review.** The two touched files pass focused Oxlint with
+`config/tsconfig/oxlint.core.json`, oxfmt and `git diff --check`
+(`/tmp/j13d-oxlint-touched.log`, `/tmp/j13d-format-touched.log`). Both touched
+paths are fork-only and absent at pinned upstream `8695ff13`, so upstream has
+no same-path lint set. The all-target `OPENCLAW_TYPECHECKER=tsgo pnpm tsgo:all`
+reaches the root test scripts leaf and fails at unchanged
+`ui/src/test-helpers/overlay-browser-media.ts:6` with TS2664 for
+`vitest/internal/browser`; the default tsrs selection fails at the same leaf.
+The exact pinned upstream SHA reproduces TS2664 with the same lock-matched
+dependencies (`/tmp/j13d-tsgo-all-tsgo.log`,
+`/tmp/j13d-upstream-tsrs-root-scripts-linked.log`). This remains a red gate,
+not a green typecheck. Extensions and scripts typecheck separately with tsgo
+(`/tmp/j13d-tsgo-extensions.log`, `/tmp/j13d-tsgo-scripts.log`). Local
+autoreview prepared one complete 128,690-byte pass over base to head but
+failed before reviewer launch because the installed Codex binary cannot run
+inside the helper's read-only sandbox (`/tmp/j13d-autoreview-dry.log`). There
+is no independent review verdict; permissions were not widened.
+
+This lane used **focused-only** acceptance. No Mode-B, Gate 3g, deployment, PR,
+presentation push or seat write occurred. 🌿 owns Mode-B after 🌊's GO.
