@@ -525,18 +525,21 @@ describe("openclaw agent database", () => {
         "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
       )
       .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
-    const counts = (database: InstanceType<typeof DatabaseSync>) =>
-      Object.fromEntries(
-        database
-          .prepare(
-            "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
-          )
-          .all()
-          .map(({ name }) => [
-            name,
-            database.prepare(`SELECT count(*) AS count FROM "${name}"`).get()?.count,
-          ]),
-      );
+    const counts = (database: InstanceType<typeof DatabaseSync>) => {
+      const result: Record<string, unknown> = {};
+      for (const row of database
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all()) {
+        if (typeof row.name !== "string") {
+          throw new Error("SQLite table catalog returned an invalid name");
+        }
+        const quotedName = row.name.replaceAll('"', '""');
+        result[row.name] = database
+          .prepare(`SELECT count(*) AS count FROM "${quotedName}"`)
+          .get()?.count;
+      }
+      return result;
+    };
     const original = counts(before);
     before.close();
 
