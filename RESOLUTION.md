@@ -991,8 +991,8 @@ The product branch `codeagent/j13b-8695ff13` merges upstream
 conflicted paths; `src/skills/**` takes upstream byte for byte. Stage B moves the
 recipient-authority schema step after upstream transcript-search-overflow v46
 and search-case v47 to v48, with strict SQLite and PostgreSQL reader floor v48.
-The current code and gate receipts are still being reconciled; this paragraph
-is a WIP decision record, not a final validation verdict.
+The final product candidate is `6143f8fd78e8ee3ecb39ca55cbd87d14b413c076`.
+This is a focused-only handoff: this lane does not dispatch Mode-B.
 
 ### T-B3 reset mark crash interval
 
@@ -1011,3 +1011,192 @@ runs `resolveContinuationResetRetentions` from
 `resumeSubagentRun`; if that call is lost in a crash, the next boot sweep
 performs the durable fallback above. The restart regression must prove this
 precise crash interval rather than only the mark-pending path.
+
+### Stage B identity and 87 conflict decisions
+
+Product `codeagent/j13b-8695ff13` and dispatch mirror `codeagent/j13b-absorb`
+are both published at `6143f8fd78e8ee3ecb39ca55cbd87d14b413c076` with
+local/tracking/server equality. Upstream is the immutable
+`8695ff13fb513388bbd2c66b630fab11cbea1163`; A2 is
+`aaed998bed999e2b6e94f5aa315a9968a3e7f4af`; presentation stays read-only
+at `a329243bd1aa4e8677517a5eaf4a67aa30ca8647`. CI/workflow is N/A here:
+🌿 dispatches Mode-B after 🌊's GO. `git -c rerere.enabled=false merge --no-ff`
+created merge commit `c93491c3`. A fresh `git merge-tree --write-tree` of the
+two parents yielded 87 unique stage-2 conflicted paths: 74 combined, 12 taken
+at upstream's blob, one taken at A2's blob at the merge. That A2 memory blob
+was cut over to upstream's reply owner in `947217b5`. The per-path decisions
+follow below.
+
+### Gate 2 and Gate 2.5 overlap decisions
+
+Gate 2's byte walker at bootstrap `51546ce6ac213d9e2f62c58a318248652a45e7e7`
+reported 40 primitive cores: 15 exact upstream, five tombstones, three
+machine FAILs. The failures are patch overlap, so the exact presentation and
+upstream files were read together:
+
+| Machine FAIL                                          | Three-way decision                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/agents/openclaw-tools.ts`                        | The presentation's two continuation imports and its `createOpenClawContinuationTools(resolveOpenClawContinuationToolParamsForRun(...))` spread remain verbatim. Upstream's surrounding tool assembly and PDF handling remain.                                              |
+| `src/agents/embedded-agent-runner/compact-reasons.ts` | The fork's closed reason-code union, `unknown_model`, and skip-code classifier remain. Upstream's unshrinkable wording and HTTP status classification remain. Removed safeguard/summary-timeout helpers belonged to upstream's deleted preflight owner; no caller remains. |
+| `src/agents/embedded-agent-runner/compact.types.ts`   | `volitional` trigger, `traceparent`, requester, transcript-commit callback, and plugin execution authority remain. Upstream's removed preflight-only inputs stay removed; the current queued compaction type owns the request.                                             |
+
+| Gate 2.5 seam                | Upstream at 8695                                                                    | Fork call sites and decision                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wake-start authority         | Ordinary queued participants can start under a read participation ceiling.          | Continuation wakes take the strict `operator.sessions.write` start branch in `restoreGatewayQueuedOperatorRecovery`; the queued-participant control pins the ordinary read branch.                                                                                                                                                               |
+| Restart and queued mail      | A live child resumes its own session; queued mail and the marker belong to its run. | Registry owns fork delegate outcomes. A terminal child now clears a leftover marker, while a missing registry row still follows upstream's resume path. RED `ab5b564e28`, GREEN `4cfe0adc91` (29 restart rows); upstream ancestry sibling 10/10.                                                                                                 |
+| Spawning-run model/requester | Upstream reply/announce refactor passes model and requester through the run owner.  | Fork delayed delegate dispatch and return retain the spawning-run model and original requester; focused spawn and registry recovery rows passed.                                                                                                                                                                                                 |
+| Prompt/tool visibility       | Upstream moved tool assembly and Codex dynamic-tool validation.                     | Continuation tools remain visible in the core list after upstream PDF assembly. The exact sibling `../../codex` at `e363b08c9175ac1cbe5893615dd2cb9ddf95043b` was inspected: `codex-rs/app-server/src/request_processors/thread_processor.rs` validates dynamic tools before `start_thread`, and `thread_fork_inner` reads stored model context. |
+| Compaction                   | Upstream deleted `runSessionCompactionIfNeeded` and its preflight modules.          | Fork continuation release moved to the new post-commit reply owner. Request compaction 5/5; ordinary release RED 0/1 on `c9b8572e`, GREEN 1/1 on `d464085c`; direct continuation 9/9 and recovery/partial failure 5/5. No deleted preflight module was re-added.                                                                                 |
+
+### Stage B migration and review-fix receipts
+
+- `a45e7b4`: queued participant RED 8/12 with forced write requirement; GREEN 12/12 with read participation ceiling.
+- `aad0ce6`: mixed PostgreSQL upgrade rollback image contains the predecessor agent schema and a witness row; old expectation RED 1/3, native GREEN 3/3.
+- `e73995c`: native PostgreSQL recipient-authority migration collected/passed 14/14 with 8192 MiB heap and asserts the version constant through upstream v47.
+- `a2b2bcd`: regenerated worker-access inventory; final `db:worker-inventory:check` passed.
+- `eb739925`: populated v47 downgrade control: old reader admits floor 47, our v48 reader refuses it; SQLite migration 29/29.
+- `51f915cd`: `scripts/j13-synthetic-v42-agent-upgrade.mts` creates a fresh synthetic v42 agent DB and reads `user_version` plus `schema_meta` at every migration. Final receipt: 42/43 no floor; 44–47 floor 43; 48 strict floor 48; witness/integrity pass. This is Item 6's procedure for 🌿's separately consented copy. No seat DB was opened here.
+- `ab5b564e28` → `4cfe0adc91`: terminal-child restart RED on the rejected SHA (stopped child got generic restart input), GREEN 29/29 on successor. Its fixture now saves the requester source so authority refusal cannot conceal the restart interaction. The suite includes graceful stop, crash, missing lineage, old kill, unbound retention, failed expiry write, and recovery.
+- `6143f8fd78`: synchronized the generated plugin SDK declaration paths for the two continuation runtime exports. `pnpm plugin-sdk:check-exports` was RED on `4cfe0adc91` and GREEN on `6143f8fd78`.
+
+The T-B3 path above identifies the sweeper's durable wake after a committed
+mark and lost `resumeSubagentRun`. The fresh-process test proves crash before
+reset resolution; this lane did not change that owner or claim the after-mark
+interval as separately executed proof.
+
+### Exact merge conflict ledger
+
+|   # | Conflicted path                                                                     | Merge decision                                                                                                                                       |
+| --: | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `config/knip-dynamic-consumers.mjs`                                                 | Combined fork consumer/build inventory with upstream package, script, and extension additions.                                                       |
+|   2 | `docs/.generated/config-baseline.counts.json`                                       | Took upstream generated output at merge; reran its owner generator after the fork schema and protocol changes.                                       |
+|   3 | `docs/.generated/config-baseline.sha256`                                            | Took upstream generated output at merge; reran its owner generator after the fork schema and protocol changes.                                       |
+|   4 | `docs/plugins/codex-harness-reference/restricted-turns.md`                          | Combined fork continuation/schema documentation with upstream text and generated references.                                                         |
+|   5 | `docs/reference/database-schemas/agent-schema-history.md`                           | Combined fork continuation/schema documentation with upstream text and generated references.                                                         |
+|   6 | `docs/reference/database-schemas/worker-access-inventory.md`                        | Took upstream inventory at merge; regenerated after the fork worker writer moved and checked the final report.                                       |
+|   7 | `extensions/codex/native-tool-policy.ts`                                            | Combined fork Codex tool policy/side question behavior with upstream app-server changes; kept the public adapter boundary.                           |
+|   8 | `extensions/codex/src/app-server/dynamic-tool-build.ts`                             | Combined fork Codex tool policy/side question behavior with upstream app-server changes; kept the public adapter boundary.                           |
+|   9 | `extensions/codex/src/app-server/side-question.ts`                                  | Combined fork Codex tool policy/side question behavior with upstream app-server changes; kept the public adapter boundary.                           |
+|  10 | `extensions/tsconfig.package-boundary.paths.json`                                   | Took upstream bytes: the fork feature has no owned change in this path.                                                                              |
+|  11 | `extensions/xai/tsconfig.json`                                                      | Took upstream bytes: the fork feature has no owned change in this path.                                                                              |
+|  12 | `package.json`                                                                      | Combined fork commands and upstream scripts; omitted upstream-retired line/test ratchets and old compaction preflight.                               |
+|  13 | `packages/gateway-protocol/src/compiled/protocol.generated/predicates.js`           | Took upstream generated output at merge; reran its owner generator after the fork schema and protocol changes.                                       |
+|  14 | `scripts/plugin-sdk-surface-report.mts`                                             | Combined fork consumer/build inventory with upstream package, script, and extension additions.                                                       |
+|  15 | `src/agents/agent-create.retained-schema.test.ts`                                   | Combined fork retained-schema test expectations with upstream agent creation changes.                                                                |
+|  16 | `src/agents/agent-tools.assembly.ts`                                                | Combined fork continuation tool visibility and admission with upstream tool assembly, including PDF/tool-surface changes.                            |
+|  17 | `src/agents/agent-tools.before-tool-call.wrapper.ts`                                | Combined fork continuation tool visibility and admission with upstream tool assembly, including PDF/tool-surface changes.                            |
+|  18 | `src/agents/command/attempt-execution.helpers.ts`                                   | Combined fork command admission/context with upstream command execution and failure handling.                                                        |
+|  19 | `src/agents/command/attempt-execution.ts`                                           | Combined fork command admission/context with upstream command execution and failure handling.                                                        |
+|  20 | `src/agents/embedded-agent-runner/cli-backend-dispatch-transcript.ts`               | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  21 | `src/agents/embedded-agent-runner/compact-reasons.ts`                               | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  22 | `src/agents/embedded-agent-runner/compact.queued-execution.ts`                      | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  23 | `src/agents/embedded-agent-runner/compact.types.ts`                                 | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  24 | `src/agents/embedded-agent-runner/run.timeout-triggered-compaction.test-support.ts` | Took upstream compaction fixture or endpoint contract; ported fork continuation release to the new reply owner.                                      |
+|  25 | `src/agents/embedded-agent-runner/run/overflow-context-recovery.ts`                 | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  26 | `src/agents/embedded-agent-runner/run/timeout-context-recovery.ts`                  | Took upstream bytes: the fork feature has no owned change in this path.                                                                              |
+|  27 | `src/agents/embedded-agent-runner/server-endpoint-compaction.test.ts`               | Took upstream compaction fixture or endpoint contract; ported fork continuation release to the new reply owner.                                      |
+|  28 | `src/agents/embedded-agent-runner/server-endpoint-compaction.ts`                    | Took upstream compaction fixture or endpoint contract; ported fork continuation release to the new reply owner.                                      |
+|  29 | `src/agents/embedded-agent-runner/types.ts`                                         | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  30 | `src/agents/openclaw-tools.ts`                                                      | Combined fork continuation tool visibility and admission with upstream tool assembly, including PDF/tool-surface changes.                            |
+|  31 | `src/agents/session-transcript-repair.ts`                                           | Combined fork transcript repair handling with upstream transcript persistence changes.                                                               |
+|  32 | `src/agents/subagents/announce/subagent-announce-dispatch.ts`                       | Combined fork delegate return/registry custody with upstream announce, restart, spawn, or sweeper behavior; retained one registry owner.             |
+|  33 | `src/agents/subagents/announce/subagent-announce-result.ts`                         | Combined fork delegate return/registry custody with upstream announce, restart, spawn, or sweeper behavior; retained one registry owner.             |
+|  34 | `src/agents/subagents/announce/subagent-announce.ts`                                | Combined fork delegate return/registry custody with upstream announce, restart, spawn, or sweeper behavior; retained one registry owner.             |
+|  35 | `src/agents/subagents/registry/subagent-registry-sweeper.ts`                        | Combined fork delegate return/registry custody with upstream announce, restart, spawn, or sweeper behavior; retained one registry owner.             |
+|  36 | `src/agents/subagents/spawn/subagent-attachments.ts`                                | Combined fork delegate return/registry custody with upstream announce, restart, spawn, or sweeper behavior; retained one registry owner.             |
+|  37 | `src/agents/tool-call-shared.ts`                                                    | Combined fork continuation tool visibility and admission with upstream tool assembly, including PDF/tool-surface changes.                            |
+|  38 | `src/auto-reply/reply/agent-runner-embedded-candidate.ts`                           | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  39 | `src/auto-reply/reply/agent-runner-execute.ts`                                      | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  40 | `src/auto-reply/reply/agent-runner-execution-outcome.ts`                            | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  41 | `src/auto-reply/reply/agent-runner-execution-results.test.ts`                       | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  42 | `src/auto-reply/reply/agent-runner-execution.ts`                                    | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  43 | `src/auto-reply/reply/agent-runner-execution.types.ts`                              | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  44 | `src/auto-reply/reply/agent-runner-fallback-candidate.ts`                           | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  45 | `src/auto-reply/reply/agent-runner-fallback-cycle.types.ts`                         | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  46 | `src/auto-reply/reply/agent-runner-memory.ts`                                       | Kept A2 reply memory at the merge to preserve continuation; replaced it with upstream’s new owner in cutover commit 947217b5.                        |
+|  47 | `src/auto-reply/reply/agent-runner-memory.types.ts`                                 | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  48 | `src/auto-reply/reply/agent-runner-result-accounting.ts`                            | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  49 | `src/auto-reply/reply/agent-runner-result-payloads.ts`                              | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  50 | `src/auto-reply/reply/agent-runner-result.ts`                                       | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  51 | `src/auto-reply/reply/agent-runner-run.ts`                                          | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  52 | `src/auto-reply/reply/get-reply-run-execute.ts`                                     | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  53 | `src/auto-reply/reply/normalize-reply.ts`                                           | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  54 | `src/auto-reply/reply/reply-agent-turn-preparation.ts`                              | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  55 | `src/auto-reply/reply/session-event-context.ts`                                     | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  56 | `src/auto-reply/reply/session-reset-cleanup.ts`                                     | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  57 | `src/auto-reply/reply/session.test.ts`                                              | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  58 | `src/auto-reply/reply/session.ts`                                                   | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  59 | `src/auto-reply/reply/source-reply-delivery-mode.ts`                                | Combined upstream reply/compaction pipeline with fork continuation custody; ported release to the post-commit owner and checked direct/queued paths. |
+|  60 | `src/commands/doctor-session-canonical-keys.completions.test.ts`                    | Combined fork test/doctor contract with upstream test discovery and command changes.                                                                 |
+|  61 | `src/config/sessions/session-entry-projection.ts`                                   | Combined fork session sharing/continuation custody with upstream session projection, maintenance, and schema updates.                                |
+|  62 | `src/config/sessions/session-sharing-store.native.ts`                               | Combined fork session sharing/continuation custody with upstream session projection, maintenance, and schema updates.                                |
+|  63 | `src/config/sessions/store-maintenance-preserve.ts`                                 | Combined fork session sharing/continuation custody with upstream session projection, maintenance, and schema updates.                                |
+|  64 | `src/config/sessions/types.ts`                                                      | Combined fork session sharing/continuation custody with upstream session projection, maintenance, and schema updates.                                |
+|  65 | `src/gateway/operator-run-recovery.ts`                                              | Combined fork queued/restart authority or reset custody with upstream Gateway/worker execution changes.                                              |
+|  66 | `src/gateway/session-reset-service.ts`                                              | Combined fork queued/restart authority or reset custody with upstream Gateway/worker execution changes.                                              |
+|  67 | `src/gateway/worker-environments/worker-turn-execution.inference.suite.ts`          | Combined fork queued/restart authority or reset custody with upstream Gateway/worker execution changes.                                              |
+|  68 | `src/infra/database-engine/agent-port-descriptor.ts`                                | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  69 | `src/infra/diagnostic-trace-context.ts`                                             | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  70 | `src/infra/runtime-worker-url.test.ts`                                              | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  71 | `src/infra/runtime-worker-url.ts`                                                   | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  72 | `src/infra/system-events.capacity.test.ts`                                          | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  73 | `src/infra/system-events.ts`                                                        | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  74 | `src/infra/update-early-release-recovery.test.ts`                                   | Combined fork runtime/diagnostic/system-event use with upstream infrastructure changes; tested the affected owner.                                   |
+|  75 | `src/sessions/user-turn-transcript.ts`                                              | Combined fork user-turn transcript custody with upstream transcript updates.                                                                         |
+|  76 | `src/state/openclaw-agent-db-engine.postgres.test.ts`                               | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  77 | `src/state/openclaw-agent-db-engine.ts`                                             | Took upstream engine implementation; applied the strict fork floor in schema and migration owners.                                                   |
+|  78 | `src/state/openclaw-agent-db.storage-migration.test.ts`                             | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  79 | `src/state/openclaw-agent-pending-inputs-schema.test.ts`                            | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  80 | `src/state/openclaw-migration-witness.schema.ts`                                    | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  81 | `src/state/openclaw-schema-versions.ts`                                             | Appended fork recipient authority as schema 48 after upstream 46/47; strict reader floor follows the constant.                                       |
+|  82 | `src/state/postgres-schema.generated/sqlite-agent-catalogs.ts`                      | Took upstream generated output at merge; reran its owner generator after the fork schema and protocol changes.                                       |
+|  83 | `src/state/schema-migration-backup-tables.ts`                                       | Combined upstream schema/engine changes with fork recipient-authority migration and strict-floor proof; regenerated owned catalogs.                  |
+|  84 | `src/status/status-text.ts`                                                         | Combined fork status text with upstream status presentation changes.                                                                                 |
+|  85 | `src/update/run.ts`                                                                 | Combined fork update run handling with upstream update flow; retained the update owner contract.                                                     |
+|  86 | `test/scripts/ui.test.ts`                                                           | Combined fork test/doctor contract with upstream test discovery and command changes.                                                                 |
+|  87 | `test/vitest/vitest.unit-fast-paths.mjs`                                            | Combined fork test/doctor contract with upstream test discovery and command changes.                                                                 |
+
+### Stage B final validation at 6143f8fd78
+
+`pnpm tsgo:all` passed every target with zero errors, and full `pnpm lint`
+passed with zero errors, matching the exact upstream `8695ff13` error set.
+`pnpm build` passed at the exact final SHA.
+`pnpm format:check`, the timeout-race ratchet (99 files, 176 grandfathered
+sites), `git diff --check`, and `src/skills/**` byte equality against upstream
+passed. The source tree has no `RESOLUTION.md`. The native PostgreSQL mixed
+upgrade test collected and passed 3/3 on the final SHA; the authority migration
+suite collected and passed 14/14 on the final SHA using an 8192 MiB heap to
+avoid the compiled-input snapshot `RangeError`. The synthetic v42 script passed again: v47
+admitted its historical floor 43 and v48 installed strict floor 48. The
+precise script output is `/tmp/j13b-synthetic-v42-6143.log`.
+
+All 35 registered `*:check` generators were invoked against the final SHA.
+32 passed, including `db:worker-inventory:check` and the repaired plugin SDK
+export check. Three were red. `deps:ownership-surface:check` reports the same
+six unmapped root dependencies on upstream `8695ff13` and this candidate.
+`update:compat:check` reports post-commit npm publication drift on both exact
+SHAs; its registry result can change with publication time. The
+`release:generated:check` is red on exact upstream for native locale artifacts;
+this candidate additionally has six config-hint keys needing Control UI
+translation refresh. The UI source guide keeps foreign locale and fallback
+artifacts in the post-merge translation workflow, so this source lane does not
+write English fallbacks or translation memory. Source-side `ui:i18n:verify`
+passes in full lint; `ui:i18n:check` remains a release-preflight red. Exact
+logs: `/tmp/j13b-generator-checks-6143/summary.tsv`,
+`/tmp/j13b-upstream-deps-ownership-surface-check.log`,
+`/tmp/j13b-upstream-update-compat-check.log`, and
+`/tmp/j13b-upstream-release-generated-check.log`.
+
+The upstream 8695 change retired the old line-cap and test-line ratchet
+scripts/package commands. They were not resurrected. Full lint covers active
+line rules. An external measurement using the former test-line counting
+algorithm reports +114,961 LF test lines versus upstream, allowance 400,
+overage 114,561, with no allocation credit; that is inherited fork scope and
+is not a green upstream gate (`/tmp/j13b-test-lines-external-6143.log`). Gate
+2's canonical walker reports 40 invariants, with 3 machine FAILs and the
+three-way dispositions recorded above; it is not called green. Gate 2.7 passed
+with zero FROZEN-STALE among 1,081 changed files (318 GENUINE, 223
+MIXED-CLOBBER advisory, 540 SAFE-NEW); its exact-head classification is
+`.artifacts/j13b-gate27-6143/classification.tsv` in the lane's ignored
+evidence directory. Broad Mode-B remains 🌿's acceptance run at this exact
+product SHA on 🌊's GO; this lane's CI path is focused-only.
