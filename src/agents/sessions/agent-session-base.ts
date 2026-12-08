@@ -106,6 +106,7 @@ export abstract class AgentSessionBase {
   protected baseSystemPrompt: string;
   protected baseSystemPromptOptions!: BuildSystemPromptOptions;
   protected systemPromptOverride: string | undefined;
+  protected readonly assertSystemPromptReplacementAllowed: (() => void) | undefined;
 
   constructor(config: AgentSessionConfig) {
     this.agent = config.agent;
@@ -120,6 +121,7 @@ export abstract class AgentSessionBase {
     this.allowedToolNames = new Set(config.allowedToolNames);
     this.withExternalSessionWriteSettlement = config.withSessionWriteSettlement;
     this.resolveCompactionThinkingLevel = config.resolveCompactionThinkingLevel;
+    this.assertSystemPromptReplacementAllowed = config.assertSystemPromptReplacementAllowed;
   }
 
   get modelRegistry(): ModelRegistry {

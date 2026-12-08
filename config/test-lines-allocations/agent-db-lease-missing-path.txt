@@ -1,0 +1,5 @@
+# Agent DB lease: a released database whose file is gone revokes only its own receipt
+# (karmaterminal/openclaw#1599). One failing-first regression in openclaw-agent-db-lease.test.ts
+# reproduces the collateral revocation that made user-turn-transcript.recorder flake under load;
+# it can't be shortened without dropping the live-receipt assertion it exists to make.
+33

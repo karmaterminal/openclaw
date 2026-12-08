@@ -28,7 +28,6 @@ it("keeps pasted /exit in chat and /stop shared", async ({ signal }) => {
     env: {
       OPENCLAW_STATE_DIR: stateDir,
       OPENCLAW_CONFIG_PATH: path.join(stateDir, "openclaw.json"),
-      OPENCLAW_OFFLINE: "1",
     },
   });
   try {

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { createTempDirTracker } from "../../test/helpers/temp-dir.js";
@@ -13,6 +14,7 @@ import {
 } from "./openclaw-agent-db-lease.js";
 import { closeOpenClawAgentDatabaseByPathAsync } from "./openclaw-agent-db-lifecycle.js";
 import { registerOpenClawAgentDatabaseAsyncResource } from "./openclaw-agent-db-resources.js";
+import { getOpenClawAgentDatabaseValidation } from "./openclaw-agent-db-validation-cache.js";
 import { openOpenClawAgentDatabase } from "./openclaw-agent-db.js";
 import { expectRows } from "./openclaw-state-db-fixtures.test-support.js";
 import {
@@ -335,4 +337,35 @@ it("reports committed close-state transitions without repeating unchanged peer r
       openedAt: 0,
     });
   }
+});
+
+it("releasing a deleted database's lease without a confirmed close keeps unrelated live receipts", async () => {
+  // Test suites remove a database's directory in afterEach while its handle stays cached; the
+  // idle-executor cap closes that handle tests later, while another database is being read.
+  const stateDir = tempDirs.make("agent-lease-deleted-release-");
+  const env = { OPENCLAW_STATE_DIR: stateDir };
+  const state = openOpenClawStateDatabase({ env });
+  const retiredDir = path.join(stateDir, "retired");
+  const liveDir = path.join(stateDir, "live");
+  fs.mkdirSync(retiredDir, { recursive: true });
+  fs.mkdirSync(liveDir, { recursive: true });
+  const retired = { agentId: "retired", path: path.join(retiredDir, "agent.sqlite"), env };
+  const live = { agentId: "live", path: path.join(liveDir, "agent.sqlite"), env };
+  openOpenClawAgentDatabase(retired);
+  const liveDatabase = openOpenClawAgentDatabase(live);
+  const liveValidation = getOpenClawAgentDatabaseValidation(liveDatabase);
+  expect(liveValidation).toBeDefined();
+  expect(Atomics.load(new Int32Array(liveValidation!.valid), 0)).toBe(1);
+
+  fs.rmSync(retiredDir, { recursive: true, force: true });
+  await closeOpenClawAgentDatabaseByPathAsync(retired.path);
+
+  // The retired lease is released even though its close could not be confirmed.
+  expectRows(state.db, "SELECT path FROM agent_database_leases ORDER BY path", [
+    { path: live.path },
+  ]);
+  // The live database shares no file with the deleted one; its receipt must survive.
+  expect(Atomics.load(new Int32Array(liveValidation!.valid), 0)).toBe(1);
+  expect(getOpenClawAgentDatabaseValidation(liveDatabase)).toBe(liveValidation);
+  await closeOpenClawAgentDatabaseByPathAsync(live.path);
 });

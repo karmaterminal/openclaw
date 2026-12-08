@@ -1,0 +1,7 @@
+# Subagent delete-fence yield case (karmaterminal/openclaw#1600): the fork writes the fence only
+# after the continuation guards settle, and a cold continuation-store open there outlasted the
+# case's 1 s poll on a loaded CI pod (Mode-B 47583451078). The case now holds that guard on a gate,
+# proves the fence is not yet written, and waits for the sessions.delete dispatch itself; the fence
+# and yield-after-delete assertions are unchanged. After trimming, this grants the 14 net lines the
+# composite has no slack left for once #1598 and #1599 land.
+14
