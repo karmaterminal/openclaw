@@ -248,36 +248,6 @@ function mockContextEngine(ownsCompaction: boolean, once = false, extra: object 
   }
 }
 
-function compactionSummary(summary: string, firstKeptEntryId: string) {
-  return { summary, firstKeptEntryId, tokensBefore: 120, details: { ok: true } };
-}
-
-function authPlan<T extends object>(extra: T, modelId = "gpt-5.5") {
-  return {
-    providerForAuth: "openai",
-    modelId,
-    authProfileProviderForAuth: "openai",
-    harnessAuthProvider: "openai",
-    selectedAuthMode: "api-key",
-    ...extra,
-  } as const;
-}
-
-function defaultsConfig<T>(defaults: T) {
-  return { agents: { defaults } };
-}
-
-function providerConfig<T>(provider: string, settings: T) {
-  return { models: { providers: { [provider]: settings } } };
-}
-
-function rateLimited() {
-  return Object.assign(new Error("primary compaction rate limited"), {
-    status: 429,
-    code: "rate_limit_exceeded",
-  });
-}
-
 function providerSettings(config: unknown, provider: string) {
   return (config as OpenClawConfig | undefined)?.models?.providers?.[provider];
 }
