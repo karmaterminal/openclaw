@@ -1,5 +1,6 @@
 // Prompt-cache invariant: per-turn facts must not change tool definitions.
 import path from "node:path";
+import { expectDefined } from "@openclaw/normalization-core";
 import { afterAll, afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../config/io.js";
@@ -456,9 +457,15 @@ it("lists skill_library from a channel-first turn and runs it on the granted ope
 
 // The receipt boundary lives in the cached prefix, so it must not vary by turn kind (#1589).
 it("offers one continue_delegate definition, with its elected-receipt boundary, on every turn kind", () => {
+  const enabled: OpenClawConfig = {
+    ...config,
+    agents: { ...config.agents, defaults: { continuation: { enabled: true } } },
+  };
   const delegate = (options: ToolOptions) =>
     expectDefined(
-      createOpenClawCodingTools(options).find((tool) => tool.name === "continue_delegate"),
+      createOpenClawCodingTools({ ...options, config: enabled }).find(
+        (tool) => tool.name === "continue_delegate",
+      ),
       "continue_delegate offered while continuation is enabled",
     );
   const expected = delegate(userTurn);
