@@ -584,21 +584,91 @@ describe("openclaw agent database", () => {
     {
       shape: "neither schema-42 table",
       ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      refusal: /ambiguous schema 42/u,
     },
     {
       shape: "both schema-42 tables",
       ddl: () =>
         readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
         "\nCREATE TABLE agent_tool_usage (tool_key TEXT PRIMARY KEY, usage REAL, updated_at INTEGER) STRICT;",
+      refusal: /ambiguous schema 42/u,
     },
-  ])("refuses ambiguous fork/upstream 42 with $shape before any file write", async ({ ddl }) => {
+    {
+      shape: "drifted recipient-authority columns",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql").replace(
+          "epoch TEXT NOT NULL,",
+          "epoch BLOB NOT NULL,",
+        ),
+      refusal: /noncanonical fork-42 recipient-authority table/u,
+    },
+  ])(
+    "refuses ambiguous fork/upstream 42 with $shape before any file write",
+    async ({ ddl, refusal }) => {
+      const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+      const databasePath = stageAgentDatabase(env, ddl(), 42);
+      const bytes = fs.readFileSync(databasePath);
+      await expect(
+        migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+      ).rejects.toThrow(refusal);
+      expect(fs.readFileSync(databasePath)).toEqual(bytes);
+    },
+  );
+
+  it("rolls back upstream steps when a fork-42 pending input cannot migrate", async () => {
     const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
-    const databasePath = stageAgentDatabase(env, ddl(), 42);
-    const bytes = fs.readFileSync(databasePath);
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const database = new DatabaseSync(databasePath);
+    database
+      .prepare(
+        "INSERT INTO session_windows (session_id, session_key, created_at, updated_at) VALUES (?, ?, 1, 1)",
+      )
+      .run("captured-session", CAPTURED_SESSION.sessionKey);
+    database
+      .prepare(
+        `INSERT INTO session_pending_inputs
+         (input_id, session_key, session_id, idempotency_key, run_id, request_hash,
+          message_json, lifecycle_generation, state, accepted_at)
+         VALUES ('input', ?, 'captured-session', 'idempotency', 'run', 'hash',
+                 '{broken', 'generation', 'cancelled', 1)`,
+      )
+      .run(CAPTURED_SESSION.sessionKey);
+    database
+      .prepare(
+        "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+      )
+      .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
+    database.close();
+
     await expect(
       migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
-    ).rejects.toThrow(/ambiguous schema 42/u);
-    expect(fs.readFileSync(databasePath)).toEqual(bytes);
+    ).rejects.toThrow(/malformed JSON/u);
+
+    using after = new DatabaseSync(databasePath, { readOnly: true });
+    expect(readSqliteUserVersion(after)).toBe(42);
+    expect(after.prepare("SELECT schema_version FROM schema_meta").get()).toEqual({
+      schema_version: 42,
+    });
+    expect(
+      after.prepare("SELECT name FROM sqlite_schema WHERE name = 'agent_tool_usage'").get(),
+    ).toBeUndefined();
+    expect(
+      after
+        .prepare(
+          "SELECT name FROM pragma_table_info('session_pending_inputs') WHERE name = 'end_cause'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(
+      after
+        .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ epoch: AUTHORITY.epoch });
   });
 
   it.each([39, 40, 41, 42, 43, 44, 45])(
