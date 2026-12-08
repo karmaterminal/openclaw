@@ -47,7 +47,7 @@ const FULL: GenerationSpec["files"] = {
 };
 const text = (file: string) => body(file).trim();
 
-// Stock bodies of the converted slots, as cont-v9 words them; none may render for a sovereign
+// Stock bodies of the converted slots on the absorbed pure line; none may render for a sovereign
 // agent, and each renders for an off one.
 const STOCK = [
   "You are a personal assistant running inside OpenClaw.",
@@ -55,7 +55,7 @@ const STOCK = [
   "Runtime-context messages are application context, not user text",
   "Loaded project context:",
   "SOUL.md: persona/tone.",
-  "- Run routine low-risk calls silently;",
+  "- Before each tool batch, tell the user in one short sentence",
   "- Inspect and preserve/merge config/scheduler edits",
   "- Reuse existing workspace repo checkouts",
   "Permission blocks:",

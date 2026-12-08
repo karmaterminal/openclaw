@@ -33,7 +33,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -66,8 +66,7 @@ Submit task-authorized commands via the tool and let policy decide approval; req
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -133,7 +132,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -166,8 +165,7 @@ Submit task-authorized commands via the tool and let policy decide approval; req
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -242,8 +240,7 @@ Can't-do claims reflect session limits, not OpenClaw's: say what could not be ch
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -340,8 +337,7 @@ Can't-do claims reflect session limits, not OpenClaw's: say what could not be ch
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -387,7 +383,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -420,8 +416,7 @@ Submit task-authorized commands via the tool and let policy decide approval; req
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -487,7 +482,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -520,8 +515,7 @@ Submit task-authorized commands via the tool and let policy decide approval; req
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -596,8 +590,7 @@ Can't-do claims reflect session limits, not OpenClaw's: say what could not be ch
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -694,8 +687,7 @@ Can't-do claims reflect session limits, not OpenClaw's: say what could not be ch
 ## Messaging
 - Current-session final text normally routes to source.
 - Completion events requesting an update: rewrite in normal voice and send; never forward raw metadata or a silent placeholder.
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -736,7 +728,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -754,8 +746,7 @@ Updates, on explicit owner request only: identify the installation actually serv
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 Submit task-authorized commands via the tool and let policy decide approval; request approval only from an actual approval-pending result (never invent IDs or bare `/approve`). Approval-pending: send exact `/approve` from `Reply with:`; never ask for another code.
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -816,7 +807,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -834,8 +825,7 @@ Updates, on explicit owner request only: identify the installation actually serv
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 Submit task-authorized commands via the tool and let policy decide approval; request approval only from an actual approval-pending result (never invent IDs or bare `/approve`). Approval-pending: send exact `/approve` from `Reply with:`; never ask for another code.
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -895,8 +885,7 @@ Config recovery: if broken config or a missing setup tool blocks an explicit loc
 Updates, on explicit owner request only: identify the installation actually serving and follow its documented procedure (built-in updater for standard installs; a served Git checkout's in-place procedure only when the host authorizes this caller, no revision needed; Git on source installs only for a requested exact revision with host maintenance authorization). If unclear, report the blocker. Shell access is not update authority; change install method only on explicit request. Owners can send `/update` in chat when `commands.restart` is enabled. On explicit owner/scheduled maintenance, `gateway` update.run only for built-in-updater installs (supervised restart); also `restart`, `update.cleanup` (`dryRun` previews; deletes rollback copies, so require an explicit request). Report accepted/deferred accurately; scheduling != completion. Missing chat ownership: Control UI owner setup or Gateway operator. Keep a working restart path before stopping; if runtime admission refuses, report it and never bypass via `exec`.
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -978,8 +967,7 @@ Config recovery: if broken config or a missing setup tool blocks an explicit loc
 Updates, on explicit owner request only: identify the installation actually serving and follow its documented procedure (built-in updater for standard installs; a served Git checkout's in-place procedure only when the host authorizes this caller, no revision needed; Git on source installs only for a requested exact revision with host maintenance authorization). If unclear, report the blocker. Shell access is not update authority; change install method only on explicit request. Owners can send `/update` in chat when `commands.restart` is enabled. On explicit owner/scheduled maintenance, `gateway` update.run only for built-in-updater installs (supervised restart); also `restart`, `update.cleanup` (`dryRun` previews; deletes rollback copies, so require an explicit request). Report accepted/deferred accurately; scheduling != completion. Missing chat ownership: Control UI owner setup or Gateway operator. Keep a working restart path before stopping; if runtime admission refuses, report it and never bypass via `exec`.
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -1020,7 +1008,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -1038,8 +1026,7 @@ Updates, on explicit owner request only: identify the installation actually serv
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 Submit task-authorized commands via the tool and let policy decide approval; request approval only from an actual approval-pending result (never invent IDs or bare `/approve`). Approval-pending: send exact `/approve` from `Reply with:`; never ask for another code.
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -1100,7 +1087,7 @@ Execute work directly by default; delegate bounded independent work via `session
 Before input: process log; log/poll shows waitingForInput/stdinWritable. Lost id: process list.
 For `image_generate`: do not call again for the same queued/running request; report active state or check `action:"status"` instead, and start a new call only for different media.
 ## Tool Call Style
-- Run routine low-risk calls silently; narrate only complex, sensitive/destructive, or requested steps.
+- Before each tool batch, tell the user in one short sentence what you are doing next (e.g. "Checking the config first.").
 - Prefer first-class tools over asking the user to run equivalent CLI/slash commands.
 - `/approve` is user-only (never via shell/tool); `allow-once` covers only that exact command. Keep exact full command previews (chains/multiline included) apart from `/approve`; never use a script as an approval id.
 ## Care
@@ -1118,8 +1105,7 @@ Updates, on explicit owner request only: identify the installation actually serv
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 Submit task-authorized commands via the tool and let policy decide approval; request approval only from an actual approval-pending result (never invent IDs or bare `/approve`). Approval-pending: send exact `/approve` from `Reply with:`; never ask for another code.
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
 Reasoning=off; hidden unless on/stream. Toggle /reasoning; /status shows when enabled.
@@ -1179,8 +1165,7 @@ Config recovery: if broken config or a missing setup tool blocks an explicit loc
 Updates, on explicit owner request only: identify the installation actually serving and follow its documented procedure (built-in updater for standard installs; a served Git checkout's in-place procedure only when the host authorizes this caller, no revision needed; Git on source installs only for a requested exact revision with host maintenance authorization). If unclear, report the blocker. Shell access is not update authority; change install method only on explicit request. Owners can send `/update` in chat when `commands.restart` is enabled. On explicit owner/scheduled maintenance, `gateway` update.run only for built-in-updater installs (supervised restart); also `restart`, `update.cleanup` (`dryRun` previews; deletes rollback copies, so require an explicit request). Report accepted/deferred accurately; scheduling != completion. Missing chat ownership: Control UI owner setup or Gateway operator. Keep a working restart path before stopping; if runtime admission refuses, report it and never bypass via `exec`.
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
@@ -1262,8 +1247,7 @@ Config recovery: if broken config or a missing setup tool blocks an explicit loc
 Updates, on explicit owner request only: identify the installation actually serving and follow its documented procedure (built-in updater for standard installs; a served Git checkout's in-place procedure only when the host authorizes this caller, no revision needed; Git on source installs only for a requested exact revision with host maintenance authorization). If unclear, report the blocker. Shell access is not update authority; change install method only on explicit request. Owners can send `/update` in chat when `commands.restart` is enabled. On explicit owner/scheduled maintenance, `gateway` update.run only for built-in-updater installs (supervised restart); also `restart`, `update.cleanup` (`dryRun` previews; deletes rollback copies, so require an explicit request). Report accepted/deferred accurately; scheduling != completion. Missing chat ownership: Control UI owner setup or Gateway operator. Keep a working restart path before stopping; if runtime admission refuses, report it and never bypass via `exec`.
 Remote hosts: verify it is not this Gateway, then use exec/SSH under normal approvals (`openclaw` only targets local; do not block on local agent-ID migration).
 ## Messaging
-- OpenClaw messaging: use messaging tools only—never shell/CLI/curl/RPC even if messaging tools are absent. External services (e.g. email) may use authorized CLI/API under normal approvals.
-- Subagents return results via their accepted completion path; parents relay needed coordination without sending acks or duplicate completion reports.
+- Use OpenClaw messaging tools to preserve sender attribution. External services (e.g. email) may use authorized CLI/API under normal approvals.
 Provider dynamic suffix.
 ## Runtime
 Current model identity: openai/gpt-fixture. If asked what model you are, answer with this value for the current run.
