@@ -511,6 +511,63 @@ describe("openclaw agent database", () => {
 
   // Upstream's exact 39-45 DDL (test/fixtures/sqlite/README.md): each runs only its own later
   // upstream steps and then the authority step, and the witness keeps every retained row.
+  it("adopts the fleet's fork-42 recipient authority while applying upstream 42–47", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const before = new DatabaseSync(databasePath);
+    before
+      .prepare(
+        "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+      )
+      .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
+    const counts = (database: InstanceType<typeof DatabaseSync>) =>
+      Object.fromEntries(
+        database
+          .prepare(
+            "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+          )
+          .all()
+          .map(({ name }) => [
+            name,
+            database.prepare(`SELECT count(*) AS count FROM "${name}"`).get()?.count,
+          ]),
+      );
+    const original = counts(before);
+    before.close();
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    expect(readSchemaMarkers(migrated.db)).toEqual({ userVersion: 48, schemaVersion: 48 });
+    expect(
+      migrated.db.prepare("SELECT min_reader FROM schema_meta WHERE meta_key = 'primary'").get(),
+    ).toEqual({ min_reader: 48 });
+    expect(
+      migrated.db
+        .prepare(
+          "SELECT session_key, epoch, created_at, updated_at FROM session_recipient_authority",
+        )
+        .all(),
+    ).toEqual([
+      {
+        session_key: CAPTURED_SESSION.sessionKey,
+        epoch: AUTHORITY.epoch,
+        created_at: 1,
+        updated_at: 2,
+      },
+    ]);
+    expect(migrated.db.prepare("SELECT * FROM agent_tool_usage").all()).toEqual([]);
+    closeOpenClawAgentDatabasesForTest();
+    using after = new DatabaseSync(databasePath, { readOnly: true });
+    const finalCounts = counts(after);
+    for (const [table, count] of Object.entries(original)) {
+      expect(finalCounts[table], table).toBe(count);
+    }
+  });
+
   it.each([39, 40, 41, 42, 43, 44, 45])(
     "migrates upstream's captured schema-%i database through the authority step",
     async (version) => {
