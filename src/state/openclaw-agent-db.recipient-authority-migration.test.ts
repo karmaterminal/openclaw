@@ -1,7 +1,8 @@
-// Recipient authority is the strict step after upstream's schema 47. SQLite's v47 DDL is byte
-// identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
 import fs, { readFileSync } from "node:fs";
 import path from "node:path";
+// Recipient authority is the strict step after upstream's schema 47. SQLite's v47 DDL is byte
+// identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
+import type { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { cleanupTempDirs, makeTempDir } from "../../test/helpers/temp-dir.js";
 import { sha256Hex } from "../infra/crypto-digest.js";
@@ -161,6 +162,43 @@ function hasRecipientAuthorityTable(handle: EngineConnection): boolean {
       )
       .get() !== undefined
   );
+}
+
+function readSchemaCatalog(database: DatabaseSync) {
+  return database
+    .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name, tbl_name")
+    .all()
+    .map((row) => {
+      if (
+        typeof row.type !== "string" ||
+        typeof row.name !== "string" ||
+        typeof row.tbl_name !== "string" ||
+        (row.sql !== null && typeof row.sql !== "string")
+      ) {
+        throw new Error("SQLite catalog returned an invalid schema entry");
+      }
+      return {
+        type: row.type,
+        name: row.name,
+        tbl_name: row.tbl_name,
+        sqlHash: row.sql === null ? null : sha256Hex(row.sql),
+      };
+    });
+}
+
+function assertIndexesAndTriggersRetained(
+  expected: ReturnType<typeof readSchemaCatalog>,
+  actual: ReturnType<typeof readSchemaCatalog>,
+): void {
+  const actualByName = new Map(actual.map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  for (const entry of expected) {
+    if (entry.type === "index" || entry.type === "trigger") {
+      expect(
+        actualByName.get(`${entry.type}:${entry.name}`),
+        `missing or changed ${entry.type} ${entry.name}`,
+      ).toEqual(entry);
+    }
+  }
 }
 
 afterAll(() => {
@@ -541,6 +579,7 @@ describe("openclaw agent database", () => {
       return result;
     };
     const original = counts(before);
+    const originalCatalog = readSchemaCatalog(before);
     before.close();
 
     const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
@@ -571,18 +610,45 @@ describe("openclaw agent database", () => {
     closeOpenClawAgentDatabasesForTest();
     const after = new DatabaseSync(databasePath, { readOnly: true });
     const finalCounts = counts(after);
+    const finalCatalog = readSchemaCatalog(after);
     for (const [table, count] of Object.entries(original)) {
       expect(finalCounts[table], table).toBe(count);
     }
+    // The deployed fork's definitions must survive byte for byte, including SQLite's
+    // null-SQL autoindexes. The captured upstream v45 DDL includes every 42–47 SQLite step.
+    assertIndexesAndTriggersRetained(originalCatalog, finalCatalog);
+    using upstream = new DatabaseSync(":memory:");
+    upstream.exec(readCapturedAgentSchema("openclaw-agent-schema-v45.sql"));
+    assertIndexesAndTriggersRetained(readSchemaCatalog(upstream), finalCatalog);
     after.close();
     const repeated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
     expect(readSchemaMarkers(repeated.db)).toEqual({ userVersion: 48, schemaVersion: 48 });
     expect(counts(requireNativeSqliteDatabase(repeated.db))).toEqual(finalCounts);
+    expect(readSchemaCatalog(requireNativeSqliteDatabase(repeated.db))).toEqual(finalCatalog);
     expect(
       repeated.db
         .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
         .get(CAPTURED_SESSION.sessionKey),
     ).toEqual({ epoch: AUTHORITY.epoch });
+  });
+
+  it("detects a fork trigger dropped inside the bridge maintenance lease", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    using database = new DatabaseSync(databasePath);
+    const originalCatalog = readSchemaCatalog(database);
+    await withAgentDatabaseMaintenanceLease({ env }, async () => {
+      ensureOpenClawAgentDatabaseSchema(database, { agentId: "main", env });
+      database.exec("DROP TRIGGER standing_intents_fts_after_insert");
+    });
+    expect(() =>
+      assertIndexesAndTriggersRetained(originalCatalog, readSchemaCatalog(database)),
+    ).toThrow(/missing or changed trigger standing_intents_fts_after_insert/u);
   });
 
   it.each([
@@ -648,6 +714,7 @@ describe("openclaw agent database", () => {
         "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
       )
       .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
+    const originalCatalog = readSchemaCatalog(database);
     database.close();
 
     await expect(
@@ -655,6 +722,7 @@ describe("openclaw agent database", () => {
     ).rejects.toThrow(/malformed JSON/u);
 
     using after = new DatabaseSync(databasePath, { readOnly: true });
+    expect(readSchemaCatalog(after)).toEqual(originalCatalog);
     expect(readSqliteUserVersion(after)).toBe(42);
     expect(after.prepare("SELECT schema_version FROM schema_meta").get()).toEqual({
       schema_version: 42,
