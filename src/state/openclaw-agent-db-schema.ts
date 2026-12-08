@@ -14,6 +14,7 @@ import {
   invalidateSqliteSchemaFacts,
   isSqliteSchemaAdmissionCold,
 } from "../infra/sqlite-schema-facts.js";
+import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { migrateSqliteSchemaToStrictInTransaction } from "../infra/sqlite-strict.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
@@ -113,7 +114,10 @@ import {
   migrateAgentPendingInputEndingsInTransaction,
 } from "./openclaw-agent-pending-input-endings-schema.js";
 import { interruptHistoricalPendingInputs } from "./openclaw-agent-pending-inputs-schema.js";
-import { planRecipientAuthorityStep } from "./openclaw-agent-recipient-authority-schema.js";
+import {
+  planRecipientAuthorityStep,
+  sessionRecipientAuthoritySchemaSql,
+} from "./openclaw-agent-recipient-authority-schema.js";
 import { migrateSessionEntrySnapshotsInTransaction } from "./openclaw-agent-session-snapshots-migration.js";
 import {
   SESSION_ENTRY_SNAPSHOTS_SCHEMA_VERSION,
@@ -201,6 +205,17 @@ function ensureAgentSchema(
       if (!isEmptyDatabase && previousVersion < targetVersion) {
         assertSupportedAgentMigrationSchemas(db, pathname, previousVersion);
       }
+      // The deployed fork used 42 for recipient authority before upstream used 42 for tool usage.
+      // Admit only either exact version lineage; the schema preflight below checks the full shape.
+      const hasToolUsage = previousVersion === 42 && tableExists(db, "agent_tool_usage");
+      const hasRecipientAuthority =
+        previousVersion === 42 && tableExists(db, "session_recipient_authority");
+      if (previousVersion === 42 && hasToolUsage === hasRecipientAuthority) {
+        throw new SqliteSchemaMismatchError(
+          `OpenClaw agent database ${pathname} has an ambiguous schema 42; preserve the database and inspect its writer lineage before upgrading.`,
+        );
+      }
+      const isFork42 = previousVersion === 42 && hasRecipientAuthority;
       const assertMigration = () => {
         if (!schemaMigration) {
           return;
@@ -301,7 +316,7 @@ function ensureAgentSchema(
         if (crossesVersion(AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION)) {
           db.exec(AGENT_ACTIVE_EVENT_FACTS_SQL);
         }
-        if (crossesVersion(AGENT_TOOL_USAGE_SCHEMA_VERSION)) {
+        if (isFork42 || crossesVersion(AGENT_TOOL_USAGE_SCHEMA_VERSION)) {
           db.exec(AGENT_TOOL_USAGE_SQL);
         }
         if (crossesVersion(AGENT_PENDING_INPUT_ENDINGS_SCHEMA_VERSION)) {
@@ -309,7 +324,7 @@ function ensureAgentSchema(
         }
         migrateSessionAccessVersionSteps(db, crossesVersion);
         // Continuation's recipient authority (46) follows every upstream step.
-        if (authorityStep.required) {
+        if (authorityStep.required && !isFork42) {
           migrateSessionRecipientAuthorityInTransaction(db);
         }
         // Historical rebuilds also converge indexes. Later version steps own
@@ -355,8 +370,23 @@ function ensureAgentSchema(
         assertAgentSchemaVersion(
           db,
           { agentId, pathname, version: previousVersion },
-          getOpenClawAgentMigrationSchema(previousVersion),
+          getOpenClawAgentMigrationSchema(isFork42 ? 41 : previousVersion),
         );
+        if (isFork42) {
+          const expectedAuthoritySql = sessionRecipientAuthoritySchemaSql(schemaSql)
+            .trim()
+            .replace("CREATE TABLE IF NOT EXISTS", "CREATE TABLE")
+            .replace(/;$/u, "");
+          if (
+            db
+              .prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?")
+              .get("session_recipient_authority")?.sql !== expectedAuthoritySql
+          ) {
+            throw new SqliteSchemaMismatchError(
+              `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table; preserve it before upgrading.`,
+            );
+          }
+        }
         // Schema-25 writers predate later startup columns; read-only session
         // readers refuse a migrated database that still lacks them.
         if (!versionMigrationOnly) {

@@ -561,11 +561,41 @@ describe("openclaw agent database", () => {
     ]);
     expect(migrated.db.prepare("SELECT * FROM agent_tool_usage").all()).toEqual([]);
     closeOpenClawAgentDatabasesForTest();
-    using after = new DatabaseSync(databasePath, { readOnly: true });
+    const after = new DatabaseSync(databasePath, { readOnly: true });
     const finalCounts = counts(after);
     for (const [table, count] of Object.entries(original)) {
       expect(finalCounts[table], table).toBe(count);
     }
+    after.close();
+    const repeated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    expect(readSchemaMarkers(repeated.db)).toEqual({ userVersion: 48, schemaVersion: 48 });
+    expect(counts(requireNativeSqliteDatabase(repeated.db))).toEqual(finalCounts);
+    expect(
+      repeated.db
+        .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ epoch: AUTHORITY.epoch });
+  });
+
+  it.each([
+    {
+      shape: "neither schema-42 table",
+      ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+    },
+    {
+      shape: "both schema-42 tables",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE TABLE agent_tool_usage (tool_key TEXT PRIMARY KEY, usage REAL, updated_at INTEGER) STRICT;",
+    },
+  ])("refuses ambiguous fork/upstream 42 with $shape before any file write", async ({ ddl }) => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(env, ddl(), 42);
+    const bytes = fs.readFileSync(databasePath);
+    await expect(
+      migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+    ).rejects.toThrow(/ambiguous schema 42/u);
+    expect(fs.readFileSync(databasePath)).toEqual(bytes);
   });
 
   it.each([39, 40, 41, 42, 43, 44, 45])(
