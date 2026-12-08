@@ -2769,5 +2769,3 @@ describe("runAgentHarnessAttempt sovereign prompt route admission", () => {
     expect(runAttempt).toHaveBeenCalledOnce();
   });
 });
-
-/* oxlint-disable max-lines -- TODO: split this grandfathered oversized file. */

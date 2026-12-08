@@ -278,16 +278,6 @@ function rateLimited() {
   });
 }
 
-function serverEndpointCompaction(
-  input: Parameters<typeof attemptServerEndpointCompactionMock>[0],
-) {
-  input.onCompactionCommitted?.(1_000);
-  return {
-    item: { type: "compaction", encrypted_content: "opaque" },
-    usage: { input_tokens: 1_000, output_tokens: 200 },
-  };
-}
-
 function providerSettings(config: unknown, provider: string) {
   return (config as OpenClawConfig | undefined)?.models?.providers?.[provider];
 }
