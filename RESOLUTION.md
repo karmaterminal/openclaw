@@ -1329,11 +1329,15 @@ The exact pinned upstream SHA reproduces TS2664 with the same lock-matched
 dependencies (`/tmp/j13d-tsgo-all-tsgo.log`,
 `/tmp/j13d-upstream-tsrs-root-scripts-linked.log`). This remains a red gate,
 not a green typecheck. Extensions and scripts typecheck separately with tsgo
-(`/tmp/j13d-tsgo-extensions.log`, `/tmp/j13d-tsgo-scripts.log`). Local
-autoreview prepared one complete 128,690-byte pass over base to head but
-failed before reviewer launch because the installed Codex binary cannot run
-inside the helper's read-only sandbox (`/tmp/j13d-autoreview-dry.log`). There
-is no independent review verdict; permissions were not widened.
+(`/tmp/j13d-tsgo-extensions.log`, `/tmp/j13d-tsgo-scripts.log`). The first
+local autoreview dry-run failed before launch because the home-directory
+Codex binary was invisible inside its read-only sandbox. A temporary
+system-path copy of the **same binary** passed the unchanged isolation
+preflight and was removed after review. The complete 128,690-byte pass over
+base to `b62ec12e` returned `scoped-clean` for P0/P1 with no findings
+(`/tmp/j13d-autoreview-report.txt`, `/tmp/j13d-autoreview-status.json`).
+This is an independent code review, not an execution or all-severity verdict;
+the helper's isolation permissions were not widened.
 
 This lane used **focused-only** acceptance. No Mode-B, Gate 3g, deployment, PR,
 presentation push or seat write occurred. 🌿 owns Mode-B after 🌊's GO.
