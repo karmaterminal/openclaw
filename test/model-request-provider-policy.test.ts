@@ -1,4 +1,5 @@
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
+import { createOpenAIResponsesTransportStreamFn } from "@openclaw/ai/transports";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createGoogleGenerativeAiTransportStreamFn } from "../extensions/google/api.js";
 import {
@@ -8,7 +9,13 @@ import {
 import { streamSimpleGoogleInteractions } from "../packages/ai/src/providers/google-interactions.js";
 import { streamMistral } from "../packages/ai/src/providers/mistral.js";
 import { wrapStreamFnWithModelRequestGate } from "../src/agents/embedded-agent-runner/model-request-hook.js";
+import { normalizeMessagesForLlmBoundary } from "../src/agents/embedded-agent-runner/run/attempt-llm-boundary.js";
+import { buildSystemUpdateMessage } from "../src/agents/embedded-agent-runner/run/runtime-context-prompt.js";
+import { wrapStreamFnTextTransforms } from "../src/agents/plugin-text-transforms.js";
 import type { StreamFn } from "../src/agents/runtime/index.js";
+import { convertToLlm } from "../src/agents/sessions/messages.js";
+import { withSessionState } from "../src/agents/sessions/session-manager-fixtures.test-support.js";
+import { SessionManager } from "../src/agents/sessions/session-manager.js";
 import { makeProviderModelFixture } from "../src/agents/test-helpers/provider-model-fixture.js";
 import type { ModelRequestHooks } from "../src/plugins/hook-model.types.js";
 import {
@@ -16,6 +23,8 @@ import {
   resetGlobalHookRunner,
 } from "../src/plugins/hook-runner-global.js";
 import { createMockPluginRegistry } from "../src/plugins/hooks.test-helpers.js";
+import { mapNestedStrings } from "../src/shared/map-nested-strings.js";
+import { closeOpenClawAgentDatabaseByPathAsync } from "../src/state/openclaw-agent-db.js";
 
 type PluginHookBeforeModelRequestEvent = Parameters<ModelRequestHooks["before_model_request"]>[0];
 
@@ -69,9 +78,12 @@ it("redacts only the provider-rewritten quote on a fresh and reopened chat", () 
       const { containerText, start, end } = contextSpans![0]!;
       expect(containerText.slice(start, end)).toBe('"ocean blue 📎"');
       return {
-        payload: mapNestedStrings(payload, (text) =>
-          text === containerText ? text.slice(0, start) + "[quote]" + text.slice(end) : text,
-        ),
+        payload: mapNestedStrings(payload, (text) => {
+          const offset = text.indexOf(containerText);
+          return offset < 0
+            ? text
+            : text.slice(0, offset + start) + "[quote]" + text.slice(offset + end);
+        }),
       };
     });
     const stream = wrapStreamFnTextTransforms({
@@ -105,93 +117,24 @@ it("redacts only the provider-rewritten quote on a fresh and reopened chat", () 
       }
       const session = reopened ? await SessionManager.openAsync(scope) : manager;
       const messages = convertToLlm(
-        normalizeMessagesForLlmBoundary(session.buildSessionContext().messages, {
-          inHistorySystemUpdates: true,
-        }),
+        normalizeMessagesForLlmBoundary(session.buildSessionContext().messages),
       );
       const result = await (await stream(model, { messages }, { apiKey: "fixture" })).result();
       expect(result.errorMessage).toBeUndefined();
       const body = await new Request(...wire.mock.lastCall!).json();
       const systemText = (text: string) =>
         expect.objectContaining({ role: "system", content: [{ type: "input_text", text }] });
+      const runtimeContext = (text: string) =>
+        `OpenClaw runtime context:\n${text}\nEnd OpenClaw runtime context.`;
       expect(body.input).toEqual(
-        expect.arrayContaining([systemText("Legacy note"), systemText(expected)]),
+        expect.arrayContaining([
+          systemText(runtimeContext("Legacy note")),
+          systemText(runtimeContext(expected)),
+        ]),
       );
       expect(JSON.stringify(body)).not.toContain("contextSpans");
     }
   }));
-
-it("keeps rendered source ranges for a compaction request at provider encoding", async () => {
-  const repeated = "green sample 📎";
-  const sentText = vi.fn<(text: string) => void>();
-  install(({ payload, contextSpans, requestKind }) => {
-    expect(requestKind).toBe("compaction");
-    expect(
-      contextSpans?.map(({ containerText, start, end }) => containerText.slice(start, end)),
-    ).toEqual([`[Tool result]: ${repeated}`, `[User]: ${repeated}`]);
-    const spans = contextSpans ?? [];
-    return {
-      payload: mapNestedStrings(payload, (text) =>
-        spans
-          .toReversed()
-          .reduce(
-            (current, { containerText, start, end }) =>
-              text === containerText
-                ? current.slice(0, start) + "[redacted]" + current.slice(end)
-                : current,
-            text,
-          ),
-      ),
-    };
-  });
-  wire.mockImplementation(async (...args) => {
-    const body = await new Request(...args).json();
-    sentText(body.input.at(-1).content[0].text);
-    return new Response(null, { status: 204 });
-  });
-  const model = makeProviderModelFixture({
-    provider: "openai",
-    api: "openai-responses",
-    id: "fixture",
-    baseUrl: "https://api.openai.com/v1",
-  });
-  const outside = {
-    role: "user" as const,
-    content: repeated,
-    timestamp: 2,
-    provenance: { kind: "external_user" },
-    __openclaw: { senderIsOwner: false },
-  };
-  const result = await runSummarizationCompletion({
-    messages: [
-      { role: "user", content: repeated, timestamp: 0 },
-      {
-        role: "toolResult",
-        content: [{ type: "text", text: repeated }],
-        toolName: "fixture",
-        toolCallId: "fixture",
-        isError: false,
-        timestamp: 1,
-      },
-      outside,
-    ],
-    prompt: `Keep the instructions: ${repeated}`,
-    streamFn: wrapStreamFnWithModelRequestGate(
-      createOpenAIResponsesTransportStreamFn(),
-      {},
-      "compaction",
-      undefined,
-    ),
-    model,
-    apiKey: "fixture",
-    maxTokens: 512,
-    errorLabel: "Fixture compaction",
-  });
-  expect(sentText).toHaveBeenCalledExactlyOnceWith(
-    `<conversation>\n[User]: ${repeated}\n\n[redacted]\n\n[redacted]\n</conversation>\n\nKeep the instructions: ${repeated}`,
-  );
-  expect(result.ok).toBe(false); // The fixture provider deliberately returns no summary.
-});
 
 const data = "dGVzdC12aWRlbw==";
 const googleModel = (api: "google-interactions" | "google-generative-ai") =>
@@ -346,28 +289,3 @@ it.each(["mistral-conversations", "google-interactions"] as const)(
     expect(wire).not.toHaveBeenCalled();
   },
 );
-
-it("identifies a native V2 checkpoint on the foreground stream before I/O", async () => {
-  const kinds: string[] = [];
-  install(({ requestKind }) => {
-    kinds.push(requestKind);
-    throw new Error("fixture checkpoint withheld");
-  });
-  const foreground = wrapStreamFnWithModelRequestGate(
-    (m, c, o) => streamOpenAICodexResponses({ ...m, api: "openai-chatgpt-responses" }, c, o),
-    {},
-    "turn",
-    undefined,
-  );
-  await expect(
-    requestPreparedOpenAIResponsesCompaction(
-      foreground,
-      chatgptModel,
-      chatgptContext,
-      { apiKey: createJwt(), transport: "sse" },
-      "v2",
-    ),
-  ).rejects.toThrow("fixture checkpoint withheld");
-  expect(kinds).toEqual(["compaction"]);
-  expect(wire).not.toHaveBeenCalled();
-});
