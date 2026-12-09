@@ -12,9 +12,14 @@
 // 3. The root's generic resume input and a delegate's own outcome describe different facts: the
 //    resume input names no child and claims no child completion. Every accepted delegate is
 //    accounted for once, by its own outcome, and no child gets a second outcome.
-// 4. The parent can inspect that row itself: its `subagents` list and its next turn's runtime
-//    facts show the child ended, `agents_wait` names it as the parent's own child still owed a
-//    completion message, and the run row names the restart interruption.
+// 4. Terminal custody is in the durable run row (internal evidence): terminal, the restart
+//    interruption as its error outcome, its delivery still pending. The parent sees the child
+//    ended through its `subagents` list and its next turn's runtime facts, and the interruption
+//    itself only in the completion message. `agents_wait` refuses the parent's own announcing
+//    children (they report back as completion messages); it is not an inspection of the row.
+//    Upstream #215501 removed the `subagents` wait snapshot that showed the interruption to the
+//    parent before delivery; if pre-delivery parent inspection is ever required, that is separate
+//    product work, not something these cases prove.
 // 5. A crash is pinned apart from a graceful stop: no root resume input, no graceful-stop wording,
 //    and exactly one interrupted outcome for each delegate the crashed process ran, through its
 //    return mode. Upstream #200807's restart sweeper fails a plain sibling but never adds a second
@@ -127,13 +132,16 @@ function expectGracefullyStopped(row: SubagentRunRecord | undefined) {
 }
 
 /**
- * What the parent learns of its ended delegates after upstream #215501 removed the `subagents`
- * wait snapshot. `agents_wait` serves collector children only: for delegates that are all this
- * session's own announcing children it names them and says each reports back as a completion
- * message (a child it does not own would come back as an error instead). The run row the removed
- * snapshot projected keeps the same facts: terminal, an error outcome with its text, its delivery.
+ * Two separate facts, neither a parent-visible view of the outcome before delivery (upstream
+ * #215501 removed the `subagents` wait snapshot that was one; restoring such a view would be
+ * separate product work):
+ * - `agents_wait` refuses these runs as the session's own announcing children: it collects only
+ *   collect=true runs, names them, and says each reports back as a completion message. A child
+ *   the session does not own would come back as an error instead, so the refusal is owner-checked.
+ * - Terminal custody is in the durable run row (internal evidence): terminal, an error outcome
+ *   with its exact text, and its delivery status when given.
  */
-async function expectParentReadsEndedRuns(
+async function expectOwnedAnnouncingRefusalAndTerminalRows(
   runs: Array<{ runId: string; error: string; deliveryStatus?: string }>,
 ) {
   const ids = runs.map((run) => run.runId);
@@ -286,7 +294,7 @@ it("2: an in-process restart settles the earlier delegate and retires an old kil
   });
 });
 
-it("4: the parent inspects a crash-settled delegate as interrupted by the restart, its outcome still owed", async () => {
+it("4: a crash-settled delegate's row holds its restart interruption, still owed; the parent's list and runtime facts show it ended", async () => {
   await addRunningChild("inspected-delegate");
   // Another requester's delegate settles too, but never reaches this parent's view.
   await addRunningChild("other-parent-delegate", {
@@ -311,8 +319,9 @@ it("4: the parent inspects a crash-settled delegate as interrupted by the restar
       endedAt: expect.any(Number),
     }),
   ]);
-  // ...agents_wait names it as this parent's child still owed, and its row shows why it ended.
-  await expectParentReadsEndedRuns([
+  // ...agents_wait refuses it as this parent's own announcing child, and its durable row holds
+  // the interruption (internal evidence; the parent sees that text only in the completion message).
+  await expectOwnedAnnouncingRefusalAndTerminalRows([
     {
       runId: "inspected-delegate",
       error: "subagent run interrupted: the Gateway restarted before it ended",
@@ -379,8 +388,9 @@ it("3: each accepted delegate keeps its own receipt without resuming a finished 
   expectInterrupted(durable.get("resume-unreached"));
   expect(durable.get("resume-reached")?.delivery).toMatchObject({ status: "delivered" });
   expect(durable.get("resume-unreached")?.delivery).toMatchObject({ status: "delivered" });
-  // On its next turn the parent reads each delegate's own outcome.
-  await expectParentReadsEndedRuns([
+  // The parent read each delegate's own outcome in its completion message (above); agents_wait
+  // refuses them as its own announcing children, and each durable row holds that outcome.
+  await expectOwnedAnnouncingRefusalAndTerminalRows([
     { runId: "resume-reached", error: "Gateway stopped" },
     {
       runId: "resume-unreached",
