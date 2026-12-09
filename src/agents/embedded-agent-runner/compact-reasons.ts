@@ -1,5 +1,6 @@
 import { normalizeLowercaseStringOrEmpty } from "@openclaw/normalization-core/string-coerce";
 import { isSummaryProviderError } from "../../../packages/agent-core/src/harness/types.js";
+import { isSqliteTranscriptMutationConflict } from "../../config/sessions/session-mutation-conflict-error.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import {
   buildAssistantFailoverSignal,
@@ -49,6 +50,7 @@ export type CompactionReasonCode =
   | "deferred_background"
   | "live_context_still_exceeds_target"
   | "transcript_persistence_failed"
+  | "transcript_mutation_conflict"
   | "guard_blocked"
   | "summary_failed"
   | "timeout"
@@ -89,7 +91,12 @@ export function resolveCompactionFailure(params: { error: unknown; abortSignal?:
   if (hasModelFallbackStop(params.error)) {
     throw params.error;
   }
-  return { reason: formatErrorMessage(params.error), error: params.error };
+  return {
+    reason: isSqliteTranscriptMutationConflict(params.error)
+      ? "New messages arrived while compacting, or earlier messages changed. Please try /compact again."
+      : formatErrorMessage(params.error),
+    error: params.error,
+  };
 }
 
 function findSummaryProviderError(error: unknown) {
@@ -125,7 +132,14 @@ export function describeCompactionFailure(
 }
 
 /** `status` is the provider HTTP status kept on the failure; the reason text only wraps it. */
-export function classifyCompactionReason(reason?: string, status?: number): CompactionReasonCode {
+export function classifyCompactionReason(
+  reason?: string,
+  status?: number,
+  error?: unknown,
+): CompactionReasonCode {
+  if (isSqliteTranscriptMutationConflict(error)) {
+    return "transcript_mutation_conflict";
+  }
   const text = normalizeLowercaseStringOrEmpty(reason);
   if (!text) {
     return "unknown";
