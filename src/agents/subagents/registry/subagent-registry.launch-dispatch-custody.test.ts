@@ -13,6 +13,7 @@ import "./subagent-registry.persistence.mocks.test-support.js";
 import { registerOpenClawStatePathAsyncResource } from "../../../state/openclaw-state-db-cache.js";
 import { closeOpenClawStateDatabaseForTest } from "../../../state/openclaw-state-db.js";
 import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
+import { closeStateDatabaseForTest } from "../../../test-utils/database-cleanup.js";
 import { captureEnv, setTestEnvValue } from "../../../test-utils/env.js";
 import { createCollectorLaunchCallbacks } from "../spawn/subagent-spawn-collector.js";
 import { closeSwarmScheduler } from "../swarm/swarm-scheduler.js";
@@ -81,16 +82,18 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  clearRuntimeConfigSnapshot();
-  liftFaults();
-  // Unknown-outcome writes fence their runs in process memory; resolve them as a
-  // new process would (one canonical restore) so no fence leaks into the next test.
-  await restoreSubagentRunsFromDisk({ runs: new Map() }).catch(() => undefined);
-  // A relaunched collector from a restart keeps scheduler work; settle it per test.
-  await closeSwarmScheduler();
-  closeOpenClawStateDatabaseForTest();
-  await resetSubagentRegistryForTests({ persist: false });
   try {
+    clearRuntimeConfigSnapshot();
+    liftFaults();
+    // Unknown-outcome writes fence their runs in process memory; resolve them as a
+    // new process would (one canonical restore) so no fence leaks into the next test.
+    await restoreSubagentRunsFromDisk({ runs: new Map() }).catch(() => undefined);
+    // A relaunched collector from a restart keeps scheduler work; settle it per test.
+    await closeSwarmScheduler();
+    await resetSubagentRegistryForTests({ persist: false });
+    // The restart sweep can finish before its database worker checkpoints its WAL.
+    // Join that worker before removing the state directory it still owns.
+    await closeStateDatabaseForTest();
     if (stateDir) {
       await fs.rm(stateDir, { recursive: true, force: true });
       stateDir = undefined;
@@ -278,7 +281,9 @@ it.each(["landed", "not-landed"] as const)(
       const admission = captureOpenClawStateWorkerContext().admission;
       let writerOpen = true;
       unregisterTeardownWriter = registerOpenClawStatePathAsyncResource(admission, async () => {
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
         writerOpen = false;
       });
       const remove = fs.rm.bind(fs);
