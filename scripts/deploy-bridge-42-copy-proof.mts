@@ -532,7 +532,7 @@ try {
     failureReason = `${failureReason ? `${failureReason}; ` : ""}cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`;
   }
   if (fs.existsSync(temporaryRoot)) {
-    failureReason = `temp copy not removed: ${temporaryRoot}${failureReason ? `; ${failureReason}` : ""}`;
+    failureReason = `temp copy not removed: ${temporaryRoot}`;
   }
 }
 if (failureReason) {

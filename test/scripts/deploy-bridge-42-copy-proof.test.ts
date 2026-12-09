@@ -221,6 +221,15 @@ it("never reports unqualified success when an external owner and proof-caused si
   expect(result.stdout).not.toContain("VERDICT: PASS\n");
 });
 
+it("keeps the explicit live-source mode qualified without an observed owner", () => {
+  const result = runProof(stageFork42(), process.env, ["--live-source"]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain(
+    "VERDICT: PASS-QUALIFIED (live-source mode; sidecar attribution not strict)",
+  );
+  expect(result.stdout).not.toContain("VERDICT: PASS\n");
+});
+
 it("refuses a failed source owner probe", () => {
   const directory = makeTempDir(temporaryDirectories, "bridge-copy-probe-");
   fs.writeFileSync(path.join(directory, "lsof"), "#!/bin/sh\nexit 13\n", { mode: 0o755 });
