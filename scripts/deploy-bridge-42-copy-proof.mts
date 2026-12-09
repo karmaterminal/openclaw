@@ -7,13 +7,14 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const [sourcePath, agentId] = process.argv.slice(2);
-if (!sourcePath || !agentId || !/^[a-z0-9][a-z0-9_-]*$/u.test(agentId)) {
+const [sourceArgument, agentId] = process.argv.slice(2);
+if (!sourceArgument || !agentId || !/^[a-z0-9][a-z0-9_-]*$/u.test(agentId)) {
   console.error(
     "Usage: node --import ./scripts/tsx.mjs scripts/deploy-bridge-42-copy-proof.mts <agent-db-path> <agent-id>",
   );
   process.exit(2);
 }
+const sourcePath = sourceArgument;
 
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-deploy-bridge-42-"));
 const configPath = path.join(temporaryRoot, "openclaw.json");
@@ -56,7 +57,7 @@ function assertIsolatedPath(label: string, target: string | undefined): void {
   }
   const resolved = path.resolve(target);
   const existing = fs.statSync(resolved, { throwIfNoEntry: false });
-  const realLocation = fs.realpathSync(existing?.isDirectory() ? resolved : path.dirname(resolved));
+  const realLocation = fs.realpathSync(existing ? resolved : path.dirname(resolved));
   const realRelative = path.relative(fs.realpathSync(temporaryRoot), realLocation);
   if (
     realRelative.startsWith(`..${path.sep}`) ||
@@ -118,10 +119,11 @@ let sourceReadOnlySafe = false;
 let sourceCustodyReported = false;
 function externalSourceOwners(): string[] {
   const result = spawnSync("lsof", ["-t", sourcePath], { encoding: "utf8" });
-  return result.stdout.split(/\s+/u).filter((pid) => pid && pid !== String(process.pid));
+  return (result.stdout ?? "").split(/\s+/u).filter((pid) => pid && pid !== String(process.pid));
 }
 function checkSourceCustody(): string[] {
-  if (!sourceBefore || sourceCustodyReported) {
+  const before = sourceBefore;
+  if (!before || sourceCustodyReported) {
     return [];
   }
   sourceCustodyReported = true;
@@ -138,21 +140,25 @@ function checkSourceCustody(): string[] {
     : undefined;
   const after = snapshotSourceFiles();
   const reasons: string[] = [];
-  if (JSON.stringify(sourceBefore.main) !== JSON.stringify(after.main)) {
+  if (JSON.stringify(before.main) !== JSON.stringify(after.main)) {
     reasons.push("source database changed during copy proof");
   }
   if (version && (version.status !== 0 || version.stdout.trim() !== "42\n42")) {
     reasons.push("source database version/schema is not fork-42 after copy proof");
   }
   const sidecarChanges = ["-wal", "-shm", "-journal"].filter(
-    (suffix) => JSON.stringify(sourceBefore[suffix]) !== JSON.stringify(after[suffix]),
+    (suffix) => JSON.stringify(before[suffix]) !== JSON.stringify(after[suffix]),
   );
   const newSidecars = sidecarChanges.filter(
-    (suffix) => !sourceBefore?.[suffix]?.exists && after[suffix]?.exists,
+    (suffix) => !before[suffix]?.exists && after[suffix]?.exists,
   );
   const externalOwners = [...new Set([...sourceOwnersBefore, ...externalSourceOwners()])];
   if (newSidecars.length > 0 && externalOwners.length === 0) {
     reasons.push(`new source sidecar without a live external owner: ${newSidecars.join(", ")}`);
+  } else if (sidecarChanges.length > 0 && externalOwners.length === 0) {
+    reasons.push(
+      `source sidecar changed without a live external owner: ${sidecarChanges.join(", ")}`,
+    );
   }
   // A live Gateway may write or rotate its sidecars while this read-only proof runs.
   // The preflight below rejects source shapes where our read-only open could create them.
@@ -160,7 +166,7 @@ function checkSourceCustody(): string[] {
     JSON.stringify(
       {
         sourceCustody: {
-          before: sourceBefore,
+          before,
           after,
           sidecarChanges,
           newSidecars,
@@ -239,8 +245,8 @@ try {
     fs.closeSync(source);
   }
   if (
-    (header[18] === 2 && (!sourceBefore["-wal"]?.exists || !sourceBefore["-shm"]?.exists)) ||
-    sourceBefore["-journal"]?.exists
+    !(sourceBefore["-wal"]?.exists && sourceBefore["-shm"]?.exists) &&
+    (header[18] === 2 || sourceBefore["-journal"]?.exists)
   ) {
     throw new Error("read-only source open could create or alter SQLite sidecars");
   }

@@ -71,9 +71,12 @@ it("rejects a non-fork-42 version before migration", () => {
   const filename = stageFork42();
   using db = new DatabaseSync(filename);
   db.exec("PRAGMA user_version = 41; UPDATE schema_meta SET schema_version = 41");
+  const sourceBytes = fs.readFileSync(filename);
   const result = runProof(filename);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("VERDICT: FAIL (copy is not the fork-42 authority signature");
+  expect(result.stdout).toContain('"sourceCustody": {');
+  expect(fs.readFileSync(filename)).toEqual(sourceBytes);
 });
 
 it("rejects an ambient config path that survives process isolation", () => {
@@ -101,7 +104,7 @@ Object.defineProperty(process, "env", {
   expect(result.stderr).toContain("VERDICT: FAIL (isolation path escaped temporary root: config)");
 });
 
-it("rejects a source database changed after the read-only backup", () => {
+function runWithSqlite3Mutation(filename: string, sidecar: boolean) {
   const directory = makeTempDir(temporaryDirectories, "bridge-copy-source-change-");
   const sqlite3 = spawnSync("which", ["sqlite3"], { encoding: "utf8" }).stdout.trim();
   const wrapper = path.join(directory, "sqlite3");
@@ -113,14 +116,26 @@ const fs = require("node:fs");
 const result = spawnSync(${JSON.stringify(sqlite3)}, process.argv.slice(2), { encoding: "utf8" });
 process.stdout.write(result.stdout ?? "");
 process.stderr.write(result.stderr ?? "");
-if (result.status === 0) fs.appendFileSync(process.argv[3], "changed-after-backup");
+if (result.status === 0) fs.appendFileSync(process.argv[3] + ${JSON.stringify(sidecar ? "-shm" : "")}, "changed-after-backup");
 process.exit(result.status ?? 1);\n`,
     { mode: 0o755 },
   );
-  const result = runProof(stageFork42(), {
+  return runProof(filename, {
     ...process.env,
     PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
   });
+}
+
+it("rejects a source database changed after the read-only backup", () => {
+  const result = runWithSqlite3Mutation(stageFork42(), false);
   expect(result.status, result.stderr).toBe(1);
   expect(result.stderr).toContain("VERDICT: FAIL (source database changed during copy proof)");
+});
+
+it("rejects a new source sidecar with no live external owner", () => {
+  const result = runWithSqlite3Mutation(stageFork42(), true);
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain(
+    "VERDICT: FAIL (new source sidecar without a live external owner: -shm)",
+  );
 });
