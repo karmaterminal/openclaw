@@ -12,8 +12,9 @@
 // 3. The root's generic resume input and a delegate's own outcome describe different facts: the
 //    resume input names no child and claims no child completion. Every accepted delegate is
 //    accounted for once, by its own outcome, and no child gets a second outcome.
-// 4. The parent can inspect that row itself: its `subagents` tool and its next turn's runtime
-//    facts show the child ended, and a run snapshot names the restart interruption.
+// 4. The parent can inspect that row itself: its `subagents` list and its next turn's runtime
+//    facts show the child ended, `agents_wait` names it as the parent's own child still owed a
+//    completion message, and the run row names the restart interruption.
 // 5. A crash is pinned apart from a graceful stop: no root resume input, no graceful-stop wording,
 //    and exactly one interrupted outcome for each delegate the crashed process ran, through its
 //    return mode. Upstream #200807's restart sweeper fails a plain sibling but never adds a second
@@ -61,6 +62,7 @@ import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state
 import * as stateWorker from "../../../state/openclaw-state-worker-store.js";
 import { buildRuntimeFactsContext } from "../../runtime-facts-prompt.js";
 import { deriveContinuationDelegateChildSessionKey } from "../../subagent-continuation-ids.js";
+import { createAgentsWaitTool } from "../../tools/agents-wait-tool.js";
 import { createSubagentsTool } from "../../tools/subagents-tool.js";
 import { resolveSubagentSessionAttachmentRootDir } from "../subagent-attachment-paths.js";
 import {
@@ -68,6 +70,7 @@ import {
   settleContinuationResetRetentions,
 } from "./subagent-continuation-reset-retention.js";
 import { runSubagentStateWorkerOperation } from "./subagent-control.test-support.js";
+import { subagentWorkerOutcomeStatus } from "./subagent-lifecycle-events.js";
 import { subagentRegistryLog } from "./subagent-registry-lifecycle-log.js";
 import "./subagent-registry-maintenance.js";
 import { subagentRuns } from "./subagent-registry-memory.js";
@@ -121,6 +124,40 @@ function expectGracefullyStopped(row: SubagentRunRecord | undefined) {
   });
   expect(row?.endedReason).toBe("subagent-error");
   expect(row?.completion).toMatchObject({ required: true, resultText: null });
+}
+
+/**
+ * What the parent learns of its ended delegates after upstream #215501 removed the `subagents`
+ * wait snapshot. `agents_wait` serves collector children only: for delegates that are all this
+ * session's own announcing children it names them and says each reports back as a completion
+ * message (a child it does not own would come back as an error instead). The run row the removed
+ * snapshot projected keeps the same facts: terminal, an error outcome with its text, its delivery.
+ */
+async function expectParentReadsEndedRuns(
+  runs: Array<{ runId: string; error: string; deliveryStatus?: string }>,
+) {
+  const ids = runs.map((run) => run.runId);
+  await expect(
+    createAgentsWaitTool({ agentSessionKey: parent, agentId: "main" }).execute("wait", {
+      ids,
+      timeoutSeconds: 0,
+    }),
+  ).rejects.toThrow(
+    `agents_wait only collects runs started with collect=true. ${ids.join(", ")} will report back to this session as a completion message`,
+  );
+  const durable = loadSubagentRegistryFromSqlite();
+  for (const { runId, error, deliveryStatus } of runs) {
+    const row = durable.get(runId);
+    expect(row?.execution).toMatchObject({
+      status: "terminal",
+      endedAt: expect.any(Number),
+      outcome: { error },
+    });
+    expect(subagentWorkerOutcomeStatus(row?.endedReason, row?.execution.outcome)).toBe("error");
+    if (deliveryStatus) {
+      expect(row?.delivery?.status).toBe(deliveryStatus);
+    }
+  }
 }
 
 it("1: a graceful shutdown stops an accepted delegate with one outcome of its own; the root's resume input claims none", async () => {
@@ -274,28 +311,14 @@ it("4: the parent inspects a crash-settled delegate as interrupted by the restar
       endedAt: expect.any(Number),
     }),
   ]);
-  // ...and a snapshot of that run shows why it ended.
-  const snapshot = await subagents.execute("wait", {
-    action: "wait",
-    runIds: ["inspected-delegate"],
-    timeoutSeconds: 0,
-  });
-  expect(snapshot.details).toMatchObject({
-    runs: [
-      {
-        runId: "inspected-delegate",
-        status: "terminal",
-        outcome: {
-          status: "error",
-          error: "subagent run interrupted: the Gateway restarted before it ended",
-        },
-        deliveryStatus: "pending",
-        endedAt: expect.any(Number),
-      },
-    ],
-    attention: [],
-  });
-  expect(snapshot.details).not.toHaveProperty("unavailable");
+  // ...agents_wait names it as this parent's child still owed, and its row shows why it ended.
+  await expectParentReadsEndedRuns([
+    {
+      runId: "inspected-delegate",
+      error: "subagent run interrupted: the Gateway restarted before it ended",
+      deliveryStatus: "pending",
+    },
+  ]);
 
   // The parent's next turn carries the same ended row as a result still awaiting delivery.
   const facts = (
@@ -357,28 +380,13 @@ it("3: each accepted delegate keeps its own receipt without resuming a finished 
   expect(durable.get("resume-reached")?.delivery).toMatchObject({ status: "delivered" });
   expect(durable.get("resume-unreached")?.delivery).toMatchObject({ status: "delivered" });
   // On its next turn the parent reads each delegate's own outcome.
-  const snapshot = await createSubagentsTool({ agentSessionKey: parent }).execute("wait", {
-    action: "wait",
-    runIds: ["resume-reached", "resume-unreached"],
-    timeoutSeconds: 0,
-  });
-  expect(snapshot.details).toMatchObject({
-    runs: [
-      {
-        runId: "resume-reached",
-        status: "terminal",
-        outcome: { status: "error", error: "Gateway stopped" },
-      },
-      {
-        runId: "resume-unreached",
-        status: "terminal",
-        outcome: {
-          status: "error",
-          error: "subagent run interrupted: the Gateway restarted before it ended",
-        },
-      },
-    ],
-  });
+  await expectParentReadsEndedRuns([
+    { runId: "resume-reached", error: "Gateway stopped" },
+    {
+      runId: "resume-unreached",
+      error: "subagent run interrupted: the Gateway restarted before it ended",
+    },
+  ]);
   expect(fixture.gateway).not.toHaveBeenCalled();
 });
 
