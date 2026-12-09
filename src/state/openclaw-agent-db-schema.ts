@@ -8,6 +8,7 @@ import {
   runSqliteIntegrityOperationSync,
   type SqliteIntegrityOperation,
 } from "../infra/sqlite-integrity.js";
+import { readSqliteSchemaObjects } from "../infra/sqlite-schema-admission.js";
 import {
   admitSqliteSchema,
   getAdmittedSqliteSchemaFacts,
@@ -378,9 +379,9 @@ function ensureAgentSchema(
             .replace("CREATE TABLE IF NOT EXISTS", "CREATE TABLE")
             .replace(/;$/u, "");
           if (
-            db
-              .prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?")
-              .get("session_recipient_authority")?.sql !== expectedAuthoritySql
+            readSqliteSchemaObjects(db).find(
+              (row) => row.type === "table" && row.name === "session_recipient_authority",
+            )?.sql !== expectedAuthoritySql
           ) {
             throw new SqliteSchemaMismatchError(
               `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table; preserve it before upgrading.`,
