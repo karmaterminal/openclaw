@@ -16,31 +16,238 @@ if (!sourcePath || !agentId || !/^[a-z0-9][a-z0-9_-]*$/u.test(agentId)) {
 }
 
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-deploy-bridge-42-"));
-process.env.OPENCLAW_LOG_LEVEL = "error";
-const env = { ...process.env, OPENCLAW_STATE_DIR: temporaryRoot, OPENCLAW_LOG_LEVEL: "error" };
+const configPath = path.join(temporaryRoot, "openclaw.json");
+const logPath = path.join(temporaryRoot, "logs", "copy-proof.log");
+const homePath = path.join(temporaryRoot, "home");
+const tmpPath = path.join(temporaryRoot, "tmp");
+fs.mkdirSync(path.dirname(logPath), { recursive: true });
+fs.mkdirSync(homePath);
+fs.mkdirSync(tmpPath);
+fs.mkdirSync(path.join(homePath, ".config"));
+fs.mkdirSync(path.join(homePath, ".local", "state"), { recursive: true });
+fs.mkdirSync(path.join(homePath, ".cache"));
+fs.writeFileSync(configPath, JSON.stringify({ logging: { file: logPath } }));
+Object.assign(process.env, {
+  OPENCLAW_STATE_DIR: temporaryRoot,
+  OPENCLAW_CONFIG_PATH: configPath,
+  OPENCLAW_HOME: homePath,
+  HOME: homePath,
+  USERPROFILE: homePath,
+  XDG_CONFIG_HOME: path.join(homePath, ".config"),
+  XDG_STATE_HOME: path.join(homePath, ".local", "state"),
+  XDG_CACHE_HOME: path.join(homePath, ".cache"),
+  TMPDIR: tmpPath,
+  TMP: tmpPath,
+  TEMP: tmpPath,
+  OPENCLAW_INTERNAL_WORKER_TMPDIR: tmpPath,
+  OPENCLAW_PROFILE: "default",
+  OPENCLAW_TEST_FILE_LOG: "0",
+  OPENCLAW_LOG_LEVEL: "error",
+});
+const env = process.env;
+
+function assertIsolatedPath(label: string, target: string | undefined): void {
+  if (!target) {
+    throw new Error(`isolation path escaped temporary root: ${label}`);
+  }
+  const relative = path.relative(temporaryRoot, path.resolve(target));
+  if (relative.startsWith(`..${path.sep}`) || relative === ".." || path.isAbsolute(relative)) {
+    throw new Error(`isolation path escaped temporary root: ${label}`);
+  }
+  const resolved = path.resolve(target);
+  const existing = fs.statSync(resolved, { throwIfNoEntry: false });
+  const realLocation = fs.realpathSync(existing?.isDirectory() ? resolved : path.dirname(resolved));
+  const realRelative = path.relative(fs.realpathSync(temporaryRoot), realLocation);
+  if (
+    realRelative.startsWith(`..${path.sep}`) ||
+    realRelative === ".." ||
+    path.isAbsolute(realRelative)
+  ) {
+    throw new Error(`isolation path escaped temporary root: ${label}`);
+  }
+}
+
+type SourceFileSnapshot = {
+  exists: boolean;
+  size?: string;
+  mtime_ns?: string;
+  birthtime_ns?: string;
+  sha256?: string;
+};
+
+function snapshotSourceFiles(): Record<string, SourceFileSnapshot> {
+  const result: Record<string, SourceFileSnapshot> = {};
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+    const filename = `${sourcePath}${suffix}`;
+    const stat = fs.statSync(filename, { bigint: true, throwIfNoEntry: false });
+    if (!stat) {
+      result[suffix || "main"] = { exists: false };
+      continue;
+    }
+    if (!stat.isFile()) {
+      throw new Error(`source database member is not a regular file: ${suffix || "main"}`);
+    }
+    const hash = createHash("sha256");
+    const file = fs.openSync(filename, "r");
+    try {
+      const buffer = Buffer.allocUnsafe(1024 * 1024);
+      for (
+        let bytes = fs.readSync(file, buffer, 0, buffer.length, null);
+        bytes > 0;
+        bytes = fs.readSync(file, buffer, 0, buffer.length, null)
+      ) {
+        hash.update(buffer.subarray(0, bytes));
+      }
+    } finally {
+      fs.closeSync(file);
+    }
+    result[suffix || "main"] = {
+      exists: true,
+      size: String(stat.size),
+      mtime_ns: String(stat.mtimeNs),
+      birthtime_ns: String(stat.birthtimeNs),
+      sha256: hash.digest("hex"),
+    };
+  }
+  return result;
+}
+
+let sourceBefore: Record<string, SourceFileSnapshot> | undefined;
+let sourceOwnersBefore: string[] = [];
+let sourceReadOnlySafe = false;
+let sourceCustodyReported = false;
+function externalSourceOwners(): string[] {
+  const result = spawnSync("lsof", ["-t", sourcePath], { encoding: "utf8" });
+  return result.stdout.split(/\s+/u).filter((pid) => pid && pid !== String(process.pid));
+}
+function checkSourceCustody(): string[] {
+  if (!sourceBefore || sourceCustodyReported) {
+    return [];
+  }
+  sourceCustodyReported = true;
+  const version = sourceReadOnlySafe
+    ? spawnSync(
+        "sqlite3",
+        [
+          "-readonly",
+          sourcePath,
+          "PRAGMA user_version; SELECT schema_version FROM schema_meta WHERE meta_key = 'primary';",
+        ],
+        { encoding: "utf8", env },
+      )
+    : undefined;
+  const after = snapshotSourceFiles();
+  const reasons: string[] = [];
+  if (JSON.stringify(sourceBefore.main) !== JSON.stringify(after.main)) {
+    reasons.push("source database changed during copy proof");
+  }
+  if (version && (version.status !== 0 || version.stdout.trim() !== "42\n42")) {
+    reasons.push("source database version/schema is not fork-42 after copy proof");
+  }
+  const sidecarChanges = ["-wal", "-shm", "-journal"].filter(
+    (suffix) => JSON.stringify(sourceBefore[suffix]) !== JSON.stringify(after[suffix]),
+  );
+  const newSidecars = sidecarChanges.filter(
+    (suffix) => !sourceBefore?.[suffix]?.exists && after[suffix]?.exists,
+  );
+  const externalOwners = [...new Set([...sourceOwnersBefore, ...externalSourceOwners()])];
+  if (newSidecars.length > 0 && externalOwners.length === 0) {
+    reasons.push(`new source sidecar without a live external owner: ${newSidecars.join(", ")}`);
+  }
+  // A live Gateway may write or rotate its sidecars while this read-only proof runs.
+  // The preflight below rejects source shapes where our read-only open could create them.
+  console.log(
+    JSON.stringify(
+      {
+        sourceCustody: {
+          before: sourceBefore,
+          after,
+          sidecarChanges,
+          newSidecars,
+          externalOwners,
+          note: "Sidecar changes are observed; a live Gateway may cause them. A new sidecar requires an external open-file owner, and the read-only preflight rules out creation by this proof.",
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  return reasons;
+}
 try {
+  for (const [label, target] of Object.entries({
+    state: env.OPENCLAW_STATE_DIR,
+    config: env.OPENCLAW_CONFIG_PATH,
+    home: env.OPENCLAW_HOME,
+    processHome: env.HOME,
+    userProfile: env.USERPROFILE,
+    xdgConfig: env.XDG_CONFIG_HOME,
+    xdgState: env.XDG_STATE_HOME,
+    xdgCache: env.XDG_CACHE_HOME,
+    temp: env.TMPDIR,
+    workerTemp: env.OPENCLAW_INTERNAL_WORKER_TMPDIR,
+  })) {
+    assertIsolatedPath(label, target);
+  }
   const [
     { resolveOpenClawAgentSqlitePath },
     { openOpenClawStateDatabase, closeOpenClawStateDatabase },
     { withAgentDatabaseMaintenanceLease },
     { ensureOpenClawAgentDatabaseSchema },
     { loadSqliteVecExtension },
+    { resolveStateDir },
+    { resolveConfigPath },
+    { resolveConfiguredLogFilePath },
+    { readLoggingConfig },
   ] = await Promise.all([
     import("../src/state/openclaw-agent-db.paths.js"),
     import("../src/state/openclaw-state-db.js"),
     import("../src/state/openclaw-agent-db-maintenance-lease.js"),
     import("../src/state/openclaw-agent-db-schema.js"),
     import("../src/infra/database-engine/sqlite-vec.js"),
+    import("../src/config/state-dir.js"),
+    import("../src/config/paths.js"),
+    import("../src/logging/log-file-path.js"),
+    import("../src/logging/config.js"),
   ]);
+  assertIsolatedPath("resolved state", resolveStateDir());
+  assertIsolatedPath("resolved config", resolveConfigPath());
+  assertIsolatedPath(
+    "resolved log",
+    await resolveConfiguredLogFilePath({ logging: readLoggingConfig() }),
+  );
   openOpenClawStateDatabase({ env });
   closeOpenClawStateDatabase();
   const copyPath = resolveOpenClawAgentSqlitePath({ agentId, env });
   fs.mkdirSync(path.dirname(copyPath), { recursive: true });
+  assertIsolatedPath("copy", copyPath);
   if (/\s/u.test(copyPath)) {
     throw new Error("Temporary backup path contains whitespace");
   }
+  sourceBefore = snapshotSourceFiles();
+  sourceOwnersBefore = externalSourceOwners();
+  if (!sourceBefore.main?.exists) {
+    throw new Error("source database is missing");
+  }
+  const header = Buffer.alloc(100);
+  const source = fs.openSync(sourcePath, "r");
+  try {
+    if (fs.readSync(source, header, 0, header.length, 0) !== header.length) {
+      throw new Error("source database header is incomplete");
+    }
+  } finally {
+    fs.closeSync(source);
+  }
+  if (
+    (header[18] === 2 && (!sourceBefore["-wal"]?.exists || !sourceBefore["-shm"]?.exists)) ||
+    sourceBefore["-journal"]?.exists
+  ) {
+    throw new Error("read-only source open could create or alter SQLite sidecars");
+  }
+  sourceReadOnlySafe = true;
   const backup = spawnSync("sqlite3", ["-readonly", sourcePath, `.backup ${copyPath}`], {
     encoding: "utf8",
+    env,
   });
   if (backup.status !== 0) {
     throw new Error("sqlite3 read-only backup failed");
@@ -246,9 +453,22 @@ try {
   if (reasons.length > 0) {
     throw new Error(reasons.join("; "));
   }
+  reasons.push(...checkSourceCustody());
+  if (reasons.length > 0) {
+    throw new Error(reasons.join("; "));
+  }
   console.log("VERDICT: PASS");
 } catch (error) {
-  console.error(`VERDICT: FAIL (${error instanceof Error ? error.message : String(error)})`);
+  let reason = error instanceof Error ? error.message : String(error);
+  try {
+    const custodyReasons = checkSourceCustody();
+    if (custodyReasons.length > 0) {
+      reason = `${reason}; ${custodyReasons.join("; ")}`;
+    }
+  } catch (custodyError) {
+    reason = `${reason}; source custody recheck failed: ${custodyError instanceof Error ? custodyError.message : String(custodyError)}`;
+  }
+  console.error(`VERDICT: FAIL (${reason})`);
   console.error("No seat database was opened for write.");
   process.exitCode = 1;
 } finally {

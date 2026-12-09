@@ -9,7 +9,9 @@ import { cleanupTempDirs, makeTempDir } from "../helpers/temp-dir.js";
 
 const temporaryDirectories: string[] = [];
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const proof = path.join(root, "scripts/deploy-bridge-42-copy-proof.mts");
+const proof =
+  process.env.OPENCLAW_COPY_PROOF_SCRIPT ??
+  path.join(root, "scripts/deploy-bridge-42-copy-proof.mts");
 const ddl = fs.readFileSync(
   new URL("../fixtures/sqlite/openclaw-agent-schema-fork-v42.sql", import.meta.url),
   "utf8",
@@ -46,9 +48,10 @@ function stageFork42(): string {
   return filename;
 }
 
-function runProof(filename: string) {
+function runProof(filename: string, env: NodeJS.ProcessEnv = process.env) {
   return spawnSync("node", ["--import", "./scripts/tsx.mjs", proof, filename, "main"], {
     cwd: root,
+    env,
     encoding: "utf8",
     timeout: 30_000,
   });
@@ -70,5 +73,54 @@ it("rejects a non-fork-42 version before migration", () => {
   db.exec("PRAGMA user_version = 41; UPDATE schema_meta SET schema_version = 41");
   const result = runProof(filename);
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain("VERDICT: FAIL (copy is not the fork-42 authority signature)");
+  expect(result.stderr).toContain("VERDICT: FAIL (copy is not the fork-42 authority signature");
+});
+
+it("rejects an ambient config path that survives process isolation", () => {
+  const directory = makeTempDir(temporaryDirectories, "bridge-copy-env-leak-");
+  const outsideConfig = path.join(directory, "ambient.json");
+  fs.writeFileSync(outsideConfig, "{}\n");
+  const preload = path.join(directory, "keep-ambient-config.cjs");
+  fs.writeFileSync(
+    preload,
+    `const original = process.env;
+Object.defineProperty(process, "env", {
+  value: new Proxy(original, {
+    set(target, key, value) {
+      return key === "OPENCLAW_CONFIG_PATH" ? true : Reflect.set(target, key, value);
+    },
+  }),
+});\n`,
+  );
+  const result = runProof(stageFork42(), {
+    ...process.env,
+    OPENCLAW_CONFIG_PATH: outsideConfig,
+    NODE_OPTIONS: `--require=${preload}`,
+  });
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (isolation path escaped temporary root: config)");
+});
+
+it("rejects a source database changed after the read-only backup", () => {
+  const directory = makeTempDir(temporaryDirectories, "bridge-copy-source-change-");
+  const sqlite3 = spawnSync("which", ["sqlite3"], { encoding: "utf8" }).stdout.trim();
+  const wrapper = path.join(directory, "sqlite3");
+  fs.writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const result = spawnSync(${JSON.stringify(sqlite3)}, process.argv.slice(2), { encoding: "utf8" });
+process.stdout.write(result.stdout ?? "");
+process.stderr.write(result.stderr ?? "");
+if (result.status === 0) fs.appendFileSync(process.argv[3], "changed-after-backup");
+process.exit(result.status ?? 1);\n`,
+    { mode: 0o755 },
+  );
+  const result = runProof(stageFork42(), {
+    ...process.env,
+    PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
+  });
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (source database changed during copy proof)");
 });
