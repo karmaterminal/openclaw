@@ -23,6 +23,7 @@ import {
   ackSessionDelivery,
   enqueueSessionDelivery,
   loadPendingSessionDeliveries,
+  prepareSessionDeliveryEnqueue,
 } from "../../infra/session-delivery-queue-storage.js";
 import {
   drainSystemEventEntries,
@@ -115,6 +116,24 @@ function fillQueueWithNotes(count: number): void {
 async function pendingRows(stateDir: string) {
   return await loadPendingSessionDeliveries(captureContinuationQueueContext(stateDir));
 }
+
+/**
+ * Runs `enqueue` with the wall clock pinned to `at`, so the rows it writes carry that
+ * `enqueuedAt`. The queue lists and sweeps pending rows in (enqueuedAt, id) order: rows that
+ * share a millisecond order by id, not by insertion, so a fixture that needs one row after
+ * another gives it a later millisecond instead of relying on real time to advance.
+ */
+async function atWallClock<T>(at: number, enqueue: () => Promise<T>): Promise<T> {
+  const wallClock = vi.spyOn(Date, "now").mockReturnValue(at);
+  try {
+    return await enqueue();
+  } finally {
+    wallClock.mockRestore();
+  }
+}
+
+/** The return row's lead over the inert legacy rows in Q4-F2: one millisecond later. */
+const LATER_ROW_LEAD_MS = 1;
 
 type DeliveryAttempt = { id: string; outcome: string; at: number };
 let clock: ReturnType<typeof createGatewaySchedulerClock>;
@@ -573,26 +592,33 @@ describe("pending rows nothing armed: periodic sweep without duplicate adoption"
     const stateDir = custody.stateDir();
     await seedRecipientSession(stateDir);
     // Plain system-event rows written before upstream #185730 stay pending and inert.
+    // They share one millisecond; the return row is written a millisecond later, so it
+    // sorts after all 256 whatever its id (see atWallClock).
     const queueContext = captureContinuationQueueContext(stateDir);
-    for (let index = 0; index < 256; index += 1) {
-      await enqueueSessionDelivery(
-        { kind: "systemEvent", sessionKey: SESSION_KEY, text: `legacy-notice-${index}` },
-        queueContext,
-      );
-    }
+    const legacyAt = Date.now();
+    await atWallClock(legacyAt, async () => {
+      for (let index = 0; index < 256; index += 1) {
+        await enqueueSessionDelivery(
+          { kind: "systemEvent", sessionKey: SESSION_KEY, text: `legacy-notice-${index}` },
+          queueContext,
+        );
+      }
+    });
     resetObservers();
     runtimeLog.info.mockClear();
-    const laterId = await enqueueSessionDelivery(
-      {
-        kind: "systemEvent",
-        sessionKey: SESSION_KEY,
-        agentId: "main",
-        text: "RETURN-q4-f2",
-        idempotencyKey: `continuation-return:q4-f2:${SESSION_KEY}`,
-        awaitPromptAdoption: true,
-        returnWake: { reason: "delegate-return", parentRunId: "run-q4-f2" },
-      },
-      queueContext,
+    const laterId = await atWallClock(legacyAt + LATER_ROW_LEAD_MS, () =>
+      enqueueSessionDelivery(
+        {
+          kind: "systemEvent",
+          sessionKey: SESSION_KEY,
+          agentId: "main",
+          text: "RETURN-q4-f2",
+          idempotencyKey: `continuation-return:q4-f2:${SESSION_KEY}`,
+          awaitPromptAdoption: true,
+          returnWake: { reason: "delegate-return", parentRunId: "run-q4-f2" },
+        },
+        queueContext,
+      ),
     );
     expect((await pendingRows(stateDir)).at(-1)?.id).toBe(laterId);
 
@@ -603,6 +629,39 @@ describe("pending rows nothing armed: periodic sweep without duplicate adoption"
     expect(runtimeLog.info).toHaveBeenCalledWith(
       "session delivery: periodic sweep armed 1 pending entry that no runtime had scheduled",
     );
+  });
+
+  it("Q4-F2b: rows written in one millisecond list in id order, not insertion order; a later millisecond lists after them", async () => {
+    const stateDir = custody.stateDir();
+    await seedRecipientSession(stateDir);
+    const queueContext = captureContinuationQueueContext(stateDir);
+    const row = (name: string) => ({
+      kind: "systemEvent" as const,
+      sessionKey: SESSION_KEY,
+      text: `tie-${name}`,
+      idempotencyKey: `continuation-return:q4-f2b-${name}:${SESSION_KEY}`,
+    });
+    const at = Date.now();
+    const tied = ["a", "b", "c", "d"]
+      .map((name) => ({ name, id: prepareSessionDeliveryEnqueue(row(name), at).id }))
+      .toSorted((left, right) => (left.id < right.id ? -1 : 1));
+    // Written in descending id order, all in one millisecond...
+    await atWallClock(at, async () => {
+      for (const { name } of tied.toReversed()) {
+        await enqueueSessionDelivery(row(name), queueContext);
+      }
+    });
+    // ...then, one millisecond later, a row whose id sorts before all of them.
+    const later = Array.from({ length: 64 }, (_, index) => `later-${index}`).find(
+      (name) => prepareSessionDeliveryEnqueue(row(name), at).id < tied[0]!.id,
+    );
+    expect(later).toBeDefined();
+    const laterId = await atWallClock(at + 1, () =>
+      enqueueSessionDelivery(row(later!), queueContext),
+    );
+    const listed = await pendingRows(stateDir);
+    expect(listed.map((entry) => entry.id)).toEqual([...tied.map(({ id }) => id), laterId]);
+    expect(listed.map((entry) => entry.enqueuedAt)).toEqual([at, at, at, at, at + 1]);
   });
 
   it("Q4-L1: an adopting turn still in progress past the 10-minute lease keeps its claim: no replay, one appearance, one ack", async () => {
