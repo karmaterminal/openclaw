@@ -50,6 +50,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain(
         "dispatch after this response completes and, if delayed, once the delay has elapsed",
       );
+      expect(prompt).toContain("seconds from this call until eligible to spawn");
       expect(prompt).toContain("Admission happens when this reply ends.");
     });
 

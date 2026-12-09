@@ -103,7 +103,7 @@ export function buildContinuationLines(
             "",
             "Tool parameters:",
             "  task (required) — the delegated sub-agent's task; include scope, context, and desired return shape",
-            "  delaySeconds — seconds to wait after this response completes before spawning (0 or omitted = immediately after; clamped to configured min/max)",
+            "  delaySeconds — seconds from this call until eligible to spawn; dispatch also waits for this response to complete (0 or omitted = after this response; clamped to configured min/max)",
             "  attachments / attachAs — typed inline snapshots mounted into the new child workspace",
             "The typed `continue_delegate` tool can carry inline attachments into its new child workspace.",
             "",

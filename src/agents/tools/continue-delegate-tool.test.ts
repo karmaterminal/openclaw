@@ -631,7 +631,7 @@ describe("continue_delegate tool", () => {
 
     await expect(
       executeTool(runTool, 0, { task: "delayed delegate 1", delaySeconds: 86_400 }),
-    ).resolves.toMatchObject({ status: "elected", delegatesThisTurn: 1 });
+    ).resolves.toMatchObject({ status: "elected", delaySeconds: 86_400, delegatesThisTurn: 1 });
     await expect(
       executeTool(runTool, 1, { task: "delayed delegate 2", delaySeconds: 86_400 }),
     ).resolves.toMatchObject({ status: "elected", delegatesThisTurn: 2 });
