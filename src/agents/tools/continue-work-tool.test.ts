@@ -127,7 +127,7 @@ describe("continue_work tool", () => {
       delaySeconds: 0,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
   });
@@ -220,7 +220,7 @@ describe("continue_work tool", () => {
       delaySeconds: 0,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");
@@ -242,7 +242,7 @@ describe("continue_work tool", () => {
       delaySeconds: 15,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 15,
     });
   });
@@ -263,7 +263,7 @@ describe("continue_work tool", () => {
       delaySeconds: 5,
     });
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 5,
     });
   });
@@ -297,7 +297,7 @@ describe("continue_work tool", () => {
       traceparent: ACTIVE_TRACEPARENT,
     });
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");
@@ -347,7 +347,7 @@ describe("continue_work tool", () => {
       traceparent: ACTIVE_TRACEPARENT,
     });
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
     expect(result).not.toHaveProperty("traceparent");

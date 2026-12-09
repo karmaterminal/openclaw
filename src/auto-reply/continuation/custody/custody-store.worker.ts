@@ -9,6 +9,7 @@ import { executeSqliteQuerySync } from "../../../infra/kysely-sync.js";
 import { SESSION_DELIVERY_QUEUE_NAME } from "../../../infra/session-delivery-queue.records.js";
 import type { EngineConnection } from "../../../infra/sql-connection.js";
 import { createSqliteSchemaEnsurer } from "../../../infra/sqlite-schema-ensure.js";
+import { runSqliteReadSnapshotSync } from "../../../infra/sqlite-transaction.js";
 import { requestSqliteWorkerOperationAdmission } from "../../../infra/sqlite-worker-operation-admission.js";
 import {
   formatContinuationChildRunId,
@@ -398,7 +399,7 @@ export function pruneContinuationRecordsInDatabase(
 /** Commands that read or delete only, so they never create the first-use table. */
 const SCHEMALESS_COMMANDS: ReadonlySet<keyof ContinuationCustodyWorkerOperations> = new Set<
   keyof ContinuationCustodyWorkerOperations
->(["continuationCustody.list", "continuationCustody.prune", "continuationCustody.readBootFacts"]);
+>(["continuationCustody.list", "continuationCustody.prune"]);
 
 type ContinuationCustodyOperationHandlers = {
   [Type in keyof ContinuationCustodyWorkerOperations]: (
@@ -465,14 +466,17 @@ export const continuationCustodyOperations: ContinuationCustodyOperationHandlers
     runCustodyCommand("continuationCustody.releasePostCompaction", context, (database) =>
       releaseContinuationPostCompactionInDatabase(database, input),
     ),
-  // Recovery and projection hydration read inside the write FIFO so they
-  // observe every earlier committed custody write.
+  // The list command remains in the write FIFO for recovery and projection hydration.
   "continuationCustody.list": (input, context) =>
     runCustodyCommand("continuationCustody.list", context, ({ db }) =>
       listContinuationRecordsInDatabase(db, input),
     ),
-  "continuationCustody.readBootFacts": (_input, context) =>
-    runCustodyCommand("continuationCustody.readBootFacts", context, ({ db }) => ({
+  // A boot read is a snapshot on the same worker lane; a background maintenance
+  // pass must not hold a write lock while awaiting admission from the writer.
+  "continuationCustody.readBootFacts": (_input, { open }) => {
+    const { db } = open();
+    return runSqliteReadSnapshotSync(db, () => ({
       live: listContinuationRecordsInDatabase(db, { statuses: ["queued", "running"] }),
-    })),
+    }));
+  },
 };

@@ -68,7 +68,7 @@ describe("continue_delegate tool", () => {
 
     for (let index = 0; index < 10; index += 1) {
       const result = await executeTool(tool, index, { task: `delegate ${index + 1}` });
-      expect(result).toMatchObject({ status: "scheduled" });
+      expect(result).toMatchObject({ status: "elected" });
     }
 
     const overflow = await executeTool(tool, 10, { task: "delegate 11" });
@@ -79,7 +79,7 @@ describe("continue_delegate tool", () => {
       delegatesThisTurn: 10,
     });
     expect(overflow.reason).toBe(
-      "would exceed maxDelegatesPerTurn cap (10/10 already scheduled this turn)",
+      "would exceed maxDelegatesPerTurn cap (10/10 already elected this turn)",
     );
   });
 
@@ -92,7 +92,7 @@ describe("continue_delegate tool", () => {
 
     for (let index = 0; index < 5; index += 1) {
       const result = await executeTool(tool, index, { task: `delegate ${index + 1}` });
-      expect(result).toMatchObject({ status: "scheduled" });
+      expect(result).toMatchObject({ status: "elected" });
     }
 
     const updatedConfig: OpenClawConfig = {
@@ -108,7 +108,7 @@ describe("continue_delegate tool", () => {
       delegatesThisTurn: 5,
     });
     expect(overflow.reason).toBe(
-      "would exceed maxDelegatesPerTurn cap (5/5 already scheduled this turn)",
+      "would exceed maxDelegatesPerTurn cap (5/5 already elected this turn)",
     );
   });
 
@@ -119,7 +119,7 @@ describe("continue_delegate tool", () => {
 
     for (let index = 0; index < 5; index += 1) {
       const result = await executeTool(tool, index, { task: `delegate ${index + 1}` });
-      expect(result).toMatchObject({ status: "scheduled" });
+      expect(result).toMatchObject({ status: "elected" });
     }
 
     const overflow = await executeTool(tool, 5, { task: "delegate 6" });
@@ -130,7 +130,7 @@ describe("continue_delegate tool", () => {
       delegatesThisTurn: 5,
     });
     expect(overflow.reason).toBe(
-      "would exceed maxDelegatesPerTurn cap (5/5 already scheduled this turn)",
+      "would exceed maxDelegatesPerTurn cap (5/5 already elected this turn)",
     );
   });
 
@@ -258,7 +258,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       attachmentCount: 1,
       attachAs: { mountPath: "handoff/path" },
     });
@@ -322,7 +322,7 @@ describe("continue_delegate tool", () => {
       attachments: [{ name: "handoff.txt", content: "snapshot" }],
       attachAs: {},
     });
-    expect(emptyResult).toMatchObject({ status: "scheduled", attachmentCount: 1 });
+    expect(emptyResult).toMatchObject({ status: "elected", attachmentCount: 1 });
     expect(emptyResult).not.toHaveProperty("attachAs");
     expect(await consumePendingDelegates("test-session")).toEqual([
       expect.objectContaining({
@@ -337,7 +337,7 @@ describe("continue_delegate tool", () => {
       attach_as: { mount_path: "handoff" },
     });
     expect(snakeResult).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       attachmentCount: 1,
       attachAs: { mountPath: "handoff" },
     });
@@ -354,7 +354,7 @@ describe("continue_delegate tool", () => {
       attachments: [],
       attachAs: { mountPath: "unused" },
     });
-    expect(emptyResult).toMatchObject({ status: "scheduled" });
+    expect(emptyResult).toMatchObject({ status: "elected" });
     expect(emptyResult).not.toHaveProperty("attachmentCount");
     expect(emptyResult).not.toHaveProperty("attachAs");
     const emptyDelegate = expectDefined(
@@ -631,10 +631,10 @@ describe("continue_delegate tool", () => {
 
     await expect(
       executeTool(runTool, 0, { task: "delayed delegate 1", delaySeconds: 86_400 }),
-    ).resolves.toMatchObject({ status: "scheduled", delegatesThisTurn: 1 });
+    ).resolves.toMatchObject({ status: "elected", delegatesThisTurn: 1 });
     await expect(
       executeTool(runTool, 1, { task: "delayed delegate 2", delaySeconds: 86_400 }),
-    ).resolves.toMatchObject({ status: "scheduled", delegatesThisTurn: 2 });
+    ).resolves.toMatchObject({ status: "elected", delegatesThisTurn: 2 });
     await expect(executeTool(runTool, 2, { task: "same-turn overflow" })).resolves.toMatchObject({
       status: "rejected",
       guard: "maxDelegatesPerTurn",
@@ -650,7 +650,7 @@ describe("continue_delegate tool", () => {
 
     // The SAME tool instance now gets a fresh budget for the new turn.
     await expect(executeTool(runTool, 3, { task: "fresh turn immediate" })).resolves.toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delegateIndex: 1,
       delegatesThisTurn: 1,
     });
@@ -669,7 +669,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 5,
       mode: "silent",
     });
@@ -696,7 +696,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 2,
     });
     expect(await consumePendingDelegates("test-session")).toEqual([]);
@@ -716,7 +716,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent-wake",
     });
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -734,7 +734,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent-wake",
     });
     expect(result).not.toHaveProperty("model");
@@ -758,7 +758,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent",
     });
     expect(result).not.toHaveProperty("targetSessionKey");
@@ -783,7 +783,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       targetSessionKey: "agent:main:root",
     });
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -807,7 +807,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent-wake",
       targetSessionKey: "agent:main:discord:channel:000000000000000001",
     });
@@ -833,7 +833,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       targetSessionKeys: ["agent:main:root", "agent:main:sibling"],
     });
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -852,7 +852,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(treeResult).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       fanoutMode: "tree",
     });
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -869,7 +869,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(allResult).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       fanoutMode: "all",
     });
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -887,7 +887,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent-wake",
       fanoutMode: "tree",
     });
@@ -912,7 +912,7 @@ describe("continue_delegate tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
     });
     expect(result).not.toHaveProperty("traceparent");
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -934,7 +934,7 @@ describe("continue_delegate tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
     });
     expect(result).not.toHaveProperty("traceparent");
     expect(await consumePendingDelegates("test-session")).toEqual([
@@ -1046,7 +1046,7 @@ describe("continue_delegate tool", () => {
     });
 
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       model: "github-copilot/claude-haiku-4.5",
     });
     expect(await consumePendingDelegates("test-session")).toEqual([

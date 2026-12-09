@@ -181,6 +181,7 @@ async function readSubagentRunFinalMessageUsing(
       content: typeof message.text === "string" ? message.text : message.content,
       stopReason: message.stopReason,
       phase: message.phase,
+      api: message.api,
     };
     const answer = stripInlineDirectiveTagsForDelivery(
       parseInlineDirectives(prepareTerminalAssistantReply(assistant).text).text,

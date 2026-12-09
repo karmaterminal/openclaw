@@ -263,14 +263,14 @@ export const AgentDefaultsBaseSchema = z.strictObject({
        * Busy-skip exponential backoff bounds for the continue_work re-arm (rate-cap,
        * not a safety invariant). `baseMs` (default 1000) is the first re-arm delay,
        * multiplied by `factor` (default 2) per consecutive busy-skip up to
-       * `ceilingMs` (default: maxDelayMs). The ceiling is the give-up rate-cap —
+       * `ceilingMs` (default: 300000, or maxDelayMs when lower). The ceiling is the give-up rate-cap —
        * the flow keeps deferring at this rate forever, never dropped.
        */
       busySkipBackoff: z
         .strictObject({
           /** First re-arm delay in ms (default 1000). */
           baseMs: z.number().int().positive().optional(),
-          /** Maximum re-arm delay / give-up rate-cap in ms (default: maxDelayMs). */
+          /** Maximum re-arm delay / give-up rate-cap in ms (default 300000, or maxDelayMs if lower). */
           ceilingMs: z.number().int().positive().optional(),
           /** Exponential growth factor per consecutive busy-skip (default 2, must be > 1). */
           factor: z.number().gt(1).optional(),

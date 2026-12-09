@@ -390,7 +390,7 @@ export function createContinueDelegateTool(opts: {
         return jsonResult({
           status: "rejected",
           guard: "maxDelegatesPerTurn",
-          reason: `would exceed maxDelegatesPerTurn cap (${delegatesThisTurn}/${maxPerTurn} already scheduled this turn)`,
+          reason: `would exceed maxDelegatesPerTurn cap (${delegatesThisTurn}/${maxPerTurn} already elected this turn)`,
           delegatesThisTurn,
           limit: maxPerTurn,
           queuedDelegateDepth: queueDepths.totalQueued,
@@ -450,7 +450,7 @@ export function createContinueDelegateTool(opts: {
         await enqueuePendingDelegate(sessionKey, delegate);
 
         return jsonResult({
-          status: "scheduled",
+          status: "elected",
           mode: modeRaw || "normal",
           delaySeconds: delayMs ? delayMs / 1000 : 0,
           delegateIndex: slot.index,
@@ -460,8 +460,8 @@ export function createContinueDelegateTool(opts: {
           ...targetingFields,
           ...modelField,
           note:
-            "Delegate will be dispatched after your response completes. " +
-            "Chain tracking (cost cap, depth limit) applies.",
+            "Dispatch runs after your response completes (or after delaySeconds); " +
+            "the chain, cost and spawn checks run then and can still refuse it.",
         });
       } catch (error) {
         // Not durably accepted: give the slot back so a sibling call can use it.

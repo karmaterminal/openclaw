@@ -108,7 +108,7 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
       const resolvedDelaySeconds = Math.round(resolvedDelayMs / 1000);
 
       return jsonResult({
-        status: "scheduled",
+        status: "elected",
         delaySeconds: resolvedDelaySeconds,
         ...(resolvedDelaySeconds !== delaySeconds
           ? {

@@ -14,16 +14,17 @@ import type { ContinuationRuntimeConfig } from "./types.js";
 
 const DEFAULT_CONTINUATION_DELAY_MS = 15_000;
 const DEFAULT_CONTINUATION_MIN_DELAY_MS = 5_000;
-const DEFAULT_CONTINUATION_MAX_DELAY_MS = 300_000;
+const DEFAULT_CONTINUATION_MAX_DELAY_MS = 86_400_000;
 const DEFAULT_CONTINUATION_MAX_CHAIN_LENGTH = 10;
 const DEFAULT_CONTINUATION_COST_CAP_TOKENS = 500_000;
 const DEFAULT_CONTINUATION_MAX_DELEGATES_PER_TURN = 5;
 const DEFAULT_CONTINUATION_MAX_PENDING_WORK = 32;
 const DEFAULT_EARLY_WARNING_BAND = 0.3125;
 // busy-skip exp-backoff defaults (preserve pre-config behavior: 1s base,
-// ×2 per consecutive busy-skip, capped at maxDelayMs).
+// ×2 per consecutive busy-skip, capped at 300s or maxDelayMs if lower).
 const DEFAULT_BUSY_SKIP_BACKOFF_BASE_MS = 1_000;
 const DEFAULT_BUSY_SKIP_BACKOFF_FACTOR = 2;
+const DEFAULT_BUSY_SKIP_BACKOFF_CEILING_MS = 300_000;
 
 function clampPositiveInt(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -72,11 +73,13 @@ function resolveBusySkipBackoff(
   backoff: { baseMs?: number; ceilingMs?: number; factor?: number } | undefined,
   maxDelayMs: number,
 ): { baseMs: number; ceilingMs: number; factor: number } {
-  // Default ceiling is maxDelayMs (the scheduling ceiling) — preserves the
-  // pre-config rate-cap. baseMs/factor default to the prior flat 1s ×2.
+  // The scheduling ceiling may be a day, but busy retries remain capped at five minutes.
   return {
     baseMs: clampPositiveInt(backoff?.baseMs, DEFAULT_BUSY_SKIP_BACKOFF_BASE_MS),
-    ceilingMs: clampPositiveInt(backoff?.ceilingMs, maxDelayMs),
+    ceilingMs: clampPositiveInt(
+      backoff?.ceilingMs,
+      Math.min(DEFAULT_BUSY_SKIP_BACKOFF_CEILING_MS, maxDelayMs),
+    ),
     factor: clampFactor(backoff?.factor, DEFAULT_BUSY_SKIP_BACKOFF_FACTOR),
   };
 }

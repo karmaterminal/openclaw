@@ -115,7 +115,7 @@ async function electThroughTurn(sessionKey: string, storePath: string, entry: Se
   });
   // The model is told the call was accepted; the election itself runs after the turn.
   const toolResult = await tool.execute("call-1", { reason: "finish the audit", delaySeconds: 60 });
-  expect(toolResult.details).toMatchObject({ status: "scheduled" });
+  expect(toolResult.details).toMatchObject({ status: "elected" });
   const extraction = extractContinuationSignal({
     payloads: [{ text: "Auditing." }],
     continueWorkRequest: requests[0],

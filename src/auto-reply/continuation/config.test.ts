@@ -17,6 +17,17 @@ import type { ContinuationRuntimeConfig } from "./types.js";
 const getRuntimeConfigSnapshotMock = vi.mocked(getRuntimeConfigSnapshot);
 
 describe("resolveContinuationRuntimeConfig", () => {
+  it("allows an unconfigured one-hour election while keeping busy retries under five minutes", () => {
+    const config = resolveContinuationRuntimeConfig({} as never);
+    expect(clampDelayMs(3_600_000, config)).toBe(3_600_000);
+    expect(clampDelayMs(100_000_000, config)).toBe(86_400_000);
+    expect(config.maxDelayMs).toBe(86_400_000);
+    expect(config.busySkipBackoff?.ceilingMs).toBe(300_000);
+    const fiveMinutes = resolveContinuationRuntimeConfig({
+      agents: { defaults: { continuation: { maxDelayMs: 300_000 } } },
+    } as never);
+    expect(clampDelayMs(3_600_000, fiveMinutes)).toBe(300_000);
+  });
   it("returns defaults when continuation is not configured", () => {
     const config = resolveContinuationRuntimeConfig({} as never);
     expect(config).toMatchObject({
@@ -24,7 +35,7 @@ describe("resolveContinuationRuntimeConfig", () => {
 
       defaultDelayMs: 15_000,
       minDelayMs: 5_000,
-      maxDelayMs: 300_000,
+      maxDelayMs: 86_400_000,
       maxChainLength: 10,
       costCapTokens: 500_000,
       maxDelegatesPerTurn: 5,
@@ -135,10 +146,14 @@ describe("resolveContinuationRuntimeConfig", () => {
     expect("generationGuardTolerance" in config).toBe(false);
   });
 
-  it("defaults busySkipBackoff to 1s base ×2 capped at maxDelayMs", () => {
+  it("defaults busySkipBackoff to 1s base ×2 capped at 300 s or a lower maxDelayMs", () => {
     const config = resolveContinuationRuntimeConfig({} as never);
     expect(config.busySkipBackoff).toEqual({ baseMs: 1_000, ceilingMs: 300_000, factor: 2 });
-    // ceiling tracks a configured maxDelayMs.
+    const dayLong = resolveContinuationRuntimeConfig({
+      agents: { defaults: { continuation: { maxDelayMs: 86_400_000 } } },
+    } as never);
+    expect(dayLong.busySkipBackoff?.ceilingMs).toBe(300_000);
+    // The rate ceiling follows a configured scheduling maximum below 300 s.
     const tight = resolveContinuationRuntimeConfig({
       agents: { defaults: { continuation: { maxDelayMs: 60_000 } } },
     } as never);

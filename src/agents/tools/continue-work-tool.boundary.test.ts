@@ -139,7 +139,7 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
     // The tool's details payload reports the CLAMPED value (300s) plus a
     // `note` so the model can see what actually got scheduled.
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 300,
       note: expect.stringContaining("clamped"),
     });
@@ -174,7 +174,7 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
     // Identical clamp result as the over-max case above — proves the clamp
     // is saturating, not scaling.
     expect(result).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 300,
       note: expect.stringContaining("clamped"),
     });
@@ -212,7 +212,7 @@ describe("continue_work tool — delaySeconds boundary validation", () => {
     // Because resolvedDelaySeconds === the requested 0, NO clamp note is emitted —
     // the immediate schedule passes through unchanged (the contract).
     expect(result).toEqual({
-      status: "scheduled",
+      status: "elected",
       delaySeconds: 0,
     });
   });
