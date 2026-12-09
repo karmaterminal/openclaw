@@ -1,7 +1,8 @@
-// Recipient authority is the strict step after upstream's schema 47. SQLite's v47 DDL is byte
-// identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
 import fs, { readFileSync } from "node:fs";
 import path from "node:path";
+// Recipient authority is the strict step after upstream's schema 47. SQLite's v47 DDL is byte
+// identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
+import type { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { cleanupTempDirs, makeTempDir } from "../../test/helpers/temp-dir.js";
 import { sha256Hex } from "../infra/crypto-digest.js";
@@ -161,6 +162,43 @@ function hasRecipientAuthorityTable(handle: EngineConnection): boolean {
       )
       .get() !== undefined
   );
+}
+
+function readSchemaCatalog(database: DatabaseSync) {
+  return database
+    .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name, tbl_name")
+    .all()
+    .map((row) => {
+      if (
+        typeof row.type !== "string" ||
+        typeof row.name !== "string" ||
+        typeof row.tbl_name !== "string" ||
+        (row.sql !== null && typeof row.sql !== "string")
+      ) {
+        throw new Error("SQLite catalog returned an invalid schema entry");
+      }
+      return {
+        type: row.type,
+        name: row.name,
+        tbl_name: row.tbl_name,
+        sqlHash: row.sql === null ? null : sha256Hex(row.sql),
+      };
+    });
+}
+
+function assertIndexesAndTriggersRetained(
+  expected: ReturnType<typeof readSchemaCatalog>,
+  actual: ReturnType<typeof readSchemaCatalog>,
+): void {
+  const actualByName = new Map(actual.map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  for (const entry of expected) {
+    if (entry.type === "index" || entry.type === "trigger") {
+      expect(
+        actualByName.get(`${entry.type}:${entry.name}`),
+        `missing or changed ${entry.type} ${entry.name}`,
+      ).toEqual(entry);
+    }
+  }
 }
 
 afterAll(() => {
@@ -511,6 +549,201 @@ describe("openclaw agent database", () => {
 
   // Upstream's exact 39-45 DDL (test/fixtures/sqlite/README.md): each runs only its own later
   // upstream steps and then the authority step, and the witness keeps every retained row.
+  it("adopts the fleet's fork-42 recipient authority while applying upstream 42–47", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const before = new DatabaseSync(databasePath);
+    before
+      .prepare(
+        "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+      )
+      .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
+    const counts = (database: InstanceType<typeof DatabaseSync>) => {
+      const result: Record<string, unknown> = {};
+      for (const row of database
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all()) {
+        if (typeof row.name !== "string") {
+          throw new Error("SQLite table catalog returned an invalid name");
+        }
+        const quotedName = row.name.replaceAll('"', '""');
+        result[row.name] = database
+          .prepare(`SELECT count(*) AS count FROM "${quotedName}"`)
+          .get()?.count;
+      }
+      return result;
+    };
+    const original = counts(before);
+    const originalCatalog = readSchemaCatalog(before);
+    before.close();
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    expect(readSchemaMarkers(migrated.db)).toEqual({ userVersion: 48, schemaVersion: 48 });
+    expect(
+      migrated.db.prepare("SELECT min_reader FROM schema_meta WHERE meta_key = 'primary'").get(),
+    ).toEqual({ min_reader: 48 });
+    expect(
+      migrated.db
+        .prepare(
+          "SELECT session_key, epoch, created_at, updated_at FROM session_recipient_authority",
+        )
+        .all(),
+    ).toEqual([
+      {
+        session_key: CAPTURED_SESSION.sessionKey,
+        epoch: AUTHORITY.epoch,
+        created_at: 1,
+        updated_at: 2,
+      },
+    ]);
+    expect(migrated.db.prepare("SELECT * FROM agent_tool_usage").all()).toEqual([]);
+    expect(
+      migrated.db
+        .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ entry_json: CAPTURED_SESSION.entryJson });
+    closeOpenClawAgentDatabasesForTest();
+    const after = new DatabaseSync(databasePath, { readOnly: true });
+    const finalCounts = counts(after);
+    const finalCatalog = readSchemaCatalog(after);
+    for (const [table, count] of Object.entries(original)) {
+      expect(finalCounts[table], table).toBe(count);
+    }
+    // The deployed fork's definitions must survive byte for byte, including SQLite's
+    // null-SQL autoindexes. The captured upstream v45 DDL includes every 42–47 SQLite step.
+    assertIndexesAndTriggersRetained(originalCatalog, finalCatalog);
+    using upstream = new DatabaseSync(":memory:");
+    upstream.exec(readCapturedAgentSchema("openclaw-agent-schema-v45.sql"));
+    assertIndexesAndTriggersRetained(readSchemaCatalog(upstream), finalCatalog);
+    after.close();
+    const repeated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    expect(readSchemaMarkers(repeated.db)).toEqual({ userVersion: 48, schemaVersion: 48 });
+    expect(counts(requireNativeSqliteDatabase(repeated.db))).toEqual(finalCounts);
+    expect(readSchemaCatalog(requireNativeSqliteDatabase(repeated.db))).toEqual(finalCatalog);
+    expect(
+      repeated.db
+        .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ epoch: AUTHORITY.epoch });
+  });
+
+  it("detects a fork trigger dropped inside the bridge maintenance lease", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    using database = new DatabaseSync(databasePath);
+    const originalCatalog = readSchemaCatalog(database);
+    await withAgentDatabaseMaintenanceLease({ env }, async () => {
+      ensureOpenClawAgentDatabaseSchema(database, { agentId: "main", env });
+      database.exec("DROP TRIGGER standing_intents_fts_after_insert");
+    });
+    expect(() =>
+      assertIndexesAndTriggersRetained(originalCatalog, readSchemaCatalog(database)),
+    ).toThrow(/missing or changed trigger standing_intents_fts_after_insert/u);
+  });
+
+  it.each([
+    {
+      shape: "neither schema-42 table",
+      ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      refusal: /ambiguous schema 42/u,
+    },
+    {
+      shape: "both schema-42 tables",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE TABLE agent_tool_usage (tool_key TEXT PRIMARY KEY, usage REAL, updated_at INTEGER) STRICT;",
+      refusal: /ambiguous schema 42/u,
+    },
+    {
+      shape: "drifted recipient-authority columns",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql").replace(
+          "epoch TEXT NOT NULL,",
+          "epoch BLOB NOT NULL,",
+        ),
+      refusal: /noncanonical fork-42 recipient-authority table/u,
+    },
+  ])(
+    "refuses ambiguous fork/upstream 42 with $shape before any file write",
+    async ({ ddl, refusal }) => {
+      const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+      const databasePath = stageAgentDatabase(env, ddl(), 42);
+      const bytes = fs.readFileSync(databasePath);
+      await expect(
+        migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+      ).rejects.toThrow(refusal);
+      expect(fs.readFileSync(databasePath)).toEqual(bytes);
+    },
+  );
+
+  it("rolls back upstream steps when a fork-42 pending input cannot migrate", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const database = new DatabaseSync(databasePath);
+    database
+      .prepare(
+        "INSERT INTO session_windows (session_id, session_key, created_at, updated_at) VALUES (?, ?, 1, 1)",
+      )
+      .run("captured-session", CAPTURED_SESSION.sessionKey);
+    database
+      .prepare(
+        `INSERT INTO session_pending_inputs
+         (input_id, session_key, session_id, idempotency_key, run_id, request_hash,
+          message_json, lifecycle_generation, state, accepted_at)
+         VALUES ('input', ?, 'captured-session', 'idempotency', 'run', 'hash',
+                 '{broken', 'generation', 'cancelled', 1)`,
+      )
+      .run(CAPTURED_SESSION.sessionKey);
+    database
+      .prepare(
+        "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+      )
+      .run(CAPTURED_SESSION.sessionKey, AUTHORITY.epoch);
+    const originalCatalog = readSchemaCatalog(database);
+    database.close();
+
+    await expect(
+      migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+    ).rejects.toThrow(/malformed JSON/u);
+
+    using after = new DatabaseSync(databasePath, { readOnly: true });
+    expect(readSchemaCatalog(after)).toEqual(originalCatalog);
+    expect(readSqliteUserVersion(after)).toBe(42);
+    expect(after.prepare("SELECT schema_version FROM schema_meta").get()).toEqual({
+      schema_version: 42,
+    });
+    expect(
+      after.prepare("SELECT name FROM sqlite_schema WHERE name = 'agent_tool_usage'").get(),
+    ).toBeUndefined();
+    expect(
+      after
+        .prepare(
+          "SELECT name FROM pragma_table_info('session_pending_inputs') WHERE name = 'end_cause'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(
+      after
+        .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
+        .get(CAPTURED_SESSION.sessionKey),
+    ).toEqual({ epoch: AUTHORITY.epoch });
+  });
+
   it.each([39, 40, 41, 42, 43, 44, 45])(
     "migrates upstream's captured schema-%i database through the authority step",
     async (version) => {
