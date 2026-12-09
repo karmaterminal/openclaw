@@ -460,7 +460,7 @@ export function createContinueDelegateTool(opts: {
           ...targetingFields,
           ...modelField,
           note:
-            "Dispatch runs after your response completes (or after delaySeconds); " +
+            "Dispatch runs after your response completes and, if delayed, once delaySeconds has elapsed; " +
             "the chain, cost and spawn checks run then and can still refuse it.",
         });
       } catch (error) {

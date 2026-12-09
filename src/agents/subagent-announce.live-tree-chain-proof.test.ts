@@ -432,7 +432,7 @@ describe("continuation chain production composition proof (tree hop-1 + hop-2)",
       fanoutMode: "tree",
     });
     expect(scheduledDelegate?.details).toMatchObject({
-      status: "scheduled",
+      status: "elected",
       mode: "silent-wake",
       fanoutMode: "tree",
     });

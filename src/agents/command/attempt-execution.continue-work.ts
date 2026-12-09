@@ -68,7 +68,7 @@ type SpawnInitContinueWorkWakeParams = {
 };
 
 /**
- * Tell the session that a continue_work election it was told is "scheduled"
+ * Tell the session that a continue_work election it was told is "elected"
  * has no confirmed wake. Used when post-run scheduling throws before a more
  * specific notice was enqueued.
  */

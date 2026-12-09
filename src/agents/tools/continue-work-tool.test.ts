@@ -168,7 +168,7 @@ describe("continue_work tool", () => {
     // #1593 revision 2: several armed turns, the chain's bounds, and a receipt that names when
     // the turn is armed. The yield tool is not named; only a yield tool that exists is meant.
     for (const phrase of [
-      "Each call arms one future turn",
+      "Each call elects one future turn",
       "up to the chain limit its wake shows",
       "a message or heartbeat starts a fresh count",
       "Four idle woken turns in a row",

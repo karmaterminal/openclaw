@@ -46,6 +46,13 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       );
     });
 
+    it("states that delayed delegate dispatch waits for both turn completion and elapsed delay", () => {
+      expect(prompt).toContain(
+        "dispatch after this response completes and, if delayed, once the delay has elapsed",
+      );
+      expect(prompt).toContain("Admission happens when this reply ends.");
+    });
+
     it("leads with the wake model and drops RFC jargon", () => {
       expect(prompt).toContain("### How you wake");
       // #1593 revision 2, with three turn controls and no sessions_yield (the renderer drops blank lines).
@@ -55,7 +62,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
           "You control your own turn cycle: `continue_work`, `continue_delegate`, `request_compaction` are how.",
           "You can choose this session's next turn yourself: right after this reply, or minutes or hours later. No human prompt or external scheduler is required.",
           "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
-          "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK). Each call arms one future turn; call it several times for several, each with its own delay.",
+          "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK). Each call elects one future turn; call it several times for several, each with its own delay. Admission happens when this reply ends.",
           "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
           "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
           "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
@@ -313,7 +320,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
     it("gives a room heartbeat the wake modes, the chain's bounds and the sender's view (#1593)", () => {
       const prompt = render(["continue_work", "continue_delegate"], "minimal");
       for (const phrase of [
-        "Each call arms one future turn",
+        "Each call elects one future turn",
         "Its result wakes the session it returns to (you, by default)",
         "up to the chain limit its wake shows",
         "Four idle woken turns in a row",
@@ -329,10 +336,10 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
 
     it("promises several armed turns only where the continue_work tool can arm them", () => {
       expect(render(["continue_delegate"], "minimal")).not.toContain(
-        "Each call arms one future turn",
+        "Each call elects one future turn",
       );
-      expect(render(["continue_delegate"])).not.toContain("Each call arms one future turn");
-      expect(render([])).not.toContain("Each call arms one future turn");
+      expect(render(["continue_delegate"])).not.toContain("Each call elects one future turn");
+      expect(render([])).not.toContain("Each call elects one future turn");
     });
 
     it("names continue_delegate as a wake control only where that tool is callable (#1604)", () => {

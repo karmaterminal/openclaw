@@ -19,10 +19,8 @@ import { resetContinuationTracer } from "../../infra/continuation-tracer.js";
 import { resetDiagnosticTraceContextForTest } from "../../infra/diagnostic-trace-context.js";
 import { createContinueWorkTool, type ContinueWorkRequest } from "./continue-work-tool.js";
 
-// Mock continuation config — same shape as the sibling test file. The
-// numeric bounds here ARE the canon the tool is being held to: any drift
-// between this mock and resolveContinuationRuntimeConfig's production
-// defaults means the test is no longer guarding production behavior.
+// Fixed configured five-minute bounds exercise the tool's clamp branches.
+// The unconfigured 24-hour owner contract is covered by continue-work-tool.defaults.test.ts.
 // mock-isolation: Fixed bounds stand in for the operator config; the real module loads the config loader.
 vi.mock("../../auto-reply/continuation/config.js", () => ({
   resolveContinuationRuntimeConfig: () => ({

@@ -9,9 +9,15 @@ import type { OpenClawConfig } from "../../config/config.js";
 import { resolveSystemEventQueueKey } from "../../infra/system-event-ownership.js";
 import { peekSystemEvents } from "../../infra/system-events.js";
 import {
+  custodyStateForTest,
+  listCustodyRecordsForTest,
+  useContinuationCustodyTestState,
+} from "../continuation/custody/custody.test-support.js";
+import {
   rootDir,
   runEmbeddedAgentMock,
   setupAgentRunnerTestHooks,
+  storedSession,
   tempDirs,
 } from "./agent-runner.misc.runreplyagent.test-support.js";
 import { createBaseRun } from "./agent-runner.runreplyagent.test-support.js";
@@ -26,6 +32,79 @@ await vi.hoisted(async () => {
 });
 
 setupAgentRunnerTestHooks();
+
+describe("runReplyAgent election after run-entry copies a silent result", () => {
+  useContinuationCustodyTestState();
+
+  it.each([
+    ["silent", { meta: { terminalReply: { disposition: "silent" } } }],
+    [
+      "message tool",
+      {
+        didSendViaMessagingTool: true,
+        didDeliverSourceReplyViaMessageTool: true,
+        messagingToolSentTexts: ["Working on it"],
+        messagingToolSentTargets: [
+          { tool: "message", provider: "discord", to: "channel:1", sourceReplyFinal: true },
+        ],
+        meta: { terminalReply: { disposition: "message_tool" } },
+      },
+    ],
+  ] as const)("persists a continue_work election from a %s turn", async (kind, replyResult) => {
+    const sessionKey = `agent:main:discord:channel:${kind === "silent" ? "2" : "1"}`;
+    const config = {
+      agents: {
+        defaults: {
+          continuation: { enabled: true, minDelayMs: 0, maxDelayMs: 1_000, defaultDelayMs: 1_000 },
+        },
+      },
+    } satisfies OpenClawConfig;
+    setRuntimeConfigSnapshot(config);
+    const { reply } = await storedSession({}, sessionKey);
+    runEmbeddedAgentMock.mockImplementationOnce(
+      async (params: {
+        continueWorkOpts?: {
+          requestContinuation?: (request: { reason: string; delaySeconds: number }) => void;
+        };
+      }) => {
+        params.continueWorkOpts?.requestContinuation?.({
+          reason: "check the receipt",
+          delaySeconds: 1,
+        });
+        return {
+          ...replyResult,
+          meta: {
+            ...replyResult.meta,
+            agentMeta: { provider: "anthropic", model: "claude", usage: { input: 2, output: 3 } },
+          },
+        };
+      },
+    );
+    await createBaseRun({
+      context: {
+        Provider: "discord",
+        Surface: "discord",
+        OriginatingTo: "channel:1",
+        AccountId: "primary",
+        MessageSid: "msg",
+      },
+      run: {
+        agentId: "main",
+        agentDir: path.join(rootDir, "agent"),
+        messageProvider: "discord",
+        config,
+      },
+      reply,
+    }).run();
+    const records = await listCustodyRecordsForTest({ ownerSessionKey: sessionKey });
+    expect(
+      records.map((record) => ({
+        status: record.status,
+        reason: custodyStateForTest(record).reason,
+      })),
+    ).toEqual([{ status: "queued", reason: "check the receipt" }]);
+  });
+});
 
 describe("runReplyAgent auto-compaction token update", () => {
   async function runEmptyDirectReply(

@@ -35,7 +35,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     "You can choose this session's next turn yourself: right after this reply, or minutes or hours later. No human prompt or external scheduler is required.",
     "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
     // One tool call is one election; a reply carries at most one CONTINUE_WORK bracket.
-    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
+    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call elects one future turn; call it several times for several, each with its own delay. Admission happens when this reply ends." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
           "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
@@ -92,8 +92,8 @@ export function buildContinuationLines(
       "### Delegated continuation",
       ...(availableTools.has("continue_delegate")
         ? [
-            "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response, after a delay,",
-            "or when this session compacts. The gateway owns their timing and delivery.",
+            "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response completes and, if delayed, once the delay has elapsed,",
+            "or, in post-compaction mode, when this session compacts. The gateway owns their timing and delivery.",
             "",
             "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); mode decides what is posted.",
             '  "silent-wake" — wakes you with the result; nothing is posted unless you send a message. Use it when you will act on the result before anyone hears of it.',
@@ -103,7 +103,7 @@ export function buildContinuationLines(
             "",
             "Tool parameters:",
             "  task (required) — the delegated sub-agent's task; include scope, context, and desired return shape",
-            "  delaySeconds — seconds to wait before spawning (0 or omitted = after this response; clamped to configured min/max)",
+            "  delaySeconds — seconds to wait after this response completes before spawning (0 or omitted = immediately after; clamped to configured min/max)",
             "  attachments / attachAs — typed inline snapshots mounted into the new child workspace",
             "The typed `continue_delegate` tool can carry inline attachments into its new child workspace.",
             "",
