@@ -10,7 +10,9 @@ import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../../c
 // oxfmt-ignore
 import { sharedRegistryMocks } from "./subagent-registry.mocks.shared.js";
 import "./subagent-registry.persistence.mocks.test-support.js";
+import { registerOpenClawStatePathAsyncResource } from "../../../state/openclaw-state-db-cache.js";
 import { closeOpenClawStateDatabaseForTest } from "../../../state/openclaw-state-db.js";
+import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import { captureEnv, setTestEnvValue } from "../../../test-utils/env.js";
 import { createCollectorLaunchCallbacks } from "../spawn/subagent-spawn-collector.js";
 import { closeSwarmScheduler } from "../swarm/swarm-scheduler.js";
@@ -48,6 +50,7 @@ let stateDir: string | undefined;
 const abortCalls: string[] = [];
 const successfulAborts: string[] = [];
 let abortSucceeds = true;
+let unregisterTeardownWriter: (() => void) | undefined;
 
 beforeEach(async () => {
   // #169714: runtime config reads only the published snapshot.
@@ -87,12 +90,17 @@ afterEach(async () => {
   await closeSwarmScheduler();
   closeOpenClawStateDatabaseForTest();
   await resetSubagentRegistryForTests({ persist: false });
-  vi.restoreAllMocks();
-  if (stateDir) {
-    await fs.rm(stateDir, { recursive: true, force: true });
-    stateDir = undefined;
+  try {
+    if (stateDir) {
+      await fs.rm(stateDir, { recursive: true, force: true });
+      stateDir = undefined;
+    }
+  } finally {
+    unregisterTeardownWriter?.();
+    unregisterTeardownWriter = undefined;
+    vi.restoreAllMocks();
+    envSnapshot.restore();
   }
-  envSnapshot.restore();
 });
 
 async function seedQueuedCollector(): Promise<SubagentRunRecord> {
@@ -263,6 +271,26 @@ it.each(["landed", "not-landed"] as const)(
       expect(image.get(runId)?.launchDispatch).toMatchObject({ idempotencyKey: runId });
     }
     const registryWarn = vi.spyOn(subagentRegistryLog, "warn");
+    if (twin === "landed") {
+      // Hold a resource in the database lifecycle used by restart settlement until
+      // orderly worker close. Removing the directory first models the ENOTEMPTY
+      // interleaving observed when its final worker write races recursive removal.
+      const admission = captureOpenClawStateWorkerContext().admission;
+      let writerOpen = true;
+      unregisterTeardownWriter = registerOpenClawStatePathAsyncResource(admission, async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        writerOpen = false;
+      });
+      const remove = fs.rm.bind(fs);
+      vi.spyOn(fs, "rm").mockImplementation(async (target, options) => {
+        if (target === stateDir && writerOpen) {
+          throw Object.assign(new Error(`ENOTEMPTY: state worker still owns ${stateDir}`), {
+            code: "ENOTEMPTY",
+          });
+        }
+        await remove(target, options);
+      });
+    }
     const dispatchAgent = await restartFrom(image);
     await testing.sweepOnceForTests();
     await testing.sweepOnceForTests();
