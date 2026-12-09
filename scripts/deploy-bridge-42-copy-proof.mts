@@ -7,16 +7,24 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const [sourceArgument, agentId] = process.argv.slice(2);
-if (!sourceArgument || !agentId || !/^[a-z0-9][a-z0-9_-]*$/u.test(agentId)) {
+const [sourceArgument, agentId, mode, ...extraArguments] = process.argv.slice(2);
+if (
+  !sourceArgument ||
+  !agentId ||
+  !/^[a-z0-9][a-z0-9_-]*$/u.test(agentId) ||
+  (mode !== undefined && mode !== "--live-source") ||
+  extraArguments.length > 0
+) {
   console.error(
-    "Usage: node --import ./scripts/tsx.mjs scripts/deploy-bridge-42-copy-proof.mts <agent-db-path> <agent-id>",
+    "Usage: node --import ./scripts/tsx.mjs scripts/deploy-bridge-42-copy-proof.mts <agent-db-path> <agent-id> [--live-source]",
   );
   process.exit(2);
 }
 const sourcePath = sourceArgument;
+const liveSource = mode === "--live-source";
 
-const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-deploy-bridge-42-"));
+const originalTmpParent = fs.realpathSync(os.tmpdir());
+const temporaryRoot = fs.mkdtempSync(path.join(originalTmpParent, "openclaw-deploy-bridge-42-"));
 const configPath = path.join(temporaryRoot, "openclaw.json");
 const logPath = path.join(temporaryRoot, "logs", "copy-proof.log");
 const homePath = path.join(temporaryRoot, "home");
@@ -117,9 +125,49 @@ let sourceBefore: Record<string, SourceFileSnapshot> | undefined;
 let sourceOwnersBefore: string[] = [];
 let sourceReadOnlySafe = false;
 let sourceCustodyReported = false;
+let observedExternalOwner = false;
 function externalSourceOwners(): string[] {
-  const result = spawnSync("lsof", ["-t", sourcePath], { encoding: "utf8" });
-  return (result.stdout ?? "").split(/\s+/u).filter((pid) => pid && pid !== String(process.pid));
+  // lsof exits 1 for a named file with no owners. Brief read-only FDs make a
+  // healthy zero-external-owner probe exit 0, before any SQLite source open.
+  const probeFds: number[] = [];
+  try {
+    const members = ["", "-wal", "-shm", "-journal"]
+      .map((suffix) => `${sourcePath}${suffix}`)
+      .filter((filename) => fs.statSync(filename, { throwIfNoEntry: false }));
+    if (members.length === 0) {
+      throw new Error("source database is missing");
+    }
+    for (const filename of members) {
+      probeFds.push(fs.openSync(filename, "r"));
+    }
+    const result = spawnSync("lsof", ["-t", "--", ...members], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    if (result.error || result.status !== 0 || result.signal || result.stderr?.trim()) {
+      throw new Error(
+        `source owner probe failed: ${result.error?.message || result.stderr?.trim() || `exit ${String(result.status)}${result.signal ? ` / signal ${result.signal}` : ""}`}`,
+      );
+    }
+    const owners = (result.stdout ?? "").split(/\s+/u).filter(Boolean);
+    if (!owners.includes(String(process.pid)) || owners.some((pid) => !/^\d+$/u.test(pid))) {
+      throw new Error("source owner probe failed: probe file descriptors were not observed");
+    }
+    const external = [...new Set(owners.filter((pid) => pid !== String(process.pid)))];
+    observedExternalOwner ||= external.length > 0;
+    return external;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      reason.startsWith("source owner probe failed:")
+        ? reason
+        : `source owner probe failed: ${reason}`,
+    );
+  } finally {
+    for (const fd of probeFds) {
+      fs.closeSync(fd);
+    }
+  }
 }
 function checkSourceCustody(): string[] {
   const before = sourceBefore;
@@ -127,17 +175,19 @@ function checkSourceCustody(): string[] {
     return [];
   }
   sourceCustodyReported = true;
-  const version = sourceReadOnlySafe
-    ? spawnSync(
-        "sqlite3",
-        [
-          "-readonly",
-          sourcePath,
-          "PRAGMA user_version; SELECT schema_version FROM schema_meta WHERE meta_key = 'primary';",
-        ],
-        { encoding: "utf8", env },
-      )
-    : undefined;
+  const externalOwners = [...new Set([...sourceOwnersBefore, ...externalSourceOwners()])];
+  const version =
+    sourceReadOnlySafe && (liveSource || externalOwners.length === 0)
+      ? spawnSync(
+          "sqlite3",
+          [
+            "-readonly",
+            sourcePath,
+            "PRAGMA user_version; SELECT schema_version FROM schema_meta WHERE meta_key = 'primary';",
+          ],
+          { encoding: "utf8", env },
+        )
+      : undefined;
   const after = snapshotSourceFiles();
   const reasons: string[] = [];
   if (JSON.stringify(before.main) !== JSON.stringify(after.main)) {
@@ -149,19 +199,12 @@ function checkSourceCustody(): string[] {
   const sidecarChanges = ["-wal", "-shm", "-journal"].filter(
     (suffix) => JSON.stringify(before[suffix]) !== JSON.stringify(after[suffix]),
   );
-  const newSidecars = sidecarChanges.filter(
-    (suffix) => !before[suffix]?.exists && after[suffix]?.exists,
-  );
-  const externalOwners = [...new Set([...sourceOwnersBefore, ...externalSourceOwners()])];
-  if (newSidecars.length > 0 && externalOwners.length === 0) {
-    reasons.push(`new source sidecar without a live external owner: ${newSidecars.join(", ")}`);
-  } else if (sidecarChanges.length > 0 && externalOwners.length === 0) {
-    reasons.push(
-      `source sidecar changed without a live external owner: ${sidecarChanges.join(", ")}`,
-    );
+  if (externalOwners.length > 0 && !liveSource) {
+    reasons.push(`external source owner present: ${externalOwners.join(", ")}`);
   }
-  // A live Gateway may write or rotate its sidecars while this read-only proof runs.
-  // The preflight below rejects source shapes where our read-only open could create them.
+  if (sidecarChanges.length > 0 && (!liveSource || externalOwners.length === 0)) {
+    reasons.push(`source sidecar changed: ${sidecarChanges.join(", ")}`);
+  }
   console.log(
     JSON.stringify(
       {
@@ -169,9 +212,7 @@ function checkSourceCustody(): string[] {
           before,
           after,
           sidecarChanges,
-          newSidecars,
           externalOwners,
-          note: "Sidecar changes are observed; a live Gateway may cause them. A new sidecar requires an external open-file owner, and the read-only preflight rules out creation by this proof.",
         },
       },
       null,
@@ -180,6 +221,7 @@ function checkSourceCustody(): string[] {
   );
   return reasons;
 }
+let failureReason: string | undefined;
 try {
   for (const [label, target] of Object.entries({
     state: env.OPENCLAW_STATE_DIR,
@@ -230,8 +272,11 @@ try {
   if (/\s/u.test(copyPath)) {
     throw new Error("Temporary backup path contains whitespace");
   }
-  sourceBefore = snapshotSourceFiles();
   sourceOwnersBefore = externalSourceOwners();
+  if (sourceOwnersBefore.length > 0 && !liveSource) {
+    throw new Error(`external source owner present: ${sourceOwnersBefore.join(", ")}`);
+  }
+  sourceBefore = snapshotSourceFiles();
   if (!sourceBefore.main?.exists) {
     throw new Error("source database is missing");
   }
@@ -463,7 +508,6 @@ try {
   if (reasons.length > 0) {
     throw new Error(reasons.join("; "));
   }
-  console.log("VERDICT: PASS");
 } catch (error) {
   let reason = error instanceof Error ? error.message : String(error);
   try {
@@ -474,14 +518,33 @@ try {
   } catch (custodyError) {
     reason = `${reason}; source custody recheck failed: ${custodyError instanceof Error ? custodyError.message : String(custodyError)}`;
   }
-  console.error(`VERDICT: FAIL (${reason})`);
+  failureReason = reason;
+} finally {
+  try {
+    if (
+      fs.realpathSync(path.dirname(temporaryRoot)) !== originalTmpParent ||
+      !path.basename(temporaryRoot).startsWith("openclaw-deploy-bridge-42-")
+    ) {
+      throw new Error("cleanup guard rejected temporary root");
+    }
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  } catch (cleanupError) {
+    failureReason = `${failureReason ? `${failureReason}; ` : ""}cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`;
+  }
+  if (fs.existsSync(temporaryRoot)) {
+    failureReason = `temp copy not removed: ${temporaryRoot}${failureReason ? `; ${failureReason}` : ""}`;
+  }
+}
+if (failureReason) {
+  console.error(`VERDICT: FAIL (${failureReason})`);
   console.error("No seat database was opened for write.");
   process.exitCode = 1;
-} finally {
-  if (
-    path.dirname(temporaryRoot) === os.tmpdir() &&
-    path.basename(temporaryRoot).startsWith("openclaw-deploy-bridge-42-")
-  ) {
-    fs.rmSync(temporaryRoot, { recursive: true, force: true });
-  }
+} else if (liveSource) {
+  console.log(
+    observedExternalOwner
+      ? "VERDICT: PASS-QUALIFIED (external owner present; sidecar attribution impossible)"
+      : "VERDICT: PASS-QUALIFIED (live-source mode; sidecar attribution not strict)",
+  );
+} else {
+  console.log("VERDICT: PASS");
 }

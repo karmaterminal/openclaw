@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -48,8 +49,8 @@ function stageFork42(): string {
   return filename;
 }
 
-function runProof(filename: string, env: NodeJS.ProcessEnv = process.env) {
-  return spawnSync("node", ["--import", "./scripts/tsx.mjs", proof, filename, "main"], {
+function runProof(filename: string, env: NodeJS.ProcessEnv = process.env, args: string[] = []) {
+  return spawnSync("node", ["--import", "./scripts/tsx.mjs", proof, filename, "main", ...args], {
     cwd: root,
     env,
     encoding: "utf8",
@@ -69,14 +70,20 @@ it("preserves and counts a synthetic fork-42 vec0 table and its shadows on a cop
 
 it("rejects a non-fork-42 version before migration", () => {
   const filename = stageFork42();
-  using db = new DatabaseSync(filename);
-  db.exec("PRAGMA user_version = 41; UPDATE schema_meta SET schema_version = 41");
+  const tempParent = makeTempDir(temporaryDirectories, "bridge-copy-rejected-parent-");
+  {
+    using db = new DatabaseSync(filename);
+    db.exec("PRAGMA user_version = 41; UPDATE schema_meta SET schema_version = 41");
+  }
   const sourceBytes = fs.readFileSync(filename);
-  const result = runProof(filename);
+  const result = runProof(filename, { ...process.env, TMPDIR: tempParent });
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("VERDICT: FAIL (copy is not the fork-42 authority signature");
   expect(result.stdout).toContain('"sourceCustody": {');
   expect(fs.readFileSync(filename)).toEqual(sourceBytes);
+  expect(
+    fs.readdirSync(tempParent).filter((name) => name.startsWith("openclaw-deploy-bridge-42-")),
+  ).toEqual([]);
 });
 
 it("rejects an ambient config path that survives process isolation", () => {
@@ -104,7 +111,7 @@ Object.defineProperty(process, "env", {
   expect(result.stderr).toContain("VERDICT: FAIL (isolation path escaped temporary root: config)");
 });
 
-function runWithSqlite3Mutation(filename: string, sidecar: boolean) {
+function runWithSqlite3Mutation(filename: string, sidecar: boolean, args: string[] = []) {
   const directory = makeTempDir(temporaryDirectories, "bridge-copy-source-change-");
   const sqlite3 = spawnSync("which", ["sqlite3"], { encoding: "utf8" }).stdout.trim();
   const wrapper = path.join(directory, "sqlite3");
@@ -120,10 +127,14 @@ if (result.status === 0) fs.appendFileSync(process.argv[3] + ${JSON.stringify(si
 process.exit(result.status ?? 1);\n`,
     { mode: 0o755 },
   );
-  return runProof(filename, {
-    ...process.env,
-    PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
-  });
+  return runProof(
+    filename,
+    {
+      ...process.env,
+      PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
+    },
+    args,
+  );
 }
 
 it("rejects a source database changed after the read-only backup", () => {
@@ -135,7 +146,112 @@ it("rejects a source database changed after the read-only backup", () => {
 it("rejects a new source sidecar with no live external owner", () => {
   const result = runWithSqlite3Mutation(stageFork42(), true);
   expect(result.status, result.stderr).toBe(1);
-  expect(result.stderr).toContain(
-    "VERDICT: FAIL (new source sidecar without a live external owner: -shm)",
+  expect(result.stderr).toContain("VERDICT: FAIL (source sidecar changed: -shm)");
+});
+
+it("rejects a change to an existing source sidecar in strict mode", () => {
+  const filename = stageFork42();
+  fs.writeFileSync(`${filename}-shm`, "synthetic sidecar");
+  const result = runWithSqlite3Mutation(filename, true);
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (source sidecar changed: -shm)");
+});
+
+it("removes the isolated copy from the original temp parent before reporting success", () => {
+  const tempParent = makeTempDir(temporaryDirectories, "bridge-copy-parent-");
+  const result = runProof(stageFork42(), { ...process.env, TMPDIR: tempParent });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("VERDICT: PASS");
+  expect(
+    fs.readdirSync(tempParent).filter((name) => name.startsWith("openclaw-deploy-bridge-42-")),
+  ).toEqual([]);
+});
+
+async function withExternalOwner<T>(filename: string, run: () => T): Promise<T> {
+  const owner = spawn(
+    process.execPath,
+    [
+      "-e",
+      'const fs = require("node:fs"); fs.openSync(process.argv[1], "r"); process.stdout.write("ready\\n"); setInterval(() => {}, 1000)',
+      filename,
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
   );
+  try {
+    await once(owner.stdout, "data");
+    const probe = spawnSync("lsof", ["-t", filename], { encoding: "utf8" });
+    expect(probe.status).toBe(0);
+    expect(probe.stdout.split(/\s+/u)).toContain(String(owner.pid));
+    return run();
+  } finally {
+    owner.kill();
+    await once(owner, "exit");
+  }
+}
+
+it("refuses a source held by another process in strict mode before backup", async () => {
+  const filename = stageFork42();
+  const sourceBytes = fs.readFileSync(filename);
+  const result = await withExternalOwner(filename, () => runProof(filename));
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (external source owner present");
+  expect(result.stdout).not.toContain('"before": {');
+  expect(fs.readFileSync(filename)).toEqual(sourceBytes);
+});
+
+it("refuses a sidecar held by another process in strict mode", async () => {
+  const filename = stageFork42();
+  const sidecar = `${filename}-shm`;
+  fs.writeFileSync(sidecar, "synthetic sidecar");
+  const result = await withExternalOwner(sidecar, () => runProof(filename));
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (external source owner present");
+  expect(result.stdout).not.toContain('"before": {');
+});
+
+it("never reports unqualified success when an external owner and proof-caused sidecar change coincide", async () => {
+  const filename = stageFork42();
+  const result = await withExternalOwner(filename, () =>
+    runWithSqlite3Mutation(filename, true, ["--live-source"]),
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain(
+    "VERDICT: PASS-QUALIFIED (external owner present; sidecar attribution impossible)",
+  );
+  expect(result.stdout).not.toContain("VERDICT: PASS\n");
+});
+
+it("refuses a failed source owner probe", () => {
+  const directory = makeTempDir(temporaryDirectories, "bridge-copy-probe-");
+  fs.writeFileSync(path.join(directory, "lsof"), "#!/bin/sh\nexit 13\n", { mode: 0o755 });
+  const result = runProof(stageFork42(), {
+    ...process.env,
+    PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (source owner probe failed");
+  expect(result.stdout + result.stderr).not.toContain("VERDICT: PASS");
+});
+
+it("reports one failure when removal of the temp copy fails", () => {
+  const directory = makeTempDir(temporaryDirectories, "bridge-copy-cleanup-");
+  const preload = path.join(directory, "reject-cleanup.cjs");
+  fs.writeFileSync(
+    preload,
+    `const fs = require("node:fs");
+const path = require("node:path");
+const remove = fs.rmSync;
+fs.rmSync = (target, options) => {
+  if (path.basename(String(target)).startsWith("openclaw-deploy-bridge-42-")) throw new Error("injected cleanup failure");
+  return remove(target, options);
+};\n`,
+  );
+  const result = runProof(stageFork42(), {
+    ...process.env,
+    TMPDIR: directory,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${preload}`].filter(Boolean).join(" "),
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("VERDICT: FAIL (temp copy not removed:");
+  expect((result.stdout + result.stderr).match(/VERDICT:/gu)).toHaveLength(1);
 });
