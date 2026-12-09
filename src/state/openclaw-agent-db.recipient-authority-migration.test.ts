@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { cleanupTempDirs, makeTempDir } from "../../test/helpers/temp-dir.js";
 import { sha256Hex } from "../infra/crypto-digest.js";
+import { loadSqliteVecExtension } from "../infra/database-engine/sqlite-vec.js";
 import { openNodeSqliteDatabase, requireNodeSqlite } from "../infra/node-sqlite.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
@@ -630,6 +631,108 @@ describe("openclaw agent database", () => {
         .prepare("SELECT epoch FROM session_recipient_authority WHERE session_key = ?")
         .get(CAPTURED_SESSION.sessionKey),
     ).toEqual({ epoch: AUTHORITY.epoch });
+  });
+
+  it("preserves a fork-42 vec0 table and its shadows through migration and reopen", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const openWithVec = async (readOnly = false) => {
+      const database = new DatabaseSync(databasePath, { readOnly, allowExtension: true });
+      const loaded = await loadSqliteVecExtension({ db: database });
+      if (!loaded.ok) {
+        database.close();
+        throw new Error(`sqlite-vec fixture cannot load: ${loaded.error}`);
+      }
+      return database;
+    };
+    const vecCatalog = (database: DatabaseSync) =>
+      readSchemaCatalog(database).filter(
+        (entry) =>
+          entry.name === "memory_index_chunks_vec" ||
+          entry.name.startsWith("memory_index_chunks_vec_"),
+      );
+    const shadowCounts = (database: DatabaseSync) =>
+      Object.fromEntries(
+        database
+          .prepare("PRAGMA table_list")
+          .all()
+          .filter(
+            (row) =>
+              row.type === "shadow" &&
+              typeof row.name === "string" &&
+              row.name.startsWith("memory_index_chunks_vec_"),
+          )
+          .flatMap((row) => {
+            if (typeof row.name !== "string") {
+              return [];
+            }
+            const name = row.name;
+            return [
+              [
+                name,
+                database
+                  .prepare(`SELECT count(*) AS count FROM "${name.replaceAll('"', '""')}"`)
+                  .get()?.count,
+              ],
+            ];
+          }),
+      );
+    const before = await openWithVec();
+    before.exec(
+      "CREATE VIRTUAL TABLE memory_index_chunks_vec USING vec0(id TEXT PRIMARY KEY, embedding FLOAT[3])",
+    );
+    before
+      .prepare("INSERT INTO memory_index_chunks_vec (id, embedding) VALUES (?, ?)")
+      .run("retained-vector", "[1, 2, 3]");
+    const originalCatalog = vecCatalog(before);
+    const originalShadows = shadowCounts(before);
+    expect(originalCatalog.length).toBeGreaterThan(1);
+    expect(Object.keys(originalShadows).length).toBeGreaterThan(0);
+    before.close();
+
+    const migrating = await openWithVec();
+    try {
+      await withAgentDatabaseMaintenanceLease({ env }, async () =>
+        ensureOpenClawAgentDatabaseSchema(migrating, { agentId: "main", env }),
+      );
+    } finally {
+      migrating.close();
+    }
+    const assertVecPreserved = (database: DatabaseSync) => {
+      expect(vecCatalog(database)).toEqual(originalCatalog);
+      expect(shadowCounts(database)).toEqual(originalShadows);
+      expect(
+        database.prepare("SELECT count(*) AS count FROM memory_index_chunks_vec").get(),
+      ).toEqual({
+        count: 1,
+      });
+    };
+    const verify = async () => {
+      using reopened = await openWithVec(true);
+      expect(readSqliteUserVersion(reopened)).toBe(48);
+      assertVecPreserved(reopened);
+      expect(
+        reopened
+          .prepare("SELECT id FROM memory_index_chunks_vec WHERE embedding MATCH ? AND k = 1")
+          .all("[1, 2, 3]"),
+      ).toEqual([{ id: "retained-vector" }]);
+      expect(reopened.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+    };
+    await verify();
+
+    // A schema-equivalent recreation loses rows and changes shadow facts; the witness rejects it.
+    const dropped = await openWithVec();
+    dropped.exec("DROP TABLE memory_index_chunks_vec");
+    dropped.exec(
+      "CREATE VIRTUAL TABLE memory_index_chunks_vec USING vec0(id TEXT PRIMARY KEY, embedding FLOAT[3])",
+    );
+    expect(() => assertVecPreserved(dropped)).toThrow();
+    dropped.close();
   });
 
   it("detects a fork trigger dropped inside the bridge maintenance lease", async () => {
