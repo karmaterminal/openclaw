@@ -379,7 +379,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
           "- sessions_yield: End turn; await subagent events",
           work,
           delegate,
-          "- subagents: Subagent status/cancel",
+          "- subagents: Subagent status/cancel; never wait-loop",
           "- alpha_x",
           "- zeta_x",
         ]);

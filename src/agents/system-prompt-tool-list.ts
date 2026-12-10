@@ -66,7 +66,7 @@ export function buildSystemPromptToolLines(params: SystemPromptToolListParams): 
     continue_delegate:
       "Queue a bounded branch after this turn or later; `silent-wake` wakes you on return.",
     request_compaction: "Compact at a moment you choose; stage working state first.",
-    subagents: "Subagent status; never wait-loop",
+    subagents: "Subagent status/cancel; never wait-loop",
     session_status: "Session/model/usage/time/status; model override",
     skill_workshop: "Author reusable skills",
     skill_library: "Author personal-library skills",

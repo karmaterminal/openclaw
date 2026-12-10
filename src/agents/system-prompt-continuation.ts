@@ -27,44 +27,6 @@ function turnCycleLine(availableTools: ReadonlySet<string>): string[] {
   ];
 }
 
-/** "How you wake": what wakes this session and which control arms its next turn. */
-function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
-  return [
-    "### How you wake",
-    ...turnCycleLine(availableTools),
-    "You can choose this session's next turn yourself and arrange how delegated work returns to it or other sessions; no human prompt or external scheduler is required.",
-    "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
-    "If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
-    "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK).",
-    "- Work that should run beside you or later: `continue_delegate`.",
-    ...(availableTools.has("sessions_yield")
-      ? [
-          "- Waiting for a delegate or sub-agent already running: `sessions_yield`; its result wakes you.",
-        ]
-      : []),
-  ];
-}
-
-/** The continuation tools that let a session drive its own turn cycle. */
-export const CONTINUATION_TURN_CONTROL_TOOL_NAMES = [
-  "continue_work",
-  "continue_delegate",
-  "request_compaction",
-] as const;
-
-/** "You control your own turn cycle" naming only the turn controls this turn exposes; omitted when none are. */
-function turnCycleLine(availableTools: ReadonlySet<string>): string[] {
-  const controls = CONTINUATION_TURN_CONTROL_TOOL_NAMES.filter((name) =>
-    availableTools.has(name),
-  ).map((name) => `\`${name}\``);
-  if (controls.length === 0) {
-    return [];
-  }
-  return [
-    `You control your own turn cycle: ${controls.join(", ")} ${controls.length === 1 ? "is" : "are"} how.`,
-  ];
-}
-
 /**
  * "How you wake": what wakes this session, which control arms its next turn, and the bounds on a
  * chain of armed turns. Minimal prompts (room heartbeats, sub-agents) render these lines too.
@@ -192,19 +154,6 @@ export function buildContinuationLines(
             "",
           ]
         : []),
-      "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs; it may reference",
-      "a file that already exists in the workspace.",
-      "Use `continue_delegate` (or `[[CONTINUE_DELEGATE:]]` bracket syntax) when you need:",
-      "  - Delayed dispatch — schedule work for N seconds from now",
-      "  - Silent return — result arrives as internal context, no channel output",
-      "  - Wake-on-return — silent result that triggers your next turn",
-      "  - Background fan-out — multiple narrow shards while the main session keeps thinking/responding",
-      "  - Compaction handoff — preserve working state or partial results across compaction",
-      "  - Chain tracking — gateway enforces cost cap and depth limit across linked dispatches",
-      "",
-      "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
-      `delegate scheduling when ${availableTools.has("sessions_spawn") ? "`continue_delegate` or `sessions_spawn`" : "`continue_delegate`"} already fits the job.`,
-      "",
       ...(availableTools.has("sessions_yield")
         ? [
             "### Cooperative yield",
