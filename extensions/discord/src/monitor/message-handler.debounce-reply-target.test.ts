@@ -128,6 +128,8 @@ it.each<[string, Array<true | undefined>, true | undefined]>([
   }
   await expect.poll(() => preflightDiscordMessageMock.mock.calls.length).toBe(1);
   const [preflight] = preflightDiscordMessageMock.mock.calls[0] ?? [];
-  expect(preflight).toMatchObject({ batch: [{ message: { id: "m-0" } }] });
+  expect(preflight).toMatchObject({
+    batch: [{ message: { id: "m-0" } }, { message: { id: "m-1" } }],
+  });
   expect(preflight.senderAccountVerified).toBe(expected);
 });

@@ -342,9 +342,9 @@ describe("buildContextReply", () => {
   });
 
   it("describes compactable transcript counts in help output", async () => {
-    const result = await buildContextReply(makeParams("/context", false));
+    const result = await buildContextReply(makeParams("/context help", false));
     expect(result.text).toContain(
-      "/context detail (per-file + per-tool + per-skill + system prompt size + compactable transcript counts)",
+      "/context detail (per-file + per-tool + per-skill + system prompt size + compactable chat history counts)",
     );
   });
 
