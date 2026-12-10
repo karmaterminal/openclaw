@@ -198,7 +198,9 @@ export abstract class MemorySearchOrchestration extends MemorySearchRetrieval {
           this.reindexResourceFailure,
           resolveConfiguredSourcesForMeta(this.sources),
           Date.now(),
-        )
+        ) &&
+        (this.sources.has("memory") ||
+          this.hasIndexedContent(await this.readRetrievalIndexState(opts?.signal)))
       ) {
         this.dirty ||= this.sources.has("memory");
         await this.syncAdmitted(
