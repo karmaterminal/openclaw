@@ -44,16 +44,16 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
     // Code Mode never catalog it. Availability stays with the continuation gates.
     catalogMode: "direct-only",
     description: [
-      "You control when your next turn happens: call continue_work to take your next turn in this same session, right after this reply or delaySeconds later. No one has to message you first.",
-      "Each call arms one future turn; call it several times to arm several (delaySeconds 0 and 120: one now, one two minutes later).",
+      "You control when your next turn happens: call continue_work to request your next turn in this same session, right after this reply or delaySeconds later. No one has to message you first.",
+      "Each call requests one future turn; call it several times to request several (delaySeconds 0 and 120: one now, one two minutes later), subject to caps at turn end.",
       "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
       "Example, for an external build's final receipt that no background command will wake you for: continue_work({reason: \"read build 4612's final receipt; fix any red shard\", delaySeconds: 180}).",
       "Put the action you will take in reason, not just 'check later'; your woken turn quotes it.",
       "Before ending with unfinished work, do it now, arm its next turn, or hand a bounded independent part to an available delegation tool. An unarmed intention will not wake you by itself.",
       "Do not use continue_work to wait, yield, stand by, park, or keep the session alive with nothing chosen to do.",
       'A sub-agent already running will report back: wait for it with an available yield tool, not another continue_work; a delegate returning to this session with mode="silent-wake" wakes you itself.',
-      'The receipt says "scheduled" and gives the delay actually used; the turn is armed when this reply ends.',
-      "If a cap refuses this call after your turn ends, you are told on your next turn in this session, if one happens; the refused call does not itself wake you.",
+      'The receipt says "scheduled" and gives the delay actually used, but admission happens when this reply ends; a cap may leave the request unarmed.',
+      "A turn with several requests may get a later count of capped elections; a single capped request gets no such notice. A refused request does not itself wake you.",
     ].join(" "),
     parameters: ContinueWorkToolSchema,
     execute: async (_toolCallId, args) => {

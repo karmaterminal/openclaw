@@ -27,7 +27,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     ...turnCycleLine(availableTools),
     "You can choose this session's next turn yourself: right after this reply, or after a delay. No human prompt or external scheduler is required.",
     "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
-    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
+    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call requests one future turn; call it several times to request several, each with its own delay. A cap may refuse a request when this reply ends." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
           "- Work that should run beside you or later: `continue_delegate`. Its effective return mode controls whether the receiving session wakes; a normal delegate inherits a silent or silent-wake parent's return policy. The receiving turn's reply follows its delivery policy.",
@@ -72,6 +72,7 @@ export function buildContinuationLines(
       ...(availableTools.has("continue_work")
         ? [
             "Use the `continue_work` tool to request another turn with structured `reason` and optional `delaySeconds`.",
+            'Its "scheduled" receipt is provisional until this reply ends. A single cap-dropped request may leave no later notice.',
             `Pattern: after starting an external build that will not wake you, call \`continue_work({reason: "read the build's final receipt; fix any red", delaySeconds: 180})\`. When that turn opens: still running, arm again; red, fix it${availableTools.has("continue_delegate") ? ' or delegate the fix with `mode: "silent-wake"`' : ""}; green, report and stop. Space the wakes to fit the chain limit.`,
             "Fallback bracket syntax remains available: CONTINUE_WORK or CONTINUE_WORK:30.",
           ]

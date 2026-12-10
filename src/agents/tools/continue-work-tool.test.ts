@@ -157,7 +157,7 @@ describe("continue_work tool", () => {
     const tool = makeTool();
 
     expect(tool.description).toContain("You control when your next turn happens");
-    expect(tool.description).toContain("take your next turn in this same session");
+    expect(tool.description).toContain("request your next turn in this same session");
     expect(tool.description).toContain("Put the action you will take in reason");
     expect(tool.description).toContain("Do not use continue_work to wait, yield, stand by, park");
     expect(tool.description).toContain("An unarmed intention will not wake you by itself");
@@ -166,7 +166,7 @@ describe("continue_work tool", () => {
       "an external build's final receipt that no background command will wake you for",
     );
     for (const phrase of [
-      "Each call arms one future turn",
+      "Each call requests one future turn",
       "up to the chain limit its wake shows",
       "a message or heartbeat starts a fresh count",
       "Four idle woken turns in a row",
@@ -177,7 +177,8 @@ describe("continue_work tool", () => {
       "an available delegation tool",
       'a delegate returning to this session with mode="silent-wake" wakes you itself',
       'The receipt says "scheduled"',
-      "the turn is armed when this reply ends",
+      "admission happens when this reply ends; a cap may leave the request unarmed",
+      "a single capped request gets no such notice",
     ]) {
       expect(tool.description).toContain(phrase);
     }
