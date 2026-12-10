@@ -198,11 +198,8 @@ export abstract class MemorySearchOrchestration extends MemorySearchRetrieval {
           this.reindexResourceFailure,
           resolveConfiguredSourcesForMeta(this.sources),
           Date.now(),
-        ) &&
-        this.hasIndexedContent(await this.readRetrievalIndexState(opts?.signal))
+        )
       ) {
-        // One-shot readers refresh populated indexes before taking a lease; empty
-        // indexes use search-bootstrap, and worker-OOM retries honor its cooldown.
         this.dirty ||= this.sources.has("memory");
         await this.syncAdmitted(
           { reason: "cli-search" },
