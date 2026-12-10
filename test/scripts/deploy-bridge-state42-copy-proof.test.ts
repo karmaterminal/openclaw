@@ -76,6 +76,7 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.userVersion).toBe(42);
   expect(receipt.proof.after.schemaVersion).toBe(42);
   expect(receipt.proof.after.contentVersion).toBe("42");
+  expect(receipt.runtime.path).toContain("openOpenClawStateDatabase");
   expect(receipt.proof.before.counts.worker_environments).toBe(2);
   expect(receipt.proof.after.counts.worker_environments).toBe(2);
   expect(receipt.proof.before.migrationFacts.pendingProvisionCandidates).toBe(1);

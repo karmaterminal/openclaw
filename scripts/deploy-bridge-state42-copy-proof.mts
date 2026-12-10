@@ -364,6 +364,11 @@ try {
     throw new Error("runtime opened a database outside isolated copy");
   }
   await state.closeOpenClawStateDatabaseAsync();
+  const ordinary = state.openOpenClawStateDatabase({ env });
+  if (ordinary.path !== copyPath) {
+    throw new Error("ordinary runtime opened a database outside isolated copy");
+  }
+  await state.closeOpenClawStateDatabaseAsync();
   afterCopy = inspect();
   const custodyAfterMigration = checkCustody();
   if (custodyAfterMigration.length) {
@@ -460,7 +465,14 @@ console.log(
         expectedChangedTables: [...expectedChangedTables],
       },
       custody: { before: beforeSource, after: afterSource, ownersBefore, ownersAfter },
-      runtime: { stateSchema: 42, path: "openOpenClawStateDatabaseForDoctor" },
+      runtime: {
+        stateSchema: 42,
+        path: [
+          "prepareOpenClawStateDatabaseSchema",
+          "openOpenClawStateDatabaseForDoctor",
+          "openOpenClawStateDatabase",
+        ],
+      },
       proofTree: { isolated, sourceWritten: false },
       cleanup: { removed: cleanupRemoved },
       verdict: failure ? "FAIL" : "PASS",
