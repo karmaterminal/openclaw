@@ -455,7 +455,7 @@ it("lists skill_library from a channel-first turn and runs it on the granted ope
   expect(calls).toBe(1);
 });
 // The receipt boundary lives in the cached prefix, so it must not vary among eligible turns (#1589).
-it("offers one continue_delegate definition, with its scheduled-receipt boundary, on eligible turns", () => {
+it("keeps the continue_delegate definition stable and gates cron execution", async () => {
   const continuationConfig: OpenClawConfig = {
     ...config,
     agents: { ...config.agents, defaults: { continuation: { enabled: true } } },
@@ -475,14 +475,11 @@ it("offers one continue_delegate definition, with its scheduled-receipt boundary
     expect(surface([delegate(options)])).toEqual(surface([expected]));
   }
   expect(expected.description).toContain('The receipt says "scheduled"');
-  expect(
-    createOpenClawCodingTools({
-      ...session,
-      config: continuationConfig,
-      trigger: "cron",
-      jobId: "scheduled-continuation",
-    }).find((tool) => tool.name === "continue_delegate"),
-  ).toBeUndefined();
+  const cron = delegate({ ...session, trigger: "cron", jobId: "scheduled-continuation" });
+  expect(surface([cron])).toEqual(surface([expected]));
+  expect((await cron.execute("cron-delegate", { task: "not scheduled" }))?.details).toMatchObject({
+    gated: true,
+  });
 });
 it("offers the same message definition on a source-bound completion turn", () => {
   const assemble = (sourceReplyOnly: boolean) =>
