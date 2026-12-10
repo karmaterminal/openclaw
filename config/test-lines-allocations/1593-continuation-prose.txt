@@ -1,2 +1,2 @@
-# Continuation prose r2 (karmaterminal/openclaw#1593 and #1604) on pure j14 a5866bd24865a556b2e38768fa39826189b1ae87. Net test-line growth after the four source ports and j14 pin corrections, measured from tracked .test.ts and .test.tsx files: 263 added - 19 removed = 244. The pure j14 tree has no check:test-lines-ratchet script, so no checker receipt is claimed.
-244
+# Continuation prose r2 (karmaterminal/openclaw#1593 and #1604) on pure j14 a5866bd24865a556b2e38768fa39826189b1ae87. Net test-line growth after the four source ports and j14 pin corrections, measured from tracked .test.ts and .test.tsx files: 264 added - 19 removed = 245. The pure j14 tree has no check:test-lines-ratchet script, so no checker receipt is claimed.
+245
