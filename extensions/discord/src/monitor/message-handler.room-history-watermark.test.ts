@@ -1,4 +1,5 @@
 import { MessageType, type APIMessage } from "discord-api-types/v10";
+import { buildChannelInboundEventContext } from "openclaw/plugin-sdk/channel-inbound";
 import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
 import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
 import type { GetReplyOptions } from "openclaw/plugin-sdk/reply-runtime";
@@ -396,7 +397,7 @@ describe("Discord room-history watermark", () => {
     ]);
   });
 
-  it("keeps one watermark per message dispatcher, which its callers never supply", async () => {
+  it("keeps one watermark per message dispatcher with the host context builder", async () => {
     setDiscordRuntime(createPluginRuntimeMock());
     const channel = createChannel("c1");
     channel.post(99, "rune", "morning, all");
@@ -410,8 +411,8 @@ describe("Discord room-history watermark", () => {
     const runtimeError = vi.fn();
     const threadBindings = createNoopThreadBindingManager("default");
     onTestFinished(() => threadBindings.stop());
-    // The provider's and the public message handler's options: transport and policy only.
     const dispatcher = createDiscordMessageDispatcher({
+      buildContext: buildChannelInboundEventContext,
       cfg: {
         channels: { discord: discordConfig },
         messages: { inbound: { debounceMs: 0 }, groupChat: { unmentionedInbound: "room_event" } },
