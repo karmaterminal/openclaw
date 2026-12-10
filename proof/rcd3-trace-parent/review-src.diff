@@ -1,0 +1,203 @@
+diff --git a/src/agents/embedded-agent-runner/compact.traceparent.test.ts b/src/agents/embedded-agent-runner/compact.traceparent.test.ts
+new file mode 100644
+index 0000000000..de999dc335
+--- /dev/null
++++ b/src/agents/embedded-agent-runner/compact.traceparent.test.ts
+@@ -0,0 +1,95 @@
++import { expect, it, vi } from "vitest";
++import {
++  runWithDiagnosticTraceContext,
++  type DiagnosticTraceContext,
++} from "../../infra/diagnostic-trace-context.js";
++import { createDeferredCore } from "../../shared/deferred.js";
++import { _resetGuardState, createRequestCompactionTool } from "../tools/request-compaction-tool.js";
++import { useDirectCompactionSessionFixture } from "./compact.hooks.fixture.test-support.js";
++import { resolveModelAsyncMock, resolveModelMock } from "./compact.hooks.harness.js";
++import { createCompactHooksResolvedModel } from "./compact.hooks.metadata.test-support.js";
++
++const diagnosticTraces = vi.hoisted(() => [] as DiagnosticTraceContext[]);
++
++vi.mock("./run/attempt.model-diagnostic-events.js", async (importOriginal) => {
++  const actual = await importOriginal<typeof import("./run/attempt.model-diagnostic-events.js")>();
++  return {
++    ...actual,
++    wrapStreamFnWithDiagnosticModelCallEvents: (
++      ...args: Parameters<typeof actual.wrapStreamFnWithDiagnosticModelCallEvents>
++    ) => {
++      diagnosticTraces.push(args[1].trace);
++      return actual.wrapStreamFnWithDiagnosticModelCallEvents(...args);
++    },
++  };
++});
++
++const sessionKey = "agent:main:request-compaction-trace-parent";
++const fixture = useDirectCompactionSessionFixture(sessionKey);
++const parentTrace = {
++  traceId: "0af7651916cd43dd8448eb211c80319c",
++  spanId: "b7ad6b7169203331",
++  traceFlags: "00",
++} satisfies DiagnosticTraceContext;
++
++it("parents detached request compaction model diagnostics to the requesting span", async () => {
++  diagnosticTraces.length = 0;
++  resolveModelMock.mockImplementation((provider = "openai", modelId = "fake") =>
++    createCompactHooksResolvedModel(provider, modelId),
++  );
++  resolveModelAsyncMock.mockImplementation(async (provider, modelId, agentDir, config) =>
++    resolveModelMock(provider, modelId, agentDir, config),
++  );
++  const settled = createDeferredCore();
++  const tool = createRequestCompactionTool({
++    agentSessionKey: sessionKey,
++    sessionId: fixture.prepared.sessionId,
++    getContextUsage: () => 0.77,
++    triggerCompaction: async (request) => {
++      try {
++        expect(request.traceparent).toBe(
++          `00-${parentTrace.traceId}-${parentTrace.spanId}-${parentTrace.traceFlags}`,
++        );
++        const result = await fixture.compact({
++          sessionId: fixture.prepared.sessionId,
++          sessionKey,
++          sessionFile: sessionKey,
++          sessionTarget: {
++            agentId: "main",
++            sessionId: fixture.prepared.sessionId,
++            sessionKey,
++            storePath: fixture.storePath,
++          },
++          workspaceDir: fixture.prepared.workspaceDir,
++          provider: "openai",
++          model: "fake",
++          config: {},
++          trigger: request.trigger,
++          traceparent: request.traceparent,
++        });
++        expect(result.ok).toBe(true);
++        return result;
++      } finally {
++        settled.resolve();
++      }
++    },
++  });
++
++  try {
++    const acknowledgment = await runWithDiagnosticTraceContext(parentTrace, () =>
++      tool.execute("trace-parent-call", { reason: "compact this conversation" }),
++    );
++    expect(acknowledgment.details).toMatchObject({ status: "compaction_requested" });
++    await settled.promise;
++    expect(diagnosticTraces).toEqual([
++      expect.objectContaining({
++        traceId: parentTrace.traceId,
++        spanId: parentTrace.spanId,
++        spanIdSource: "remote",
++        traceFlags: parentTrace.traceFlags,
++      }),
++    ]);
++  } finally {
++    _resetGuardState(sessionKey);
++  }
++});
+diff --git a/src/agents/embedded-agent-runner/direct-compaction.ts b/src/agents/embedded-agent-runner/direct-compaction.ts
+index 8c0a0a3f50..74af8c9683 100644
+--- a/src/agents/embedded-agent-runner/direct-compaction.ts
++++ b/src/agents/embedded-agent-runner/direct-compaction.ts
+@@ -1,4 +1,5 @@
+ import { AsyncLocalStorage } from "node:async_hooks";
++import { runWithDiagnosticTraceparent } from "../../infra/diagnostic-trace-context.js";
+ import { formatErrorMessage } from "../../infra/errors.js";
+ import {
+   AsyncWorkScope,
+@@ -67,7 +68,9 @@ export async function compactEmbeddedAgentSessionDirectOnce(
+       closeWork();
+     }
+     try {
+-      callerResult.resolve(await work.track(runAttempt));
++      callerResult.resolve(
++        await runWithDiagnosticTraceparent(params.traceparent, () => work.track(runAttempt)),
++      );
+     } catch (error) {
+       callerResult.reject(error);
+     } finally {
+diff --git a/src/agents/tools/request-compaction-tool.closed-scope.test.ts b/src/agents/tools/request-compaction-tool.closed-scope.test.ts
+new file mode 100644
+index 0000000000..a9154ee6ae
+--- /dev/null
++++ b/src/agents/tools/request-compaction-tool.closed-scope.test.ts
+@@ -0,0 +1,53 @@
++import { afterEach, expect, it } from "vitest";
++import { AsyncWorkScope } from "../../shared/async-work-scope.js";
++import { createDeferredCore } from "../../shared/deferred.js";
++import { buildCompactionFailureResult } from "../embedded-agent-runner/compact-reasons.js";
++import { compactWithSafetyTimeout } from "../embedded-agent-runner/compaction-safety-timeout.js";
++import { _resetGuardState, createRequestCompactionTool } from "./request-compaction-tool.js";
++
++const sessionKey = "agent:main:closed-scope-compaction";
++
++afterEach(() => _resetGuardState(sessionKey));
++
++it("compacts after the requesting turn's work scope closes", async () => {
++  const laneReleased = createDeferredCore();
++  const compactionSettled = createDeferredCore<{
++    ok: boolean;
++    compacted: boolean;
++    reason?: string;
++  }>();
++  const failureEvents: string[] = [];
++  const turnScope = new AsyncWorkScope();
++  const tool = createRequestCompactionTool({
++    agentSessionKey: sessionKey,
++    sessionId: "closed-scope-session",
++    getContextUsage: () => 0.77,
++    enqueueSystemEvent: (text) => {
++      failureEvents.push(text);
++      return true;
++    },
++    triggerCompaction: async () => {
++      await laneReleased.promise;
++      let result;
++      try {
++        result = await compactWithSafetyTimeout(async () => ({ ok: true, compacted: true }));
++      } catch (error) {
++        result = buildCompactionFailureResult(
++          error instanceof Error ? error.message : String(error),
++        );
++      }
++      compactionSettled.resolve(result);
++      return result;
++    },
++  });
++
++  const acknowledgment = await turnScope.run(() =>
++    tool.execute("closed-scope-call", { reason: "compact after this turn" }),
++  );
++  expect(acknowledgment.details).toMatchObject({ status: "compaction_requested" });
++  await turnScope.drain();
++  laneReleased.resolve();
++
++  expect(await compactionSettled.promise).toEqual({ ok: true, compacted: true });
++  expect(failureEvents).toEqual([]);
++});
+diff --git a/src/agents/tools/request-compaction-tool.ts b/src/agents/tools/request-compaction-tool.ts
+index 9d3759dfef..f2b9320099 100644
+--- a/src/agents/tools/request-compaction-tool.ts
++++ b/src/agents/tools/request-compaction-tool.ts
+@@ -5,6 +5,7 @@ import { createExpiringMapCache } from "../../config/cache-utils.js";
+ import { formatCurrentSpanContinuationTraceparent } from "../../infra/continuation-tracer.js";
+ import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-events.js";
+ import { createSubsystemLogger } from "../../logging/subsystem.js";
++import { runInDetachedAsyncContext } from "../../shared/detached-async-context.js";
+ import {
+   createCompactionDiagId,
+   type RequestCompactionInvocation,
+@@ -375,8 +376,7 @@ export function createRequestCompactionTool(opts: RequestCompactionToolOpts): An
+         });
+       let asyncCleanupRegistered = true;
+       try {
+-        void opts
+-          .triggerCompaction(request)
++        void runInDetachedAsyncContext(() => opts.triggerCompaction(request))
+           .then(
+             (result) => {
+               if (result.ok && result.compacted) {
