@@ -78,7 +78,13 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.contentVersion).toBe("42");
   expect(receipt.proof.before.acpReplayCompletion).toBeUndefined();
   expect(receipt.proof.after.acpReplayCompletion).toBe("true");
-  expect(receipt.runtime.migrationPath).toBe("systemd-activation");
+  expect(receipt.runtime.migrationPath).toBe("isolated-activation-inner-sequence");
+  expect(receipt.runtime.notExecuted).toEqual([
+    "prepareSystemdGatewayActivation service gate",
+    "assertRepairable",
+    "beforeStatePreparation config-stability checks",
+    "acquireWithWait retry wrapper",
+  ]);
   expect(receipt.runtime.path).toEqual([
     "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:66",
     "beginDoctorMaintenance:src/cli/gateway-cli/systemd-activation.ts:83-88",

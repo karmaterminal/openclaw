@@ -688,7 +688,18 @@ console.log(
       custody: { before: beforeSource, after: afterSource, ownersBefore, ownersAfter },
       runtime: {
         stateSchema: 42,
-        migrationPath: "systemd-activation",
+        // Activation's inner steps, called directly in its order. The outer
+        // prepareSystemdGatewayActivation gates (service gate, assertRepairable,
+        // config-stability checks, retry wrapper) do not run here; the rehearsal
+        // covers them. The root listing shows what landed inside the isolated
+        // root; it does not prove nothing was written outside it.
+        migrationPath: "isolated-activation-inner-sequence",
+        notExecuted: [
+          "prepareSystemdGatewayActivation service gate",
+          "assertRepairable",
+          "beforeStatePreparation config-stability checks",
+          "acquireWithWait retry wrapper",
+        ],
         path: [
           "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:66",
           "beginDoctorMaintenance:src/cli/gateway-cli/systemd-activation.ts:83-88",
