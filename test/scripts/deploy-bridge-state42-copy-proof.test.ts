@@ -76,6 +76,8 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.userVersion).toBe(42);
   expect(receipt.proof.after.schemaVersion).toBe(42);
   expect(receipt.proof.after.contentVersion).toBe("42");
+  expect(receipt.proof.before.acpReplayCompletion).toBeUndefined();
+  expect(receipt.proof.after.acpReplayCompletion).toBe("true");
   expect(receipt.runtime.migrationPath).toBe("systemd-activation");
   expect(receipt.runtime.path).toEqual([
     "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:66",
@@ -98,6 +100,7 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.catalogDropped).toEqual([]);
   expect(receipt.proof.catalogUnexpected).toEqual([]);
   expect(receipt.proofTree.before).toContain("state/openclaw.sqlite");
+  expect(receipt.proofTree.before).toContain("client/credentials.sqlite");
   expect(
     receipt.proofTree.after.every(
       (entry: string) => !path.isAbsolute(entry) && !entry.startsWith(".."),

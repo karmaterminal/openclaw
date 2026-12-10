@@ -551,7 +551,6 @@ try {
   } finally {
     await maintenance.release();
   }
-  proofTreeAfter = listProofTree();
   const opened = await state.openOpenClawStateDatabaseForDoctor({ env });
   if (opened.path !== copyPath) {
     throw new Error("runtime opened a database outside isolated copy");
@@ -562,6 +561,7 @@ try {
     throw new Error("ordinary runtime opened a database outside isolated copy");
   }
   await state.closeOpenClawStateDatabaseAsync();
+  proofTreeAfter = listProofTree();
   afterCopy = inspect();
   const custodyAfterMigration = checkCustody();
   if (custodyAfterMigration.length) {
