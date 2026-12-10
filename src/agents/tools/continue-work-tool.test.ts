@@ -176,12 +176,15 @@ describe("continue_work tool", () => {
       "continue_work({reason: ",
       "your woken turn quotes it",
       "an available yield tool, not another continue_work",
+      "an available delegation tool",
+      'a delegate returning to this session with mode="silent-wake" wakes you itself',
       'The receipt says "scheduled"',
       "the turn is armed when this reply ends",
     ]) {
       expect(tool.description).toContain(phrase);
     }
     expect(tool.description).not.toMatch(/sessions_spawn|sessions_yield/);
+    expect(tool.description).not.toContain("continue_delegate");
     expect(tool.description).not.toMatch(
       /nothing else wakes you|wakes you only|only silent-wake|generation cycle/,
     );

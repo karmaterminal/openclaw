@@ -56,7 +56,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
           "You can choose this session's next turn yourself: right after this reply, or after a delay. No human prompt or external scheduler is required.",
           "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
           "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK). Each call arms one future turn; call it several times for several, each with its own delay.",
-          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
+          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; the receiving turn's reply follows its delivery policy.",
           "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
           "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
           "A new turn started by an armed wake uses one hop, and its tokens count toward the chain's cost cap.",
@@ -85,9 +85,9 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
     it("says which return modes wake and which post, before the compaction section", () => {
       expect(prompt).toContain(
         [
-          "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); mode decides what is posted.",
-          '  "silent-wake" — wakes you with the result; nothing is posted unless you send a message. Use it when you will act on the result before anyone hears of it.',
-          '  "normal" (default) — wakes you with the result, or joins your running turn; your reply there is what reaches the channel.',
+          "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); the receiving turn's delivery policy decides what is posted.",
+          '  "silent-wake" — wakes you with the result. With the default return target, the wake posts nothing unless you send a message. An explicitly targeted return may post the receiving turn\'s reply.',
+          '  "normal" (default) — wakes you with the result, or joins your running turn; send a message if that turn requires message-tool delivery.',
           '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
           '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
         ].join("\n"),
@@ -98,6 +98,8 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
         compaction,
       );
       expect(prompt).not.toContain("when you need:");
+      expect(prompt).not.toContain("normal (the default) posts the receiving turn's reply");
+      expect(prompt).not.toContain('"silent-wake" — wakes you with the result; nothing is posted');
     });
 
     it("does NOT present the bracket syntax as the primary path", () => {
@@ -342,6 +344,9 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
         expect(render(["continue_work", "continue_delegate"], promptMode)).toContain(line);
       }
       expect(render(["continue_work"])).toContain("red, fix it; green, report and stop.");
+      expect(render(["continue_work"])).not.toContain("`continue_delegate`");
+      expect(render(["request_compaction"])).not.toContain("`continue_delegate`");
+      expect(render(["continue_work"])).not.toContain("delegate scheduling when");
       expect(render(["continue_work", "continue_delegate"])).toContain(
         'red, fix it or delegate the fix with `mode: "silent-wake"`; green',
       );

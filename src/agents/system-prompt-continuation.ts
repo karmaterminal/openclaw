@@ -30,7 +30,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
-          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
+          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; the receiving turn's reply follows its delivery policy.",
         ]
       : []),
     ...(availableTools.has("sessions_yield")
@@ -87,9 +87,9 @@ export function buildContinuationLines(
             "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response, after a delay,",
             "or when this session compacts. The gateway owns their timing and delivery.",
             "",
-            "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); mode decides what is posted.",
-            '  "silent-wake" — wakes you with the result; nothing is posted unless you send a message. Use it when you will act on the result before anyone hears of it.',
-            '  "normal" (default) — wakes you with the result, or joins your running turn; your reply there is what reaches the channel.',
+            "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); the receiving turn's delivery policy decides what is posted.",
+            '  "silent-wake" — wakes you with the result. With the default return target, the wake posts nothing unless you send a message. An explicitly targeted return may post the receiving turn\'s reply.',
+            '  "normal" (default) — wakes you with the result, or joins your running turn; send a message if that turn requires message-tool delivery.',
             '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
             '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
             "",
@@ -123,14 +123,25 @@ export function buildContinuationLines(
             "should also wake you to act on it.",
           ]),
       "",
-      "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
-      `delegate scheduling when ${availableTools.has("sessions_spawn") ? "`continue_delegate` or `sessions_spawn`" : "`continue_delegate`"} already fits the job.`,
+      ...(availableTools.has("continue_delegate") || availableTools.has("sessions_spawn")
+        ? [
+            "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
+            `delegate scheduling when ${["continue_delegate", "sessions_spawn"]
+              .filter((name) => availableTools.has(name))
+              .map((name) => `\`${name}\``)
+              .join(" or ")} already fits the job.`,
+          ]
+        : []),
       "",
       ...(availableTools.has("request_compaction")
         ? [
             "### Compaction",
             "Use the `request_compaction` tool to request compaction now and reclaim context window space.",
-            "Pair with `continue_delegate` post-compaction shards as the lifeboat for working state.",
+            ...(availableTools.has("continue_delegate")
+              ? [
+                  "Pair with `continue_delegate` post-compaction shards as the lifeboat for working state.",
+                ]
+              : []),
             "",
           ]
         : []),
