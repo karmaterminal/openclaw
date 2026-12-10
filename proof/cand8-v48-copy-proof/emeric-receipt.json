@@ -1,0 +1,96 @@
+{
+  "artifacts": {
+    "proofStderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "proofStdoutSha256": "58a5052309178722cfd1cd53f982b8cf413f347df156a1e81f45c236ed617c9c"
+  },
+  "cleanup": {
+    "disposableOwnerBackupRemoved": true,
+    "isolatedRuntimeWorktreeRemoved": true,
+    "proofTemporaryCopyRemoved": true,
+    "scratchRootExistsAfterCleanup": false,
+    "verifiedUtc": "2026-12-10T05:32:21Z",
+    "worktreeRegisteredAfterCleanup": false
+  },
+  "custody": {
+    "externalOwners": [],
+    "sidecarChanges": [],
+    "sourceSha256After": "0b0ac2f3c02a6c66caddb7e309b7d62fe0807f94aa9ee802ea0cbc040ab6df3f",
+    "sourceSha256Before": "0b0ac2f3c02a6c66caddb7e309b7d62fe0807f94aa9ee802ea0cbc040ab6df3f",
+    "sourceUnchanged": true,
+    "tempCopyLeftoversAfterProof": []
+  },
+  "input": {
+    "integrityCheck": "ok",
+    "journalPreparation": "fresh backup; WAL checkpointed and disposable copy normalized to DELETE journal for strict sidecar custody",
+    "kind": "owner-local disposable sqlite3 .backup",
+    "liveDatabasePassedToTool": false,
+    "schemaVersion": 42,
+    "sha256": "0b0ac2f3c02a6c66caddb7e309b7d62fe0807f94aa9ee802ea0cbc040ab6df3f",
+    "userVersion": 42
+  },
+  "preflightRejections": [
+    "attempt 1: runtime dependency absent from stale linked node_modules; exact cand8 lockfile dependencies installed in isolated worktree",
+    "attempt 2: strict tool rejected source -shm movement from WAL-mode disposable input; a fresh disposable backup was prepared with DELETE journal"
+  ],
+  "proof": {
+    "afterVersion": {
+      "minReader": 48,
+      "schemaVersion": 48,
+      "userVersion": 48
+    },
+    "beforeVersion": {
+      "schemaVersion": 42,
+      "userVersion": 42
+    },
+    "catalogChanged": [],
+    "catalogDropped": [],
+    "commonRowCountMismatches": [],
+    "endedUtc": "2026-12-10T05:30:47Z",
+    "exitCode": 0,
+    "expectedNewTableCounts": {
+      "agent_tool_usage": 0
+    },
+    "integrityAfter": [
+      "ok"
+    ],
+    "integrityBefore": [
+      "ok"
+    ],
+    "newTables": [
+      "agent_tool_usage"
+    ],
+    "removedTables": [],
+    "startedUtc": "2026-12-10T05:30:31Z",
+    "vec0Preserved": true,
+    "vec0VirtualTables": [
+      "memory_index_chunks_vec"
+    ],
+    "verdict": "PASS",
+    "virtualTablesPreserved": true
+  },
+  "proofTree": {
+    "changedPaths": [
+      "scripts/deploy-bridge-42-copy-proof.mts",
+      "test/scripts/deploy-bridge-42-copy-proof.test.ts"
+    ],
+    "commit": "9d77f49cce8af266fdf55fb70d93128ae1dfc541",
+    "equivalence": "the executed tree was cand8 runtime plus this exact script blob with cand8 frozen-lock dependencies",
+    "parent": "b1b82df59588c9e7def502cc428e09a7742d64fa",
+    "ref": "codeagent/cand8-v48-copy-proof",
+    "scriptBlob": "dafacc88e1404bbd024750f6dbdd1b66b484d2a8"
+  },
+  "receiptVersion": 1,
+  "runtime": {
+    "commit": "b1b82df59588c9e7def502cc428e09a7742d64fa",
+    "node": "v26.12.1",
+    "nodeFlag": "--no-opt",
+    "ref": "codeagent/cand8-composite-j14c"
+  },
+  "scope": "v48 bridge copy-proof only; no live DB mutation, service change, or canary launch",
+  "seat": "emeric",
+  "tool": {
+    "commit": "488646b04e59fc22a96a1acafecd46dfe30a6caf",
+    "ref": "codeagent/copy-proof-strict2",
+    "scriptBlob": "dafacc88e1404bbd024750f6dbdd1b66b484d2a8"
+  }
+}
