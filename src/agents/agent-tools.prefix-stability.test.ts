@@ -454,7 +454,6 @@ it("lists skill_library from a channel-first turn and runs it on the granted ope
     .execute("operator-list", { action: "list" });
   expect(calls).toBe(1);
 });
-// The receipt boundary lives in the cached prefix, so it must not vary among eligible turns (#1589).
 it("keeps the continue_delegate definition stable and gates cron execution", async () => {
   const continuationConfig: OpenClawConfig = {
     ...config,

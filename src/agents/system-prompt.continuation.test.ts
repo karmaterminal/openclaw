@@ -48,7 +48,6 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
 
     it("leads with the wake model and drops RFC jargon", () => {
       expect(prompt).toContain("### How you wake");
-      // #1593 revision 2, with three turn controls and no sessions_yield (the renderer drops blank lines).
       expect(prompt).toContain(
         [
           "### How you wake",
@@ -68,7 +67,6 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).not.toMatch(
         /nothing else wakes you|wakes you only|only silent-wake|generation cycle/,
       );
-      // The fold note details only the newest five reasons, so the prompt never says it quotes one.
       expect(prompt).not.toMatch(/continuation-note\][^.]*reason/);
       expect(prompt.indexOf("### How you wake")).toBeLessThan(
         prompt.indexOf("### Self-elected turns"),
@@ -291,7 +289,6 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
     });
   });
 
-  // Cron, toolsAllow-capped (the room heartbeat) and sub-agent runs get the minimal prompt.
   describe("minimal prompt", () => {
     const render = (toolNames: string[], promptMode?: "minimal") =>
       buildAgentSystemPrompt({ ...baseParams, continuationEnabled: true, toolNames, promptMode });
