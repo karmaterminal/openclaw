@@ -219,6 +219,7 @@ export async function emitAgentHarnessAttemptEvent(
       runId: attempt.runId,
       stream: event.stream,
       data: event.data,
+      assistantAppendBase: event.assistantAppendBase,
       ...(attempt.sessionKey ? { sessionKey: attempt.sessionKey } : {}),
     });
   } catch (error) {

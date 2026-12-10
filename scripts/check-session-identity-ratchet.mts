@@ -57,7 +57,9 @@ const EXCLUDE = [
   "*test-utils*",
   "*test-harness*",
   "*.e2e.ts",
-].map((glob) => `:(exclude,glob)**/${glob}`);
+]
+  .map((glob) => `:(exclude,glob)**/${glob}`)
+  .concat(":(exclude)extensions/qa-lab/src/runtime-tool-search-evidence.ts");
 
 // Stage B's continuation cutover adds durable run and session custody to the fork.
 // Each entry is bounded to its audited current count. Remove this integration

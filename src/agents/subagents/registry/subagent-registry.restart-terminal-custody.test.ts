@@ -12,8 +12,14 @@
 // 3. The root's generic resume input and a delegate's own outcome describe different facts: the
 //    resume input names no child and claims no child completion. Every accepted delegate is
 //    accounted for once, by its own outcome, and no child gets a second outcome.
-// 4. The parent can inspect that row itself: its `subagents` tool and its next turn's runtime
-//    facts show the child ended, and a run snapshot names the restart interruption.
+// 4. Terminal custody is in the durable run row (internal evidence): terminal, the restart
+//    interruption as its error outcome, its delivery still pending. The parent sees the child
+//    ended through its `subagents` list and its next turn's runtime facts, and the interruption
+//    itself only in the completion message. `agents_wait` refuses the parent's own announcing
+//    children (they report back as completion messages); it is not an inspection of the row.
+//    Upstream #215501 removed the `subagents` wait snapshot that showed the interruption to the
+//    parent before delivery; if pre-delivery parent inspection is ever required, that is separate
+//    product work, not something these cases prove.
 // 5. A crash is pinned apart from a graceful stop: no root resume input, no graceful-stop wording,
 //    and exactly one interrupted outcome for each delegate the crashed process ran, through its
 //    return mode. Upstream #200807's restart sweeper fails a plain sibling but never adds a second
@@ -61,6 +67,7 @@ import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state
 import * as stateWorker from "../../../state/openclaw-state-worker-store.js";
 import { buildRuntimeFactsContext } from "../../runtime-facts-prompt.js";
 import { deriveContinuationDelegateChildSessionKey } from "../../subagent-continuation-ids.js";
+import { createAgentsWaitTool } from "../../tools/agents-wait-tool.js";
 import { createSubagentsTool } from "../../tools/subagents-tool.js";
 import { resolveSubagentSessionAttachmentRootDir } from "../subagent-attachment-paths.js";
 import {
@@ -68,6 +75,7 @@ import {
   settleContinuationResetRetentions,
 } from "./subagent-continuation-reset-retention.js";
 import { runSubagentStateWorkerOperation } from "./subagent-control.test-support.js";
+import { subagentWorkerOutcomeStatus } from "./subagent-lifecycle-events.js";
 import { subagentRegistryLog } from "./subagent-registry-lifecycle-log.js";
 import "./subagent-registry-maintenance.js";
 import { subagentRuns } from "./subagent-registry-memory.js";
@@ -121,6 +129,43 @@ function expectGracefullyStopped(row: SubagentRunRecord | undefined) {
   });
   expect(row?.endedReason).toBe("subagent-error");
   expect(row?.completion).toMatchObject({ required: true, resultText: null });
+}
+
+/**
+ * Two separate facts, neither a parent-visible view of the outcome before delivery (upstream
+ * #215501 removed the `subagents` wait snapshot that was one; restoring such a view would be
+ * separate product work):
+ * - `agents_wait` refuses these runs as the session's own announcing children: it collects only
+ *   collect=true runs, names them, and says each reports back as a completion message. A child
+ *   the session does not own would come back as an error instead, so the refusal is owner-checked.
+ * - Terminal custody is in the durable run row (internal evidence): terminal, an error outcome
+ *   with its exact text, and its delivery status when given.
+ */
+async function expectOwnedAnnouncingRefusalAndTerminalRows(
+  runs: Array<{ runId: string; error: string; deliveryStatus?: string }>,
+) {
+  const ids = runs.map((run) => run.runId);
+  await expect(
+    createAgentsWaitTool({ agentSessionKey: parent, agentId: "main" }).execute("wait", {
+      ids,
+      timeoutSeconds: 0,
+    }),
+  ).rejects.toThrow(
+    `agents_wait only collects runs started with collect=true. ${ids.join(", ")} will report back to this session as a completion message`,
+  );
+  const durable = loadSubagentRegistryFromSqlite();
+  for (const { runId, error, deliveryStatus } of runs) {
+    const row = durable.get(runId);
+    expect(row?.execution).toMatchObject({
+      status: "terminal",
+      endedAt: expect.any(Number),
+      outcome: { error },
+    });
+    expect(subagentWorkerOutcomeStatus(row?.endedReason, row?.execution.outcome)).toBe("error");
+    if (deliveryStatus) {
+      expect(row?.delivery?.status).toBe(deliveryStatus);
+    }
+  }
 }
 
 it("1: a graceful shutdown stops an accepted delegate with one outcome of its own; the root's resume input claims none", async () => {
@@ -249,7 +294,7 @@ it("2: an in-process restart settles the earlier delegate and retires an old kil
   });
 });
 
-it("4: the parent inspects a crash-settled delegate as interrupted by the restart, its outcome still owed", async () => {
+it("4: a crash-settled delegate's row holds its restart interruption, still owed; the parent's list and runtime facts show it ended", async () => {
   await addRunningChild("inspected-delegate");
   // Another requester's delegate settles too, but never reaches this parent's view.
   await addRunningChild("other-parent-delegate", {
@@ -274,28 +319,15 @@ it("4: the parent inspects a crash-settled delegate as interrupted by the restar
       endedAt: expect.any(Number),
     }),
   ]);
-  // ...and a snapshot of that run shows why it ended.
-  const snapshot = await subagents.execute("wait", {
-    action: "wait",
-    runIds: ["inspected-delegate"],
-    timeoutSeconds: 0,
-  });
-  expect(snapshot.details).toMatchObject({
-    runs: [
-      {
-        runId: "inspected-delegate",
-        status: "terminal",
-        outcome: {
-          status: "error",
-          error: "subagent run interrupted: the Gateway restarted before it ended",
-        },
-        deliveryStatus: "pending",
-        endedAt: expect.any(Number),
-      },
-    ],
-    attention: [],
-  });
-  expect(snapshot.details).not.toHaveProperty("unavailable");
+  // ...agents_wait refuses it as this parent's own announcing child, and its durable row holds
+  // the interruption (internal evidence; the parent sees that text only in the completion message).
+  await expectOwnedAnnouncingRefusalAndTerminalRows([
+    {
+      runId: "inspected-delegate",
+      error: "subagent run interrupted: the Gateway restarted before it ended",
+      deliveryStatus: "pending",
+    },
+  ]);
 
   // The parent's next turn carries the same ended row as a result still awaiting delivery.
   const facts = (
@@ -356,29 +388,15 @@ it("3: each accepted delegate keeps its own receipt without resuming a finished 
   expectInterrupted(durable.get("resume-unreached"));
   expect(durable.get("resume-reached")?.delivery).toMatchObject({ status: "delivered" });
   expect(durable.get("resume-unreached")?.delivery).toMatchObject({ status: "delivered" });
-  // On its next turn the parent reads each delegate's own outcome.
-  const snapshot = await createSubagentsTool({ agentSessionKey: parent }).execute("wait", {
-    action: "wait",
-    runIds: ["resume-reached", "resume-unreached"],
-    timeoutSeconds: 0,
-  });
-  expect(snapshot.details).toMatchObject({
-    runs: [
-      {
-        runId: "resume-reached",
-        status: "terminal",
-        outcome: { status: "error", error: "Gateway stopped" },
-      },
-      {
-        runId: "resume-unreached",
-        status: "terminal",
-        outcome: {
-          status: "error",
-          error: "subagent run interrupted: the Gateway restarted before it ended",
-        },
-      },
-    ],
-  });
+  // The parent read each delegate's own outcome in its completion message (above); agents_wait
+  // refuses them as its own announcing children, and each durable row holds that outcome.
+  await expectOwnedAnnouncingRefusalAndTerminalRows([
+    { runId: "resume-reached", error: "Gateway stopped" },
+    {
+      runId: "resume-unreached",
+      error: "subagent run interrupted: the Gateway restarted before it ended",
+    },
+  ]);
   expect(fixture.gateway).not.toHaveBeenCalled();
 });
 

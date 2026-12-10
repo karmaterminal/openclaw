@@ -9,7 +9,7 @@ import {
   createTurn,
 } from "./followup-delivery.test-helpers.js";
 import type { FollowupExecutionResult } from "./followup-turn-execution.js";
-import type { AdmittedFollowupTurn, FollowupRunnerParams } from "./reply-agent-turn-preparation.js";
+import type { AdmittedFollowupTurn, FollowupRunnerParams } from "./reply-turn-admission.types.js";
 
 const mocks = vi.hoisted(() => ({ refreshQueuedFollowupSession: vi.fn() }));
 const state = vi.hoisted(() => ({
