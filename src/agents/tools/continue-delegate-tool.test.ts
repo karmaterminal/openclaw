@@ -141,7 +141,9 @@ describe("continue_delegate tool", () => {
   });
 
   it("tells the dispatcher its tree can live on, which tool to use instead, and what a receipt means", () => {
-    const { description } = createContinueDelegateTool({ agentSessionKey: "test-session" });
+    const { description, parameters } = createContinueDelegateTool({
+      agentSessionKey: "test-session",
+    });
 
     expect(description).toContain(
       'The gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction"; no one has to message you first.',
@@ -157,7 +159,7 @@ describe("continue_delegate tool", () => {
       "Set model to choose a delegate model; omit it to use the configured subagent model, or inherit this session's model when none is configured.",
     );
     expect(description).toContain(
-      'when context pressure rises, mode="post-compaction" stages a bounded handoff now',
+      'When context pressure rises, mode="post-compaction" stages a bounded handoff now',
     );
     expect(description).toContain(
       "If a cap or a dispatch check refuses the delegate after your turn ends, you are told on your next turn in this session, if one happens; the refusal does not itself wake you.",

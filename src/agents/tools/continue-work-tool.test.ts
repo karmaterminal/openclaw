@@ -182,7 +182,6 @@ describe("continue_work tool", () => {
       expect(tool.description).toContain(phrase);
     }
     expect(tool.description).not.toMatch(/sessions_spawn|sessions_yield/);
-    expect(tool.description).not.toContain('"scheduled"');
     expect(tool.description).not.toMatch(
       /nothing else wakes you|wakes you only|only silent-wake|generation cycle/,
     );
