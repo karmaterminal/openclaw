@@ -72,7 +72,7 @@ export function buildContinuationLines(
       ...(availableTools.has("continue_work")
         ? [
             "Use the `continue_work` tool to request another turn with structured `reason` and optional `delaySeconds`.",
-            `Pattern: after starting an external build that will not wake you, call \`continue_work({reason: "read the build's final receipt; fix any red", delaySeconds: 180})\`. When that turn opens: still running, arm again; red, fix it${availableTools.has("continue_delegate") ? ' or delegate the fix with \`mode: "silent-wake"\`' : ""}; green, report and stop. Space the wakes to fit the chain limit.`,
+            `Pattern: after starting an external build that will not wake you, call \`continue_work({reason: "read the build's final receipt; fix any red", delaySeconds: 180})\`. When that turn opens: still running, arm again; red, fix it${availableTools.has("continue_delegate") ? ' or delegate the fix with `mode: "silent-wake"`' : ""}; green, report and stop. Space the wakes to fit the chain limit.`,
             "Fallback bracket syntax remains available: CONTINUE_WORK or CONTINUE_WORK:30.",
           ]
         : [
