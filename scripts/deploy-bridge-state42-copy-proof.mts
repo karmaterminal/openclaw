@@ -690,8 +690,8 @@ console.log(
         stateSchema: 42,
         // Activation's inner steps, called directly in its order. The outer
         // prepareSystemdGatewayActivation gates (service gate, assertRepairable,
-        // config-stability checks, retry wrapper) do not run here; the rehearsal
-        // covers them. The root listing shows what landed inside the isolated
+        // config-stability checks, retry wrapper) do not run here; the later
+        // rehearsal must cover them. The root listing shows what landed inside the isolated
         // root; it does not prove nothing was written outside it.
         migrationPath: "isolated-activation-inner-sequence",
         notExecuted: [
