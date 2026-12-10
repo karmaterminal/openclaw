@@ -45,6 +45,15 @@ export function applySessionEntryWritePolicy(
           : {}),
       };
     }
+    if (
+      !Object.hasOwn(normalizedEntry, "mainRestartRecovery") &&
+      canonicalPreviousEntry.mainRestartRecovery?.tombstone
+    ) {
+      normalizedEntry = {
+        ...normalizedEntry,
+        mainRestartRecovery: canonicalPreviousEntry.mainRestartRecovery,
+      };
+    }
     if (!options.shellCallMutation) {
       // Whole-row bookkeeping can carry an older list. Only the fenced shell writer
       // changes it. Normal completion retires it when the terminal run identity matches.

@@ -16,7 +16,11 @@ import { danger } from "openclaw/plugin-sdk/runtime-env";
 import { racePromiseWithAbortSignal } from "openclaw/plugin-sdk/time-runtime";
 import type { Client } from "../internal/discord.js";
 import { withDiscordRequestAuthority } from "../internal/request-authority.js";
-import type { DiscordIngressDispatchResult, DiscordIngressLifecycle } from "./ingress.js";
+import type {
+  DiscordIngressDispatchResult,
+  DiscordIngressLifecycle,
+  DiscordIngressProvenance,
+} from "./ingress.js";
 import type { DiscordMessageEvent } from "./listeners.js";
 import { createDiscordLivePolicyReader, type DiscordLivePolicyReader } from "./live-policy.js";
 import { createDiscordAvatarResolver } from "./message-avatar.js";
@@ -27,11 +31,12 @@ import {
 } from "./message-forwarded.js";
 import type { DiscordMessagePreflightParams } from "./message-handler.preflight.types.js";
 import { resolveDiscordMessageText } from "./message-text.js";
+import { createDiscordRoomHistoryWatermarks } from "./room-history-watermark.js";
 import type { DiscordMonitorStatusSink } from "./status.js";
 
 type DiscordMessageHandlerParams = Omit<
   DiscordMessagePreflightParams,
-  "ackReactionScope" | "groupPolicy" | "data" | "client"
+  "ackReactionScope" | "groupPolicy" | "data" | "client" | "roomHistoryWatermarks"
 > & {
   readPolicy?: DiscordLivePolicyReader;
   setStatus?: DiscordMonitorStatusSink;
@@ -46,10 +51,15 @@ const loadMessageProcessRuntime = createLazyRuntimeModule(
   () => import("./message-handler.process.js"),
 );
 
+type DiscordMessageDispatchOptions = DiscordIngressProvenance & {
+  abortSignal?: AbortSignal;
+  turnAdoptionLifecycle?: DiscordIngressLifecycle;
+};
+
 type DiscordMessageDispatcher = (
   data: DiscordMessageEvent,
   client: Client,
-  options?: { abortSignal?: AbortSignal; turnAdoptionLifecycle?: DiscordIngressLifecycle },
+  options?: DiscordMessageDispatchOptions,
 ) => Promise<DiscordIngressDispatchResult | void>;
 
 type DiscordMessageDispatcherWithLifecycle = DiscordMessageDispatcher & {
@@ -59,6 +69,8 @@ type DiscordMessageDispatcherWithLifecycle = DiscordMessageDispatcher & {
     client: Client,
     signal: AbortSignal,
   ) => Promise<void>;
+  /** The one live policy reader for this account, shared with durable ingress. */
+  readPolicy: DiscordLivePolicyReader;
 };
 
 export function createDiscordMessageDispatcher(
@@ -120,7 +132,10 @@ export function createDiscordMessageDispatcher(
   const preflightMessage = async (
     data: DiscordMessageEvent,
     client: Client,
-    options: Pick<DiscordMessagePreflightParams, "abortSignal" | "batch" | "turnAdoptionLifecycle">,
+    options: Pick<
+      DiscordMessagePreflightParams,
+      "abortSignal" | "batch" | "turnAdoptionLifecycle" | "senderAccountVerified"
+    >,
   ) => {
     const policy = await readPolicy();
     const { preflightDiscordMessage } = await loadMessagePreflightRuntime();
@@ -131,6 +146,7 @@ export function createDiscordMessageDispatcher(
       readPolicy,
       isPolicyCurrent: policy.isCurrent,
       avatarResolver,
+      roomHistoryWatermarks,
       ackReactionScope:
         params.discordConfig?.ackReactionScope ??
         policy.cfg.messages?.ackReactionScope ??
@@ -139,12 +155,12 @@ export function createDiscordMessageDispatcher(
       client,
     });
   };
+  // The account's one watermark set: preflight hands it to every turn this dispatcher runs.
+  const roomHistoryWatermarks = createDiscordRoomHistoryWatermarks();
 
-  type DiscordDebounceEntry = {
+  type DiscordDebounceEntry = DiscordMessageDispatchOptions & {
     data: DiscordMessageEvent;
     client: Client;
-    abortSignal?: AbortSignal;
-    turnAdoptionLifecycle?: DiscordIngressLifecycle;
     debounceKey?: string;
     prepared?: Awaited<
       ReturnType<typeof import("./message-debounce.js").prepareDiscordDebounceSource>
@@ -201,6 +217,11 @@ export function createDiscordMessageDispatcher(
                     (entry) => entry.prepared?.source ?? { message: entry.data.message },
                   ),
                   turnAdoptionLifecycle: admissionLifecycle,
+                  // Frond (karmaterminal, #1564): a batch is the account's own post only if
+                  // every message in it is.
+                  ...(entries.every((entry) => entry.senderAccountVerified)
+                    ? { senderAccountVerified: true }
+                    : {}),
                 }),
               abortSignal,
             );
@@ -312,7 +333,7 @@ export function createDiscordMessageDispatcher(
   const dispatchMessage = async (
     data: DiscordMessageEvent,
     client: Client,
-    options?: { abortSignal?: AbortSignal; turnAdoptionLifecycle?: DiscordIngressLifecycle },
+    options?: DiscordMessageDispatchOptions,
   ): Promise<DiscordIngressDispatchResult> => {
     const abortSignal = options?.abortSignal
       ? AbortSignal.any([options.abortSignal, dispatcherShutdown.signal])
@@ -333,6 +354,7 @@ export function createDiscordMessageDispatcher(
         client,
         abortSignal,
         turnAdoptionLifecycle: options?.turnAdoptionLifecycle,
+        senderAccountVerified: options?.senderAccountVerified,
       };
       const channelId =
         data.message &&
@@ -439,6 +461,7 @@ export function createDiscordMessageDispatcher(
       }),
     );
   };
+  handler.readPolicy = readPolicy;
 
   handler.deactivate = async () => {
     dispatcherShutdown.abort(new Error("discord-message-handler-deactivated"));

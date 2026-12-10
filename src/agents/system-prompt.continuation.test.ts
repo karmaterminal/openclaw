@@ -29,6 +29,9 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
     it("teaches the `continue_work` tool first", () => {
       expect(prompt).toContain("`continue_work` tool");
       expect(prompt).toContain("structured `reason`");
+      expect(prompt).toContain(
+        "Use it for a next step you've chosen, not to wait or stand by; do not use it to idle or keep the session alive.",
+      );
     });
 
     it("mentions brackets only as fallback for continue_work", () => {
@@ -88,6 +91,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
 
     it("teaches the `request_compaction` tool", () => {
       expect(prompt).toContain("`request_compaction`");
+      expect(prompt).toContain("post-compaction shards as a bounded handoff for working state.");
     });
 
     it("says which return modes wake and which post, before the compaction section", () => {

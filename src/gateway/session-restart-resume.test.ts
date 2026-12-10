@@ -1029,6 +1029,13 @@ it("refuses recent source-less legacy cycles once and settles crash inputs", () 
         expect(entry).not.toHaveProperty("mainRestartRecovery");
         expect(entry).not.toHaveProperty("resumeAfterRestart");
       }
+      const retired = database.db
+        .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
+        .get("agent:main:retired");
+      expect(JSON.parse(String(retired?.entry_json)).mainRestartRecovery).toMatchObject({
+        cycleId: "retired",
+        tombstone: { reason: "stopped" },
+      });
       expect(dispatch).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining("Skipped restart resume for agent:main:legacy"),

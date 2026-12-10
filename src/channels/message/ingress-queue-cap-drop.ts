@@ -1,5 +1,8 @@
 import type { FollowupQueueDisposition } from "../../auto-reply/get-reply-options.types.js";
-import type { IngressNonRetryableFailure } from "./ingress-retry-policy.js";
+import {
+  INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE,
+  type IngressNonRetryableFailure,
+} from "./ingress-retry-policy.js";
 
 export const INGRESS_QUEUE_CAP_DROP_REASONS = [
   "queue-cap",
@@ -11,6 +14,17 @@ export const INGRESS_QUEUE_CAP_DROP_REASONS = [
 export class IngressQueueCapDropError extends Error {
   constructor(readonly reason: FollowupQueueDisposition) {
     super(`followup queue dropped source by cap policy (${reason})`);
+  }
+}
+
+/**
+ * Protected work fills the followup queue: retryable backpressure, never a failed attempt.
+ * Plugin SDK callers construct it, so the retry policy matches its code, not its class.
+ */
+export class IngressQueueBackpressureError extends Error {
+  readonly code = INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE;
+  constructor() {
+    super("followup queue capacity backpressure: protected work fills the cap");
   }
 }
 

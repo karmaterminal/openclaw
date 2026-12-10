@@ -19,6 +19,7 @@ import {
   findSessionControllerSourceMailbox,
 } from "../../../sessions/session-controller.mailbox.js";
 import { applyQueueDropPolicy, countPendingQueueItems } from "../../../utils/queue-helpers.js";
+import { isSenderInOwnerAllowFromList } from "../../command-owner-facts.js";
 import {
   carryPendingGroupHistory,
   preserveAmbientOverflowContext,
@@ -30,6 +31,7 @@ import {
   admitFollowupRunLifecycle,
   completeFollowupRunLifecycle,
   markFollowupRunEnqueued,
+  releaseBeforeTurnAdoptionRetry,
 } from "./lifecycle.js";
 import { followupSourceRunners, getExistingFollowupQueue, getFollowupQueue } from "./state.js";
 import {
@@ -90,7 +92,7 @@ export function enqueueFollowupRun(
     run.disableCollectBatching = true;
     run.protectFromQueueOverflow = true;
   }
-  if (options.position === "front") {
+  if (options.position === "front" || isConfiguredOwnerAccountRoomEvent(run)) {
     run.protectFromQueueOverflow = true;
   }
   // Peek before getFollowupQueue: rejecting a redelivery after the original
@@ -210,19 +212,16 @@ export function enqueueFollowupRun(
       });
       const lifecycle = run.turnAdoptionLifecycle;
       if (lifecycle) {
-        const onAbandoned = lifecycle.onAbandoned;
-        lifecycle.onAbandoned = () => {
+        const releaseRecentSource = () => {
           if (mailbox.recentSources.get(recentMessageIdKey)?.inputInstance === inputInstance) {
             mailbox.recentSources.delete(recentMessageIdKey);
           }
-          return onAbandoned?.();
         };
+        releaseBeforeTurnAdoptionRetry(lifecycle, releaseRecentSource);
         const onDropped = lifecycle.onDropped;
         if (onDropped) {
           lifecycle.onDropped = (reason) => {
-            if (mailbox.recentSources.get(recentMessageIdKey)?.inputInstance === inputInstance) {
-              mailbox.recentSources.delete(recentMessageIdKey);
-            }
+            releaseRecentSource();
             return onDropped(reason);
           };
         }
@@ -274,6 +273,15 @@ function settleFollowupQueueRefusal(
   queue: ReturnType<typeof getFollowupQueue>,
   run: FollowupRun,
 ): void {
+  // Frond (karmaterminal, #1564): the configured owner's room message, posted from the owner's own
+  // account, is never lost to capacity. Under every policy, drop:new included, its refusal is
+  // retryable backpressure that spends no retry budget; the ingress owner paces the retry. Requests
+  // and other senders keep their accounting.
+  if (isConfiguredOwnerAccountRoomEvent(run)) {
+    run.onQueueDisposition?.("queue-cap");
+    completeFollowupRunLifecycle(run, "backpressure");
+    return;
+  }
   let protectedPendingCount = 0;
   for (const item of queue.items) {
     if (!queue.inFlight.has(item) && item.protectFromQueueOverflow === true) {
@@ -291,6 +299,47 @@ function settleFollowupQueueRefusal(
   completeFollowupRunLifecycle(
     run,
     reason === "queue-cap-new" ? { kind: "dropped", reason } : undefined,
+  );
+}
+
+// Frond (karmaterminal, #1564): channels whose plugins set account provenance (senderAccountVerified)
+// from verified platform account metadata. Every other channel is unsupported, so its owner's room
+// message stays ambient: Feishu and Mattermost, whose bot flags were not reviewed as provenance, and
+// the channels with no such signal, among them iMessage, IRC, LINE, Microsoft Teams, Signal, SMS and
+// WhatsApp. A plugin outside this set gains nothing by setting the fact.
+const OWNER_ACCOUNT_PROVENANCE_CHANNELS: ReadonlySet<string> = new Set([
+  "discord",
+  "slack",
+  "telegram",
+]);
+
+// Frond (karmaterminal, #1564): queue policy for this cut, not a criterion for whose words count. The
+// configured owner's unaddressed room message, posted from the owner's own account, is not ambient
+// chatter. The owner's accounts are the sender ids in messages.groupChat.ownerQueueProtectionAccounts,
+// which is unset (nobody protected) by default and never derived from command authority:
+// commands.ownerAllowFrom, the owner bit, operator.admin scope and operator profiles grant nothing
+// here. The channel must also have verified that the account itself posted it, not a bot or app
+// account, webhook, relay or proxy speaking for it; absent or ambiguous provenance is not protected.
+// Agent and Gateway traffic stays bounded by ordinary ambient discard and the cap on purpose: Gateway
+// error storms have flooded rooms. A designated agent lane would need its own authenticated,
+// storm-safe contract (loop and rate limits, a circuit breaker); it is not part of this policy.
+function isConfiguredOwnerAccountRoomEvent(run: FollowupRun): boolean {
+  const execution = run.run;
+  return (
+    run.currentInboundEventKind === "room_event" &&
+    execution.senderAccountVerified === true &&
+    OWNER_ACCOUNT_PROVENANCE_CHANNELS.has(execution.messageProvider ?? "") &&
+    isSenderInOwnerAllowFromList(
+      execution.config,
+      {
+        channel: execution.messageProvider,
+        accountId: execution.agentAccountId,
+        senderId: execution.senderId,
+        senderE164: execution.senderE164,
+      },
+      // Always a list: the matcher reads commands.ownerAllowFrom when given none.
+      execution.config.messages?.groupChat?.ownerQueueProtectionAccounts ?? [],
+    )
   );
 }
 

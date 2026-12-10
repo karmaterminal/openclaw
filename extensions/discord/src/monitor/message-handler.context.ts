@@ -47,6 +47,7 @@ import type { DiscordMediaInfo } from "./message-media.js";
 import { formatDiscordMessageHistoryText, resolveDiscordMessageText } from "./message-text.js";
 import { buildDirectLabel, buildGuildLabel, resolveReplyContext } from "./reply-context.js";
 import { buildDiscordRoutePeer } from "./route-resolution.js";
+import { isDiscordAccountOwnPost, resolveDiscordWebhookId } from "./sender-identity.js";
 import { resolveDiscordAutoThreadReplyPlan, resolveDiscordThreadStarter } from "./threading.js";
 import {
   DISCORD_ATTACHMENT_IDLE_TIMEOUT_MS,
@@ -401,7 +402,7 @@ export async function buildDiscordMessageProcessContext(params: {
     return null;
   }
   const lastRouteTo = dmConversationTarget ?? effectiveTo;
-  const inboundHistory = shouldIncludeChannelHistory
+  const recentHistory = shouldIncludeChannelHistory
     ? buildInboundHistoryFromEntries({
         entries: visibleChannelHistory ?? [],
         limit: historyLimit,
@@ -410,6 +411,8 @@ export async function buildDiscordMessageProcessContext(params: {
   const originatingTo = autoThreadContext?.OriginatingTo ?? dmConversationTarget ?? replyTarget;
   const effectiveSessionKey =
     boundSessionKey ?? autoThreadContext?.SessionKey ?? threadKeys.sessionKey;
+  // Every turn feeds the watermark of the transcript it runs in, per channel or thread.
+  const roomHistoryScope = { sessionKey: effectiveSessionKey, channelId: messageChannelId };
   const effectivePreviousTimestamp =
     effectiveSessionKey === route.sessionKey
       ? previousTimestamp
@@ -436,6 +439,13 @@ export async function buildDiscordMessageProcessContext(params: {
     return null;
   }
 
+  // Room events re-read the same backlog turn after turn, so only they mark it seen or new;
+  // mention turns keep today's history. Read last, next to dispatch, where the turn begins:
+  // a turn dispatched in between is missed and its messages read new, as without watermarks.
+  const inboundHistory =
+    recentHistory && isGuildMessage && ctx.inboundEventKind === "room_event"
+      ? ctx.roomHistoryWatermarks.markHistory(roomHistoryScope, recentHistory)
+      : recentHistory;
   const ctxPayload = await ctx.buildContext({
     channelIngress,
     channel: "discord",
@@ -454,7 +464,14 @@ export async function buildDiscordMessageProcessContext(params: {
       roles: memberRoleIds,
       displayLabel: senderLabel,
       // PluralKit replaces bot authors with human identity; mark only genuine non-PluralKit bots.
-      isBot: author.bot && !sender.isPluralKit ? true : undefined,
+      // Frond (karmaterminal, #1415): a webhook post authenticates no account, and proxies such as
+      // PluralKit relay humans through one, so only a bot account's own post is a bot.
+      isBot:
+        author.bot && !sender.isPluralKit && !resolveDiscordWebhookId(message) ? true : undefined,
+      // Frond (karmaterminal, #1564): provenance is the host's pre-hook fact; the delivered
+      // message must also still read as that account's own post.
+      accountVerified:
+        ctx.senderAccountVerified && isDiscordAccountOwnPost(author, message) ? true : undefined,
     },
     conversation: {
       kind: isGroupDm ? "group" : isDirectMessage ? "direct" : "channel",
@@ -605,6 +622,7 @@ export async function buildDiscordMessageProcessContext(params: {
   return {
     ctxPayload,
     persistedSessionKey,
+    roomHistoryScope,
     record: {
       updateLastRoute: {
         sessionKey: persistedSessionKey,

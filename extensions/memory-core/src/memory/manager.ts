@@ -41,7 +41,11 @@ import { waitForMemoryReindexLock } from "./manager-reindex-lock.js";
 import type { MemoryIndexIdentityState } from "./manager-reindex-state.js";
 import * as searchMaintenance from "./manager-search-maintenance.js";
 import { MemorySearchOrchestration } from "./manager-search-orchestration.js";
-import { collectMemoryStatusSnapshot, resolveStatusProviderInfo } from "./manager-status-state.js";
+import {
+  collectMemoryStatusSnapshot,
+  resolveMemoryBatchStatus,
+  resolveStatusProviderInfo,
+} from "./manager-status-state.js";
 import type { MemoryEmbeddingBatchConfig } from "./manager-sync-base.js";
 import {
   MemoryTargetedSessionSyncQueue,
@@ -312,6 +316,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
             log.warn("memory session startup catch-up failed: " + String(err));
           },
         );
+        this.startOrphanReindexShadowCleanup();
       });
     }
   }
@@ -649,13 +654,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
         loadError: this.vector.loadError,
         dims: this.vector.dims,
       },
-      batch: {
-        ...this.batch,
-        failures: this.batchFailure.count,
-        limit: this.batchFailureLimit,
-        lastError: this.batchFailure.lastError,
-        lastProvider: this.batchFailure.lastProvider,
-      },
+      batch: resolveMemoryBatchStatus(this.batch, this.batchFailure, this.batchFailureLimit),
       custom: {
         watcher: this.memoryWatcherHealth,
         llamaCppRuntime: getLocalEmbeddingRuntimeFacts(this.provider),
@@ -665,6 +664,7 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
         indexIdentity: this.indexIdentityState,
         automaticRebuildNotice: this.automaticRebuildNotice,
         embeddingRefusal: refusal,
+        reindexFailure: this.reindexResourceFailure ?? undefined,
       },
     };
   }

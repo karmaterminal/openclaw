@@ -3,9 +3,13 @@
  *
  * Channel-specific non-retryable classification stays out of core; pass it in.
  */
-import { collectNestedErrorCandidates } from "@openclaw/normalization-core/error-coercion";
+import {
+  collectNestedErrorCandidates,
+  extractErrorCode,
+} from "@openclaw/normalization-core/error-coercion";
 import { PreparedModelRuntimeRecoveryError } from "../../agents/prepared-model-runtime-admission-errors.js";
 import { InboundDedupePendingError } from "../../auto-reply/reply/inbound-dedupe-error.js";
+import { SESSION_RESTART_RECOVERY_TOMBSTONE_ERROR_CODE } from "../../config/sessions/work-start-error.js";
 import { computeBackoff } from "../../infra/backoff.js";
 import { pruneMapToMaxSize } from "../../infra/map-size.js";
 
@@ -13,6 +17,8 @@ export const DEFAULT_INGRESS_RETRY_MAX_ATTEMPTS = 8;
 export const DEFAULT_INGRESS_RETRY_DEAD_LETTER_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_INGRESS_RETRY_BASE_MS = 1_000;
 export const DEFAULT_INGRESS_RETRY_MAX_MS = 3 * 60_000;
+/** The code IngressQueueBackpressureError carries; matched by code, not class, across the Plugin SDK. */
+export const INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE = "INGRESS_QUEUE_BACKPRESSURE";
 const MAX_RECOVERY_RETRIES = 4_096;
 // Allow normal queue waits beyond the five-minute stall timeout, but never hide a stuck lane forever.
 const MAX_PENDING_CUSTODY_MS = 30 * 60_000;
@@ -115,9 +121,14 @@ export function resolveIngressFailureDisposition(params: {
   const errors = collectNestedErrorCandidates(params.err);
   const previousRetry = params.event.retry;
   const pendingSince = previousRetry?.pendingSince ?? now;
+  // Queue backpressure lasts as long as protected work fills the cap, so it alone never dead-letters.
+  const backpressure = errors.some(
+    (error) => extractErrorCode(error) === INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE,
+  );
   if (
-    now - pendingSince < MAX_PENDING_CUSTODY_MS &&
-    errors.some((error) => error instanceof InboundDedupePendingError)
+    backpressure ||
+    (now - pendingSince < MAX_PENDING_CUSTODY_MS &&
+      errors.some((error) => error instanceof InboundDedupePendingError))
   ) {
     const pendingDelayMs = Math.min(
       (previousRetry?.pendingDelayMs ?? DEFAULT_INGRESS_RETRY_BASE_MS / 2) * 2,
@@ -130,7 +141,7 @@ export function resolveIngressFailureDisposition(params: {
       recordAttempt: false,
       retry: {
         recoveryFailures: previousRetry?.recoveryFailures ?? 0,
-        pendingSince,
+        ...(backpressure ? {} : { pendingSince }),
         pendingDelayMs,
         nextEligibleAt: now + pendingDelayMs,
       },
@@ -163,9 +174,14 @@ export function resolveIngressFailureDisposition(params: {
       retry: { recoveryFailures, nextEligibleAt: recovery.nextEligibleAt },
     };
   }
-  const reason = shouldDeadLetterRetryableIngressEvent(params.event, attempt, params.config, now)
-    ? "retry-limit-exceeded"
-    : undefined;
+  // Retrying a terminal generation blocks the authorized reset behind it.
+  const reason = errors.some(
+    (error) => extractErrorCode(error) === SESSION_RESTART_RECOVERY_TOMBSTONE_ERROR_CODE,
+  )
+    ? "restart-recovery-tombstone"
+    : shouldDeadLetterRetryableIngressEvent(params.event, attempt, params.config, now)
+      ? "retry-limit-exceeded"
+      : undefined;
   return reason
     ? { kind: "fail", reason, message, attempt }
     : {

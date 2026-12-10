@@ -5,6 +5,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { cleanupTempDirs, makeTempDir } from "../../test/helpers/temp-dir.js";
+import { resolveSessionWorkStartBlock } from "../config/sessions/session-work-start.js";
 import { sha256Hex } from "../infra/crypto-digest.js";
 import { loadSqliteVecExtension } from "../infra/database-engine/sqlite-vec.js";
 import { openNodeSqliteDatabase, requireNodeSqlite } from "../infra/node-sqlite.js";
@@ -559,6 +560,19 @@ describe("openclaw agent database", () => {
     );
     const { DatabaseSync } = requireNodeSqlite();
     const before = new DatabaseSync(databasePath);
+    const tombstone = {
+      reason: "delegated recovery sender authority is unavailable",
+      recoveredSessionId: "successor-id",
+      recoveredSessionKey: "agent:main:successor",
+    };
+    const retainedEntry = JSON.stringify({
+      sessionId: "captured-session",
+      updatedAt: 1,
+      mainRestartRecovery: { cycleId: "old-cycle", tombstone },
+    });
+    before
+      .prepare("UPDATE session_nodes SET entry_json = ? WHERE session_key = ?")
+      .run(retainedEntry, CAPTURED_SESSION.sessionKey);
     before
       .prepare(
         "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
@@ -607,7 +621,18 @@ describe("openclaw agent database", () => {
       migrated.db
         .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
         .get(CAPTURED_SESSION.sessionKey),
-    ).toEqual({ entry_json: CAPTURED_SESSION.entryJson });
+    ).toEqual({ entry_json: retainedEntry });
+    const persistedEntry = JSON.parse(
+      String(
+        migrated.db
+          .prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?")
+          .get(CAPTURED_SESSION.sessionKey)?.entry_json,
+      ),
+    );
+    expect(persistedEntry.mainRestartRecovery.tombstone).toEqual(tombstone);
+    expect(resolveSessionWorkStartBlock(CAPTURED_SESSION.sessionKey, persistedEntry)?.reason).toBe(
+      "restart_tombstone",
+    );
     closeOpenClawAgentDatabasesForTest();
     const after = new DatabaseSync(databasePath, { readOnly: true });
     const finalCounts = counts(after);

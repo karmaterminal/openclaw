@@ -2,7 +2,11 @@ import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import type { ReplyPayload } from "../../shared/reply-payload.types.js";
 import type { DeliveryContext } from "../../utils/delivery-context.types.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../../utils/message-channel.js";
-import { copyReplyPayloadMetadata, setReplyPayloadMetadata } from "../reply-payload.js";
+import {
+  copyReplyPayloadMetadata,
+  isAgentRunFailurePayload,
+  setReplyPayloadMetadata,
+} from "../reply-payload.js";
 import type { SessionEventOptions, SessionEventTarget } from "./session-event-contract.js";
 import { getSessionEventRuntimeConfig } from "./session-event-target.js";
 
@@ -18,6 +22,19 @@ type SessionEventDeliveryParams = Pick<
   | "beforeDeliver"
   | "assertCurrent"
 >;
+
+export function isDeliveryWithheld(
+  options: Pick<SessionEventOptions, "deliver" | "source" | "scheduledAutomation">,
+  target: Pick<SessionEventTarget, "deliver"> | undefined,
+  payload: ReplyPayload,
+): boolean {
+  return (
+    options.deliver === false ||
+    target?.deliver === false ||
+    ((options.source === "cron" || options.scheduledAutomation !== undefined) &&
+      isAgentRunFailurePayload(payload))
+  );
+}
 
 async function prepareSessionEventDelivery(
   route: DeliveryContext,
@@ -94,6 +111,7 @@ export function createSessionEventReplyDelivery(params: {
       const route = state.channelRoute;
       if (
         !route ||
+        isDeliveryWithheld(params.options, params.target(), payload) ||
         (params.options.suppressErrorDelivery && payload.isError === true) ||
         (kind === "final" && params.sourceReplyDelivered())
       ) {

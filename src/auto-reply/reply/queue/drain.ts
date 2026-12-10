@@ -33,7 +33,13 @@ import { AgentDatabaseExecutionAdmissionClosedError } from "../../../state/agent
 import { buildCollectPrompt } from "../../../utils/queue-helpers.js";
 import { bindCommandOwnerAuthority } from "../../command-owner-authority.js";
 import { attachAmbientOverflowContext, attachPendingGroupHistory } from "./ambient-context.js";
-import { collectRuntimeMetadata, resolveFollowupReplyDeliveryKey } from "./delivery-context.js";
+import {
+  collectRuntimeMetadata,
+  isRoomAggregateBatch,
+  resolveFollowupDeliveryStorageKey,
+  resolveFollowupReplyDeliveryKey,
+  resolveRoomAggregateExecution,
+} from "./delivery-context.js";
 import { runOutsideAdmittedTurnScopes } from "./drain-admission-scope.js";
 import {
   buildCollectTranscriptInput,
@@ -47,9 +53,11 @@ import {
 import {
   admitFollowupRunLifecycle,
   completeFollowupRunLifecycle,
+  isFollowupRunAdopted,
   retireFollowupRunCancellation,
   updateFollowupRetryHeartbeats,
 } from "./lifecycle.js";
+import { deferRoomAggregateForUnauditedPlugins } from "./room-aggregate-plugin-gate.js";
 import { followupQueueSources, followupSourceRunners } from "./state.js";
 import { isFollowupRunAborted, type FollowupRun } from "./types.js";
 
@@ -85,7 +93,14 @@ export function handoffCompletedSourceReply(operation: ReplyOperation, source: F
   ]);
 }
 
-function resolveCollectedRun(items: readonly FollowupRun[], source: FollowupRun["run"]) {
+function resolveCollectedRun(
+  items: readonly FollowupRun[],
+  source: FollowupRun["run"],
+  crossSender: boolean,
+) {
+  if (crossSender) {
+    return resolveRoomAggregateExecution(source);
+  }
   const participantComparison = compareChannelAdmissionParticipants(
     items.map((item) => item.channelAdmissionEvidence),
   );
@@ -157,6 +172,10 @@ async function executeClaim(
     attachPendingGroupHistory(item);
     attachAmbientOverflowContext(item);
   }
+  const mixedSenders =
+    sources.length > 1 && new Set(sources.map(resolveFollowupDeliveryStorageKey)).size > 1;
+  const crossSender = mixedSenders && isRoomAggregateBatch(sources);
+  const refuseMixedClaim = mixedSenders && !crossSender;
   const settleSources = async (outcome?: "consumed") => {
     for (const item of sources) {
       completeFollowupRunLifecycle(item, outcome);
@@ -164,8 +183,9 @@ async function executeClaim(
     await Promise.all(sources.flatMap((item) => item.controllerInput?.custody.settling ?? []));
   };
   let run = source;
-  // Collect and overflow batches render the same way: every source keeps its full text.
-  if (sources.length > 1) {
+  if (!refuseMixedClaim && sources.length > 1) {
+    const execution = resolveCollectedRun(sources, source.run, crossSender);
+    const recorder = createCollectUserTurnTranscriptRecorder(sources, execution);
     run = {
       ...source,
       ...resolveOriginRoutingMetadata(sources),
@@ -177,8 +197,9 @@ async function executeClaim(
         renderItem: renderCollectItem,
       }),
       transcriptPrompt: buildCollectTranscriptInput(sources).text,
-      userTurnTranscriptRecorder: createCollectUserTurnTranscriptRecorder(sources),
-      run: resolveCollectedRun(sources, source.run),
+      userTurnTranscriptRecorder: recorder,
+      run: execution,
+      memoryAudienceSenderIsOwner: crossSender ? undefined : source.memoryAudienceSenderIsOwner,
       controllerInput: source.controllerInput,
       controllerClaim: claim,
       turnAdoptionLifecycle: {
@@ -197,6 +218,21 @@ async function executeClaim(
   let pluginUnavailable = false;
   let executionFailed = false;
   try {
+    if (refuseMixedClaim) {
+      for (const item of sources) {
+        item.disableCollectBatching = true;
+      }
+      const retry = deferSessionControllerClaimBeforeExecution(claim);
+      defaultRuntime.error?.(
+        `mailbox refused a mixed claim for ${queue.key}: not every member may run as the room ` +
+          `baseline; ${sources.length} members ${retry ? "retry alone" : "released unadopted"}`,
+      );
+      return;
+    }
+    // Frond (karmaterminal, #1415): a plugin activated since selection splits the room again.
+    if (crossSender && deferRoomAggregateForUnauditedPlugins(claim, source.run)) {
+      return;
+    }
     if (admissionSessionRebind && run.run.sessionId === admissionSessionRebind.from) {
       run = { ...run, admissionSessionId: admissionSessionRebind.to };
     }
@@ -282,9 +318,14 @@ async function executeClaim(
         continue;
       }
       try {
+        // A run that returned normally without adopting this source never started
+        // its model/tool work: it releases the source (an aborted owner cancels, an
+        // unadmitted one abandons) instead of consuming its durable claim. Throws
+        // keep upstream's no-replay rule unless the producer refused explicitly.
+        const unadopted = !executionFailed && !isFollowupRunAdopted(item);
         completeFollowupRunLifecycle(
           item,
-          preparationRefused || (executionFailed && item.turnAdoptionLifecycle)
+          preparationRefused || (executionFailed && item.turnAdoptionLifecycle) || unadopted
             ? undefined
             : "consumed",
         );
@@ -392,7 +433,8 @@ export async function dropAbortedFollowups(
     if (source.controllerInput) {
       trackSessionControllerSourceWork(source.controllerInput, presentation);
     }
-    completeFollowupRunLifecycle(source);
+    // The owner aborted before admission: settle as cancelled, not abandoned.
+    completeFollowupRunLifecycle(source, "cancelled");
     try {
       await presentation;
     } catch (error) {

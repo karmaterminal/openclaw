@@ -7,6 +7,7 @@ import fs, { readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
+import { resolveSessionWorkStartBlock } from "../config/sessions/session-work-start.js";
 import { inspectScopedMigrationSnapshot } from "../infra/sqlite-migration-scoped-snapshot.js";
 import { withoutAgentActiveEventFacts } from "../state/openclaw-agent-active-event-facts-schema.js";
 import { withoutAgentColdNavigation } from "../state/openclaw-agent-cold-navigation-schema.js";
@@ -35,7 +36,7 @@ function readCapturedAgentSchema(version: number): string {
   );
 }
 
-function stageAgentDatabase(pathname: string, version: number) {
+function stageAgentDatabase(pathname: string, version: number, capturedDdl?: string) {
   fs.mkdirSync(path.dirname(pathname), { recursive: true });
   const database = new DatabaseSync(pathname);
   // Upstream's 37 and 38 predate its 39 transcript payload constraint, 40 receipt table, 41
@@ -49,23 +50,24 @@ function stageAgentDatabase(pathname: string, version: number) {
   const upstream40 = withoutAgentActiveEventFacts(upstream41);
   const upstream39 = withoutAgentCreationOperations(upstream40);
   database.exec(
-    version < 39
-      ? withoutAgentColdNavigation(upstream39)
-      : version < 40
-        ? upstream39
-        : version < 41
-          ? upstream40
-          : version < 42
-            ? upstream41
-            : version < 43
-              ? upstream42
-              : version < 44
-                ? upstream43
-                : version < 45
-                  ? upstream44
-                  : upstream45,
+    capturedDdl ??
+      (version < 39
+        ? withoutAgentColdNavigation(upstream39)
+        : version < 40
+          ? upstream39
+          : version < 41
+            ? upstream40
+            : version < 42
+              ? upstream41
+              : version < 43
+                ? upstream42
+                : version < 44
+                  ? upstream43
+                  : version < 45
+                    ? upstream44
+                    : upstream45),
   );
-  if (version < 43) {
+  if (version < 43 && !capturedDdl) {
     database.exec("DROP TABLE session_pending_inputs");
   }
   database.exec(`
@@ -79,6 +81,78 @@ function stageAgentDatabase(pathname: string, version: number) {
   `);
   return database;
 }
+
+it("preserves a fork-42 restart tombstone through Doctor v48 and backup restore", async () => {
+  await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    openOpenClawStateDatabase({ env: state.env });
+    const pathname = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
+    const ddl = readFileSync(
+      new URL("../../test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql", import.meta.url),
+      "utf8",
+    );
+    using database = stageAgentDatabase(pathname, 42, ddl);
+    const tombstone = {
+      reason: "delegated recovery sender authority is unavailable",
+      recoveredSessionId: "successor-id",
+      recoveredSessionKey: "agent:main:successor",
+    };
+    database
+      .prepare("UPDATE session_nodes SET entry_json = ? WHERE session_key = 'agent:main:main'")
+      .run(
+        JSON.stringify({
+          sessionId: "kept",
+          updatedAt: 1,
+          mainRestartRecovery: { cycleId: "old-cycle", tombstone },
+        }),
+      );
+    const original = readStore(database);
+    const migration = {
+      kind: "agent" as const,
+      agentId: "main",
+      path: pathname,
+      foundVersion: 42,
+      supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+    };
+    const tables = resolveSchemaMigrationBackupTables(migration)!;
+    await withMaintenance(async () => {
+      await assertSqliteMigrationScopePreserved(database, tables, async () => {
+        const result = await prepareDoctorDatabaseMigrations({
+          env: state.env,
+          pendingMigrations: [migration],
+          pendingDatabasePaths: [pathname],
+          databasePaths: [pathname],
+          agentDatabaseTargets: [
+            { agentId: "main", path: pathname, realPath: pathname, source: "disk" },
+          ],
+        });
+        expect(result.warnings).toEqual([]);
+      });
+    });
+    await closeOpenClawAgentDatabasesAsync();
+    const migrated = readStore(database);
+    expect(migrated.userVersion).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
+    expect(migrated.sessions).toEqual(original.sessions);
+    const entry = JSON.parse(
+      String(
+        database
+          .prepare("SELECT entry_json FROM session_nodes WHERE session_key = 'agent:main:main'")
+          .get()?.entry_json,
+      ),
+    );
+    expect(entry.mainRestartRecovery.tombstone).toEqual(tombstone);
+    expect(resolveSessionWorkStartBlock("agent:main:main", entry)?.reason).toBe(
+      "restart_tombstone",
+    );
+    const archive = fs
+      .readdirSync(path.dirname(pathname))
+      .find((name) => name.endsWith(".scoped.bak"));
+    expect(archive).toBeDefined();
+    const backupPath = path.join(path.dirname(pathname), archive!);
+    await restoreDoctorMigrationBackup({ sourcePath: pathname, backupPath, env: state.env });
+    using restored = new DatabaseSync(pathname, { readOnly: true });
+    expect(readStore(restored)).toEqual(original);
+  });
+});
 
 function readStore(database: DatabaseSync) {
   const hasAuthority =

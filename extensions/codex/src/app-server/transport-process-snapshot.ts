@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { open, readdir, readFile } from "node:fs/promises";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import {
   DarwinProcessInspectionError,
   readDarwinProcessSnapshot,
@@ -111,11 +111,16 @@ export async function readCodexAppServerProcess(
 export async function readCodexAppServerProcessCommand(
   observed: PosixProcess,
   deadline: number,
-  purpose?: "startup",
+  purposeOrScopeLauncher?: "startup" | { command: string; args: readonly string[] },
 ): Promise<string> {
   let output: string;
   if (process.platform === "linux") {
     const buffer = Buffer.allocUnsafe(4096);
+    const scopeLauncher =
+      typeof purposeOrScopeLauncher === "object" ? purposeOrScopeLauncher : undefined;
+    const launcherCommand = scopeLauncher
+      ? [scopeLauncher.command, ...scopeLauncher.args].join(" ").trim()
+      : undefined;
     let pending = false;
     do {
       const command = await withinInspectionDeadline(deadline, () =>
@@ -123,8 +128,7 @@ export async function readCodexAppServerProcessCommand(
       ).catch((error: unknown) => {
         throw inspectionFailure(error);
       });
-      // Linux can expose zero command bytes during exec startup. Wait only for
-      // that state, with the original identity and deadline, including the final read.
+
       if (command.length === 0 || pending) {
         const current = await readCodexAppServerProcess(observed.pid, deadline);
         if (
@@ -138,14 +142,17 @@ export async function readCodexAppServerProcessCommand(
         }
       }
       output = command.toString("utf8").split("\0").join(" ").trim();
-      pending = command.length === 0;
-      if (pending) {
+      const launching = output === launcherCommand;
+      pending = command.length === 0 || launching;
+      if (launching) {
+        await delay(5);
+      } else if (pending) {
         await setImmediate();
       }
     } while (pending);
   } else if (process.platform === "darwin") {
     output = await readDarwinProcessCommandLine(
-      purpose === "startup" ? observed : observed.pid,
+      purposeOrScopeLauncher === "startup" ? observed : observed.pid,
       deadline,
     ).catch((error: unknown) => {
       throw inspectionFailure(error);

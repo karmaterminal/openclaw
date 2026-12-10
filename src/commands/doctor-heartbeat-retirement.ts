@@ -19,6 +19,8 @@ import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths
 import {
   collectHeartbeatCadenceMigrationFindings,
   ensureHeartbeatMonitorJobs,
+  isHeartbeatOwnerFinding,
+  isHeartbeatOwnerRefusalFinding,
 } from "./doctor-heartbeat-cadence-migration.js";
 import { decodeDoctorHeartbeatJobRows } from "./doctor-heartbeat-jobs.js";
 import {
@@ -31,6 +33,10 @@ import {
 import { resolveHeartbeatAutomationModel } from "./doctor-heartbeat-model.js";
 import { resolveDoctorHeartbeatReceiptJob } from "./doctor-heartbeat-monitors.js";
 import { migrateHeartbeatOutcomes } from "./doctor-heartbeat-outcome-migration.js";
+import {
+  applyHeartbeatOwnerBackfill,
+  planHeartbeatOwnerBackfill,
+} from "./doctor-heartbeat-owner.js";
 import {
   collectHeartbeatScratchMigrationFindings,
   maybeMigrateHeartbeatFilesToScratch,
@@ -66,7 +72,11 @@ export async function retireHeartbeatWithDoctor(
     collectHeartbeatCadenceMigrationFindings(cfg, env),
     collectHeartbeatScratchMigrationFindings(cfg, env),
   ]);
-  if (isDeepStrictEqual(next, cfg) && !cadenceFindings.length && !scratchFindings.length) {
+  if (
+    isDeepStrictEqual(next, cfg) &&
+    cadenceFindings.every(isHeartbeatOwnerRefusalFinding) &&
+    !scratchFindings.length
+  ) {
     await migrateHeartbeatOutcomes(cfg, env);
     return next;
   }
@@ -76,6 +86,12 @@ export async function retireHeartbeatWithDoctor(
     storePath,
     env,
     scratchFindings.flatMap((finding) => (finding.target ? [finding.target] : [])),
+  );
+  // Conversion stamps new monitors; this records owners for monitors converted before stamping.
+  const recordedOwners = applyHeartbeatOwnerBackfill(
+    await planHeartbeatOwnerBackfill(cfg, storePath, env),
+    storePath,
+    env,
   );
   const scratch = await maybeMigrateHeartbeatFilesToScratch({ cfg, env, shouldRepair: true });
   if (scratch.warnings.length) {
@@ -212,6 +228,12 @@ export async function retireHeartbeatWithDoctor(
     note(cutoverWarnings.map(sanitizeDoctorNote).join("\n"), "Doctor warnings");
     onWarnings?.(cutoverWarnings);
   }
+  if (recordedOwners) {
+    note(
+      `Recorded the room conversation as owner of ${recordedOwners} migrated heartbeat automation${recordedOwners === 1 ? "" : "s"}. That conversation can now change its prompt and tools, and its runs use that conversation's authority instead of operator scheduling.`,
+      "Doctor changes",
+    );
+  }
   if (repairedTaskPrompts) {
     note(
       `Updated migrated heartbeat task quiet replies: ${repairedTaskPrompts}.`,
@@ -283,7 +305,7 @@ export async function maybeMigrateHeartbeatCadenceToCron(params: {
   env?: NodeJS.ProcessEnv;
 }): Promise<{ changes: string[]; warnings: string[] }> {
   const findings = await collectHeartbeatRetirementFindings(params.cfg, params.env);
-  if (!params.shouldRepair || !findings.length) {
+  if (!params.shouldRepair || findings.every(isHeartbeatOwnerRefusalFinding)) {
     return { changes: [], warnings: findings.map((finding) => finding.message) };
   }
   try {
@@ -294,10 +316,15 @@ export async function maybeMigrateHeartbeatCadenceToCron(params: {
     if (warnings.length) {
       return { changes: [], warnings };
     }
-    const changes = [
-      "Converted legacy heartbeat cadence to ordinary editable automations; recorded one-way provisioning receipts.",
-    ];
-    note(changes.join("\n"), "Doctor changes");
+    // An owner-only pass reports its own change note; nothing was converted.
+    const changes = findings.every(isHeartbeatOwnerFinding)
+      ? []
+      : [
+          "Converted legacy heartbeat cadence to ordinary editable automations; recorded one-way provisioning receipts.",
+        ];
+    if (changes.length) {
+      note(changes.join("\n"), "Doctor changes");
+    }
     return { changes, warnings: [] };
   } catch (error) {
     const warnings = [formatErrorMessage(error)];

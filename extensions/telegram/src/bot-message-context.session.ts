@@ -21,6 +21,7 @@ import type {
   TelegramMediaRef,
   TelegramMessageContextSessionRuntime,
 } from "./bot-message-context.types.js";
+import { buildTelegramSenderFacts } from "./bot/body-helpers.js";
 import {
   buildGroupLabel,
   buildSenderLabel,
@@ -535,12 +536,11 @@ export async function buildTelegramInboundContextPayload(
     messageId,
     timestamp: messageTimestamp,
     from: telegramFrom,
-    sender: {
-      ...(senderId ? { id: senderId } : {}),
+    sender: buildTelegramSenderFacts(msg, {
+      id: senderId,
       name: senderName,
-      username: senderUsername || undefined,
-      isBot: msg.from?.is_bot,
-    },
+      username: senderUsername,
+    }),
     conversation: {
       avatar: params.conversationAvatar,
       kind: conversationKind,

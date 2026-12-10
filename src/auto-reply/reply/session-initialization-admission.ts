@@ -10,6 +10,7 @@ import type { SessionAdmissionTransition } from "../../config/sessions/session-a
 import { resolveSessionKey } from "../../config/sessions/session-key.js";
 import { resolveSessionStorePathForScope } from "../../config/sessions/session-store-path.js";
 import { resolveSessionWorkStartBlock } from "../../config/sessions/session-work-start.js";
+import { SessionRestartRecoveryTombstoneError } from "../../config/sessions/work-start-error.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import type { SessionBindingRecord } from "../../infra/outbound/session-binding-service.js";
 import { isPluginOwnedSessionBindingRecord } from "../../plugins/conversation-binding-metadata.js";
@@ -97,15 +98,29 @@ export function assertReplySessionInitializationAllowed(
   sessionKey: string,
   entry: Parameters<typeof resolveSessionWorkStartBlock>[1],
   params: Pick<InitSessionStateParams, "providerReviewAcknowledgment">,
-  resetTriggered: boolean,
+  reset: {
+    ctx: InitSessionStateParams["ctx"];
+    resetTriggered: boolean;
+    resetAuthorized: boolean;
+    isSystemEvent: boolean;
+  },
 ) {
   const error = resolveSessionWorkStartBlock(sessionKey, entry, {
     providerReviewAcknowledgment: params.providerReviewAcknowledgment,
     // A typed reset ends the paused lifecycle and starts no model work for it.
-    ...(resetTriggered ? { purpose: "lifecycle-reset" as const } : {}),
+    ...(reset.resetTriggered ? { purpose: "lifecycle-reset" as const } : {}),
+    allowRestartTombstoneReplacement:
+      reset.resetTriggered &&
+      reset.resetAuthorized &&
+      !reset.isSystemEvent &&
+      entry?.pluginOwnerId === undefined &&
+      reset.ctx.InboundAccessAuthorized === true,
     allowPendingWorkspace: captureAgentWorkspaceReadiness(sessionKey) ? true : undefined,
   });
   if (error) {
+    if (error.reason === "restart_tombstone") {
+      throw new SessionRestartRecoveryTombstoneError(error.message);
+    }
     throw error;
   }
 }

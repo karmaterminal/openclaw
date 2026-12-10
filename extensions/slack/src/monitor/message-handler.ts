@@ -367,6 +367,20 @@ export function createSlackMessageHandler(params: {
                   ...(deferredHeartbeatIntervals.length > 0
                     ? { deferredHeartbeatIntervalMs: Math.min(...deferredHeartbeatIntervals) }
                     : {}),
+                  // Cancellation frees the same logical claims as abandonment,
+                  // then lets each durable owner settle without retry budget.
+                  onCancelled: async () => {
+                    settlementHandedOff = true;
+                    releaseClaims();
+                    await Promise.all([
+                      turnAdoptionLifecycle?.onCancelled
+                        ? turnAdoptionLifecycle.onCancelled()
+                        : turnAdoptionLifecycle?.onAbandoned(),
+                      admissionLifecycle.onCancelled
+                        ? admissionLifecycle.onCancelled()
+                        : admissionLifecycle.onAbandoned(),
+                    ]);
+                  },
                   onAbandoned: () => {
                     settlementHandedOff = true;
                     releaseClaims();
@@ -374,6 +388,18 @@ export function createSlackMessageHandler(params: {
                     void turnAdoptionLifecycle?.onAbandoned();
                     void admissionLifecycle.onAbandoned();
                   },
+                  // Backpressure frees the logical claims for the paced retry, which
+                  // redelivers this message without spending its retry budget.
+                  onBackpressure: turnAdoptionLifecycle?.onBackpressure
+                    ? async () => {
+                        settlementHandedOff = true;
+                        releaseClaims();
+                        await Promise.all([
+                          turnAdoptionLifecycle.onBackpressure?.(),
+                          admissionLifecycle.onAbandoned(),
+                        ]);
+                      }
+                    : undefined,
                   onDropped: turnAdoptionLifecycle?.onDropped
                     ? async (reason) => {
                         settlementHandedOff = true;

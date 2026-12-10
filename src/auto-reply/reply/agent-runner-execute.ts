@@ -194,7 +194,6 @@ function resolveBuiltInContextPressure(params: {
       cfg,
       contextWindowTokens,
     }),
-    admittedToolNames: resolveRecordedToolNames(sessionEntry),
     isRequestCompactionAdmitted: (entry: SessionEntry) =>
       evaluateRequestCompactionGuards({
         sessionKey,
@@ -317,6 +316,9 @@ async function executePreparedReplyAgentRunWithCompletion(
         }) ?? DEFAULT_CONTEXT_TOKENS,
       earlyWarningBand,
       postCompaction: preflightCompactionApplied,
+      // Every runtime names the handoff tools from the session's recorded run inventory: each
+      // harness reports its callable tools, and scheduled turns keep the user-facing record.
+      admittedToolNames: resolveRecordedToolNames(activeSessionEntry),
       ...(enabled
         ? resolveBuiltInContextPressure({
             cfg,

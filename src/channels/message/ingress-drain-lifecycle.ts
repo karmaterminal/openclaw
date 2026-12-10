@@ -1,4 +1,8 @@
-import type { FollowupQueueDisposition } from "../../auto-reply/get-reply-options.types.js";
+import type {
+  FollowupQueueDisposition,
+  TurnAdoptionLifecycle,
+} from "../../auto-reply/get-reply-options.types.js";
+import { IngressQueueBackpressureError } from "./ingress-queue-cap-drop.js";
 import type { ChannelIngressQueueRecord } from "./ingress-queue.types.js";
 
 /** Full pre-adoption -> adoption ownership lifecycle for one claimed event. */
@@ -36,7 +40,8 @@ export type ChannelIngressDispatchLifecycle = {
   onCancelled?: () => void | Promise<void>;
   /**
    * Deferred turn finished without ever owning the reply lane.
-   * Drain releases the claim for retry.
+   * Drain settles the claim through the retry disposition: a real attempt,
+   * bounded by maxAttempts. Intentional cancellation uses onCancelled.
    */
   onAbandoned: () => void | Promise<void>;
   /** Intentional followup queue-cap loss: dead-letter without retrying or adopting. */
@@ -47,8 +52,11 @@ export type ChannelIngressDispatchLifecycle = {
 export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDispatchLifecycle): {
   turnAdoptionLifecycle: Omit<
     ChannelIngressDispatchLifecycle,
-    "onAdoptionFinalizing" | "onFailed" | "onCancelled" | "readLaneBacklog"
-  > & { admission: "exclusive" };
+    "onAdoptionFinalizing" | "onFailed" | "readLaneBacklog"
+  > &
+    Pick<TurnAdoptionLifecycle, "onBackpressure"> & {
+      admission: "exclusive";
+    };
 } {
   return {
     turnAdoptionLifecycle: {
@@ -57,8 +65,15 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
       onDeferred: lifecycle.onDeferred,
       onDeferredHeartbeat: lifecycle.onDeferredHeartbeat,
       deferredHeartbeatIntervalMs: lifecycle.deferredHeartbeatIntervalMs,
+      // Cancellation is part of the reply-lane terminal contract: a queued turn
+      // dropped before admission must release its claim without spending budget.
+      ...(lifecycle.onCancelled ? { onCancelled: lifecycle.onCancelled } : {}),
       onAbandoned: lifecycle.onAbandoned,
       onDropped: lifecycle.onDropped,
+      // The drain's retry owner paces queue backpressure as a budget-free retry.
+      ...(lifecycle.onFailed
+        ? { onBackpressure: () => lifecycle.onFailed?.(new IngressQueueBackpressureError()) }
+        : {}),
       abortSignal: lifecycle.abortSignal,
     },
   };

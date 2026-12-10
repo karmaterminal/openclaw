@@ -371,6 +371,8 @@ export type ReplyPayloadMetadata = {
   runFailureReply?: true;
   /** Exact dispatch whose reply hook changed this failure final's normalized text. */
   rewrittenFailure?: { runId: string; originalText?: string };
+  /** The run-failure owner rendered this notice after the run failed; it is not an authored answer. */
+  agentRunFailure?: true;
   /** Model fallback uses observed failure facts, never the displayed wording. */
   providerFailure?: {
     reason: FailoverReason | null;
@@ -618,6 +620,16 @@ export function isHostNoticePayload(payload: ReplyPayload): boolean {
     payload.isError === true ||
     isReplyPayloadStatusNotice(payload) ||
     getReplyPayloadMetadata(payload)?.hostNotice === true
+  );
+}
+
+/** Failure copy rendered for a failed run, thrown or as a provider-error payload. */
+export function isAgentRunFailurePayload(payload: object): boolean {
+  const metadata = getReplyPayloadMetadata(payload);
+  return (
+    metadata?.agentRunFailure === true ||
+    metadata?.runFailureReply === true ||
+    metadata?.terminalProviderError === true
   );
 }
 

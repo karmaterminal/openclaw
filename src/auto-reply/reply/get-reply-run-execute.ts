@@ -10,7 +10,6 @@ import {
   runWithCronCreatorAuthorityCapability,
   isFreshChannelCronAuthorityTurn,
 } from "../../agents/cron-creator-authority-context.js";
-import { resolveFastModeState } from "../../agents/fast-mode.js";
 import { runAgentHarnessBeforeMessageWriteHook } from "../../agents/harness/hook-helpers.js";
 import { bindReplyInputChannel } from "../../agents/harness/host-private-capabilities.js";
 import { resolveOwnerPromptNumbers } from "../../agents/owner-display.js";
@@ -41,7 +40,9 @@ import {
 } from "../../sessions/user-turn-transcript.js";
 import { buildChannelUserTurnSender } from "../../sessions/user-turn-transcript.metadata.js";
 import { isReasoningTagProvider } from "../../utils/provider-utils.js";
+import { hasInlineCommandTokens } from "../command-detection.js";
 import { bindCommandOwnerAuthority, getCommandOwnerAuthority } from "../command-owner-authority.js";
+import { isConfiguredCommandOwner } from "../command-owner-facts.js";
 import { getCommandSenderAuthority } from "../command-sender-authority.js";
 import { getGroupThreadTurn } from "../group-thread-context.js";
 import { getRequesterProfile, transferRequesterProfile } from "../requester-profile.js";
@@ -50,6 +51,7 @@ import { resolveReplyScheduledToolPolicy } from "./agent-runner-run-params.js";
 import { resolveCurrentTurnImages } from "./current-turn-images.js";
 import { resolveEffectiveReplyRoute } from "./effective-reply-route.js";
 import type { PreparedReplyRunAdmission } from "./get-reply-run-admission.js";
+import { resolveReplyRunFastMode } from "./get-reply-run-fast-mode.js";
 import {
   buildPersistedMediaImageLayout,
   resolveProviderFailureAudience,
@@ -480,6 +482,7 @@ export async function executePreparedReplyRun(
     transcriptPrompt: transcriptCommandBody,
     ...(userTurnTranscriptRecorder ? { userTurnTranscriptRecorder } : {}),
     currentInboundEventKind: inboundEventKind,
+    ambientRoomProse: isRoomEvent && ![ctx.rawText, ctx.commandText].some(hasInlineCommandTokens),
     currentInboundAudio: hasInboundAudio(sessionCtx),
     gatewayLocalUserIngress: getGatewayLocalUserIngress(ctx),
     channelAdmissionEvidence:
@@ -575,6 +578,8 @@ export async function executePreparedReplyRun(
       senderName: normalizeOptionalString(sessionCtx.SenderName),
       senderUsername: normalizeOptionalString(sessionCtx.SenderUsername),
       senderE164: normalizeOptionalString(sessionCtx.SenderE164),
+      senderIsBot: sessionCtx.SenderIsBot,
+      senderAccountVerified: sessionCtx.SenderAccountVerified,
       // Queued system events are prompt content in the same trusted session;
       // they do not rewrite the sender identity used by command/action auth.
       senderIsOwner,
@@ -623,29 +628,15 @@ export async function executePreparedReplyRun(
         opts?.scheduledAutomation?.job.cyberAccessProgram ??
         preparedSessionState.sessionEntry?.cyberAccessProgram,
       thinkLevelOverride,
-      ...(() => {
-        if (useFastReplyRuntime) {
-          return { fastMode: false, fastModeAutoOnSeconds: undefined, fastModeOverride: true };
-        }
-        const fastModeState = resolveFastModeState({
-          cfg,
-          provider,
-          model,
-          agentId,
-          sessionEntry: preparedSessionState.sessionEntry,
-        });
-        return {
-          fastMode: params.resolvedFastModeOverride
-            ? params.resolvedFastMode
-            : fastModeState.requestMode,
-          fastModeAutoOnSeconds:
-            params.resolvedFastModeAutoOnSeconds ?? fastModeState.fastAutoOnSeconds,
-          ...(params.resolvedFastModeOverride ? { fastModeOverride: true } : {}),
-          ...(params.resolvedFastModeAutoOnSecondsOverride
-            ? { fastModeAutoOnSecondsOverride: true }
-            : {}),
-        };
-      })(),
+      ...resolveReplyRunFastMode({
+        useFastReplyRuntime,
+        cfg,
+        provider,
+        model,
+        agentId,
+        sessionEntry: preparedSessionState.sessionEntry,
+        params,
+      }),
       verboseLevel: resolvedVerboseLevel,
       reasoningLevel: resolvedReasoningLevel,
       elevatedLevel: resolvedElevatedLevel,

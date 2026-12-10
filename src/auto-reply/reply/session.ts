@@ -392,7 +392,8 @@ async function initSessionStateAttemptLocked(
     creationSandbox: ctx.SessionCreation?.sandbox,
   });
   const parentSessionKey = normalizeOptionalString(ctx.ParentSessionKey);
-  assertReplySessionInitializationAllowed(sessionKey, entry, params, resetTriggered);
+  const resetAdmission = { ctx, resetTriggered, resetAuthorized, isSystemEvent };
+  assertReplySessionInitializationAllowed(sessionKey, entry, params, resetAdmission);
   // Locked model selection is coupled to the current native session id. Reject before
   // lifecycle cleanup so a reset cannot detach the durable harness binding.
   const lockedModelSelection = isModelSelectionLocked(entry);

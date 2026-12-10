@@ -19,6 +19,7 @@ import { selectModelCatalogRuntimeEntry } from "../../agents/model-catalog-view.
 import { resolveModelContextWindowProfile } from "../../agents/model-context-window.js";
 import { NO_MODEL_CONFIGURED_MESSAGE } from "../../agents/model-selection-config.js";
 import type { AgentMessage } from "../../agents/runtime/index.js";
+import { CONTINUATION_TURN_CONTROL_TOOL_NAMES } from "../../agents/system-prompt-continuation.js";
 import { buildSystemPromptReport } from "../../agents/system-prompt-report.js";
 import { resolveEffectiveAgentRuntime } from "../../agents/thinking-runtime.js";
 import {
@@ -466,6 +467,13 @@ export async function buildContextReply(params: HandleCommandsParams): Promise<R
   }
 
   const report = await resolveContextReport(params);
+  const reportedToolNames = new Set(report.tools.entries.map((tool) => tool.name));
+  const continuation = {
+    enabled: params.cfg.agents?.defaults?.continuation?.enabled === true,
+    callableTools: CONTINUATION_TURN_CONTROL_TOOL_NAMES.filter((name) =>
+      reportedToolNames.has(name),
+    ),
+  };
 
   if (!sub) {
     const { loadCurrentSessionCostSummary } = await import("./commands-session-cost.runtime.js");
@@ -497,7 +505,7 @@ export async function buildContextReply(params: HandleCommandsParams): Promise<R
   }
 
   if (sub === "json") {
-    return { text: JSON.stringify({ report, session }, null, 2) };
+    return { text: JSON.stringify({ report, session, continuation }, null, 2) };
   }
 
   if (sub !== "list" && sub !== "show" && sub !== "detail" && sub !== "deep") {
@@ -677,6 +685,10 @@ export async function buildContextReply(params: HandleCommandsParams): Promise<R
   }
 
   lines.push(
+    // Tools come from the last run's report or, without one, the embedded-runtime estimate.
+    continuation.enabled
+      ? `Continuation: enabled | callable (${report.source === "run" ? "last run" : "estimate"}): ${continuation.callableTools.join(", ") || "none (bracket tokens only)"}`
+      : "Continuation: disabled",
     "",
     totalsLine,
     "",

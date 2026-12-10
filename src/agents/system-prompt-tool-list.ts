@@ -65,7 +65,8 @@ export function buildSystemPromptToolLines(params: SystemPromptToolListParams): 
     continue_work: "Arm your next turn for unfinished work, now or after a delay.",
     continue_delegate:
       "Queue a bounded branch after this turn or later; `silent-wake` wakes you on return.",
-    subagents: "Subagent status/cancel",
+    request_compaction: "Compact at a moment you choose; stage working state first.",
+    subagents: "Subagent status; never wait-loop",
     session_status: "Session/model/usage/time/status; model override",
     skill_workshop: "Author reusable skills",
     skill_library: "Author personal-library skills",

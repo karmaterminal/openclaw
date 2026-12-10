@@ -139,6 +139,29 @@ export function resolveStatusProviderInfo(params: {
   };
 }
 
+type MemoryBatchStatus = NonNullable<MemoryProviderStatus["batch"]>;
+
+export function resolveMemoryBatchStatus(
+  batch: Pick<
+    MemoryBatchStatus,
+    "enabled" | "wait" | "concurrency" | "pollIntervalMs" | "timeoutMs"
+  >,
+  failure: { count: number; lastError?: string; lastProvider?: string },
+  limit: number,
+): MemoryBatchStatus {
+  return {
+    enabled: batch.enabled,
+    failures: failure.count,
+    limit,
+    wait: batch.wait,
+    concurrency: batch.concurrency,
+    pollIntervalMs: batch.pollIntervalMs,
+    timeoutMs: batch.timeoutMs,
+    lastError: failure.lastError,
+    lastProvider: failure.lastProvider,
+  };
+}
+
 function collectMemoryStatusAggregate(params: {
   db: Pick<EngineConnection, "prepare"> | undefined;
   sources: Iterable<MemorySource>;

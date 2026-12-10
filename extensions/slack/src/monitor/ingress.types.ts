@@ -12,4 +12,6 @@ export type SlackIngressTurnLifecycle = Omit<
   debouncePredecessor?: Promise<boolean>;
   /** A logical duplicate awaits its existing owner before session routing. */
   onDispatchWaiting?: () => void;
+  /** Protected work fills the reply queue: a paced retry that spends no retry budget. */
+  onBackpressure?: () => Promise<void>;
 };

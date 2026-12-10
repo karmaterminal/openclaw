@@ -1,6 +1,9 @@
-/** Captured mailbox batch cleanup and summary bookkeeping. */
-import type { ChatAbortDiagnosticReason } from "../agents/run-termination.js";
+import {
+  createAgentRunRestartAbortError,
+  type ChatAbortDiagnosticReason,
+} from "../agents/run-termination.js";
 import type { FollowupRun } from "../auto-reply/reply/queue/types.js";
+import { getGatewayRestartDrainSignal } from "../process/gateway-work-admission.js";
 import { defaultRuntime } from "../runtime.js";
 import { isCurrentSessionControllerTurnInput } from "./session-controller.context.js";
 import type {
@@ -10,9 +13,15 @@ import type {
 import {
   abortSessionControllerInput,
   markSessionControllerInputRetiring,
+  completeSessionControllerSourceLifecycle,
   retireSessionControllerInput,
 } from "./session-controller.mailbox-source.js";
+import { runWithSessionControllerCleanup } from "./session-controller.owner-context.js";
+import { sessionControllers } from "./session-controller.state.js";
 
+let followedRestartDrainSignal: AbortSignal | undefined;
+
+/** Captured mailbox batch cleanup and summary bookkeeping. */
 /** Snapshots aggregate summary sources shared by selection and captured cleanup. */
 export function captureSessionControllerMailboxSummarySources(
   mailbox: SessionControllerMailbox,
@@ -170,4 +179,51 @@ export function clearSessionControllerMailbox(
     mailbox.wake();
   }
   return cleared;
+}
+
+/** Waiting inputs retire on restart; active producers remain with the shutdown drain owner. */
+export function bindSessionControllerMailboxRestartDrain(): void {
+  const signal = getGatewayRestartDrainSignal();
+  if (followedRestartDrainSignal === signal) {
+    return;
+  }
+  followedRestartDrainSignal = signal;
+  signal.addEventListener(
+    "abort",
+    () => {
+      // Capture owners before cleanup can mutate the registry or publish a successor.
+      const mailboxes = [...sessionControllers.values()].flatMap((owner) =>
+        owner.mailbox ? [owner.mailbox] : [],
+      );
+      // Restart may originate inside a turn; selection must not depend on its context.
+      runWithSessionControllerCleanup(() => {
+        for (const mailbox of mailboxes) {
+          const waiting = mailbox.entries.filter(
+            (input) => (!input.claim || input.claim.released) && input.phase !== "injecting",
+          );
+          clearSessionControllerMailbox(
+            mailbox,
+            completeRestartClearedSource,
+            waiting,
+            undefined,
+            createAgentRunRestartAbortError(),
+          );
+        }
+      });
+    },
+    { once: true },
+  );
+}
+
+// Use the existing source custody without submitting missing followup work.
+// Shutdown relinquishes waiting turns on purpose: cancellation, not abandonment.
+function completeRestartClearedSource(source: FollowupRun): void {
+  const input = source.controllerInput;
+  if (input) {
+    completeSessionControllerSourceLifecycle(
+      source,
+      source.controllerClaim?.custody ?? input.custody,
+      "cancelled",
+    );
+  }
 }

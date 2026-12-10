@@ -20,6 +20,7 @@ import type { DiscordHistoryEntry } from "./message-handler.history.js";
 import type { DiscordMessageHydrationOutcome } from "./message-handler.hydration.js";
 import type { DiscordMediaInfo } from "./message-media.js";
 import type { DiscordThreadBindingLookup } from "./reply-delivery.js";
+import type { DiscordRoomHistoryWatermarks } from "./room-history-watermark.js";
 import type { DiscordSenderIdentity } from "./sender-identity.js";
 import type { DiscordThreadChannel } from "./threading.js";
 
@@ -42,6 +43,7 @@ type DiscordMessagePreflightSharedFields = {
   abortSignal?: AbortSignal;
   isPolicyCurrent?: () => boolean;
   guildHistories: Map<string, DiscordHistoryEntry[]>;
+  roomHistoryWatermarks: DiscordRoomHistoryWatermarks;
   historyLimit: number;
   mediaMaxBytes: number;
   textLimit: number;
@@ -49,6 +51,11 @@ type DiscordMessagePreflightSharedFields = {
   ackReactionScope: "all" | "direct" | "group-all" | "group-mentions" | "off" | "none";
   groupPolicy: "open" | "disabled" | "allowlist";
   turnAdoptionLifecycle?: DiscordIngressLifecycle;
+  /**
+   * Frond (karmaterminal, #1564): durable ingress decided from the gateway frame, before any
+   * before_channel_ingress policy, that its author account posted it. Never read from `data`.
+   */
+  senderAccountVerified?: true;
   data: DiscordMessageEvent;
   client: Client;
   threadBindings: DiscordThreadBindingLookup;

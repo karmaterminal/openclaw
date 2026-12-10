@@ -29,6 +29,7 @@ import { readDispatchAccessPrograms } from "./access-program.js";
 import { createAttemptContinuationRetryCount } from "./attempt-continuation-retry.js";
 import { withPreparedEmbeddedGatewayTools } from "./attempt-gateway-tools.js";
 import { resolveEmbeddedAttemptMemoryAudience } from "./attempt-memory-audience.js";
+import { resolveAttemptPromptMode } from "./attempt-prompt-helpers.js";
 import { applyResolvedToolPromptFinalizer } from "./attempt-prompt-support.js";
 import { createPreparedSessionTargetAssertion } from "./attempt-session-target.js";
 import { EMBEDDED_RUN_ATTEMPT_DISPATCH_STAGE } from "./attempt-stage-timing.js";
@@ -633,7 +634,15 @@ export async function prepareAndDispatchEmbeddedRunAttempt(
       params.skillLibraryAuthoring,
       runInput.sessionAdmission?.sessionKey === resolvedSessionKey ? entry : undefined,
     ),
-    promptMode: params.promptMode,
+    // Harnesses build their own prompts from this mode, so every runtime renders the same one.
+    promptMode: resolveAttemptPromptMode({
+      promptMode: params.promptMode,
+      modelRun: params.modelRun,
+      sessionKey: resolvedSessionKey,
+      toolsAllow: params.toolsAllow,
+      trigger: params.trigger,
+      inputProvenance: params.inputProvenance,
+    }),
     ownerNumbers: params.ownerNumbers,
     enforceFinalTag: params.enforceFinalTag,
     silentExpected: params.silentExpected,

@@ -1,3 +1,4 @@
+import { GatewayDispatchEvents, MessageType, type APIUser } from "discord-api-types/v10";
 import {
   consumeChannelAdmissionEvidence,
   readChannelContextAdmissionEvidence,
@@ -9,6 +10,7 @@ import { logVerbose } from "openclaw/plugin-sdk/runtime-env";
 import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { discordPlugin } from "../../channel-plugin-api.js";
+import { mapGatewayDispatchData } from "../internal/gateway-dispatch.js";
 import * as discordRuntime from "../runtime.js";
 import { resolveDiscordTextCommandAccess } from "./dm-command-auth.js";
 import { buildDiscordMessageProcessContext as buildProcessContext } from "./message-handler.context.js";
@@ -226,6 +228,69 @@ it.each([
     BodyForCommands: text,
     commandText: text,
   });
+});
+
+// Frond (karmaterminal, #1415): a webhook post authenticates no account behind it.
+it("does not mark webhook posts as bots", async () => {
+  const payload = await context({
+    author: { id: "W1", username: "relay", bot: true },
+    sender: { id: "W1", label: "relay", name: "relay", isPluralKit: false },
+    message: {
+      id: "1001",
+      channelId: "c1",
+      timestamp: new Date().toISOString(),
+      attachments: [],
+      webhookId: "W1",
+    },
+  });
+  expect(payload.SenderIsBot).toBeUndefined();
+});
+
+// Frond (karmaterminal, #1564): account provenance for the owner's queue protection. Durable ingress
+// decides it from the gateway frame before any ingress policy (ingress.account-provenance.test.ts);
+// the delivered message, mapped the way live delivery and replay map it, can only narrow it.
+type ProvenanceFrame = {
+  author?: Partial<APIUser>;
+  type?: MessageType;
+  webhook_id?: string;
+  pluralKit?: true;
+  withoutIngressFact?: true;
+};
+it.each<[string, ProvenanceFrame, true?]>([
+  ["a user account's own message", {}, true],
+  ["a user account's own reply", { type: MessageType.Reply }, true],
+  ["a user account with an explicit bot: false", { author: { bot: false } }, true],
+  ["a user account's own message without the ingress fact", { withoutIngressFact: true }],
+  ["a bot account", { author: { bot: true } }],
+  ["an Official Discord System account", { author: { system: true } }],
+  ["a webhook post with no bot flag", { webhook_id: "W1" }],
+  ["a PluralKit proxy", { webhook_id: "W1", pluralKit: true }],
+  ["a Discord notice the account caused", { type: MessageType.ChannelNameChange }],
+])("marks account provenance for %s", async (_, frame, verified) => {
+  const { message, author } = mapGatewayDispatchData(
+    { rest: {} } as never,
+    GatewayDispatchEvents.MessageCreate,
+    {
+      id: "1001",
+      channel_id: "c1",
+      timestamp: new Date().toISOString(),
+      type: frame.type ?? MessageType.Default,
+      content: "hi",
+      attachments: [],
+      author: { id: "U1", username: "alice", discriminator: "0", avatar: null, ...frame.author },
+      ...(frame.webhook_id ? { webhook_id: frame.webhook_id } : {}),
+    },
+  ) as { message: unknown; author: unknown };
+  const sender = frame.pluralKit
+    ? { id: "pk-member", label: "Figs (PK)", name: "Figs", isPluralKit: true }
+    : undefined;
+  const payload = await context({
+    message,
+    author,
+    ...(sender ? { sender } : {}),
+    ...(frame.withoutIngressFact ? {} : { senderAccountVerified: true }),
+  });
+  expect(payload.SenderAccountVerified).toBe(verified);
 });
 
 it("preserves forwarded text once in history without treating it as a command", async () => {

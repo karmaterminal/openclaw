@@ -93,6 +93,15 @@ export function isConfiguredCommandOwner(
   requester: { channel?: string; accountId?: string; senderId?: string; senderE164?: string },
   options: { migrationDeferredChannels?: readonly string[] } = {},
 ): boolean {
+  return isSenderInOwnerAllowFromList(cfg, requester, cfg.commands?.ownerAllowFrom ?? [], options);
+}
+
+export function isSenderInOwnerAllowFromList(
+  cfg: OpenClawConfig,
+  requester: { channel?: string; accountId?: string; senderId?: string; senderE164?: string },
+  allowFrom: Array<string | number>,
+  options: { migrationDeferredChannels?: readonly string[] } = {},
+): boolean {
   const providerId = normalizeAnyChannelId(requester.channel) ?? requester.channel;
   const plugin = providerId ? getLoadedChannelPluginForRead(providerId) : undefined;
   const owners = stripWildcardAllowFrom(
@@ -101,6 +110,7 @@ export function isConfiguredCommandOwner(
       plugin,
       providerId,
       accountId: requester.accountId,
+      allowFrom,
       ...options,
     }),
   );

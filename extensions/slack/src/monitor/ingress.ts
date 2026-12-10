@@ -1,5 +1,6 @@
 import type { App, Receiver, ReceiverEvent } from "@slack/bolt";
 import {
+  bindIngressLifecycleToReplyOptions,
   createChannelIngressError,
   createChannelIngressMonitor,
   type ChannelIngressMonitorLifecycle,
@@ -337,6 +338,9 @@ export function createSlackDurableIngress(
         lifecycle.onDeferred();
         monitor.requestDrain();
       };
+      // The shared binder owns the drain's budget-free, paced backpressure retry.
+      const { onBackpressure } =
+        bindIngressLifecycleToReplyOptions(lifecycle).turnAdoptionLifecycle;
       const routedLifecycle: SlackIngressTurnLifecycle & ChannelIngressMonitorLifecycle = {
         ...lifecycle,
         debouncePredecessor: predecessor?.routed,
@@ -417,6 +421,16 @@ export function createSlackDurableIngress(
           settleRoutedTurn(() =>
             lifecycle.onDropped ? lifecycle.onDropped(reason) : lifecycle.onAbandoned(),
           ),
+        ...(onBackpressure ? { onBackpressure: () => settleRoutedTurn(onBackpressure) } : {}),
+        // Cancellation ends the turn before adoption too, so it must release
+        // the session order and migration fence before settling budget-free.
+        onCancelled: async () => {
+          try {
+            await (lifecycle.onCancelled ? lifecycle.onCancelled() : lifecycle.onAbandoned());
+          } finally {
+            settleTurn();
+          }
+        },
       };
       try {
         if (predecessor && predecessor.key !== dmKey) {

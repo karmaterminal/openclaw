@@ -24,7 +24,7 @@ import {
   type SessionTarget,
 } from "../../../sessions/session-controller.target.js";
 import { normalizeThinkLevel } from "../../thinking.js";
-import { completeFollowupRunLifecycle } from "./lifecycle.js";
+import { cancelFollowupRunLifecycle } from "./lifecycle.js";
 import type { FollowupRun, InternalFollowupRun, QueueDropPolicy, QueueSettings } from "./types.js";
 
 export const DEFAULT_QUEUE_DEBOUNCE_MS = 500;
@@ -109,7 +109,7 @@ export function clearFollowupQueue(
   captured?: SessionControllerMailbox,
 ): number {
   const queue = captured ?? getExistingSessionControllerMailbox(key.trim());
-  return queue ? clearSessionControllerMailbox(queue, completeFollowupRunLifecycle, cause) : 0;
+  return queue ? clearSessionControllerMailbox(queue, cancelFollowupRunLifecycle, cause) : 0;
 }
 
 export function clearRemovedQueuedAuthProfiles(params: {

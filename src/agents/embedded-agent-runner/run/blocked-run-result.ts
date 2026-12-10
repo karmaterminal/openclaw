@@ -1,3 +1,4 @@
+import { setReplyPayloadMetadata } from "../../../auto-reply/reply-payload.js";
 import { sanitizeAgentRunTerminalReply } from "../../agent-run-terminal-reply.js";
 import { withAgentTerminalPayloadSnapshot } from "../../agent-terminal-snapshot.js";
 import { visibleMessagingToolEvidence } from "../../embedded-agent-messaging-evidence.js";
@@ -36,7 +37,10 @@ export function buildEmbeddedRunBlockedResult(input: {
   };
   return {
     payloads: [
-      withAgentTerminalPayloadSnapshot({ text: input.text, isError: true }, agentTerminal),
+      setReplyPayloadMetadata(
+        withAgentTerminalPayloadSnapshot({ text: input.text, isError: true }, agentTerminal),
+        { agentRunFailure: true },
+      ),
     ],
     ...delivery,
     didSendViaMessagingTool: hasCommittedMessagingToolDeliveryEvidence(delivery),

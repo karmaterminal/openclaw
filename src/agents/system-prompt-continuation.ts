@@ -1,8 +1,49 @@
 // "RFC §" references herein cite docs/design/continue-work-signal-v2.md (Agent Self-Elected Turn Continuation / CONTINUE_WORK).
 /**
  * Continuation prompt guidance (CONTINUE_WORK / continue_delegate / request_compaction)
- * rendered into the OpenClaw system prompt when the continuation feature is enabled.
+ * rendered into the OpenClaw system prompt, the harness base prompt, and plugin harness
+ * prompts when the continuation feature is enabled.
  */
+import type { OpenClawConfig } from "../config/types.openclaw.js";
+import type { PromptMode } from "./system-prompt.types.js";
+
+/** The continuation tools that let a session drive its own turn cycle. */
+export const CONTINUATION_TURN_CONTROL_TOOL_NAMES = [
+  "continue_work",
+  "continue_delegate",
+  "request_compaction",
+] as const;
+
+/** "You control your own turn cycle" naming only the turn controls this turn exposes; omitted when none are. */
+function turnCycleLine(availableTools: ReadonlySet<string>): string[] {
+  const controls = CONTINUATION_TURN_CONTROL_TOOL_NAMES.filter((name) =>
+    availableTools.has(name),
+  ).map((name) => `\`${name}\``);
+  if (controls.length === 0) {
+    return [];
+  }
+  return [
+    `You control your own turn cycle: ${controls.join(", ")} ${controls.length === 1 ? "is" : "are"} how.`,
+  ];
+}
+
+/** "How you wake": what wakes this session and which control arms its next turn. */
+function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
+  return [
+    "### How you wake",
+    ...turnCycleLine(availableTools),
+    "You can choose this session's next turn yourself and arrange how delegated work returns to it or other sessions; no human prompt or external scheduler is required.",
+    "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
+    "If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
+    "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK).",
+    "- Work that should run beside you or later: `continue_delegate`.",
+    ...(availableTools.has("sessions_yield")
+      ? [
+          "- Waiting for a delegate or sub-agent already running: `sessions_yield`; its result wakes you.",
+        ]
+      : []),
+  ];
+}
 
 /** The continuation tools that let a session drive its own turn cycle. */
 export const CONTINUATION_TURN_CONTROL_TOOL_NAMES = [
@@ -87,9 +128,10 @@ export function buildContinuationLines(
             "End your response with CONTINUE_WORK to request another turn after a delay.",
             "End with CONTINUE_WORK:30 to specify delay in seconds.",
           ]),
-      "Use it only when work remains; do not use it to wait, idle, or keep the session alive.",
+      "Use it for a next step you've chosen, not to wait or stand by; do not use it to idle or keep the session alive.",
       "",
       "### Delegated continuation",
+      "A delegate can elect its own continue_work turns or further delegates; its eventual return can wake this session, target another session, fan out to chain ancestors, or reach all known sessions on this host when policy allows.",
       ...(availableTools.has("continue_delegate")
         ? [
             "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response completes and, if delayed, once the delay has elapsed,",
@@ -138,7 +180,7 @@ export function buildContinuationLines(
         ? [
             "### Compaction",
             "Use the `request_compaction` tool to request compaction now and reclaim context window space.",
-            "Pair with `continue_delegate` post-compaction shards as the lifeboat for working state.",
+            "Pair with `continue_delegate` post-compaction shards as a bounded handoff for working state.",
             "",
           ]
         : []),
@@ -150,19 +192,32 @@ export function buildContinuationLines(
             "",
           ]
         : []),
+      "Bracket `[[CONTINUE_DELEGATE: ...]]` syntax cannot carry attachment blobs; it may reference",
+      "a file that already exists in the workspace.",
+      "Use `continue_delegate` (or `[[CONTINUE_DELEGATE:]]` bracket syntax) when you need:",
+      "  - Delayed dispatch — schedule work for N seconds from now",
+      "  - Silent return — result arrives as internal context, no channel output",
+      "  - Wake-on-return — silent result that triggers your next turn",
+      "  - Background fan-out — multiple narrow shards while the main session keeps thinking/responding",
+      "  - Compaction handoff — preserve working state or partial results across compaction",
+      "  - Chain tracking — gateway enforces cost cap and depth limit across linked dispatches",
+      "",
+      "Do not use `exec`, shell sleeps, or manual `openclaw ...` commands to imitate delayed",
+      `delegate scheduling when ${availableTools.has("sessions_spawn") ? "`continue_delegate` or `sessions_spawn`" : "`continue_delegate`"} already fits the job.`,
+      "",
       ...(availableTools.has("sessions_yield")
         ? [
             "### Cooperative yield",
-            "Use `sessions_yield` to end your turn immediately, aborting any queued tool calls.",
+            "Use `sessions_yield` to end your turn once this response's tool calls settle; nothing further runs in this turn.",
             "The session parks until an external event (subagent result, user message) arrives.",
             "This is useful after dispatching delegates when you should stop and wait for results,",
             "rather than requesting another turn on a timer.",
             "",
             "**Do NOT pair `sessions_yield` with `message`-tool or other delivery-tool calls in the",
-            "same response.** `sessions_yield` aborts queued tool-calls, including in-flight",
-            "`message`-tool deliveries, before their bodies reach the channel. Result: empty",
-            "placeholder lines on channel (e.g. `\u2709\ufe0f Message`, `\u23f8\ufe0f Yield`) while",
-            "your composed prose-body is dropped. For a routine clean turn-end where you have",
+            "same response.** Same-response tool calls settle before the yield takes effect, but past",
+            "incidents dropped `message` bodies to empty placeholder lines on channel (e.g.",
+            "`\u2709\ufe0f Message`, `\u23f8\ufe0f Yield`): send the message in one response and yield in a",
+            "later one. For a routine clean turn-end where you have",
             "nothing more to do, fire no yield tool — the framework ends your turn naturally",
             "once all queued tool-calls complete. Reserve `sessions_yield` for the explicit",
             "wait-on-external-event case it was built for (subagent results, delegate returns).",
@@ -239,4 +294,35 @@ export function buildContinuationLines(
     }
   }
   return lines;
+}
+
+/**
+ * The delegate hint and continuation section for harness prompts that assemble their own
+ * sections, under the OpenClaw system prompt's gate: config enables it, `none` prompts omit it,
+ * minimal prompts get chain delegation, and the callable tools choose tool or bracket form.
+ * Pass the attempt's `promptMode`: host dispatch resolves it as the embedded runner renders it
+ * (minimal for subagent and cron sessions and under a restrictive `toolsAllow`).
+ */
+export function buildContinuationGuidancePrompt(params: {
+  config?: OpenClawConfig;
+  promptMode?: PromptMode;
+  /** The run's callable tool names; with no continuation tool, the guide teaches the bracket tokens. */
+  toolNames: Iterable<string>;
+}): string | undefined {
+  if (params.promptMode === "none") {
+    return undefined;
+  }
+  const availableTools = new Set([...params.toolNames].map((name) => name.trim().toLowerCase()));
+  const guide = [
+    ...delegateToolHint(availableTools),
+    ...buildContinuationLines(
+      { continuationEnabled: params.config?.agents?.defaults?.continuation?.enabled === true },
+      params.promptMode === "minimal",
+      availableTools,
+    ),
+  ]
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return guide || undefined;
 }

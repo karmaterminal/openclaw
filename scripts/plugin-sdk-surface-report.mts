@@ -357,7 +357,7 @@ export function readPluginSdkSurfaceBudgets(env: NodeJS.ProcessEnv = process.env
       // +1: required-caller question resolver V2 type; legacy operator/reaction contracts stay public.
       // +7: approved channel command-source types and projection helpers (#214012).
       // +11: continuation runtime, trace, channel ingress, system event, and diagnostics contracts.
-      3982,
+      3983,
       env,
     ),
     publicFunctionExports: readPluginSdkSurfaceBudgetEnv(
@@ -432,7 +432,7 @@ export function readPluginSdkSurfaceBudgets(env: NodeJS.ProcessEnv = process.env
       // +1: resolveSubagentCapabilities, so the Codex harness applies the subagent depth cap.
       // +5: the same channel command-source projection helpers (#214012).
       // +4: continuation callable contracts.
-      2288,
+      2289,
       env,
     ),
     publicDeprecatedExports: readPluginSdkSurfaceBudgetEnv(

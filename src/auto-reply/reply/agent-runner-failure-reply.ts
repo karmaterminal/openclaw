@@ -472,6 +472,7 @@ export function markAgentRunFailureReplyPayload<T extends ReplyPayload>(payload:
   return setReplyPayloadMetadata(payload, {
     deliverDespiteSourceReplySuppression: true,
     runFailureReply: true,
+    agentRunFailure: true,
   });
 }
 

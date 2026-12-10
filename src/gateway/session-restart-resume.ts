@@ -456,6 +456,9 @@ async function resumeRestartStore(
             if (!selected) {
               return { result: undefined };
             }
+            if (selected.mainRestartRecovery?.tombstone) {
+              return { result: undefined };
+            }
             const skip = restartResumeSkipReason(sessionKey, selected);
             if (skip === "subagent" && hasTerminalSubagentRunForChildSession(sessionKey, agentId)) {
               // Shutdown can persist a resume marker before its child settles. The terminal

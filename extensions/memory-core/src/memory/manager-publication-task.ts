@@ -10,6 +10,7 @@ import type {
 } from "./manager-embedding-cache.js";
 import type { MemoryEmbeddingRefusal } from "./manager-embedding-refusal.js";
 import type { MemoryRebuildEmbeddingQuery } from "./manager-rebuild-embeddings.js";
+import type { MemoryReindexResourceFailure } from "./manager-reindex-failure.js";
 import type { MemoryIndexMeta, MemoryIndexProviderIdentity } from "./manager-reindex-state.js";
 import type { MemoryDatabaseFacts } from "./manager-retrieval-read.js";
 import type { MemoryShadowConnection, MemoryShadowFailure } from "./manager-shadow-task.js";
@@ -89,6 +90,10 @@ export type MemoryPublicationOperations = {
   "index.writeMetadata": { input: MemoryIndexMeta; output: MemoryPublicationResult<void> };
   "index.writeEmbeddingRefusal": {
     input: MemoryEmbeddingRefusal | null;
+    output: MemoryPublicationResult<void>;
+  };
+  "index.writeReindexFailure": {
+    input: MemoryReindexResourceFailure | null;
     output: MemoryPublicationResult<void>;
   };
   "schema.admit": {

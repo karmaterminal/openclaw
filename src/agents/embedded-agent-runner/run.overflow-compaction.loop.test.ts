@@ -43,7 +43,7 @@ const codex = await loadBundledPluginFacade<{
     dynamicTools: [];
     appServer: unknown;
   }) => Promise<{
-    threadStartParams: { config?: Record<string, unknown> };
+    threadStartParams: { config?: Record<string, unknown>; baseInstructions?: string };
     threadResumeParams: { config?: Record<string, unknown> };
   }>;
 }>({ pluginId: "codex", artifactBasename: "test-api.js" });
@@ -488,6 +488,44 @@ describe("embedded run retry dispatch", () => {
           } else {
             expect(request.config?.model_context_window).toBe(contextTokens);
           }
+        }
+      } finally {
+        host.close();
+      }
+    },
+  );
+
+  it.each([
+    { sessionKey: "agent:main:subagent:child", expected: "minimal" },
+    { sessionKey: "agent:main:cron:nightly", expected: "minimal" },
+    { sessionKey: "agent:main:session-1", toolsAllow: ["read"], expected: "minimal" },
+    { sessionKey: "agent:main:session-1", toolsAllow: ["*"], expected: "full" },
+    { sessionKey: "agent:main:session-1", modelRun: true, expected: "none" },
+  ])(
+    "hands the harness the embedded prompt mode for $sessionKey (tools $toolsAllow, raw $modelRun)",
+    async ({ sessionKey, toolsAllow, modelRun, expected }) => {
+      const input = makeDispatchInput();
+      input.runInput.resolvedSessionKey = sessionKey;
+      Object.assign(input.runInput.runParams, {
+        config: { agents: { defaults: { continuation: { enabled: true } } } },
+        toolsAllow,
+        modelRun,
+      });
+      const attempt = (await dispatch(input)).dispatchedAttempt.preparedAttempt;
+      expect(attempt.promptMode).toBe(expected);
+      const host = createAgentHarnessHostCapabilities({ attempt, pluginId: "codex" });
+      try {
+        const { threadStartParams } = await codex.buildCodexHarnessPromptSnapshot({
+          attempt: { ...attempt, hostCapabilities: host.capabilities },
+          cwd: attempt.workspaceDir,
+          threadId: "persisted-thread",
+          dynamicTools: [],
+          appServer: codex.resolveCodexPromptSnapshotAppServerOptions(),
+        });
+        // The Codex base carries the guide form embedded renders, and none for a raw run.
+        const guides = { full: "### Self-elected turns", minimal: "## Chain Delegation" };
+        for (const [mode, heading] of Object.entries(guides)) {
+          expect(threadStartParams.baseInstructions?.includes(heading)).toBe(mode === expected);
         }
       } finally {
         host.close();

@@ -133,7 +133,12 @@ authenticated administrator or configured channel owner can edit them through
 chat, including their prompt, model, and tool cap. Management keeps an
 operator automation’s execution authority and attribution; it does not adopt
 the administrator’s conversation as a new owner. Ordinary caller-scoped turns
-cannot edit ownerless operator automations.
+cannot edit ownerless operator automations. The exception is the heartbeat
+automation Doctor generates: when it runs in one room conversation of its own
+agent and Doctor can prove that room's account, `openclaw doctor --fix` records
+that room and account as its owner. Turns in that room can then change its prompt
+and tools, and its runs use that room's authority instead of operator scheduling.
+See [Doctor heartbeat migration](/gateway/doctor/config-migrations).
 
 An operator-created automation can also have an owner conversation. That chat can
 list, enable, disable, reschedule, run or remove it. Other chats do not inherit
