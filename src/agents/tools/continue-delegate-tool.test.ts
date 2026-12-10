@@ -169,13 +169,13 @@ describe("continue_delegate tool", () => {
     );
     expect(description).not.toMatch(/\bscheduled\b/);
     expect(description).toContain(
-      'By default (`mode="normal"`) the result wakes you (or joins your running turn), and your reply there is what reaches the channel',
+      'With `mode="normal"`, explicit or omitted, the result wakes you (or joins your running turn) outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy.',
     );
     // #1593 revision 2: every mode but silent wakes the sender; mode decides what is posted.
     for (const phrase of [
-      'Every mode except "silent" wakes the session the result returns to (you, by default); mode decides what is posted.',
+      "The effective return mode controls whether the receiving session wakes (you, by default). Its delivery policy decides what is posted.",
       '`mode="silent"` returns it to you without posting and does not wake you',
-      'mode="silent-wake" posts nothing unless you send a message',
+      'Mode="silent-wake" wakes the receiving session; its reply may post through that turn\'s delivery path, even with the default return target.',
       "the parent will pick which to fix",
       "each delegate uses one hop of your chain",
       'The receipt says "elected" (or "queued-for-compaction")',
@@ -194,10 +194,10 @@ describe("continue_delegate tool", () => {
       "Seconds after this call before the delegate starts",
     );
     expect(params.properties.mode.description).toContain(
-      '"normal" (default): wakes you with the result (or joins your running turn); your reply there is what reaches the channel.',
+      '"normal" (default): wakes you with the result (or joins your running turn) outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy.',
     );
     expect(params.properties.mode.description).toContain(
-      "a delegate you send without mode inherits that mode",
+      "a delegate you send with normal mode, explicit or omitted, inherits that mode",
     );
     expect(params.properties.mode.description).toContain('"silent": does not wake you');
     expect(params.properties.mode.description).not.toContain("generation cycle");
@@ -723,6 +723,27 @@ describe("continue_delegate tool", () => {
     expect(await consumePendingDelegates("test-session")).toEqual([
       expect.objectContaining({ task: "mixed-case mode delegate", mode: "silent-wake" }),
     ]);
+  });
+
+  it("queues explicit normal with the same inherited-mode shape as omitted mode", async () => {
+    const tool = createContinueDelegateTool({ agentSessionKey: "test-session" });
+
+    expect(await executeTool(tool, 0, { task: "explicit normal", mode: "normal" })).toMatchObject({
+      status: "elected",
+      mode: "normal",
+    });
+    expect(await executeTool(tool, 1, { task: "omitted mode" })).toMatchObject({
+      status: "elected",
+      mode: "normal",
+    });
+    const queued = await consumePendingDelegates("test-session");
+    expect(queued).toEqual([
+      expect.objectContaining({ task: "explicit normal" }),
+      expect.objectContaining({ task: "omitted mode" }),
+    ]);
+    for (const delegate of queued) {
+      expect(delegate).not.toHaveProperty("mode");
+    }
   });
 
   it("normalizes provider-supplied empty target arrays away for default silent-wake returns", async () => {

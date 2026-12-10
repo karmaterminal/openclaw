@@ -65,10 +65,10 @@ const ContinueDelegateToolSchema = Type.Object({
   ),
   mode: optionalStringEnum(DELEGATE_MODES, {
     description:
-      'Every mode except "silent" wakes the session the result returns to (you, by default); mode decides what is posted. ' +
-      "If you were sent as a silent or silent-wake delegate, a delegate you send without mode inherits that mode. " +
-      '"silent-wake": nothing is posted unless you send a message. ' +
-      '"normal" (default): wakes you with the result (or joins your running turn); your reply there is what reaches the channel. ' +
+      "The effective return mode controls whether the receiving session wakes (you, by default). Its delivery policy decides what is posted. " +
+      "If you were sent as a silent or silent-wake delegate, a delegate you send with normal mode, explicit or omitted, inherits that mode. " +
+      '"silent-wake": wakes the receiving session; its reply may post through that turn\'s delivery path, even with the default return target. ' +
+      '"normal" (default): wakes you with the result (or joins your running turn) outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. ' +
       '"silent": does not wake you and is not posted; you see it on your next turn. ' +
       '"post-compaction": starts when this session compacts, not on a timer, then wakes the session after it, like silent-wake. ' +
       "Use for a bounded handoff: the shard starts at the moment of compaction and returns to the post-compaction session.",
@@ -267,9 +267,9 @@ export function createContinueDelegateTool(opts: {
     catalogMode: "direct-only",
     description: [
       'You control your continuation tree: hand a bounded, independent task to a fresh sub-agent and choose how its result comes back. The gateway starts it after your response completes and, if delayed, once delaySeconds has elapsed, or at compaction for mode="post-compaction"; no one has to message you first.',
-      'Every mode except "silent" wakes the session the result returns to (you, by default); mode decides what is posted.',
-      'By default (`mode="normal"`) the result wakes you (or joins your running turn), and your reply there is what reaches the channel; `mode="silent"` returns it to you without posting and does not wake you, so you see it on your next turn.',
-      'mode="silent-wake" posts nothing unless you send a message; use it when you will act on the result before anyone hears of it.',
+      "The effective return mode controls whether the receiving session wakes (you, by default). Its delivery policy decides what is posted.",
+      'With `mode="normal"`, explicit or omitted, the result wakes you (or joins your running turn) outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. `mode="silent"` returns it to you without posting and does not wake you, so you see it on your next turn.',
+      'Mode="silent-wake" wakes the receiving session; its reply may post through that turn\'s delivery path, even with the default return target.',
       'Example: continue_delegate({task: "List PR 42\'s unresolved review comments with links; the parent will pick which to fix", mode: "silent-wake"}); when it wakes you, check the result, then act, arm your next step, or stop.',
       "Where it returns: the default returns to the dispatching session, you; targetSessionKey returns to one other session; targetSessionKeys returns byte-identical enrichment to multiple sessions; fanoutMode=tree returns to all ancestors in the chain; fanoutMode=all returns to all known sessions on this host.",
       "Unless crossSessionTargeting is enabled, the default return, targetSessionKey(s) naming only this session, and fanoutMode=tree are allowed; targeting another session and fanoutMode=all are refused.",

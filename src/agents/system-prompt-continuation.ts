@@ -41,7 +41,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
-          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; silent-wake posts nothing, and normal (the default) posts the receiving turn's reply.",
+          "- Work that should run beside you or later: `continue_delegate`. Its effective return mode controls whether the receiving session wakes; normal inherits a silent or silent-wake parent's return policy. The receiving turn's reply follows its delivery policy.",
         ]
       : []),
     ...(availableTools.has("sessions_yield")
@@ -51,7 +51,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
       : []),
     "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
     "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
-    "Each armed turn is a full model turn: it costs tokens, uses one hop and counts toward the chain's token cap.",
+    "A wake that starts a new turn uses one hop, and its tokens count toward the chain's cost cap. A wake due during an active turn folds into that turn instead.",
     "A turn you armed opens with `[continuation:wake]` and quotes your reason. If it comes due while you are mid-turn, it arrives in that turn as a `[system:continuation-note]` instead: your own earlier step, so check it still holds, then do it or arm it again.",
   ];
 }
@@ -103,9 +103,9 @@ export function buildContinuationLines(
             "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response completes and, if delayed, once the delay has elapsed,",
             "or, in post-compaction mode, when this session compacts. The gateway owns their timing and delivery.",
             "",
-            "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); mode decides what is posted.",
-            '  "silent-wake" — wakes you with the result; nothing is posted unless you send a message. Use it when you will act on the result before anyone hears of it.',
-            '  "normal" (default) — wakes you with the result, or joins your running turn; your reply there is what reaches the channel.',
+            "How the result comes back (`mode`): the effective mode controls whether the receiving session wakes (you, by default). Its delivery policy decides what is posted.",
+            '  "silent-wake" — wakes the receiving session with the result. Its reply may post through that turn\'s delivery path, even with the default return target.',
+            '  "normal" (default) — wakes you with the result, or joins your running turn. Under a silent or silent-wake parent, explicit or omitted normal inherits that parent\'s return policy.',
             '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
             '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
             "",
