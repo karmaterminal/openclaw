@@ -176,7 +176,7 @@ it("lets only the prince's own room turn edit his heartbeat once Doctor records 
   // Today's seats: the room turn is refused because the migrated job has no owner.
   expect(await update(serve(storePath), jobId, PROMPT, own)).toEqual({
     ok: false,
-    message: expect.stringContaining("no recorded owner"),
+    message: expect.stringContaining("isn’t linked to a chat for editing"),
   });
 
   await maybeMigrateHeartbeatCadenceToCron({ cfg: retired, env, shouldRepair: true });
