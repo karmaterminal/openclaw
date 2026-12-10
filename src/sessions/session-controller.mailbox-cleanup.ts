@@ -1,7 +1,4 @@
-import {
-  createAgentRunRestartAbortError,
-  type ChatAbortDiagnosticReason,
-} from "../agents/run-termination.js";
+import type { ChatAbortDiagnosticReason } from "../agents/run-termination.js";
 import type { FollowupRun } from "../auto-reply/reply/queue/types.js";
 import { getGatewayRestartDrainSignal } from "../process/gateway-work-admission.js";
 import { defaultRuntime } from "../runtime.js";
@@ -201,14 +198,7 @@ export function bindSessionControllerMailboxRestartDrain(): void {
           const waiting = mailbox.entries.filter(
             (input) => (!input.claim || input.claim.released) && input.phase !== "injecting",
           );
-          clearSessionControllerMailbox(
-            mailbox,
-            completeRestartClearedSource,
-            "restart",
-            waiting,
-            undefined,
-            createAgentRunRestartAbortError(),
-          );
+          clearSessionControllerMailbox(mailbox, completeRestartClearedSource, "restart", waiting);
         }
       });
     },
