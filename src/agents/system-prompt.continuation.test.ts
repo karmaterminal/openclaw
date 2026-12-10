@@ -313,7 +313,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       const prompt = render(["continue_work", "continue_delegate"], "minimal");
       for (const phrase of [
         "Each call arms one future turn",
-        "Its result wakes the session it returns to (you, by default)",
+        "Its effective return mode controls whether the receiving session wakes",
         "up to the chain limit its wake shows",
         "Four idle woken turns in a row",
         "`[continuation:wake]`",
