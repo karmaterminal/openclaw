@@ -40,13 +40,16 @@ it("parents detached request compaction model diagnostics to the requesting span
   resolveModelAsyncMock.mockImplementation(async (provider, modelId, agentDir, config) =>
     resolveModelMock(provider, modelId, agentDir, config),
   );
-  const settled = createDeferredCore<void>();
+  const settled = createDeferredCore();
   const tool = createRequestCompactionTool({
     agentSessionKey: sessionKey,
     sessionId: fixture.prepared.sessionId,
     getContextUsage: () => 0.77,
     triggerCompaction: async (request) => {
       try {
+        expect(request.traceparent).toBe(
+          `00-${parentTrace.traceId}-${parentTrace.spanId}-${parentTrace.traceFlags}`,
+        );
         const result = await fixture.compact({
           sessionId: fixture.prepared.sessionId,
           sessionKey,
