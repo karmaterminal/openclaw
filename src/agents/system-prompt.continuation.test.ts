@@ -84,7 +84,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
       expect(prompt).toContain(
         [
           "How the result comes back (`mode`): the effective mode controls whether the receiving session wakes (you, by default); normal, explicit or omitted, inherits a silent or silent-wake parent chain's return policy. The receiving turn's delivery policy decides what is posted.",
-          '  "silent-wake" — wakes you with the result. With the default return target, the wake posts nothing unless you send a message. An explicitly targeted return may post the receiving turn\'s reply.',
+          '  "silent-wake" — wakes the receiving session with the result. Its reply follows that turn\'s delivery policy and may post without a message-tool send, even with the default return target.',
           '  "normal" (default) — wakes you with the result, or joins your running turn, outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. Send a message if the receiving turn requires message-tool delivery.',
           '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
           '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
@@ -318,7 +318,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
         "Four idle woken turns in a row",
         "`[continuation:wake]`",
         "`[system:continuation-note]`",
-        "wakes the session that sent it",
+        "wakes the recipient; reply follows its delivery policy",
       ]) {
         expect(prompt).toContain(phrase);
       }

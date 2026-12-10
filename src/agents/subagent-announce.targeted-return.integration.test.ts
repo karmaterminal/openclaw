@@ -1,6 +1,7 @@
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureContinuationQueueContext } from "../auto-reply/continuation/queue-context.js";
+import { createContinuationRecipientAuthorityBinding } from "../auto-reply/continuation/recipient-authority-binding.js";
 import { drainFormattedSystemEvents } from "../auto-reply/reply/session-system-events.js";
 import type { ContinuationRecipientAuthorityBinding } from "../config/sessions/session-recipient-authority-types.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
@@ -163,6 +164,43 @@ describe("subagent announce targeted continuation return integration", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     resetSystemEventsForTest();
+  });
+
+  it("routes a bound default silent-wake return through delegate-return delivery", async () => {
+    await withTestDir({ prefix: "openclaw-default-bound-return-" }, async (stateDir) => {
+      vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
+      const requesterSessionKey = "agent:main:default-bound-recipient";
+      const binding = await createContinuationRecipientAuthorityBinding({ requesterSessionKey });
+      expect(binding).toMatchObject({
+        selection: "selected",
+        recipients: [{ sessionKey: requesterSessionKey }],
+      });
+
+      const didAnnounce = await runSubagentAnnounceFlow({
+        childSessionKey: "agent:main:subagent:default-bound-return",
+        childRunId: "run-default-bound-return",
+        requesterSessionKey,
+        task: "default silent-wake return",
+        timeoutMs: 100,
+        cleanup: "keep",
+        startedAt: 10,
+        endedAt: 20,
+        outcome: { status: "ok" },
+        roundOneReply: "delegate completed",
+        silentAnnounce: true,
+        wakeOnReturn: true,
+        continuationRecipientAuthorityBinding: binding,
+      });
+
+      expect(didAnnounce).toBe("delivered");
+      expect(await readQueuedSystemEventDeliveries(stateDir)).toHaveLength(1);
+      expect(requestContinuationWakeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionKey: requesterSessionKey, reason: "delegate-return" }),
+      );
+      expect(requestContinuationWakeMock).not.toHaveBeenCalledWith(
+        expect.objectContaining({ reason: "silent-wake-enrichment" }),
+      );
+    });
   });
 
   it("owner-binds a main child return to its explicit helper recipient", async () => {

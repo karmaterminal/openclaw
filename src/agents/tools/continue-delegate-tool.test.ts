@@ -173,8 +173,7 @@ describe("continue_delegate tool", () => {
     for (const phrase of [
       "The effective return mode controls whether the receiving session wakes (you, by default); the receiving turn's delivery policy decides what is posted.",
       '`mode="silent"` returns it to you without posting and does not wake you',
-      'With the default return target, mode="silent-wake" posts nothing unless you send a message.',
-      "An explicitly targeted return may post the receiving turn's reply.",
+      'Mode="silent-wake" wakes the receiving session; its reply follows that turn\'s delivery policy and may post without a message-tool send, even with the default return target.',
       "the parent will pick which to fix",
       "each delegate uses one hop of your chain",
       'The receipt says "scheduled" (or "queued-for-compaction")',
@@ -196,7 +195,7 @@ describe("continue_delegate tool", () => {
       '"normal" (default): wakes you with the result (or joins your running turn) outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. Send a message if the receiving turn requires message-tool delivery.',
     );
     expect(params.properties.mode.description).toContain(
-      '"silent-wake": with the default return target, nothing is posted unless you send a message; an explicitly targeted return may post the receiving turn\'s reply.',
+      '"silent-wake": wakes the receiving session; its reply follows that turn\'s delivery policy and may post without a message-tool send, even with the default return target.',
     );
     expect(description).not.toContain("your reply there is what reaches the channel");
     expect(description).not.toContain(
