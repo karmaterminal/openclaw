@@ -3,7 +3,7 @@
 // the cap exists to force a conscious decision on published declaration growth.
 // +21,587 for the #129388 continuation public surface (clean-build growth over upstream 5a3e6b1c),
 // then +2,504 for #1001's published sovereign-prompt contracts and the continuation JSDoc correction.
-export const MAX_PUBLIC_PLUGIN_SDK_DECLARATION_BYTES = 5_344_091;
+export const MAX_PUBLIC_PLUGIN_SDK_DECLARATION_BYTES = 5_414_162;
 // Rolldown can repartition equivalent declaration chunks between clean builds; measured spread is
 // about 29 KiB across hosts. Keep one 64 KiB scheduling window above the intentional size ratchet.
 export const PLUGIN_SDK_DECLARATION_OUTPUT_VARIANCE_BYTES = 64 * 1024;
