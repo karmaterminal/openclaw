@@ -30,7 +30,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
-          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; the receiving turn's reply follows its delivery policy.",
+          "- Work that should run beside you or later: `continue_delegate`. Its effective return mode controls whether the receiving session wakes; a normal delegate inherits a silent or silent-wake parent's return policy. The receiving turn's reply follows its delivery policy.",
         ]
       : []),
     ...(availableTools.has("sessions_yield")
@@ -87,9 +87,9 @@ export function buildContinuationLines(
             "Use the `continue_delegate` tool to queue background sub-agents for dispatch after this response, after a delay,",
             "or when this session compacts. The gateway owns their timing and delivery.",
             "",
-            "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); the receiving turn's delivery policy decides what is posted.",
+            "How the result comes back (`mode`): the effective mode controls whether the receiving session wakes (you, by default); normal, explicit or omitted, inherits a silent or silent-wake parent chain's return policy. The receiving turn's delivery policy decides what is posted.",
             '  "silent-wake" — wakes you with the result. With the default return target, the wake posts nothing unless you send a message. An explicitly targeted return may post the receiving turn\'s reply.',
-            '  "normal" (default) — wakes you with the result, or joins your running turn; send a message if that turn requires message-tool delivery.',
+            '  "normal" (default) — wakes you with the result, or joins your running turn, outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. Send a message if the receiving turn requires message-tool delivery.',
             '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
             '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
             "",

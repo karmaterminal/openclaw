@@ -55,7 +55,7 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
           "You can choose this session's next turn yourself: right after this reply, or after a delay. No human prompt or external scheduler is required.",
           "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
           "- Your own next turn, for concrete work left in this session: `continue_work` (or CONTINUE_WORK). Each call arms one future turn; call it several times for several, each with its own delay.",
-          "- Work that should run beside you or later: `continue_delegate`. Its result wakes the session it returns to (you, by default) unless mode is silent; the receiving turn's reply follows its delivery policy.",
+          "- Work that should run beside you or later: `continue_delegate`. Its effective return mode controls whether the receiving session wakes; a normal delegate inherits a silent or silent-wake parent's return policy. The receiving turn's reply follows its delivery policy.",
           "Before you end a turn with unfinished work you own, do it now, arm its next turn, or delegate it. If you end without arming a continuation, unfinished work won't schedule its own next turn; an inbound message or automation can still wake you.",
           "Each woken turn can arm the next, up to the chain limit its wake shows (Turn 3/10); a message or heartbeat starts a fresh count. Four idle woken turns in a row, each within five minutes of the last, drop the next wake; a turn is idle when it has no visible reply and does nothing but re-arm, yield, or read or react to messages.",
           "A new turn started by an armed wake uses one hop, and its tokens count toward the chain's cost cap.",
@@ -83,9 +83,9 @@ describe("buildAgentSystemPrompt — continuation section branching", () => {
     it("says which return modes wake and which post, before the compaction section", () => {
       expect(prompt).toContain(
         [
-          "How the result comes back (`mode`): every mode except silent wakes the session it returns to (you, by default); the receiving turn's delivery policy decides what is posted.",
+          "How the result comes back (`mode`): the effective mode controls whether the receiving session wakes (you, by default); normal, explicit or omitted, inherits a silent or silent-wake parent chain's return policy. The receiving turn's delivery policy decides what is posted.",
           '  "silent-wake" — wakes you with the result. With the default return target, the wake posts nothing unless you send a message. An explicitly targeted return may post the receiving turn\'s reply.',
-          '  "normal" (default) — wakes you with the result, or joins your running turn; send a message if that turn requires message-tool delivery.',
+          '  "normal" (default) — wakes you with the result, or joins your running turn, outside a silent or silent-wake parent chain; otherwise it inherits that chain\'s return policy. Send a message if the receiving turn requires message-tool delivery.',
           '  "silent" — does not wake you and is not posted; you see the result on your next turn.',
           '  "post-compaction" — starts when this session compacts, then wakes the session after it, like silent-wake.',
         ].join("\n"),

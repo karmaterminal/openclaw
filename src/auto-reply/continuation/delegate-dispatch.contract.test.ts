@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
 
 const enqueueSystemEventMock = vi.fn();
 const loggerRecords: Array<{ level: string; message: string }> = [];
@@ -447,6 +448,40 @@ describe("tool delegate dispatch contract", () => {
       wakeOnReturn: true,
     });
   });
+
+  it.each([
+    { parentMode: "silent", inheritedWake: false },
+    { parentMode: "silent-wake", inheritedWake: true },
+  ])(
+    "inherits $parentMode policy when the tool receives explicit normal mode",
+    async ({ parentMode, inheritedWake }) => {
+      const sessionKey = `session-explicit-normal-under-${parentMode}`;
+      const tool = createContinueDelegateTool({ agentSessionKey: sessionKey });
+      const receipt = (await tool.execute("call-normal", { task: "normal child", mode: "normal" }))
+        ?.details;
+      expect(receipt).toMatchObject({ status: "scheduled", mode: "normal" });
+
+      await dispatchToolDelegates({
+        sessionKey,
+        chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+        ctx: { sessionKey },
+        maxChainLength: 10,
+        inheritedSilent: true,
+        inheritedWake,
+      });
+
+      const spawnParams = spawnSubagentDirectMock.mock.calls[0]?.[0] as Record<string, unknown>;
+      expect(spawnParams).toMatchObject({
+        task: expect.stringContaining("normal child"),
+        silentAnnounce: true,
+      });
+      if (inheritedWake) {
+        expect(spawnParams).toMatchObject({ wakeOnReturn: true });
+      } else {
+        expect(spawnParams).not.toHaveProperty("wakeOnReturn");
+      }
+    },
+  );
 
   it("does not upgrade an explicit silent delegate to silent-wake via inheritance", async () => {
     const sessionKey = "session-explicit-silent-inherit-wake";
