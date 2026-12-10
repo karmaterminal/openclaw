@@ -5,6 +5,7 @@ import { createExpiringMapCache } from "../../config/cache-utils.js";
 import { formatCurrentSpanContinuationTraceparent } from "../../infra/continuation-tracer.js";
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-events.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { runInDetachedAsyncContext } from "../../shared/detached-async-context.js";
 import {
   createCompactionDiagId,
   type RequestCompactionInvocation,
@@ -375,8 +376,7 @@ export function createRequestCompactionTool(opts: RequestCompactionToolOpts): An
         });
       let asyncCleanupRegistered = true;
       try {
-        void opts
-          .triggerCompaction(request)
+        void runInDetachedAsyncContext(() => opts.triggerCompaction(request))
           .then(
             (result) => {
               if (result.ok && result.compacted) {
