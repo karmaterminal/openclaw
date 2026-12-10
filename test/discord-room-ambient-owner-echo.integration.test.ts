@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createDiscordRoomHistoryWatermarks } from "../extensions/discord/test-api.js";
 import type { HistoryEntry } from "../src/auto-reply/reply/history.types.js";
-import { buildInboundUserContextPrefix } from "../src/auto-reply/reply/inbound-meta.js";
+import { buildInboundUserContext } from "../src/auto-reply/reply/inbound-meta.js";
 import type { FollowupRun } from "../src/auto-reply/reply/queue.js";
 import {
   aggregated,
@@ -81,12 +81,12 @@ async function replayEcho(config: OpenClawConfig, aside = false) {
   const dispatch = (messageId: string) => {
     const before = timeline.filter((entry) => BigInt(entry.messageId!) < BigInt(messageId));
     const history = watermarks.markHistory(ROOM, before);
-    const context = buildInboundUserContextPrefix({
+    const context = buildInboundUserContext({
       Provider: "discord",
       ChatType: "channel",
       InboundHistory: history,
       SessionTranscriptContext: { historyKind: "recent", historyLimit: 20 },
-    } as TemplateContext);
+    } as TemplateContext).text;
     return { context, turn: watermarks.beginTurn(ROOM, messageId) };
   };
   const rows: Row[] = lines.map(([id, name]) => ({
