@@ -146,7 +146,80 @@ function externalOwners(): string[] {
   }
 }
 
-type CatalogEntry = { type: string; name: string; table: string; sqlHash: string | null };
+type CatalogEntry = { type: string; name: string; table: string; sql: string | null };
+const normalizeSql = (sql: string) => sql.replace(/\r\n?/gu, "\n").trim();
+
+const catalogChanges = [
+  {
+    type: "table",
+    name: "worker_environments",
+    column: "provision_source_json TEXT",
+    source: "src/state/openclaw-state-db-schema-v40-worker-provision-source.ts:12",
+  },
+  {
+    type: "table",
+    name: "operator_approvals",
+    column: "requested_by_profile_id TEXT",
+    source: "src/state/openclaw-state-db-schema-v41-approval-profile.ts:12",
+  },
+  {
+    type: "table",
+    name: "worker_session_placements",
+    column: "confirmed_loss_recovery_json TEXT",
+    source: "src/state/openclaw-state-db-schema-v42-worker-loss-recovery.ts:13",
+  },
+] as const;
+const catalogAdditions: CatalogEntry[] = [];
+
+function expectedCatalog(before: CatalogEntry[]): CatalogEntry[] {
+  const expected = new Map(before.map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  for (const change of catalogChanges) {
+    const key = `${change.type}:${change.name}`;
+    const predecessor = expected.get(key);
+    if (!predecessor?.sql) {
+      throw new Error(`allowlisted predecessor is missing: ${key}`);
+    }
+    using scratch = new DatabaseSync(":memory:");
+    scratch.exec(predecessor.sql);
+    scratch.exec(`ALTER TABLE "${change.name}" ADD COLUMN ${change.column}`);
+    const sql = scratch
+      .prepare("SELECT sql FROM sqlite_schema WHERE type = ? AND name = ?")
+      .get(change.type, change.name)?.sql;
+    if (typeof sql !== "string") {
+      throw new Error(`allowlisted successor is missing: ${key}`);
+    }
+    expected.set(key, { ...predecessor, sql: normalizeSql(sql) });
+  }
+  for (const addition of catalogAdditions) {
+    const key = `${addition.type}:${addition.name}`;
+    if (expected.has(key)) {
+      throw new Error(`allowlisted addition already exists: ${key}`);
+    }
+    expected.set(key, addition);
+  }
+  return [...expected.values()].toSorted(
+    (a, b) =>
+      a.type.localeCompare(b.type) ||
+      a.name.localeCompare(b.name) ||
+      a.table.localeCompare(b.table),
+  );
+}
+
+function listProofTree(): string[] {
+  const entries: string[] = [];
+  const walk = (directory: string) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      assertIsolated("proof tree member", target);
+      entries.push(path.relative(root, target));
+      if (entry.isDirectory()) {
+        walk(target);
+      }
+    }
+  };
+  walk(root);
+  return entries.toSorted();
+}
 function inspect() {
   using db = new DatabaseSync(copyPath, { readOnly: true });
   const integrity = db
@@ -178,7 +251,7 @@ function inspect() {
         type: row.type,
         name: row.name,
         table: row.tbl_name,
-        sqlHash: row.sql === null ? null : createHash("sha256").update(row.sql).digest("hex"),
+        sql: row.sql === null ? null : normalizeSql(row.sql),
       };
     });
   const tables = catalog.filter((entry) => entry.type === "table").map((entry) => entry.name);
@@ -188,6 +261,15 @@ function inspect() {
       db.prepare(`SELECT count(*) AS count FROM "${table.replaceAll('"', '""')}"`).get()?.count,
     ]),
   );
+  const machineStateKeys = db
+    .prepare("SELECT state_key FROM config_machine_state ORDER BY state_key")
+    .all()
+    .map((row) => String(row.state_key));
+  const acpReplayCompletion = db
+    .prepare(
+      "SELECT value_json FROM config_machine_state WHERE state_key = 'state.repair.acpReplayUtf8Accounting'",
+    )
+    .get()?.value_json;
   const hasColumn = (table: string, column: string) =>
     db
       .prepare(`PRAGMA table_info("${table}")`)
@@ -227,7 +309,17 @@ function inspect() {
           .get()?.count
       : undefined,
   };
-  return { integrity, userVersion, schemaVersion, contentVersion, catalog, counts, migrationFacts };
+  return {
+    integrity,
+    userVersion,
+    schemaVersion,
+    contentVersion,
+    catalog,
+    counts,
+    machineStateKeys,
+    acpReplayCompletion,
+    migrationFacts,
+  };
 }
 
 let beforeSource: Record<string, FileFact> | undefined;
@@ -238,15 +330,14 @@ let ownersBefore: string[] = [];
 let ownersAfter: string[] = [];
 let cleanupRemoved = false;
 let failure: string | undefined;
-let migrationChanges: string[] = [];
+const migrationChanges: string[] = [];
 let dropped: CatalogEntry[] = [];
 let changed: CatalogEntry[] = [];
+let added: CatalogEntry[] = [];
+let unexpectedCatalog: string[] = [];
+let proofTreeBefore: string[] = [];
+let proofTreeAfter: string[] = [];
 let isolated = false;
-const expectedChangedTables = new Set([
-  "worker_environments",
-  "operator_approvals",
-  "worker_session_placements",
-]);
 
 function checkCustody(): string[] {
   if (!beforeSource) {
@@ -343,6 +434,16 @@ try {
   if (custodyAfterBackup.length) {
     throw new Error(custodyAfterBackup.join("; "));
   }
+  {
+    using copy = new DatabaseSync(copyPath);
+    const checkpoint = copy.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (checkpoint?.busy !== 0) {
+      throw new Error("copy WAL checkpoint did not complete");
+    }
+    if (copy.prepare("PRAGMA journal_mode=DELETE").get()?.journal_mode !== "delete") {
+      throw new Error("copy journal mode is not DELETE");
+    }
+  }
   beforeCopy = inspect();
   if (beforeCopy.integrity.length !== 1 || beforeCopy.integrity[0] !== "ok") {
     throw new Error("pre-migration integrity_check did not return exactly ok");
@@ -352,13 +453,105 @@ try {
       `copy is not state schema 39 (user_version=${String(beforeCopy.userVersion)}, schema_meta=${String(beforeCopy.schemaVersion)})`,
     );
   }
-  const prepared = await state.prepareOpenClawStateDatabaseSchema({ env }, "doctor-preparation");
-  if (prepared.failure || prepared.warnings.length) {
-    throw new Error(
-      `runtime schema preparation failed: ${prepared.warnings.join("; ") || String(prepared.failure)}`,
-    );
+  const [credentialMigration, credentialReceipt, credentialStore, credentialIdentity, nodeSqlite] =
+    await Promise.all([
+      import("../src/infra/client-credential-migration.js"),
+      import("../src/infra/client-credential-readiness.js"),
+      import("../src/infra/client-credential-store.js"),
+      import("../src/infra/client-credential-receipt.js"),
+      import("../src/infra/node-sqlite.js"),
+    ]);
+  const sharedFile = credentialIdentity.readClientCredentialFileIdentity(copyPath);
+  if (!sharedFile) {
+    throw new Error("isolated copy has no file identity");
   }
-  migrationChanges = prepared.changes;
+  const companion = credentialStore.openClientCredentialCustody(env, {
+    createIfMissing: true,
+    migration: true,
+  });
+  if (!companion?.created) {
+    companion?.close();
+    throw new Error("synthetic local credential companion was not created");
+  }
+  try {
+    using copy = nodeSqlite.openNodeSqliteDatabase(copyPath);
+    credentialReceipt.writeClientCredentialReceipt(
+      companion.database,
+      {
+        format: 1,
+        source: credentialMigration.readClientCredentialBootstrapSource(copy, sharedFile.path),
+        sharedFile,
+        legacyImports: {},
+      },
+      "complete",
+    );
+  } finally {
+    companion.close();
+  }
+  proofTreeBefore = listProofTree();
+  const { prepareDoctorDatabasePreflight } =
+    await import("../src/commands/doctor-database-preflight.js");
+  const { beginDoctorMaintenance } = await import("../src/commands/doctor-maintenance.js");
+  const { prepareDoctorDatabaseMigrations } =
+    await import("../src/commands/doctor-schema-migrations.js");
+  const { migrateLegacyMediaPersistence } =
+    await import("../src/infra/state-migrations.media-persistence.js");
+  const report = (result: { changes: string[]; warnings: string[]; failure?: unknown }) => {
+    if (result.failure || result.warnings.length) {
+      throw new Error(
+        `systemd activation migration failed: ${result.warnings.join("; ") || String(result.failure)}`,
+      );
+    }
+    migrationChanges.push(...result.changes);
+  };
+  const initial = await prepareDoctorDatabasePreflight();
+  if (!initial.pendingMigrations?.some((entry) => entry.path === copyPath)) {
+    throw new Error("systemd activation preflight did not find the v39 copy");
+  }
+  const runtime = {
+    log: (...args: unknown[]) => migrationChanges.push(...args.map(String)),
+    error: (...args: unknown[]) => {
+      throw new Error(`systemd activation reported: ${args.map(String).join(" ")}`);
+    },
+    exit: (code: number) => {
+      throw new Error(`systemd activation attempted runtime exit ${code}`);
+    },
+  };
+  const maintenance = await beginDoctorMaintenance({
+    root: null,
+    options: { repair: true, nonInteractive: true },
+    runtime,
+    waitForMaintenance: true,
+  });
+  if (!maintenance) {
+    throw new Error("systemd activation requires Doctor maintenance ownership");
+  }
+  try {
+    await maintenance.run(async () => {
+      const schemas = await prepareDoctorDatabasePreflight();
+      if (!schemas.pendingMigrations?.some((entry) => entry.path === copyPath)) {
+        throw new Error("systemd activation maintenance preflight did not find the v39 copy");
+      }
+      const discovery = schemas.agentDatabaseMigrationDiscovery;
+      const targets = discovery?.discovery.schemaTargets ?? [];
+      const prepared = await prepareDoctorDatabaseMigrations({
+        env,
+        databasePaths: targets.map((target) => target.path),
+        agentDatabaseTargets: targets,
+        pendingDatabasePaths: schemas.pendingMigrations.map((entry) => entry.path),
+        pendingMigrations: schemas.pendingMigrations,
+      });
+      report(prepared);
+      if (discovery) {
+        discovery.versionMigrations = prepared.versionMigrations;
+      }
+      report(await state.prepareOpenClawStateDatabaseSchema({ env }, "doctor"));
+      report(await migrateLegacyMediaPersistence({ env, preparedDiscovery: discovery }));
+    });
+  } finally {
+    await maintenance.release();
+  }
+  proofTreeAfter = listProofTree();
   const opened = await state.openOpenClawStateDatabaseForDoctor({ env });
   if (opened.path !== copyPath) {
     throw new Error("runtime opened a database outside isolated copy");
@@ -375,11 +568,28 @@ try {
     throw new Error(custodyAfterMigration.join("; "));
   }
   const post = new Map(afterCopy.catalog.map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  const pre = new Map(beforeCopy.catalog.map((entry) => [`${entry.type}:${entry.name}`, entry]));
   dropped = beforeCopy.catalog.filter((entry) => !post.has(`${entry.type}:${entry.name}`));
   changed = beforeCopy.catalog.filter((entry) => {
     const successor = post.get(`${entry.type}:${entry.name}`);
-    return successor && (successor.sqlHash !== entry.sqlHash || successor.table !== entry.table);
+    return successor && (successor.sql !== entry.sql || successor.table !== entry.table);
   });
+  added = afterCopy.catalog.filter((entry) => !pre.has(`${entry.type}:${entry.name}`));
+  const expected = expectedCatalog(beforeCopy.catalog);
+  const expectedByKey = new Map(expected.map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  unexpectedCatalog = [
+    ...new Set([
+      ...expected
+        .filter(
+          (entry) =>
+            JSON.stringify(post.get(`${entry.type}:${entry.name}`)) !== JSON.stringify(entry),
+        )
+        .map((entry) => `${entry.type}:${entry.name}`),
+      ...afterCopy.catalog
+        .filter((entry) => !expectedByKey.has(`${entry.type}:${entry.name}`))
+        .map((entry) => `${entry.type}:${entry.name}`),
+    ]),
+  ].toSorted();
   const reasons: string[] = [];
   if (afterCopy.integrity.length !== 1 || afterCopy.integrity[0] !== "ok") {
     reasons.push("post-migration integrity_check did not return exactly ok");
@@ -401,25 +611,28 @@ try {
   ) {
     reasons.push("v40-v42 row migration facts do not match the v39 source");
   }
-  const unexpectedCatalog = [...dropped, ...changed].filter(
-    (entry) =>
-      entry.type !== "table" || !expectedChangedTables.has(entry.name) || dropped.includes(entry),
-  );
   if (unexpectedCatalog.length) {
-    reasons.push(
-      `unexpected catalog drop or change: ${unexpectedCatalog.map((entry) => entry.name).join(", ")}`,
-    );
+    reasons.push(`unexpected catalog entries: ${unexpectedCatalog.join(", ")}`);
   }
   for (const [table, count] of Object.entries(beforeCopy.counts)) {
+    if (table === "config_machine_state") {
+      const expectedKeys = [
+        ...new Set([...beforeCopy.machineStateKeys, "state.repair.acpReplayUtf8Accounting"]),
+      ].toSorted((a, b) => a.localeCompare(b));
+      if (
+        JSON.stringify(afterCopy.machineStateKeys) !== JSON.stringify(expectedKeys) ||
+        afterCopy.acpReplayCompletion !== "true" ||
+        afterCopy.counts[table] !== expectedKeys.length
+      ) {
+        reasons.push("unexpected config_machine_state rows after Doctor repair");
+      }
+      continue;
+    }
     if (afterCopy.counts[table] !== count) {
       reasons.push(
         `row count changed for ${table}: ${String(count)} -> ${String(afterCopy.counts[table])}`,
       );
     }
-  }
-  const newTables = Object.keys(afterCopy.counts).filter((table) => !(table in beforeCopy.counts));
-  if (newTables.length) {
-    reasons.push(`unexpected new tables: ${newTables.join(", ")}`);
   }
   if (reasons.length) {
     throw new Error(reasons.join("; "));
@@ -462,18 +675,38 @@ console.log(
         migrationChanges,
         catalogDropped: dropped,
         catalogChanged: changed,
-        expectedChangedTables: [...expectedChangedTables],
+        catalogAdded: added,
+        catalogUnexpected: unexpectedCatalog,
+        catalogAllowlist: {
+          changes: catalogChanges,
+          additions: catalogAdditions,
+          indexes: [],
+          views: [],
+          triggers: [],
+        },
       },
       custody: { before: beforeSource, after: afterSource, ownersBefore, ownersAfter },
       runtime: {
         stateSchema: 42,
+        migrationPath: "systemd-activation",
         path: [
-          "prepareOpenClawStateDatabaseSchema",
+          "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:66",
+          "beginDoctorMaintenance:src/cli/gateway-cli/systemd-activation.ts:83-88",
+          "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:109",
+          "prepareDoctorDatabaseMigrations:src/cli/gateway-cli/systemd-activation.ts:135-141",
+          "prepareOpenClawStateDatabaseSchema(doctor):src/cli/gateway-cli/systemd-activation.ts:152",
+          "migrateLegacyMediaPersistence:src/cli/gateway-cli/systemd-activation.ts:154",
           "openOpenClawStateDatabaseForDoctor",
           "openOpenClawStateDatabase",
         ],
       },
-      proofTree: { isolated, sourceWritten: false },
+      proofTree: {
+        isolated,
+        syntheticCredentialCompanion: true,
+        before: proofTreeBefore,
+        after: proofTreeAfter,
+        sourceWritten: false,
+      },
       cleanup: { removed: cleanupRemoved },
       verdict: failure ? "FAIL" : "PASS",
       reason: failure,

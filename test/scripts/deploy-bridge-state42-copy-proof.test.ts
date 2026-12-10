@@ -76,6 +76,17 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.userVersion).toBe(42);
   expect(receipt.proof.after.schemaVersion).toBe(42);
   expect(receipt.proof.after.contentVersion).toBe("42");
+  expect(receipt.runtime.migrationPath).toBe("systemd-activation");
+  expect(receipt.runtime.path).toEqual([
+    "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:66",
+    "beginDoctorMaintenance:src/cli/gateway-cli/systemd-activation.ts:83-88",
+    "prepareDoctorDatabasePreflight:src/cli/gateway-cli/systemd-activation.ts:109",
+    "prepareDoctorDatabaseMigrations:src/cli/gateway-cli/systemd-activation.ts:135-141",
+    "prepareOpenClawStateDatabaseSchema(doctor):src/cli/gateway-cli/systemd-activation.ts:152",
+    "migrateLegacyMediaPersistence:src/cli/gateway-cli/systemd-activation.ts:154",
+    "openOpenClawStateDatabaseForDoctor",
+    "openOpenClawStateDatabase",
+  ]);
   expect(receipt.runtime.path).toContain("openOpenClawStateDatabase");
   expect(receipt.proof.before.counts.worker_environments).toBe(2);
   expect(receipt.proof.after.counts.worker_environments).toBe(2);
@@ -85,6 +96,13 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.migrationFacts.nullRequesterProfiles).toBe(1);
   expect(receipt.proof.after.migrationFacts.nullLossRecoveries).toBe(1);
   expect(receipt.proof.catalogDropped).toEqual([]);
+  expect(receipt.proof.catalogUnexpected).toEqual([]);
+  expect(receipt.proofTree.before).toContain("state/openclaw.sqlite");
+  expect(
+    receipt.proofTree.after.every(
+      (entry: string) => !path.isAbsolute(entry) && !entry.startsWith(".."),
+    ),
+  ).toBe(true);
   expect(receipt.cleanup.removed).toBe(true);
   expect(
     fs.readdirSync(parent).filter((name) => name.startsWith("openclaw-state42-copy-proof-")),
@@ -215,11 +233,9 @@ Object.defineProperty(process, "env", { value: new Proxy(original, {
   expectSourceUntouched(filename, before);
 });
 
-it("rejects an unexpected catalog drop in the migrated copy", () => {
-  const filename = stageV39();
-  const before = fs.readFileSync(filename);
-  const directory = makeTempDir(directories, "state42-catalog-drop-");
-  const preload = path.join(directory, "drop-after-migration.cjs");
+function runWithCatalogMutation(filename: string, sql: string) {
+  const directory = makeTempDir(directories, "state42-catalog-mutation-");
+  const preload = path.join(directory, "mutate-after-migration.cjs");
   fs.writeFileSync(
     preload,
     `const sqlite = require("node:sqlite");
@@ -231,14 +247,35 @@ sqlite.DatabaseSync.prototype.prepare = function (sql) {
       prepare.call(this, "PRAGMA user_version").get().user_version === 42) {
     const filename = prepare.call(this, "PRAGMA database_list").all()[0].file;
     const writer = new sqlite.DatabaseSync(filename);
-    try { writer.exec("DROP TABLE diagnostic_events"); } finally { writer.close(); }
+    try { writer.exec(${JSON.stringify(sql)}); } finally { writer.close(); }
     injected = true;
   }
   return prepare.call(this, sql);
 };\n`,
   );
-  const result = runProof(filename, { ...process.env, NODE_OPTIONS: `--require=${preload}` });
+  return runProof(filename, { ...process.env, NODE_OPTIONS: `--require=${preload}` });
+}
+
+it("rejects an unexpected catalog drop in the migrated copy", () => {
+  const filename = stageV39();
+  const before = fs.readFileSync(filename);
+  const result = runWithCatalogMutation(filename, "DROP TABLE diagnostic_events");
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/unexpected catalog drop or change: .*diagnostic_events/u);
+  expect(result.stderr).toMatch(/unexpected catalog entries: .*diagnostic_events/u);
+  expectSourceUntouched(filename, before);
+});
+
+it.each([
+  ["index", "CREATE INDEX unexpected_catalog_index ON diagnostic_events(created_at)"],
+  [
+    "trigger",
+    "CREATE TRIGGER unexpected_catalog_trigger AFTER INSERT ON diagnostic_events BEGIN SELECT 1; END",
+  ],
+])("rejects an unexpected %s in the migrated copy", (kind, sql) => {
+  const filename = stageV39();
+  const before = fs.readFileSync(filename);
+  const result = runWithCatalogMutation(filename, sql);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(`unexpected_catalog_${kind}`);
   expectSourceUntouched(filename, before);
 });
