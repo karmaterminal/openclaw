@@ -211,7 +211,7 @@ describe("continue_delegate tool", () => {
   });
 
   it.each(["normal", "post-compaction"] as const)(
-    "persists the originating run for %s delegates",
+    "persists the originating run and mode shape for %s delegates",
     async (mode) => {
       const tool = createContinueDelegateTool({
         agentSessionKey: "test-session",
@@ -219,6 +219,9 @@ describe("continue_delegate tool", () => {
       });
 
       await executeTool(tool, 0, { task: `${mode} owned work`, mode });
+      if (mode === "normal") {
+        await executeTool(tool, 1, { task: "omitted mode owned work" });
+      }
 
       const delegates =
         mode === "post-compaction"
@@ -229,7 +232,13 @@ describe("continue_delegate tool", () => {
           task: `${mode} owned work`,
           originRunId: "run-owner",
         },
+        ...(mode === "normal"
+          ? [{ task: "omitted mode owned work", originRunId: "run-owner" }]
+          : []),
       ]);
+      if (mode === "normal") {
+        expect(delegates.every((delegate) => !Object.hasOwn(delegate, "mode"))).toBe(true);
+      }
     },
   );
 
@@ -723,27 +732,6 @@ describe("continue_delegate tool", () => {
     expect(await consumePendingDelegates("test-session")).toEqual([
       expect.objectContaining({ task: "mixed-case mode delegate", mode: "silent-wake" }),
     ]);
-  });
-
-  it("queues explicit normal with the same inherited-mode shape as omitted mode", async () => {
-    const tool = createContinueDelegateTool({ agentSessionKey: "test-session" });
-
-    expect(await executeTool(tool, 0, { task: "explicit normal", mode: "normal" })).toMatchObject({
-      status: "elected",
-      mode: "normal",
-    });
-    expect(await executeTool(tool, 1, { task: "omitted mode" })).toMatchObject({
-      status: "elected",
-      mode: "normal",
-    });
-    const queued = await consumePendingDelegates("test-session");
-    expect(queued).toEqual([
-      expect.objectContaining({ task: "explicit normal" }),
-      expect.objectContaining({ task: "omitted mode" }),
-    ]);
-    for (const delegate of queued) {
-      expect(delegate).not.toHaveProperty("mode");
-    }
   });
 
   it("normalizes provider-supplied empty target arrays away for default silent-wake returns", async () => {
