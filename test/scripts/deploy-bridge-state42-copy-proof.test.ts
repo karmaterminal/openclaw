@@ -78,6 +78,11 @@ it("migrates a populated 41db state v39 copy through the runtime and removes the
   expect(receipt.proof.after.contentVersion).toBe("42");
   expect(receipt.proof.before.counts.worker_environments).toBe(2);
   expect(receipt.proof.after.counts.worker_environments).toBe(2);
+  expect(receipt.proof.before.migrationFacts.pendingProvisionCandidates).toBe(1);
+  expect(receipt.proof.after.migrationFacts.unavailableProvisionSources).toBe(1);
+  expect(receipt.proof.after.migrationFacts.nonNullProvisionSources).toBe(1);
+  expect(receipt.proof.after.migrationFacts.nullRequesterProfiles).toBe(1);
+  expect(receipt.proof.after.migrationFacts.nullLossRecoveries).toBe(1);
   expect(receipt.proof.catalogDropped).toEqual([]);
   expect(receipt.cleanup.removed).toBe(true);
   expect(
@@ -127,6 +132,20 @@ it("refuses a source held by another process before backup", async () => {
     expect(result.stderr).toContain("VERDICT: FAIL (external source owner present");
   });
   expectSourceUntouched(filename, before);
+});
+
+it("refuses a source sidecar held by another process before backup", async () => {
+  const filename = stageV39();
+  const sidecar = `${filename}-shm`;
+  fs.writeFileSync(sidecar, "synthetic sidecar");
+  const before = fs.readFileSync(filename);
+  await withExternalOwner(sidecar, () => {
+    const result = runProof(filename);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("VERDICT: FAIL (external source owner present");
+  });
+  expectSourceUntouched(filename, before);
+  expect(fs.readFileSync(sidecar, "utf8")).toBe("synthetic sidecar");
 });
 
 function runWithBackupMutation(filename: string, sidecar: boolean) {
@@ -192,5 +211,33 @@ Object.defineProperty(process, "env", { value: new Proxy(original, {
   });
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("isolation path escaped temporary root: config");
+  expectSourceUntouched(filename, before);
+});
+
+it("rejects an unexpected catalog drop in the migrated copy", () => {
+  const filename = stageV39();
+  const before = fs.readFileSync(filename);
+  const directory = makeTempDir(directories, "state42-catalog-drop-");
+  const preload = path.join(directory, "drop-after-migration.cjs");
+  fs.writeFileSync(
+    preload,
+    `const sqlite = require("node:sqlite");
+const prepare = sqlite.DatabaseSync.prototype.prepare;
+let injected = false;
+sqlite.DatabaseSync.prototype.prepare = function (sql) {
+  if (!injected && sql === "PRAGMA integrity_check" &&
+      new Error().stack.includes("at inspect (") &&
+      prepare.call(this, "PRAGMA user_version").get().user_version === 42) {
+    const filename = prepare.call(this, "PRAGMA database_list").all()[0].file;
+    const writer = new sqlite.DatabaseSync(filename);
+    try { writer.exec("DROP TABLE diagnostic_events"); } finally { writer.close(); }
+    injected = true;
+  }
+  return prepare.call(this, sql);
+};\n`,
+  );
+  const result = runProof(filename, { ...process.env, NODE_OPTIONS: `--require=${preload}` });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/unexpected catalog drop or change: .*diagnostic_events/u);
   expectSourceUntouched(filename, before);
 });

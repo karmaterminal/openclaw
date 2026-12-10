@@ -188,7 +188,46 @@ function inspect() {
       db.prepare(`SELECT count(*) AS count FROM "${table.replaceAll('"', '""')}"`).get()?.count,
     ]),
   );
-  return { integrity, userVersion, schemaVersion, contentVersion, catalog, counts };
+  const hasColumn = (table: string, column: string) =>
+    db
+      .prepare(`PRAGMA table_info("${table}")`)
+      .all()
+      .some((row) => row.name === column);
+  const migrationFacts = {
+    pendingProvisionCandidates: db
+      .prepare(`SELECT count(*) AS count FROM worker_environments
+      WHERE (state IN ('requested', 'provisioning') AND lease_id IS NULL
+        OR state = 'bootstrapping' AND owner_epoch = 0)`)
+      .get()?.count,
+    unavailableProvisionSources: hasColumn("worker_environments", "provision_source_json")
+      ? db
+          .prepare(`SELECT count(*) AS count FROM worker_environments
+          WHERE provision_source_json = '{"kind":"unavailable"}'`)
+          .get()?.count
+      : undefined,
+    nonNullProvisionSources: hasColumn("worker_environments", "provision_source_json")
+      ? db
+          .prepare(
+            "SELECT count(*) AS count FROM worker_environments WHERE provision_source_json IS NOT NULL",
+          )
+          .get()?.count
+      : undefined,
+    nullRequesterProfiles: hasColumn("operator_approvals", "requested_by_profile_id")
+      ? db
+          .prepare(
+            "SELECT count(*) AS count FROM operator_approvals WHERE requested_by_profile_id IS NULL",
+          )
+          .get()?.count
+      : undefined,
+    nullLossRecoveries: hasColumn("worker_session_placements", "confirmed_loss_recovery_json")
+      ? db
+          .prepare(
+            "SELECT count(*) AS count FROM worker_session_placements WHERE confirmed_loss_recovery_json IS NULL",
+          )
+          .get()?.count
+      : undefined,
+  };
+  return { integrity, userVersion, schemaVersion, contentVersion, catalog, counts, migrationFacts };
 }
 
 let beforeSource: Record<string, FileFact> | undefined;
@@ -202,6 +241,7 @@ let failure: string | undefined;
 let migrationChanges: string[] = [];
 let dropped: CatalogEntry[] = [];
 let changed: CatalogEntry[] = [];
+let isolated = false;
 const expectedChangedTables = new Set([
   "worker_environments",
   "operator_approvals",
@@ -266,6 +306,7 @@ try {
   if (statePaths.resolveOpenClawStateSqlitePath(env) !== copyPath) {
     throw new Error("resolved state database is not isolated copy");
   }
+  isolated = true;
   if (/\s/u.test(copyPath)) {
     throw new Error("Temporary backup path contains whitespace");
   }
@@ -345,6 +386,16 @@ try {
   ) {
     reasons.push("post-migration version markers are not schema 42");
   }
+  if (
+    afterCopy.migrationFacts.unavailableProvisionSources !==
+      beforeCopy.migrationFacts.pendingProvisionCandidates ||
+    afterCopy.migrationFacts.nonNullProvisionSources !==
+      beforeCopy.migrationFacts.pendingProvisionCandidates ||
+    afterCopy.migrationFacts.nullRequesterProfiles !== beforeCopy.counts.operator_approvals ||
+    afterCopy.migrationFacts.nullLossRecoveries !== beforeCopy.counts.worker_session_placements
+  ) {
+    reasons.push("v40-v42 row migration facts do not match the v39 source");
+  }
   const unexpectedCatalog = [...dropped, ...changed].filter(
     (entry) =>
       entry.type !== "table" || !expectedChangedTables.has(entry.name) || dropped.includes(entry),
@@ -384,12 +435,13 @@ try {
       fs.realpathSync(path.dirname(root)) !== tempParent ||
       !path.basename(root).startsWith("openclaw-state42-copy-proof-")
     ) {
-      throw new Error("cleanup guard rejected temporary root");
-    }
-    fs.rmSync(root, { recursive: true, force: true });
-    cleanupRemoved = !fs.existsSync(root);
-    if (!cleanupRemoved) {
-      throw new Error("temp copy not removed");
+      failure = `${failure ? `${failure}; ` : ""}cleanup guard rejected temporary root`;
+    } else {
+      fs.rmSync(root, { recursive: true, force: true });
+      cleanupRemoved = !fs.existsSync(root);
+      if (!cleanupRemoved) {
+        failure = `${failure ? `${failure}; ` : ""}temp copy not removed`;
+      }
     }
   } catch (error) {
     failure = `${failure ? `${failure}; ` : ""}cleanup failed: ${String(error)}`;
@@ -409,7 +461,7 @@ console.log(
       },
       custody: { before: beforeSource, after: afterSource, ownersBefore, ownersAfter },
       runtime: { stateSchema: 42, path: "openOpenClawStateDatabaseForDoctor" },
-      proofTree: { isolated: true, sourceWritten: false },
+      proofTree: { isolated, sourceWritten: false },
       cleanup: { removed: cleanupRemoved },
       verdict: failure ? "FAIL" : "PASS",
       reason: failure,
