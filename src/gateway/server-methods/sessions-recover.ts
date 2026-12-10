@@ -47,14 +47,12 @@ export const sessionRecoverHandlers: GatewayRequestHandlers = {
         );
         return;
       }
-      const authority = captured.authority;
       const result = await recoverGatewaySessionTombstone({
         key,
         ...(params.agentId ? { agentId: params.agentId } : {}),
         expectedSessionId: params.expectedSessionId,
         assertCurrent: () => {
           signal?.throwIfAborted();
-          authority.assertCurrent();
           sessionMutationAuthorization?.assertCurrent();
         },
       });

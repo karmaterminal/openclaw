@@ -204,6 +204,7 @@ export function bindSessionControllerMailboxRestartDrain(): void {
           clearSessionControllerMailbox(
             mailbox,
             completeRestartClearedSource,
+            "restart",
             waiting,
             undefined,
             createAgentRunRestartAbortError(),

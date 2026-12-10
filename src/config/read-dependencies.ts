@@ -35,6 +35,7 @@ const dependencies: Record<string, Dependency> = {
   acp: "both",
   models: "both",
   nodeHost: "sessions",
+  process: "sessions",
   agents: "both",
   worktreeRoot: "sessions",
   repositoryBranchPrefix: "sessions",

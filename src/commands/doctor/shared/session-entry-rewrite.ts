@@ -389,7 +389,7 @@ export async function repairLegacyStartupSessionEntries(
           }
           const entryRepair: SessionEntryStateRepair = tombstone
             ? migrateLegacySessionEntryState(entry, updatedAt, {
-                preserveTerminalRestartCustody: true,
+                preserveRestartTombstones: true,
               })
             : { entry: migrateLegacySessionRunOutcome(entry, updatedAt) };
           const resume = entry.resumeAfterRestart;
