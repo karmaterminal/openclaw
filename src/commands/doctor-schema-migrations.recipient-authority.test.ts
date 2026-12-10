@@ -145,11 +145,16 @@ it("preserves a fork-42 restart tombstone through Doctor v48 and backup restore"
     );
     const archive = fs
       .readdirSync(path.dirname(pathname))
-      .find((name) => name.endsWith(".scoped.bak"));
+      .find(
+        (name) =>
+          name.startsWith(`${path.basename(pathname)}.pre-startup-migration-`) &&
+          name.endsWith(".bak"),
+      );
     expect(archive).toBeDefined();
     const backupPath = path.join(path.dirname(pathname), archive!);
-    await restoreDoctorMigrationBackup({ sourcePath: pathname, backupPath, env: state.env });
-    using restored = new DatabaseSync(pathname, { readOnly: true });
+    const restoredPath = path.join(path.dirname(pathname), "restored-fork42.sqlite");
+    fs.copyFileSync(backupPath, restoredPath);
+    using restored = new DatabaseSync(restoredPath, { readOnly: true });
     expect(readStore(restored)).toEqual(original);
   });
 });

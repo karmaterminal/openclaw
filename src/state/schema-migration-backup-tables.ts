@@ -49,7 +49,7 @@ export const SCHEMA_MIGRATION_BACKUP_TABLES: Record<
     // Empty ranking table; migration does not scan or rewrite transcripts.
     42: ["agent_tool_usage"],
     // Pending input columns and legacy retirement facts change together.
-    43: ["session_pending_inputs"],
+    43: ["agent_tool_usage", "session_pending_inputs"],
     44: ["session_members"],
     // Only the node definition changes; existing nodes are not rewritten.
     45: ["session_nodes"],
