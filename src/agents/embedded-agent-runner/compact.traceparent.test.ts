@@ -68,9 +68,13 @@ it("parents detached request compaction model diagnostics to the requesting span
           traceparent: request.traceparent,
         });
         expect(result.ok).toBe(true);
-        return result;
-      } finally {
         settled.resolve();
+        return result;
+      } catch (error) {
+        // The tool's detached path turns a throw into a system event, so a failed
+        // inner expect must reach the test through `settled`.
+        settled.reject(error);
+        throw error;
       }
     },
   });
