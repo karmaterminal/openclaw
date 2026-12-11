@@ -68,9 +68,11 @@ it("parents detached request compaction model diagnostics to the requesting span
           traceparent: request.traceparent,
         });
         expect(result.ok).toBe(true);
-        return result;
-      } finally {
         settled.resolve();
+        return result;
+      } catch (error) {
+        settled.reject(error);
+        throw error;
       }
     },
   });
