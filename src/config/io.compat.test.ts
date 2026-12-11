@@ -6,6 +6,7 @@ import { VERSION } from "../version.js";
 import { createConfigIO } from "./io.factory.js";
 import type { ConfigIoFactoryOptions } from "./io.types.js";
 import { normalizeExecSafeBinProfilesInConfig } from "./normalize-exec-safe-bin.js";
+import { redactConfigSnapshot } from "./redact-snapshot.js";
 
 vi.mock("../commands/doctor/shared/legacy-config-compat.js", () => ({
   applyLegacyDoctorMigrations: () => {
@@ -38,6 +39,27 @@ async function fixture(authored: unknown, extra: ConfigIoFactoryOptions = {}) {
   await write(authored);
   return { configPath, logger, options, write, io: createConfigIO(options) };
 }
+
+it("keeps authored continuation targeting in file snapshots and redaction", async () => {
+  const continuation = {
+    enabled: true,
+    maxChainLength: 7,
+    maxDelegatesPerTurn: 5,
+    costCapTokens: 20_000,
+    crossSessionTargeting: "disabled",
+  } as const;
+  const { io } = await fixture(
+    { agents: { defaults: { continuation } } },
+    { pluginValidation: "core-only" },
+  );
+
+  const snapshot = await io.readConfigFileSnapshot();
+  expect(snapshot.valid).toBe(true);
+  expect(snapshot.config.agents?.defaults?.continuation).toMatchObject(continuation);
+  expect(redactConfigSnapshot(snapshot).config.agents?.defaults?.continuation).toMatchObject(
+    continuation,
+  );
+});
 
 it("leaves retired context-budget shapes for Doctor instead of normalizing runtime reads", async () => {
   const provider = {
