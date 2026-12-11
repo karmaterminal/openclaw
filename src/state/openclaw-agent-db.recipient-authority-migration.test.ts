@@ -1,5 +1,5 @@
-// Recipient authority is the strict step after upstream's schema 47. SQLite's v47 DDL is byte
-// identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
+// Recipient authority is the strict step after upstream's schema 48 (trajectory archive). SQLite's
+// v47 DDL is byte identical to the captured v45 DDL because v46 and v47 change PostgreSQL search only.
 import fs, { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -33,11 +33,15 @@ import {
 import { materializeV21WorkerAgentDatabase } from "./openclaw-agent-schema-v21.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "./openclaw-agent-schema-v24.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
+import { withoutAgentTrajectoryArchive } from "./openclaw-agent-trajectory-archive-schema.js";
 import {
   assertOpenClawMigrationWitnessPreserved,
   captureOpenClawMigrationWitness,
 } from "./openclaw-migration-witness.js";
-import { AGENT_SEARCH_CASE_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
+import {
+  AGENT_SEARCH_CASE_SCHEMA_VERSION,
+  AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
+} from "./openclaw-schema-versions.js";
 import {
   closeOpenClawStateDatabaseForTest,
   openOpenClawStateDatabase,
@@ -301,11 +305,55 @@ describe("openclaw agent database", () => {
   });
 
   // Historical steps validate against upstream's exact text, so the current schema without the
-  // authority table must be upstream's captured v47 layout, identical to the v45 SQLite DDL.
+  // authority table, then without upstream's v48 archive, must be upstream's captured v47 layout,
+  // identical to the v45 SQLite DDL.
   it("derives upstream's captured SQLite layout by removing recipient authority", () => {
-    expect(withoutSessionRecipientAuthoritySchema(OPENCLAW_AGENT_SCHEMA_SQL)).toBe(
-      readCapturedAgentSchema("openclaw-agent-schema-v45.sql"),
+    expect(
+      withoutAgentTrajectoryArchive(withoutSessionRecipientAuthoritySchema(OPENCLAW_AGENT_SCHEMA_SQL)),
+    ).toBe(readCapturedAgentSchema("openclaw-agent-schema-v45.sql"));
+  });
+
+  // Upstream's v48 runs before the authority step, so an upstream v48 store takes only that step.
+  it("migrates upstream's v48 trajectory-archive database through the authority step alone", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      withoutSessionRecipientAuthoritySchema(OPENCLAW_AGENT_SCHEMA_SQL),
+      AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
     );
+    {
+      const { DatabaseSync } = requireNodeSqlite();
+      using database = new DatabaseSync(databasePath);
+      database.exec(
+        "INSERT INTO trajectory_archive_state (singleton, acknowledged_through, registered_through, backfill_complete) VALUES (1, 7, 9, 1)",
+      );
+    }
+    const witness = () => {
+      const { DatabaseSync } = requireNodeSqlite();
+      using database = new DatabaseSync(databasePath, { readOnly: true });
+      return captureOpenClawMigrationWitness(database, { role: "agent", agentId: "main" });
+    };
+    const original = witness();
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+
+    expect(readSchemaMarkers(migrated.db)).toEqual({
+      userVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+      schemaVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+    });
+    expect(hasRecipientAuthorityTable(migrated.db)).toBe(true);
+    expect(
+      migrated.db
+        .prepare(
+          "SELECT acknowledged_through, registered_through, backfill_complete FROM trajectory_archive_state",
+        )
+        .all(),
+    ).toEqual([{ acknowledged_through: 7, registered_through: 9, backfill_complete: 1 }]);
+    expect(migrated.db.prepare("PRAGMA integrity_check").all()).toEqual([
+      { integrity_check: "ok" },
+    ]);
+    closeOpenClawAgentDatabasesForTest();
+    expect(() => assertOpenClawMigrationWitnessPreserved(original, witness())).not.toThrow();
   });
 
   it("publishes a strict SQLite floor when the recipient-authority step crosses", async () => {
