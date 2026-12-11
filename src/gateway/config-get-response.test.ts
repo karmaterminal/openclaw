@@ -177,6 +177,30 @@ it("redacts cold config reads without building the form schema", async () => {
   expect(buildSchema).not.toHaveBeenCalled();
 });
 
+it("keeps explicit cross-session targeting in the admin config.get projection", async () => {
+  const config: OpenClawConfig = {
+    agents: {
+      defaults: {
+        continuation: {
+          enabled: true,
+          maxChainLength: 7,
+          maxDelegatesPerTurn: 5,
+          costCapTokens: 20_000,
+          crossSessionTargeting: "disabled",
+        },
+      },
+    },
+  };
+  mocks.config = config;
+  mocks.snapshot.mockResolvedValue(makeSnapshot(config));
+
+  const response = await readResponse({ disclosure: "admin" });
+  expect(response.config.agents?.defaults?.continuation).toMatchObject(
+    config.agents?.defaults?.continuation ?? {},
+  );
+  expect(response.config.agents?.defaults?.continuation?.crossSessionTargeting).toBe("disabled");
+});
+
 it("round-trips wildcard plugin SecretRefs through an unrelated form save", async () => {
   const secretRef = {
     source: "store" as const,
