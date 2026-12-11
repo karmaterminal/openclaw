@@ -73,6 +73,8 @@ describe.skipIf(!connection)("shared-state database port", () => {
       INSERT INTO config_machine_state VALUES ('state.schema.contentVersion', '${OPENCLAW_STATE_SCHEMA_VERSION - 1}', 1);
       INSERT INTO skill_workshop_activity (agent_id, skill_name, changed_at_ms) VALUES
         ('alpha', 'deploy', 1794000000123), ('beta', 'deploy', 1794000000456);
+      INSERT INTO session_inbox (target_agent_id, target_session_key, kind, idempotency_key, payload_json, state, created_at, updated_at)
+        VALUES ('main', 'agent:main:main', 'subagent_completion', 'subagent:run-1:1', '{"text":"Café 🦞"}', 'pending', 1794000000123, 1794000000123);
       INSERT INTO state_leases VALUES ('test', 'lease', 'synthetic', 2, 1, NULL, 1, 1);
       INSERT INTO secret_store_entries VALUES ('team', '', 'synthetic', 'retained', 'secret', 1, 1, NULL, NULL, NULL);
       INSERT INTO plugin_blob_entries VALUES ('test', 'test', 'ttl', '{}', X'00ff80', 1, 2);
@@ -140,14 +142,26 @@ describe.skipIf(!connection)("shared-state database port", () => {
       { sequence: "9007199254740993" },
     ]);
     // Continuation (karmaterminal): the first-use continuation_records custody table ports too,
-    // alongside upstream's skill_workshop_activity (137 -> 139).
-    expect(Object.keys(staged.tables)).toHaveLength(139);
+    // alongside upstream's session_inbox (139 -> 140).
+    expect(Object.keys(staged.tables)).toHaveLength(140);
     expect(Object.keys(staged.tables)).toContain("continuation_records");
     expect(
       decodeWork(
         await rows(`SELECT state_json FROM "${namespace}".continuation_records ORDER BY record_id`),
       ),
     ).toEqual([boundWorkState, oldWorkState]);
+    const inboxQuery = (schema?: string) =>
+      `SELECT CAST(id AS TEXT) AS id, idempotency_key, payload_json, state
+         FROM ${schema ? `"${schema}".` : ""}session_inbox`;
+    const expectedInbox = [
+      {
+        id: "1",
+        idempotency_key: "subagent:run-1:1",
+        payload_json: '{"text":"Café 🦞"}',
+        state: "pending",
+      },
+    ];
+    expect(await rows(inboxQuery(namespace))).toEqual(expectedInbox);
     // PostgreSQL returns bigint as text; compare the same lossless representation on both engines.
     const activityQuery = (schema?: string) =>
       `SELECT agent_id, skill_name, CAST(changed_at_ms AS TEXT) AS changed_at_ms
@@ -178,6 +192,7 @@ describe.skipIf(!connection)("shared-state database port", () => {
         }),
       ).toEqual(staged);
       expect(destination.prepare(activityQuery()).all()).toEqual(expectedActivity);
+      expect(destination.prepare(inboxQuery()).all()).toEqual(expectedInbox);
       expect(destination.prepare("SELECT display_name, avatar FROM user_profiles").get()).toEqual({
         display_name: "Café 🦞",
         avatar: Uint8Array.from([0, 255, 128]),

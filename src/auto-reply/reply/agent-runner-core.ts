@@ -24,6 +24,7 @@ import {
   runAfterReplyOperationClear,
 } from "../../sessions/session-controller.js";
 import { getSessionControllerEntryForOperation } from "../../sessions/session-controller.state.js";
+import { markReplyRunStep } from "../../sessions/session-controller.watchdog-step.js";
 import { sessionDeliveryChannel } from "../../utils/delivery-context.read.js";
 import {
   type DeliveryContext,
@@ -428,6 +429,7 @@ export async function cleanupReplyAgentRun(context: {
     typing,
   } = context;
 
+  markReplyRunStep(replyOperation, "source-admission-release");
   try {
     await releaseSourceAdmission?.();
   } catch (error) {
@@ -435,6 +437,7 @@ export async function cleanupReplyAgentRun(context: {
       `failed to release reply admission for ${sessionKey ?? "unknown"}: ${String(error)}`,
     );
   }
+  markReplyRunStep(replyOperation, "reply-operation-completion");
   if (shouldDrainQueuedFollowupsAfterClear) {
     scheduleFollowupDrainAfterReplyOperationClear({
       operation: replyOperation,

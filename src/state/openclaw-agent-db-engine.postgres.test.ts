@@ -25,6 +25,7 @@ import {
 } from "./openclaw-agent-db-engine.js";
 import { withoutAgentPostgresMemberAccess } from "./openclaw-agent-member-access-schema.js";
 import { withoutSessionRecipientAuthorityPostgresSchema } from "./openclaw-agent-recipient-authority-schema.js";
+import { withoutAgentPostgresTrajectoryArchive } from "./openclaw-agent-trajectory-archive-schema.js";
 import { agentReaderFloor } from "./openclaw-schema-versions.js";
 
 const configured = getEnvironmentData("openclaw.test.workboard.connection");
@@ -575,7 +576,7 @@ describe.skipIf(!connection)("PostgreSQL pending-input endings migration", () =>
             db.close();
             publishSqliteDatabaseSchemaChange(anchor);
             db = open(agentEngineSchema);
-            // Continuation (karmaterminal): recipient authority (46) follows upstream's 45.
+            // Continuation (karmaterminal): recipient authority (49) follows upstream's 48.
             expect(getPostgresPhysicalFacts(db)?.version).toBe(agentEngineSchema.version);
             expect(db.prepare("SELECT identity_id, access FROM session_members").all()).toEqual([
               { identity_id: "reader", access: null },
@@ -613,7 +614,7 @@ describe.skipIf(!connection)("PostgreSQL pending-input endings migration", () =>
               })),
             );
           }
-          // Continuation (karmaterminal): opening the current schema also runs authority (46);
+          // Continuation (karmaterminal): opening the current schema also runs authority (49);
           // the absent-table case runs upstream's step 43 alone.
           expect(db.prepare("SELECT schema_version FROM schema_meta").get()).toEqual({
             schema_version: absentPendingTable ? 43 : agentEngineSchema.version,
@@ -636,9 +637,11 @@ it.skipIf(!connection)(
       const preview = {
         ...agentEngineSchema,
         version: 44,
-        // Continuation (karmaterminal): upstream's preview never had recipient authority (46).
+        // Continuation (karmaterminal): upstream's preview never had recipient authority (49).
         postgres: withoutAgentPostgresMemberAccess(
-          withoutSessionRecipientAuthorityPostgresSchema(agentEngineSchema.postgres),
+          withoutAgentPostgresTrajectoryArchive(
+            withoutSessionRecipientAuthorityPostgresSchema(agentEngineSchema.postgres),
+          ),
         ),
         postgresMigrations: [],
       };
@@ -736,7 +739,7 @@ it.skipIf(!connection)(
       db.close();
       fixture.invalidate();
       const reopened = fixture.open(agentEngineSchema);
-      // Continuation (karmaterminal): the current schema also runs recipient authority (46).
+      // Continuation (karmaterminal): the current schema also runs recipient authority (49).
       expect(getPostgresPhysicalFacts(reopened)).toMatchObject({
         version: agentEngineSchema.version,
         schemaHash: expect.any(String),
@@ -771,7 +774,7 @@ it.skipIf(!connection).each([{ created: 43 }, { created: 44 }])(
       expect(getPostgresPhysicalFacts(old)).toMatchObject({ version: created, minReader: created });
       old.close();
       fixture.invalidate();
-      // The v48 authority step raises either historical floor to the current strict floor.
+      // The v49 authority step raises either historical floor to the current strict floor.
       const upgraded = fixture.open(agentEngineSchema);
       expect(getPostgresPhysicalFacts(upgraded)).toMatchObject({
         version: agentEngineSchema.version,

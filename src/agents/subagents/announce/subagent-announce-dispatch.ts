@@ -20,6 +20,8 @@ type SubagentAnnounceDeliveryFailureReason =
   | "requester_turn_pending"
   | "source_owner_changed";
 
+export type CompletedRequesterReview = PreparedSessionRun & { spawnedChildren: boolean };
+
 export type SubagentAnnounceDeliveryResult = {
   delivered: boolean;
   path: SubagentDeliveryPath;
@@ -28,7 +30,7 @@ export type SubagentAnnounceDeliveryResult = {
   /** Direct delivery that already committed the requester's visible final. */
   requesterVisibleFinalDelivered?: true;
   /** Exact nested requester turn that returned a visible conclusion. Not an upstream delivery. */
-  requesterReview?: PreparedSessionRun;
+  requesterReview?: CompletedRequesterReview;
   /** Bounded visible final returned by the direct requester synthesis turn. */
   finalAssistantVisibleText?: string;
   reason?: SubagentAnnounceDeliveryFailureReason;
@@ -51,6 +53,7 @@ type SubagentAnnounceDispatchPhaseResult = {
 export type SubagentAnnounceDirectParams = {
   requesterSessionKey: string;
   requesterAgentId?: string;
+  requesterCwd?: string;
   targetRequesterSessionKey: string;
   triggerMessage: string;
   internalEvents?: AgentInternalEvent[];

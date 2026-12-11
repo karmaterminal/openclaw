@@ -68,11 +68,13 @@ import {
   AGENT_TOOL_USAGE_SCHEMA_VERSION,
   withoutAgentPostgresToolUsage,
 } from "../../state/openclaw-agent-tool-usage-schema.js";
+import { withoutAgentPostgresTrajectoryArchive } from "../../state/openclaw-agent-trajectory-archive-schema.js";
 import { withLegacyAgentPostgresTrajectoryStorage } from "../../state/openclaw-agent-trajectory-storage-migration.js";
 import { withLegacyAgentPostgresWriteLayout } from "../../state/openclaw-agent-write-layout-migration.js";
 import {
   AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
   AGENT_SEARCH_CASE_SCHEMA_VERSION,
+  AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
 } from "../../state/openclaw-schema-versions.js";
 import { ensureColumn } from "../../state/openclaw-state-db-schema-helpers.js";
 import metadata from "../../state/postgres-schema.generated/agent-port.json" with { type: "json" };
@@ -231,33 +233,14 @@ export async function loadAgentPortDescriptor(
     // Schema 44 adds optional member access levels.
     // Schema 45 adds the private session-node archive undo marker.
     // Schema 46 replaces only the built-in transcript search function; 47 adds folded indexes.
-    // Schema 48 (continuation) adds recipient authority, absent in upstream v47 and earlier.
+    // Schema 49 (continuation) adds recipient authority, absent in upstream v48 and earlier.
     // Pin the remaining shared layout so future DDL gets its own descriptor.
     if (
       backup ||
       OPENCLAW_AGENT_SCHEMA_VERSION !== AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION ||
       ![
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34,
-        35,
-        36,
-        37,
-        38,
-        39,
-        40,
-        41,
-        42,
-        43,
-        44,
-        45,
-        46,
-        AGENT_SEARCH_CASE_SCHEMA_VERSION,
+        27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
       ].includes(sourceVersion)
     ) {
       throw new DatabasePortDataError(
@@ -278,11 +261,16 @@ export async function loadAgentPortDescriptor(
   const legacyPendingEndings = sourceVersion < AGENT_PENDING_INPUT_ENDINGS_SCHEMA_VERSION;
   const legacyTrajectory = sourceVersion < 30;
   const hasRecipientAuthority = sourceVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION;
+  const legacyTrajectoryArchive = sourceVersion < AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION;
+  const laterArchiveTable = (name: string) =>
+    legacyTrajectoryArchive &&
+    (name === "trajectory_archive_runs" || name === "trajectory_archive_state");
   const catalog = agentPostgresRuntime.expectedCatalog
     .map((fact) => ({ ...fact }))
     .filter(
       (fact) =>
         (hasRecipientAuthority || fact.table !== RECIPIENT_AUTHORITY_TABLE) &&
+        !laterArchiveTable(fact.table) &&
         !(
           legacyArchiveUndo &&
           fact.table === "session_nodes" &&
@@ -332,6 +320,7 @@ export async function loadAgentPortDescriptor(
         .filter(({ name }) => hasRecipientAuthority || name !== RECIPIENT_AUTHORITY_TABLE)
         .filter(
           ({ name }) =>
+            !laterArchiveTable(name) &&
             !(legacyToolUsage && name === "agent_tool_usage") &&
             !(legacyColdArchive && name === "session_transcript_cold_archive_chunks") &&
             !(legacyCreation && name === "session_creation_operations") &&
@@ -592,7 +581,8 @@ export async function loadAgentPortDescriptor(
   const withoutLegacyColdArchive = (sql: string) =>
     legacyColdArchive ? withoutAgentPostgresColdArchiveChunks(sql) : sql;
   const withoutLaterSchema = (sql: string) => {
-    const nodes = legacyArchiveUndo ? withoutAgentPostgresArchiveUndo(sql) : sql;
+    const archive = legacyTrajectoryArchive ? withoutAgentPostgresTrajectoryArchive(sql) : sql;
+    const nodes = legacyArchiveUndo ? withoutAgentPostgresArchiveUndo(archive) : archive;
     const members = legacyMemberAccess ? withoutAgentPostgresMemberAccess(nodes) : nodes;
     const pendingInputs = legacyPendingEndings
       ? withoutAgentPostgresPendingInputEndings(members)

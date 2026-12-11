@@ -12,6 +12,7 @@ import {
   resolveAttemptSpawnWorkspaceDir,
   resolveSandboxContext,
   supportsModelTools,
+  type AgentMessage,
   type RuntimeToolSchemaDiagnostic,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { applyGatewayToolPolicy } from "openclaw/plugin-sdk/agent-harness-tool-runtime";
@@ -84,6 +85,7 @@ type CodexDynamicToolBuildEvent = Parameters<NonNullable<CodexRunAttemptParams["
 const CODEX_MEMORY_FLUSH_DYNAMIC_TOOL_ALLOW = new Set(["read", "write"]);
 
 type DynamicToolBuildParams = {
+  getConsumedUserMessages?: () => readonly AgentMessage[] | undefined;
   getToolResultMaxBytes?: OpenClawCodingToolsOptions["getToolResultMaxBytes"];
   params: CodexRunAttemptParams;
   resolvedWorkspace: string;
@@ -199,6 +201,16 @@ export async function buildDynamicTools(
       agentId: input.sessionAgentId,
       policyAgentId: input.policyAgentId,
       ...toolRunContext,
+      getCurrentUserMessages: () => {
+        const consumed = input.getConsumedUserMessages?.();
+        if (consumed) {
+          return consumed;
+        }
+        const opener =
+          !params.skipPreparedUserTurnMessage &&
+          params.userTurnTranscriptRecorder?.getPersistedMessage?.();
+        return opener ? [opener] : [];
+      },
       exec: {
         ...params.execOverrides,
         ...(input.sessionPermissionPolicy ? { mode: input.sessionPermissionPolicy.execMode } : {}),

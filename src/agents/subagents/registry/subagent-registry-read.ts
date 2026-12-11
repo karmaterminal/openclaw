@@ -28,6 +28,7 @@ import { listAncestorSessionKeysFromRuns } from "./subagent-registry-queries.con
 import {
   buildLatestSubagentRunReadIndexFromRuns,
   getLatestSubagentRunForChild,
+  getLatestSubagentRunByChildSessionKeyFromRuns,
   getSubagentRunByChildSessionKeyFromRuns,
   listRunsForControllerFromRuns,
   listRunsForRequesterFromRuns,
@@ -47,7 +48,11 @@ import {
 } from "./subagent-registry-state.js";
 import type { SubagentRunRecord } from "./subagent-registry.types.js";
 import { owesRequesterCompletion } from "./subagent-requester-settle-identity.js";
-import { compareSubagentRunGeneration, latestSubagentRun } from "./subagent-run-generation.js";
+import {
+  compareSubagentRunGeneration,
+  isSameSubagentTask,
+  latestSubagentRun,
+} from "./subagent-run-generation.js";
 import {
   hasSubagentRunEnded,
   isSubagentRunLive,
@@ -503,7 +508,7 @@ export function getSubagentSessionListRunByChildSessionKey(
 export async function countPendingDescendantRuns(
   rootSessionKey: string,
   assertCurrent: () => void,
-  options?: { excludeSettledDelivery?: boolean },
+  options?: { excludeSettledDelivery?: boolean; childSessionKeys?: readonly string[] },
 ): Promise<number> {
   assertCurrent();
   await prepareSubagentSessionListReadCache();
@@ -608,11 +613,22 @@ export async function getSubagentRunByChildSessionKey(
 export async function getLatestSubagentRunByChildSessionKey(
   childSessionKey: string,
   childAgentId?: string,
+  task?: { taskRunId: string; sessionId: string; lifecycleRevision: string | null },
 ): Promise<SubagentRunRecord | null> {
+  const runs = await getSubagentRunsSnapshotForChildSession(
+    subagentRuns,
+    childSessionKey,
+    childAgentId,
+  );
   return (
-    getLatestSubagentRunForChild(
-      await getSubagentRunsSnapshotForChildSession(subagentRuns, childSessionKey, childAgentId),
-      { childSessionKey, childAgentId },
+    getLatestSubagentRunByChildSessionKeyFromRuns(
+      runs,
+      childSessionKey,
+      task &&
+        ((entry) =>
+          isSameSubagentTask(entry, { runId: task.taskRunId }) &&
+          matchesSessionGeneration({ ...task, exact: "transcript" }, entry.childSessionIdentity)),
+      childAgentId,
     ) ?? null
   );
 }

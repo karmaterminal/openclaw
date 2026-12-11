@@ -8,14 +8,12 @@ import type { SourceReplyDeliveryMode } from "../../../auto-reply/source-reply-d
  * upstream's spread.
  */
 export function withDirectAnnounceContinuationFields(
-  completionSourceReplyDeliveryMode: SourceReplyDeliveryMode | undefined,
+  directReplyMode: SourceReplyDeliveryMode | undefined,
   params: { continuationTriggerOverride?: ContinuationTrigger; traceparent?: string },
 ) {
   return {
     // Upstream's direct agent request expression, verbatim.
-    ...(completionSourceReplyDeliveryMode
-      ? { sourceReplyDeliveryMode: completionSourceReplyDeliveryMode }
-      : {}),
+    ...(directReplyMode ? { sourceReplyDeliveryMode: directReplyMode } : {}),
     ...(params.continuationTriggerOverride
       ? { continuationTrigger: params.continuationTriggerOverride }
       : {}),

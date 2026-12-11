@@ -40,6 +40,7 @@ type StatusDegradationSummary = Pick<
   | "degradedPlugins"
   | "failedPlugins"
   | "startupMigrationWarning"
+  | "sessionMaintenanceWarnings"
   | "modelReasoningWarning"
   | "installationReplacementWarning"
   | "utilityModelWarnings"
@@ -60,6 +61,9 @@ function buildStatusDegradationRows(
     }
   };
   addWarning("Startup migrations", summary.startupMigrationWarning);
+  for (const warning of summary.sessionMaintenanceWarnings ?? []) {
+    addWarning("Session maintenance", warning);
+  }
   addWarning("Model reasoning", summary.modelReasoningWarning);
   addWarning(
     "Gateway runtime",

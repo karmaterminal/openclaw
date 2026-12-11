@@ -48,6 +48,7 @@ it("packages a runnable generator closure through the published file policy", ()
     "node-runtime-env.mjs",
     "runtime-process-bootstrap.generated.mjs",
     ...entrypoints,
+    "scripts/prepare-protocol-validators.mjs",
     "scripts/runtime-postbuild-shared.mjs",
     "src/infra/directory-walk.ts",
     "scripts/lib/direct-run.mjs",

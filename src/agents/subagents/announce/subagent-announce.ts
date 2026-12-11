@@ -19,8 +19,10 @@ import {
   buildAnnounceIdFromChildRun,
   buildAnnounceIdempotencyKey,
 } from "../../announce-idempotency.js";
+import { wrapPromptDataBlock } from "../../sanitize-for-prompt.js";
 import { buildSubagentAnnounceMessages } from "../../subagent-announce-message.js";
 import { subagentWorkerOutcomeStatus } from "../registry/subagent-lifecycle-events.js";
+import { describeEndedSubagentCommands } from "../registry/subagent-registry-execution-cleanup.js";
 import { subagentRuns } from "../registry/subagent-registry-memory.js";
 import {
   countPendingDescendantRuns,
@@ -105,6 +107,7 @@ async function runSubagentAnnounceFlowBound(
   let failureStage = "session-owner-resolution";
   const expectsCompletionMessage = params.expectsCompletionMessage === true;
   let shouldDeleteChildSession = params.cleanup === "delete";
+  const reviewedFinal = subagentRuns.get(params.childRunId)?.completion?.reviewedFinal;
   const childSessionEffectsAllowed = () =>
     params.suppressChildSessionEffects !== true &&
     params.isChildSessionEffectsAllowed?.() !== false;
@@ -147,17 +150,28 @@ async function runSubagentAnnounceFlowBound(
           ? undefined
           : params.roundOneReply;
     const outcome: SubagentRunOutcome = params.outcome ?? { status: "unknown" };
+    let followUpActive = false;
+    const runScoped = params.cleanup !== "delete" && params.wakeOnDescendantSettle !== true;
     if (
       childSessionId &&
       (await prepareChildSessionEffects()) &&
       childSessionEffectsAllowed() &&
       isSessionRunActive(childSessionId)
     ) {
-      const settled = await waitForSessionRunEnd(childSessionId, settleTimeoutMs);
-      if (!settled && isSessionRunActive(childSessionId)) {
+      const settled =
+        !reviewedFinal &&
+        (await waitForSessionRunEnd(
+          childSessionId,
+          settleTimeoutMs,
+          runScoped ? params.childRunId : undefined,
+        ));
+      if (settled && isSessionRunActive(childSessionId)) {
+        followUpActive = true;
+        shouldDeleteChildSession = false;
+      } else if (!settled && isSessionRunActive(childSessionId)) {
         shouldDeleteChildSession = false;
         // Keep the child session until the active child can be removed.
-        if (outcome.status !== "timeout" || params.cleanup === "delete") {
+        if (!reviewedFinal && (outcome.status !== "timeout" || params.cleanup === "delete")) {
           return "undelivered";
         }
       }
@@ -244,19 +258,25 @@ async function runSubagentAnnounceFlowBound(
           throw new Error("Subagent child-session effects are no longer current.");
         }
       };
-      const pendingChildDescendantRuns =
-        !childSessionCurrent || !childSessionEffectsAllowed()
-          ? 0
-          : await countPendingDescendantRuns(params.childSessionKey, assertChildSessionCurrent);
-      if (pendingChildDescendantRuns > 0) {
+      if (
+        childSessionCurrent &&
+        childSessionEffectsAllowed() &&
+        (!reviewedFinal || shouldDeleteChildSession) &&
+        (await countPendingDescendantRuns(params.childSessionKey, assertChildSessionCurrent)) > 0
+      ) {
         // Settled descendant delivery may retain cleanup but cannot hold this completion.
         shouldDeleteChildSession = false;
-        const unsettledDescendantRuns = await countPendingDescendantRuns(
-          params.childSessionKey,
-          assertChildSessionCurrent,
-          { excludeSettledDelivery: true },
-        );
-        if (unsettledDescendantRuns > 0) {
+        if (
+          !reviewedFinal &&
+          (await countPendingDescendantRuns(params.childSessionKey, assertChildSessionCurrent, {
+            excludeSettledDelivery: true,
+            childSessionKeys: runScoped
+              ? listSubagentRunsForRequester(params.childSessionKey, {
+                  requesterRunId: params.childRunId,
+                }).map((entry) => entry.childSessionKey)
+              : undefined,
+          })) > 0
+        ) {
           return "undelivered";
         }
       }
@@ -264,7 +284,8 @@ async function runSubagentAnnounceFlowBound(
       if (
         childSessionCurrent &&
         childSessionEffectsAllowed() &&
-        params.wakeOnDescendantSettle === true
+        params.wakeOnDescendantSettle === true &&
+        !reviewedFinal
       ) {
         const directChildren = listSubagentRunsForRequester(params.childSessionKey, {
           requesterRunId: params.childRunId,
@@ -332,6 +353,7 @@ async function runSubagentAnnounceFlowBound(
       completionDeliveryAllowed,
       prepareChildSessionEffects,
       childSessionEffectsAllowed,
+      followUpActive,
     });
     if (preparedReply.silent) {
       return "delivered";
@@ -456,10 +478,20 @@ async function runSubagentAnnounceFlowBound(
                 startedAt: params.startedAt,
                 endedAt: params.endedAt,
               });
+        const childStatsAllowed =
+          (await prepareChildSessionEffects()) && childSessionEffectsAllowed();
+        const leftoverCommands = childStatsAllowed
+          ? describeEndedSubagentCommands(params.childSessionKey, params.childAgentId)
+          : undefined;
         const statsLine =
-          (await prepareChildSessionEffects()) && childSessionEffectsAllowed()
-            ? candidateStatsLine
-            : undefined;
+          [
+            childStatsAllowed ? candidateStatsLine : undefined,
+            leftoverCommands
+              ? wrapPromptDataBlock({ label: "Commands left behind", text: leftoverCommands })
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join("\n\n") || undefined;
         const { internalEvents, triggerMessage } = buildSubagentAnnounceMessages({
           requesterIsSubagent,
           requesterOrigin: directOrigin,
@@ -657,6 +689,7 @@ async function prepareChildAnnounceReply(
     completionDeliveryAllowed: () => boolean;
     prepareChildSessionEffects: () => Promise<boolean>;
     childSessionEffectsAllowed: () => boolean;
+    followUpActive: boolean;
   },
 ) {
   let { reply } = context;
@@ -667,7 +700,9 @@ async function prepareChildAnnounceReply(
     completionDeliveryAllowed,
     prepareChildSessionEffects,
     childSessionEffectsAllowed,
+    followUpActive,
   } = context;
+  const transcriptReadAllowed = () => !followUpActive && childSessionEffectsAllowed();
   const failedTerminalOutcome = outcome.status === "error";
   const expectsCompletionMessage = params.expectsCompletionMessage === true;
   let ownResult: PreparedAnnounceResult | undefined;
@@ -693,7 +728,7 @@ async function prepareChildAnnounceReply(
     params.terminalReply?.disposition === "empty" &&
     outcome.status === "timeout" &&
     (await prepareChildSessionEffects()) &&
-    childSessionEffectsAllowed()
+    transcriptReadAllowed()
   ) {
     const timeoutProgress = await readSubagentTimeoutProgress(
       params.childSessionKey,
@@ -716,7 +751,7 @@ async function prepareChildAnnounceReply(
       !reply &&
       allowFailedOutputCapture &&
       (await prepareChildSessionEffects()) &&
-      childSessionEffectsAllowed()
+      transcriptReadAllowed()
     ) {
       reply = await readSubagentOutput(params.childSessionKey, outcome, {
         childAgentId: params.childAgentId,
@@ -727,7 +762,7 @@ async function prepareChildAnnounceReply(
       !reply?.trim() &&
       allowFailedOutputCapture &&
       (await prepareChildSessionEffects()) &&
-      childSessionEffectsAllowed()
+      transcriptReadAllowed()
     ) {
       reply = await readLatestSubagentOutputWithRetry({
         sessionKey: params.childSessionKey,

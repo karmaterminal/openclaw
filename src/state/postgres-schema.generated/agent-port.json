@@ -230,6 +230,19 @@
       ]
     },
     {
+      "name": "trajectory_archive_runs",
+      "identities": []
+    },
+    {
+      "name": "trajectory_archive_state",
+      "identities": [
+        {
+          "column": "singleton",
+          "autoIncrement": false
+        }
+      ]
+    },
+    {
       "name": "trajectory_runtime_events",
       "identities": []
     },
@@ -482,41 +495,41 @@
       "name": "session_transcript_fts_rows_after_delete",
       "table": "session_transcript_fts_rows",
       "range": [
-        34027,
-        34210
+        35245,
+        35428
       ]
     },
     {
       "name": "standing_intents_fts_after_delete",
       "table": "standing_intents",
       "range": [
-        31131,
-        31378
+        32349,
+        32596
       ]
     },
     {
       "name": "standing_intents_fts_after_insert",
       "table": "standing_intents",
       "range": [
-        30914,
-        31129
+        32132,
+        32347
       ]
     },
     {
       "name": "standing_intents_fts_after_update",
       "table": "standing_intents",
       "range": [
-        31380,
-        31756
+        32598,
+        32974
       ]
     }
   ],
   "preData": [
     0,
-    31740
+    32431
   ],
   "postData": [
-    31740,
-    48097
+    32431,
+    49481
   ]
 }

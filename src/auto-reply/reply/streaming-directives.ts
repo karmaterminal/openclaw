@@ -20,6 +20,7 @@ type ConsumeOptions = {
 
 export type StreamingDirectiveAccumulator = {
   readonly sourceText: string;
+  readonly sourceAppend: string | undefined;
   consume(raw: string, options?: ConsumeOptions): ReplyDirectiveParseResult | null;
   reset(): void;
 };
@@ -132,6 +133,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
   let probeTail = "";
   let insideFinalEnvelope = false;
   let sourceText = "";
+  let sourceAppend: string | undefined;
   let snapshot: { raw: string; identity: boolean; appendable: boolean; dirty: boolean } | undefined;
 
   const reset = () => {
@@ -150,10 +152,12 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
     probeTail = "";
     insideFinalEnvelope = false;
     sourceText = "";
+    sourceAppend = undefined;
     snapshot = undefined;
   };
 
   const consume = (raw: string, options?: ConsumeOptions): ReplyDirectiveParseResult | null => {
+    sourceAppend = "";
     let prepared = raw ?? "";
     if (probeEnvelope && (envelopeParser || prepared.trimStart())) {
       if (!envelopeParser && !prepared.trimStart().startsWith("<")) {
@@ -185,6 +189,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
             const source = sourceText + pendingProtocol + prepared;
             const start = findReplyEnvelopeStart(source);
             if (start !== undefined) {
+              sourceAppend = undefined;
               sourceText = source.slice(0, start);
               prepared = source.slice(start);
               pendingProtocol = "";
@@ -218,6 +223,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
           (!insideFinalEnvelope || closingTail === "</final>")
         ) {
           if (close >= 0) {
+            sourceAppend = undefined;
             sourceText += pendingProtocol.slice(close);
           }
           pendingProtocol = "";
@@ -240,6 +246,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
       }
       pendingProtocol = "";
     }
+    sourceAppend = sourceAppend === "" && prepared === raw ? raw : undefined;
     sourceText += prepared;
     const hadPendingTail = pendingTail.length > 0;
     const heldSeparator = pendingSeparator;
@@ -314,6 +321,9 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
     get sourceText() {
       return sourceText;
     },
+    get sourceAppend() {
+      return sourceAppend;
+    },
     get sourceSettled() {
       return protocolResolved && !probeEnvelope;
     },
@@ -329,6 +339,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
           // Only the message head can change prepared source. The caller does not
           // consume reply metadata here, so defer parsing it until needed.
           sourceText = snapshot.identity ? raw : sourceText + delta;
+          sourceAppend = undefined;
           snapshot.raw = raw;
           snapshot.dirty ||= Boolean(delta);
           return delta;
@@ -336,6 +347,7 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
       }
       reset();
       consume(raw, { final });
+      sourceAppend = undefined;
       snapshot = {
         raw,
         identity: sourceText === raw,
@@ -346,13 +358,18 @@ export function createStreamingDirectiveSnapshotAccumulator(): StreamingDirectiv
       return null;
     },
     consume(raw, options) {
+      const replayed = snapshot?.dirty === true;
       if (snapshot?.dirty) {
         const previous = snapshot.raw;
         reset();
         consume(previous);
       }
       snapshot = undefined;
-      return consume(raw, options);
+      const result = consume(raw, options);
+      if (replayed) {
+        sourceAppend = undefined;
+      }
+      return result;
     },
     reset,
   };

@@ -7,12 +7,13 @@ export const AGENT_MEMBER_ACCESS_SCHEMA_VERSION = 44;
 export const AGENT_ARCHIVE_UNDO_SCHEMA_VERSION = 45;
 export const AGENT_TRANSCRIPT_SEARCH_OVERFLOW_SCHEMA_VERSION = 46;
 export const AGENT_SEARCH_CASE_SCHEMA_VERSION = 47;
-export const AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION = 48;
+export const AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION = 48;
+export const AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION = 49;
 
 // v47 indexes PostgreSQL keywords independently of the database case locale.
 // v46 keeps transcripts when PostgreSQL cannot represent their search vector.
-// v48 (continuation) records durable session-key recipient-authority generations for delayed
-// named returns after upstream's v47.
+// v49 (continuation) records durable session-key recipient-authority generations for delayed
+// named returns after upstream's v48.
 // v45 reserves a private archive occurrence marker without inferring authority for existing rows.
 // v44 stores optional per-session invitation levels.
 // v43 records pending-input endings and reserves their original-source envelope.
