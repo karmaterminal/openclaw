@@ -132,6 +132,24 @@ describe.skipIf(process.platform === "win32")("sovereign slots in the main rende
     expect(await render(config, "main")).toBe(prompt);
   });
 
+  // #1001 phase C has not converted continuation/main: the agent's file is loaded and digested,
+  // and an enforce agent's continuation guidance (#1593's wording) still renders from code.
+  it("keeps the continuation guidance code-owned for an enforce agent", async () => {
+    const files = { ...FULL, "continuation-section.md": body("continuation-section.md") };
+    const config = configFor({ main: { agentDir: writeAgent("main", files), mode: "enforce" } });
+    const prompt = await render(config, "main", {
+      continuationEnabled: true,
+      toolNames: ["exec", "continue_work", "continue_delegate", "request_compaction"],
+    });
+    expect(prompt.split("\n")[0]).toBe(text("identity-section.md"));
+    expect(prompt).toContain("## Continuation & Delegation\n### How you wake");
+    expect(prompt).toContain("Each call requests one future turn");
+    expect(prompt).toContain(
+      "Its effective return mode controls whether the receiving session wakes",
+    );
+    expect(prompt).not.toContain(text("continuation-section.md"));
+  });
+
   // Manifest section budgets gate the measured stock installs. They never truncate a sovereign
   // body, which only the loader's own caps bound.
   it("renders a sovereign body whole past its manifest section budget", async () => {
