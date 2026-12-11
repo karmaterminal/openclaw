@@ -408,6 +408,7 @@ async function runSubagentAnnounceFlowBound(
       continuation.originDelegateFlowStatus === "running" ||
       ((await prepareChildSessionEffects()) &&
         childSessionEffectsAllowed() &&
+        !reviewedFinal &&
         (await countPendingDescendantRuns(
           params.childSessionKey,
           () => {
@@ -415,12 +416,22 @@ async function runSubagentAnnounceFlowBound(
               throw new Error("Subagent child-session effects are no longer current.");
             }
           },
-          { excludeSettledDelivery: true },
+          {
+            excludeSettledDelivery: true,
+            childSessionKeys: runScoped
+              ? listSubagentRunsForRequester(params.childSessionKey, {
+                  requesterRunId: params.childRunId,
+                }).map((entry) => entry.childSessionKey)
+              : undefined,
+          },
         )) > 0)
     ) {
       // Coordination can admit a child after the earlier descendant check.
       // Recheck now so cleanup cannot retire the orchestrator before its return.
-      // A settled descendant cannot hold this completion (upstream #197323, #203102).
+      // It holds exactly what upstream's descendant gate holds: a settled descendant,
+      // a later run's helper, or a reviewed final answer cannot hold this completion
+      // (upstream #197323, #203102, #214547). Delegates coordination admits are bound
+      // to this run through requesterTurnRunId, so the run-scoped list includes them.
       shouldDeleteChildSession = false;
       return "undelivered";
     }
