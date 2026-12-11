@@ -819,7 +819,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     expect(queued).toHaveLength(2);
   });
 
-  // #1593: "Each call arms one future turn; call it several times to arm several." Anchored rows
+  // #1593: "Each call requests one future turn; call it several times to request several." Anchored rows
   // are no longer parked, so a later turn's election supersedes neither.
   it("keeps one turn's staggered elections at their own due times when a later turn elects", async () => {
     const sessionKey = "agent:main:staggered-elections";

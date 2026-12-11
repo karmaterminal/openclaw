@@ -143,8 +143,10 @@ describe.skipIf(process.platform === "win32")("sovereign slots in the main rende
     });
     expect(prompt.split("\n")[0]).toBe(text("identity-section.md"));
     expect(prompt).toContain("## Continuation & Delegation\n### How you wake");
-    expect(prompt).toContain("Each call arms one future turn");
-    expect(prompt).toContain("Its result wakes the session it returns to (you, by default)");
+    expect(prompt).toContain("Each call requests one future turn");
+    expect(prompt).toContain(
+      "Its effective return mode controls whether the receiving session wakes",
+    );
     expect(prompt).not.toContain(text("continuation-section.md"));
   });
 
