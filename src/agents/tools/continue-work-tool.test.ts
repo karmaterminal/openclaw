@@ -171,7 +171,7 @@ describe("continue_work tool", () => {
     // #1593 revision 2: several armed turns, the chain's bounds, and a receipt that names when
     // the turn is armed. The yield tool is not named; only a yield tool that exists is meant.
     for (const phrase of [
-      "Each call arms one future turn",
+      "Each call requests one future turn",
       "up to the chain limit its wake shows",
       "a message or heartbeat starts a fresh count",
       "Four idle woken turns in a row",
@@ -180,7 +180,7 @@ describe("continue_work tool", () => {
       "your woken turn quotes it",
       "an available yield tool, not another continue_work",
       'The receipt says "elected"',
-      "the turn is armed, and the caps checked, when this reply ends",
+      "The request is armed only when this reply ends and passes the caps.",
     ]) {
       expect(tool.description).toContain(phrase);
     }

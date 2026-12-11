@@ -38,7 +38,7 @@ function howYouWakeLines(availableTools: ReadonlySet<string>): string[] {
     "You can choose this session's next turn yourself: right after this reply, or minutes or hours later. No human prompt or external scheduler is required.",
     "You run when an inbound message arrives, a scheduled automation fires, a background command you started exits with a wake, or a continuation you armed wakes you.",
     // One tool call is one election; a reply carries at most one CONTINUE_WORK bracket.
-    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call arms one future turn; call it several times for several, each with its own delay." : ""}`,
+    `- Your own next turn, for concrete work left in this session: \`continue_work\` (or CONTINUE_WORK).${availableTools.has("continue_work") ? " Each call requests one future turn; call it several times to request several, each with its own delay. A cap may refuse a request when this reply ends." : ""}`,
     ...(availableTools.has("continue_delegate")
       ? [
           "- Work that should run beside you or later: `continue_delegate`. Its effective return mode controls whether the receiving session wakes; normal inherits a silent or silent-wake parent's return policy. The receiving turn's reply follows its delivery policy.",
