@@ -173,6 +173,8 @@ function runCandidate(
     }),
     isFallbackRetry: false,
     agentHarnessRuntimeOverride: undefined,
+    route: { kind: "embedded" },
+    plan: { runtime: "openclaw" } as never,
     // Concrete candidate runtime, as upstream's reply fixtures resolve it (#163909).
     candidateAgentRuntime: "openclaw",
     classifyResult: () => null,
