@@ -1,0 +1,444 @@
+// Spawn admission verifies model account facts. Provision them through the
+// shared spawn-model fixture so the chain never depends on an ambient account.
+import "./subagents/spawn/subagent-spawn-model.mocks.shared.js";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type GatewayRequest = {
+  method?: string;
+  params?: Record<string, unknown>;
+};
+
+const gatewayState = vi.hoisted(() => ({
+  runCounter: 0,
+  waitResults: new Map<string, { status: string; startedAt?: number; endedAt?: number }>(),
+}));
+
+const callGatewayMock = vi.hoisted(() =>
+  vi.fn(async (request: GatewayRequest) => {
+    if (request.method === "agent") {
+      gatewayState.runCounter += 1;
+      return {
+        runId: `run-${gatewayState.runCounter}`,
+        status: "accepted",
+        acceptedAt: Date.now(),
+      };
+    }
+    if (request.method === "agent.wait") {
+      const runId =
+        typeof request.params?.runId === "string" ? request.params.runId.trim() : undefined;
+      return (runId && gatewayState.waitResults.get(runId)) || { status: "pending" };
+    }
+    if (request.method === "chat.history") {
+      return { messages: [] };
+    }
+    return { ok: true };
+  }),
+);
+
+// mock-isolation: Continuation wakes are recorded without running the session-event handoff.
+vi.mock("../auto-reply/continuation/continuation-wake.js", () => ({
+  requestContinuationWake: vi.fn(() => undefined),
+}));
+// mock-isolation: Gateway calls get scripted replies; no live Gateway is contacted.
+vi.mock("../gateway/call.js", () => ({
+  callGateway: (...args: [GatewayRequest]) => callGatewayMock(...args),
+}));
+vi.mock("../gateway/server-plugin-in-process-dispatch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../gateway/server-plugin-in-process-dispatch.js")>()),
+  dispatchGatewayMethodInProcess: vi.fn(
+    async (_method: string, params: Record<string, unknown>) => ({
+      runId: typeof params.idempotencyKey === "string" ? params.idempotencyKey : "return-run",
+      status: "accepted",
+    }),
+  ),
+}));
+// mock-isolation: Browser cleanup has owner tests; these cases load no browser plugin.
+vi.mock("../browser-lifecycle-cleanup.js", () => ({
+  cleanupBrowserSessionsForLifecycleEnd: vi.fn(async () => {}),
+}));
+// mock-isolation: Plugin runtime activation has owner tests; these cases load no plugins.
+vi.mock("./runtime-plugins.js", () => ({
+  loadAgentRuntimePluginRegistryHandle: vi.fn(),
+}));
+
+import { resetContinuationCustodyProjection } from "../auto-reply/continuation/custody/custody-projection.js";
+import { hydrateContinuationCustody } from "../auto-reply/continuation/custody/custody-store.js";
+import {
+  custodyStateForTest,
+  listCustodyRecordsForTest,
+} from "../auto-reply/continuation/custody/custody.test-support.js";
+import { recoverPendingContinuationDelegates } from "../auto-reply/continuation/delegate-dispatch-recovery.js";
+import { resetDelegateDispatchHedgesForTests } from "../auto-reply/continuation/delegate-dispatch.js";
+import {
+  enqueuePendingDelegate,
+  resetDelegateStoreForTests,
+} from "../auto-reply/continuation/delegate-store.js";
+import { resetContinueDelegateTurnAdmissionForTests } from "../auto-reply/continuation/delegate-turn-admission.js";
+import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../config/config.js";
+import { resolveSessionStorePathCore } from "../config/sessions.js";
+import { upsertSessionEntryCore } from "../config/sessions/session-accessor.js";
+import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { emitAgentEvent, resetAgentEventsForTest } from "../infra/agent-events.js";
+import { resetSystemEventsForTest } from "../infra/system-events.js";
+import {
+  getActiveGatewayRootWorkCount,
+  getActiveGatewayRootWorkHolders,
+} from "../process/gateway-work-admission.js";
+import { defaultRuntime } from "../runtime.js";
+import { closeOpenClawAgentDatabasesForTestAsync } from "../state/openclaw-agent-db-lifecycle.js";
+import { closeOpenClawStateDatabaseAsync } from "../state/openclaw-state-db.js";
+import { createOpenClawContinuationTools } from "./openclaw-tools.continuation.js";
+import { coordinateSubagentContinuation } from "./subagent-announce.continuation.runtime.js";
+import { loadSessionEntryByKey } from "./subagents/announce/subagent-announce-delivery.js";
+import { listSubagentRunsForRequester } from "./subagents/registry/subagent-registry-read.js";
+import { getSubagentRunByRunId } from "./subagents/registry/subagent-registry.js";
+import { resetSubagentRegistryForTests } from "./subagents/registry/subagent-registry.test-helpers.js";
+import { spawnSubagentDirect } from "./subagents/spawn/subagent-spawn.js";
+
+const rootSessionKey = "agent:main:root";
+let stateDir: string;
+
+function makeConfig(): OpenClawConfig {
+  return {
+    session: { mainKey: "main", scope: "per-sender" as const },
+    agents: {
+      entries: { main: {} },
+      defaults: {
+        workspace: process.cwd(),
+        model: { primary: "openai/gpt-5.5" },
+        subagents: { maxSpawnDepth: 10, maxChildrenPerAgent: 10 },
+        continuation: {
+          enabled: true,
+          maxChainLength: 10,
+          costCapTokens: 500_000,
+          minDelayMs: 25,
+          maxDelayMs: 2_000,
+          maxDelegatesPerTurn: 10,
+          crossSessionTargeting: "disabled" as const,
+        },
+      },
+    },
+  };
+}
+
+async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 4_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() <= deadline) {
+    if (await predicate()) {
+      return;
+    }
+    await new Promise<void>((resolveTurn) => {
+      setTimeout(resolveTurn, 20);
+    });
+  }
+  throw new Error("timed out waiting for condition");
+}
+
+async function settle(ms: number) {
+  await new Promise<void>((resolveTurn) => {
+    setTimeout(resolveTurn, ms);
+  });
+  await waitFor(() => getActiveGatewayRootWorkCount() === 0);
+}
+
+async function delegateRows(ownerSessionKey: string, task: string) {
+  return (await listCustodyRecordsForTest({ ownerSessionKey, kinds: ["delegate"] }))
+    .map((record) => ({ record, state: custodyStateForTest(record) }))
+    .filter((row) => row.state.task === task);
+}
+
+/** Gateway agent dispatches carrying this delegate's task. */
+function dispatchesOf(task: string) {
+  return callGatewayMock.mock.calls.filter(
+    ([request]) => request.method === "agent" && JSON.stringify(request.params).includes(task),
+  ).length;
+}
+
+async function queueToolDelegate(childSessionKey: string, runId: string, task: string) {
+  const tool = createOpenClawContinuationTools({
+    config: makeConfig(),
+    runSessionKey: childSessionKey,
+    runId,
+    drainsContinuationDelegateQueue: true,
+  }).find((candidate) => candidate.name === "continue_delegate");
+  if (!tool) {
+    throw new Error("continue_delegate was not registered");
+  }
+  const result = await tool.execute(`queue-${task}-${Date.now()}`, { task });
+  expect(result?.details).toMatchObject({ status: "scheduled" });
+}
+
+async function spawnRunA(chain: boolean) {
+  const spawnA = await spawnSubagentDirect(
+    {
+      task: chain ? "[continuation:chain-hop:1] run A" : "run A",
+      drainsContinuationDelegateQueue: true,
+      continuationChainState: { count: 1, startedAt: Date.now(), tokens: 0, chainId: "tb" },
+    },
+    { agentSessionKey: rootSessionKey, agentChannel: "discord", agentTo: "chan-root" },
+  );
+  if (spawnA.status !== "accepted") {
+    throw new Error(`run A spawn failed: ${JSON.stringify(spawnA)}`);
+  }
+  const runA = spawnA.runId as string;
+  return {
+    childSessionKey: spawnA.childSessionKey as string,
+    runA,
+    task: chain ? "[continuation:chain-hop:1] run A" : "run A",
+    startedAt: getSubagentRunByRunId(runA)?.execution.startedAt ?? Date.now(),
+  };
+}
+
+function endRun(params: {
+  runId: string;
+  sessionKey: string;
+  startedAt: number;
+  endedAt: number;
+  text: string;
+}) {
+  gatewayState.waitResults.set(params.runId, {
+    status: "ok",
+    startedAt: params.startedAt,
+    endedAt: params.endedAt,
+  });
+  emitAgentEvent({
+    runId: params.runId,
+    stream: "lifecycle",
+    sessionKey: params.sessionKey,
+    data: {
+      phase: "end",
+      startedAt: params.startedAt,
+      endedAt: params.endedAt,
+      terminalReply: { disposition: "visible", text: params.text },
+    },
+  });
+}
+
+/** Run A's election again, as an announce retry or a restarted Gateway's recovery does. */
+async function replayElection(run: Awaited<ReturnType<typeof spawnRunA>>, findings: string) {
+  const endedAt = getSubagentRunByRunId(run.runA)?.execution.endedAt;
+  expect(endedAt).toBeTypeOf("number");
+  return await coordinateSubagentContinuation({
+    cfg: makeConfig(),
+    childSessionKey: run.childSessionKey,
+    childAgentId: "main",
+    childRunId: run.runA,
+    childRunEndedAt: endedAt,
+    targetRequesterSessionKey: rootSessionKey,
+    targetRequesterOrigin: { channel: "discord", to: "chan-root" },
+    task: run.task,
+    findings,
+    skipAnnounceDelivery: false,
+    loadEntry: async (sessionKey) => await loadSessionEntryByKey(sessionKey),
+    invalidateSessionEntry: () => {},
+  });
+}
+
+describe("a run that queues tool delegates and ends with a bracket delegate", () => {
+  beforeEach(async () => {
+    gatewayState.runCounter = 0;
+    gatewayState.waitResults.clear();
+    callGatewayMock.mockClear();
+    stateDir = mkdtempSync(join(tmpdir(), "openclaw-tool-and-bracket-"));
+    vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
+    await hydrateContinuationCustody();
+    resetAgentEventsForTest();
+    await resetSubagentRegistryForTests();
+    resetDelegateStoreForTests();
+    resetContinueDelegateTurnAdmissionForTests();
+    resetSystemEventsForTest();
+    setRuntimeConfigSnapshot(makeConfig());
+    await upsertSessionEntryCore(
+      {
+        sessionKey: rootSessionKey,
+        agentId: "main",
+        storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+      },
+      { sessionId: "sess-root", updatedAt: Date.now() },
+    );
+    vi.spyOn(defaultRuntime, "log").mockImplementation(() => undefined);
+    vi.spyOn(defaultRuntime, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(async () => {
+    try {
+      await waitFor(() => getActiveGatewayRootWorkCount() === 0);
+    } catch {
+      throw new Error(
+        `Gateway root work still active at teardown: ${getActiveGatewayRootWorkHolders().join(", ")}`,
+      );
+    }
+    vi.restoreAllMocks();
+    resetDelegateDispatchHedgesForTests();
+    clearRuntimeConfigSnapshot();
+    resetSystemEventsForTest();
+    resetDelegateStoreForTests();
+    resetContinueDelegateTurnAdmissionForTests();
+    await resetSubagentRegistryForTests();
+    resetAgentEventsForTest();
+    resetContinuationCustodyProjection();
+    vi.unstubAllEnvs();
+    await closeOpenClawAgentDatabasesForTestAsync();
+    await closeOpenClawStateDatabaseAsync();
+    rmSync(stateDir, { recursive: true, force: true });
+    expect(existsSync(stateDir)).toBe(false);
+  });
+
+  it.for<{
+    work: string;
+    chain: boolean;
+    toolTasks: readonly string[];
+    bracket?: { task: string; delay?: string };
+    clockSkew?: true;
+  }>([
+    {
+      work: "a tool delegate and a bracket",
+      chain: true,
+      toolTasks: ["TB-TOOL"],
+      bracket: { task: "TB-BRACKET" },
+    },
+    {
+      work: "a non-chain tool delegate and a bracket",
+      chain: false,
+      toolTasks: ["TB-TOOL"],
+      bracket: { task: "TB-BRACKET" },
+    },
+    {
+      work: "a tool delegate and a delayed bracket",
+      chain: true,
+      toolTasks: ["TB-TOOL"],
+      bracket: { task: "TB-BRACKET", delay: "+1s" },
+    },
+    {
+      work: "two tool delegates and a bracket",
+      chain: true,
+      toolTasks: ["TB-TOOL-ONE", "TB-TOOL-TWO"],
+      bracket: { task: "TB-BRACKET" },
+    },
+    {
+      work: "a tool delegate and a bracket with the same task",
+      chain: true,
+      toolTasks: ["TB-SAME"],
+      bracket: { task: "TB-SAME" },
+    },
+    {
+      work: "a tool delegate and a bracket, run end stamped ahead of the clock",
+      chain: true,
+      toolTasks: ["TB-TOOL"],
+      bracket: { task: "TB-BRACKET" },
+      clockSkew: true,
+    },
+    { work: "a tool delegate only", chain: true, toolTasks: ["TB-TOOL"] },
+    { work: "two tool delegates only", chain: true, toolTasks: ["TB-TOOL-ONE", "TB-TOOL-TWO"] },
+    { work: "a bracket only", chain: true, toolTasks: [], bracket: { task: "TB-BRACKET" } },
+  ])("dispatches each of $work exactly once, and a replayed election adds none", async (c) => {
+    const run = await spawnRunA(c.chain);
+    for (const task of c.toolTasks) {
+      await queueToolDelegate(run.childSessionKey, run.runA, task);
+    }
+    const findings = c.bracket
+      ? `A done [[CONTINUE_DELEGATE: ${c.bracket.task}${c.bracket.delay ? ` ${c.bracket.delay}` : ""}]]`
+      : "A done";
+    const expected = new Map<string, number>();
+    for (const task of [...c.toolTasks, ...(c.bracket ? [c.bracket.task] : [])]) {
+      expected.set(task, (expected.get(task) ?? 0) + 1);
+    }
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: c.clockSkew ? Date.now() + 60_000 : Date.now(),
+      text: findings,
+    });
+    const firstDispatched = c.toolTasks.length > 0 ? c.toolTasks : [c.bracket?.task ?? ""];
+    await waitFor(() => firstDispatched.every((task) => dispatchesOf(task) > 0), 15_000);
+    await settle(200);
+
+    // A's own election, before any replay: every intent once, the delayed bracket still queued.
+    for (const [task, count] of expected) {
+      const delayedBracket = c.bracket?.delay !== undefined && task === c.bracket.task;
+      expect(dispatchesOf(task), task).toBe(delayedBracket ? 0 : count);
+    }
+    if (c.bracket?.delay) {
+      expect(
+        (await delegateRows(run.childSessionKey, c.bracket.task)).map((row) => row.record.status),
+      ).toEqual(["queued"]);
+    }
+
+    const replayed = await replayElection(run, findings);
+    expect(replayed.originDelegateFlowStatus).toBe(
+      c.bracket ? (c.bracket.delay ? "queued" : "succeeded") : undefined,
+    );
+    await waitFor(
+      () => [...expected].every(([task, count]) => dispatchesOf(task) >= count),
+      15_000,
+    );
+    await settle(c.bracket?.delay ? 1_500 : 200);
+
+    for (const [task, count] of expected) {
+      expect(dispatchesOf(task), task).toBe(count);
+      const rows = await delegateRows(run.childSessionKey, task);
+      expect(rows, task).toHaveLength(count);
+      for (const row of rows) {
+        expect(row.state.originRunId, task).toBe(run.runA);
+        expect(row.record.status, task).toBe("succeeded");
+      }
+    }
+    const delegateRuns = [rootSessionKey, run.childSessionKey]
+      .flatMap((sessionKey) => listSubagentRunsForRequester(sessionKey))
+      .filter((entry) => [...expected.keys()].some((task) => entry.task.includes(task)));
+    expect(delegateRuns).toHaveLength([...expected.values()].reduce((sum, n) => sum + n, 0));
+    expect(new Set(delegateRuns.map((entry) => entry.requesterTurnRunId))).toEqual(
+      new Set([run.runA]),
+    );
+  });
+
+  it("does not elect again a bracket a run elected before bracket records had their own identity", async () => {
+    const run = await spawnRunA(true);
+    await queueToolDelegate(run.childSessionKey, run.runA, "TB-TOOL");
+    const runAEndedAt = Date.now();
+    await waitFor(() => Date.now() > runAEndedAt);
+    // What an earlier build's coordination wrote for A's bracket before a restart: a fresh
+    // record ID, A's origin, created after A ended, still queued behind its delay.
+    const legacy = await enqueuePendingDelegate(run.childSessionKey, {
+      task: "TB-LEGACY-BRACKET",
+      delayMs: 1_500,
+      originRunId: run.runA,
+    });
+    const findings = "A done [[CONTINUE_DELEGATE: TB-LEGACY-BRACKET +1s]]";
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: runAEndedAt,
+      text: findings,
+    });
+    await waitFor(() => dispatchesOf("TB-TOOL") > 0, 15_000);
+    await waitFor(() => getActiveGatewayRootWorkCount() === 0);
+
+    const rows = await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET");
+    expect(rows.map((row) => row.record.recordId)).toEqual([legacy.recordId]);
+    await expect(replayElection(run, findings)).resolves.toMatchObject({
+      originDelegateFlowStatus: "queued",
+    });
+
+    // Startup recovery owns the queued election and dispatches it once.
+    resetDelegateDispatchHedgesForTests();
+    await recoverPendingContinuationDelegates({
+      queuedCreatedAtOrBefore: Date.now(),
+      includeRunningUpdatedAtOrBefore: Date.now(),
+    });
+    await waitFor(() => dispatchesOf("TB-LEGACY-BRACKET") > 0, 15_000);
+    await settle(1_000);
+    expect(dispatchesOf("TB-LEGACY-BRACKET")).toBe(1);
+    expect(dispatchesOf("TB-TOOL")).toBe(1);
+    expect(
+      (await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET")).map(
+        (row) => row.record.status,
+      ),
+    ).toEqual(["succeeded"]);
+  });
+});

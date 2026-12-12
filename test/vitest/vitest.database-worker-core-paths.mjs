@@ -749,6 +749,7 @@ export const databaseWorkerCoreTestFiles = [
   "src/agents/subagent-announce.continuation-drain.bracket-hedge.test.ts",
   "src/agents/subagent-announce.continuation-tool-delegate-commit.test.ts",
   "src/agents/subagent-announce.continuation-followup-claim.test.ts",
+  "src/agents/subagent-announce.continuation-tool-and-bracket.test.ts",
   "src/agents/subagent-announce.crosssession-gate.test.ts",
   "src/agents/subagent-announce.postcompaction-route.test.ts",
   "src/agents/subagent-announce.self-continuation.test.ts",
