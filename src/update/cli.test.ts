@@ -941,13 +941,48 @@ const newerBunPackage = {
 } as const;
 
 it.each([
-  { manager: "npm", version: "2026.11.10", target: true, action: undefined, pending: false, flags: [] },
-  { manager: "npm", version: "2026.11.7", target: false, action: undefined, pending: false, flags: [] },
-  { manager: "npm", version: "2026.11.10", target: true, action: "restart", pending: false, flags: [] },
-  { manager: "npm", version: "2026.11.10", target: false, action: "start", pending: true, flags: [] },
+  {
+    manager: "npm",
+    version: "2026.11.10",
+    target: true,
+    action: undefined,
+    pending: false,
+    flags: [],
+  },
+  {
+    manager: "npm",
+    version: "2026.11.7",
+    target: false,
+    action: undefined,
+    pending: false,
+    flags: [],
+  },
+  {
+    manager: "npm",
+    version: "2026.11.10",
+    target: true,
+    action: "restart",
+    pending: false,
+    flags: [],
+  },
+  {
+    manager: "npm",
+    version: "2026.11.10",
+    target: false,
+    action: "start",
+    pending: true,
+    flags: [],
+  },
   { ...newerBunPackage, action: "restart", failedBuild: "different-build", flags: [] },
   { ...newerBunPackage, action: undefined, failedBuild: "installed", flags: [] },
-  { manager: "bun", version: "2026.11.7", target: false, action: "restart", pending: false, flags: [] },
+  {
+    manager: "bun",
+    version: "2026.11.7",
+    target: false,
+    action: "restart",
+    pending: false,
+    flags: [],
+  },
   // #1546: the resident's update runs under the parent's reviewed compiler flags.
   {
     manager: "npm",

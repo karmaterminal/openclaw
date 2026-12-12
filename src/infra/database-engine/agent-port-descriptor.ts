@@ -239,7 +239,27 @@ export async function loadAgentPortDescriptor(
       backup ||
       OPENCLAW_AGENT_SCHEMA_VERSION !== AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION ||
       ![
-        27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
         AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
       ].includes(sourceVersion)
     ) {

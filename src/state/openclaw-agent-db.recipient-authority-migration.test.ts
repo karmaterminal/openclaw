@@ -309,7 +309,9 @@ describe("openclaw agent database", () => {
   // identical to the v45 SQLite DDL.
   it("derives upstream's captured SQLite layout by removing recipient authority", () => {
     expect(
-      withoutAgentTrajectoryArchive(withoutSessionRecipientAuthoritySchema(OPENCLAW_AGENT_SCHEMA_SQL)),
+      withoutAgentTrajectoryArchive(
+        withoutSessionRecipientAuthoritySchema(OPENCLAW_AGENT_SCHEMA_SQL),
+      ),
     ).toBe(readCapturedAgentSchema("openclaw-agent-schema-v45.sql"));
   });
 
