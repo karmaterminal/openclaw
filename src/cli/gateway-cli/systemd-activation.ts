@@ -187,13 +187,12 @@ export async function prepareSystemdGatewayActivation(params: {
             (prepared.warnings.length > 0 ||
               statePrep.warnings.length > 0 ||
               mediaPrep.warnings.length > 0 ||
-              statePrep.failure !== undefined ||
-              mediaPrep.failure !== undefined)
+              statePrep.failure !== undefined)
           ) {
             const messages = [...prepared.warnings, ...statePrep.warnings, ...mediaPrep.warnings];
             throw new Error(
               messages.join("\n") || "Systemd activation fallback migration reported failure.",
-              { cause: statePrep.failure ?? mediaPrep.failure },
+              { cause: statePrep.failure },
             );
           }
           completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
