@@ -183,7 +183,7 @@ it("refuses an unsupported agent store before gateway start migrates either data
   });
 });
 
-it("records the pre-upgrade pair that restores state and agents after a real v43 agent step fails", async () => {
+it("automatically restores the pre-start pair through Doctor when a real v43 agent step fails", async () => {
   await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
     const before = captureFamilies(stores);
     const content = before.map(({ pathname }) => readContent(pathname));
@@ -193,41 +193,6 @@ it("records the pre-upgrade pair that restores state and agents after a real v43
       );
     });
     await cleanupSessionStateForTest();
-    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
-    expect(readVersion(stores.agents.main!)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
-    expect(readVersion(stores.agents.later!)).toBe(42);
-
-    const runs = path.join(stores.stateDir, "session-sqlite-migration-runs");
-    const manifests = fs
-      .readdirSync(runs)
-      .map((name) => JSON.parse(fs.readFileSync(path.join(runs, name), "utf8")));
-    expect(manifests).toHaveLength(1);
-    expect(manifests[0].completedAt).toBeUndefined();
-    const moves: { sqlitePath: string; archivePath: string }[] = manifests[0].targets.map(
-      (target: { sqlitePath: string; completedMoves: { archivePath: string }[] }) => ({
-        sqlitePath: target.sqlitePath,
-        archivePath: target.completedMoves[0]!.archivePath,
-      }),
-    );
-    expect(moves.map(({ sqlitePath }) => sqlitePath).toSorted()).toEqual(
-      before.map(({ pathname }) => fs.realpathSync(pathname)).toSorted(),
-    );
-    for (const { sqlitePath, archivePath } of moves) {
-      for (const suffix of ["-wal", "-shm", "-journal", ".seal"]) {
-        fs.rmSync(`${sqlitePath}${suffix}`, { force: true });
-      }
-      fs.copyFileSync(archivePath, sqlitePath);
-    }
-    expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
-  });
-});
-
-it("automatically restores the pre-start pair on non-trial gateway start when a real v43 agent step fails", async () => {
-  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
-    const before = captureFamilies(stores);
-    const content = before.map(({ pathname }) => readContent(pathname));
-    await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(/malformed JSON/i);
-    await cleanupSessionStateForTest();
     expect(readVersion(stores.state)).toBe(39);
     expect(readVersion(stores.agents.main!)).toBe(42);
     expect(readVersion(stores.agents.later!)).toBe(42);
@@ -235,6 +200,30 @@ it("automatically restores the pre-start pair on non-trial gateway start when a 
       expectBytesEqual(family.bytes, before[index]!.bytes, family.pathname);
     }
     expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
+    expect(fs.existsSync(path.join(stores.stateDir, ".upgrade-pair-rollback.json"))).toBe(false);
+  });
+});
+
+it("automatically restores the pre-start pair including WAL-only committed rows on non-trial gateway start when a real v43 agent step fails", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    const writeWal = `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(stores.state)});
+      db.exec("PRAGMA wal_autocheckpoint = 0; INSERT INTO config_machine_state VALUES ('r2.wal.only', 'kept-from-wal', 1);");
+      process.kill(process.pid, "SIGKILL");`;
+    spawnSync(process.execPath, ["-e", writeWal]);
+    expect(
+      fs.statSync(`${stores.state}-wal`, { throwIfNoEntry: false })?.size ?? 0,
+    ).toBeGreaterThan(0);
+    await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(/malformed JSON/i);
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(39);
+    expect(readVersion(stores.agents.main!)).toBe(42);
+    expect(readVersion(stores.agents.later!)).toBe(42);
+    using reader = new DatabaseSync(stores.state, { readOnly: true });
+    expect(
+      reader
+        .prepare("SELECT value_json FROM config_machine_state WHERE state_key = 'r2.wal.only'")
+        .get(),
+    ).toEqual({ value_json: "kept-from-wal" });
     expect(fs.existsSync(path.join(stores.stateDir, ".upgrade-pair-rollback.json"))).toBe(false);
   });
 });

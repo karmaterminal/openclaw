@@ -1,3 +1,5 @@
+import path from "node:path";
+import { resolveStateDir } from "../config/paths.js";
 import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
@@ -9,6 +11,7 @@ import {
   runUpdateSqliteMigrationAsync,
 } from "../infra/update-doctor-migration-context.js";
 import { createUpdateDoctorDatabaseWriteCapture } from "../infra/update-doctor-result.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
 import { agentEngineInput, openAgentEngineStore } from "../state/openclaw-agent-db-engine.js";
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import {
@@ -23,8 +26,17 @@ import {
   prepareOpenClawStateDatabaseSchema,
 } from "../state/openclaw-state-db.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
+import {
+  captureNonTrialPairRollback,
+  completeNonTrialPairRollback,
+  formatPairRollbackFailure,
+  hasPendingNonTrialPairRollback,
+  restoreNonTrialPairRollback,
+} from "../state/state-upgrade-pair-rollback.js";
 import { completeDoctorMigrationBackups } from "./doctor-migration-backup-artifacts.js";
 import { backupDoctorMigrationDatabases } from "./doctor-migration-backup.js";
+
+const doctorMigrationLog = createSubsystemLogger("doctor/schema-migrations");
 
 /** Backups precede both callers; agent lease acquisition must not do shared repair. */
 async function prepareSharedStateForAgentMaintenance(
@@ -77,6 +89,10 @@ async function prepareUpdateAgentAdditiveSchemas(
 export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
+  const stateDir = path.resolve(resolveStateDir(params.env));
+  if (hasPendingNonTrialPairRollback(stateDir)) {
+    await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+  }
   if (!agentEngineInput()) {
     await assertOpenClawAgentMigrationSources(
       params.agentDatabaseTargets?.filter((target) =>
@@ -92,6 +108,21 @@ export async function prepareDoctorDatabaseMigrations(
     await prepareUpdateAgentAdditiveSchemas(params, result.changes);
     return result;
   }
+  const stateMigrations = migrations.filter((entry) => entry.kind === "state");
+  const agentMigrations = migrations.filter((entry) => entry.kind === "agent");
+  const pairRollback =
+    !isStatePostgres() &&
+    !agentEngineInput() &&
+    stateMigrations.length > 0 &&
+    agentMigrations.length > 0
+      ? await captureNonTrialPairRollback(
+          stateDir,
+          [...stateMigrations, ...agentMigrations].map((entry) => ({
+            path: entry.path,
+            engine: "sqlite" as const,
+          })),
+        )
+      : undefined;
   const capture = result.postgresGenerations
     ? createUpdateDoctorDatabaseWriteCapture(result.postgresGenerations, {
         env: params.env,
@@ -108,94 +139,110 @@ export async function prepareDoctorDatabaseMigrations(
     : undefined;
   const runMigration = <T>(operation: () => T): T =>
     capture ? capture.run(operation) : operation();
-  // Acquiring an agent lease opens shared state and writes lease/registry rows.
-  // Finish state-only scoped migrations before that broader maintenance begins.
-  for (const migration of migrations.filter((entry) => entry.kind === "state")) {
-    if (isStatePostgres()) {
-      await runMigration(() =>
-        openOpenClawStateDatabaseForDoctor({
+  try {
+    // Acquiring an agent lease opens shared state and writes lease/registry rows.
+    // Finish state-only scoped migrations before that broader maintenance begins.
+    for (const migration of stateMigrations) {
+      if (isStatePostgres()) {
+        await runMigration(() =>
+          openOpenClawStateDatabaseForDoctor({
+            path: migration.path,
+            env: params.env,
+            clientCredentialMigrationFromVersion: migration.foundVersion,
+          }),
+        );
+        result.changes.push(
+          `Upgraded PostgreSQL state schema: v${migration.foundVersion} -> v${migration.supportedVersion}.`,
+        );
+        continue;
+      }
+      const migrated = await repairDoctorStateSchemaAsync(
+        {
           path: migration.path,
           env: params.env,
-          clientCredentialMigrationFromVersion: migration.foundVersion,
-        }),
+          integrityCheck: params.check ?? "quick",
+        },
+        "version",
       );
-      result.changes.push(
-        `Upgraded PostgreSQL state schema: v${migration.foundVersion} -> v${migration.supportedVersion}.`,
-      );
-      continue;
+      if (migrated.warnings.length > 0) {
+        throw new Error(migrated.warnings.join("\n"), { cause: migrated.failure });
+      }
+      result.changes.push(...migrated.changes);
     }
-    const migrated = await repairDoctorStateSchemaAsync(
-      {
-        path: migration.path,
-        env: params.env,
-        integrityCheck: params.check ?? "quick",
-      },
-      "version",
-    );
-    if (migrated.warnings.length > 0) {
-      throw new Error(migrated.warnings.join("\n"), { cause: migrated.failure });
-    }
-    result.changes.push(...migrated.changes);
-  }
-  const agentMigrations = migrations.filter((entry) => entry.kind === "agent");
-  if (agentMigrations.length > 0) {
-    // Version publication can leave earlier additive repairs pending.
-    await prepareSharedStateForAgentMaintenance(params, result.changes);
-    await withAgentDatabaseMaintenanceLease(
-      {
-        env: params.env,
-        processBound: true,
-        schemaPolicy: isStatePostgres() ? "existing" : undefined,
-      },
-      async (lease) => {
-        for (const migration of agentMigrations) {
-          const target = params.agentDatabaseTargets?.find(({ path }) => path === migration.path);
-          if (!target) {
-            throw new Error(`Missing discovered agent migration target: ${migration.path}`);
-          }
-          const database = openNodeSqliteDatabase(target.path);
-          try {
-            if (agentEngineInput()) {
-              lease.assertOwned();
-              runMigration(() =>
-                withEngineStoreAdmission(() => {
-                  const engine = openAgentEngineStore(database, target.agentId, target.path, true);
-                  if (engine !== database) {
-                    engine.close();
-                  }
-                }),
-              );
-            } else {
-              // Version-only preparation has no asynchronous integrity steps.
-              await runUpdateSqliteMigrationAsync(database, target.path, () => {
-                lease.assertOwned();
-                try {
-                  return runSqliteIntegrityOperationSync(
-                    ensureOpenClawAgentDatabaseSchemaSteps(database, {
-                      agentId: target.agentId,
-                      path: target.path,
-                      env: params.env,
-                      versionMigrationOnly: true,
-                      integrityCheck: params.check ?? "quick",
-                      onMigrationWarning: (warning) => result.warnings.push(warning),
-                    }),
-                  );
-                } catch (error) {
-                  // Backup kept the live full verification for a committed step only.
-                  revokeSqliteDatabaseAdmissions(database);
-                  throw error;
-                }
-              });
+    if (agentMigrations.length > 0) {
+      // Version publication can leave earlier additive repairs pending.
+      await prepareSharedStateForAgentMaintenance(params, result.changes);
+      await withAgentDatabaseMaintenanceLease(
+        {
+          env: params.env,
+          processBound: true,
+          schemaPolicy: isStatePostgres() ? "existing" : undefined,
+        },
+        async (lease) => {
+          for (const migration of agentMigrations) {
+            const target = params.agentDatabaseTargets?.find(({ path }) => path === migration.path);
+            if (!target) {
+              throw new Error(`Missing discovered agent migration target: ${migration.path}`);
             }
-          } finally {
-            database.close();
+            const database = openNodeSqliteDatabase(target.path);
+            try {
+              if (agentEngineInput()) {
+                lease.assertOwned();
+                runMigration(() =>
+                  withEngineStoreAdmission(() => {
+                    const engine = openAgentEngineStore(
+                      database,
+                      target.agentId,
+                      target.path,
+                      true,
+                    );
+                    if (engine !== database) {
+                      engine.close();
+                    }
+                  }),
+                );
+              } else {
+                // Version-only preparation has no asynchronous integrity steps.
+                await runUpdateSqliteMigrationAsync(database, target.path, () => {
+                  lease.assertOwned();
+                  try {
+                    return runSqliteIntegrityOperationSync(
+                      ensureOpenClawAgentDatabaseSchemaSteps(database, {
+                        agentId: target.agentId,
+                        path: target.path,
+                        env: params.env,
+                        versionMigrationOnly: true,
+                        integrityCheck: params.check ?? "quick",
+                        onMigrationWarning: (warning) => result.warnings.push(warning),
+                      }),
+                    );
+                  } catch (error) {
+                    // Backup kept the live full verification for a committed step only.
+                    revokeSqliteDatabaseAdmissions(database);
+                    throw error;
+                  }
+                });
+              }
+            } finally {
+              database.close();
+            }
+            result.changes.push(
+              `Upgraded agent database schema in ${target.path}: v${migration.foundVersion} -> v${migration.supportedVersion}.`,
+            );
           }
-          result.changes.push(
-            `Upgraded agent database schema in ${target.path}: v${migration.foundVersion} -> v${migration.supportedVersion}.`,
-          );
-        }
-      },
-    );
+        },
+      );
+    }
+    completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+  } catch (migrationError) {
+    if (pairRollback) {
+      try {
+        await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+      } catch (restoreError) {
+        throw formatPairRollbackFailure(migrationError, restoreError);
+      }
+    }
+    throw migrationError;
   }
   // Recovery of these images ends here. Later repairs retain their own owner
   // transactions and preserving backups, just as on a same-version Doctor run.
