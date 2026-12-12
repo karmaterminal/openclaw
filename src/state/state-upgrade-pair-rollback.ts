@@ -86,8 +86,11 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
   let entries: string[];
   try {
     entries = fs.readdirSync(resolvedStateDir);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
   }
   for (const name of entries) {
     if (!name.startsWith(PAIR_ROLLBACK_DIR_PREFIX)) {
@@ -410,9 +413,9 @@ export async function restoreNonTrialPairRollback(
   }
   fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
   fsyncPath(resolvedStateDir, true);
-  fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
-  fsyncPath(manifest.backupDir, true);
   try {
+    fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
+    fsyncPath(manifest.backupDir, true);
     fs.rmSync(manifest.backupDir, { recursive: true, force: true });
   } catch (error) {
     log.warn?.(
@@ -445,9 +448,11 @@ export function completeNonTrialPairRollback(
     }
     throw syncError;
   }
-  fs.rmSync(resolveInnerManifestPath(rollback.backupDir), { force: true });
-  fsyncPath(rollback.backupDir, true);
+  // Top-level manifest removal is now durable on disk; inner-marker removal and
+  // backup-directory GC are post-commit cleanup and must never re-enter rollback.
   try {
+    fs.rmSync(resolveInnerManifestPath(rollback.backupDir), { force: true });
+    fsyncPath(rollback.backupDir, true);
     fs.rmSync(rollback.backupDir, { recursive: true, force: true });
   } catch (error) {
     log?.warn?.(

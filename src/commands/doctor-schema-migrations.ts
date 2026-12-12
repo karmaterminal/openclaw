@@ -25,13 +25,16 @@ import {
   openOpenClawStateDatabaseForDoctor,
   prepareOpenClawStateDatabaseSchema,
 } from "../state/openclaw-state-db.js";
+import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
+import { resolveSchemaMigrationBackupTables } from "../state/schema-migration-backup-scope.js";
 import {
   captureNonTrialPairRollback,
   completeNonTrialPairRollback,
   formatPairRollbackFailure,
   hasPendingNonTrialPairRollback,
   restoreNonTrialPairRollback,
+  type NonTrialPairRollback,
 } from "../state/state-upgrade-pair-rollback.js";
 import { completeDoctorMigrationBackups } from "./doctor-migration-backup-artifacts.js";
 import { backupDoctorMigrationDatabases } from "./doctor-migration-backup.js";
@@ -87,8 +90,17 @@ async function prepareUpdateAgentAdditiveSchemas(
 
 /** Commit the declared version phase before ordinary Doctor maintenance begins. */
 export async function prepareDoctorDatabaseMigrations(
-  inputParams: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
-) {
+  inputParams: Omit<
+    Parameters<typeof backupDoctorMigrationDatabases>[0],
+    "versionMigrationsOnly"
+  > & {
+    deferPairRollbackCompletion?: boolean;
+  },
+): Promise<
+  Awaited<ReturnType<typeof backupDoctorMigrationDatabases>> & {
+    pairRollback?: NonTrialPairRollback;
+  }
+> {
   const stateDir = nodePath.resolve(resolveStateDir(inputParams.env));
   let params = inputParams;
   if (hasPendingNonTrialPairRollback(stateDir)) {
@@ -160,16 +172,26 @@ export async function prepareDoctorDatabaseMigrations(
   }
   const pendingState = params.pendingMigrations?.filter((entry) => entry.kind === "state") ?? [];
   const pendingAgents = params.pendingMigrations?.filter((entry) => entry.kind === "agent") ?? [];
-  // Capture EVERY untouched SQLite database Doctor can mutate (pending state + pending agents
+  const pendingAgentPathSet = new Set(pendingAgents.map((entry) => nodePath.resolve(entry.path)));
+  const hasNonPendingAgentTarget = (params.agentDatabaseTargets ?? []).some(
+    (target) => !pendingAgentPathSet.has(nodePath.resolve(target.path)),
+  );
+  const scopedOnlyAgentGroup =
+    pendingState.length === 0 &&
+    pendingAgents.length > 0 &&
+    !hasNonPendingAgentTarget &&
+    pendingAgents.every((entry) => resolveSchemaMigrationBackupTables(entry) !== undefined);
+  // Capture EVERY untouched SQLite database Doctor can mutate (shared state + pending agents
   // + already-current agentDatabaseTargets that backupDoctorMigrationDatabases may repair)
   // BEFORE backupDoctorMigrationDatabases runs.
   const mutableSqlitePaths = new Set<string>();
   if (
     !isStatePostgres() &&
     !agentEngineInput() &&
-    pendingState.length > 0 &&
-    pendingAgents.length > 0
+    (pendingState.length > 0 || pendingAgents.length > 0) &&
+    !scopedOnlyAgentGroup
   ) {
+    mutableSqlitePaths.add(nodePath.resolve(resolveOpenClawStateSqlitePath(params.env)));
     for (const entry of [...pendingState, ...pendingAgents]) {
       mutableSqlitePaths.add(nodePath.resolve(entry.path));
     }
@@ -193,8 +215,11 @@ export async function prepareDoctorDatabaseMigrations(
     const migrations = result.versionMigrations;
     if (!migrations?.length) {
       await prepareUpdateAgentAdditiveSchemas(params, result.changes);
-      completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
-      return result;
+      if (!params.deferPairRollbackCompletion) {
+        completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+        return result;
+      }
+      return { ...result, pairRollback };
     }
     const stateMigrations = migrations.filter((entry) => entry.kind === "state");
     const agentMigrations = migrations.filter((entry) => entry.kind === "agent");
@@ -307,7 +332,9 @@ export async function prepareDoctorDatabaseMigrations(
         },
       );
     }
-    completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+    if (!params.deferPairRollbackCompletion) {
+      completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+    }
   } catch (migrationError) {
     if (pairRollback) {
       try {
@@ -337,5 +364,5 @@ export async function prepareDoctorDatabaseMigrations(
   // Scoped version backups settle before ordinary schema repair changes siblings.
   // Finish these writes before session readers enter; admission needs no exclusion.
   await prepareUpdateAgentAdditiveSchemas(params, result.changes);
-  return result;
+  return params.deferPairRollbackCompletion ? { ...result, pairRollback } : result;
 }

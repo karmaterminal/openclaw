@@ -260,6 +260,47 @@ it("keeps a restart-visible recovery route on disk when killed after manifest un
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
 
+it("treats post-commit inner-manifest cleanup fsync EIO as a warning rather than triggering rollback", async () => {
+  const stateDir = makeTempDir("pair-rollback-inner-fsync-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const innerManifest = path.join(rollback!.backupDir, "manifest.json");
+  const warnings: string[] = [];
+  const realFsync = fs.fsyncSync;
+  let injected = false;
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (!injected && !fs.existsSync(rollback!.manifestPath) && !fs.existsSync(innerManifest)) {
+      injected = true;
+      const err = new Error("EIO: backupDir fsync failed after commit") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realFsync(fd);
+  });
+
+  expect(() =>
+    completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
+  ).not.toThrow();
+  expect(injected).toBe(true);
+  expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+});
+
+it("fails closed when scanning stateDir for inner rollback manifests hits an I/O error", () => {
+  const stateDir = makeTempDir("pair-rollback-readdir-eio-");
+  vi.spyOn(fs, "readdirSync").mockImplementation(() => {
+    const err = new Error("EIO: cannot read stateDir") as NodeJS.ErrnoException;
+    err.code = "EIO";
+    throw err;
+  });
+
+  expect(() => hasPendingNonTrialPairRollback(stateDir)).toThrow(/EIO/);
+});
+
 it.each(["missing", "dangling"] as const)(
   "refuses restore when a live destination alias is %s",
   async (kind) => {

@@ -63,8 +63,16 @@ export async function prepareSystemdGatewayActivation(params: {
   }
   try {
     const { resolveStateDir } = await import("../../config/paths.js");
-    const { hasPendingNonTrialPairRollback, restoreNonTrialPairRollback } =
-      await import("../../state/state-upgrade-pair-rollback.js");
+    const {
+      completeNonTrialPairRollback,
+      formatPairRollbackFailure,
+      hasPendingNonTrialPairRollback,
+      restoreNonTrialPairRollback,
+    } = await import("../../state/state-upgrade-pair-rollback.js");
+    const rollbackLog = {
+      info: (message: string) => params.runtime.log(message),
+      warn: (message: string) => params.runtime.error(message),
+    };
     const stateDir = resolveStateDir(process.env);
     const hasPendingPairRollback = hasPendingNonTrialPairRollback(stateDir);
     if (!hasPendingPairRollback) {
@@ -151,21 +159,41 @@ export async function prepareSystemdGatewayActivation(params: {
           agentDatabaseTargets: targets,
           pendingDatabasePaths: schemas.pendingMigrations.map((entry) => entry.path),
           pendingMigrations: schemas.pendingMigrations,
+          deferPairRollbackCompletion: true,
         });
-        report(prepared);
-        if (discovery) {
-          discovery.versionMigrations = prepared.versionMigrations;
+        try {
+          report(prepared);
+          if (discovery) {
+            discovery.versionMigrations = prepared.versionMigrations;
+          }
+          // Older migrations without a scoped version phase retain Doctor's full
+          // backup and canonical migration owners, including retained media data.
+          const { prepareOpenClawStateDatabaseSchema } =
+            await import("../../state/openclaw-state-db.js");
+          const { migrateLegacyMediaPersistence } =
+            await import("../../infra/state-migrations.media-persistence.js");
+          report(await prepareOpenClawStateDatabaseSchema({ env: process.env }, "doctor"));
+          report(
+            await migrateLegacyMediaPersistence({ env: process.env, preparedDiscovery: discovery }),
+          );
+          completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
+        } catch (fallbackError) {
+          if (prepared.pairRollback) {
+            try {
+              const restored = await restoreNonTrialPairRollback(
+                stateDir,
+                rollbackLog,
+                prepared.pairRollback,
+              );
+              if (!restored) {
+                throw new Error("Rollback manifest was absent.", { cause: fallbackError });
+              }
+            } catch (restoreError) {
+              throw formatPairRollbackFailure(fallbackError, restoreError);
+            }
+          }
+          throw fallbackError;
         }
-        // Older migrations without a scoped version phase retain Doctor's full
-        // backup and canonical migration owners, including retained media data.
-        const { prepareOpenClawStateDatabaseSchema } =
-          await import("../../state/openclaw-state-db.js");
-        const { migrateLegacyMediaPersistence } =
-          await import("../../infra/state-migrations.media-persistence.js");
-        report(await prepareOpenClawStateDatabaseSchema({ env: process.env }, "doctor"));
-        report(
-          await migrateLegacyMediaPersistence({ env: process.env, preparedDiscovery: discovery }),
-        );
       });
     } finally {
       await maintenance.release();
