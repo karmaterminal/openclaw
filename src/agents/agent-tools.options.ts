@@ -141,6 +141,7 @@ export type OpenClawCodingToolsOptions = {
   AgentRunChannelContext;
 
 export type InternalCodingToolsOptions = OpenClawCodingToolsOptions & {
+  childToolPolicyCapture?: { refresh?: (tools: Array<{ name: string }>) => void };
   /** Embedded bundle projection binds generation cancellation to the complete surface. */
   deferToolAbortWrapping?: true;
   readDelegationConfig?: OpenClawToolsOptions["readDelegationConfig"];

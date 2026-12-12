@@ -403,10 +403,12 @@ export async function prepareCliPromptImagePayload(
     imageTurnKey?: string;
     /** Run-owned snapshot already inspected by the input gate; never reload its source paths. */
     preparedImages?: ImageContent[];
+    structuredImages?: boolean;
   },
 ): Promise<{
   prompt: string;
   imagePaths?: string[];
+  images?: ImageContent[];
 }> {
   let prompt = params.prompt;
   const resolvedImages = params.preparedImages ?? (await loadCliPromptImages(params));
@@ -422,6 +424,9 @@ export async function prepareCliPromptImagePayload(
   }
   if (resolvedImages.length === 0) {
     return { prompt };
+  }
+  if (params.structuredImages) {
+    return { prompt, images: resolvedImages };
   }
   const imagePaths = await writeCliImages({
     backend: params.backend,

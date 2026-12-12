@@ -1,3 +1,5 @@
+export function hasNodeInspectorLoggingConflict(): boolean;
+
 export function parseNodeOptionsEnvVar(value: string | undefined): string[] | null;
 export function isNodeCompilerArg(arg: unknown): arg is string;
 export function stripNodeStartupHooks(value: string | undefined): string | undefined;

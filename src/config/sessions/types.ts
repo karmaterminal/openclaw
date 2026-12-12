@@ -415,6 +415,8 @@ type SessionEntryCore = SessionEntryProvenance &
     delegatedToolPolicy?: {
       requesterSessionKey: string;
       targetAgentId: string;
+      allow?: string[][];
+      requesterAllow?: string[];
       deny: string[];
       /** The immediate parent’s effective deny snapshot, separately from revocation fallback. */
       requesterDeny: string[];

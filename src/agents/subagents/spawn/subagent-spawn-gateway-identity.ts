@@ -15,6 +15,7 @@ export function buildSubagentSpawnGatewayIdentity(params: {
   maxSpawnDepth: number | undefined;
   targetAgentId: string;
   sandboxMode: "inherit" | "require";
+  inheritedToolDenylist: string[];
 }) {
   const { cfg, ctx } = params;
   return {
@@ -29,7 +30,7 @@ export function buildSubagentSpawnGatewayIdentity(params: {
       targetAgentId: params.targetAgentId,
       sandbox: params.sandboxMode,
       inheritedToolAllowlist: ctx.inheritedToolAllowlist,
-      inheritedToolDenylist: ctx.inheritedToolDenylist,
+      inheritedToolDenylist: params.inheritedToolDenylist,
     }),
     parentExecutionIdentityToken: readParentExecutionIdentity(ctx),
   };

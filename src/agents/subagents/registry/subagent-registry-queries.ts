@@ -35,6 +35,7 @@ import {
   isSubagentRunPausedForContinuation,
   resolveSubagentSessionStatus,
 } from "./subagent-session-metrics.js";
+import type { SubagentSessionReadLookup } from "./subagent-session-read-scope.js";
 
 function readSessionDisplayFacts(entry: SubagentRunReadRecord | null, now: number) {
   if (!entry) {
@@ -151,7 +152,9 @@ export function selectConnectedSettledSubagentWave(
 }
 
 export function listRunsForControllerFromRuns<T extends SubagentRunReadRecord>(
-  runs: ReadonlyMap<string, T>,
+  runs: ReadonlyMap<string, T> & {
+    readLookup?: Pick<SubagentSessionReadLookup, "selectControllers">;
+  },
   controllerSessionKey: string,
   controllerAgentId?: string,
 ): T[] {
@@ -160,7 +163,9 @@ export function listRunsForControllerFromRuns<T extends SubagentRunReadRecord>(
     return [];
   }
   const keyOwner = parseAgentSessionKey(key)?.agentId;
-  return [...runs.values()].filter(
+  const ids = runs.readLookup?.selectControllers(new Set([key]));
+  const candidates = ids?.map((id) => runs.get(id)!) ?? [...runs.values()];
+  return candidates.filter(
     (entry) =>
       resolveControllerSessionKey(entry) === key &&
       (!controllerAgentId || (keyOwner ?? entry.requesterAgentId) === controllerAgentId),

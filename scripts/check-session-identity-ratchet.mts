@@ -57,7 +57,10 @@ const EXCLUDE = [
   "*.e2e.ts",
 ]
   .map((glob) => `:(exclude,glob)**/${glob}`)
-  .concat(":(exclude)extensions/qa-lab/src/runtime-tool-search-evidence.ts");
+  .concat(
+    ":(exclude)extensions/qa-lab/src/runtime-tool-search-evidence.ts",
+    ":(exclude)src/logging/diagnostic-heap-snapshot.ts",
+  );
 
 // Stage B's continuation cutover adds durable run and session custody to the fork.
 // Each entry is bounded to its audited current count. Remove this integration
@@ -159,6 +162,7 @@ export function main(root = process.cwd(), argv = process.argv.slice(2)) {
     // One requester-turn comparison moves from callers to its custody owner.
     approvedTransfers: new Map([
       ["src/agents/subagents/registry/subagent-requester-turn-custody.ts", 2],
+      ["src/gateway/server-methods/chat-send-local-input.ts", 2],
     ]),
     approvedAdditions: STAGE_B_CONTINUATION_ALLOWANCES,
     collectCurrent: ({ staged }) => collectCurrent(root, staged),

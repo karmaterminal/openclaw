@@ -157,7 +157,8 @@ export type ReplyAgentTurnContext = {
 
 /** Inputs shared by direct and queued agent-turn execution. */
 export type AgentTurnParams = ReplyAgentTurnContext & {
-  /** Share recovery memory-flush attempts across fallback candidates. */
+  resumedCollector?: Pick<SessionEntry, "swarmCollector" | "swarmOutputSchema">;
+  /** Shared by fallback candidates; required preflight already attempted its checkpoint. */
   recoveryMemoryFlushAttempted?: boolean;
   /** Queued delivery has no waiting-status outbox to release children after this turn. */
   implicitChildSettlement?: "turn-end";
