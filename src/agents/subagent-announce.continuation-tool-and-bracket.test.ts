@@ -85,25 +85,37 @@ vi.mock("./runtime-plugins.js", () => ({
   loadAgentRuntimePluginRegistryHandle: vi.fn(),
 }));
 
+import { runContinuationCustodyBoot } from "../auto-reply/continuation/custody-boot.js";
 import { resetContinuationCustodyProjection } from "../auto-reply/continuation/custody/custody-projection.js";
-import { hydrateContinuationCustody } from "../auto-reply/continuation/custody/custody-store.js";
+import {
+  hydrateContinuationCustody,
+  newContinuationRecordId,
+} from "../auto-reply/continuation/custody/custody-store.js";
 import {
   custodyStateForTest,
   listCustodyRecordsForTest,
+  readCustodyRecordForTest,
 } from "../auto-reply/continuation/custody/custody.test-support.js";
 import { recoverPendingContinuationDelegates } from "../auto-reply/continuation/delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "../auto-reply/continuation/delegate-dispatch.js";
 import {
+  continuationBracketDelegateRecordId,
   enqueuePendingDelegate,
   resetDelegateStoreForTests,
 } from "../auto-reply/continuation/delegate-store.js";
 import { resetContinueDelegateTurnAdmissionForTests } from "../auto-reply/continuation/delegate-turn-admission.js";
+import { captureContinuationQueueContext } from "../auto-reply/continuation/queue-context.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../config/config.js";
 import { resolveSessionStorePathCore } from "../config/sessions.js";
 import { upsertSessionEntryCore } from "../config/sessions/session-accessor.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { emitAgentEvent, resetAgentEventsForTest } from "../infra/agent-events.js";
-import { resetSystemEventsForTest } from "../infra/system-events.js";
+import { loadPendingSessionDeliveries } from "../infra/session-delivery-queue-storage.js";
+import {
+  drainSystemEventEntries,
+  peekSystemEvents,
+  resetSystemEventsForTest,
+} from "../infra/system-events.js";
 import {
   getActiveGatewayRootWorkCount,
   getActiveGatewayRootWorkHolders,
@@ -256,6 +268,67 @@ async function replayElection(run: Awaited<ReturnType<typeof spawnRunA>>, findin
     loadEntry: async (sessionKey) => await loadSessionEntryByKey(sessionKey),
     invalidateSessionEntry: () => {},
   });
+}
+
+/** A row as builds before producer record IDs wrote it, from a tool call or a bracket alike. */
+async function enqueueBareDelegateRow(
+  run: Awaited<ReturnType<typeof spawnRunA>>,
+  task: string,
+  delayMs = 0,
+) {
+  return await enqueuePendingDelegate(
+    run.childSessionKey,
+    { task, delayMs, originRunId: run.runA },
+    { recordId: newContinuationRecordId() },
+  );
+}
+
+const QUARANTINE_TAG = "[continuation:bracket-election-quarantined]";
+
+/** The run's quarantined bracket election: its record, the log lines and the owner's notices. */
+async function quarantineOf(run: Awaited<ReturnType<typeof spawnRunA>>) {
+  const record = await readCustodyRecordForTest(
+    continuationBracketDelegateRecordId(run.childSessionKey, run.runA),
+  );
+  const notices = (await loadPendingSessionDeliveries(captureContinuationQueueContext())).flatMap(
+    (entry) =>
+      entry.kind === "systemEvent" &&
+      entry.text.includes(QUARANTINE_TAG) &&
+      entry.text.includes(run.runA)
+        ? [{ sessionKey: entry.sessionKey, text: entry.text }]
+        : [],
+  );
+  const logLines = vi
+    .mocked(defaultRuntime.error)
+    .mock.calls.map(([line]) => String(line))
+    .filter((line) => line.includes(QUARANTINE_TAG) && line.includes(run.runA));
+  return { record, state: record ? custodyStateForTest(record) : undefined, notices, logLines };
+}
+
+function expectQuarantined(
+  quarantine: Awaited<ReturnType<typeof quarantineOf>>,
+  run: Awaited<ReturnType<typeof spawnRunA>>,
+  task: string,
+  ambiguousRecordIds: readonly string[],
+) {
+  // Ended in the commit that created it: no claimable moment, never dispatched.
+  expect(quarantine.record).toMatchObject({
+    kind: "delegate",
+    status: "failed",
+    revision: 0,
+    phase: "Bracket election quarantined",
+  });
+  expect(quarantine.state).toMatchObject({ task, originRunId: run.runA });
+  expect(quarantine.notices).toEqual([
+    { sessionKey: rootSessionKey, text: expect.stringContaining(`Task: ${task}`) },
+  ]);
+  expect(quarantine.logLines.length).toBeGreaterThan(0);
+  for (const recordId of ambiguousRecordIds) {
+    expect(quarantine.record?.failureReason).toContain(recordId);
+    expect(quarantine.notices[0]?.text).toContain(recordId);
+    expect(quarantine.logLines.at(-1)).toContain(recordId);
+  }
+  expect(quarantine.logLines.at(-1)).toContain(`task=${task}`);
 }
 
 describe("a run that queues tool delegates and ends with a bracket delegate", () => {
@@ -475,18 +548,14 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     expect(dispatchesOf("TB-STAGED")).toBe(0);
   });
 
-  it("does not elect again a bracket a run elected before bracket records had their own identity", async () => {
+  it("neither elects again nor counts as elected a bracket an earlier build's bare row may hold, and says so", async () => {
     const run = await spawnRunA(true);
     await queueToolDelegate(run.childSessionKey, run.runA, "TB-TOOL");
     const runAEndedAt = Date.now();
     await waitFor(() => Date.now() > runAEndedAt);
-    // What an earlier build's coordination wrote for A's bracket before a restart: a fresh
+    // What an earlier build's coordination wrote for A's bracket before a restart: a bare
     // record ID, A's origin, created after A ended, still queued behind its delay.
-    const legacy = await enqueuePendingDelegate(run.childSessionKey, {
-      task: "TB-LEGACY-BRACKET",
-      delayMs: 1_500,
-      originRunId: run.runA,
-    });
+    const legacy = await enqueueBareDelegateRow(run, "TB-LEGACY-BRACKET", 1_500);
     const findings = "A done [[CONTINUE_DELEGATE: TB-LEGACY-BRACKET +1s]]";
     endRun({
       runId: run.runA,
@@ -498,13 +567,22 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     await waitFor(() => dispatchesOf("TB-TOOL") > 0, 15_000);
     await waitFor(() => getActiveGatewayRootWorkCount() === 0);
 
+    // A bare row cannot prove it is this bracket: the election is quarantined, visibly.
+    const quarantine = await quarantineOf(run);
+    expectQuarantined(quarantine, run, "TB-LEGACY-BRACKET", [legacy.recordId]);
     const rows = await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET");
-    expect(rows.map((row) => row.record.recordId)).toEqual([legacy.recordId]);
+    expect(rows.map((row) => [row.record.recordId, row.record.status]).toSorted()).toEqual(
+      [
+        [legacy.recordId, "queued"],
+        [quarantine.record?.recordId, "failed"],
+      ].toSorted(),
+    );
     await expect(replayElection(run, findings)).resolves.toMatchObject({
       originDelegateFlowStatus: "queued",
     });
+    expect((await quarantineOf(run)).notices).toHaveLength(1);
 
-    // Startup recovery owns the queued election and dispatches it once.
+    // Startup recovery owns the bare row and dispatches it once; the quarantined election stays.
     resetDelegateDispatchHedgesForTests();
     await recoverPendingContinuationDelegates({
       queuedCreatedAtOrBefore: Date.now(),
@@ -515,10 +593,154 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     expect(dispatchesOf("TB-LEGACY-BRACKET")).toBe(1);
     expect(dispatchesOf("TB-TOOL")).toBe(1);
     expect(
-      (await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET")).map(
-        (row) => row.record.status,
-      ),
-    ).toEqual(["succeeded"]);
+      (await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET"))
+        .map((row) => [row.record.recordId, row.record.status])
+        .toSorted(),
+    ).toEqual(
+      [
+        [legacy.recordId, "succeeded"],
+        [quarantine.record?.recordId, "failed"],
+      ].toSorted(),
+    );
+  });
+
+  it("quarantines, across a restart, a bracket election whose task an earlier build's late tool row carries", async () => {
+    const run = await spawnRunA(true);
+    const runAEndedAt = Date.now();
+    await waitFor(() => Date.now() > runAEndedAt);
+    // An earlier build's continue_delegate row that committed after A's end.
+    const legacyTool = await enqueueBareDelegateRow(run, "TB-OLD-TOOL");
+    const findings = "A done [[CONTINUE_DELEGATE: TB-OLD-TOOL]]";
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: runAEndedAt,
+      text: findings,
+    });
+    await waitFor(() => dispatchesOf("TB-OLD-TOOL") > 0, 15_000);
+    await settle(200);
+
+    const quarantine = await quarantineOf(run);
+    expectQuarantined(quarantine, run, "TB-OLD-TOOL", [legacyTool.recordId]);
+    expect(
+      peekSystemEvents(rootSessionKey).filter((text) => text.includes(QUARANTINE_TAG)),
+    ).toEqual([quarantine.notices[0]?.text]);
+    await expect(replayElection(run, findings)).resolves.toMatchObject({
+      originDelegateFlowStatus: "failed",
+    });
+
+    // A restart: process memory is gone, startup recovery runs, then the announce replays.
+    resetDelegateDispatchHedgesForTests();
+    drainSystemEventEntries(rootSessionKey);
+    resetContinuationCustodyProjection();
+    await closeOpenClawStateDatabaseAsync();
+    await runContinuationCustodyBoot({
+      armedAt: Date.now(),
+      whenSubagentRegistryActivated: async () => {},
+    });
+    const afterBoot = await quarantineOf(run);
+    expectQuarantined(afterBoot, run, "TB-OLD-TOOL", [legacyTool.recordId]);
+    expect(afterBoot.record).toEqual(quarantine.record);
+    await expect(replayElection(run, findings)).resolves.toMatchObject({
+      originDelegateFlowStatus: "failed",
+    });
+    await settle(200);
+    expect(
+      peekSystemEvents(rootSessionKey).filter((text) => text.includes(QUARANTINE_TAG)),
+    ).toEqual([quarantine.notices[0]?.text]);
+    expect((await quarantineOf(run)).notices).toEqual(quarantine.notices);
+
+    // Not dropped, not dispatched twice: the bare row ran once, the bracket's work waits on its owner.
+    expect(dispatchesOf("TB-OLD-TOOL")).toBe(1);
+    expect(
+      (await delegateRows(run.childSessionKey, "TB-OLD-TOOL"))
+        .map((row) => [row.record.recordId, row.record.status])
+        .toSorted(),
+    ).toEqual(
+      [
+        [legacyTool.recordId, "succeeded"],
+        [quarantine.record?.recordId, "failed"],
+      ].toSorted(),
+    );
+  });
+
+  it("after an upgrade, a rollback and an upgrade, decides marked rows exactly and quarantines bare ones", async () => {
+    // Upgrade: B's coordination elects B's bracket under the bracket's own record ID.
+    const runB = await spawnRunA(true);
+    const findingsB = "B done [[CONTINUE_DELEGATE: RB-B]]";
+    endRun({
+      runId: runB.runA,
+      sessionKey: runB.childSessionKey,
+      startedAt: runB.startedAt,
+      endedAt: Date.now(),
+      text: findingsB,
+    });
+    await waitFor(() => dispatchesOf("RB-B") > 0, 15_000);
+    await settle(200);
+    // Still upgraded: A's continue_delegate row commits after A's end under a marked record ID.
+    const runA = await spawnRunA(true);
+    const runAEndedAt = Date.now();
+    await waitFor(() => Date.now() > runAEndedAt);
+    await queueToolDelegate(runA.childSessionKey, runA.runA, "RB-A");
+    const [markedTool] = await delegateRows(runA.childSessionKey, "RB-A");
+
+    // Rollback: the earlier build writes late same-task rows for A and B under bare record IDs.
+    const bareA = await enqueueBareDelegateRow(runA, "RB-A");
+    const bareB = await enqueueBareDelegateRow(runB, "RB-B");
+
+    // Upgrade: A's coordination runs here; B's election replays.
+    const findingsA = "A done [[CONTINUE_DELEGATE: RB-A]]";
+    endRun({
+      runId: runA.runA,
+      sessionKey: runA.childSessionKey,
+      startedAt: runA.startedAt,
+      endedAt: runAEndedAt,
+      text: findingsA,
+    });
+    await waitFor(() => dispatchesOf("RB-A") >= 2, 15_000);
+    await settle(200);
+    await expect(replayElection(runB, findingsB)).resolves.toMatchObject({
+      originDelegateFlowStatus: "succeeded",
+    });
+    await waitFor(() => dispatchesOf("RB-B") >= 2, 15_000);
+    await settle(200);
+
+    // A: only the bare row is ambiguous; the marked tool row never stands in for the bracket.
+    const quarantineA = await quarantineOf(runA);
+    expectQuarantined(quarantineA, runA, "RB-A", [bareA.recordId]);
+    expect(quarantineA.record?.failureReason).not.toContain(markedTool?.record.recordId);
+    expect(quarantineA.notices[0]?.text).not.toContain(markedTool?.record.recordId);
+    // B: the marked bracket is the election; a later bare row neither replaces nor quarantines it.
+    const electedB = await quarantineOf(runB);
+    expect(electedB.record).toMatchObject({ status: "succeeded" });
+    expect(electedB.record?.phase).not.toBe("Bracket election quarantined");
+    expect(electedB.notices).toEqual([]);
+    expect(electedB.logLines).toEqual([]);
+
+    expect(dispatchesOf("RB-A")).toBe(2);
+    expect(dispatchesOf("RB-B")).toBe(2);
+    expect(
+      (await delegateRows(runA.childSessionKey, "RB-A"))
+        .map((row) => [row.record.recordId, row.record.status])
+        .toSorted(),
+    ).toEqual(
+      [
+        [markedTool?.record.recordId, "succeeded"],
+        [bareA.recordId, "succeeded"],
+        [quarantineA.record?.recordId, "failed"],
+      ].toSorted(),
+    );
+    expect(
+      (await delegateRows(runB.childSessionKey, "RB-B"))
+        .map((row) => [row.record.recordId, row.record.status])
+        .toSorted(),
+    ).toEqual(
+      [
+        [electedB.record?.recordId, "succeeded"],
+        [bareB.recordId, "succeeded"],
+      ].toSorted(),
+    );
   });
   it.for<{ drain: string; toolTask?: string; findings: string; dispatched: string }>([
     {
