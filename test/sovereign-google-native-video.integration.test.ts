@@ -366,9 +366,9 @@ const vertexSdk = makeProviderModelFixture({
 });
 
 const geminiParts = (body: Record<string, unknown>) =>
-  (body.contents as { parts: unknown[] }[])[0]!.parts;
+  (body.contents as { parts: unknown[] }[]).at(-1)!.parts;
 const interactionsParts = (body: Record<string, unknown>) =>
-  (body.input as { content: unknown[] }[])[0]!.content;
+  (body.input as { content: unknown[] }[]).at(-1)!.content;
 
 const API: Record<string, string> = {
   "Gemini API": "google-generative-ai",
@@ -640,7 +640,7 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
       model,
       instruction: (body: Record<string, unknown>) => body.systemInstruction,
       edit: (payload: Record<string, unknown>) => {
-        (payload.contents as GeminiContent[])[0]!.parts.push({ inlineData: INJECTED_VIDEO });
+        (payload.contents as GeminiContent[]).at(-1)!.parts.push({ inlineData: INJECTED_VIDEO });
         (payload.systemInstruction as GeminiContent).parts.push({ inlineData: INJECTED_VIDEO });
       },
       userParts: [{ text: "Reply OK" }, { text: VIDEO_OMITTED }],
@@ -650,7 +650,7 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
       model: interactions,
       instruction: (body: Record<string, unknown>) => body.system_instruction,
       edit: (payload: Record<string, unknown>) => {
-        const [step] = payload.input as { content: unknown[] }[];
+        const step = (payload.input as { content: unknown[] }[]).at(-1);
         step!.content.push({ type: "video", mime_type: "video/mp4", data: "AA==" });
       },
       userParts: [
