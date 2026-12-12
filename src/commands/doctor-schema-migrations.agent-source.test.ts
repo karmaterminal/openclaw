@@ -651,3 +651,84 @@ it("captures and restores an already-current agent target that Doctor's pre-back
     expectBytesEqual(fs.readFileSync(stores.agents.main!), mainBefore, stores.agents.main!);
   });
 });
+
+it("captures and restores an already-current agent sibling even when shared state is already current", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    // Advance shared state to current version first, and recreate main at current version with an orphan window.
+    await withMaintenance(async () => {
+      const stateOnly = versionMigrations(stores, env);
+      await prepareDoctorDatabaseMigrations({
+        ...stateOnly,
+        pendingMigrations: stateOnly.pendingMigrations.filter((e) => e.kind === "state"),
+        pendingDatabasePaths: [stores.state],
+        databasePaths: [],
+        agentDatabaseTargets: [],
+      });
+    });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
+
+    fs.rmSync(stores.agents.main!, { force: true });
+    for (const suffix of ["-wal", "-shm", "-journal", ".seal"]) {
+      fs.rmSync(`${stores.agents.main!}${suffix}`, { force: true });
+    }
+    {
+      using mainDb = new DatabaseSync(stores.agents.main!);
+      mainDb.exec(getOpenClawAgentMigrationSchema(OPENCLAW_AGENT_SCHEMA_VERSION));
+      mainDb.exec(`PRAGMA journal_mode = WAL;
+        PRAGMA user_version = ${OPENCLAW_AGENT_SCHEMA_VERSION};
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', ${OPENCLAW_AGENT_SCHEMA_VERSION}, 'main', 1, 1);
+        INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+        INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at)
+          VALUES ('agent:main:main', 'kept', '{"sessionId":"kept","updatedAt":1}', 1);
+        UPDATE session_nodes SET entry_valid = 1;
+        PRAGMA foreign_keys = OFF;
+        INSERT INTO session_windows (session_id, session_key, created_at, updated_at)
+          VALUES ('state-current-orphan', 'agent:main:missing-parent', 1, 1);`);
+    }
+    const mainBefore = fs.readFileSync(stores.agents.main!);
+    const full = versionMigrations(stores, env);
+    const agentOnlyPending = {
+      ...full,
+      pendingMigrations: full.pendingMigrations.filter((e) => e.path === stores.agents.later),
+      pendingDatabasePaths: [stores.agents.later!],
+    };
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(agentOnlyPending)).rejects.toThrow(
+        /malformed JSON/i,
+      );
+    });
+    await cleanupSessionStateForTest();
+    using mainReader = new DatabaseSync(stores.agents.main!, { readOnly: true });
+    expect(
+      mainReader
+        .prepare("SELECT session_id FROM session_windows WHERE session_id = 'state-current-orphan'")
+        .get(),
+    ).toEqual({ session_id: "state-current-orphan" });
+    expectBytesEqual(fs.readFileSync(stores.agents.main!), mainBefore, stores.agents.main!);
+  });
+});
+
+it("keeps pairRollback alive when deferPairRollbackCompletion is set for systemd full-backup fallback", async () => {
+  await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
+    const manifestPath = path.join(stores.stateDir, ".upgrade-pair-rollback.json");
+    let deferred: Awaited<ReturnType<typeof prepareDoctorDatabaseMigrations>>["pairRollback"];
+    await withMaintenance(async () => {
+      const prepared = await prepareDoctorDatabaseMigrations({
+        ...versionMigrations(stores, env),
+        deferPairRollbackCompletion: true,
+      });
+      deferred = prepared.pairRollback;
+      expect(deferred).toBeDefined();
+      expect(fs.existsSync(manifestPath)).toBe(true);
+    });
+    expect(fs.existsSync(manifestPath)).toBe(true);
+    // Simulate a fallback-phase crash/failure: the next start replays the deferred rollback cleanly.
+    await expect(upgradeStateOnGatewayStart(env, () => true)).resolves.toEqual({
+      status: "upgraded",
+    });
+    await cleanupSessionStateForTest();
+    expect(fs.existsSync(manifestPath)).toBe(false);
+  });
+});
