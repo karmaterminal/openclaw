@@ -496,6 +496,53 @@ describe("hedge timer ref/handle cleanup", () => {
     expect(followUpRecord).toMatchObject({ status: "queued", revision: followUp.revision });
   });
 
+  it("keeps a not-yet-due row's own chain-cost fold when a due row's hedge persists its fold", async () => {
+    const sessionKey = "session-hedge-fold-exact";
+    await enqueuePendingDelegate(sessionKey, {
+      task: "due work",
+      delayMs: 30_000,
+      originRunId: "run-a",
+      chainTokensFold: 500,
+    });
+    const later = await enqueuePendingDelegate(sessionKey, {
+      task: "not yet due work",
+      delayMs: 60_000,
+      originRunId: "run-a",
+      chainTokensFold: 77,
+    });
+    let persisted = { currentChainCount: 0, chainStartedAt: 123, accumulatedChainTokens: 1_000 };
+    const persistChainState = vi.fn((next: typeof persisted) => {
+      persisted = { ...next };
+    });
+
+    await dispatchToolDelegates({
+      sessionKey,
+      chainState: { ...persisted },
+      ctx: { sessionKey },
+      maxChainLength: 10,
+      config: continuationConfig(),
+      applyDelegateChainTokensFold: true,
+      persistChainState,
+      loadFreshChainState: () => ({ ...persisted }),
+      queuedCreatedAtOrBefore: Date.now(),
+      queuedOriginRunIds: ["run-a"],
+    });
+    await fireHedgesAfter(30_000);
+
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+    expect(persisted.accumulatedChainTokens).toBe(1_500);
+    const laterRecord = expectDefined(
+      await readCustodyRecordForTest(later.recordId),
+      "not-yet-due record",
+    );
+    expect(custodyStateForTest(laterRecord).chainTokensFold).toBe(77);
+    expect(laterRecord).toMatchObject({ status: "queued", revision: later.revision });
+
+    await fireHedgesAfter(30_000);
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(2);
+    expect(persisted.accumulatedChainTokens).toBe(1_577);
+  });
+
   it("persists advanced chain state after hedge-fired dispatch when a callback is provided", async () => {
     const sessionKey = "session-hedge-persist-chain";
     const persistChainState = vi.fn();

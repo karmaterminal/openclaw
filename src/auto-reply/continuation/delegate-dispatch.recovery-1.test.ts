@@ -943,6 +943,54 @@ describe("recoverPendingContinuationDelegates", () => {
     expect(laterRecord).toMatchObject({ status: "queued", revision: later.revision });
   });
 
+  it.for<{ path: string; failSecondPersist: boolean }>([
+    { path: "after recovery persists a due row's fold", failSecondPersist: false },
+    { path: "after a later due row's persist fails", failSecondPersist: true },
+  ])(
+    "keeps a not-yet-due recovered row's own chain-cost fold $path",
+    async ({ failSecondPersist }) => {
+      const sessionKey = "agent:main:subagent:recovery-fold-exact";
+      for (const task of ["due fold one", "due fold two"]) {
+        await enqueuePendingDelegate(sessionKey, { task, chainTokensFold: 500 });
+      }
+      const later = await enqueuePendingDelegate(sessionKey, {
+        task: "not yet due",
+        delayMs: 60_000,
+        chainTokensFold: 77,
+      });
+      const bootCutoff = Date.now();
+      loadSessionStoreForRecoveryMock.mockReturnValue({
+        [sessionKey]: {
+          sessionId: "session-child",
+          continuationChainCount: 1,
+          continuationChainStartedAt: 1_700_000_000_000,
+          continuationChainTokens: 100_000,
+        },
+      });
+      updateSessionStoreForRecoveryThrowOnRequiredWriteCall = failSecondPersist ? 2 : undefined;
+
+      await recoverPendingContinuationDelegates({
+        queuedCreatedAtOrBefore: bootCutoff,
+        includeRunningUpdatedAtOrBefore: bootCutoff,
+      });
+
+      expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(2);
+      expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
+        continuationChainTokens: 100_500,
+      });
+      const laterRecord = await readRecord(later.recordId);
+      expect(custodyStateForTest(laterRecord).chainTokensFold).toBe(77);
+      expect(laterRecord).toMatchObject({ status: "queued", revision: later.revision });
+
+      updateSessionStoreForRecoveryThrowOnRequiredWriteCall = undefined;
+      await fireHedgesAfter(60_000);
+      expect(await readRecord(later.recordId)).toMatchObject({ status: "succeeded" });
+      expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
+        continuationChainTokens: 100_577,
+      });
+    },
+  );
+
   it("does not advance a recovered row whose planned chain state is already durable", async () => {
     const sessionKey = "agent:main:subagent:planned-chain-state-recovery";
     const record = await enqueuePendingDelegate(sessionKey, {
