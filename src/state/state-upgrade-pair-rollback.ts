@@ -38,6 +38,7 @@ export type NonTrialPairRollback = {
   readonly stateDir: string;
   readonly manifestPath: string;
   readonly backupDir: string;
+  readonly manifest: PairRollbackManifest;
 };
 
 export type PairRollbackTarget = Pick<DatabaseTarget, "path" | "engine">;
@@ -243,7 +244,7 @@ export async function captureNonTrialPairRollback(
     fs.renameSync(temporary, manifestPath);
     manifestPublished = true;
     fsyncPath(resolvedStateDir, true);
-    return { stateDir: resolvedStateDir, manifestPath, backupDir };
+    return { stateDir: resolvedStateDir, manifestPath, backupDir, manifest };
   } catch (error) {
     fs.rmSync(temporary, { force: true });
     if (manifestPublished) {
@@ -263,9 +264,14 @@ export async function captureNonTrialPairRollback(
 export async function restoreNonTrialPairRollback(
   stateDir: string,
   log: { info: (message: string) => void; warn?: (message: string) => void },
+  fallbackRollback?: NonTrialPairRollback,
 ): Promise<boolean> {
   const resolvedStateDir = path.resolve(stateDir);
-  const manifest = readPairRollbackManifest(resolvedStateDir);
+  const manifest =
+    readPairRollbackManifest(resolvedStateDir) ??
+    (fallbackRollback && path.resolve(fallbackRollback.stateDir) === resolvedStateDir
+      ? fallbackRollback.manifest
+      : undefined);
   if (!manifest) {
     return false;
   }
@@ -285,13 +291,25 @@ export async function restoreNonTrialPairRollback(
     if (digest.sha256 !== entry.sha256) {
       throw new Error(`Paired upgrade rollback image checksum mismatch for ${entry.live}.`);
     }
-    if (fs.existsSync(entry.live)) {
-      const currentPhysical = fs.realpathSync.native(entry.live);
-      if (currentPhysical !== entry.physicalLive) {
-        throw new Error(
-          `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
-        );
-      }
+    const liveStat = fs.lstatSync(entry.live, { throwIfNoEntry: false });
+    if (!liveStat) {
+      throw new Error(
+        `Paired upgrade rollback target ${entry.live} is missing; refusing to restore without a verified destination.`,
+      );
+    }
+    let currentPhysical: string;
+    try {
+      currentPhysical = fs.realpathSync.native(entry.live);
+    } catch (error) {
+      throw new Error(
+        `Paired upgrade rollback target ${entry.live} is dangling or unreadable; refusing to restore without a verified destination.`,
+        { cause: error },
+      );
+    }
+    if (currentPhysical !== entry.physicalLive) {
+      throw new Error(
+        `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
+      );
     }
   }
   await closeOpenClawAgentDatabasesAsync();
@@ -360,7 +378,18 @@ export function completeNonTrialPairRollback(
     return;
   }
   fs.rmSync(rollback.manifestPath, { force: true });
-  fsyncPath(rollback.stateDir, true);
+  try {
+    fsyncPath(rollback.stateDir, true);
+  } catch (syncError) {
+    const republishTmp = `${rollback.manifestPath}.republish-${process.pid}`;
+    try {
+      fs.writeFileSync(republishTmp, JSON.stringify(rollback.manifest), { mode: 0o600 });
+      fs.renameSync(republishTmp, rollback.manifestPath);
+    } catch {
+      fs.rmSync(republishTmp, { force: true });
+    }
+    throw syncError;
+  }
   try {
     fs.rmSync(rollback.backupDir, { recursive: true, force: true });
   } catch (error) {

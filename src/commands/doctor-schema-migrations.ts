@@ -87,11 +87,36 @@ async function prepareUpdateAgentAdditiveSchemas(
 
 /** Commit the declared version phase before ordinary Doctor maintenance begins. */
 export async function prepareDoctorDatabaseMigrations(
-  params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
+  inputParams: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
-  const stateDir = nodePath.resolve(resolveStateDir(params.env));
+  const stateDir = nodePath.resolve(resolveStateDir(inputParams.env));
+  let params = inputParams;
   if (hasPendingNonTrialPairRollback(stateDir)) {
-    await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+    const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+    if (restored) {
+      const [{ prepareAgentDatabaseMigrationDiscovery }, { preflightOpenClawDatabaseSchemas }] =
+        await Promise.all([
+          import("../infra/state-migrations.media-persistence-targets.js"),
+          import("../state/openclaw-database-preflight.js"),
+        ]);
+      const discovery = prepareAgentDatabaseMigrationDiscovery({
+        env: inputParams.env,
+        configuredAgentDatabaseTargets: inputParams.agentDatabaseTargets ?? [],
+      });
+      const restoredTargets = discovery.discovery.schemaTargets;
+      const preflight = await preflightOpenClawDatabaseSchemas({
+        env: inputParams.env,
+        configuredAgentDatabaseTargets: restoredTargets,
+      });
+      const restoredPending = preflight.pendingMigrations ?? [];
+      params = {
+        ...inputParams,
+        pendingMigrations: restoredPending,
+        pendingDatabasePaths: restoredPending.map((entry) => entry.path),
+        databasePaths: restoredTargets.map((target) => target.path),
+        agentDatabaseTargets: restoredTargets,
+      };
+    }
   }
   if (!agentEngineInput()) {
     await assertOpenClawAgentMigrationSources(
@@ -102,44 +127,47 @@ export async function prepareDoctorDatabaseMigrations(
       ) ?? [],
     );
   }
-  const result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
-  const migrations = result.versionMigrations;
-  if (!migrations?.length) {
-    await prepareUpdateAgentAdditiveSchemas(params, result.changes);
-    return result;
-  }
-  const stateMigrations = migrations.filter((entry) => entry.kind === "state");
-  const agentMigrations = migrations.filter((entry) => entry.kind === "agent");
+  const pendingState = params.pendingMigrations?.filter((entry) => entry.kind === "state") ?? [];
+  const pendingAgents = params.pendingMigrations?.filter((entry) => entry.kind === "agent") ?? [];
+  // Capture the untouched pre-start pair BEFORE backupDoctorMigrationDatabases,
+  // which can run session-window repair on a live agent before retrying backup.
   const pairRollback =
-    !isStatePostgres() &&
-    !agentEngineInput() &&
-    stateMigrations.length > 0 &&
-    agentMigrations.length > 0
+    !isStatePostgres() && !agentEngineInput() && pendingState.length > 0 && pendingAgents.length > 0
       ? await captureNonTrialPairRollback(
           stateDir,
-          [...stateMigrations, ...agentMigrations].map((entry) => ({
+          [...pendingState, ...pendingAgents].map((entry) => ({
             path: entry.path,
             engine: "sqlite" as const,
           })),
         )
       : undefined;
-  const capture = result.postgresGenerations
-    ? createUpdateDoctorDatabaseWriteCapture(result.postgresGenerations, {
-        env: params.env,
-        signal: resolveSqliteInspectionSignal() ?? new AbortController().signal,
-        assertCurrent() {
-          const maintenance = getOpenClawDatabaseMaintenanceScope();
-          if (!maintenance?.ownsSchemaMaintenance) {
-            throw new Error("PostgreSQL version migration lost schema maintenance custody.");
-          }
-          maintenance.assertAdmission();
-        },
-        warn: (message) => result.warnings.push(message),
-      })
-    : undefined;
-  const runMigration = <T>(operation: () => T): T =>
-    capture ? capture.run(operation) : operation();
+  let result: Awaited<ReturnType<typeof backupDoctorMigrationDatabases>>;
   try {
+    result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
+    const migrations = result.versionMigrations;
+    if (!migrations?.length) {
+      completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+      await prepareUpdateAgentAdditiveSchemas(params, result.changes);
+      return result;
+    }
+    const stateMigrations = migrations.filter((entry) => entry.kind === "state");
+    const agentMigrations = migrations.filter((entry) => entry.kind === "agent");
+    const capture = result.postgresGenerations
+      ? createUpdateDoctorDatabaseWriteCapture(result.postgresGenerations, {
+          env: params.env,
+          signal: resolveSqliteInspectionSignal() ?? new AbortController().signal,
+          assertCurrent() {
+            const maintenance = getOpenClawDatabaseMaintenanceScope();
+            if (!maintenance?.ownsSchemaMaintenance) {
+              throw new Error("PostgreSQL version migration lost schema maintenance custody.");
+            }
+            maintenance.assertAdmission();
+          },
+          warn: (message) => result.warnings.push(message),
+        })
+      : undefined;
+    const runMigration = <T>(operation: () => T): T =>
+      capture ? capture.run(operation) : operation();
     // Acquiring an agent lease opens shared state and writes lease/registry rows.
     // Finish state-only scoped migrations before that broader maintenance begins.
     for (const migration of stateMigrations) {
@@ -237,7 +265,14 @@ export async function prepareDoctorDatabaseMigrations(
   } catch (migrationError) {
     if (pairRollback) {
       try {
-        await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+        const restored = await restoreNonTrialPairRollback(
+          stateDir,
+          doctorMigrationLog,
+          pairRollback,
+        );
+        if (!restored) {
+          throw new Error("Rollback manifest was absent.");
+        }
       } catch (restoreError) {
         throw formatPairRollbackFailure(migrationError, restoreError);
       }

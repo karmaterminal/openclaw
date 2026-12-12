@@ -400,3 +400,136 @@ it("keeps activation stopped and preserves the rollback manifest when a rollback
     expect(fs.existsSync(manifestPath)).toBe(true);
   });
 });
+
+it("rediscovers pending migrations after direct Doctor recovery restores a crashed half-pair", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    const before = captureFamilies(stores);
+    const content = before.map(({ pathname }) => readContent(pathname));
+    const manifestPath = path.join(stores.stateDir, ".upgrade-pair-rollback.json");
+    let capturedManifest: string | undefined;
+    let capturedBackupDir: string | undefined;
+    let capturedBackupCopy: string | undefined;
+    const migrate = agentSchema.ensureOpenClawAgentDatabaseSchemaSteps;
+    {
+      using spy = vi
+        .spyOn(agentSchema, "ensureOpenClawAgentDatabaseSchemaSteps")
+        .mockImplementation((database, options) => {
+          if (!capturedManifest && fs.existsSync(manifestPath)) {
+            capturedManifest = fs.readFileSync(manifestPath, "utf8");
+            const parsed = JSON.parse(capturedManifest) as { backupDir: string };
+            capturedBackupDir = parsed.backupDir;
+            capturedBackupCopy = `${parsed.backupDir}-snapshot`;
+            fs.cpSync(parsed.backupDir, capturedBackupCopy, { recursive: true });
+          }
+          return migrate(database, options);
+        });
+      await withMaintenance(async () => {
+        await expect(
+          prepareDoctorDatabaseMigrations(versionMigrations(stores, env)),
+        ).rejects.toThrow(/malformed JSON/i);
+      });
+      expect(spy).toHaveBeenCalled();
+    }
+    expect(capturedManifest).toBeDefined();
+    fs.cpSync(capturedBackupCopy!, capturedBackupDir!, { recursive: true });
+    fs.rmSync(capturedBackupCopy!, { recursive: true, force: true });
+    fs.writeFileSync(manifestPath, capturedManifest!);
+    {
+      using stateDb = new DatabaseSync(stores.state);
+      stateDb.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION};`);
+    }
+
+    // Caller passes STALE pre-restore discovery that omits state (state was 42 before restore!).
+    const full = versionMigrations(stores, env);
+    const staleAgentsOnly = {
+      ...full,
+      pendingMigrations: full.pendingMigrations.filter((entry) => entry.kind === "agent"),
+      pendingDatabasePaths: full.pendingMigrations
+        .filter((entry) => entry.kind === "agent")
+        .map((entry) => entry.path),
+    };
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(staleAgentsOnly)).rejects.toThrow(
+        /malformed JSON/i,
+      );
+    });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(39);
+    expect(readVersion(stores.agents.main!)).toBe(42);
+    expect(readVersion(stores.agents.later!)).toBe(42);
+    expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
+    expect(fs.existsSync(manifestPath)).toBe(false);
+  });
+});
+
+it("captures the untouched pre-start pair before Doctor's pre-backup session-window repair mutates live rows", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    // Seed an orphan session_windows row on main (FK off) so backupDoctorMigrationDatabases
+    // triggers repairDoctorSessionWindowsBeforeMigration and deletes it if capture runs too late.
+    {
+      using mainDb = new DatabaseSync(stores.agents.main!);
+      mainDb.exec(`
+        PRAGMA foreign_keys = OFF;
+        INSERT INTO session_windows (session_id, session_key, created_at, updated_at)
+          VALUES ('orphan-window', 'agent:main:missing-parent', 1, 1);
+      `);
+    }
+    const before = captureFamilies(stores);
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(versionMigrations(stores, env))).rejects.toThrow(
+        /malformed JSON/i,
+      );
+    });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(39);
+    expect(readVersion(stores.agents.main!)).toBe(42);
+    expect(readVersion(stores.agents.later!)).toBe(42);
+    using mainReader = new DatabaseSync(stores.agents.main!, { readOnly: true });
+    expect(
+      mainReader
+        .prepare("SELECT session_id FROM session_windows WHERE session_id = 'orphan-window'")
+        .get(),
+    ).toEqual({ session_id: "orphan-window" });
+    expectBytesEqual(fs.readFileSync(stores.agents.main!), before[1]!.bytes, stores.agents.main!);
+  });
+});
+
+it("refuses activation and keeps rollback possible on restart when completion directory fsync fails", async () => {
+  await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
+    const before = captureFamilies(stores);
+    const content = before.map(({ pathname }) => readContent(pathname));
+    const manifestPath = path.join(stores.stateDir, ".upgrade-pair-rollback.json");
+    const realFsync = fs.fsyncSync;
+    let sawManifest = false;
+    let injected = false;
+    {
+      using spy = vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+        if (fs.existsSync(manifestPath)) {
+          sawManifest = true;
+        } else if (sawManifest && !injected) {
+          injected = true;
+          const err = new Error("EIO: completion dir fsync failed") as NodeJS.ErrnoException;
+          err.code = "EIO";
+          throw err;
+        }
+        return realFsync(fd);
+      });
+      await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(/EIO/);
+      expect(spy).toHaveBeenCalled();
+    }
+    expect(injected).toBe(true);
+    await cleanupSessionStateForTest();
+    // Production handler automatically rolled BOTH migrated DBs back to pre-start (39 / 42).
+    expect(readVersion(stores.state)).toBe(39);
+    expect(readVersion(stores.agents.main!)).toBe(42);
+    expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
+    expect(fs.existsSync(manifestPath)).toBe(false);
+
+    // Next restart after the refused activation proceeds cleanly from the restored pair!
+    const retry = await upgradeStateOnGatewayStart(env, () => true);
+    expect(retry).toEqual({ status: "upgraded" });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
+    expect(readVersion(stores.agents.main!)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
+  });
+});
