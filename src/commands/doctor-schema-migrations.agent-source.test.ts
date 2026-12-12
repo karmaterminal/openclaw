@@ -282,6 +282,43 @@ it("refuses an unsupported agent in a launcher trial before checkpointing live W
   });
 });
 
+it("keeps a WAL-mode main with absent companions untouched during scoped Doctor backup", async () => {
+  await withPreUpgradeStores({ main: "fork-42" }, async (stores, env) => {
+    const agentPath = stores.agents.main!;
+    const agentDir = path.dirname(agentPath);
+    for (const sidecar of [`${agentPath}-wal`, `${agentPath}-shm`, `${agentPath}-journal`]) {
+      fs.rmSync(sidecar, { force: true });
+    }
+    const header = Buffer.alloc(20);
+    const fd = fs.openSync(agentPath, "r");
+    try {
+      fs.readSync(fd, header, 0, 20, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    expect(header[18]).toBe(2);
+    expect(header[19]).toBe(2);
+    expect(fs.readdirSync(agentDir).toSorted()).toEqual(["openclaw-agent.sqlite"]);
+    const mainBefore = fs.readFileSync(agentPath);
+
+    const { backupDoctorMigrationDatabases } = await import("./doctor-migration-backup.js");
+    await withMaintenance(async () => {
+      await backupDoctorMigrationDatabases({
+        ...versionMigrations(stores, env),
+        versionMigrationsOnly: true,
+      });
+    });
+
+    const entriesAfter = fs.readdirSync(agentDir).toSorted();
+    expect(entriesAfter.filter((name) => !name.includes(".pre-startup-migration-"))).toEqual([
+      "openclaw-agent.sqlite",
+    ]);
+    expect(entriesAfter).not.toContain("openclaw-agent.sqlite-wal");
+    expect(entriesAfter).not.toContain("openclaw-agent.sqlite-shm");
+    expectBytesEqual(fs.readFileSync(agentPath), mainBefore, agentPath);
+  });
+});
+
 it("admits a supported fork-42 agent with a hot rollback journal through Doctor and refuses an unrecoverable super-journal on an otherwise-admissible fork-42", async () => {
   const appendSuperJournalPointer = (journalPath: string, superJournalPath: string): void => {
     const name = Buffer.from(superJournalPath, "utf8");
