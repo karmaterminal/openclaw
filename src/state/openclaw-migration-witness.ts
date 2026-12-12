@@ -42,8 +42,10 @@ import {
   STATE_REPAIR_COMPLETION_MACHINE_KEYS,
   effectiveAgentWitnessSchemaVersion,
   isFork42AgentWitness,
+  isGlobalMigrationColumnRetained,
   skipsAdditive,
   stateMigrationWitnessVersions,
+  stateTableCrossesDerivedColumn,
   withAdditiveTables,
 } from "./openclaw-migration-witness.continuation.js";
 import {
@@ -768,24 +770,35 @@ export function assertOpenClawMigrationWitnessPreserved(
           table.rowCount === 0
         );
       })
-      .map((table) => ({
-        name: table.name,
-        columns: crossing
-          ? table.columns
-              .filter(
-                (_, index) =>
-                  !(
-                    witness.role === "agent" &&
-                    witness.schemaVersion < AGENT_WRITE_LAYOUT_SCHEMA_VERSION &&
-                    table.name === "memory_entry_origins" &&
-                    index === 0
-                  ),
-              )
-              .filter((column) => migrationColumn(witness.role, table.name, column))
-          : table.columns,
-        rowCount: table.rowCount,
-        sha256: crossing || witness.registryMigrationBinding ? table.migrationSha256 : table.sha256,
-      }))
+      .map((table) => {
+        const useMigrationHash =
+          witness.role === "global"
+            ? Boolean(witness.registryMigrationBinding && table.name === "agent_databases") ||
+              (crossing && stateTableCrossesDerivedColumn(table.name, original.schemaVersion))
+            : crossing || Boolean(witness.registryMigrationBinding);
+        return {
+          name: table.name,
+          columns: crossing
+            ? table.columns
+                .filter(
+                  (_, index) =>
+                    !(
+                      witness.role === "agent" &&
+                      witness.schemaVersion < AGENT_WRITE_LAYOUT_SCHEMA_VERSION &&
+                      table.name === "memory_entry_origins" &&
+                      index === 0
+                    ),
+                )
+                .filter((column) =>
+                  witness.role === "global"
+                    ? isGlobalMigrationColumnRetained(table.name, column, original.schemaVersion)
+                    : migrationColumn(witness.role, table.name, column),
+                )
+            : table.columns,
+          rowCount: table.rowCount,
+          sha256: useMigrationHash ? table.migrationSha256 : table.sha256,
+        };
+      })
       .toSorted((a, b) => a.name.localeCompare(b.name));
   const originalTables = projected(original);
   const currentTables = new Map(projected(current).map((table) => [table.name, table]));

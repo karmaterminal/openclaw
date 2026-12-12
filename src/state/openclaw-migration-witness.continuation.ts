@@ -12,11 +12,43 @@ import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-state-db-contract.js";
 
 export const stateMigrationWitnessVersions = new Set([39, 40, 41, OPENCLAW_STATE_SCHEMA_VERSION]);
 
-export const STATE_DERIVED_MIGRATION_COLUMNS = new Map<string, ReadonlySet<string>>([
-  ["worker_environments", new Set(["provision_source_json"])],
-  ["operator_approvals", new Set(["requested_by_profile_id"])],
-  ["worker_session_placements", new Set(["confirmed_loss_recovery_json"])],
+export const STATE_DERIVED_COLUMN_VERSIONS = new Map<string, ReadonlyMap<string, number>>([
+  ["worker_environments", new Map([["provision_source_json", 40]])],
+  ["operator_approvals", new Map([["requested_by_profile_id", 41]])],
+  ["worker_session_placements", new Map([["confirmed_loss_recovery_json", 42]])],
 ]);
+
+export const STATE_DERIVED_MIGRATION_COLUMNS = new Map<string, ReadonlySet<string>>(
+  [...STATE_DERIVED_COLUMN_VERSIONS].map(([table, columns]) => [table, new Set(columns.keys())]),
+);
+
+export function stateTableCrossesDerivedColumn(table: string, originalVersion: number): boolean {
+  if (table === "schema_meta") {
+    return true;
+  }
+  const columns = STATE_DERIVED_COLUMN_VERSIONS.get(table);
+  if (!columns) {
+    return false;
+  }
+  for (const introducedAt of columns.values()) {
+    if (originalVersion < introducedAt) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isGlobalMigrationColumnRetained(
+  table: string,
+  column: string,
+  originalVersion: number,
+): boolean {
+  if (table === "schema_meta") {
+    return !["schema_version", "app_version", "updated_at"].includes(column);
+  }
+  const introducedAt = STATE_DERIVED_COLUMN_VERSIONS.get(table)?.get(column);
+  return introducedAt === undefined || originalVersion >= introducedAt;
+}
 
 export const STATE_REPAIR_COMPLETION_MACHINE_KEYS = [
   "state.repair.acpReplayUtf8Accounting",
