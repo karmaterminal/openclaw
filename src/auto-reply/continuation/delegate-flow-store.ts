@@ -55,8 +55,14 @@ export type DelegateCustodyRecord = ContinuationRecord & {
 export type PendingDelegateCutoffOptions = {
   includeRunning?: boolean;
   queuedCreatedAtOrBefore?: number;
+  queuedOriginRunIds?: readonly string[];
   includeRunningUpdatedAtOrBefore?: number;
 };
+
+export type QueuedDelegateCutoff = Pick<
+  PendingDelegateCutoffOptions,
+  "queuedCreatedAtOrBefore" | "queuedOriginRunIds"
+>;
 
 type ContinuationDelegateQueueDepths = {
   pendingQueued: number;
@@ -119,6 +125,24 @@ export function isRecoverableContinuationDelegateFlow(record: ContinuationRecord
   );
 }
 
+export function isQueuedDelegateWithinCutoff(
+  record: ContinuationRecord,
+  cutoff: QueuedDelegateCutoff,
+): boolean {
+  if (
+    cutoff.queuedCreatedAtOrBefore === undefined ||
+    record.createdAt <= cutoff.queuedCreatedAtOrBefore
+  ) {
+    return true;
+  }
+  const { queuedOriginRunIds } = cutoff;
+  if (!queuedOriginRunIds?.length) {
+    return false;
+  }
+  const originRunId = decodeDelegateState(record)?.originRunId;
+  return originRunId !== undefined && queuedOriginRunIds.includes(originRunId);
+}
+
 export function isRecoverablePendingFlowWithinCutoffs(
   record: ContinuationRecord,
   options: PendingDelegateCutoffOptions = {},
@@ -127,10 +151,7 @@ export function isRecoverablePendingFlowWithinCutoffs(
     return false;
   }
   if (record.status === "queued") {
-    return (
-      options.queuedCreatedAtOrBefore === undefined ||
-      record.createdAt <= options.queuedCreatedAtOrBefore
-    );
+    return isQueuedDelegateWithinCutoff(record, options);
   }
   if (record.status !== "running" || options.includeRunning !== true) {
     return false;

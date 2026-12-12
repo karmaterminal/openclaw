@@ -29,6 +29,7 @@ import {
   isDurablyHandedOffPostCompactionFlow,
   isPendingDelegateFlow,
   isPostCompactionDelegateFlow,
+  isQueuedDelegateWithinCutoff,
   isRecoverableContinuationDelegateFlow,
   isRecoverablePendingFlowWithinCutoffs,
   isTerminalDelegateFlow,
@@ -36,6 +37,7 @@ import {
   listLiveDelegateRecords,
   listQueuedPendingFlows,
   type PendingDelegateCutoffOptions,
+  type QueuedDelegateCutoff,
   readAcceptedDelegateChildSessionKey,
   reconcileDelegateAttachmentCustody,
   rejectCorruptDelegateFlow,
@@ -277,17 +279,14 @@ export async function classifyRecoverablePendingDelegates(
  */
 export async function consumePendingDelegates(
   sessionKey: string,
-  options: Pick<PendingDelegateCutoffOptions, "queuedCreatedAtOrBefore"> & {
+  options: QueuedDelegateCutoff & {
     ignoreDelay?: boolean;
   } = {},
 ): Promise<PendingContinuationDelegate[]> {
   const delegates: PendingContinuationDelegate[] = [];
   const now = Date.now();
   for (const record of await listQueuedPendingFlows(sessionKey)) {
-    if (
-      options.queuedCreatedAtOrBefore !== undefined &&
-      record.createdAt > options.queuedCreatedAtOrBefore
-    ) {
+    if (!isQueuedDelegateWithinCutoff(record, options)) {
       continue;
     }
     const delegate = await decodeDelegateFlow(record);
@@ -579,14 +578,11 @@ export async function markPendingDelegateChainStatePersistPlanned(
 
 export async function peekEarliestQueuedDelegateDueAt(
   sessionKey: string,
-  options: Pick<PendingDelegateCutoffOptions, "queuedCreatedAtOrBefore"> = {},
+  options: QueuedDelegateCutoff = {},
 ): Promise<number | undefined> {
   let soonest: number | undefined;
   for (const record of await listQueuedPendingFlows(sessionKey)) {
-    if (
-      options.queuedCreatedAtOrBefore !== undefined &&
-      record.createdAt > options.queuedCreatedAtOrBefore
-    ) {
+    if (!isQueuedDelegateWithinCutoff(record, options)) {
       continue;
     }
     const delegate = await decodeDelegateFlow(record);
@@ -635,13 +631,14 @@ export function pendingDelegateCount(sessionKey: string): number {
 export async function annotateQueuedDelegatesChainTokensFold(
   sessionKey: string,
   chainTokensFold: number,
+  cutoff: QueuedDelegateCutoff = {},
 ): Promise<number> {
   if (!(chainTokensFold > 0)) {
     return 0;
   }
   let annotated = 0;
   for (const record of await listQueuedPendingFlows(sessionKey)) {
-    if (!decodeDelegateState(record)) {
+    if (!isQueuedDelegateWithinCutoff(record, cutoff) || !decodeDelegateState(record)) {
       continue;
     }
     const result = await updateDelegateRecord({ record, changes: { chainTokensFold } });
@@ -668,8 +665,15 @@ async function clearDelegatesChainTokensFold(
   return cleared;
 }
 
-export async function clearQueuedDelegatesChainTokensFold(sessionKey: string): Promise<number> {
-  return await clearDelegatesChainTokensFold(await listQueuedPendingFlows(sessionKey));
+export async function clearQueuedDelegatesChainTokensFold(
+  sessionKey: string,
+  cutoff: QueuedDelegateCutoff = {},
+): Promise<number> {
+  return await clearDelegatesChainTokensFold(
+    (await listQueuedPendingFlows(sessionKey)).filter((record) =>
+      isQueuedDelegateWithinCutoff(record, cutoff),
+    ),
+  );
 }
 
 export async function clearRecoverableDelegatesChainTokensFold(
@@ -685,14 +689,14 @@ export async function clearRecoverableDelegatesChainTokensFold(
 export async function annotateQueuedDelegatesInheritedPolicy(
   sessionKey: string,
   policy: { inheritedSilent?: boolean; inheritedWake?: boolean },
-  queuedCreatedAtOrBefore?: number,
+  cutoff: QueuedDelegateCutoff = {},
 ): Promise<number> {
   if (policy.inheritedSilent !== true && policy.inheritedWake !== true) {
     return 0;
   }
   let annotated = 0;
   for (const record of await listQueuedPendingFlows(sessionKey)) {
-    if (queuedCreatedAtOrBefore !== undefined && record.createdAt > queuedCreatedAtOrBefore) {
+    if (!isQueuedDelegateWithinCutoff(record, cutoff)) {
       continue;
     }
     const state = decodeDelegateState(record);

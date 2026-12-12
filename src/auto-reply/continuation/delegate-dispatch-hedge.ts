@@ -31,6 +31,7 @@ type DelegateDispatchHedgeParams = Pick<
   | "persistBeforeTerminalCommit"
   | "recoverRunningDelegates"
   | "queuedCreatedAtOrBefore"
+  | "queuedOriginRunIds"
   | "includeRunningUpdatedAtOrBefore"
 >;
 
@@ -121,10 +122,19 @@ function mergeHedgeParams(
     existing.queuedCreatedAtOrBefore,
     incoming.queuedCreatedAtOrBefore,
   );
+  const queuedOriginRunIds = [
+    ...new Set([...(existing.queuedOriginRunIds ?? []), ...(incoming.queuedOriginRunIds ?? [])]),
+  ];
   if (queuedCreatedAtOrBefore === undefined) {
     delete merged.queuedCreatedAtOrBefore;
+    delete merged.queuedOriginRunIds;
   } else {
     merged.queuedCreatedAtOrBefore = queuedCreatedAtOrBefore;
+    if (queuedOriginRunIds.length > 0) {
+      merged.queuedOriginRunIds = queuedOriginRunIds;
+    } else {
+      delete merged.queuedOriginRunIds;
+    }
   }
   if (incoming.recoverRunningDelegates) {
     const includeRunningUpdatedAtOrBefore = existing.recoverRunningDelegates
@@ -199,6 +209,9 @@ export function armDelegateDispatchHedge(
           ...(activeParams.recoverRunningDelegates ? { recoverRunningDelegates: true } : {}),
           ...(activeParams.queuedCreatedAtOrBefore !== undefined
             ? { queuedCreatedAtOrBefore: activeParams.queuedCreatedAtOrBefore }
+            : {}),
+          ...(activeParams.queuedOriginRunIds
+            ? { queuedOriginRunIds: activeParams.queuedOriginRunIds }
             : {}),
           ...(activeParams.includeRunningUpdatedAtOrBefore !== undefined
             ? { includeRunningUpdatedAtOrBefore: activeParams.includeRunningUpdatedAtOrBefore }

@@ -4,6 +4,7 @@ import {
   runUnderContinuationDelegateDispatchGrant,
 } from "../auto-reply/continuation/delegate-dispatch-grant.js";
 import { dispatchToolDelegates } from "../auto-reply/continuation/delegate-dispatch.js";
+import type { QueuedDelegateCutoff } from "../auto-reply/continuation/delegate-flow-store.js";
 import {
   createContinuationOwnerSessionLoader,
   registerContinuationDelegateDispatchClaim,
@@ -73,6 +74,7 @@ async function drainChildContinuationQueue(params: {
   inheritedSilent?: boolean;
   inheritedWake?: boolean;
   chainStateOverride?: ContinuationChainState;
+  queueCutoff: QueuedDelegateCutoff;
 }): Promise<ChildContinuationDrainResult | undefined> {
   if (params.cfg.agents?.defaults?.continuation?.enabled !== true) {
     return undefined;
@@ -134,7 +136,7 @@ async function drainChildContinuationQueue(params: {
       const persisted = await persistAdvancedChainState(chainState);
       forceDispatch ||= !persisted;
       if (persisted) {
-        await clearQueuedDelegatesChainTokensFold(params.childSessionKey);
+        await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.queueCutoff);
       }
     }
     const dispatchResult = await dispatchToolDelegates({
@@ -161,12 +163,13 @@ async function drainChildContinuationQueue(params: {
       },
       ...(params.inheritedSilent ? { inheritedSilent: true } : {}),
       ...(params.inheritedWake ? { inheritedWake: true } : {}),
+      ...params.queueCutoff,
     });
     if (
       dispatchResult.dispatched > 0 &&
       (await persistAdvancedChainState(dispatchResult.chainState))
     ) {
-      await clearQueuedDelegatesChainTokensFold(params.childSessionKey);
+      await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.queueCutoff);
     }
     return dispatchResult;
   } catch (error) {
@@ -198,6 +201,8 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
   childSessionKey: string;
   childAgentId?: string;
   childRunId: string;
+  childRunEndedAt?: number;
+  followUpActive?: boolean;
   targetRequesterSessionKey: string;
   targetRequesterOrigin?: DeliveryContext;
   task: string;
@@ -230,11 +235,18 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
   );
   const childOwnerAgentId = ownerSession.agentId;
   const continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
+  const ownQueue: QueuedDelegateCutoff = params.followUpActive
+    ? {
+        queuedCreatedAtOrBefore: params.childRunEndedAt ?? 0,
+        queuedOriginRunIds: [params.childRunId],
+      }
+    : {};
   const accounting = await prepareSubagentContinuationAccounting({
     enabled: continuationEnabled,
     childSessionKey: params.childSessionKey,
     requesterSessionKey: params.targetRequesterSessionKey,
     task: params.task,
+    queueCutoff: ownQueue,
     cfg: params.cfg,
     loadEntry: params.loadEntry,
     invalidateSessionEntry: params.invalidateSessionEntry,
@@ -269,15 +281,18 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       dispatchRegardlessOfDelay: accounting.childChainTokensToFold > 0,
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
+      queueCutoff: ownQueue,
     });
   }
 
-  const toolDelegates = isChain ? await consumePendingDelegates(params.childSessionKey) : [];
+  const toolDelegates = isChain
+    ? await consumePendingDelegates(params.childSessionKey, ownQueue)
+    : [];
   if (!isChain) {
     // Only due rows are claimed here. A delegate not yet due keeps the hedge the
     // drain above armed, which dispatches it at its due time in this process; a
     // restart drops that hedge and the orphan reaper fails the row instead.
-    const orphaned = await consumePendingDelegates(params.childSessionKey);
+    const orphaned = await consumePendingDelegates(params.childSessionKey, ownQueue);
     if (orphaned.length > 0) {
       defaultRuntime.log(
         `[subagent-chain-hop] WARNING: ${orphaned.length} tool delegate(s) orphaned from non-chain-hop subagent ${params.childSessionKey} — drainsContinuationDelegateQueue was set but task has no chain-hop prefix`,
@@ -441,6 +456,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
               },
               inheritedSilent: params.silentAnnounce === true,
               inheritedWake: params.wakeOnReturn === true,
+              queueCutoff: ownQueue,
             });
             bracketReserved = (dispatchResult?.dispatched ?? 0) > 0;
             originDelegateFlowStatus = (
@@ -682,6 +698,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
         },
         inheritedSilent: params.silentAnnounce === true,
         inheritedWake: params.wakeOnReturn === true,
+        queueCutoff: ownQueue,
       });
     }
   }
@@ -702,6 +719,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       },
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
+      queueCutoff: ownQueue,
     });
   }
 

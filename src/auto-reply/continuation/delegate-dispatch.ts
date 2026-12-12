@@ -96,7 +96,10 @@ export async function dispatchToolDelegates(
   const config = params.config ?? resolveContinuationRuntimeConfig();
   // A hedge may consume only rows this dispatch could have annotated with its
   // inherited policy. Rows queued later belong to their own turn's dispatch.
-  const hedgeQueuedCreatedAtOrBefore = params.queuedCreatedAtOrBefore ?? Date.now();
+  const hedgeCutoff = {
+    queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore ?? Date.now(),
+    ...(params.queuedOriginRunIds ? { queuedOriginRunIds: params.queuedOriginRunIds } : {}),
+  };
   // Fail closed: applying a delegate chain-cost fold requires a persist path so
   // a hedge armed for a still-unmatured delegate can durably advance the folded
   // chain state when it fires. Without `persistChainState` the hedge would fold
@@ -116,14 +119,13 @@ export async function dispatchToolDelegates(
       : [];
   const toolDelegates = await consumePendingDelegates(sessionKey, {
     queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
+    queuedOriginRunIds: params.queuedOriginRunIds,
     ignoreDelay,
   });
 
   // Arm (or re-arm) a hedge timer for any remaining queued delegates so a
   // deadline crossed during consumption still fires in a fully-quiet channel.
-  const earliestQueuedDueAt = await peekEarliestQueuedDelegateDueAt(sessionKey, {
-    queuedCreatedAtOrBefore: hedgeQueuedCreatedAtOrBefore,
-  });
+  const earliestQueuedDueAt = await peekEarliestQueuedDelegateDueAt(sessionKey, hedgeCutoff);
   if (earliestQueuedDueAt !== undefined) {
     // Inherited silent/wake policy is recorded on each still-queued delegate
     // here, so the hedge never has to carry one chain's mode at the session
@@ -134,7 +136,7 @@ export async function dispatchToolDelegates(
         ...(params.inheritedSilent ? { inheritedSilent: true } : {}),
         ...(params.inheritedWake ? { inheritedWake: true } : {}),
       },
-      hedgeQueuedCreatedAtOrBefore,
+      hedgeCutoff,
     );
     armDelegateDispatchHedge(
       sessionKey,
@@ -142,7 +144,7 @@ export async function dispatchToolDelegates(
       {
         ...hedgeParamsFor(params),
         ...(params.recoverRunningDelegates ? { recoverRunningDelegates: true } : {}),
-        queuedCreatedAtOrBefore: hedgeQueuedCreatedAtOrBefore,
+        ...hedgeCutoff,
         ...(params.includeRunningUpdatedAtOrBefore !== undefined
           ? { includeRunningUpdatedAtOrBefore: params.includeRunningUpdatedAtOrBefore }
           : {}),
@@ -606,7 +608,7 @@ export async function dispatchToolDelegates(
         armDelegateDispatchHedge(
           sessionKey,
           Date.now() + DELEGATE_DISPATCH_RETRY_MS,
-          { ...hedgeParamsFor(params), queuedCreatedAtOrBefore: hedgeQueuedCreatedAtOrBefore },
+          { ...hedgeParamsFor(params), ...hedgeCutoff },
           dispatchToolDelegates,
         );
         continue;

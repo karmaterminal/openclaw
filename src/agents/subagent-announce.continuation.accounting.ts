@@ -1,3 +1,4 @@
+import type { QueuedDelegateCutoff } from "../auto-reply/continuation/delegate-flow-store.js";
 import { annotateQueuedDelegatesChainTokensFold } from "../auto-reply/continuation/delegate-store.js";
 import { resolveAgentIdFromSessionKey, resolveSessionStorePathCore } from "../config/sessions.js";
 import { updateSessionEntry } from "../config/sessions/session-accessor.js";
@@ -54,6 +55,7 @@ export async function prepareSubagentContinuationAccounting(params: {
   childSessionKey: string;
   requesterSessionKey: string;
   task: string;
+  queueCutoff: QueuedDelegateCutoff;
   cfg: { session?: { store?: unknown } };
   loadEntry: (
     sessionKey: string,
@@ -157,6 +159,7 @@ export async function prepareSubagentContinuationAccounting(params: {
         const annotated = await annotateQueuedDelegatesChainTokensFold(
           params.childSessionKey,
           accumulatedChildTokens,
+          params.queueCutoff,
         );
         defaultRuntime.log(
           `[subagent-chain-hop] Failed to persist child chain cost for ${params.childSessionKey}; folding ${accumulatedChildTokens} into the live drain cost basis and annotating ${annotated} queued delegate(s) for restart recovery: ${String(error)}`,

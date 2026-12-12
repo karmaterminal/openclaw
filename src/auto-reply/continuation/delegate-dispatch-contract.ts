@@ -31,6 +31,7 @@ export type DelegateDispatchParams = {
   loadFreshChainState?: () => ChainState;
   recoverRunningDelegates?: boolean;
   queuedCreatedAtOrBefore?: number;
+  queuedOriginRunIds?: readonly string[];
   includeRunningUpdatedAtOrBefore?: number;
   dispatchQueuedRegardlessOfDelay?: boolean;
   applyDelegateChainTokensFold?: boolean;
