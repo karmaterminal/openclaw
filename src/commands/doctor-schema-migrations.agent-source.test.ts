@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it, vi } from "vitest";
+import { assertOpenClawAgentCurrentRuntimeSchema } from "../state/openclaw-agent-db-schema-helpers.js";
+import { captureNonTrialPairRollback } from "../state/state-upgrade-pair-rollback.js";
 import { expectBytesEqual } from "../../test/helpers/file-snapshots.js";
 import { bindFreshClientCredentialStore } from "../infra/client-credential-migration.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
@@ -20,7 +22,18 @@ import { prepareDoctorDatabaseMigrations } from "./doctor-schema-migrations.js";
 import { withMaintenance } from "./doctor-schema-migrations.test-support.js";
 
 type Stores = { stateDir: string; state: string; agents: Record<string, string> };
-type AgentFixtureKind = "valid" | "unsupported" | "malformed-v43";
+type AgentFixtureKind =
+  | "valid"
+  | "unsupported"
+  | "malformed-v43"
+  | "fork-42"
+  | "fork-42-no-goal-ops"
+  | "fork-42-malformed-v43";
+
+const FORK_V42_SCHEMA_SQL = fs.readFileSync(
+  path.resolve(process.cwd(), "test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql"),
+  "utf8",
+);
 
 async function withPreUpgradeStores(
   agents: Record<string, AgentFixtureKind>,
@@ -52,8 +65,13 @@ async function withPreUpgradeStores(
       const pathname = state.statePath("agents", agentId, "agent", "openclaw-agent.sqlite");
       fs.mkdirSync(path.dirname(pathname), { recursive: true });
       using database = new DatabaseSync(pathname);
-      const schema = getOpenClawAgentMigrationSchema(42);
+      const isFork42 =
+        shape === "fork-42" || shape === "fork-42-no-goal-ops" || shape === "fork-42-malformed-v43";
+      const schema = isFork42 ? FORK_V42_SCHEMA_SQL : getOpenClawAgentMigrationSchema(42);
       database.exec(shape === "unsupported" ? withoutAgentToolUsage(schema) : schema);
+      if (shape === "fork-42-no-goal-ops") {
+        database.exec("DROP TABLE session_goal_operations;");
+      }
       database.exec(`PRAGMA journal_mode = WAL;
         PRAGMA user_version = 42;
         INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
@@ -62,7 +80,7 @@ async function withPreUpgradeStores(
         INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at)
           VALUES ('agent:${agentId}:main', 'kept', '{"sessionId":"kept","updatedAt":1}', 1);
         UPDATE session_nodes SET entry_valid = 1;`);
-      if (shape === "malformed-v43") {
+      if (shape === "malformed-v43" || shape === "fork-42-malformed-v43") {
         database.exec(`
           INSERT INTO session_windows (session_id, session_key, created_at, updated_at)
             VALUES ('kept', 'agent:${agentId}:main', 1, 1);
@@ -449,4 +467,92 @@ it("keeps activation stopped and preserves the rollback manifest when a rollback
     expect(spy).toHaveBeenCalled();
     expect(fs.existsSync(manifestPath)).toBe(true);
   });
+});
+
+it("admits and migrates a fork-42 agent store lacking session_goal_operations through both Doctor and gateway start", async () => {
+  for (const owner of ["doctor", "gateway-start"] as const) {
+    await withPreUpgradeStores({ main: "fork-42-no-goal-ops" }, async (stores, env) => {
+      const agentPath = stores.agents.main!;
+      {
+        using beforeDb = new DatabaseSync(agentPath, { readOnly: true });
+        expect(
+          beforeDb
+            .prepare(
+              "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'session_goal_operations'",
+            )
+            .get(),
+        ).toBeUndefined();
+      }
+      if (owner === "doctor") {
+        await withMaintenance(async () => {
+          await prepareDoctorDatabaseMigrations(versionMigrations(stores, env));
+        });
+      } else {
+        const result = await upgradeStateOnGatewayStart(env, () => true);
+        expect(result).toEqual({ status: "upgraded" });
+        await cleanupSessionStateForTest();
+      }
+      expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
+      expect(readVersion(agentPath)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
+      using afterDb = new DatabaseSync(agentPath, { readOnly: true });
+      // Runtime schema admission must accept the migrated v49 store even though the
+      // fork-42 source lacked session_goal_operations and ab688f05 removed its lazy ensurer.
+      expect(() =>
+        assertOpenClawAgentCurrentRuntimeSchema(afterDb, { agentId: "main", pathname: agentPath }),
+      ).not.toThrow();
+      expect(
+        afterDb
+          .prepare("SELECT current_session_id FROM session_nodes WHERE session_key = ?")
+          .get("agent:main:main"),
+      ).toEqual({ current_session_id: "kept" });
+    });
+  }
+});
+
+it("restores a fleet state-39 + fork-42 pair on late v43 failure and interrupted recovery through both Doctor and gateway start", async () => {
+  for (const owner of ["doctor", "gateway-start"] as const) {
+    await withPreUpgradeStores(
+      { main: "fork-42", later: "fork-42-malformed-v43" },
+      async (stores, env) => {
+        const before = captureFamilies(stores);
+        const preStartContent = before.map(({ pathname }) => readContent(pathname));
+        const runOwner = async () => {
+          if (owner === "doctor") {
+            await withMaintenance(async () => {
+              await prepareDoctorDatabaseMigrations(versionMigrations(stores, env));
+            });
+          } else {
+            await upgradeStateOnGatewayStart(env, () => true);
+          }
+        };
+
+        await expect(runOwner()).rejects.toThrow(/malformed JSON/i);
+        await cleanupSessionStateForTest();
+        expect(readVersion(stores.state)).toBe(39);
+        expect(readVersion(stores.agents.main!)).toBe(42);
+        expect(readVersion(stores.agents.later!)).toBe(42);
+        expect(before.map(({ pathname }) => readContent(pathname))).toEqual(preStartContent);
+
+        // Simulate an interrupted recovery: capture a real pending rollback pair, mutate
+        // the live state DB as if a crash struck mid-upgrade, then re-run the same owner
+        // to prove restartable restore back to the captured pre-start pair.
+        await captureNonTrialPairRollback(
+          stores.stateDir,
+          before.map(({ pathname }) => ({ path: pathname, engine: "sqlite" as const })),
+        );
+        {
+          using mutated = new DatabaseSync(stores.state);
+          mutated.exec("PRAGMA user_version = 42;");
+        }
+        expect(readVersion(stores.state)).toBe(42);
+
+        await expect(runOwner()).rejects.toThrow(/malformed JSON/i);
+        await cleanupSessionStateForTest();
+        expect(readVersion(stores.state)).toBe(39);
+        expect(readVersion(stores.agents.main!)).toBe(42);
+        expect(readVersion(stores.agents.later!)).toBe(42);
+        expect(before.map(({ pathname }) => readContent(pathname))).toEqual(preStartContent);
+      },
+    );
+  }
 });
