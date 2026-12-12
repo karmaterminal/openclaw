@@ -15,6 +15,7 @@ import type { DatabaseTarget } from "./state-upgrade-databases.js";
 
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
+const PAIR_ROLLBACK_COMMITTED_NAME = "committed";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
 const COMPANIONS = ["-wal", "-shm", "-journal", ".seal"] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -82,6 +83,38 @@ function resolveInnerManifestPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_INNER_MANIFEST_NAME);
 }
 
+function resolveCommittedPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_COMMITTED_NAME);
+}
+
+function isCommittedRun(backupDir: string): boolean {
+  const stat = fs.lstatSync(resolveCommittedPath(backupDir), { throwIfNoEntry: false });
+  return Boolean(stat?.isFile() && !stat.isSymbolicLink());
+}
+
+function writeCommittedRecord(backupDir: string, runId: string): void {
+  const committedPath = resolveCommittedPath(backupDir);
+  const committedTmp = `${committedPath}.tmp-${process.pid}`;
+  let renamed = false;
+  try {
+    fs.writeFileSync(committedTmp, `${runId}\n`, { mode: 0o600 });
+    fsyncPath(committedTmp);
+    fs.renameSync(committedTmp, committedPath);
+    renamed = true;
+    fsyncPath(backupDir, true);
+  } catch (error) {
+    fs.rmSync(committedTmp, { force: true });
+    if (renamed) {
+      try {
+        fs.rmSync(committedPath, { force: true });
+      } catch {
+        // If unlinking the renamed commit marker fails, it stays committed rather than ambiguous.
+      }
+    }
+    throw error;
+  }
+}
+
 function findInnerManifestPath(resolvedStateDir: string): string | undefined {
   let entries: string[];
   try {
@@ -105,6 +138,9 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
     if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
       continue;
     }
+    if (isCommittedRun(candidateDir)) {
+      continue;
+    }
     const inner = resolveInnerManifestPath(candidateDir);
     const innerStat = fs.lstatSync(inner, { throwIfNoEntry: false });
     if (innerStat?.isFile() && !innerStat.isSymbolicLink()) {
@@ -114,6 +150,28 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
   return undefined;
 }
 
+function isTopLevelManifestCommitted(resolvedStateDir: string, topLevelPath: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(topLevelPath, "utf8"));
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "runId" in parsed &&
+      typeof parsed.runId === "string" &&
+      UUID_RE.test(parsed.runId)
+    ) {
+      const expectedBackupDir = path.join(
+        resolvedStateDir,
+        `${PAIR_ROLLBACK_DIR_PREFIX}${parsed.runId}`,
+      );
+      return isCommittedRun(expectedBackupDir);
+    }
+  } catch {
+    // Unreadable/corrupt top-level manifest must fail closed, not be treated as committed.
+  }
+  return false;
+}
+
 function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): boolean {
   return (fs.statSync(`${physicalPath}${suffix}`, { throwIfNoEntry: false })?.size ?? 0) > 0;
 }
@@ -121,9 +179,10 @@ function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): 
 function readPairRollbackManifest(stateDir: string): PairRollbackManifest | undefined {
   const resolvedStateDir = path.resolve(stateDir);
   const topLevelPath = resolveManifestPath(resolvedStateDir);
-  const manifestPath = fs.existsSync(topLevelPath)
-    ? topLevelPath
-    : findInnerManifestPath(resolvedStateDir);
+  const manifestPath =
+    fs.existsSync(topLevelPath) && !isTopLevelManifestCommitted(resolvedStateDir, topLevelPath)
+      ? topLevelPath
+      : findInnerManifestPath(resolvedStateDir);
   if (!manifestPath) {
     return undefined;
   }
@@ -162,6 +221,9 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
   const backupDirStat = fs.lstatSync(expectedBackupDir, { throwIfNoEntry: false });
   if (backupDirStat?.isSymbolicLink()) {
     throw invalidManifest(manifestPath);
+  }
+  if (isCommittedRun(expectedBackupDir)) {
+    return undefined;
   }
   const entries: PairRollbackEntry[] = [];
   const seenLive = new Set<string>();
@@ -216,10 +278,11 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
 
 export function hasPendingNonTrialPairRollback(stateDir: string): boolean {
   const resolvedStateDir = path.resolve(stateDir);
-  return (
-    fs.existsSync(resolveManifestPath(resolvedStateDir)) ||
-    findInnerManifestPath(resolvedStateDir) !== undefined
-  );
+  const topLevelPath = resolveManifestPath(resolvedStateDir);
+  if (fs.existsSync(topLevelPath) && !isTopLevelManifestCommitted(resolvedStateDir, topLevelPath)) {
+    return true;
+  }
+  return findInnerManifestPath(resolvedStateDir) !== undefined;
 }
 
 export async function captureNonTrialPairRollback(
@@ -411,11 +474,12 @@ export async function restoreNonTrialPairRollback(
       retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
-  fsyncPath(resolvedStateDir, true);
+  // Single unambiguous durable commit point for restore: write + fsync <backupDir>/committed
+  // BEFORE unlinking manifests so no future start can re-restore over old-runtime writes.
+  writeCommittedRecord(manifest.backupDir, manifest.runId);
   try {
-    fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
+    fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
+    fsyncPath(resolvedStateDir, true);
     fs.rmSync(manifest.backupDir, { recursive: true, force: true });
   } catch (error) {
     log.warn?.(
@@ -435,24 +499,14 @@ export function completeNonTrialPairRollback(
   if (!rollback) {
     return;
   }
-  fs.rmSync(rollback.manifestPath, { force: true });
+  // Single unambiguous durable commit point: write + fsync <backupDir>/committed BEFORE
+  // unlinking manifests. Before this succeeds, both manifests and images stay intact for
+  // rollback; after it succeeds, no leftover manifest can ever trigger a restore over
+  // committed post-upgrade writes.
+  writeCommittedRecord(rollback.backupDir, rollback.manifest.runId);
   try {
+    fs.rmSync(rollback.manifestPath, { force: true });
     fsyncPath(rollback.stateDir, true);
-  } catch (syncError) {
-    const republishTmp = `${rollback.manifestPath}.republish-${process.pid}`;
-    try {
-      fs.writeFileSync(republishTmp, JSON.stringify(rollback.manifest), { mode: 0o600 });
-      fs.renameSync(republishTmp, rollback.manifestPath);
-    } catch {
-      fs.rmSync(republishTmp, { force: true });
-    }
-    throw syncError;
-  }
-  // Top-level manifest removal is now durable on disk; inner-marker removal and
-  // backup-directory GC are post-commit cleanup and must never re-enter rollback.
-  try {
-    fs.rmSync(resolveInnerManifestPath(rollback.backupDir), { force: true });
-    fsyncPath(rollback.backupDir, true);
     fs.rmSync(rollback.backupDir, { recursive: true, force: true });
   } catch (error) {
     log?.warn?.(

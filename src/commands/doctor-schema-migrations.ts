@@ -27,7 +27,6 @@ import {
 } from "../state/openclaw-state-db.js";
 import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
-import { resolveSchemaMigrationBackupTables } from "../state/schema-migration-backup-scope.js";
 import {
   captureNonTrialPairRollback,
   completeNonTrialPairRollback,
@@ -172,24 +171,14 @@ export async function prepareDoctorDatabaseMigrations(
   }
   const pendingState = params.pendingMigrations?.filter((entry) => entry.kind === "state") ?? [];
   const pendingAgents = params.pendingMigrations?.filter((entry) => entry.kind === "agent") ?? [];
-  const pendingAgentPathSet = new Set(pendingAgents.map((entry) => nodePath.resolve(entry.path)));
-  const hasNonPendingAgentTarget = (params.agentDatabaseTargets ?? []).some(
-    (target) => !pendingAgentPathSet.has(nodePath.resolve(target.path)),
-  );
-  const scopedOnlyAgentGroup =
-    pendingState.length === 0 &&
-    pendingAgents.length > 0 &&
-    !hasNonPendingAgentTarget &&
-    pendingAgents.every((entry) => resolveSchemaMigrationBackupTables(entry) !== undefined);
   // Capture EVERY untouched SQLite database Doctor can mutate (shared state + pending agents
   // + already-current agentDatabaseTargets that backupDoctorMigrationDatabases may repair)
-  // BEFORE backupDoctorMigrationDatabases runs.
+  // unconditionally BEFORE backupDoctorMigrationDatabases runs.
   const mutableSqlitePaths = new Set<string>();
   if (
     !isStatePostgres() &&
     !agentEngineInput() &&
-    (pendingState.length > 0 || pendingAgents.length > 0) &&
-    !scopedOnlyAgentGroup
+    (pendingState.length > 0 || pendingAgents.length > 0)
   ) {
     mutableSqlitePaths.add(nodePath.resolve(resolveOpenClawStateSqlitePath(params.env)));
     for (const entry of [...pendingState, ...pendingAgents]) {

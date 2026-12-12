@@ -9,7 +9,11 @@ const clock = vi.hoisted(() => ({ nowMs: 0 }));
 const mocks = vi.hoisted(() => ({
   begin: vi.fn(),
   preflight: vi.fn(),
+  doctorMigrations: vi.fn(),
   fullRepair: vi.fn(),
+  mediaMigrate: vi.fn(),
+  completeRollback: vi.fn(),
+  restoreRollback: vi.fn(),
 }));
 
 vi.mock("node:timers/promises", () => ({
@@ -27,11 +31,22 @@ vi.mock("../../commands/doctor-maintenance.js", () => ({
 }));
 // mock-isolation: activation owns the outcome; Doctor and state are exercised natively.
 vi.mock("../../commands/doctor-schema-migrations.js", () => ({
-  prepareDoctorDatabaseMigrations: async () => ({ changes: [], warnings: [] }),
+  prepareDoctorDatabaseMigrations: mocks.doctorMigrations,
 }));
 // mock-isolation: activation owns the outcome; Doctor and state are exercised natively.
 vi.mock("../../state/openclaw-state-db.js", () => ({
   prepareOpenClawStateDatabaseSchema: mocks.fullRepair,
+}));
+// mock-isolation: activation owns the outcome; Doctor and state are exercised natively.
+vi.mock("../../infra/state-migrations.media-persistence.js", () => ({
+  migrateLegacyMediaPersistence: mocks.mediaMigrate,
+}));
+// mock-isolation: activation owns the outcome; rollback primitives are tested natively.
+vi.mock("../../state/state-upgrade-pair-rollback.js", () => ({
+  hasPendingNonTrialPairRollback: () => false,
+  completeNonTrialPairRollback: mocks.completeRollback,
+  restoreNonTrialPairRollback: mocks.restoreRollback,
+  formatPairRollbackFailure: (m: unknown, r: unknown) => new Error(`${String(m)} / ${String(r)}`),
 }));
 // mock-isolation: activation owns the outcome; Doctor and state are exercised natively.
 vi.mock("../run-main-service-installation.js", () => ({
@@ -58,6 +73,15 @@ describe("prepareSystemdGatewayActivation", () => {
     vi.stubEnv("OPENCLAW_SERVICE_KIND", "gateway");
     mocks.begin.mockReset();
     mocks.preflight.mockReset();
+    mocks.doctorMigrations.mockReset();
+    mocks.doctorMigrations.mockResolvedValue({ changes: [], warnings: [] });
+    mocks.fullRepair.mockReset();
+    mocks.fullRepair.mockResolvedValue({ changes: [], warnings: [] });
+    mocks.mediaMigrate.mockReset();
+    mocks.mediaMigrate.mockResolvedValue({ changes: [], warnings: [] });
+    mocks.completeRollback.mockReset();
+    mocks.restoreRollback.mockReset();
+    mocks.restoreRollback.mockResolvedValue(true);
     mocks.preflight.mockResolvedValue({
       indeterminate: [],
       pendingMigrations: [{ path: "/synthetic/agent.sqlite" }],
@@ -146,6 +170,36 @@ describe("prepareSystemdGatewayActivation", () => {
     const failure = await activate().catch((caught: unknown) => caught);
 
     expect(mocks.begin).toHaveBeenCalledOnce();
+    expect(findStartupMaintenanceRequiredError(failure)?.kind).toBe("state-migrations");
+    expect(resolveGatewayStartupFailureExitCode(failure)).toBe(78);
+  });
+
+  it("restores the deferred pair and parks the unit when legacy media migration reports a skipped-agent warning", async () => {
+    const fakeRollback = {
+      stateDir: "/synthetic/state",
+      manifestPath: "/synthetic/state/.upgrade-pair-rollback.json",
+      backupDir: "/synthetic/state/.upgrade-pair-rollback-00000000-0000-0000-0000-000000000000",
+      manifest: { v: 1, runId: "00000000-0000-0000-0000-000000000000", backupDir: "", entries: [] },
+    };
+    mocks.doctorMigrations.mockResolvedValue({
+      changes: [],
+      warnings: [],
+      pairRollback: fakeRollback,
+    });
+    mocks.mediaMigrate.mockResolvedValue({
+      changes: [],
+      warnings: ["Skipped agent database migration for /synthetic/agent.sqlite: malformed JSON"],
+    });
+    const release = vi.fn(async () => {});
+    mocks.begin.mockResolvedValue({
+      run: async (operation: () => Promise<void>) => await operation(),
+      release,
+    });
+
+    const failure = await activate().catch((caught: unknown) => caught);
+
+    expect(mocks.completeRollback).not.toHaveBeenCalled();
+    expect(mocks.restoreRollback).toHaveBeenCalledOnce();
     expect(findStartupMaintenanceRequiredError(failure)?.kind).toBe("state-migrations");
     expect(resolveGatewayStartupFailureExitCode(failure)).toBe(78);
   });
