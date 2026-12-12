@@ -292,7 +292,7 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     chain: boolean;
     toolTasks: readonly string[];
     bracket?: { task: string; delay?: string };
-    clockSkew?: true;
+    runEnd?: "ahead of the clock" | "before the tool rows";
   }>([
     {
       work: "a tool delegate and a bracket",
@@ -329,13 +329,23 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       chain: true,
       toolTasks: ["TB-TOOL"],
       bracket: { task: "TB-BRACKET" },
-      clockSkew: true,
+      runEnd: "ahead of the clock",
+    },
+    {
+      work: "a tool delegate recorded after the run's end and a bracket",
+      chain: true,
+      toolTasks: ["TB-TOOL"],
+      bracket: { task: "TB-BRACKET" },
+      runEnd: "before the tool rows",
     },
     { work: "a tool delegate only", chain: true, toolTasks: ["TB-TOOL"] },
     { work: "two tool delegates only", chain: true, toolTasks: ["TB-TOOL-ONE", "TB-TOOL-TWO"] },
     { work: "a bracket only", chain: true, toolTasks: [], bracket: { task: "TB-BRACKET" } },
   ])("dispatches each of $work exactly once, and a replayed election adds none", async (c) => {
     const run = await spawnRunA(c.chain);
+    // An aborted run can record its end before a tool call it started commits its row.
+    const endedBeforeTools = Date.now();
+    await waitFor(() => Date.now() > endedBeforeTools);
     for (const task of c.toolTasks) {
       await queueToolDelegate(run.childSessionKey, run.runA, task);
     }
@@ -350,7 +360,12 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       runId: run.runA,
       sessionKey: run.childSessionKey,
       startedAt: run.startedAt,
-      endedAt: c.clockSkew ? Date.now() + 60_000 : Date.now(),
+      endedAt:
+        c.runEnd === "ahead of the clock"
+          ? Date.now() + 60_000
+          : c.runEnd === "before the tool rows"
+            ? endedBeforeTools
+            : Date.now(),
       text: findings,
     });
     const firstDispatched = c.toolTasks.length > 0 ? c.toolTasks : [c.bracket?.task ?? ""];
