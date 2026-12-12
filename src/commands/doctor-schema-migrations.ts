@@ -12,6 +12,7 @@ import { createUpdateDoctorDatabaseWriteCapture } from "../infra/update-doctor-r
 import { agentEngineInput, openAgentEngineStore } from "../state/openclaw-agent-db-engine.js";
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import {
+  assertOpenClawAgentMigrationSources,
   ensureOpenClawAgentDatabaseSchemaSteps,
   ensureOpenClawAgentSchema,
 } from "../state/openclaw-agent-db-schema.js";
@@ -76,6 +77,15 @@ async function prepareUpdateAgentAdditiveSchemas(
 export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
+  if (!agentEngineInput()) {
+    assertOpenClawAgentMigrationSources(
+      params.agentDatabaseTargets?.filter((target) =>
+        params.pendingMigrations?.some(
+          (migration) => migration.kind === "agent" && migration.path === target.path,
+        ),
+      ) ?? [],
+    );
+  }
   const result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
   const migrations = result.versionMigrations;
   if (!migrations?.length) {

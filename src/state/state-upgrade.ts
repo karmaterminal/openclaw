@@ -466,6 +466,7 @@ export async function upgradeStateDirectory(params: {
           { openOpenClawStateDatabaseForDoctor, prepareOpenClawStateDatabaseSchema },
           { admitOpenClawMaintenanceLiveAuthorityReads },
           { writeConfigMachineStateAsync },
+          { assertOpenClawAgentMigrationSources },
         ] = await Promise.all([
           import("../commands/doctor-migration-backup.js"),
           import("../infra/update-doctor-migration-attribution.js"),
@@ -475,10 +476,18 @@ export async function upgradeStateDirectory(params: {
           import("./openclaw-state-db.js"),
           import("./openclaw-state-maintenance-context.js"),
           import("./config-machine-state-async.js"),
+          import("./openclaw-agent-db-schema.js"),
         ]);
         const migrationResult = await runWithDoctorMigrationBackup(
           captureFreshDoctorMigrationTables,
           async (): Promise<StateUpgradeResult> => {
+            assertOpenClawAgentMigrationSources(
+              outdated.flatMap((target) =>
+                target.kind === "agent" && target.engine === "sqlite"
+                  ? [{ agentId: target.agentId!, path: target.path }]
+                  : [],
+              ),
+            );
             for (const file of restore?.existing?.files ?? []) {
               if (file.preimage !== null) {
                 recordDoctorMigrationFullBackup(file.live, { path: file.preimage });

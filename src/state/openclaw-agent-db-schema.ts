@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { migrateMemoryIndexSourcesIdentity } from "../../packages/memory-host-sdk/src/host/memory-schema.js";
+import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { setSqliteBusyTimeout } from "../infra/sqlite-busy-timeout.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { repairCanonicalSqliteIndexes } from "../infra/sqlite-index-schema.js";
@@ -144,6 +145,32 @@ import { resolveSchemaMigrationIntegrityTables } from "./schema-migration-integr
 const agentDbLog = createSubsystemLogger("state/agent-db");
 
 type AgentSchemaMutationGuard = <T>(run: () => T) => T;
+
+function assertAgentMigrationSourceShape(
+  db: DatabaseSync,
+  options: { agentId: string; pathname: string; version: number },
+): void {
+  assertAgentSchemaVersion(db, options, getOpenClawAgentMigrationSchema(options.version));
+}
+
+export function assertOpenClawAgentMigrationSources(
+  targets: readonly { agentId: string; path: string }[],
+): void {
+  for (const target of targets) {
+    const agentId = normalizeAgentId(target.agentId);
+    const pathname = target.path;
+    using db = openNodeSqliteDatabase(pathname, { readOnly: true });
+    assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
+    const version = assertSupportedAgentSchemaVersion(db, pathname);
+    if (version >= OPENCLAW_AGENT_SCHEMA_VERSION) {
+      continue;
+    }
+    assertSupportedAgentMigrationSchemas(db, pathname, version);
+    if (version >= CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION) {
+      assertAgentMigrationSourceShape(db, { agentId, pathname, version });
+    }
+  }
+}
 
 function ensureAgentSchema(
   db: DatabaseSync,
@@ -352,11 +379,7 @@ function ensureAgentSchema(
         previousVersion >= CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION &&
         previousVersion < targetVersion
       ) {
-        assertAgentSchemaVersion(
-          db,
-          { agentId, pathname, version: previousVersion },
-          getOpenClawAgentMigrationSchema(previousVersion),
-        );
+        assertAgentMigrationSourceShape(db, { agentId, pathname, version: previousVersion });
         // Schema-25 writers predate later startup columns; read-only session
         // readers refuse a migrated database that still lacks them.
         if (!versionMigrationOnly) {
