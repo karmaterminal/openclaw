@@ -4,6 +4,7 @@
 // transport's omission text, in the request itself, and nothing may claim the video was
 // received. The real embedded transport preparation runs the real Google plugin here, which a
 // core test cannot load in its own module graph.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
@@ -107,7 +108,13 @@ const REFUSED_LOG =
   "[SOVEREIGN_PROMPTS_REFUSED] agent:main code=transform_altered site=provider_request";
 
 /** Each request that reached the network edge, with the signal it was sent under. */
-let sent: { body: Record<string, unknown>; signal: AbortSignal }[] = [];
+let sent: {
+  body: Record<string, unknown>;
+  rawBody: string;
+  url: string;
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}[] = [];
 let afterSend: (() => void) | undefined;
 let hook: ((payload: Record<string, unknown>) => Record<string, unknown> | undefined) | undefined;
 let verification: unknown;
@@ -127,8 +134,16 @@ beforeEach(() => {
     const request = new Request(input, init);
     // As a real fetch: an aborted signal sends nothing, and an abort in flight rejects.
     request.signal.throwIfAborted();
+    const rawBody = await request.text();
+    const headers: Record<string, string> = {};
+    request.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
     sent.push({
-      body: JSON.parse(await request.text()) as Record<string, unknown>,
+      body: JSON.parse(rawBody) as Record<string, unknown>,
+      rawBody,
+      url: request.url,
+      headers,
       signal: request.signal,
     });
     afterSend?.();
@@ -267,15 +282,32 @@ async function composeAttempt(params: {
   const send = async (
     messages: Context["messages"],
     signal: AbortSignal = new AbortController().signal,
+    extraOptions?: Record<string, unknown>,
   ) => {
     const stream = await session.agent.streamFn!(
       model,
       { systemPrompt: prompt, messages },
-      { onPayload: session.agent.onPayload, apiKey: "synthetic-key", signal },
+      { onPayload: session.agent.onPayload, apiKey: "synthetic-key", signal, ...extraOptions },
     );
     return await stream.result();
   };
-  return { send, abort, spans };
+  const sendWithEvents = async (
+    messages: Context["messages"],
+    signal: AbortSignal = new AbortController().signal,
+    extraOptions?: Record<string, unknown>,
+  ) => {
+    const stream = await session.agent.streamFn!(
+      model,
+      { systemPrompt: prompt, messages },
+      { onPayload: session.agent.onPayload, apiKey: "synthetic-key", signal, ...extraOptions },
+    );
+    const events: { type: string; reason?: string }[] = [];
+    for await (const event of stream) {
+      events.push(event as { type: string; reason?: string });
+    }
+    return { events, result: await stream.result() };
+  };
+  return { send, sendWithEvents, abort, spans };
 }
 
 const googlePlugin = buildGoogleProvider();
@@ -731,38 +763,94 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
     });
     const config = writeAgent("enforce");
 
-    // Success: real routedContinuation finalizer runs inside prepareEmbeddedAttemptTransport
-    // (wrapStreamFnWithProviderPromptState -> wrapStreamFnWithSovereignRequestCheck ->
-    // extensions/google/transport-stream.ts -> guardedFetch).
-    const okAttempt = await composeAttempt({
+    // Probe 1: baseline send through the real ClawRouter native Google route so we can build
+    // an exact replay receipt bound to the real request bytes and headers.
+    const baseline = await composeAttempt({
       config,
       model: clawRouterGoogle,
       plugin: googlePlugin,
     });
-    const okOutcome = await capture(() => okAttempt.send(TEXT_TURN));
+    const baselineOutcome = await capture(() => baseline.send(TEXT_TURN));
     expect(sent).toHaveLength(1);
     expect(JSON.stringify(sent[0]!.body.systemInstruction)).toContain(SENTINEL);
+    expect(sent[0]!.body.continuationToken).toBeUndefined();
+    expectNoSentinel(baselineOutcome);
+
+    const boundHeaders = Object.entries(sent[0]!.headers)
+      .map(([name, value]) => [name.toLowerCase(), value] as const)
+      .filter(([name]) => name !== "x-request-id")
+      .toSorted(([left], [right]) => left.localeCompare(right));
+    const binding = createHash("sha256")
+      .update(
+        JSON.stringify([
+          clawRouterGoogle.provider,
+          clawRouterGoogle.api,
+          clawRouterGoogle.id,
+          sent[0]!.url,
+          null,
+          null,
+          boundHeaders,
+          sent[0]!.rawBody,
+        ]),
+      )
+      .digest("hex");
+    const validReceipt = {
+      v: 1,
+      type: "google.generate_content.continuation",
+      provider: clawRouterGoogle.provider,
+      api: clawRouterGoogle.api,
+      model: clawRouterGoogle.id,
+      id: "validReplayToken123",
+      data: binding,
+    };
+
+    // Success: valid replay receipt runs through the real finalizeGoogleContinuationRequest
+    // callback and puts continuationToken on the wire alongside the verified sovereign spans.
+    const replayAttempt = await composeAttempt({
+      config,
+      model: clawRouterGoogle,
+      plugin: googlePlugin,
+    });
+    const replayOutcome = await capture(() =>
+      replayAttempt.send(TEXT_TURN, new AbortController().signal, {
+        googleContinuation: validReceipt,
+      }),
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.body.continuationToken).toBe("validReplayToken123");
+    expect(JSON.stringify(sent[1]!.body.systemInstruction)).toContain(SENTINEL);
     expect(verification).toMatchObject({
       result: "final-payload-verified",
       site: "google-generative-ai",
     });
-    expectNoSentinel(okOutcome);
+    expectNoSentinel(replayOutcome);
 
-    // Error: altering systemInstruction via before_provider_request refuses before guardedFetch.
-    hook = (payload) => ({ ...payload, systemInstruction: { parts: [{ text: "Altered." }] } });
+    // Error: mismatched replay receipt passes the sovereign hook check and is rejected BY
+    // finalizeGoogleContinuationRequest itself -> observable error terminal result, zero send,
+    // exactly one terminal stream event (never "done", never duplicate).
     const errAttempt = await composeAttempt({
       config,
       model: clawRouterGoogle,
       plugin: googlePlugin,
     });
-    const errOutcome = await capture(() => errAttempt.send(TEXT_TURN));
-    expect(sent).toHaveLength(1);
-    expect(JSON.stringify(errOutcome)).toContain("transform_altered");
-    expectNoSentinel(errOutcome);
-    hook = undefined;
+    const errRun = await errAttempt.sendWithEvents(TEXT_TURN, new AbortController().signal, {
+      googleContinuation: { ...validReceipt, data: "0".repeat(64) },
+    });
+    expect(sent).toHaveLength(2);
+    expect(errRun.result).toMatchObject({
+      stopReason: "error",
+      errorMessage: expect.stringContaining(
+        "Google continuation does not match the original request and caller credential",
+      ),
+    });
+    const errTerminals = errRun.events.filter((e) => e.type === "done" || e.type === "error");
+    expect(errTerminals).toHaveLength(1);
+    expect(errTerminals[0]!.type).toBe("error");
+    expectNoSentinel({ value: errRun.result, logs: [] });
 
-    // Cancellation: pre-aborted caller signal cancels cleanly with zero network send and
-    // never raises "Model request encoder did not apply its finalizer".
+    // Cancellation: pre-aborted caller signal surfaces as observable cancellation
+    // (stopReason: "aborted"), zero send, exactly one terminal stream event (never "done",
+    // never duplicate), and never raises "did not apply its finalizer".
     const cancelAttempt = await composeAttempt({
       config,
       model: clawRouterGoogle,
@@ -770,9 +858,15 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
     });
     const preAborted = new AbortController();
     preAborted.abort(new Error("caller cancelled"));
-    const cancelOutcome = await capture(() => cancelAttempt.send(TEXT_TURN, preAborted.signal));
-    expect(sent).toHaveLength(1);
-    expect(JSON.stringify(cancelOutcome)).not.toContain("did not apply its finalizer");
-    expectNoSentinel(cancelOutcome);
+    const cancelRun = await cancelAttempt.sendWithEvents(TEXT_TURN, preAborted.signal, {
+      googleContinuation: validReceipt,
+    });
+    expect(sent).toHaveLength(2);
+    expect(cancelRun.result).toMatchObject({ stopReason: "aborted" });
+    expect(cancelRun.result.errorMessage ?? "").not.toContain("did not apply its finalizer");
+    const cancelTerminals = cancelRun.events.filter((e) => e.type === "done" || e.type === "error");
+    expect(cancelTerminals).toHaveLength(1);
+    expect(cancelTerminals[0]).toMatchObject({ type: "error", reason: "aborted" });
+    expectNoSentinel({ value: cancelRun.result, logs: [] });
   });
 });
