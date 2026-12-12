@@ -14,6 +14,7 @@ import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
 
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
+const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
 const COMPANIONS = ["-wal", "-shm", "-journal", ".seal"] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -50,7 +51,13 @@ function fsyncPath(pathname: string, directory = false): void {
     fs.fsyncSync(fd);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (!(directory && (code === "EISDIR" || code === "EPERM" || code === "EACCES"))) {
+    if (
+      !(
+        process.platform === "win32" &&
+        directory &&
+        (code === "EISDIR" || code === "EPERM" || code === "EACCES")
+      )
+    ) {
       throw error;
     }
   } finally {
@@ -71,14 +78,50 @@ function resolveManifestPath(stateDir: string): string {
   return path.join(stateDir, PAIR_ROLLBACK_MANIFEST_NAME);
 }
 
+function resolveInnerManifestPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_INNER_MANIFEST_NAME);
+}
+
+function findInnerManifestPath(resolvedStateDir: string): string | undefined {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(resolvedStateDir);
+  } catch {
+    return undefined;
+  }
+  for (const name of entries) {
+    if (!name.startsWith(PAIR_ROLLBACK_DIR_PREFIX)) {
+      continue;
+    }
+    const runId = name.slice(PAIR_ROLLBACK_DIR_PREFIX.length);
+    if (!UUID_RE.test(runId)) {
+      continue;
+    }
+    const candidateDir = path.join(resolvedStateDir, name);
+    const dirStat = fs.lstatSync(candidateDir, { throwIfNoEntry: false });
+    if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
+      continue;
+    }
+    const inner = resolveInnerManifestPath(candidateDir);
+    const innerStat = fs.lstatSync(inner, { throwIfNoEntry: false });
+    if (innerStat?.isFile() && !innerStat.isSymbolicLink()) {
+      return inner;
+    }
+  }
+  return undefined;
+}
+
 function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): boolean {
   return (fs.statSync(`${physicalPath}${suffix}`, { throwIfNoEntry: false })?.size ?? 0) > 0;
 }
 
 function readPairRollbackManifest(stateDir: string): PairRollbackManifest | undefined {
   const resolvedStateDir = path.resolve(stateDir);
-  const manifestPath = resolveManifestPath(resolvedStateDir);
-  if (!fs.existsSync(manifestPath)) {
+  const topLevelPath = resolveManifestPath(resolvedStateDir);
+  const manifestPath = fs.existsSync(topLevelPath)
+    ? topLevelPath
+    : findInnerManifestPath(resolvedStateDir);
+  if (!manifestPath) {
     return undefined;
   }
   let parsed: unknown;
@@ -169,7 +212,11 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
 }
 
 export function hasPendingNonTrialPairRollback(stateDir: string): boolean {
-  return fs.existsSync(resolveManifestPath(path.resolve(stateDir)));
+  const resolvedStateDir = path.resolve(stateDir);
+  return (
+    fs.existsSync(resolveManifestPath(resolvedStateDir)) ||
+    findInnerManifestPath(resolvedStateDir) !== undefined
+  );
 }
 
 export async function captureNonTrialPairRollback(
@@ -237,9 +284,15 @@ export async function captureNonTrialPairRollback(
         sha256: digest.sha256,
       });
     }
-    fsyncPath(backupDir, true);
     const manifest: PairRollbackManifest = { v: 1, runId, backupDir, entries };
-    fs.writeFileSync(temporary, JSON.stringify(manifest), { mode: 0o600 });
+    const manifestJson = JSON.stringify(manifest);
+    const innerManifestPath = resolveInnerManifestPath(backupDir);
+    const innerTemporary = `${innerManifestPath}.tmp-${process.pid}`;
+    fs.writeFileSync(innerTemporary, manifestJson, { mode: 0o600 });
+    fsyncPath(innerTemporary);
+    fs.renameSync(innerTemporary, innerManifestPath);
+    fsyncPath(backupDir, true);
+    fs.writeFileSync(temporary, manifestJson, { mode: 0o600 });
     fsyncPath(temporary);
     fs.renameSync(temporary, manifestPath);
     manifestPublished = true;
@@ -357,6 +410,8 @@ export async function restoreNonTrialPairRollback(
   }
   fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
   fsyncPath(resolvedStateDir, true);
+  fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
+  fsyncPath(manifest.backupDir, true);
   try {
     fs.rmSync(manifest.backupDir, { recursive: true, force: true });
   } catch (error) {
@@ -390,6 +445,8 @@ export function completeNonTrialPairRollback(
     }
     throw syncError;
   }
+  fs.rmSync(resolveInnerManifestPath(rollback.backupDir), { force: true });
+  fsyncPath(rollback.backupDir, true);
   try {
     fs.rmSync(rollback.backupDir, { recursive: true, force: true });
   } catch (error) {
