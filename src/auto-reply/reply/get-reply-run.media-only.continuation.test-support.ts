@@ -2,10 +2,11 @@
 // system-event adoption (managed deliveries, recipient authority, conversation-data routing)
 // and continuation-wake marking, plus the runner-call and actual-drain helpers both files share.
 import { expectDefined } from "@openclaw/normalization-core";
-import { expect, it, vi, type Mock } from "vitest";
+import { expect, it, vi, type MockedFunction } from "vitest";
 import { enqueueSystemEvent, peekSystemEventEntries } from "../../infra/system-events.js";
 import { createUserTurnTranscriptRecorder } from "../../sessions/user-turn-transcript.js";
 import { runReplyAgent } from "./agent-runner-run.js";
+import type { resolveAgentTurnAttachments } from "./agent-turn-attachments.js";
 import { runPreparedReply } from "./get-reply-run.js";
 import {
   recipientAuthorityCurrentMock,
@@ -33,7 +34,9 @@ export async function useActualSystemEventDrain() {
   vi.mocked(prepareFormattedSystemEvents).mockImplementation(actual.prepareFormattedSystemEvents);
 }
 
-export function registerMediaOnlyContinuationCases(resolveCurrentTurnImagesMock: Mock): void {
+export function registerMediaOnlyContinuationCases(
+  resolveAgentTurnAttachmentsMock: MockedFunction<typeof resolveAgentTurnAttachments>,
+): void {
   const preparedState = sessionSystemEventsMocks.state;
   it("adopts managed events without a receipt when a supplied recorder is already durable", async () => {
     const acknowledge = vi.fn().mockResolvedValue(undefined);
@@ -189,12 +192,18 @@ export function registerMediaOnlyContinuationCases(resolveCurrentTurnImagesMock:
       ],
       authorityOwner,
     };
-    resolveCurrentTurnImagesMock.mockImplementationOnce(async () => {
+    resolveAgentTurnAttachmentsMock.mockImplementationOnce(async () => {
       recipientAuthorityCurrentMock.mockReturnValue(false);
-      return {};
+      return { attachments: [], recentHistoryImages: [] };
+    });
+    const params = baseParams();
+
+    await runPreparedReply({
+      ...params,
+      ctx: { ...params.ctx, media: [{ path: "/tmp/undescribed.png", contentType: "image/png" }] },
     });
 
-    await runPreparedReply(baseParams());
+    expect(resolveAgentTurnAttachmentsMock).toHaveBeenCalledOnce();
 
     const call = requireRunReplyAgentCall();
     expect(call.followupRun.currentInboundContext?.text).not.toContain("stale delegate result");

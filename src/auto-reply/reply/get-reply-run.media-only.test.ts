@@ -814,7 +814,7 @@ describe("runPreparedReply media-only handling", () => {
     resetSystemEventsForTest();
   });
 
-  registerMediaOnlyContinuationCases(resolveCurrentTurnImagesMock);
+  registerMediaOnlyContinuationCases(vi.mocked(resolveAgentTurnAttachments));
 
   it("passes approved elevated defaults to the runner", async () => {
     await runPrepared({
