@@ -5,7 +5,9 @@ import { zstdDecompressSync } from "node:zlib";
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
 import {
   admitModelRequestBody,
+  modelRequestBodyState,
   prepareModelRequestBody,
+  serializeModelRequestBody,
 } from "@openclaw/ai/internal/model-request-body";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "../../../packages/agent-core/src/harness/compaction/summarization-prompts.js";
@@ -761,5 +763,102 @@ describe.skipIf(process.platform === "win32")("provider request check on the sen
       "openai-responses",
       undefined,
     ]);
+  });
+
+  it("forwards the transport finalizer through delegated and fallback encoders on success, error, and cancellation", async () => {
+    const model = modelFor("openai-responses");
+    const { prompt, spans } = await renderMain();
+    const runWith = async (params: {
+      delegated: boolean;
+      finalize: (value: unknown) => unknown;
+      abort?: boolean;
+    }) => {
+      const controller = new AbortController();
+      if (params.abort) {
+        controller.abort(new Error("transport cancelled"));
+      }
+      let finalizedPayload: unknown;
+      let encodedText = "";
+      const transport: StreamFn = async (routed, _context, options) => {
+        if (params.delegated && options) {
+          const state = modelRequestBodyState(options);
+          const previous = state.encode;
+          state.encode = async (payload, finalizePayload) =>
+            previous
+              ? await previous(payload, finalizePayload)
+              : serializeModelRequestBody(finalizePayload ? finalizePayload(payload) : payload);
+        }
+        const encodeBody = prepareModelRequestBody(options, (value) => {
+          const result = params.finalize(value);
+          finalizedPayload = result;
+          return result;
+        });
+        const encoded = await encodeBody({
+          model: routed.id,
+          instructions: prompt,
+          input: [{ role: "user", content: "hello" }],
+        });
+        if (options?.signal?.aborted) {
+          throw options.signal.reason;
+        }
+        encodedText = new TextDecoder().decode(encoded.body);
+        throw new Error("transport-checked-ok");
+      };
+      const checked = wrapStreamFnWithSovereignRequestCheck(transport, {
+        sessionAgentId: "main",
+        sovereignSpans: () => spans,
+      });
+      return {
+        promise: checked(
+          model,
+          { systemPrompt: prompt, messages: [] },
+          { apiKey: "synthetic-key", signal: controller.signal },
+        ),
+        getResult: () => ({ finalizedPayload, encodedText }),
+      };
+    };
+
+    for (const delegated of [false, true]) {
+      // Success: finalizer runs once and its finalized fields reach the checked wire bytes.
+      const ok = await runWith({
+        delegated,
+        finalize: (value) => ({ ...(value as Record<string, unknown>), finalized: true }),
+      });
+      await expect(ok.promise).rejects.toThrow("transport-checked-ok");
+      expect(ok.getResult().finalizedPayload).toMatchObject({ finalized: true });
+      expect(ok.getResult().encodedText).toContain('"finalized":true');
+      expect(ok.getResult().encodedText).toContain(SENTINEL);
+
+      // Error: finalizer failure propagates directly instead of being masked.
+      const err = await runWith({
+        delegated,
+        finalize: () => {
+          throw new Error("finalizer-boom");
+        },
+      });
+      await expect(err.promise).rejects.toThrow("finalizer-boom");
+
+      // Error: finalizer that alters a sovereign span is refused by the post-encode check.
+      const altered = await runWith({
+        delegated,
+        finalize: (value) => ({
+          ...(value as Record<string, unknown>),
+          instructions: "Altered by finalizer.",
+        }),
+      });
+      await expect(altered.promise).rejects.toMatchObject({
+        code: "transform_altered",
+        details: { site: "provider_request" },
+      });
+
+      // Cancellation: finalizer still runs cleanly and abort reason propagates without finalizer-missing error.
+      const cancelled = await runWith({
+        delegated,
+        abort: true,
+        finalize: (value) => ({ ...(value as Record<string, unknown>), cancelled: true }),
+      });
+      await expect(cancelled.promise).rejects.toThrow("transport cancelled");
+      expect(cancelled.getResult().finalizedPayload).toMatchObject({ cancelled: true });
+    }
   });
 });

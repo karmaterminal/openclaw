@@ -275,6 +275,56 @@ it("refuses an unsupported agent in a launcher trial before checkpointing live W
   });
 });
 
+it("admits a supported v42 agent with a hot rollback journal through Doctor and refuses an invalid/mismatched journal", async () => {
+  // Valid hot rollback journal on a supported v42 store: Doctor's journal-aware admission
+  // must recover the prepared read-only copy instead of failing on a raw live read.
+  await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
+    const agentPath = stores.agents.main!;
+    {
+      using database = new DatabaseSync(agentPath);
+      database.exec(`
+        PRAGMA journal_mode = DELETE;
+        INSERT INTO cache_entries (scope, key, value_json, updated_at)
+          VALUES ('doctor-hot-journal', 'kept', '"committed-row"', 1);
+      `);
+    }
+    const crash = `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(agentPath)});
+      db.exec("PRAGMA cache_size = 1; BEGIN; UPDATE cache_entries SET value_json = json_quote(hex(randomblob(65536))) WHERE scope = 'doctor-hot-journal';");
+      process.kill(process.pid, "SIGKILL");`;
+    spawnSync(process.execPath, ["-e", crash]);
+    expect(
+      fs.statSync(`${agentPath}-journal`, { throwIfNoEntry: false })?.size ?? 0,
+    ).toBeGreaterThan(0);
+
+    await withMaintenance(async () => {
+      await prepareDoctorDatabaseMigrations(versionMigrations(stores, env));
+    });
+    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
+    expect(readVersion(agentPath)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
+    using reader = new DatabaseSync(agentPath, { readOnly: true });
+    expect(
+      reader
+        .prepare(
+          "SELECT value_json FROM cache_entries WHERE scope = 'doctor-hot-journal' AND key = 'kept'",
+        )
+        .get(),
+    ).toEqual({ value_json: '"committed-row"' });
+  });
+
+  // Invalid / mismatched hot rollback journal: must still refuse before either DB migrates.
+  await withPreUpgradeStores({ main: "valid", broken: "unsupported" }, async (stores, env) => {
+    const brokenPath = stores.agents.broken!;
+    fs.writeFileSync(`${brokenPath}-journal`, Buffer.alloc(512, 0xff));
+    const before = captureFamilies(stores);
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(versionMigrations(stores, env))).rejects.toThrow(
+        /ambiguous schema 42|malformed|disk I\/O|corrupt/i,
+      );
+    });
+    await expectFamiliesUnchanged(stores, before);
+  });
+});
+
 it("admits a supported agent with a hot rollback journal and preserves committed data", async () => {
   await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
     const agentPath = stores.agents.main!;

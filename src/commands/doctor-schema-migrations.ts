@@ -16,9 +16,6 @@ import {
   ensureOpenClawAgentDatabaseSchemaSteps,
   ensureOpenClawAgentSchema,
 } from "../state/openclaw-agent-db-schema.js";
-import { resolveAgentSchema42Lineage } from "../state/openclaw-agent-recipient-authority-schema.js";
-import { OPENCLAW_AGENT_SCHEMA_SQL } from "../state/openclaw-agent-schema.js";
-import { AGENT_TOOL_USAGE_SCHEMA_VERSION } from "../state/openclaw-schema-versions.js";
 import { repairDoctorStateSchemaAsync } from "../state/openclaw-state-db-doctor-repair.js";
 import { isStatePostgres } from "../state/openclaw-state-db-engine.js";
 import {
@@ -81,29 +78,25 @@ export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
   if (!agentEngineInput()) {
-    if (params.pendingMigrations?.length) {
-      for (const migration of params.pendingMigrations) {
-        if (
-          migration.kind === "agent" &&
-          migration.foundVersion === AGENT_TOOL_USAGE_SCHEMA_VERSION
-        ) {
-          using database = openNodeSqliteDatabase(migration.path, { readOnly: true });
-          resolveAgentSchema42Lineage(
-            database,
-            migration.path,
-            migration.foundVersion,
-            OPENCLAW_AGENT_SCHEMA_SQL,
-          );
-        }
+    const pendingAgentPaths = new Set(
+      (params.pendingMigrations ?? [])
+        .filter((migration) => migration.kind === "agent")
+        .map((migration) => migration.path),
+    );
+    const targetsByPath = new Map(
+      (params.agentDatabaseTargets ?? [])
+        .filter((target) => pendingAgentPaths.has(target.path))
+        .map((target) => [target.path, target]),
+    );
+    for (const migration of params.pendingMigrations ?? []) {
+      if (migration.kind === "agent" && !targetsByPath.has(migration.path)) {
+        targetsByPath.set(migration.path, {
+          agentId: migration.agentId ?? "main",
+          path: migration.path,
+        });
       }
     }
-    await assertOpenClawAgentMigrationSources(
-      params.agentDatabaseTargets?.filter((target) =>
-        params.pendingMigrations?.some(
-          (migration) => migration.kind === "agent" && migration.path === target.path,
-        ),
-      ) ?? [],
-    );
+    await assertOpenClawAgentMigrationSources([...targetsByPath.values()]);
   }
   const result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
   const migrations = result.versionMigrations;
