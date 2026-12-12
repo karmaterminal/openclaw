@@ -490,6 +490,61 @@ describe("spawnSubagentDirect in-process Gateway collector launch", () => {
     },
   );
 
+  it("carries the delegated fallback deny into the child Gateway identity", async () => {
+    const { parentToken, operationalRunInstance, authority } = parentAuthority();
+    const sessionKey = "agent:main:main";
+    let childIdentity: AgentRuntimeIdentity | undefined;
+    subagentSpawnTesting.setDepsForTest({
+      dispatchGatewayMethodInProcess: async <T>(
+        _method: string,
+        params: Record<string, unknown>,
+        options?: NonNullable<Parameters<typeof dispatchGatewayMethodInProcess>[2]>,
+      ) => {
+        childIdentity = readInProcessAgentRuntimeIdentity(options);
+        return { runId: params.idempotencyKey, status: "accepted" } as T;
+      },
+    });
+    try {
+      const result = await inGateway(() =>
+        withGatewayToolCallerIdentity(
+          {
+            agentId: "main",
+            sessionKey,
+            operationalRunInstance,
+            executionIdentityToken: parentToken,
+            receiptAuthority: () => {
+              if (!validateAgentRunDelegatedAuthority(authority)) {
+                throw new Error("parent execution authority is no longer active");
+              }
+            },
+          },
+          () =>
+            spawn(
+              { task: "inspect inherited policy" },
+              {
+                ...withParentExecutionIdentity({ agentSessionKey: sessionKey }, parentToken),
+                inheritedToolDenylist: ["browser"],
+                delegatedToolDenyFloor: {
+                  policyAgentId: "main",
+                  deny: [],
+                  fallbackDeny: ["exec"],
+                  continuation: { requesterSessionKey: sessionKey, targetAgentId: "main" },
+                },
+              },
+            ),
+        ),
+      );
+
+      expect(result.status).toBe("accepted");
+      expect(childIdentity?.sessionSpawnContext?.inheritedToolPolicy?.deny).toEqual([
+        "browser",
+        "exec",
+      ]);
+    } finally {
+      releaseAgentRunDelegatedAuthority(authority);
+    }
+  });
+
   it("aborts a collector cancelled while Gateway acceptance is in flight", async () => {
     const gatewayContext = makeGatewayContext();
     const firstLaunchGate = createDeferredCore();
