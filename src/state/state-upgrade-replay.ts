@@ -6,6 +6,10 @@ import { acquireGatewayLock } from "../infra/gateway-lock.js";
 import { retireSqliteDatabaseAdmissionForPath } from "../infra/sqlite-database-admission.js";
 import { closeOpenClawAgentDatabasesAsync } from "./openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
+import {
+  hasPendingNonTrialPairRollback,
+  restoreNonTrialPairRollback,
+} from "./state-upgrade-pair-rollback.js";
 import { APPLIED_UPGRADE_PREFIX, UPGRADE_WORK_PREFIX } from "./state-upgrade-receipts.js";
 
 type UpgradeOp = {
@@ -128,11 +132,12 @@ export async function replayInterruptedStateUpgrade(
   if (!fs.existsSync(stateDir)) {
     return;
   }
+  const hasPairRollback = hasPendingNonTrialPairRollback(stateDir);
   const workDirs = fs
     .readdirSync(stateDir)
     .filter((entry) => entry.startsWith(UPGRADE_WORK_PREFIX))
     .map((entry) => path.join(stateDir, entry));
-  if (!workDirs.some((dir) => readPlan(dir))) {
+  if (!hasPairRollback && !workDirs.some((dir) => readPlan(dir))) {
     return;
   }
   // The old physical/config-only owner does not inspect a tree whose WAL may
@@ -142,6 +147,10 @@ export async function replayInterruptedStateUpgrade(
     await lock?.run(async () => {
       await closeOpenClawStateDatabaseAsync();
       await closeOpenClawAgentDatabasesAsync();
+      if (hasPairRollback) {
+        lock.assertCurrent();
+        await restoreNonTrialPairRollback(stateDir, log);
+      }
       for (const dir of workDirs) {
         const plan = readPlan(dir);
         if (!plan) {

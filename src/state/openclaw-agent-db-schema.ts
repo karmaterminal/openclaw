@@ -1,5 +1,7 @@
+import fs from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { migrateMemoryIndexSourcesIdentity } from "../../packages/memory-host-sdk/src/host/memory-schema.js";
+import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { setSqliteBusyTimeout } from "../infra/sqlite-busy-timeout.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { repairCanonicalSqliteIndexes } from "../infra/sqlite-index-schema.js";
@@ -14,6 +16,7 @@ import {
   invalidateSqliteSchemaFacts,
   isSqliteSchemaAdmissionCold,
 } from "../infra/sqlite-schema-facts.js";
+import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import { migrateSqliteSchemaToStrictInTransaction } from "../infra/sqlite-strict.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
@@ -147,6 +150,47 @@ import { resolveSchemaMigrationIntegrityTables } from "./schema-migration-integr
 const agentDbLog = createSubsystemLogger("state/agent-db");
 
 type AgentSchemaMutationGuard = <T>(run: () => T) => T;
+
+function assertAgentMigrationSourceShape(
+  db: DatabaseSync,
+  options: { agentId: string; pathname: string; version: number },
+  schemaSql = getOpenClawAgentMigrationSchema(OPENCLAW_AGENT_SCHEMA_VERSION),
+): void {
+  const isFork42 =
+    resolveAgentSchema42Lineage(db, options.pathname, options.version, schemaSql) === "fork-42";
+  const fromVersion = isFork42 ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION : options.version;
+  assertAgentSchemaVersion(db, options, getOpenClawAgentMigrationSchema(fromVersion));
+}
+
+export async function assertOpenClawAgentMigrationSources(
+  targets: readonly { agentId: string; path: string }[],
+): Promise<void> {
+  for (const target of targets) {
+    const agentId = normalizeAgentId(target.agentId);
+    const pathname = target.path;
+    if ((fs.statSync(pathname, { throwIfNoEntry: false })?.size ?? 0) === 0) {
+      continue;
+    }
+    const prepared = await prepareSqliteReadOnlyLocation(pathname, {
+      preserveSourceArtifacts: true,
+    });
+    try {
+      using db = openNodeSqliteDatabase(prepared.location, { readOnly: true });
+      const version = assertSupportedAgentSchemaVersion(db, pathname);
+      if (
+        version < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION ||
+        version >= OPENCLAW_AGENT_SCHEMA_VERSION
+      ) {
+        continue;
+      }
+      assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
+      assertSupportedAgentMigrationSchemas(db, pathname, version);
+      assertAgentMigrationSourceShape(db, { agentId, pathname, version });
+    } finally {
+      await prepared.cleanupAsync();
+    }
+  }
+}
 
 function ensureAgentSchema(
   db: DatabaseSync,
@@ -360,10 +404,10 @@ function ensureAgentSchema(
         previousVersion >= CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION &&
         previousVersion < targetVersion
       ) {
-        assertAgentSchemaVersion(
+        assertAgentMigrationSourceShape(
           db,
           { agentId, pathname, version: previousVersion },
-          getOpenClawAgentMigrationSchema(fromVersion),
+          schemaSql,
         );
         // Schema-25 writers predate later startup columns; read-only session
         // readers refuse a migrated database that still lacks them.

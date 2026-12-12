@@ -25,6 +25,7 @@ import {
   closeOpenClawAgentDatabasesForTest,
   openOpenClawAgentDatabase,
 } from "../state/openclaw-agent-db.js";
+import * as outboxSequenceMigration from "../state/openclaw-agent-outbox-sequence-migration.js";
 import { getOpenClawAgentMigrationSchema } from "../state/openclaw-agent-schema-history.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "../state/openclaw-agent-schema-v24.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V26_SQL } from "../state/openclaw-agent-schema-v25.test-support.js";
@@ -56,6 +57,19 @@ function openLegacyDatabase(pathname: string, version: 24 | 26 = 26, agentId = "
     VALUES ('primary', 'agent', ?, ?, 1, 1)`)
     .run(version, agentId);
   return database;
+}
+
+function failVersionRunner(pathname: string) {
+  const migrate = outboxSequenceMigration.migrateOutboxEnqueueSequenceInTransaction;
+  const failing = fs.realpathSync(pathname);
+  return vi
+    .spyOn(outboxSequenceMigration, "migrateOutboxEnqueueSequenceInTransaction")
+    .mockImplementation((database) => {
+      if (database.location() === failing) {
+        throw new Error("synthetic version runner failure");
+      }
+      return migrate(database);
+    });
 }
 
 function migrationParams(
@@ -165,11 +179,11 @@ it.each(["sealed", "wal", "expired", "failed", "restored"] as const)(
         using database = openLegacyDatabase(target.path, 26, target.agentId);
         // Every migration table supports scoped recovery without pending-input storage.
         database.exec("DROP TABLE session_pending_inputs");
-        if (target === broken || source === "failed") {
-          // Valid SQLite that the real version runner refuses.
-          database.exec("ALTER TABLE context_engine_turn_outbox DROP COLUMN last_error");
-        }
       }
+      using failure =
+        source === "failed" || source === "restored"
+          ? failVersionRunner(source === "failed" ? migration.path : broken.path)
+          : undefined;
       // The prior release's clean close of these v26 bytes.
       writeSqliteCleanCloseSeal(
         migration.path,
@@ -195,9 +209,10 @@ it.each(["sealed", "wal", "expired", "failed", "restored"] as const)(
         if (source === "sealed" || source === "wal" || source === "expired") {
           expect((await prepared).warnings).toEqual([]);
         } else {
-          await expect(prepared).rejects.toThrow(/context_engine_turn_outbox|last_error/);
+          await expect(prepared).rejects.toThrow(/synthetic version runner failure/);
         }
       });
+      expect(failure?.mock.calls.length ?? 0).toBe(failure ? migrations.length : 0);
       if (source === "restored") {
         const archive = fs
           .readdirSync(path.dirname(migration.path))
@@ -502,13 +517,9 @@ it("bounds the version phase and restores a committed member when a later migrat
     {
       using broken = openLegacyDatabase(failedMigration.path, 26, "broken");
       expect(broken.prepare("SELECT * FROM session_pending_inputs").all()).toEqual([]);
-      // Valid SQLite, but an unsupported outbox shape makes the real version
-      // runner fail after the first member has committed.
-      broken.exec(`
-        DROP TABLE session_pending_inputs;
-        ALTER TABLE context_engine_turn_outbox DROP COLUMN last_error;
-      `);
+      broken.exec("DROP TABLE session_pending_inputs");
     }
+    using failure = failVersionRunner(failedMigration.path);
     const migrations = [migration, failedMigration];
     const tables = resolveSchemaMigrationBackupTables(migration)!;
     const originalOutbox = database
@@ -521,9 +532,10 @@ it("bounds the version phase and restores a committed member when a later migrat
       await assertSqliteMigrationScopePreserved(database, tables, async () => {
         await expect(
           prepareDoctorDatabaseMigrations(migrationParams(state.env, migrations)),
-        ).rejects.toThrow(/context_engine_turn_outbox|last_error/);
+        ).rejects.toThrow(/synthetic version runner failure/);
       });
     });
+    expect(failure).toHaveBeenCalledTimes(migrations.length);
     expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(
       OPENCLAW_AGENT_SCHEMA_VERSION,
     );
