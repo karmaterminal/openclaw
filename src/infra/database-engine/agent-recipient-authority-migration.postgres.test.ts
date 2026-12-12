@@ -1,8 +1,8 @@
-// Continuation (karmaterminal): recipient authority is agent schema 48, above upstream's
+// Continuation (karmaterminal): recipient authority is agent schema 49, above upstream's
 // PostgreSQL-only steps 34-36 and 38, the cold-archive chunk step 37, the cold-navigation step 39,
 // the creation-receipt step 40, the active-event-facts step 41, the tool-usage step 42, the
-// pending-input endings step 43, the member-access step 44 and the archive-undo step 45. These
-// cases run that ladder in place through the agent owner.
+// pending-input endings step 43, the member-access step 44, the archive-undo step 45 and the
+// trajectory-archive step 48. These cases run that ladder in place through the agent owner.
 import { channel } from "node:diagnostics_channel";
 import path from "node:path";
 import { getEnvironmentData } from "node:worker_threads";
@@ -265,6 +265,8 @@ describe.skipIf(!connection)("PostgreSQL agent recipient-authority migration", (
         session_recipient_authority: "[]",
         session_transcript_active_event_facts: "[]",
         session_transcript_cold_archive_chunks: "[]",
+        trajectory_archive_runs: "[]",
+        trajectory_archive_state: "[]",
       }),
     );
     // The in-place result is the catalog a fresh recipient-authority store bootstraps.
@@ -300,13 +302,13 @@ describe.skipIf(!connection)("PostgreSQL agent recipient-authority migration", (
     expect(await snapshot(namespace)).toEqual(after);
   });
 
-  // Upstream's own 35-47 stores reach recipient authority in place and gain only its empty table (and,
-  // below 37, 40, 41 and 42, the empty cold-archive chunk, creation-receipt, active-event-facts
-  // and tool-usage tables; below 45, the unset archive undo marker). 38 is upstream's text-search
-  // split, 39 its widened transcript payload constraint, 40 its creation receipts, 41 its active
-  // event facts, 42 its tool usage, 43 its pending-input endings, 44 its member access and 45 its
-  // archive undo marker.
-  it.each([35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47])(
+  // Upstream's own 35-48 stores reach recipient authority in place and gain only its empty table (and,
+  // below 37, 40, 41, 42 and 48, the empty cold-archive chunk, creation-receipt, active-event-facts,
+  // tool-usage and trajectory-archive tables; below 45, the unset archive undo marker). 38 is
+  // upstream's text-search split, 39 its widened transcript payload constraint, 40 its creation
+  // receipts, 41 its active event facts, 42 its tool usage, 43 its pending-input endings, 44 its
+  // member access, 45 its archive undo marker and 48 its trajectory archive.
+  it.each([35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48])(
     "migrates upstream's populated schema-%i store to recipient authority in place and re-admits it without DDL",
     async (version) => {
       const root = dirs.make(`pg-authority-upstream-${version}-`);
@@ -334,6 +336,8 @@ describe.skipIf(!connection)("PostgreSQL agent recipient-authority migration", (
           session_recipient_authority: "[]",
           session_transcript_active_event_facts: "[]",
           session_transcript_cold_archive_chunks: "[]",
+          trajectory_archive_runs: "[]",
+          trajectory_archive_state: "[]",
         }),
       );
       expect(withoutReaderFloorColumn(after.catalog)).toEqual(await catalog(reference));
