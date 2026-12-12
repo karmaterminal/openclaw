@@ -104,12 +104,14 @@ describe("generated SQLite schema catalogs", () => {
     expect(readSqliteStateCatalog(hash)).toBeDefined();
   });
 
+  // Continuation (karmaterminal): as above, the custody block rides along; without it each is
+  // upstream's pinned layout byte for byte (full 67f44246…).
   it.each([
-    ["full", "67f44246fa105b4fd3b35c746c90a45cfeb25a2c42267b3167f653249c79d698"],
-    ["runtime 0/0", "e6d30202c860978255f4bbf626fbe7e3faf153aa8265209337f96df157283cb0"],
-    ["runtime 0/1", "f2e053ad7604ae15e5a34978176ec85d2518032642cce0f2a47d5a669d88caf4"],
-    ["runtime 1/0", "70d4911da3a20eea5722d511ecba901aa2b2038fe796e1a08a70526746823ac2"],
-    ["runtime 1/1", "bc824158b3f37196bed2b9fdff4845fb8d2f975fd7aff836e48280515dcfe1ec"],
+    ["full", "b0e9ce74dbfe63722acc9d3104933edcc89398b8f1b7d6d9f6631258cc39aa68"],
+    ["runtime 0/0", "403c0d0e08ef125c7fdf718eb8f454a26fd06ba4b04c7b3ed4199fff83ed2efc"],
+    ["runtime 0/1", "b0391eed6617fe749ef59b7fbcab2862e6db0c799afd9b0b08d2b15eaeb1a6e0"],
+    ["runtime 1/0", "fe150e1ffb18f117ed2478f2d386608ab61002241b235de48db956a5a9874040"],
+    ["runtime 1/1", "dfbc3abeb58f85b7b09233eb2e71052671ba7d5158bb8622e1d3bf5279dc977a"],
   ])("serves the pre-session-inbox %s catalog after a build swap", (_layout, hash) => {
     expect(readSqliteStateFingerprint(hash)).toBeDefined();
     expect(readSqliteStateCatalog(hash)).toBeDefined();
