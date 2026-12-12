@@ -598,6 +598,73 @@ describe("openclaw agent database", () => {
     },
   );
 
+  // The deployed fork builds (test/fixtures/sqlite/README.md) stamped recipient authority 42 on
+  // upstream's 41 before upstream took 42 for tool usage. That store still owes upstream's 42-48:
+  // it converges on the layout upstream's 41 reaches, keeps every row, and a second run is a no-op.
+  it("migrates the fleet's fork-42 database through upstream's 42-48 and keeps its authority", async () => {
+    const read = (handle: EngineConnection) => {
+      const database = requireNativeSqliteDatabase(handle);
+      const tables = database
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all()
+        .map(({ name }) => String(name));
+      return {
+        markers: readSchemaMarkers(handle),
+        catalog: database
+          .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")
+          .all(),
+        counts: Object.fromEntries(
+          tables.map((table) => [
+            table,
+            database.prepare(`SELECT count(*) AS n FROM "${table}"`).get()?.n,
+          ]),
+        ),
+        authority: database.prepare("SELECT * FROM session_recipient_authority").all(),
+      };
+    };
+    const upstreamEnv = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    stageAgentDatabase(upstreamEnv, readCapturedAgentSchema("openclaw-agent-schema-v41.sql"), 41);
+    const upstream = read(
+      (await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env: upstreamEnv })).db,
+    );
+    closeOpenClawAgentDatabasesForTest();
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const before = (() => {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      return read(database);
+    })();
+
+    const migrated = read(
+      (await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env })).db,
+    );
+
+    expect(migrated.markers).toEqual({
+      userVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+      schemaVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+    });
+    expect(migrated.catalog).toEqual(upstream.catalog);
+    expect(migrated.counts).toMatchObject(before.counts);
+    expect(migrated.counts).toEqual({ ...upstream.counts, session_recipient_authority: 1 });
+    expect(migrated.authority).toEqual([
+      { session_key: AUTHORITY.sessionKey, epoch: AUTHORITY.epoch, created_at: 1, updated_at: 2 },
+    ]);
+    closeOpenClawAgentDatabasesForTest();
+    expect(
+      read((await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env })).db),
+    ).toEqual(migrated);
+  });
+
   // A current database crosses no step: the owner re-runs without touching authority or sessions.
   it("leaves a current recipient-authority database unchanged", async () => {
     const env = { OPENCLAW_STATE_DIR: createTempStateDir() };

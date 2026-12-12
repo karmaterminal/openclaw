@@ -113,7 +113,10 @@ import {
   migrateAgentPendingInputEndingsInTransaction,
 } from "./openclaw-agent-pending-input-endings-schema.js";
 import { interruptHistoricalPendingInputs } from "./openclaw-agent-pending-inputs-schema.js";
-import { planRecipientAuthorityStep } from "./openclaw-agent-recipient-authority-schema.js";
+import {
+  planRecipientAuthorityStep,
+  RECIPIENT_AUTHORITY_TABLE,
+} from "./openclaw-agent-recipient-authority-schema.js";
 import { migrateSessionEntrySnapshotsInTransaction } from "./openclaw-agent-session-snapshots-migration.js";
 import {
   SESSION_ENTRY_SNAPSHOTS_SCHEMA_VERSION,
@@ -232,8 +235,16 @@ function ensureAgentSchema(
         created = true;
         return;
       }
+      // Continuation: the deployed fork stamped recipient authority 42 on upstream's 41, so it still
+      // owes upstream's 42 (tool usage) and later steps; its authority table already holds rows.
+      const fromVersion =
+        previousVersion === AGENT_TOOL_USAGE_SCHEMA_VERSION &&
+        tableExists(db, RECIPIENT_AUTHORITY_TABLE) &&
+        !tableExists(db, "agent_tool_usage")
+          ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION
+          : previousVersion;
       const crossesVersion = (version: number) =>
-        !isEmptyDatabase && previousVersion < version && targetVersion >= version;
+        !isEmptyDatabase && fromVersion < version && targetVersion >= version;
       const requiresCanonicalWriterMigration = crossesVersion(
         CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION,
       );
@@ -355,7 +366,7 @@ function ensureAgentSchema(
         assertAgentSchemaVersion(
           db,
           { agentId, pathname, version: previousVersion },
-          getOpenClawAgentMigrationSchema(previousVersion),
+          getOpenClawAgentMigrationSchema(fromVersion),
         );
         // Schema-25 writers predate later startup columns; read-only session
         // readers refuse a migrated database that still lacks them.
