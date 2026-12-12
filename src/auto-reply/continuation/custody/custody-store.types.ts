@@ -54,13 +54,13 @@ export type NewContinuationRecord = {
   kind: ContinuationRecordKind;
   ownerSessionKey: string;
   chainId?: string;
-  status: ContinuationLiveStatus;
   phase?: string;
   createdAt: number;
-  dueAt?: number;
   stateJson: string;
-  attachmentId?: string;
-};
+} & (
+  | { status: ContinuationLiveStatus; dueAt?: number; attachmentId?: string }
+  | { status: "failed"; failureReason: string; dueAt?: never; attachmentId?: never }
+);
 
 /**
  * Fields a revision CAS may change. Terminal statuses set `endedAt` and scrub
@@ -166,7 +166,7 @@ export type ContinuationElection = {
     phase: string;
     stateJson: string;
   }[];
-  create: NewContinuationRecord & { kind: "work" };
+  create: NewContinuationRecord & { kind: "work"; status: ContinuationLiveStatus };
   now: number;
 };
 

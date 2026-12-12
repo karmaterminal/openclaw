@@ -4,7 +4,11 @@ import {
   runUnderContinuationDelegateDispatchGrant,
 } from "../auto-reply/continuation/delegate-dispatch-grant.js";
 import { dispatchToolDelegates } from "../auto-reply/continuation/delegate-dispatch.js";
-import type { QueuedDelegateCutoff } from "../auto-reply/continuation/delegate-flow-store.js";
+import {
+  type DelegateCustodyRecord,
+  getDelegateRecord,
+  type QueuedDelegateCutoff,
+} from "../auto-reply/continuation/delegate-flow-store.js";
 import {
   createContinuationOwnerSessionLoader,
   registerContinuationDelegateDispatchClaim,
@@ -19,6 +23,7 @@ import {
   findContinuationBracketDelegateFlow,
   markPendingDelegateFailed,
   markPendingDelegateSpawnAccepted,
+  quarantineContinuationBracketElection,
   requeuePendingDelegate,
   revalidatePendingDelegateForSpawn,
   spawnResultNeverDispatched,
@@ -41,6 +46,7 @@ import type { DeliveryContext } from "../utils/delivery-context.types.js";
 import {
   rejectOwnedCrossSessionTargeting,
   reportOwnedDelegateAdmissionFailure,
+  reportQuarantinedBracketElection,
 } from "./subagent-announce.continuation-owner-events.js";
 import { scheduleSubagentSelfContinuationWork } from "./subagent-announce.continuation-self-work.js";
 import {
@@ -60,9 +66,7 @@ type MaybePromise<T> = T | Promise<T>;
 
 export { routeSubagentContinuationReturn } from "./subagent-announce.continuation-return.js";
 
-type OriginDelegateFlowStatus = NonNullable<
-  Awaited<ReturnType<typeof findContinuationBracketDelegateFlow>>
->["status"];
+type OriginDelegateFlowStatus = DelegateCustodyRecord["status"];
 type ChildContinuationDrainResult = Awaited<ReturnType<typeof dispatchToolDelegates>>;
 
 async function drainChildContinuationQueue(params: {
@@ -346,14 +350,51 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       params.childSessionKey,
       params.childRunId,
     );
-    const existingOriginFlow = await findContinuationBracketDelegateFlow(
-      params.childSessionKey,
-      bracket,
-    );
-    if (existingOriginFlow) {
-      originDelegateFlowStatus = existingOriginFlow.status;
-      bracketReserved = existingOriginFlow.status === "succeeded";
+    const election = await findContinuationBracketDelegateFlow(params.childSessionKey, bracket);
+    if (election.kind === "elected") {
+      originDelegateFlowStatus = election.record.status;
+      bracketReserved = election.record.status === "succeeded";
       bracketDrainArmed = true;
+    } else if (election.kind === "quarantined") {
+      const ambiguousRecordIds = election.ambiguous.map((record) => record.recordId);
+      const quarantine =
+        election.record ??
+        (await quarantineContinuationBracketElection({
+          ownerSessionKey: params.childSessionKey,
+          bracket: {
+            task: signal.task,
+            ...(signal.postCompaction
+              ? { mode: "post-compaction" as const }
+              : chainWake
+                ? { mode: "silent-wake" as const }
+                : chainSilent
+                  ? { mode: "silent" as const }
+                  : {}),
+            ...(signal.targetSessionKey ? { targetSessionKey: signal.targetSessionKey } : {}),
+            ...(signal.targetSessionKeys?.length
+              ? { targetSessionKeys: signal.targetSessionKeys }
+              : {}),
+            ...(signal.fanoutMode ? { fanoutMode: signal.fanoutMode } : {}),
+            ...(signal.model ? { model: signal.model } : {}),
+            originRunId: params.childRunId,
+          },
+          ambiguousRecordIds,
+        }));
+      await reportQuarantinedBracketElection({
+        quarantine,
+        runId: params.childRunId,
+        task: signal.task,
+        ambiguousRecordIds,
+        eventSessionKey: params.targetRequesterSessionKey,
+        ownerAgentId: childOwnerAgentId,
+      });
+      // A pending ambiguous row may be this bracket: hold the completion as for an elected one.
+      originDelegateFlowStatus = (
+        election.ambiguous.find(
+          (record) => record.status === "queued" || record.status === "running",
+        ) ?? quarantine
+      ).status;
+      bracketDrainArmed = election.record !== undefined;
     } else if (signal.postCompaction) {
       const staged = await stagePostCompactionDelegate(
         params.childSessionKey,
@@ -481,9 +522,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
               foldRecordIds: accounting.childChainTokensFoldRecordIds,
             });
             bracketReserved = (dispatchResult?.dispatched ?? 0) > 0;
-            originDelegateFlowStatus = (
-              await findContinuationBracketDelegateFlow(params.childSessionKey, bracket)
-            )?.status;
+            originDelegateFlowStatus = (await getDelegateRecord(admitted.recordId))?.status;
             bracketDrainArmed = true;
           }
         }

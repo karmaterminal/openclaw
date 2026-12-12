@@ -507,6 +507,32 @@ export async function createDelegateRecord(params: {
   return result.record;
 }
 
+/** A delegate record failed in the commit that creates it: kept for its owner, never claimed. */
+export async function createFailedDelegateRecord(params: {
+  ownerKey: string;
+  recordId: string;
+  delegate: PendingContinuationDelegate;
+  phase: string;
+  failureReason: string;
+}): Promise<DelegateCustodyRecord> {
+  const result = await createContinuationRecord({
+    recordId: params.recordId,
+    kind: params.delegate.mode === "post-compaction" ? "post_compaction" : "delegate",
+    ownerSessionKey: params.ownerKey,
+    status: "failed",
+    phase: params.phase,
+    failureReason: params.failureReason,
+    createdAt: Date.now(),
+    stateJson: encodeStoredDelegateState(encodeDelegateState(params.delegate)),
+  });
+  if (result.outcome !== "created" || !isContinuationDelegateRecord(result.record)) {
+    throw new Error(
+      `continuation delegate custody was not committed (${result.outcome}) for ${params.ownerKey}`,
+    );
+  }
+  return result.record;
+}
+
 export async function deleteDelegateRecord(record: DelegateCustodyRecord): Promise<boolean> {
   const result = await deleteContinuationRecord({
     recordId: record.recordId,

@@ -10,6 +10,7 @@ import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { readContinuationLiveWork } from "./custody/custody-projection.js";
 import {
   claimContinuationSpawnAttempt,
+  newContinuationRecordId,
   recordContinuationSpawnAttemptFailure,
   resolveContinuationCustodyDatabasePath,
 } from "./custody/custody-store.js";
@@ -17,6 +18,7 @@ import type { ContinuationRecordPatch } from "./custody/custody-store.types.js";
 import {
   countQueuedPendingDelegates,
   createDelegateRecord,
+  createFailedDelegateRecord,
   decodeDelegateFlow,
   decodeDelegateFlowMetadata,
   decodeDelegateState,
@@ -184,6 +186,14 @@ export function checkPendingDelegateClaimInProjection(
   return { allowed: false, reason, summary: fenceSummary(reason) };
 }
 
+const TOOL_DELEGATE_RECORD_PREFIX = "continuation-tool-";
+const BRACKET_DELEGATE_RECORD_PREFIX = "continuation-bracket-";
+const QUARANTINED_BRACKET_PHASE = "Bracket election quarantined";
+
+export function continuationToolDelegateRecordId(): string {
+  return `${TOOL_DELEGATE_RECORD_PREFIX}${newContinuationRecordId()}`;
+}
+
 export function continuationBracketDelegateRecordId(
   ownerSessionKey: string,
   originRunId: string,
@@ -193,30 +203,65 @@ export function continuationBracketDelegateRecordId(
     .update(`${ownerSessionKey}\0${originRunId}`)
     .digest("hex")
     .slice(0, 32);
-  return `continuation-bracket-${digest}`;
+  return `${BRACKET_DELEGATE_RECORD_PREFIX}${digest}`;
 }
 
-/** The bracket delegate a run already elected, so a replayed terminal token does not elect twice. */
+export type ContinuationBracketElection =
+  | { kind: "elected"; record: DelegateCustodyRecord }
+  | { kind: "quarantined"; record?: DelegateCustodyRecord; ambiguous: DelegateCustodyRecord[] }
+  | { kind: "none" };
+
+/** Whether a run elected its bracket; only the bracket's own record ID proves that election. */
 export async function findContinuationBracketDelegateFlow(
   ownerSessionKey: string,
   bracket: { originRunId: string; task: string; runEndedAt?: number },
-): Promise<DelegateCustodyRecord | undefined> {
+): Promise<ContinuationBracketElection> {
   const recordId = continuationBracketDelegateRecordId(ownerSessionKey, bracket.originRunId);
   const { runEndedAt } = bracket;
   const records = await listDelegateRecords({ ownerSessionKey });
-  return (
-    records.find((record) => record.recordId === recordId) ??
-    (runEndedAt === undefined
-      ? undefined
-      : records.find((record) => {
-          const state = decodeDelegateState(record);
+  const record = records.find((candidate) => candidate.recordId === recordId);
+  if (record && record.phase !== QUARANTINED_BRACKET_PHASE) {
+    return { kind: "elected", record };
+  }
+  const ambiguous =
+    runEndedAt === undefined
+      ? []
+      : records.filter((candidate) => {
+          if (
+            candidate.recordId.startsWith(TOOL_DELEGATE_RECORD_PREFIX) ||
+            candidate.recordId.startsWith(BRACKET_DELEGATE_RECORD_PREFIX)
+          ) {
+            return false;
+          }
+          const state = decodeDelegateState(candidate);
           return (
-            record.createdAt > runEndedAt &&
+            candidate.createdAt > runEndedAt &&
             state?.originRunId === bracket.originRunId &&
             state.task === bracket.task
           );
-        }))
-  );
+        });
+  return record || ambiguous.length > 0
+    ? { kind: "quarantined", ...(record ? { record } : {}), ambiguous }
+    : { kind: "none" };
+}
+
+/** Record a quarantined bracket election under the bracket's record ID, keeping its intent. */
+export async function quarantineContinuationBracketElection(params: {
+  ownerSessionKey: string;
+  bracket: PendingContinuationDelegate & { originRunId: string };
+  ambiguousRecordIds: readonly string[];
+}): Promise<DelegateCustodyRecord> {
+  const { ownerSessionKey, bracket, ambiguousRecordIds } = params;
+  return await createFailedDelegateRecord({
+    ownerKey: ownerSessionKey,
+    recordId: continuationBracketDelegateRecordId(ownerSessionKey, bracket.originRunId),
+    delegate: bracket,
+    phase: QUARANTINED_BRACKET_PHASE,
+    failureReason:
+      `Delegate record ${ambiguousRecordIds.join(", ")} has this bracket's task, was recorded after ` +
+      `run ${bracket.originRunId} ended and has no producer record ID: it may already be this ` +
+      "bracket, or a tool delegate.",
+  });
 }
 
 /** Whether a failed spawn provably never reached the Gateway (RFC §5.4.4). */

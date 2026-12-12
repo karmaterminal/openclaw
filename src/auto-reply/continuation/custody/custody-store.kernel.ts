@@ -159,6 +159,9 @@ export function newRecord(input: NewContinuationRecord): ContinuationRecord {
     revision: 0,
     status: input.status,
     ...(input.phase !== undefined ? { phase: input.phase } : {}),
+    ...(input.status === "failed"
+      ? { failureReason: input.failureReason, endedAt: input.createdAt }
+      : {}),
     createdAt: input.createdAt,
     updatedAt: input.createdAt,
     ...(input.dueAt !== undefined ? { dueAt: input.dueAt } : {}),
