@@ -1,3 +1,10 @@
+import {
+  createRunEntryCandidatePlanner,
+  resolveRunEntryCandidateRoute,
+  type RunEntryCandidatePlan,
+  type RunEntryCandidateRoute,
+} from "../../agents/embedded-agent-runner/run-entry-runtime.js";
+import type { runEmbeddedAgentEntry } from "../../agents/embedded-agent-runner/run-entry.js";
 import type { EmbeddedAgentRunResult } from "../../agents/embedded-agent-runner/types.js";
 
 type TestFallbackResult = {
@@ -14,13 +21,20 @@ type TestFallbackRunner = (params: {
   runCandidate: (provider: string, model: string) => Promise<EmbeddedAgentRunResult>;
 }) => Promise<TestFallbackResult>;
 
-type TestRunEntryParams = {
-  selection: { provider: string; model: string };
+type RunEntryParams = Parameters<typeof runEmbeddedAgentEntry<EmbeddedAgentRunResult>>[0];
+
+type TestRunEntryParams = Pick<
+  RunEntryParams,
+  "selection" | "thinking" | "identity" | "harness"
+> & {
   onAcceptedTerminal?: () => void | (() => void) | Promise<void | (() => void)>;
   runCandidate: (
     provider: string,
     model: string,
     options: {
+      agentHarnessRuntimeOverride: string | undefined;
+      route: RunEntryCandidateRoute;
+      plan: RunEntryCandidatePlan;
       isFallbackRetry: boolean;
       modelRoutingProvenance: {
         requestedProvider: string;
@@ -69,11 +83,34 @@ export function createSuccessfulEmbeddedAgentEntryMock(
 ) {
   return async (params: TestRunEntryParams) => {
     const { provider, model } = params.selection;
+    // Candidates get the real entry's plan and route, as upstream's run-entry planner builds them.
+    const planCandidate = createRunEntryCandidatePlanner({
+      cfg: params.selection.cfg,
+      requested: params.selection,
+      agentId: params.identity.agentId,
+      sessionKey: params.harness.sessionKey,
+      sessionEntry: params.selection.sessionEntry,
+      thinking: params.thinking,
+    });
     const fallback = await getRunWithModelFallback()({
       provider,
       model,
-      runCandidate: (nextProvider, nextModel) =>
-        params.runCandidate(nextProvider, nextModel, {
+      runCandidate: async (nextProvider, nextModel) => {
+        const agentHarnessRuntimeOverride = params.harness.resolveRuntimeOverride(
+          nextProvider,
+          nextModel,
+        );
+        return params.runCandidate(nextProvider, nextModel, {
+          agentHarnessRuntimeOverride,
+          route: resolveRunEntryCandidateRoute({
+            config: params.selection.cfg,
+            provider: nextProvider,
+            model: nextModel,
+            agentId: params.identity.agentId,
+            sessionRuntimeOverride: agentHarnessRuntimeOverride,
+            pinnedHarnessId: params.selection.pinnedHarnessId,
+          }),
+          plan: await planCandidate(nextProvider, nextModel, agentHarnessRuntimeOverride),
           isFallbackRetry: false,
           modelRoutingProvenance: {
             requestedProvider: provider,
@@ -82,7 +119,8 @@ export function createSuccessfulEmbeddedAgentEntryMock(
           },
           contextEngineLogicalTurnLease: {},
           onContextEngineTurnCandidate: () => {},
-        }),
+        });
+      },
     });
     const releaseAcceptedTerminalWork = await params.onAcceptedTerminal?.();
     try {
