@@ -650,9 +650,9 @@ it("finishes the v47 archive and authority upgrade without scanning unchanged se
         );
         expect(observer.queries.filter((sql) => sql.startsWith("PRAGMA integrity_check"))).toEqual([
           "PRAGMA integrity_check('schema_meta');",
+          "PRAGMA integrity_check('session_recipient_authority');",
           "PRAGMA integrity_check('trajectory_archive_runs');",
           "PRAGMA integrity_check('trajectory_archive_state');",
-          "PRAGMA integrity_check('session_recipient_authority');",
         ]);
       } finally {
         observer.restore();
