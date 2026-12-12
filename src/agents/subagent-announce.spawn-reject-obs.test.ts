@@ -80,7 +80,7 @@ vi.mock("../auto-reply/continuation/state.js", async (importOriginal) => ({
 
 // mock-isolation: Delegate custody is scripted; only the pure spawn-result classifier comes from the real store.
 vi.mock("../auto-reply/continuation/delegate-store.js", async (importOriginal) => ({
-  annotateQueuedDelegatesChainTokensFold: vi.fn(async () => 0),
+  annotateQueuedDelegatesChainTokensFold: vi.fn(async () => []),
   clearQueuedDelegatesChainTokensFold: vi.fn(async () => 0),
   consumePendingDelegates: vi.fn(async () => []),
   enqueuePendingDelegate: vi.fn(),

@@ -660,18 +660,18 @@ export async function annotateQueuedDelegatesChainTokensFold(
   sessionKey: string,
   chainTokensFold: number,
   cutoff: QueuedDelegateCutoff = {},
-): Promise<number> {
+): Promise<string[]> {
   if (!(chainTokensFold > 0)) {
-    return 0;
+    return [];
   }
-  let annotated = 0;
+  const annotated: string[] = [];
   for (const record of await listQueuedPendingFlows(sessionKey)) {
     if (!isQueuedDelegateWithinCutoff(record, cutoff) || !decodeDelegateState(record)) {
       continue;
     }
     const result = await updateDelegateRecord({ record, changes: { chainTokensFold } });
     if (result.applied) {
-      annotated += 1;
+      annotated.push(record.recordId);
     }
   }
   return annotated;
@@ -695,11 +695,11 @@ async function clearDelegatesChainTokensFold(
 
 export async function clearQueuedDelegatesChainTokensFold(
   sessionKey: string,
-  cutoff: QueuedDelegateCutoff,
+  recordIds: readonly string[],
 ): Promise<number> {
   return await clearDelegatesChainTokensFold(
     (await listQueuedPendingFlows(sessionKey)).filter((record) =>
-      isQueuedDelegateWithinCutoff(record, cutoff),
+      recordIds.includes(record.recordId),
     ),
   );
 }

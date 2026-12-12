@@ -61,7 +61,7 @@ vi.mock("./subagents/registry/subagent-registry.js", async (importOriginal) => (
 
 // mock-isolation: Delegate custody is scripted; no delegate rows are written.
 vi.mock("../auto-reply/continuation/delegate-store.js", () => ({
-  annotateQueuedDelegatesChainTokensFold: vi.fn(async () => 0),
+  annotateQueuedDelegatesChainTokensFold: vi.fn(async () => []),
   clearQueuedDelegatesChainTokensFold: vi.fn(async () => 0),
   consumePendingDelegates: vi.fn(async () => []),
   enqueuePendingDelegate: vi.fn(),

@@ -38,6 +38,8 @@ const callGatewayMock = vi.hoisted(() =>
   }),
 );
 
+const chainCost = vi.hoisted(() => ({ writeFailsFor: undefined as string | undefined }));
+
 // mock-isolation: Continuation wakes are recorded without running the session-event handoff.
 vi.mock("../auto-reply/continuation/continuation-wake.js", () => ({
   requestContinuationWake: vi.fn(() => undefined),
@@ -55,6 +57,25 @@ vi.mock("../gateway/server-plugin-in-process-dispatch.js", async (importOriginal
     }),
   ),
 }));
+// The child's chain-cost write can fail; completion then folds that cost into queued rows.
+vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../config/sessions/session-accessor.js")>();
+  return {
+    ...actual,
+    updateSessionEntry: async (...args: Parameters<typeof actual.updateSessionEntry>) => {
+      const [scope, update] = args;
+      if (scope.sessionKey === chainCost.writeFailsFor) {
+        const patch = await update(
+          {} as Awaited<ReturnType<typeof actual.updateSessionEntry>> & {},
+        );
+        if (patch && "continuationChainTokens" in patch && !("continuationChainCount" in patch)) {
+          throw new Error("child chain cost write failed");
+        }
+      }
+      return await actual.updateSessionEntry(...args);
+    },
+  };
+});
 // mock-isolation: Browser cleanup has owner tests; these cases load no browser plugin.
 vi.mock("../browser-lifecycle-cleanup.js", () => ({
   cleanupBrowserSessionsForLifecycleEnd: vi.fn(async () => {}),
@@ -241,6 +262,7 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
   beforeEach(async () => {
     gatewayState.runCounter = 0;
     gatewayState.waitResults.clear();
+    chainCost.writeFailsFor = undefined;
     callGatewayMock.mockClear();
     stateDir = mkdtempSync(join(tmpdir(), "openclaw-tool-and-bracket-"));
     vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
@@ -490,5 +512,112 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
         (row) => row.record.status,
       ),
     ).toEqual(["succeeded"]);
+  });
+  it.for<{ drain: string; toolTask?: string; findings: string; dispatched: string }>([
+    {
+      drain: "dispatches the run's tool delegate",
+      toolTask: "TB-FOLD-TOOL",
+      findings: "A done",
+      dispatched: "TB-FOLD-TOOL",
+    },
+    {
+      drain: "persists the bracket's chain state",
+      findings: "A done [[CONTINUE_DELEGATE: TB-FOLD-BRACKET]]",
+      dispatched: "TB-FOLD-BRACKET",
+    },
+  ])(
+    "keeps a queued row's earlier chain-cost fold when the run's drain $drain",
+    async ({ toolTask, findings, dispatched }) => {
+      const run = await spawnRunA(true);
+      if (toolTask) {
+        await queueToolDelegate(run.childSessionKey, run.runA, toolTask);
+      }
+      // An earlier completion folded the chain cost it could not persist into this row.
+      const earlier = await enqueuePendingDelegate(run.childSessionKey, {
+        task: "TB-EARLIER-FOLD",
+        delayMs: 4_000,
+        originRunId: "run-earlier",
+        chainTokensFold: 77,
+      });
+      endRun({
+        runId: run.runA,
+        sessionKey: run.childSessionKey,
+        startedAt: run.startedAt,
+        endedAt: Date.now(),
+        text: findings,
+      });
+      await waitFor(() => dispatchesOf(dispatched) > 0, 15_000);
+      await settle(200);
+
+      const [row] = await delegateRows(run.childSessionKey, "TB-EARLIER-FOLD");
+      expect(row?.state.chainTokensFold).toBe(77);
+      expect(row?.record).toMatchObject({ status: "queued", revision: earlier.revision });
+
+      // After a restart, recovery folds that earlier cost into the child's chain cost.
+      resetDelegateDispatchHedgesForTests();
+      const tokensBefore =
+        (await loadSessionEntryByKey(run.childSessionKey))?.continuationChainTokens ?? 0;
+      await recoverPendingContinuationDelegates({
+        queuedCreatedAtOrBefore: Date.now(),
+        includeRunningUpdatedAtOrBefore: Date.now(),
+      });
+      await waitFor(() => dispatchesOf("TB-EARLIER-FOLD") > 0, 15_000);
+      await settle(200);
+      expect((await loadSessionEntryByKey(run.childSessionKey))?.continuationChainTokens).toBe(
+        tokensBefore + 77,
+      );
+    },
+  );
+
+  it("clears the chain-cost fold its own completion annotated once its drain persists it", async () => {
+    const run = await spawnRunA(true);
+    await upsertSessionEntryCore(
+      {
+        sessionKey: run.childSessionKey,
+        agentId: "main",
+        storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+      },
+      { inputTokens: 1_000 },
+    );
+    chainCost.writeFailsFor = run.childSessionKey;
+    await enqueuePendingDelegate(run.childSessionKey, {
+      task: "TB-ANNOTATED",
+      delayMs: 4_000,
+      originRunId: run.runA,
+    });
+    // The policy refuses this bracket, so the delayed row stays queued behind the drain.
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: Date.now(),
+      text: "A done [[CONTINUE_DELEGATE: TB-REFUSED | target=agent:main:elsewhere]]",
+    });
+    await waitFor(
+      async () =>
+        ((await loadSessionEntryByKey(run.childSessionKey))?.continuationChainTokens ?? 0) >= 1_000,
+      15_000,
+    );
+    await settle(200);
+
+    const [row] = await delegateRows(run.childSessionKey, "TB-ANNOTATED");
+    expect(row?.record.status).toBe("queued");
+    expect(row?.state.chainTokensFold).toBeUndefined();
+
+    // After a restart, recovery does not fold the persisted cost a second time.
+    resetDelegateDispatchHedgesForTests();
+    chainCost.writeFailsFor = undefined;
+    const tokensBefore = (await loadSessionEntryByKey(run.childSessionKey))
+      ?.continuationChainTokens;
+    await recoverPendingContinuationDelegates({
+      queuedCreatedAtOrBefore: Date.now(),
+      includeRunningUpdatedAtOrBefore: Date.now(),
+    });
+    await waitFor(() => dispatchesOf("TB-ANNOTATED") > 0, 15_000);
+    await settle(200);
+    expect((await loadSessionEntryByKey(run.childSessionKey))?.continuationChainTokens).toBe(
+      tokensBefore,
+    );
+    expect(dispatchesOf("TB-REFUSED")).toBe(0);
   });
 });

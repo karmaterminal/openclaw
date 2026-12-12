@@ -65,6 +65,7 @@ export async function prepareSubagentContinuationAccounting(params: {
 }): Promise<{
   isContinuationChainDelegate: boolean;
   childChainTokensToFold: number;
+  childChainTokensFoldRecordIds: string[];
   parentChainTokensToFold: number;
   buildChildContinuationSpawnState: (count: number) => Promise<{
     count: number;
@@ -75,6 +76,7 @@ export async function prepareSubagentContinuationAccounting(params: {
 }> {
   const isContinuationChainDelegate = CONTINUATION_CHAIN_HOP_PATTERN.test(params.task);
   let childChainTokensToFold = 0;
+  let childChainTokensFoldRecordIds: string[] = [];
   let parentChainTokensToFold = 0;
 
   if (params.enabled && isContinuationChainDelegate) {
@@ -156,13 +158,13 @@ export async function prepareSubagentContinuationAccounting(params: {
         params.invalidateSessionEntry(params.childSessionKey);
       } catch (error) {
         childChainTokensToFold = accumulatedChildTokens;
-        const annotated = await annotateQueuedDelegatesChainTokensFold(
+        childChainTokensFoldRecordIds = await annotateQueuedDelegatesChainTokensFold(
           params.childSessionKey,
           accumulatedChildTokens,
           params.queueCutoff,
         );
         defaultRuntime.log(
-          `[subagent-chain-hop] Failed to persist child chain cost for ${params.childSessionKey}; folding ${accumulatedChildTokens} into the live drain cost basis and annotating ${annotated} queued delegate(s) for restart recovery: ${String(error)}`,
+          `[subagent-chain-hop] Failed to persist child chain cost for ${params.childSessionKey}; folding ${accumulatedChildTokens} into the live drain cost basis and annotating ${childChainTokensFoldRecordIds.length} queued delegate(s) for restart recovery: ${String(error)}`,
         );
       }
     }
@@ -183,6 +185,7 @@ export async function prepareSubagentContinuationAccounting(params: {
   return {
     isContinuationChainDelegate,
     childChainTokensToFold,
+    childChainTokensFoldRecordIds,
     parentChainTokensToFold,
     buildChildContinuationSpawnState,
   };

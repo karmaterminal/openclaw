@@ -88,7 +88,7 @@ vi.mock("../auto-reply/continuation/state.js", async (importOriginal) => ({
 // backed by the suite's real custody state.
 vi.mock("../auto-reply/continuation/delegate-store.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../auto-reply/continuation/delegate-store.js")>()),
-  annotateQueuedDelegatesChainTokensFold: vi.fn(() => 0),
+  annotateQueuedDelegatesChainTokensFold: vi.fn(() => []),
   clearQueuedDelegatesChainTokensFold: vi.fn(() => 0),
   consumePendingDelegates: vi.fn(() => {
     const due = delegateStoreMock.pending.filter((delegate) => !delegate.delayMs);

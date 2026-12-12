@@ -76,6 +76,7 @@ async function drainChildContinuationQueue(params: {
   inheritedWake?: boolean;
   chainStateOverride?: ContinuationChainState;
   queueCutoff: QueuedDelegateCutoff;
+  foldRecordIds: readonly string[];
 }): Promise<ChildContinuationDrainResult | undefined> {
   if (params.cfg.agents?.defaults?.continuation?.enabled !== true) {
     return undefined;
@@ -136,8 +137,8 @@ async function drainChildContinuationQueue(params: {
     if (params.chainStateOverride) {
       const persisted = await persistAdvancedChainState(chainState);
       forceDispatch ||= !persisted;
-      if (persisted) {
-        await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.queueCutoff);
+      if (persisted && params.foldRecordIds.length > 0) {
+        await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.foldRecordIds);
       }
     }
     const dispatchResult = await dispatchToolDelegates({
@@ -168,9 +169,10 @@ async function drainChildContinuationQueue(params: {
     });
     if (
       dispatchResult.dispatched > 0 &&
-      (await persistAdvancedChainState(dispatchResult.chainState))
+      (await persistAdvancedChainState(dispatchResult.chainState)) &&
+      params.foldRecordIds.length > 0
     ) {
-      await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.queueCutoff);
+      await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.foldRecordIds);
     }
     return dispatchResult;
   } catch (error) {
@@ -283,6 +285,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
       queueCutoff: ownQueue,
+      foldRecordIds: accounting.childChainTokensFoldRecordIds,
     });
   }
 
@@ -475,6 +478,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
               inheritedSilent: params.silentAnnounce === true,
               inheritedWake: params.wakeOnReturn === true,
               queueCutoff: ownQueue,
+              foldRecordIds: accounting.childChainTokensFoldRecordIds,
             });
             bracketReserved = (dispatchResult?.dispatched ?? 0) > 0;
             originDelegateFlowStatus = (
@@ -714,6 +718,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
         inheritedSilent: params.silentAnnounce === true,
         inheritedWake: params.wakeOnReturn === true,
         queueCutoff: ownQueue,
+        foldRecordIds: accounting.childChainTokensFoldRecordIds,
       });
     }
   }
@@ -735,6 +740,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
       queueCutoff: ownQueue,
+      foldRecordIds: accounting.childChainTokensFoldRecordIds,
     });
   }
 

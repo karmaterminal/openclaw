@@ -778,7 +778,7 @@ describe("subagent-announce continuation drain (F7)", () => {
     expect(call.dispatchQueuedRegardlessOfDelay).toBe(true);
   });
 
-  it("clears queued fold markers after a post-bracket override persists", async () => {
+  it("leaves queued fold markers this completion did not annotate after a post-bracket override persists", async () => {
     const childEntry = {
       sessionId: "session-child",
       updatedAt: Date.now(),
@@ -810,9 +810,7 @@ describe("subagent-announce continuation drain (F7)", () => {
     });
 
     expect(dispatchToolDelegatesMock).toHaveBeenCalledTimes(1);
-    expect(clearQueuedDelegatesChainTokensFoldMock).toHaveBeenCalledWith(
-      "agent:main:subagent:override-persist-clear-fold",
-    );
+    expect(clearQueuedDelegatesChainTokensFoldMock).not.toHaveBeenCalled();
   });
 
   it("defaults chain state to 0 when child session has no chain fields", async () => {
