@@ -695,7 +695,7 @@ async function clearDelegatesChainTokensFold(
 
 export async function clearQueuedDelegatesChainTokensFold(
   sessionKey: string,
-  cutoff: QueuedDelegateCutoff = {},
+  cutoff: QueuedDelegateCutoff,
 ): Promise<number> {
   return await clearDelegatesChainTokensFold(
     (await listQueuedPendingFlows(sessionKey)).filter((record) =>
@@ -706,10 +706,12 @@ export async function clearQueuedDelegatesChainTokensFold(
 
 export async function clearRecoverableDelegatesChainTokensFold(
   sessionKey: string,
+  cutoff: QueuedDelegateCutoff,
 ): Promise<number> {
   return await clearDelegatesChainTokensFold(
     (await listLiveDelegateRecords({ ownerSessionKey: sessionKey, kinds: ["delegate"] })).filter(
-      (record) => record.cancelRequestedAt === undefined,
+      (record) =>
+        record.cancelRequestedAt === undefined && isQueuedDelegateWithinCutoff(record, cutoff),
     ),
   );
 }
