@@ -183,6 +183,16 @@ async function delegateRows(ownerSessionKey: string, task: string) {
     .filter((row) => row.state.task === task);
 }
 
+/** Each delegate row carrying this task, by record ID, with its status. */
+async function statusesOf(ownerSessionKey: string, task: string) {
+  return Object.fromEntries(
+    (await delegateRows(ownerSessionKey, task)).map((row) => [
+      row.record.recordId,
+      row.record.status,
+    ]),
+  );
+}
+
 /** Gateway agent dispatches carrying this delegate's task. */
 function dispatchesOf(task: string) {
   return callGatewayMock.mock.calls.filter(
@@ -570,13 +580,10 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     // A bare row cannot prove it is this bracket: the election is quarantined, visibly.
     const quarantine = await quarantineOf(run);
     expectQuarantined(quarantine, run, "TB-LEGACY-BRACKET", [legacy.recordId]);
-    const rows = await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET");
-    expect(rows.map((row) => [row.record.recordId, row.record.status]).toSorted()).toEqual(
-      [
-        [legacy.recordId, "queued"],
-        [quarantine.record?.recordId, "failed"],
-      ].toSorted(),
-    );
+    expect(await statusesOf(run.childSessionKey, "TB-LEGACY-BRACKET")).toEqual({
+      [legacy.recordId]: "queued",
+      [`${quarantine.record?.recordId}`]: "failed",
+    });
     await expect(replayElection(run, findings)).resolves.toMatchObject({
       originDelegateFlowStatus: "queued",
     });
@@ -592,16 +599,10 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     await settle(1_000);
     expect(dispatchesOf("TB-LEGACY-BRACKET")).toBe(1);
     expect(dispatchesOf("TB-TOOL")).toBe(1);
-    expect(
-      (await delegateRows(run.childSessionKey, "TB-LEGACY-BRACKET"))
-        .map((row) => [row.record.recordId, row.record.status])
-        .toSorted(),
-    ).toEqual(
-      [
-        [legacy.recordId, "succeeded"],
-        [quarantine.record?.recordId, "failed"],
-      ].toSorted(),
-    );
+    expect(await statusesOf(run.childSessionKey, "TB-LEGACY-BRACKET")).toEqual({
+      [legacy.recordId]: "succeeded",
+      [`${quarantine.record?.recordId}`]: "failed",
+    });
   });
 
   it("quarantines, across a restart, a bracket election whose task an earlier build's late tool row carries", async () => {
@@ -654,16 +655,10 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
 
     // Not dropped, not dispatched twice: the bare row ran once, the bracket's work waits on its owner.
     expect(dispatchesOf("TB-OLD-TOOL")).toBe(1);
-    expect(
-      (await delegateRows(run.childSessionKey, "TB-OLD-TOOL"))
-        .map((row) => [row.record.recordId, row.record.status])
-        .toSorted(),
-    ).toEqual(
-      [
-        [legacyTool.recordId, "succeeded"],
-        [quarantine.record?.recordId, "failed"],
-      ].toSorted(),
-    );
+    expect(await statusesOf(run.childSessionKey, "TB-OLD-TOOL")).toEqual({
+      [legacyTool.recordId]: "succeeded",
+      [`${quarantine.record?.recordId}`]: "failed",
+    });
   });
 
   it("after an upgrade, a rollback and an upgrade, decides marked rows exactly and quarantines bare ones", async () => {
@@ -721,27 +716,15 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
 
     expect(dispatchesOf("RB-A")).toBe(2);
     expect(dispatchesOf("RB-B")).toBe(2);
-    expect(
-      (await delegateRows(runA.childSessionKey, "RB-A"))
-        .map((row) => [row.record.recordId, row.record.status])
-        .toSorted(),
-    ).toEqual(
-      [
-        [markedTool?.record.recordId, "succeeded"],
-        [bareA.recordId, "succeeded"],
-        [quarantineA.record?.recordId, "failed"],
-      ].toSorted(),
-    );
-    expect(
-      (await delegateRows(runB.childSessionKey, "RB-B"))
-        .map((row) => [row.record.recordId, row.record.status])
-        .toSorted(),
-    ).toEqual(
-      [
-        [electedB.record?.recordId, "succeeded"],
-        [bareB.recordId, "succeeded"],
-      ].toSorted(),
-    );
+    expect(await statusesOf(runA.childSessionKey, "RB-A")).toEqual({
+      [`${markedTool?.record.recordId}`]: "succeeded",
+      [bareA.recordId]: "succeeded",
+      [`${quarantineA.record?.recordId}`]: "failed",
+    });
+    expect(await statusesOf(runB.childSessionKey, "RB-B")).toEqual({
+      [`${electedB.record?.recordId}`]: "succeeded",
+      [bareB.recordId]: "succeeded",
+    });
   });
   it.for<{ drain: string; toolTask?: string; findings: string; dispatched: string }>([
     {
