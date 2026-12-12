@@ -14,7 +14,6 @@ import { revokeSqliteDatabaseAdmissionsForPath } from "./sqlite-database-admissi
 import { assertSqliteIntegrity } from "./sqlite-integrity.js";
 import { createPrivateSqliteTempDirectory } from "./sqlite-private-directory.js";
 import { foldSqliteIdentifierCase, quoteSqliteIdentifier } from "./sqlite-schema-sql.js";
-import { prepareSqliteReadOnlyLocation } from "./sqlite-snapshot-source.js";
 import { publishVerifiedSqliteFile } from "./sqlite-snapshot.js";
 import type { PublishedSqliteFileGuard } from "./sqlite-snapshot.types.js";
 import { withSqliteForeignKeysDisabled } from "./sqlite-strict.js";
@@ -406,6 +405,8 @@ function restoreRows(
 
 export async function createScopedMigrationSnapshot(params: {
   sourcePath: string;
+  /** Optional already-prepared read-only location when the caller recovered a sidecar once. */
+  readSourcePath?: string;
   targetPath: string;
   tables: readonly string[];
   inspection?: ScopedMigrationInspection;
@@ -421,26 +422,21 @@ export async function createScopedMigrationSnapshot(params: {
   const stagedPath = path.join(directory, "archive.sqlite");
   try {
     params.beforePublish();
-    const preparedSource = await prepareSqliteReadOnlyLocation(params.sourcePath, {
-      preserveSourceArtifacts: true,
+    const source = openNodeSqliteDatabase(params.readSourcePath ?? params.sourcePath, {
+      readOnly: true,
     });
     try {
-      const source = openNodeSqliteDatabase(preparedSource.location, { readOnly: true });
+      const archive = openNodeSqliteDatabase(stagedPath);
       try {
-        const archive = openNodeSqliteDatabase(stagedPath);
-        try {
-          runSqliteReadSnapshotSync(source, () =>
-            writeScopedArchive(source, archive, inspection, false),
-          );
-          assertSqliteIntegrity(archive, stagedPath);
-        } finally {
-          archive.close();
-        }
+        runSqliteReadSnapshotSync(source, () =>
+          writeScopedArchive(source, archive, inspection, false),
+        );
+        assertSqliteIntegrity(archive, stagedPath);
       } finally {
-        source.close();
+        archive.close();
       }
     } finally {
-      await preparedSource.cleanupAsync();
+      source.close();
     }
     fs.chmodSync(stagedPath, 0o600);
     const sourceIdentity = fs.statSync(stagedPath, { bigint: true });

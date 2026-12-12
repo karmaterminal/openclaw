@@ -294,24 +294,46 @@ export async function backupDoctorMigrationDatabases(params: {
       migrationTables.delete(realpathSync.native(sharedPath));
     }
   }
+  const hasRecoverySidecar = (pathname: string): boolean =>
+    (statSync(`${pathname}-journal`, { throwIfNoEntry: false })?.size ?? 0) > 0 ||
+    (statSync(`${pathname}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0;
   const backup = async () => {
-    if (migrationTables.size > 0) {
-      // Admit the whole group before capture: orphan recovery must preserve its
-      // original history before any declared version migration can commit.
-      await withSqliteIntegrityWorkerScope(
-        () => maintenance.assertAdmission(),
-        async () => {
-          const signal = resolveSqliteInspectionSignal() ?? new AbortController().signal;
-          for (const pathname of migrationTables.keys()) {
-            const prepared = await prepareSqliteReadOnlyLocation(pathname, {
-              preserveSourceArtifacts: true,
-            });
-            try {
-              using database = openNodeSqliteDatabase(prepared.location, { readOnly: true });
+    const preparedReadOnly = new Map<
+      string,
+      Awaited<ReturnType<typeof prepareSqliteReadOnlyLocation>>
+    >();
+    const readSourcePaths = new Map<string, string>();
+    const resolveReadLocation = async (pathname: string): Promise<string> => {
+      const existing = readSourcePaths.get(pathname);
+      if (existing) {
+        return existing;
+      }
+      if (!hasRecoverySidecar(pathname)) {
+        readSourcePaths.set(pathname, pathname);
+        return pathname;
+      }
+      const prepared = await prepareSqliteReadOnlyLocation(pathname, {
+        preserveSourceArtifacts: true,
+      });
+      preparedReadOnly.set(pathname, prepared);
+      readSourcePaths.set(pathname, prepared.location);
+      return prepared.location;
+    };
+    try {
+      if (migrationTables.size > 0) {
+        // Admit the whole group before capture: orphan recovery must preserve its
+        // original history before any declared version migration can commit.
+        await withSqliteIntegrityWorkerScope(
+          () => maintenance.assertAdmission(),
+          async () => {
+            const signal = resolveSqliteInspectionSignal() ?? new AbortController().signal;
+            for (const pathname of migrationTables.keys()) {
+              const readLocation = await resolveReadLocation(pathname);
+              using database = openNodeSqliteDatabase(readLocation, { readOnly: true });
               await runSqliteIntegrityOperationInWorker(
                 sqliteIntegrityCheckSteps(
                   database,
-                  prepared.location,
+                  readLocation,
                   undefined,
                   integrityChecks.get(pathname),
                 ),
@@ -321,22 +343,25 @@ export async function backupDoctorMigrationDatabases(params: {
                   beforeResume: () => maintenance.assertAdmission(),
                 },
               );
-            } finally {
-              await prepared.cleanupAsync();
             }
-          }
-        },
-      );
+          },
+        );
+      }
+      return await backupDoctorSqliteDatabases({
+        ...params,
+        verifiedSnapshots,
+        pendingDatabasePaths: [...pending],
+        authority: { assertCurrent: () => maintenance.assertAdmission() },
+        migrationTables: migrationTables.size > 0 ? migrationTables : undefined,
+        readSourcePaths: readSourcePaths.size > 0 ? readSourcePaths : undefined,
+        retainSharedImage,
+        integrityChecks,
+      });
+    } finally {
+      for (const prepared of preparedReadOnly.values()) {
+        await prepared.cleanupAsync();
+      }
     }
-    return backupDoctorSqliteDatabases({
-      ...params,
-      verifiedSnapshots,
-      pendingDatabasePaths: [...pending],
-      authority: { assertCurrent: () => maintenance.assertAdmission() },
-      migrationTables: migrationTables.size > 0 ? migrationTables : undefined,
-      retainSharedImage,
-      integrityChecks,
-    });
   };
   let result: MigrationMessages;
   try {
@@ -386,6 +411,7 @@ export async function backupDoctorSqliteDatabases(params: {
   repair?: { key: string; validate?: (database: DatabaseSync) => void };
   verifiedSnapshots?: readonly BackupSqliteSnapshotFact[];
   migrationTables?: ReadonlyMap<string, readonly string[]>;
+  readSourcePaths?: ReadonlyMap<string, string>;
   integrityChecks?: ReadonlyMap<string, SqliteIntegrityCheckOptions>;
   stateFamilyBackedUp?: true;
   /** Recovery must retain its own verified originals, including on disposable rehearsals. */
@@ -579,17 +605,14 @@ export async function backupDoctorSqliteDatabases(params: {
             "source is outside offline restore custody",
           );
         }
-        const prepared = await prepareSqliteReadOnlyLocation(sourcePath, {
-          preserveSourceArtifacts: true,
-        });
-        try {
-          inspections.set(
+        inspections.set(
+          sourcePath,
+          inspectScopedMigrationTables(
+            params.readSourcePaths?.get(sourcePath) ?? sourcePath,
+            tables,
             sourcePath,
-            inspectScopedMigrationTables(prepared.location, tables, sourcePath),
-          );
-        } finally {
-          await prepared.cleanupAsync();
-        }
+          ),
+        );
       }
     } catch (error) {
       if (!(error instanceof ScopedMigrationSnapshotUnsupportedError)) {
@@ -671,6 +694,7 @@ export async function backupDoctorSqliteDatabases(params: {
     const backup = inspection
       ? await createScopedMigrationSnapshot({
           sourcePath,
+          readSourcePath: params.readSourcePaths?.get(sourcePath),
           targetPath,
           tables: inspection.tables.map((table) => table.name),
           inspection,
