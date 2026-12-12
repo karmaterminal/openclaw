@@ -27,6 +27,7 @@ import type {
   ContinuationRecordPatch,
   ContinuationRecordQuery,
   NewContinuationRecord,
+  NewFailedContinuationRecord,
 } from "./custody-store.types.js";
 
 export const CONTINUATION_RECORDS_TABLE = "continuation_records" as const;
@@ -150,7 +151,9 @@ export function writeRecord(
   }
 }
 
-export function newRecord(input: NewContinuationRecord): ContinuationRecord {
+export function newRecord(
+  input: NewContinuationRecord | NewFailedContinuationRecord,
+): ContinuationRecord {
   return {
     recordId: input.recordId,
     kind: input.kind,
@@ -295,7 +298,9 @@ export function writePlanned(
   );
 }
 
-export function validateNewRecord(input: NewContinuationRecord): string | undefined {
+export function validateNewRecord(
+  input: NewContinuationRecord | NewFailedContinuationRecord,
+): string | undefined {
   if (input.chainId !== undefined && input.kind !== "work") {
     return "only work records carry a chain id";
   }

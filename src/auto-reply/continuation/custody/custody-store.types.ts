@@ -54,13 +54,19 @@ export type NewContinuationRecord = {
   kind: ContinuationRecordKind;
   ownerSessionKey: string;
   chainId?: string;
+  status: ContinuationLiveStatus;
   phase?: string;
   createdAt: number;
+  dueAt?: number;
   stateJson: string;
-} & (
-  | { status: ContinuationLiveStatus; dueAt?: number; attachmentId?: string }
-  | { status: "failed"; failureReason: string; dueAt?: never; attachmentId?: never }
-);
+  attachmentId?: string;
+};
+
+/** A record that ends in the commit that creates it, so nothing ever claims it. */
+export type NewFailedContinuationRecord = Omit<
+  NewContinuationRecord,
+  "status" | "dueAt" | "attachmentId"
+> & { status: "failed"; failureReason: string; dueAt?: never; attachmentId?: never };
 
 /**
  * Fields a revision CAS may change. Terminal statuses set `endedAt` and scrub
@@ -166,7 +172,7 @@ export type ContinuationElection = {
     phase: string;
     stateJson: string;
   }[];
-  create: NewContinuationRecord & { kind: "work"; status: ContinuationLiveStatus };
+  create: NewContinuationRecord & { kind: "work" };
   now: number;
 };
 

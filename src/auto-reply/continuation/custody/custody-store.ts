@@ -45,6 +45,7 @@ import type {
   ContinuationRecordUpdate,
   ContinuationUpdateResult,
   NewContinuationRecord,
+  NewFailedContinuationRecord,
 } from "./custody-store.types.js";
 import type { ContinuationCustodyWorkerOperations } from "./custody-store.worker-contract.js";
 
@@ -230,7 +231,7 @@ async function releaseScrubbedPayloads(
  * stays for the startup reconcile to judge.
  */
 export async function createContinuationRecord(
-  record: NewContinuationRecord,
+  record: NewContinuationRecord | NewFailedContinuationRecord,
   options?: ContinuationCustodyStoreOptions & { payload?: ContinuationCustodyPayloadInput },
 ): Promise<ContinuationCreateResult | ContinuationPayloadConflict> {
   const custody = capture(options);

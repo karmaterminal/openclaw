@@ -16,12 +16,13 @@ import type {
   ContinuationRecordUpdate,
   ContinuationUpdateResult,
   NewContinuationRecord,
+  NewFailedContinuationRecord,
 } from "./custody-store.types.js";
 
 /** Shared-state worker operations owned by continuation custody (RFC §5.4.2). */
 export type ContinuationCustodyWorkerOperations = {
   "continuationCustody.create": {
-    input: { record: NewContinuationRecord };
+    input: { record: NewContinuationRecord | NewFailedContinuationRecord };
     output: ContinuationCreateResult;
   };
   "continuationCustody.update": {

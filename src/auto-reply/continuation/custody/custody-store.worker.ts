@@ -49,6 +49,7 @@ import type {
   ContinuationRecordUpdate,
   ContinuationUpdateResult,
   NewContinuationRecord,
+  NewFailedContinuationRecord,
 } from "./custody-store.types.js";
 import type { ContinuationCustodyWorkerOperations } from "./custody-store.worker-contract.js";
 import {
@@ -95,7 +96,7 @@ export function readContinuationMaintenanceStateInDatabase(db: EngineConnection)
 /** Durable create keyed by owner and kind; an existing record ID is never overwritten. */
 export function createContinuationRecordInDatabase(
   db: EngineConnection,
-  input: NewContinuationRecord,
+  input: NewContinuationRecord | NewFailedContinuationRecord,
 ): ContinuationCreateResult {
   const invalid = validateNewRecord(input);
   if (invalid) {
