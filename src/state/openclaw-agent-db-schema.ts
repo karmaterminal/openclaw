@@ -235,8 +235,8 @@ function ensureAgentSchema(
         created = true;
         return;
       }
-      // Continuation: the deployed fork stamped recipient authority 42 on upstream's 41, so it still
-      // owes upstream's 42 (tool usage) and later steps; its authority table already holds rows.
+      // Frond fleet bridge (not presented): the deployed fork stamped recipient authority 42 on
+      // upstream's 41, so it still owes upstream's 42 (tool usage) and every later step.
       const fromVersion =
         previousVersion === AGENT_TOOL_USAGE_SCHEMA_VERSION &&
         tableExists(db, RECIPIENT_AUTHORITY_TABLE) &&
