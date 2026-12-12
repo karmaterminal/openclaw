@@ -8,7 +8,9 @@ import { bindFreshClientCredentialStore } from "../infra/client-credential-migra
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../state/openclaw-agent-db-contract.js";
 import * as agentSchema from "../state/openclaw-agent-db-schema.js";
+import * as outboxSequenceMigration from "../state/openclaw-agent-outbox-sequence-migration.js";
 import { getOpenClawAgentMigrationSchema } from "../state/openclaw-agent-schema-history.js";
+import { OPENCLAW_AGENT_SCHEMA_V26_SQL } from "../state/openclaw-agent-schema-v25.test-support.js";
 import { withoutAgentToolUsage } from "../state/openclaw-agent-tool-usage-schema.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "../state/openclaw-state-db-contract.js";
 import { getOpenClawStatePredecessorSchema } from "../state/openclaw-state-schema-runtime.js";
@@ -500,17 +502,17 @@ it("refuses activation and keeps rollback possible on restart when completion di
     const content = before.map(({ pathname }) => readContent(pathname));
     const manifestPath = path.join(stores.stateDir, ".upgrade-pair-rollback.json");
     const realFsync = fs.fsyncSync;
-    let sawManifest = false;
     let injected = false;
     {
       using spy = vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
-        if (fs.existsSync(manifestPath)) {
-          sawManifest = true;
-        } else if (sawManifest && !injected) {
-          injected = true;
-          const err = new Error("EIO: completion dir fsync failed") as NodeJS.ErrnoException;
-          err.code = "EIO";
-          throw err;
+        if (!injected && fs.existsSync(manifestPath)) {
+          const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { backupDir: string };
+          if (fs.existsSync(path.join(parsed.backupDir, "committed"))) {
+            injected = true;
+            const err = new Error("EIO: completion dir fsync failed") as NodeJS.ErrnoException;
+            err.code = "EIO";
+            throw err;
+          }
         }
         return realFsync(fd);
       });
@@ -730,5 +732,103 @@ it("keeps pairRollback alive when deferPairRollbackCompletion is set for systemd
     });
     await cleanupSessionStateForTest();
     expect(fs.existsSync(manifestPath)).toBe(false);
+  });
+});
+
+it("captures and restores even a scoped-only agent group before pre-backup orphan repair runs", async () => {
+  await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
+    // Advance shared state to current version so only scoped v26 agents are pending.
+    await withMaintenance(async () => {
+      const stateOnly = versionMigrations(stores, env);
+      await prepareDoctorDatabaseMigrations({
+        ...stateOnly,
+        pendingMigrations: stateOnly.pendingMigrations.filter((e) => e.kind === "state"),
+        pendingDatabasePaths: [stores.state],
+        databasePaths: [],
+        agentDatabaseTargets: [],
+      });
+    });
+    await cleanupSessionStateForTest();
+
+    const healthyPath = path.join(
+      stores.stateDir,
+      "agents",
+      "healthy",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    const brokenPath = path.join(
+      stores.stateDir,
+      "agents",
+      "broken",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    for (const [agentId, pathname] of [
+      ["healthy", healthyPath],
+      ["broken", brokenPath],
+    ] as const) {
+      fs.mkdirSync(path.dirname(pathname), { recursive: true });
+      using db = new DatabaseSync(pathname);
+      db.exec(OPENCLAW_AGENT_SCHEMA_V26_SQL);
+      db.exec(`PRAGMA user_version = 26;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', 26, '${agentId}', 1, 1);
+        DROP TABLE session_pending_inputs;`);
+      if (agentId === "healthy") {
+        db.exec(`PRAGMA foreign_keys = OFF;
+          INSERT INTO session_windows (session_id, session_key, created_at, updated_at)
+            VALUES ('scoped-orphan', 'agent:healthy:missing', 1, 1);`);
+      }
+    }
+    const healthyBefore = fs.readFileSync(healthyPath);
+    const migrate = outboxSequenceMigration.migrateOutboxEnqueueSequenceInTransaction;
+    const failing = fs.realpathSync(brokenPath);
+    using failure = vi
+      .spyOn(outboxSequenceMigration, "migrateOutboxEnqueueSequenceInTransaction")
+      .mockImplementation((database) => {
+        if (database.location() === failing) {
+          throw new Error("synthetic scoped-group version failure");
+        }
+        return migrate(database);
+      });
+
+    await withMaintenance(async () => {
+      await expect(
+        prepareDoctorDatabaseMigrations({
+          env,
+          pendingDatabasePaths: [healthyPath, brokenPath],
+          pendingMigrations: [
+            {
+              kind: "agent",
+              path: healthyPath,
+              foundVersion: 26,
+              supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+            },
+            {
+              kind: "agent",
+              path: brokenPath,
+              foundVersion: 26,
+              supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+            },
+          ],
+          databasePaths: [healthyPath, brokenPath],
+          agentDatabaseTargets: [
+            { agentId: "healthy", path: healthyPath, realPath: healthyPath, source: "disk" },
+            { agentId: "broken", path: brokenPath, realPath: brokenPath, source: "disk" },
+          ],
+        }),
+      ).rejects.toThrow(/synthetic scoped-group version failure/);
+    });
+    expect(failure).toHaveBeenCalled();
+    await cleanupSessionStateForTest();
+    expect(readVersion(healthyPath)).toBe(26);
+    using reader = new DatabaseSync(healthyPath, { readOnly: true });
+    expect(
+      reader
+        .prepare("SELECT session_id FROM session_windows WHERE session_id = 'scoped-orphan'")
+        .get(),
+    ).toEqual({ session_id: "scoped-orphan" });
+    expectBytesEqual(fs.readFileSync(healthyPath), healthyBefore, healthyPath);
   });
 });

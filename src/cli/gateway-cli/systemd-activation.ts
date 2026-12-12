@@ -172,10 +172,30 @@ export async function prepareSystemdGatewayActivation(params: {
             await import("../../state/openclaw-state-db.js");
           const { migrateLegacyMediaPersistence } =
             await import("../../infra/state-migrations.media-persistence.js");
-          report(await prepareOpenClawStateDatabaseSchema({ env: process.env }, "doctor"));
-          report(
-            await migrateLegacyMediaPersistence({ env: process.env, preparedDiscovery: discovery }),
+          const statePrep = await prepareOpenClawStateDatabaseSchema(
+            { env: process.env },
+            "doctor",
           );
+          report(statePrep);
+          const mediaPrep = await migrateLegacyMediaPersistence({
+            env: process.env,
+            preparedDiscovery: discovery,
+          });
+          report(mediaPrep);
+          if (
+            prepared.pairRollback &&
+            (prepared.warnings.length > 0 ||
+              statePrep.warnings.length > 0 ||
+              mediaPrep.warnings.length > 0 ||
+              statePrep.failure !== undefined ||
+              mediaPrep.failure !== undefined)
+          ) {
+            const messages = [...prepared.warnings, ...statePrep.warnings, ...mediaPrep.warnings];
+            throw new Error(
+              messages.join("\n") || "Systemd activation fallback migration reported failure.",
+              { cause: statePrep.failure ?? mediaPrep.failure },
+            );
+          }
           completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
         } catch (fallbackError) {
           if (prepared.pairRollback) {

@@ -207,11 +207,12 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
   }
 
   const realFsync = fs.fsyncSync;
+  const committedPath = path.join(rollback!.backupDir, "committed");
   let injected = false;
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
-    if (!injected && !fs.existsSync(rollback!.manifestPath)) {
+    if (!injected && fs.existsSync(committedPath)) {
       injected = true;
-      const err = new Error("EIO: dir fsync failed after unlink") as NodeJS.ErrnoException;
+      const err = new Error("EIO: commit dir fsync failed") as NodeJS.ErrnoException;
       err.code = "EIO";
       throw err;
     }
@@ -269,14 +270,13 @@ it("treats post-commit inner-manifest cleanup fsync EIO as a warning rather than
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  const innerManifest = path.join(rollback!.backupDir, "manifest.json");
   const warnings: string[] = [];
   const realFsync = fs.fsyncSync;
   let injected = false;
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
-    if (!injected && !fs.existsSync(rollback!.manifestPath) && !fs.existsSync(innerManifest)) {
+    if (!injected && !fs.existsSync(rollback!.manifestPath)) {
       injected = true;
-      const err = new Error("EIO: backupDir fsync failed after commit") as NodeJS.ErrnoException;
+      const err = new Error("EIO: post-commit stateDir fsync failed") as NodeJS.ErrnoException;
       err.code = "EIO";
       throw err;
     }
@@ -288,6 +288,96 @@ it("treats post-commit inner-manifest cleanup fsync EIO as a warning rather than
   ).not.toThrow();
   expect(injected).toBe(true);
   expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+});
+
+it("never restores over a committed upgrade when inner manifest unlink fails during completion", async () => {
+  const stateDir = makeTempDir("pair-rollback-commit-unambiguous-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const s = String(target);
+    if (s.endsWith("manifest.json") || s === rollback!.backupDir) {
+      const err = new Error("EIO: inner manifest unlink failed") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realRm(target, opts);
+  });
+
+  const warnings: string[] = [];
+  completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) });
+  vi.restoreAllMocks();
+  expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+
+  // Subsequent runtime accepts new writes after committed upgrade.
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'post-upgrade-write'");
+  }
+
+  // Next start MUST see the durable commit record and NEVER restore over post-upgrade writes!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(readMarker(dbA)).toBe("post-upgrade-write");
+  expect(readMarker(dbB)).toBe("after-b");
+});
+
+it("never re-restores over new writes when inner manifest unlink fails during restore", async () => {
+  const stateDir = makeTempDir("pair-rollback-restore-unambiguous-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'half-migrated-a'");
+  }
+
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const s = String(target);
+    if (s.endsWith("manifest.json") || s === rollback!.backupDir) {
+      const err = new Error("EIO: restore cleanup failed") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realRm(target, opts);
+  });
+
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).resolves.toBe(true);
+  vi.restoreAllMocks();
+  expect(readMarker(dbA)).toBe("before-a");
+
+  // Old runtime resumes and writes new data.
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'old-runtime-new-write'");
+  }
+
+  // Next start MUST NOT re-restore over the old runtime's new writes!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(readMarker(dbA)).toBe("old-runtime-new-write");
 });
 
 it("fails closed when scanning stateDir for inner rollback manifests hits an I/O error", () => {

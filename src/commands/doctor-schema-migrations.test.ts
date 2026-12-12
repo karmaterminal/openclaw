@@ -536,21 +536,27 @@ it("bounds the version phase and restores a committed member when a later migrat
       });
     });
     expect(failure).toHaveBeenCalledTimes(migrations.length);
-    expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(
-      OPENCLAW_AGENT_SCHEMA_VERSION,
-    );
-    expect(
-      database
-        .prepare("SELECT name FROM sqlite_schema WHERE name = 'session_pending_inputs'")
-        .all(),
-    ).toEqual([]);
+    database.close();
+    {
+      using restoredMain = new DatabaseSync(pathname, { readOnly: true });
+      expect(restoredMain.prepare("PRAGMA user_version").get()?.user_version).toBe(26);
+      expect(
+        restoredMain
+          .prepare("SELECT name FROM sqlite_schema WHERE name = 'session_pending_inputs'")
+          .all(),
+      ).toEqual([]);
+      expect(
+        restoredMain
+          .prepare(
+            "SELECT rowid AS enqueue_sequence, * FROM context_engine_turn_outbox ORDER BY rowid",
+          )
+          .all(),
+      ).toEqual(originalOutbox);
+    }
     {
       using broken = new DatabaseSync(failedMigration.path, { readOnly: true });
       expect(broken.prepare("PRAGMA user_version").get()?.user_version).toBe(26);
     }
-    expect(
-      database.prepare("SELECT * FROM context_engine_turn_outbox ORDER BY enqueue_sequence").all(),
-    ).toEqual(originalOutbox);
     const archive = fs
       .readdirSync(path.dirname(pathname))
       .find((name) => name.endsWith(".scoped.bak"));
@@ -562,13 +568,16 @@ it("bounds the version phase and restores a committed member when a later migrat
 
     // Explicit recovery of the failed group must preserve subsequent writes by
     // unrelated owners while restoring the first member's original outbox.
-    database.exec(`UPDATE cache_entries SET value_json = '"later owner write"'
-      WHERE scope = 'migration-proof'`);
+    {
+      using writer = new DatabaseSync(pathname);
+      writer.exec(`UPDATE cache_entries SET value_json = '"later owner write"'
+        WHERE scope = 'migration-proof'`);
+    }
     await restoreDoctorMigrationBackup({ sourcePath: pathname, backupPath, env: state.env });
-    expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(26);
     {
       // Node 24.19 retains stale SELECT * metadata across another handle's table rebuild.
       using restored = new DatabaseSync(pathname, { readOnly: true });
+      expect(restored.prepare("PRAGMA user_version").get()?.user_version).toBe(26);
       expect(restored.prepare(outboxSchemaQuery).all()).toEqual(originalOutboxSchema);
       expect(
         restored
@@ -577,11 +586,12 @@ it("bounds the version phase and restores a committed member when a later migrat
           )
           .all(),
       ).toEqual(originalOutbox);
+      expect(
+        restored
+          .prepare("SELECT value_json FROM cache_entries WHERE scope = 'migration-proof'")
+          .get()?.value_json,
+      ).toBe('"later owner write"');
     }
-    expect(
-      database.prepare("SELECT value_json FROM cache_entries WHERE scope = 'migration-proof'").get()
-        ?.value_json,
-    ).toBe('"later owner write"');
 
     await withAgentDatabaseMaintenanceLease({ env: state.env }, async () => {
       agentSchema.ensureOpenClawAgentDatabaseSchema(database, {
