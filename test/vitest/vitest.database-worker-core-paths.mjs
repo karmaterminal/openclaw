@@ -791,6 +791,7 @@ export const databaseWorkerCoreTestFiles = [
   "src/auto-reply/dispatch.block-streaming-recovery.test.ts",
   "src/auto-reply/continuation/custody/custody-store.test.ts",
   "src/auto-reply/continuation/custody/custody-readiness.test.ts",
+  "src/auto-reply/continuation/custody/fold-cohort-rollback.cross-build.test.ts",
   "src/auto-reply/continuation/custody/fold-cohort-rollback.test.ts",
   // Continuation delegate store suites on real continuation custody.
   "src/auto-reply/continuation/delegate-store.test.ts",
