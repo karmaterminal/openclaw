@@ -81,7 +81,7 @@ export function hasTerminalSubagentRunForChildSession(
   agentId: string,
 ): boolean {
   const latest = latestSubagentRun(getSubagentRunsForChildSession(sessionKey, agentId));
-  return latest !== undefined && hasSubagentRunEnded(latest);
+  return latest !== undefined && hasSubagentRunEnded(latest) && latest.pauseReason === undefined;
 }
 
 /** Follow delegated ancestry until the exact owner of an independent turn. */
