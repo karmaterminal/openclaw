@@ -5,9 +5,7 @@ import { zstdDecompressSync } from "node:zlib";
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
 import {
   admitModelRequestBody,
-  modelRequestBodyState,
   prepareModelRequestBody,
-  serializeModelRequestBody,
 } from "@openclaw/ai/internal/model-request-body";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SUMMARIZATION_SYSTEM_PROMPT } from "../../../packages/agent-core/src/harness/compaction/summarization-prompts.js";
@@ -15,6 +13,7 @@ import type { OpenClawConfig } from "../../config/types.js";
 import { streamSimple } from "../../llm/stream.js";
 import type { Context, Model } from "../../llm/types.js";
 import { resetSovereignRedactionForTests } from "../../logging/sovereign-redaction.js";
+import { wrapStreamFnWithProviderPromptState } from "../embedded-agent-runner/provider-prompt-state.js";
 import type { StreamFn } from "../runtime/index.js";
 import { buildConfiguredAgentSystemPrompt } from "../system-prompt-config.js";
 import { makeProviderModelFixture } from "../test-helpers/provider-model-fixture.js";
@@ -765,7 +764,7 @@ describe.skipIf(process.platform === "win32")("provider request check on the sen
     ]);
   });
 
-  it("forwards the transport finalizer through delegated and fallback encoders on success, error, and cancellation", async () => {
+  it("forwards the transport finalizer through the real outer provider-prompt-state encoder and fallback encoder on success, error, and cancellation", async () => {
     const model = modelFor("openai-responses");
     const { prompt, spans } = await renderMain();
     const runWith = async (params: {
@@ -777,59 +776,80 @@ describe.skipIf(process.platform === "win32")("provider request check on the sen
       if (params.abort) {
         controller.abort(new Error("transport cancelled"));
       }
-      let finalizedPayload: unknown;
+      let finalizerCalls = 0;
+      let wireSent = 0;
       let encodedText = "";
       const transport: StreamFn = async (routed, _context, options) => {
-        if (params.delegated && options) {
-          const state = modelRequestBodyState(options);
-          const previous = state.encode;
-          state.encode = async (payload, finalizePayload) =>
-            previous
-              ? await previous(payload, finalizePayload)
-              : serializeModelRequestBody(finalizePayload ? finalizePayload(payload) : payload);
-        }
         const encodeBody = prepareModelRequestBody(options, (value) => {
-          const result = params.finalize(value);
-          finalizedPayload = result;
-          return result;
+          finalizerCalls += 1;
+          return params.finalize(value);
         });
         const encoded = await encodeBody({
           model: routed.id,
           instructions: prompt,
           input: [{ role: "user", content: "hello" }],
         });
-        if (options?.signal?.aborted) {
-          throw options.signal.reason;
-        }
+        options?.signal?.throwIfAborted();
+        wireSent += 1;
         encodedText = new TextDecoder().decode(encoded.body);
-        throw new Error("transport-checked-ok");
+        return {
+          async *[Symbol.asyncIterator]() {},
+          result: async () => ({
+            role: "assistant",
+            content: [{ type: "text", text: "ok" }],
+            api: routed.api,
+            provider: routed.provider,
+            model: routed.id,
+            stopReason: "stop",
+            timestamp: 0,
+            usage: {
+              input: 0,
+              output: 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+              totalTokens: 0,
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+            },
+          }),
+        } as unknown as Awaited<ReturnType<StreamFn>>;
       };
-      const checked = wrapStreamFnWithSovereignRequestCheck(transport, {
+      const sovereignChecked = wrapStreamFnWithSovereignRequestCheck(transport, {
         sessionAgentId: "main",
         sovereignSpans: () => spans,
       });
+      // Production wrapper order (attempt-stream-settle.ts): wrapStreamFnWithProviderPromptState
+      // installs bodyState.encode BEFORE calling wrapStreamFnWithSovereignRequestCheck so
+      // checkedEncode executes its delegated `await encode(payload, finalizePayload)` branch.
+      const streamFn = params.delegated
+        ? wrapStreamFnWithProviderPromptState({
+            streamFn: sovereignChecked,
+            state: {},
+            effectiveContextTokenBudget: 200_000,
+          })
+        : sovereignChecked;
       return {
-        promise: checked(
+        promise: streamFn(
           model,
           { systemPrompt: prompt, messages: [] },
           { apiKey: "synthetic-key", signal: controller.signal },
         ),
-        getResult: () => ({ finalizedPayload, encodedText }),
+        getResult: () => ({ finalizerCalls, wireSent, encodedText }),
       };
     };
 
-    for (const delegated of [false, true]) {
-      // Success: finalizer runs once and its finalized fields reach the checked wire bytes.
+    for (const delegated of [true, false]) {
+      // Success: finalizer runs once, finalized bytes pass the sovereign check and reach the wire.
       const ok = await runWith({
         delegated,
         finalize: (value) => ({ ...(value as Record<string, unknown>), finalized: true }),
       });
-      await expect(ok.promise).rejects.toThrow("transport-checked-ok");
-      expect(ok.getResult().finalizedPayload).toMatchObject({ finalized: true });
+      await ok.promise;
+      expect(ok.getResult().finalizerCalls).toBe(1);
+      expect(ok.getResult().wireSent).toBe(1);
       expect(ok.getResult().encodedText).toContain('"finalized":true');
       expect(ok.getResult().encodedText).toContain(SENTINEL);
 
-      // Error: finalizer failure propagates directly instead of being masked.
+      // Error: finalizer failure propagates directly with zero wire sends.
       const err = await runWith({
         delegated,
         finalize: () => {
@@ -837,8 +857,9 @@ describe.skipIf(process.platform === "win32")("provider request check on the sen
         },
       });
       await expect(err.promise).rejects.toThrow("finalizer-boom");
+      expect(err.getResult().wireSent).toBe(0);
 
-      // Error: finalizer that alters a sovereign span is refused by the post-encode check.
+      // Error: finalizer that alters a sovereign span is refused before send.
       const altered = await runWith({
         delegated,
         finalize: (value) => ({
@@ -850,15 +871,21 @@ describe.skipIf(process.platform === "win32")("provider request check on the sen
         code: "transform_altered",
         details: { site: "provider_request" },
       });
+      expect(altered.getResult().wireSent).toBe(0);
 
-      // Cancellation: finalizer still runs cleanly and abort reason propagates without finalizer-missing error.
+      // Cancellation: pre-aborted signal aborts cleanly with zero wire sends and never raises
+      // "Model request encoder did not apply its finalizer". In the real delegated encoder
+      // (provider-prompt-state.ts), throwIfAborted() runs before the finalizer.
       const cancelled = await runWith({
         delegated,
         abort: true,
         finalize: (value) => ({ ...(value as Record<string, unknown>), cancelled: true }),
       });
       await expect(cancelled.promise).rejects.toThrow("transport cancelled");
-      expect(cancelled.getResult().finalizedPayload).toMatchObject({ cancelled: true });
+      expect(cancelled.getResult().wireSent).toBe(0);
+      if (delegated) {
+        expect(cancelled.getResult().finalizerCalls).toBe(0);
+      }
     }
   });
 });

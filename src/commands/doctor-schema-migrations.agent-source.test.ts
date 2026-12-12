@@ -282,10 +282,23 @@ it("refuses an unsupported agent in a launcher trial before checkpointing live W
   });
 });
 
-it("admits a supported v42 agent with a hot rollback journal through Doctor and refuses an invalid/mismatched journal", async () => {
-  // Valid hot rollback journal on a supported v42 store: Doctor's journal-aware admission
-  // must recover the prepared read-only copy instead of failing on a raw live read.
-  await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
+it("admits a supported fork-42 agent with a hot rollback journal through Doctor and refuses an unrecoverable super-journal on an otherwise-admissible fork-42", async () => {
+  const appendSuperJournalPointer = (journalPath: string, superJournalPath: string): void => {
+    const name = Buffer.from(superJournalPath, "utf8");
+    const trailer = Buffer.alloc(4 + name.length + 4 + 4 + 8);
+    name.copy(trailer, 4);
+    trailer.writeUInt32BE(name.length, 4 + name.length);
+    let checksum = 0;
+    for (const byte of name) {
+      checksum = (checksum + byte) >>> 0;
+    }
+    trailer.writeUInt32BE(checksum, 8 + name.length);
+    Buffer.from([0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7]).copy(trailer, 12 + name.length);
+    fs.appendFileSync(journalPath, trailer);
+  };
+
+  // Positive control: valid hot rollback journal on a fleet fork-42 store migrates cleanly.
+  await withPreUpgradeStores({ main: "fork-42" }, async (stores, env) => {
     const agentPath = stores.agents.main!;
     {
       using database = new DatabaseSync(agentPath);
@@ -318,17 +331,47 @@ it("admits a supported v42 agent with a hot rollback journal through Doctor and 
     ).toEqual({ value_json: '"committed-row"' });
   });
 
-  // Invalid / mismatched hot rollback journal: must still refuse before either DB migrates.
-  await withPreUpgradeStores({ main: "valid", broken: "unsupported" }, async (stores, env) => {
-    const brokenPath = stores.agents.broken!;
-    fs.writeFileSync(`${brokenPath}-journal`, Buffer.alloc(512, 0xff));
+  // Negative control: an otherwise-admissible fleet fork-42 store whose ONLY defect is an
+  // unrecoverable hot rollback journal (referencing a super-journal) must refuse before either
+  // DB advances, leave the live family and journal bytes untouched, and succeed once that bad
+  // journal is removed.
+  await withPreUpgradeStores({ main: "fork-42" }, async (stores, env) => {
+    const agentPath = stores.agents.main!;
+    {
+      using database = new DatabaseSync(agentPath);
+      database.exec(`
+        PRAGMA journal_mode = DELETE;
+        INSERT INTO cache_entries (scope, key, value_json, updated_at)
+          VALUES ('doctor-bad-journal', 'kept', '"committed-row"', 1);
+      `);
+    }
+    const crash = `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(agentPath)});
+      db.exec("PRAGMA cache_size = 1; BEGIN; UPDATE cache_entries SET value_json = json_quote(hex(randomblob(65536))) WHERE scope = 'doctor-bad-journal';");
+      process.kill(process.pid, "SIGKILL");`;
+    spawnSync(process.execPath, ["-e", crash]);
+    const journalPath = `${agentPath}-journal`;
+    const superJournalPath = path.join(path.dirname(agentPath), "openclaw-agent-mj000000900");
+    fs.writeFileSync(superJournalPath, "super-journal");
+    appendSuperJournalPointer(journalPath, superJournalPath);
+
     const before = captureFamilies(stores);
+    const journalBefore = fs.readFileSync(journalPath);
     await withMaintenance(async () => {
       await expect(prepareDoctorDatabaseMigrations(versionMigrations(stores, env))).rejects.toThrow(
-        /ambiguous schema 42|malformed|disk I\/O|corrupt/i,
+        /super-journal.*cannot be recovered privately/iu,
       );
     });
     await expectFamiliesUnchanged(stores, before);
+    expectBytesEqual(fs.readFileSync(journalPath), journalBefore, journalPath);
+
+    // Same DB without the unrecoverable journal is admitted and migrates cleanly.
+    fs.rmSync(journalPath);
+    fs.rmSync(superJournalPath);
+    await withMaintenance(async () => {
+      await prepareDoctorDatabaseMigrations(versionMigrations(stores, env));
+    });
+    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
+    expect(readVersion(agentPath)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
   });
 });
 
