@@ -33,6 +33,7 @@ import {
 import { materializeV21WorkerAgentDatabase } from "./openclaw-agent-schema-v21.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "./openclaw-agent-schema-v24.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
+import { AGENT_TOOL_USAGE_SQL } from "./openclaw-agent-tool-usage-schema.js";
 import { withoutAgentTrajectoryArchive } from "./openclaw-agent-trajectory-archive-schema.js";
 import {
   assertOpenClawMigrationWitnessPreserved,
@@ -598,6 +599,210 @@ describe("openclaw agent database", () => {
     },
   );
 
+  // The deployed fork builds (test/fixtures/sqlite/README.md) stamped recipient authority 42 on
+  // upstream's 41 before upstream took 42 for tool usage. That store still owes upstream's 42-48:
+  // it converges on the layout upstream's 41 reaches, keeps every row, and a second run is a no-op.
+  it("migrates the fleet's fork-42 database through upstream's 42-48 and keeps its authority", async () => {
+    const read = (handle: EngineConnection) => {
+      const database = requireNativeSqliteDatabase(handle);
+      const tables = database
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all()
+        .map(({ name }) => String(name));
+      return {
+        markers: readSchemaMarkers(handle),
+        catalog: database
+          .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")
+          .all(),
+        counts: Object.fromEntries(
+          tables.map((table) => [
+            table,
+            database.prepare(`SELECT count(*) AS n FROM "${table}"`).get()?.n,
+          ]),
+        ),
+        authority: database.prepare("SELECT * FROM session_recipient_authority").all(),
+      };
+    };
+    const upstreamEnv = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    stageAgentDatabase(upstreamEnv, readCapturedAgentSchema("openclaw-agent-schema-v41.sql"), 41);
+    const upstream = read(
+      (await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env: upstreamEnv })).db,
+    );
+    closeOpenClawAgentDatabasesForTest();
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const before = (() => {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      return read(database);
+    })();
+
+    const migrated = read(
+      (await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env })).db,
+    );
+
+    expect(migrated.markers).toEqual({
+      userVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+      schemaVersion: AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+    });
+    expect(migrated.catalog).toEqual(upstream.catalog);
+    expect(migrated.counts).toMatchObject(before.counts);
+    expect(migrated.counts).toEqual({ ...upstream.counts, session_recipient_authority: 1 });
+    expect(migrated.authority).toEqual([
+      { session_key: AUTHORITY.sessionKey, epoch: AUTHORITY.epoch, created_at: 1, updated_at: 2 },
+    ]);
+    closeOpenClawAgentDatabasesForTest();
+    expect(
+      read((await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env })).db),
+    ).toEqual(migrated);
+  });
+
+  it("skips the recipient-authority data conversion on a recognized fork-42 database", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const importedKey = "agent:main:imported";
+    const importedEntryJson = JSON.stringify({
+      sessionId: "imported-session",
+      updatedAt: 5,
+      recipientAuthorityEpoch: "11111111-2222-4333-8444-555555555555",
+    });
+    const { DatabaseSync } = requireNodeSqlite();
+    {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      database
+        .prepare(
+          "INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at) VALUES (?, ?, ?, 5)",
+        )
+        .run(importedKey, "imported-session", importedEntryJson);
+      database.exec("UPDATE session_nodes SET entry_valid = 1");
+    }
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    const native = requireNativeSqliteDatabase(migrated.db);
+    expect(
+      native.prepare("SELECT * FROM session_recipient_authority ORDER BY session_key").all(),
+    ).toEqual([
+      { session_key: AUTHORITY.sessionKey, epoch: AUTHORITY.epoch, created_at: 1, updated_at: 2 },
+    ]);
+    expect(
+      native.prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?").get(importedKey),
+    ).toEqual({ entry_json: importedEntryJson });
+  });
+
+  it.each([
+    {
+      shape: "both schema-42 tables",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") + "\n" + AGENT_TOOL_USAGE_SQL,
+      seedAuthority: true,
+      refusal: /ambiguous schema 42/u,
+    },
+    {
+      shape: "a noncanonical fork-42 recipient-authority table",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-v41.sql") +
+        "\nCREATE TABLE session_recipient_authority (session_key TEXT PRIMARY KEY, epoch TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+      seedAuthority: false,
+      refusal: /noncanonical fork-42/u,
+    },
+    {
+      shape: "a fork-42 recipient-authority table with an unexpected UNIQUE index",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE UNIQUE INDEX idx_bad_authority_epoch ON session_recipient_authority(epoch);",
+      seedAuthority: false,
+      refusal: /noncanonical fork-42/u,
+    },
+  ])("refuses $shape before any write", async ({ ddl, seedAuthority, refusal }) => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(env, ddl(), 42);
+    if (seedAuthority) {
+      const { DatabaseSync } = requireNodeSqlite();
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+    }
+    const bytes = fs.readFileSync(databasePath);
+    await expect(
+      migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+    ).rejects.toThrow(refusal);
+    expect(fs.readFileSync(databasePath)).toEqual(bytes);
+  });
+
+  it("verifies preservation across a fleet fork-42 to 49 migration while rejecting malformed 42 stores", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const owner = { role: "agent" as const, agentId: "main" };
+    const before = (() => {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      return captureOpenClawMigrationWitness(database, owner);
+    })();
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    const native = requireNativeSqliteDatabase(migrated.db);
+    expect(() =>
+      assertOpenClawMigrationWitnessPreserved(
+        before,
+        captureOpenClawMigrationWitness(native, owner),
+      ),
+    ).not.toThrow();
+
+    native.exec(
+      "INSERT INTO agent_tool_usage (tool_id, score, updated_at) VALUES ('unexpected', 1.0, 1)",
+    );
+    expect(() =>
+      assertOpenClawMigrationWitnessPreserved(
+        before,
+        captureOpenClawMigrationWitness(native, owner),
+      ),
+    ).toThrow(/unclassified database content/u);
+
+    for (const malformed of [
+      readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") + "\n" + AGENT_TOOL_USAGE_SQL,
+      readCapturedAgentSchema("openclaw-agent-schema-v41.sql") +
+        "\nCREATE TABLE session_recipient_authority (session_key TEXT PRIMARY KEY, epoch TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE UNIQUE INDEX idx_bad_authority_epoch ON session_recipient_authority(epoch);",
+    ]) {
+      const badEnv = { OPENCLAW_STATE_DIR: createTempStateDir() };
+      const badPath = stageAgentDatabase(badEnv, malformed, 42);
+      using badDb = new DatabaseSync(badPath, { readOnly: true });
+      expect(() => captureOpenClawMigrationWitness(badDb, owner)).toThrow();
+    }
+  });
+
   // A current database crosses no step: the owner re-runs without touching authority or sessions.
   it("leaves a current recipient-authority database unchanged", async () => {
     const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
@@ -652,6 +857,12 @@ describe("openclaw agent database", () => {
       version: 41,
       ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v40.sql"),
       refusal: /session_transcript_active_event_facts/u,
+    },
+    {
+      shape: "a 42 holding upstream's 41",
+      version: 42,
+      ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      refusal: /agent_tool_usage/u,
     },
     {
       shape: "a 43 holding upstream's 42",

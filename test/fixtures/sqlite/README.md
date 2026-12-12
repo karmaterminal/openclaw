@@ -44,6 +44,14 @@ DDL of upstream's schemas 39 to 45: Git blobs `2e1c9fa973` (commit `b8b054c13a`)
 `3fa253a2dc`, unchanged through `d31aefeac1`) of `src/state/openclaw-agent-schema.sql`. They are
 the pre-46 inputs to the recipient-authority migration tests.
 
+`openclaw-agent-schema-fork-v42.sql` is the identical agent DDL of all three deployed fork-42
+builds (`ab5a30ea79b776f149e24b1fccab9e79b0a5d299`,
+`f9fcd3a5dd9c1c0eb6ad55c5b8e09fe62b0de306` and
+`41dbb17d266d1a393c282d9b580fad378de9579d`): Git blob
+`3e986158359a7b6f48d018a100953886cfe6cb16`, SHA-256
+`300516564f4d8bf26fa0310edf220c935d9ed324f810f26769e39304e66da772`.
+It is upstream v41 plus only the `session_recipient_authority` table.
+
 `openclaw-state-v2026.7.1-2.sqlite.gz` is a deterministic fixture for the
 shared state database created by OpenClaw tag `v2026.7.1-2` at commit
 `0790d9f593ad30c940ed93b5872a8cf6d6f3cf8c`.

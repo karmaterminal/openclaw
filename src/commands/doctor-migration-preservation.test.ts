@@ -326,3 +326,236 @@ it("binds semantic preservation to original backups across a partial migration a
       await maintenance?.release();
     }
   }));
+
+it("verifies sealed preservation across a fleet fork-42 agent upgrade through Doctor", () =>
+  withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    const agentPath = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
+    openOpenClawStateDatabase({ env: state.env })
+      .db.prepare(
+        "INSERT INTO agent_databases (agent_id, path, schema_version, last_seen_at) VALUES ('main', ?, 42, 1)",
+      )
+      .run(agentPath);
+    await closeOpenClawStateDatabaseAsync();
+    await fs.mkdir(path.dirname(agentPath), { recursive: true });
+    {
+      using database = new DatabaseSync(agentPath);
+      database.exec(
+        await fs.readFile(
+          new URL("../../test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      database.exec(`
+        PRAGMA user_version = 42;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', 42, 'main', 1, 1);
+        INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+        INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at)
+          VALUES ('agent:main:main', 'kept', '{"sessionId":"kept","updatedAt":1}', 1);
+        UPDATE session_nodes SET entry_valid = 1;
+        INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at)
+          VALUES ('agent:main:main', '0195f1e0-1234-4abc-8def-0123456789ab', 1, 2);
+      `);
+    }
+    await fs.chmod(agentPath, 0o600);
+    const { prepareDoctorDatabaseMigrations } = await import("./doctor-schema-migrations.js");
+    const runtime = createThrowingTestRuntime();
+    const maintenance = await beginDoctorMaintenance({
+      root: null,
+      options: { repair: true, nonInteractive: true },
+      runtime,
+    });
+    expect(maintenance).toBeDefined();
+    try {
+      await maintenance!.run(async () => {
+        const scope = getOpenClawDatabaseMaintenanceScope()!;
+        const capture = async (runId: string) => {
+          await closeOpenClawStateDatabaseAsync();
+          const captured = await captureUpdateRecoveryBaseline({
+            runId,
+            installRoot: process.cwd(),
+            env: state.env,
+            drivers: [],
+            assertCurrent: scope.assertAdmission,
+            acquisition: { mode: "maintenance-owner" },
+          });
+          return captured.ref;
+        };
+        const original = await capture("fork42-original");
+        const migration = {
+          kind: "agent" as const,
+          agentId: "main",
+          path: agentPath,
+          foundVersion: 42,
+          supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+        };
+        const prepared = await prepareDoctorDatabaseMigrations({
+          env: state.env,
+          pendingMigrations: [migration],
+          pendingDatabasePaths: [agentPath],
+          databasePaths: [agentPath],
+          agentDatabaseTargets: [
+            { agentId: "main", path: agentPath, realPath: agentPath, source: "disk" },
+          ],
+        });
+        expect(prepared.warnings).toEqual([]);
+        const { openOpenClawAgentDatabase } = await import("../state/openclaw-agent-db.js");
+        openOpenClawAgentDatabase({ agentId: "main", env: state.env });
+        await closeOpenClawAgentDatabasesAsync();
+        await closeOpenClawStateDatabaseAsync();
+        const candidate = await capture("fork42-candidate");
+        const result = await inspectDoctorMigrationPreservation({ original, candidate });
+        expect(result).toMatchObject({
+          status: "preserved-with-warnings",
+          activationAuthorized: false,
+        });
+        expect(result.databases).toBeGreaterThanOrEqual(2);
+      });
+    } finally {
+      await maintenance?.release();
+    }
+  }));
+
+it("verifies sealed preservation across a paired fleet state-39 and fork-42 agent upgrade through Doctor", () =>
+  withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    const { getOpenClawStatePredecessorSchema, getOpenClawStateRuntimeSchema } =
+      await import("../state/openclaw-state-schema-runtime.js");
+    const { OPENCLAW_STATE_SCHEMA_VERSION } =
+      await import("../state/openclaw-state-db-contract.js");
+    const stateHandle = openOpenClawStateDatabase({ env: state.env });
+    const statePath = stateHandle.path;
+    await closeOpenClawStateDatabaseAsync();
+
+    const agentPath = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
+    await fs.mkdir(path.dirname(agentPath), { recursive: true });
+    for (const suffix of ["", "-wal", "-shm", "-journal", ".seal"]) {
+      await fs.rm(statePath + suffix, { force: true });
+    }
+    {
+      using database = new DatabaseSync(statePath);
+      database.exec(
+        getOpenClawStateRuntimeSchema(
+          { includeVersionLazyAdditiveTables: false, includeAgentDeletionJournal: false },
+          getOpenClawStatePredecessorSchema(39),
+        ),
+      );
+      database.exec(`
+        PRAGMA user_version = 39;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, app_version, created_at, updated_at)
+          VALUES ('primary', 'global', 39, NULL, '2026.11.2', 1, 1);
+        INSERT INTO config_machine_state (state_key, value_json, updated_at_ms)
+          VALUES ('cron.defaultStoreKey', '"/kept/jobs.json"', 1);
+      `);
+      database
+        .prepare(
+          "INSERT INTO agent_databases (agent_id, path, schema_version, last_seen_at) VALUES ('main', ?, 42, 1)",
+        )
+        .run(agentPath);
+    }
+    await fs.chmod(statePath, 0o600);
+    {
+      using database = new DatabaseSync(agentPath);
+      database.exec(
+        await fs.readFile(
+          new URL("../../test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      database.exec(`
+        PRAGMA user_version = 42;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', 42, 'main', 1, 1);
+        INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+        INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at)
+          VALUES ('agent:main:main', 'kept', '{"sessionId":"kept","updatedAt":1}', 1);
+        UPDATE session_nodes SET entry_valid = 1;
+        INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at)
+          VALUES ('agent:main:main', '0195f1e0-1234-4abc-8def-0123456789ab', 1, 2);
+      `);
+    }
+    await fs.chmod(agentPath, 0o600);
+
+    // Unrelated malformed state-39 store (missing worker_environments) must still be rejected.
+    {
+      using badState = new DatabaseSync(":memory:");
+      badState.exec(
+        getOpenClawStateRuntimeSchema(
+          { includeVersionLazyAdditiveTables: false, includeAgentDeletionJournal: false },
+          getOpenClawStatePredecessorSchema(39),
+        ),
+      );
+      badState.exec(`
+        DROP TABLE worker_environments;
+        PRAGMA user_version = 39;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'global', 39, NULL, 1, 1);
+      `);
+      expect(() => captureOpenClawMigrationWitness(badState, { role: "global" })).toThrow(
+        /worker_environments/u,
+      );
+    }
+
+    const { prepareDoctorDatabaseMigrations } = await import("./doctor-schema-migrations.js");
+    const runtime = createThrowingTestRuntime();
+    const maintenance = await beginDoctorMaintenance({
+      root: null,
+      options: { repair: true, nonInteractive: true },
+      runtime,
+    });
+    expect(maintenance).toBeDefined();
+    try {
+      await maintenance!.run(async () => {
+        const scope = getOpenClawDatabaseMaintenanceScope()!;
+        const capture = async (runId: string) => {
+          await closeOpenClawStateDatabaseAsync();
+          const captured = await captureUpdateRecoveryBaseline({
+            runId,
+            installRoot: process.cwd(),
+            env: state.env,
+            drivers: [],
+            assertCurrent: scope.assertAdmission,
+            acquisition: { mode: "maintenance-owner" },
+          });
+          return captured.ref;
+        };
+        const original = await capture("fleet-pair-original");
+        const prepared = await prepareDoctorDatabaseMigrations({
+          env: state.env,
+          pendingMigrations: [
+            {
+              kind: "state",
+              path: statePath,
+              foundVersion: 39,
+              supportedVersion: OPENCLAW_STATE_SCHEMA_VERSION,
+            },
+            {
+              kind: "agent",
+              agentId: "main",
+              path: agentPath,
+              foundVersion: 42,
+              supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+            },
+          ],
+          pendingDatabasePaths: [statePath, agentPath],
+          databasePaths: [agentPath],
+          agentDatabaseTargets: [
+            { agentId: "main", path: agentPath, realPath: agentPath, source: "disk" },
+          ],
+        });
+        expect(prepared.warnings).toEqual([]);
+        const { openOpenClawAgentDatabase } = await import("../state/openclaw-agent-db.js");
+        openOpenClawAgentDatabase({ agentId: "main", env: state.env });
+        await closeOpenClawAgentDatabasesAsync();
+        await closeOpenClawStateDatabaseAsync();
+        const candidate = await capture("fleet-pair-candidate");
+        const result = await inspectDoctorMigrationPreservation({ original, candidate });
+        expect(result).toMatchObject({
+          status: "preserved-with-warnings",
+          activationAuthorized: false,
+        });
+        expect(result.databases).toBeGreaterThanOrEqual(2);
+      });
+    } finally {
+      await maintenance?.release();
+    }
+  }));
