@@ -212,6 +212,7 @@ export async function findContinuationBracketDelegateFlow(
           const state = decodeDelegateState(record);
           return (
             record.createdAt > runEndedAt &&
+            record.createdAt < performance.timeOrigin &&
             state?.originRunId === bracket.originRunId &&
             state.task === bracket.task
           );
