@@ -22,6 +22,7 @@ import { isPathInside } from "../infra/path-guards.js";
 import type { MigrationArtifactVerification } from "../infra/session-sqlite-migration-artifact.js";
 import { runSqliteIntegrityOperationInWorker } from "../infra/sqlite-integrity-operation.js";
 import { withSqliteIntegrityWorkerScope } from "../infra/sqlite-integrity-worker.js";
+import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import {
   assertSqliteIntegrity,
   isTerminalSqliteIntegrityError,
@@ -302,20 +303,27 @@ export async function backupDoctorMigrationDatabases(params: {
         async () => {
           const signal = resolveSqliteInspectionSignal() ?? new AbortController().signal;
           for (const pathname of migrationTables.keys()) {
-            using database = openNodeSqliteDatabase(pathname, { readOnly: true });
-            await runSqliteIntegrityOperationInWorker(
-              sqliteIntegrityCheckSteps(
-                database,
-                pathname,
-                undefined,
-                integrityChecks.get(pathname),
-              ),
-              {
-                busyTimeoutMs: OPENCLAW_SQLITE_BUSY_TIMEOUT_MS,
-                signal,
-                beforeResume: () => maintenance.assertAdmission(),
-              },
-            );
+            const prepared = await prepareSqliteReadOnlyLocation(pathname, {
+              preserveSourceArtifacts: true,
+            });
+            try {
+              using database = openNodeSqliteDatabase(prepared.location, { readOnly: true });
+              await runSqliteIntegrityOperationInWorker(
+                sqliteIntegrityCheckSteps(
+                  database,
+                  prepared.location,
+                  undefined,
+                  integrityChecks.get(pathname),
+                ),
+                {
+                  busyTimeoutMs: OPENCLAW_SQLITE_BUSY_TIMEOUT_MS,
+                  signal,
+                  beforeResume: () => maintenance.assertAdmission(),
+                },
+              );
+            } finally {
+              await prepared.cleanupAsync();
+            }
           }
         },
       );
@@ -571,7 +579,17 @@ export async function backupDoctorSqliteDatabases(params: {
             "source is outside offline restore custody",
           );
         }
-        inspections.set(sourcePath, inspectScopedMigrationTables(sourcePath, tables));
+        const prepared = await prepareSqliteReadOnlyLocation(sourcePath, {
+          preserveSourceArtifacts: true,
+        });
+        try {
+          inspections.set(
+            sourcePath,
+            inspectScopedMigrationTables(prepared.location, tables, sourcePath),
+          );
+        } finally {
+          await prepared.cleanupAsync();
+        }
       }
     } catch (error) {
       if (!(error instanceof ScopedMigrationSnapshotUnsupportedError)) {
