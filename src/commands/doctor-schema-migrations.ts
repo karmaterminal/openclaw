@@ -1,4 +1,4 @@
-import path from "node:path";
+import nodePath from "node:path";
 import { resolveStateDir } from "../config/paths.js";
 import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { formatErrorMessage } from "../infra/errors.js";
@@ -89,7 +89,7 @@ async function prepareUpdateAgentAdditiveSchemas(
 export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
-  const stateDir = path.resolve(resolveStateDir(params.env));
+  const stateDir = nodePath.resolve(resolveStateDir(params.env));
   if (hasPendingNonTrialPairRollback(stateDir)) {
     await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
   }
