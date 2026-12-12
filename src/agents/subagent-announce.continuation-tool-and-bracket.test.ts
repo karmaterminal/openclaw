@@ -411,6 +411,41 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     );
   });
 
+  it("stages a post-compaction bracket beside a tool delegate once, and a replay stages none", async () => {
+    const run = await spawnRunA(true);
+    await queueToolDelegate(run.childSessionKey, run.runA, "TB-TOOL");
+    const findings = "A done [[CONTINUE_DELEGATE: TB-STAGED | post-compaction]]";
+    // Stamped ahead of the clock, so only the staged record's own identity can find it again.
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: Date.now() + 60_000,
+      text: findings,
+    });
+    await waitFor(() => dispatchesOf("TB-TOOL") > 0, 15_000);
+    await settle(200);
+    const staged = async () =>
+      (
+        await listCustodyRecordsForTest({
+          ownerSessionKey: run.childSessionKey,
+          kinds: ["post_compaction"],
+        })
+      )
+        .map((record) => ({ status: record.status, state: custodyStateForTest(record) }))
+        .filter((row) => row.state.task === "TB-STAGED")
+        .map((row) => [row.status, row.state.originRunId]);
+    expect(await staged()).toEqual([["queued", run.runA]]);
+
+    await expect(replayElection(run, findings)).resolves.toMatchObject({
+      originDelegateFlowStatus: "queued",
+    });
+    await settle(200);
+    expect(await staged()).toEqual([["queued", run.runA]]);
+    expect(dispatchesOf("TB-TOOL")).toBe(1);
+    expect(dispatchesOf("TB-STAGED")).toBe(0);
+  });
+
   it("does not elect again a bracket a run elected before bracket records had their own identity", async () => {
     const run = await spawnRunA(true);
     await queueToolDelegate(run.childSessionKey, run.runA, "TB-TOOL");
