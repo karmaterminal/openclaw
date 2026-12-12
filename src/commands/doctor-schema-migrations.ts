@@ -271,7 +271,7 @@ export async function prepareDoctorDatabaseMigrations(
           pairRollback,
         );
         if (!restored) {
-          throw new Error("Rollback manifest was absent.");
+          throw new Error("Rollback manifest was absent.", { cause: migrationError });
         }
       } catch (restoreError) {
         throw formatPairRollbackFailure(migrationError, restoreError);

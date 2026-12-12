@@ -63,9 +63,10 @@ export async function prepareSystemdGatewayActivation(params: {
   }
   try {
     const { resolveStateDir } = await import("../../config/paths.js");
-    const { hasPendingNonTrialPairRollback } =
+    const { hasPendingNonTrialPairRollback, restoreNonTrialPairRollback } =
       await import("../../state/state-upgrade-pair-rollback.js");
-    const hasPendingPairRollback = hasPendingNonTrialPairRollback(resolveStateDir(process.env));
+    const stateDir = resolveStateDir(process.env);
+    const hasPendingPairRollback = hasPendingNonTrialPairRollback(stateDir);
     // Header inspection keeps healthy restarts out of Doctor maintenance entirely.
     const initial = await prepareDoctorDatabasePreflight();
     if (!hasPendingPairRollback && !initial.pendingMigrations?.length) {
@@ -110,10 +111,6 @@ export async function prepareSystemdGatewayActivation(params: {
     });
     try {
       await maintenance.run(async () => {
-        const { resolveStateDir } = await import("../../config/paths.js");
-        const { hasPendingNonTrialPairRollback, restoreNonTrialPairRollback } =
-          await import("../../state/state-upgrade-pair-rollback.js");
-        const stateDir = resolveStateDir(process.env);
         if (hasPendingNonTrialPairRollback(stateDir)) {
           await restoreNonTrialPairRollback(stateDir, {
             info: (message) => params.runtime.log(message),
