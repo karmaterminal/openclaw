@@ -723,6 +723,14 @@ describe("openclaw agent database", () => {
       seedAuthority: false,
       refusal: /noncanonical fork-42/u,
     },
+    {
+      shape: "a fork-42 recipient-authority table with an unexpected UNIQUE index",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE UNIQUE INDEX idx_bad_authority_epoch ON session_recipient_authority(epoch);",
+      seedAuthority: false,
+      refusal: /noncanonical fork-42/u,
+    },
   ])("refuses $shape before any write", async ({ ddl, seedAuthority, refusal }) => {
     const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
     const databasePath = stageAgentDatabase(env, ddl(), 42);
@@ -785,6 +793,8 @@ describe("openclaw agent database", () => {
       readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") + "\n" + AGENT_TOOL_USAGE_SQL,
       readCapturedAgentSchema("openclaw-agent-schema-v41.sql") +
         "\nCREATE TABLE session_recipient_authority (session_key TEXT PRIMARY KEY, epoch TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") +
+        "\nCREATE UNIQUE INDEX idx_bad_authority_epoch ON session_recipient_authority(epoch);",
     ]) {
       const badEnv = { OPENCLAW_STATE_DIR: createTempStateDir() };
       const badPath = stageAgentDatabase(badEnv, malformed, 42);

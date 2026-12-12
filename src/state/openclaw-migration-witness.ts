@@ -9,6 +9,7 @@ import {
   iterateSqliteQuerySync,
 } from "../infra/kysely-sync.js";
 import { parseSqliteTableDefinition } from "../infra/sqlite-schema-contract-assembly.js";
+import { assertSqliteSchemaContains } from "../infra/sqlite-schema-contract.js";
 import { runSqliteReadSnapshotSync } from "../infra/sqlite-transaction.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
 import { AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION } from "./openclaw-agent-active-event-facts-schema.js";
@@ -37,9 +38,12 @@ import {
 import { AGENT_TOOL_USAGE_SCHEMA_VERSION } from "./openclaw-agent-tool-usage-schema.js";
 import { assertMigrationWitnessRegistryPreserved } from "./openclaw-migration-witness-registry.js";
 import {
+  STATE_DERIVED_MIGRATION_COLUMNS,
+  STATE_REPAIR_COMPLETION_MACHINE_KEYS,
   effectiveAgentWitnessSchemaVersion,
   isFork42AgentWitness,
   skipsAdditive,
+  stateMigrationWitnessVersions,
   withAdditiveTables,
 } from "./openclaw-migration-witness.continuation.js";
 import {
@@ -54,6 +58,10 @@ import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-state-db-contract.js";
 import { assertCurrentStateRuntimeSchema } from "./openclaw-state-db-fast-path.js";
 import { readStateSchemaContentVersion } from "./openclaw-state-db-schema-version.js";
 import { resolveOpenClawRegisteredAgentDatabasePath } from "./openclaw-state-db.paths.js";
+import {
+  getOpenClawStatePredecessorSchema,
+  getOpenClawStateRuntimeSchema,
+} from "./openclaw-state-schema-runtime.js";
 
 type OpenClawMigrationWitnessOwner = { role: "agent"; agentId: string } | { role: "global" };
 
@@ -105,6 +113,10 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
         (["schema_meta", "session_key_contract", "memory_entry_origins"].includes(table.name) ||
           derivedMigrationColumns.has(table.name))
       ) &&
+      !(
+        witness.role === "global" &&
+        (table.name === "schema_meta" || STATE_DERIVED_MIGRATION_COLUMNS.has(table.name))
+      ) &&
       !isRegistryTable &&
       table.sha256 !== table.migrationSha256
     ) {
@@ -115,11 +127,11 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
     (witness.role === "agent" &&
       (witness.agentId === null || !agentSchemaVersions.has(witness.schemaVersion))) ||
     (witness.role !== "agent" && witness.agentId !== null) ||
-    (witness.role !== "agent" && witness.schemaSha256 !== witness.migrationSchemaSha256) ||
+    (witness.role === "sqlite" && witness.schemaSha256 !== witness.migrationSchemaSha256) ||
     (witness.role !== "global" && witness.registryMigrationBinding !== null) ||
     (witness.role !== "agent" &&
       (witness.gaps.missingWindows !== 0 || witness.gaps.emptyWindows !== 0)) ||
-    (witness.role === "global" && witness.schemaVersion !== OPENCLAW_STATE_SCHEMA_VERSION)
+    (witness.role === "global" && !stateMigrationWitnessVersions.has(witness.schemaVersion))
   ) {
     throw new Error("Unsupported migration witness owner or schema version");
   }
@@ -151,6 +163,13 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
 // Versioned projections and new additive facts may change across migration.
 // Metadata also publishes the target app version/time; accepted payload bytes stay exact.
 function migrationColumn(role: OpenClawMigrationWitness["role"], table: string, column: string) {
+  if (role === "global") {
+    return !(
+      (table === "schema_meta" &&
+        ["schema_version", "app_version", "updated_at"].includes(column)) ||
+      STATE_DERIVED_MIGRATION_COLUMNS.get(table)?.has(column)
+    );
+  }
   return !(
     role === "agent" &&
     ((table === "schema_meta" &&
@@ -244,13 +263,19 @@ function captureTable(
   // Added nullable authority fields carry no historical intent. Missing and NULL are
   // equivalent across the migration, but a stored grant or verifier must match.
   const authorityIndex =
-    role !== "agent"
-      ? -1
-      : table === "session_nodes"
+    role === "agent"
+      ? table === "session_nodes"
         ? names.indexOf("archive_undo_marker")
         : table === "session_members"
           ? names.indexOf("access")
-          : -1;
+          : -1
+      : role === "global"
+        ? table === "operator_approvals"
+          ? names.indexOf("requested_by_profile_id")
+          : table === "worker_session_placements"
+            ? names.indexOf("confirmed_loss_recovery_json")
+            : -1
+        : -1;
   const sha256 = createHash("sha256").update(JSON.stringify(names));
   const migrationSha256 =
     retained.every(Boolean) && !registry
@@ -282,6 +307,13 @@ function captureTable(
       witnessIdentifier("meta_key", "witness"),
       "!=",
       MEDIA_ROWS_MIGRATION_META_KEY,
+    );
+  }
+  if (role === "global" && table === "config_machine_state") {
+    query = query.where(
+      witnessIdentifier("state_key", "witness"),
+      "not in",
+      STATE_REPAIR_COMPLETION_MACHINE_KEYS,
     );
   }
   const primary = columns.filter(({ pk }) => pk > 0).toSorted((a, b) => a.pk - b.pk);
@@ -460,10 +492,21 @@ export function captureOpenClawMigrationWitness(
           ),
         );
       } else {
-        if (schemaVersion !== OPENCLAW_STATE_SCHEMA_VERSION) {
+        if (!stateMigrationWitnessVersions.has(schemaVersion)) {
           throw new Error(`Unsupported shared-state migration witness schema: ${schemaVersion}`);
         }
-        assertCurrentStateRuntimeSchema(database, "migration witness");
+        if (schemaVersion === OPENCLAW_STATE_SCHEMA_VERSION) {
+          assertCurrentStateRuntimeSchema(database, "migration witness");
+        } else {
+          assertSqliteSchemaContains(
+            database,
+            "migration witness",
+            getOpenClawStateRuntimeSchema(
+              { includeVersionLazyAdditiveTables: false, includeAgentDeletionJournal: false },
+              getOpenClawStatePredecessorSchema(schemaVersion),
+            ),
+          );
+        }
       }
     }
     const catalog = executeSqliteQuerySync(
@@ -564,12 +607,14 @@ export function captureOpenClawMigrationWitness(
         continue;
       }
       if (
-        role === "agent" &&
         object.type === "table" &&
-        (object.name === "schema_meta" ||
-          object.name === "session_key_contract" ||
-          object.name === "memory_entry_origins" ||
-          derivedMigrationColumns.has(object.name))
+        ((role === "agent" &&
+          (object.name === "schema_meta" ||
+            object.name === "session_key_contract" ||
+            object.name === "memory_entry_origins" ||
+            derivedMigrationColumns.has(object.name))) ||
+          (role === "global" &&
+            (object.name === "schema_meta" || STATE_DERIVED_MIGRATION_COLUMNS.has(object.name))))
       ) {
         const definition = parseSqliteTableDefinition(
           object.name === "context_engine_turn_outbox" && object.sql
@@ -688,9 +733,12 @@ export function assertOpenClawMigrationWitnessPreserved(
   const original = parseOpenClawMigrationWitness(originalValue);
   const current = parseOpenClawMigrationWitness(currentValue);
   const crossing =
-    original.role === "agent" &&
-    original.schemaVersion < current.schemaVersion &&
-    current.schemaVersion <= OPENCLAW_AGENT_SCHEMA_VERSION;
+    (original.role === "agent" &&
+      original.schemaVersion < current.schemaVersion &&
+      current.schemaVersion <= OPENCLAW_AGENT_SCHEMA_VERSION) ||
+    (original.role === "global" &&
+      original.schemaVersion < current.schemaVersion &&
+      current.schemaVersion === OPENCLAW_STATE_SCHEMA_VERSION);
   if (
     original.role !== current.role ||
     original.agentId !== current.agentId ||

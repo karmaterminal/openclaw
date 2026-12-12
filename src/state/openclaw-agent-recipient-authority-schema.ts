@@ -49,6 +49,16 @@ export function resolveAgentSchema42Lineage(
         `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table; preserve it before upgrading.`,
       );
     }
+    const extraAuthorityObjects = db
+      .prepare(
+        "SELECT type, name FROM sqlite_schema WHERE tbl_name = ? AND type != 'table' AND name NOT LIKE 'sqlite_autoindex_%'",
+      )
+      .all(RECIPIENT_AUTHORITY_TABLE) as Array<{ type: string; name: string }>;
+    if (extraAuthorityObjects.length > 0) {
+      throw new SqliteSchemaMismatchError(
+        `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table (unexpected ${extraAuthorityObjects.map((o) => `${o.type} ${o.name}`).join(", ")}); preserve it before upgrading.`,
+      );
+    }
     return "fork-42";
   }
   return "upstream-42";

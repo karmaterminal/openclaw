@@ -23,6 +23,10 @@ import {
 } from "../state/openclaw-agent-tool-usage-schema.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "../state/openclaw-state-db-contract.js";
 import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
+import {
+  getOpenClawStatePredecessorSchema,
+  getOpenClawStateRuntimeSchema,
+} from "../state/openclaw-state-schema-runtime.js";
 import { resolveSchemaMigrationBackupTables } from "../state/schema-migration-backup-scope.js";
 import { assertSqliteMigrationScopePreserved } from "../state/sqlite-migration-scope.test-support.js";
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
@@ -275,21 +279,102 @@ it("takes a fleet fork-42 agent store to 49 inside the declared scoped backup an
   });
 });
 
+function stageStateV41Database(statePath: string): void {
+  for (const suffix of ["", "-wal", "-shm", "-journal", ".seal"]) {
+    fs.rmSync(statePath + suffix, { force: true });
+  }
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  using database = new DatabaseSync(statePath);
+  database.exec(
+    getOpenClawStateRuntimeSchema(
+      { includeVersionLazyAdditiveTables: false, includeAgentDeletionJournal: false },
+      getOpenClawStatePredecessorSchema(41),
+    ),
+  );
+  database.exec(`
+    PRAGMA user_version = 41;
+    INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+      VALUES ('primary', 'global', 41, NULL, 1, 1);
+    INSERT INTO config_machine_state (state_key, value_json, updated_at_ms)
+      VALUES ('state.schema.contentVersion', '41', 1);
+  `);
+}
+
+it("upgrades a real state-41 predecessor paired with a valid fork-42 agent store through Doctor", async () => {
+  await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    const stateHandle = openOpenClawStateDatabase({ env: state.env });
+    const statePath = stateHandle.path;
+    const { closeOpenClawStateDatabaseAsync } = await import("../state/openclaw-state-db.js");
+    await closeOpenClawStateDatabaseAsync();
+    stageStateV41Database(statePath);
+
+    const agentPath = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
+    fs.mkdirSync(path.dirname(agentPath), { recursive: true });
+    {
+      using database = new DatabaseSync(agentPath);
+      database.exec(
+        readFileSync(
+          new URL("../../test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      database.exec(`
+        PRAGMA user_version = 42;
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', 42, 'main', 1, 1);
+        INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+        INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at)
+          VALUES ('agent:main:main', '0195f1e0-1234-4abc-8def-0123456789ab', 1, 2);
+      `);
+    }
+
+    const stateMigration = {
+      kind: "state" as const,
+      path: statePath,
+      foundVersion: 41,
+      supportedVersion: OPENCLAW_STATE_SCHEMA_VERSION,
+    };
+    const agentMigration = {
+      kind: "agent" as const,
+      agentId: "main",
+      path: agentPath,
+      foundVersion: 42,
+      supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+    };
+
+    await withMaintenance(async () => {
+      const result = await prepareDoctorDatabaseMigrations({
+        env: state.env,
+        pendingMigrations: [stateMigration, agentMigration],
+        pendingDatabasePaths: [statePath, agentPath],
+        databasePaths: [agentPath],
+        agentDatabaseTargets: [
+          { agentId: "main", path: agentPath, realPath: agentPath, source: "disk" },
+        ],
+      });
+      expect(result.warnings).toEqual([]);
+    });
+    await closeOpenClawAgentDatabasesAsync();
+    await closeOpenClawStateDatabaseAsync();
+
+    using upgradedState = new DatabaseSync(statePath, { readOnly: true });
+    expect(upgradedState.prepare("PRAGMA user_version").get()?.user_version).toBe(
+      OPENCLAW_STATE_SCHEMA_VERSION,
+    );
+    using upgradedAgent = new DatabaseSync(agentPath, { readOnly: true });
+    expect(upgradedAgent.prepare("PRAGMA user_version").get()?.user_version).toBe(
+      OPENCLAW_AGENT_SCHEMA_VERSION,
+    );
+  });
+});
+
 it("refuses a mixed-lineage schema-42 agent store through Doctor before either DB changes", async () => {
   await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
     const stateHandle = openOpenClawStateDatabase({ env: state.env });
     const statePath = stateHandle.path;
-    stateHandle.db.exec(`
-      DROP TABLE IF EXISTS worker_session_placements;
-      PRAGMA user_version = 41;
-      UPDATE schema_meta SET schema_version = 41 WHERE meta_key = 'primary';
-      UPDATE config_machine_state
-        SET value_json = '41'
-        WHERE state_key = 'state.schema.contentVersion';
-      PRAGMA wal_checkpoint(TRUNCATE);
-    `);
     const { closeOpenClawStateDatabaseAsync } = await import("../state/openclaw-state-db.js");
     await closeOpenClawStateDatabaseAsync();
+    stageStateV41Database(statePath);
 
     const agentPath = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
     fs.mkdirSync(path.dirname(agentPath), { recursive: true });
