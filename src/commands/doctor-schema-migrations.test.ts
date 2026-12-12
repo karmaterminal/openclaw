@@ -25,6 +25,7 @@ import {
   closeOpenClawAgentDatabasesForTest,
   openOpenClawAgentDatabase,
 } from "../state/openclaw-agent-db.js";
+import * as outboxSequenceMigration from "../state/openclaw-agent-outbox-sequence-migration.js";
 import { getOpenClawAgentMigrationSchema } from "../state/openclaw-agent-schema-history.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "../state/openclaw-agent-schema-v24.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V26_SQL } from "../state/openclaw-agent-schema-v25.test-support.js";
@@ -59,15 +60,15 @@ function openLegacyDatabase(pathname: string, version: 24 | 26 = 26, agentId = "
 }
 
 function failVersionRunner(pathname: string) {
-  const migrate = agentSchema.ensureOpenClawAgentDatabaseSchemaSteps;
+  const migrate = outboxSequenceMigration.migrateOutboxEnqueueSequenceInTransaction;
   const failing = fs.realpathSync(pathname);
   return vi
-    .spyOn(agentSchema, "ensureOpenClawAgentDatabaseSchemaSteps")
-    .mockImplementation((database, options) => {
+    .spyOn(outboxSequenceMigration, "migrateOutboxEnqueueSequenceInTransaction")
+    .mockImplementation((database) => {
       if (database.location() === failing) {
         throw new Error("synthetic version runner failure");
       }
-      return migrate(database, options);
+      return migrate(database);
     });
 }
 

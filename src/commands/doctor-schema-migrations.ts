@@ -78,7 +78,7 @@ export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
   if (!agentEngineInput()) {
-    assertOpenClawAgentMigrationSources(
+    await assertOpenClawAgentMigrationSources(
       params.agentDatabaseTargets?.filter((target) =>
         params.pendingMigrations?.some(
           (migration) => migration.kind === "agent" && migration.path === target.path,

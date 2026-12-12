@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { migrateMemoryIndexSourcesIdentity } from "../../packages/memory-host-sdk/src/host/memory-schema.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
@@ -15,6 +16,7 @@ import {
   invalidateSqliteSchemaFacts,
   isSqliteSchemaAdmissionCold,
 } from "../infra/sqlite-schema-facts.js";
+import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import { migrateSqliteSchemaToStrictInTransaction } from "../infra/sqlite-strict.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
@@ -153,23 +155,33 @@ function assertAgentMigrationSourceShape(
   assertAgentSchemaVersion(db, options, getOpenClawAgentMigrationSchema(options.version));
 }
 
-export function assertOpenClawAgentMigrationSources(
+export async function assertOpenClawAgentMigrationSources(
   targets: readonly { agentId: string; path: string }[],
-): void {
+): Promise<void> {
   for (const target of targets) {
     const agentId = normalizeAgentId(target.agentId);
     const pathname = target.path;
-    using db = openNodeSqliteDatabase(pathname, { readOnly: true });
-    const version = assertSupportedAgentSchemaVersion(db, pathname);
-    if (
-      version < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION ||
-      version >= OPENCLAW_AGENT_SCHEMA_VERSION
-    ) {
+    if ((fs.statSync(pathname, { throwIfNoEntry: false })?.size ?? 0) === 0) {
       continue;
     }
-    assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
-    assertSupportedAgentMigrationSchemas(db, pathname, version);
-    assertAgentMigrationSourceShape(db, { agentId, pathname, version });
+    const prepared = await prepareSqliteReadOnlyLocation(pathname, {
+      preserveSourceArtifacts: true,
+    });
+    try {
+      using db = openNodeSqliteDatabase(prepared.location, { readOnly: true });
+      const version = assertSupportedAgentSchemaVersion(db, pathname);
+      if (
+        version < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION ||
+        version >= OPENCLAW_AGENT_SCHEMA_VERSION
+      ) {
+        continue;
+      }
+      assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
+      assertSupportedAgentMigrationSchemas(db, pathname, version);
+      assertAgentMigrationSourceShape(db, { agentId, pathname, version });
+    } finally {
+      await prepared.cleanupAsync();
+    }
   }
 }
 
