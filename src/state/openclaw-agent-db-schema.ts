@@ -160,15 +160,16 @@ export function assertOpenClawAgentMigrationSources(
     const agentId = normalizeAgentId(target.agentId);
     const pathname = target.path;
     using db = openNodeSqliteDatabase(pathname, { readOnly: true });
-    assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
     const version = assertSupportedAgentSchemaVersion(db, pathname);
-    if (version >= OPENCLAW_AGENT_SCHEMA_VERSION) {
+    if (
+      version < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION ||
+      version >= OPENCLAW_AGENT_SCHEMA_VERSION
+    ) {
       continue;
     }
+    assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
     assertSupportedAgentMigrationSchemas(db, pathname, version);
-    if (version >= CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION) {
-      assertAgentMigrationSourceShape(db, { agentId, pathname, version });
-    }
+    assertAgentMigrationSourceShape(db, { agentId, pathname, version });
   }
 }
 
