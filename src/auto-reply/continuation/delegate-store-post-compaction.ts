@@ -41,7 +41,7 @@ const STAGED_PHASE = "Staged for release after compaction";
 export async function stagePostCompactionCustodyDelegate(
   sessionKey: string,
   delegate: StagedPostCompactionDelegate,
-  options: { attachmentConfig?: OpenClawConfig } = {},
+  options: { attachmentConfig?: OpenClawConfig; recordId?: string } = {},
 ): Promise<DelegateCustodyRecord> {
   const pendingDelegate: PendingContinuationDelegate = {
     task: delegate.task,
@@ -65,6 +65,7 @@ export async function stagePostCompactionCustodyDelegate(
     delegate: pendingDelegate,
     phase: STAGED_PHASE,
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
+    ...(options.recordId ? { recordId: options.recordId } : {}),
   });
 }
 
@@ -302,26 +303,31 @@ export async function releaseStagedPostCompactionDelegateToQueue(params: {
 export async function stagePostCompactionDelegate(
   sessionKey: string,
   delegate: SessionPostCompactionDelegate & { originRunId?: string },
+  options: { recordId?: string } = {},
 ): Promise<DelegateCustodyRecord> {
   const stagedAt = delegate.createdAt ?? Date.now();
-  return await stagePostCompactionCustodyDelegate(sessionKey, {
-    task: delegate.task,
-    stagedAt,
-    ...(delegate.originRunId ? { originRunId: delegate.originRunId } : {}),
-    firstArmedAt: delegate.firstArmedAt ?? stagedAt,
-    ...(delegate.attachments !== undefined ? { attachments: delegate.attachments } : {}),
-    ...(delegate.attachAs !== undefined ? { attachAs: delegate.attachAs } : {}),
-    ...(delegate.targetSessionKey ? { targetSessionKey: delegate.targetSessionKey } : {}),
-    ...(delegate.targetSessionKeys ? { targetSessionKeys: delegate.targetSessionKeys } : {}),
-    ...(delegate.fanoutMode ? { fanoutMode: delegate.fanoutMode } : {}),
-    ...(delegate.recipientAuthorityBinding
-      ? { recipientAuthorityBinding: delegate.recipientAuthorityBinding }
-      : {}),
-    ...(delegate.traceparent && delegate.traceparentProvenance === "internal"
-      ? { traceparent: delegate.traceparent }
-      : {}),
-    ...(delegate.model ? { model: delegate.model } : {}),
-  });
+  return await stagePostCompactionCustodyDelegate(
+    sessionKey,
+    {
+      task: delegate.task,
+      stagedAt,
+      ...(delegate.originRunId ? { originRunId: delegate.originRunId } : {}),
+      firstArmedAt: delegate.firstArmedAt ?? stagedAt,
+      ...(delegate.attachments !== undefined ? { attachments: delegate.attachments } : {}),
+      ...(delegate.attachAs !== undefined ? { attachAs: delegate.attachAs } : {}),
+      ...(delegate.targetSessionKey ? { targetSessionKey: delegate.targetSessionKey } : {}),
+      ...(delegate.targetSessionKeys ? { targetSessionKeys: delegate.targetSessionKeys } : {}),
+      ...(delegate.fanoutMode ? { fanoutMode: delegate.fanoutMode } : {}),
+      ...(delegate.recipientAuthorityBinding
+        ? { recipientAuthorityBinding: delegate.recipientAuthorityBinding }
+        : {}),
+      ...(delegate.traceparent && delegate.traceparentProvenance === "internal"
+        ? { traceparent: delegate.traceparent }
+        : {}),
+      ...(delegate.model ? { model: delegate.model } : {}),
+    },
+    options,
+  );
 }
 
 /** Project a claimed custody delegate onto the session-persistence shape. */

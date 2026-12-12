@@ -3,6 +3,7 @@
  * custody store (RFC docs/design/continue-work-signal-v2.md §5.4).
  */
 
+import crypto from "node:crypto";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
@@ -183,13 +184,38 @@ export function checkPendingDelegateClaimInProjection(
   return { allowed: false, reason, summary: fenceSummary(reason) };
 }
 
-/** The delegate a run already elected, so a replayed terminal token does not elect twice. */
-export async function findContinuationDelegateFlowByOriginRun(
+export function continuationBracketDelegateRecordId(
   ownerSessionKey: string,
   originRunId: string,
+): string {
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${ownerSessionKey}\0${originRunId}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `continuation-bracket-${digest}`;
+}
+
+/** The bracket delegate a run already elected, so a replayed terminal token does not elect twice. */
+export async function findContinuationBracketDelegateFlow(
+  ownerSessionKey: string,
+  bracket: { originRunId: string; task: string; runEndedAt?: number },
 ): Promise<DelegateCustodyRecord | undefined> {
-  return (await listDelegateRecords({ ownerSessionKey })).find(
-    (record) => decodeDelegateState(record)?.originRunId === originRunId,
+  const recordId = continuationBracketDelegateRecordId(ownerSessionKey, bracket.originRunId);
+  const { runEndedAt } = bracket;
+  const records = await listDelegateRecords({ ownerSessionKey });
+  return (
+    records.find((record) => record.recordId === recordId) ??
+    (runEndedAt === undefined
+      ? undefined
+      : records.find((record) => {
+          const state = decodeDelegateState(record);
+          return (
+            record.createdAt > runEndedAt &&
+            state?.originRunId === bracket.originRunId &&
+            state.task === bracket.task
+          );
+        }))
   );
 }
 
@@ -210,6 +236,7 @@ export async function enqueuePendingDelegate(
   options: {
     attachmentConfig?: OpenClawConfig;
     electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+    recordId?: string;
   } = {},
 ): Promise<DelegateCustodyRecord> {
   const isPostCompaction = delegate.mode === "post-compaction";
@@ -222,6 +249,7 @@ export async function enqueuePendingDelegate(
       : "Queued for continuation dispatch",
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
     electingOperatorAuthority: options.electingOperatorAuthority,
+    ...(options.recordId ? { recordId: options.recordId } : {}),
   });
 }
 

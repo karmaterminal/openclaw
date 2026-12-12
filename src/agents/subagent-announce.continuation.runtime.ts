@@ -14,8 +14,9 @@ import { stagePostCompactionDelegate } from "../auto-reply/continuation/delegate
 import {
   clearQueuedDelegatesChainTokensFold,
   consumePendingDelegates,
+  continuationBracketDelegateRecordId,
   enqueuePendingDelegate,
-  findContinuationDelegateFlowByOriginRun,
+  findContinuationBracketDelegateFlow,
   markPendingDelegateFailed,
   markPendingDelegateSpawnAccepted,
   requeuePendingDelegate,
@@ -60,7 +61,7 @@ type MaybePromise<T> = T | Promise<T>;
 export { routeSubagentContinuationReturn } from "./subagent-announce.continuation-return.js";
 
 type OriginDelegateFlowStatus = NonNullable<
-  Awaited<ReturnType<typeof findContinuationDelegateFlowByOriginRun>>
+  Awaited<ReturnType<typeof findContinuationBracketDelegateFlow>>
 >["status"];
 type ChildContinuationDrainResult = Awaited<ReturnType<typeof dispatchToolDelegates>>;
 
@@ -333,31 +334,44 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
     const parentWasSilent = params.silentAnnounce === true;
     const chainSilent = signal.silent || signal.silentWake || parentWasSilent;
     const chainWake = signal.silentWake || (parentWasSilent && params.wakeOnReturn === true);
-    const existingOriginFlow = await findContinuationDelegateFlowByOriginRun(
+    const bracket = {
+      originRunId: params.childRunId,
+      task: signal.task,
+      runEndedAt: params.childRunEndedAt,
+    };
+    const bracketRecordId = continuationBracketDelegateRecordId(
       params.childSessionKey,
       params.childRunId,
+    );
+    const existingOriginFlow = await findContinuationBracketDelegateFlow(
+      params.childSessionKey,
+      bracket,
     );
     if (existingOriginFlow) {
       originDelegateFlowStatus = existingOriginFlow.status;
       bracketReserved = existingOriginFlow.status === "succeeded";
       bracketDrainArmed = true;
     } else if (signal.postCompaction) {
-      const staged = await stagePostCompactionDelegate(params.childSessionKey, {
-        task: signal.task,
-        createdAt: Date.now(),
-        ...(signal.targetSessionKey ? { targetSessionKey: signal.targetSessionKey } : {}),
-        ...(signal.targetSessionKeys?.length
-          ? { targetSessionKeys: signal.targetSessionKeys }
-          : {}),
-        ...(signal.fanoutMode ? { fanoutMode: signal.fanoutMode } : {}),
-        ...(chainSilent ? { silent: true } : {}),
-        ...(chainWake ? { silentWake: true } : {}),
-        ...(internalTraceparent
-          ? { traceparent: internalTraceparent, traceparentProvenance: "internal" as const }
-          : {}),
-        ...(signal.model ? { model: signal.model } : {}),
-        originRunId: params.childRunId,
-      });
+      const staged = await stagePostCompactionDelegate(
+        params.childSessionKey,
+        {
+          task: signal.task,
+          createdAt: Date.now(),
+          ...(signal.targetSessionKey ? { targetSessionKey: signal.targetSessionKey } : {}),
+          ...(signal.targetSessionKeys?.length
+            ? { targetSessionKeys: signal.targetSessionKeys }
+            : {}),
+          ...(signal.fanoutMode ? { fanoutMode: signal.fanoutMode } : {}),
+          ...(chainSilent ? { silent: true } : {}),
+          ...(chainWake ? { silentWake: true } : {}),
+          ...(internalTraceparent
+            ? { traceparent: internalTraceparent, traceparentProvenance: "internal" as const }
+            : {}),
+          ...(signal.model ? { model: signal.model } : {}),
+          originRunId: params.childRunId,
+        },
+        { recordId: bracketRecordId },
+      );
       if (!staged) {
         reportOwnedDelegateAdmissionFailure({
           childSessionKey: params.childSessionKey,
@@ -414,21 +428,25 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
           (signal.delayMs ?? 0) > 0
             ? Math.max(config.minDelayMs, Math.min(config.maxDelayMs, signal.delayMs ?? 0))
             : 0;
-        const admitted = await enqueuePendingDelegate(params.childSessionKey, {
-          task: signal.task,
-          ...(delayMs > 0 ? { delayMs } : {}),
-          ...(chainWake ? { mode: "silent-wake" } : chainSilent ? { mode: "silent" } : {}),
-          ...(params.silentAnnounce ? { inheritedSilent: true } : {}),
-          ...(params.silentAnnounce && params.wakeOnReturn ? { inheritedWake: true } : {}),
-          ...(signal.targetSessionKey ? { targetSessionKey: signal.targetSessionKey } : {}),
-          ...(signal.targetSessionKeys?.length
-            ? { targetSessionKeys: signal.targetSessionKeys }
-            : {}),
-          ...(signal.fanoutMode ? { fanoutMode: signal.fanoutMode } : {}),
-          ...(internalTraceparent ? { traceparent: internalTraceparent } : {}),
-          ...(signal.model ? { model: signal.model } : {}),
-          originRunId: params.childRunId,
-        });
+        const admitted = await enqueuePendingDelegate(
+          params.childSessionKey,
+          {
+            task: signal.task,
+            ...(delayMs > 0 ? { delayMs } : {}),
+            ...(chainWake ? { mode: "silent-wake" } : chainSilent ? { mode: "silent" } : {}),
+            ...(params.silentAnnounce ? { inheritedSilent: true } : {}),
+            ...(params.silentAnnounce && params.wakeOnReturn ? { inheritedWake: true } : {}),
+            ...(signal.targetSessionKey ? { targetSessionKey: signal.targetSessionKey } : {}),
+            ...(signal.targetSessionKeys?.length
+              ? { targetSessionKeys: signal.targetSessionKeys }
+              : {}),
+            ...(signal.fanoutMode ? { fanoutMode: signal.fanoutMode } : {}),
+            ...(internalTraceparent ? { traceparent: internalTraceparent } : {}),
+            ...(signal.model ? { model: signal.model } : {}),
+            originRunId: params.childRunId,
+          },
+          { recordId: bracketRecordId },
+        );
         if (!admitted) {
           reportOwnedDelegateAdmissionFailure({
             childSessionKey: params.childSessionKey,
@@ -460,10 +478,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
             });
             bracketReserved = (dispatchResult?.dispatched ?? 0) > 0;
             originDelegateFlowStatus = (
-              await findContinuationDelegateFlowByOriginRun(
-                params.childSessionKey,
-                params.childRunId,
-              )
+              await findContinuationBracketDelegateFlow(params.childSessionKey, bracket)
             )?.status;
             bracketDrainArmed = true;
           }

@@ -447,6 +447,7 @@ export async function createDelegateRecord(params: {
   attachmentConfig?: OpenClawConfig;
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+  recordId?: string;
   now?: number;
 }): Promise<DelegateCustodyRecord> {
   const createdAt = params.now ?? Date.now();
@@ -472,7 +473,7 @@ export async function createDelegateRecord(params: {
         : undefined,
   };
   const state = encodeDelegateState(delegate, params.attachmentConfig);
-  const recordId = newContinuationRecordId();
+  const recordId = params.recordId ?? newContinuationRecordId();
   const attachmentId = state.attachments ? crypto.randomUUID() : undefined;
   const kind = params.controller === "post-compaction" ? "post_compaction" : "delegate";
   const result = await createContinuationRecord(

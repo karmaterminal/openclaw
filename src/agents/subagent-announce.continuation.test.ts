@@ -78,7 +78,7 @@ import {
   useContinuationCustodyTestState,
 } from "../auto-reply/continuation/custody/custody.test-support.js";
 import { resetDelegateDispatchHedgesForTests } from "../auto-reply/continuation/delegate-dispatch-hedge.js";
-import { findContinuationDelegateFlowByOriginRun } from "../auto-reply/continuation/delegate-store.js";
+import { findContinuationBracketDelegateFlow } from "../auto-reply/continuation/delegate-store.js";
 import { hasLiveContinuationTimerRefs } from "../auto-reply/continuation/state.js";
 import { resetContinuationWorkDispatchForTests } from "../auto-reply/continuation/work-dispatch.js";
 import {
@@ -491,7 +491,11 @@ describe("subagent announce continuation chaining", () => {
       requesterAgentIdOverride: "main",
     });
     expect(
-      await findContinuationDelegateFlowByOriginRun(childSessionKey, childRunId),
+      await findContinuationBracketDelegateFlow(childSessionKey, {
+        originRunId: childRunId,
+        task: "owned successor",
+        runEndedAt: 20,
+      }),
     ).toMatchObject({
       status: "succeeded",
     });
