@@ -26,7 +26,7 @@ import {
 import { resolveOpenClawAgentSqlitePath } from "../state/openclaw-agent-db.paths.js";
 import { getOpenClawAgentMigrationSchema } from "../state/openclaw-agent-schema-history.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "../state/openclaw-agent-schema-v24.test-support.js";
-import { AGENT_SEARCH_CASE_SCHEMA_VERSION } from "../state/openclaw-schema-versions.js";
+import { AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION } from "../state/openclaw-schema-versions.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-db-async-lifecycle.js";
 import {
   CLIENT_CREDENTIAL_CUTOVER_SCHEMA_VERSION,
@@ -74,13 +74,13 @@ function setSchemaVersion(databasePath: string, version: number): void {
 function seedHistoricalAgentStore(databasePath: string): void {
   fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   using db = new DatabaseSync(databasePath);
-  db.exec(getOpenClawAgentMigrationSchema(AGENT_SEARCH_CASE_SCHEMA_VERSION));
-  db.exec(`PRAGMA user_version = ${AGENT_SEARCH_CASE_SCHEMA_VERSION}`);
+  db.exec(getOpenClawAgentMigrationSchema(AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION));
+  db.exec(`PRAGMA user_version = ${AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION}`);
   db.prepare(
     `INSERT INTO schema_meta
       (meta_key, role, schema_version, agent_id, app_version, created_at, updated_at)
      VALUES ('primary', 'agent', ?, 'main', '2026.9.4', 1, 1)`,
-  ).run(AGENT_SEARCH_CASE_SCHEMA_VERSION);
+  ).run(AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION);
   db.exec(
     "INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0)",
   );
@@ -279,7 +279,7 @@ it.each([
   },
 );
 
-it("fails closed on a v47 agent store claiming the v48 reader floor", async () => {
+it("fails closed on a v48 agent store claiming the v49 reader floor", async () => {
   await withDoctorState(async (state) => {
     openOpenClawStateDatabase({ env: state.env });
     createUpdateRun({ trigger: "cli", before: { version: "2026.9.2" } });
