@@ -58,6 +58,19 @@ function openLegacyDatabase(pathname: string, version: 24 | 26 = 26, agentId = "
   return database;
 }
 
+function failVersionRunner(pathname: string) {
+  const migrate = agentSchema.ensureOpenClawAgentDatabaseSchemaSteps;
+  const failing = fs.realpathSync(pathname);
+  return vi
+    .spyOn(agentSchema, "ensureOpenClawAgentDatabaseSchemaSteps")
+    .mockImplementation((database, options) => {
+      if (database.location() === failing) {
+        throw new Error("synthetic version runner failure");
+      }
+      return migrate(database, options);
+    });
+}
+
 function migrationParams(
   env: NodeJS.ProcessEnv,
   pendingMigrations: (NonNullable<
@@ -165,11 +178,11 @@ it.each(["sealed", "wal", "expired", "failed", "restored"] as const)(
         using database = openLegacyDatabase(target.path, 26, target.agentId);
         // Every migration table supports scoped recovery without pending-input storage.
         database.exec("DROP TABLE session_pending_inputs");
-        if (target === broken || source === "failed") {
-          // Valid SQLite that the real version runner refuses.
-          database.exec("ALTER TABLE context_engine_turn_outbox DROP COLUMN last_error");
-        }
       }
+      using failure =
+        source === "failed" || source === "restored"
+          ? failVersionRunner(source === "failed" ? migration.path : broken.path)
+          : undefined;
       // The prior release's clean close of these v26 bytes.
       writeSqliteCleanCloseSeal(
         migration.path,
@@ -195,7 +208,7 @@ it.each(["sealed", "wal", "expired", "failed", "restored"] as const)(
         if (source === "sealed" || source === "wal" || source === "expired") {
           expect((await prepared).warnings).toEqual([]);
         } else {
-          await expect(prepared).rejects.toThrow(/context_engine_turn_outbox|last_error/);
+          await expect(prepared).rejects.toThrow(/synthetic version runner failure/);
         }
       });
       if (source === "restored") {
@@ -502,13 +515,9 @@ it("bounds the version phase and restores a committed member when a later migrat
     {
       using broken = openLegacyDatabase(failedMigration.path, 26, "broken");
       expect(broken.prepare("SELECT * FROM session_pending_inputs").all()).toEqual([]);
-      // Valid SQLite, but an unsupported outbox shape makes the real version
-      // runner fail after the first member has committed.
-      broken.exec(`
-        DROP TABLE session_pending_inputs;
-        ALTER TABLE context_engine_turn_outbox DROP COLUMN last_error;
-      `);
+      broken.exec("DROP TABLE session_pending_inputs");
     }
+    using failure = failVersionRunner(failedMigration.path);
     const migrations = [migration, failedMigration];
     const tables = resolveSchemaMigrationBackupTables(migration)!;
     const originalOutbox = database
@@ -521,7 +530,7 @@ it("bounds the version phase and restores a committed member when a later migrat
       await assertSqliteMigrationScopePreserved(database, tables, async () => {
         await expect(
           prepareDoctorDatabaseMigrations(migrationParams(state.env, migrations)),
-        ).rejects.toThrow(/context_engine_turn_outbox|last_error/);
+        ).rejects.toThrow(/synthetic version runner failure/);
       });
     });
     expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(
