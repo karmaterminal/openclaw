@@ -895,6 +895,54 @@ describe("recoverPendingContinuationDelegates", () => {
     });
   });
 
+  it.for<{ path: string; failSecondPersist: boolean }>([
+    { path: "after recovery persists its fold", failSecondPersist: false },
+    { path: "after a later recovered row's persist fails", failSecondPersist: true },
+  ])("keeps a later run's queued chain-cost fold $path", async ({ failSecondPersist }) => {
+    const sessionKey = "agent:main:subagent:recovery-fold-scope";
+    const bootCutoff = Date.now();
+    const recovered = [
+      await enqueuePendingDelegate(sessionKey, {
+        task: "recovered fold one",
+        chainTokensFold: 50_000,
+      }),
+      await enqueuePendingDelegate(sessionKey, {
+        task: "recovered fold two",
+        chainTokensFold: 50_000,
+      }),
+    ];
+    vi.setSystemTime(bootCutoff + 1);
+    const later = await enqueuePendingDelegate(sessionKey, {
+      task: "later run's work",
+      delayMs: 60_000,
+      originRunId: "run-later",
+      chainTokensFold: 77,
+    });
+    loadSessionStoreForRecoveryMock.mockReturnValue({
+      [sessionKey]: {
+        sessionId: "session-child",
+        continuationChainCount: 1,
+        continuationChainStartedAt: 1_700_000_000_000,
+        continuationChainTokens: 100_000,
+      },
+    });
+    updateSessionStoreForRecoveryThrowOnRequiredWriteCall = failSecondPersist ? 2 : undefined;
+
+    await recoverPendingContinuationDelegates({
+      queuedCreatedAtOrBefore: bootCutoff,
+      includeRunningUpdatedAtOrBefore: bootCutoff,
+    });
+
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(2);
+    expect(await readRecord(recovered[0]!.recordId)).toMatchObject({ status: "succeeded" });
+    expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
+      continuationChainTokens: 150_000,
+    });
+    const laterRecord = await readRecord(later.recordId);
+    expect(custodyStateForTest(laterRecord).chainTokensFold).toBe(77);
+    expect(laterRecord).toMatchObject({ status: "queued", revision: later.revision });
+  });
+
   it("does not advance a recovered row whose planned chain state is already durable", async () => {
     const sessionKey = "agent:main:subagent:planned-chain-state-recovery";
     const record = await enqueuePendingDelegate(sessionKey, {

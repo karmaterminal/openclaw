@@ -126,6 +126,7 @@ import {
 } from "../../process/gateway-work-admission.js";
 import { runWithGatewayRootWorkAdmissionForTest as runWithGatewayRootWorkAdmission } from "../../process/gateway-work-admission.test-helpers.js";
 import {
+  custodyStateForTest,
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "./custody/custody.test-support.js";
@@ -447,6 +448,54 @@ describe("hedge timer ref/handle cleanup", () => {
       revision: followUp.revision,
     });
   });
+  it("keeps a follow-up's queued chain-cost fold when a finished run's hedge persists its own", async () => {
+    const sessionKey = "session-hedge-fold-scope";
+    const runAEndedAt = Date.now();
+    const own = await enqueuePendingDelegate(sessionKey, {
+      task: "run A delayed work",
+      delayMs: 30_000,
+      originRunId: "run-a",
+      chainTokensFold: 500,
+    });
+    vi.setSystemTime(runAEndedAt + 1);
+    const followUp = await enqueuePendingDelegate(sessionKey, {
+      task: "follow-up work",
+      delayMs: 60_000,
+      originRunId: "run-b",
+      chainTokensFold: 77,
+    });
+    let persisted = { currentChainCount: 0, chainStartedAt: 123, accumulatedChainTokens: 1_000 };
+    const persistChainState = vi.fn((next: typeof persisted) => {
+      persisted = { ...next };
+    });
+
+    await dispatchToolDelegates({
+      sessionKey,
+      chainState: { ...persisted },
+      ctx: { sessionKey },
+      maxChainLength: 10,
+      config: continuationConfig(),
+      applyDelegateChainTokensFold: true,
+      persistChainState,
+      loadFreshChainState: () => ({ ...persisted }),
+      queuedCreatedAtOrBefore: runAEndedAt,
+      queuedOriginRunIds: ["run-a"],
+    });
+    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+
+    await fireHedgesAfter(30_000);
+
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+    expect(persisted.accumulatedChainTokens).toBe(1_500);
+    expect(await readCustodyRecordForTest(own.recordId)).toMatchObject({ status: "succeeded" });
+    const followUpRecord = expectDefined(
+      await readCustodyRecordForTest(followUp.recordId),
+      "follow-up record",
+    );
+    expect(custodyStateForTest(followUpRecord).chainTokensFold).toBe(77);
+    expect(followUpRecord).toMatchObject({ status: "queued", revision: followUp.revision });
+  });
+
   it("persists advanced chain state after hedge-fired dispatch when a callback is provided", async () => {
     const sessionKey = "session-hedge-persist-chain";
     const persistChainState = vi.fn();
