@@ -211,6 +211,7 @@ it.each(["sealed", "wal", "expired", "failed", "restored"] as const)(
           await expect(prepared).rejects.toThrow(/synthetic version runner failure/);
         }
       });
+      expect(failure?.mock.calls.length ?? 0).toBe(failure ? migrations.length : 0);
       if (source === "restored") {
         const archive = fs
           .readdirSync(path.dirname(migration.path))
@@ -533,6 +534,7 @@ it("bounds the version phase and restores a committed member when a later migrat
         ).rejects.toThrow(/synthetic version runner failure/);
       });
     });
+    expect(failure).toHaveBeenCalledTimes(migrations.length);
     expect(database.prepare("PRAGMA user_version").get()?.user_version).toBe(
       OPENCLAW_AGENT_SCHEMA_VERSION,
     );

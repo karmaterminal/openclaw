@@ -173,7 +173,7 @@ it("records the pre-upgrade pair that restores state and agents after a later ag
     const content = before.map(({ pathname }) => readContent(pathname));
     const migrate = agentSchema.ensureOpenClawAgentDatabaseSchemaSteps;
     const failing = fs.realpathSync(stores.agents.later!);
-    using _failure = vi
+    using failure = vi
       .spyOn(agentSchema, "ensureOpenClawAgentDatabaseSchemaSteps")
       .mockImplementation((database, options) => {
         if (database.location() === failing) {
@@ -186,6 +186,7 @@ it("records the pre-upgrade pair that restores state and agents after a later ag
         /synthetic agent migration failure/,
       );
     });
+    expect(failure).toHaveBeenCalledTimes(2);
     await cleanupSessionStateForTest();
     expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
     expect(readVersion(stores.agents.main!)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
