@@ -848,20 +848,38 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
     expect(errTerminals[0]!.type).toBe("error");
     expectNoSentinel({ value: errRun.result, logs: [] });
 
-    // Cancellation: pre-aborted caller signal surfaces as observable cancellation
-    // (stopReason: "aborted"), zero send, exactly one terminal stream event (never "done",
-    // never duplicate), and never raises "did not apply its finalizer".
-    const cancelAttempt = await composeAttempt({
+    // Cancellation (pre-aborted): rejects before fetch with the abort reason, zero send,
+    // and never raises "did not apply its finalizer".
+    const preCancelAttempt = await composeAttempt({
       config,
       model: clawRouterGoogle,
       plugin: googlePlugin,
     });
     const preAborted = new AbortController();
     preAborted.abort(new Error("caller cancelled"));
-    const cancelRun = await cancelAttempt.sendWithEvents(TEXT_TURN, preAborted.signal, {
+    await expect(
+      preCancelAttempt.sendWithEvents(TEXT_TURN, preAborted.signal, {
+        googleContinuation: validReceipt,
+      }),
+    ).rejects.toThrow("caller cancelled");
+    expect(sent).toHaveLength(2);
+
+    // Cancellation (in-flight): surfaces as observable cancellation (stopReason: "aborted"),
+    // exactly one terminal stream event ({ type: "error", reason: "aborted" }), never "done",
+    // never duplicate, and no subsequent send reaches fetch.
+    const cancelAttempt = await composeAttempt({
+      config,
+      model: clawRouterGoogle,
+      plugin: googlePlugin,
+    });
+    const caller = new AbortController();
+    afterSend = () => caller.abort();
+    const cancelRun = await cancelAttempt.sendWithEvents(TEXT_TURN, caller.signal, {
       googleContinuation: validReceipt,
     });
-    expect(sent).toHaveLength(2);
+    afterSend = undefined;
+    expect(sent).toHaveLength(3);
+    expect(sent[2]!.body.continuationToken).toBe("validReplayToken123");
     expect(cancelRun.result).toMatchObject({ stopReason: "aborted" });
     expect(cancelRun.result.errorMessage ?? "").not.toContain("did not apply its finalizer");
     const cancelTerminals = cancelRun.events.filter((e) => e.type === "done" || e.type === "error");
