@@ -115,7 +115,7 @@ import {
 import { interruptHistoricalPendingInputs } from "./openclaw-agent-pending-inputs-schema.js";
 import {
   planRecipientAuthorityStep,
-  RECIPIENT_AUTHORITY_TABLE,
+  resolveAgentSchema42Lineage,
 } from "./openclaw-agent-recipient-authority-schema.js";
 import { migrateSessionEntrySnapshotsInTransaction } from "./openclaw-agent-session-snapshots-migration.js";
 import {
@@ -237,12 +237,9 @@ function ensureAgentSchema(
       }
       // Frond fleet bridge (not presented): the deployed fork stamped recipient authority 42 on
       // upstream's 41, so it still owes upstream's 42 (tool usage) and every later step.
-      const fromVersion =
-        previousVersion === AGENT_TOOL_USAGE_SCHEMA_VERSION &&
-        tableExists(db, RECIPIENT_AUTHORITY_TABLE) &&
-        !tableExists(db, "agent_tool_usage")
-          ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION
-          : previousVersion;
+      const isFork42 =
+        resolveAgentSchema42Lineage(db, pathname, previousVersion, schemaSql) === "fork-42";
+      const fromVersion = isFork42 ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION : previousVersion;
       const crossesVersion = (version: number) =>
         !isEmptyDatabase && fromVersion < version && targetVersion >= version;
       const requiresCanonicalWriterMigration = crossesVersion(
@@ -320,7 +317,7 @@ function ensureAgentSchema(
         }
         migrateSessionAccessVersionSteps(db, crossesVersion);
         // Continuation's recipient authority (49) follows every upstream step.
-        if (authorityStep.required) {
+        if (authorityStep.required && !isFork42) {
           migrateSessionRecipientAuthorityInTransaction(db);
         }
         // Historical rebuilds also converge indexes. Later version steps own

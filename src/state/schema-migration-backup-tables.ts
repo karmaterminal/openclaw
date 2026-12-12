@@ -59,7 +59,8 @@ export const SCHEMA_MIGRATION_BACKUP_TABLES: Record<
     47: [],
     48: ["trajectory_archive_runs", "trajectory_archive_state"],
     // Continuation: recipient authority is a strict reader-floor step.
-    [AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION]: ["session_recipient_authority"],
+    // Fleet fork-42 stores also run step 42 (agent_tool_usage) when crossing to 49.
+    [AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION]: ["agent_tool_usage", "session_recipient_authority"],
   },
   state: {
     [CLIENT_CREDENTIAL_CUTOVER_SCHEMA_VERSION]: [

@@ -30,9 +30,18 @@ import {
 import { AGENT_JSON_PREDICATE_COLUMNS } from "./openclaw-agent-json-predicate-schema.js";
 import { LEGACY_MEMORY_REVISION_TRIGGER_NAMES } from "./openclaw-agent-memory-revision-migration.js";
 import { withoutOutboxEnqueueSequence } from "./openclaw-agent-outbox-sequence-migration.js";
+import {
+  RECIPIENT_AUTHORITY_TABLE,
+  resolveAgentSchema42Lineage,
+} from "./openclaw-agent-recipient-authority-schema.js";
 import { AGENT_TOOL_USAGE_SCHEMA_VERSION } from "./openclaw-agent-tool-usage-schema.js";
 import { assertMigrationWitnessRegistryPreserved } from "./openclaw-migration-witness-registry.js";
-import { skipsAdditive, withAdditiveTables } from "./openclaw-migration-witness.continuation.js";
+import {
+  effectiveAgentWitnessSchemaVersion,
+  isFork42AgentWitness,
+  skipsAdditive,
+  withAdditiveTables,
+} from "./openclaw-migration-witness.continuation.js";
 import {
   type OpenClawMigrationWitness,
   agentSchemaVersions,
@@ -114,6 +123,8 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
   ) {
     throw new Error("Unsupported migration witness owner or schema version");
   }
+  const fork42 = isFork42AgentWitness(witness);
+  const effectiveVersion = fork42 ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION : witness.schemaVersion;
   const required =
     witness.role === "agent"
       ? [
@@ -124,8 +135,9 @@ function parseOpenClawMigrationWitness(value: unknown): OpenClawMigrationWitness
           "session_key_contract",
           "session_canonical_validation_pending",
           ...[...ADDITIVE_AGENT_TABLES]
-            .filter(([, version]) => witness.schemaVersion >= version)
+            .filter(([, version]) => effectiveVersion >= version)
             .map(([table]) => table),
+          ...(fork42 ? [RECIPIENT_AUTHORITY_TABLE] : []),
         ]
       : witness.role === "global"
         ? ["schema_meta", "config_machine_state"]
@@ -433,10 +445,19 @@ export function captureOpenClawMigrationWitness(
         if (!agentSchemaVersions.has(schemaVersion)) {
           throw new Error(`Unsupported agent migration witness schema: ${schemaVersion}`);
         }
+        const isFork42 =
+          resolveAgentSchema42Lineage(
+            database,
+            "migration witness",
+            schemaVersion,
+            getOpenClawAgentMigrationSchema(OPENCLAW_AGENT_SCHEMA_VERSION),
+          ) === "fork-42";
         assertOpenClawAgentSchemaContains(
           database,
           "migration witness",
-          getOpenClawAgentMigrationSchema(schemaVersion),
+          getOpenClawAgentMigrationSchema(
+            isFork42 ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION : schemaVersion,
+          ),
         );
       } else {
         if (schemaVersion !== OPENCLAW_STATE_SCHEMA_VERSION) {
@@ -686,6 +707,7 @@ export function assertOpenClawMigrationWitnessPreserved(
     throw new Error("Migration changed or lost retained database schema");
   }
   assertMigrationWitnessRegistryPreserved(original, current);
+  const originalEffectiveVersion = effectiveAgentWitnessSchemaVersion(original);
   const projected = (witness: OpenClawMigrationWitness) =>
     witness.tables
       .filter((table) => !crossing || table.name !== "session_canonical_validation_pending")
@@ -694,7 +716,7 @@ export function assertOpenClawMigrationWitnessPreserved(
         return !(
           crossing &&
           introducedAt !== undefined &&
-          original.schemaVersion < introducedAt &&
+          originalEffectiveVersion < introducedAt &&
           table.rowCount === 0
         );
       })

@@ -33,6 +33,7 @@ import {
 import { materializeV21WorkerAgentDatabase } from "./openclaw-agent-schema-v21.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "./openclaw-agent-schema-v24.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
+import { AGENT_TOOL_USAGE_SQL } from "./openclaw-agent-tool-usage-schema.js";
 import { withoutAgentTrajectoryArchive } from "./openclaw-agent-trajectory-archive-schema.js";
 import {
   assertOpenClawMigrationWitnessPreserved,
@@ -663,6 +664,133 @@ describe("openclaw agent database", () => {
     expect(
       read((await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env })).db),
     ).toEqual(migrated);
+  });
+
+  it("skips the recipient-authority data conversion on a recognized fork-42 database", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const importedKey = "agent:main:imported";
+    const importedEntryJson = JSON.stringify({
+      sessionId: "imported-session",
+      updatedAt: 5,
+      recipientAuthorityEpoch: "11111111-2222-4333-8444-555555555555",
+    });
+    const { DatabaseSync } = requireNodeSqlite();
+    {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      database
+        .prepare(
+          "INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at) VALUES (?, ?, ?, 5)",
+        )
+        .run(importedKey, "imported-session", importedEntryJson);
+      database.exec("UPDATE session_nodes SET entry_valid = 1");
+    }
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    const native = requireNativeSqliteDatabase(migrated.db);
+    expect(
+      native.prepare("SELECT * FROM session_recipient_authority ORDER BY session_key").all(),
+    ).toEqual([
+      { session_key: AUTHORITY.sessionKey, epoch: AUTHORITY.epoch, created_at: 1, updated_at: 2 },
+    ]);
+    expect(
+      native.prepare("SELECT entry_json FROM session_nodes WHERE session_key = ?").get(importedKey),
+    ).toEqual({ entry_json: importedEntryJson });
+  });
+
+  it.each([
+    {
+      shape: "both schema-42 tables",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") + "\n" + AGENT_TOOL_USAGE_SQL,
+      seedAuthority: true,
+      refusal: /ambiguous schema 42/u,
+    },
+    {
+      shape: "a noncanonical fork-42 recipient-authority table",
+      ddl: () =>
+        readCapturedAgentSchema("openclaw-agent-schema-v41.sql") +
+        "\nCREATE TABLE session_recipient_authority (session_key TEXT PRIMARY KEY, epoch TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+      seedAuthority: false,
+      refusal: /noncanonical fork-42/u,
+    },
+  ])("refuses $shape before any write", async ({ ddl, seedAuthority, refusal }) => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(env, ddl(), 42);
+    if (seedAuthority) {
+      const { DatabaseSync } = requireNodeSqlite();
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+    }
+    const bytes = fs.readFileSync(databasePath);
+    await expect(
+      migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env }),
+    ).rejects.toThrow(refusal);
+    expect(fs.readFileSync(databasePath)).toEqual(bytes);
+  });
+
+  it("verifies preservation across a fleet fork-42 to 49 migration while rejecting malformed 42 stores", async () => {
+    const env = { OPENCLAW_STATE_DIR: createTempStateDir() };
+    const databasePath = stageAgentDatabase(
+      env,
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql"),
+      42,
+    );
+    const { DatabaseSync } = requireNodeSqlite();
+    const owner = { role: "agent" as const, agentId: "main" };
+    const before = (() => {
+      using database = new DatabaseSync(databasePath);
+      database
+        .prepare(
+          "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 1, 2)",
+        )
+        .run(AUTHORITY.sessionKey, AUTHORITY.epoch);
+      return captureOpenClawMigrationWitness(database, owner);
+    })();
+
+    const migrated = await migrateAndOpenLegacyAgentDatabaseForTest({ agentId: "main", env });
+    const native = requireNativeSqliteDatabase(migrated.db);
+    expect(() =>
+      assertOpenClawMigrationWitnessPreserved(
+        before,
+        captureOpenClawMigrationWitness(native, owner),
+      ),
+    ).not.toThrow();
+
+    native.exec(
+      "INSERT INTO agent_tool_usage (tool_id, score, updated_at) VALUES ('unexpected', 1.0, 1)",
+    );
+    expect(() =>
+      assertOpenClawMigrationWitnessPreserved(
+        before,
+        captureOpenClawMigrationWitness(native, owner),
+      ),
+    ).toThrow(/unclassified database content/u);
+
+    for (const malformed of [
+      readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      readCapturedAgentSchema("openclaw-agent-schema-fork-v42.sql") + "\n" + AGENT_TOOL_USAGE_SQL,
+      readCapturedAgentSchema("openclaw-agent-schema-v41.sql") +
+        "\nCREATE TABLE session_recipient_authority (session_key TEXT PRIMARY KEY, epoch TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+    ]) {
+      const badEnv = { OPENCLAW_STATE_DIR: createTempStateDir() };
+      const badPath = stageAgentDatabase(badEnv, malformed, 42);
+      using badDb = new DatabaseSync(badPath, { readOnly: true });
+      expect(() => captureOpenClawMigrationWitness(badDb, owner)).toThrow();
+    }
   });
 
   // A current database crosses no step: the owner re-runs without touching authority or sessions.
