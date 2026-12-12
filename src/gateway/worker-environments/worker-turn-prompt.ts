@@ -31,6 +31,7 @@ import type { SessionPlacementTurnParams } from "../../agents/session-placement-
 import { sessionManagerReadTranscriptBranch } from "../../agents/sessions/session-manager-view-types.js";
 import { withSessionManagerWrite } from "../../agents/sessions/session-manager-write-admission.js";
 import type { SessionManager } from "../../agents/sessions/session-manager.js";
+import { assertSovereignPromptRoute } from "../../agents/sovereign-prompts/runtime.js";
 import type { TranscriptPolicy } from "../../agents/transcript-policy.types.js";
 import { isIndexedSessionEntry } from "../../config/sessions/session-entry-codec.js";
 import { prepareSessionTranscriptHydration } from "../../config/sessions/session-transcript-hydration.js";
@@ -78,6 +79,9 @@ export async function prepareWorkerTurnPrompt(params: {
   assertCurrent: () => void;
 }) {
   const { turn, agentId, model, transcriptPolicy } = params;
+  // The rendered prompt ships to the worker, possibly another host. Sovereign text never
+  // leaves the Gateway host until a worker-side contract exists (design § 5.4, § 7.3).
+  assertSovereignPromptRoute({ config: turn.config, agentId, route: "worker-environment" });
   // Raw worker input must use the same timestamp for first delivery and replay.
   const userTurnMessage =
     turn.userTurnTranscriptRecorder?.message ??

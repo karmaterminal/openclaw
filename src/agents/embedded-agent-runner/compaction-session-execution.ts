@@ -129,7 +129,8 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
       workspaceDir: effectiveWorkspace,
       apiRegistry: getModelRegistryRuntime(modelRegistry).apiRegistry,
     });
-    const initialSystemPromptText = await buildSystemPromptText();
+    // Rendered once: every attempt and transport below carries this render's sovereign spans.
+    const { text: initialSystemPromptText, sovereignSpans } = await buildSystemPromptText();
     const sessionManager = guardSessionManager(
       memoryTranscript?.sessionManager ??
         (await SessionManager.openAsync(
@@ -250,6 +251,7 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
           thinkLevel,
           providerStreamFn,
           session,
+          sovereignSpans,
         );
         const diagnostics = startCompactionDiagnosticStream(
           runtime,
