@@ -308,7 +308,11 @@ describe("continuation coordination while a follow-up runs on the child", () => 
     expect(existsSync(stateDir)).toBe(false);
   });
 
-  it.for([
+  it.for<{
+    work: "tool" | "bracket" | "non-chain tool" | "unpersisted chain-cost tool";
+    chain: boolean;
+    ownTasks: readonly string[];
+  }>([
     { work: "tool", chain: true, ownTasks: ["FUC-A-TOOL", "FUC-A-LATER", "FUC-AT-A-END"] },
     { work: "bracket", chain: true, ownTasks: ["FUC-A-BRACKET", "FUC-AT-A-END"] },
     { work: "non-chain tool", chain: false, ownTasks: ["FUC-A-TOOL", "FUC-AT-A-END"] },
@@ -317,7 +321,7 @@ describe("continuation coordination while a follow-up runs on the child", () => 
       chain: true,
       ownTasks: ["FUC-A-TOOL", "FUC-AT-A-END"],
     },
-  ] as const)(
+  ])(
     "dispatches only finished run A's $work work while follow-up B runs, and B's on B's completion",
     async ({ work, chain, ownTasks }) => {
       const followUpTasks = ["FUC-B-TOOL", "FUC-AFTER-A-END"];
