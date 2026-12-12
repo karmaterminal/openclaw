@@ -38,7 +38,10 @@ const callGatewayMock = vi.hoisted(() =>
   }),
 );
 
-const chainCost = vi.hoisted(() => ({ writeFailsFor: undefined as string | undefined }));
+const chainCost = vi.hoisted(() => ({
+  writeFailsFor: undefined as string | undefined,
+  beforeDrainPersist: undefined as (() => Promise<void>) | undefined,
+}));
 
 // mock-isolation: Continuation wakes are recorded without running the session-event handoff.
 vi.mock("../auto-reply/continuation/continuation-wake.js", () => ({
@@ -71,6 +74,11 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
         if (patch && "continuationChainTokens" in patch && !("continuationChainCount" in patch)) {
           throw new Error("child chain cost write failed");
         }
+        const beforeDrainPersist = chainCost.beforeDrainPersist;
+        if (patch && "continuationChainCount" in patch && beforeDrainPersist) {
+          chainCost.beforeDrainPersist = undefined;
+          await beforeDrainPersist();
+        }
       }
       return await actual.updateSessionEntry(...args);
     },
@@ -94,6 +102,7 @@ import {
 import { recoverPendingContinuationDelegates } from "../auto-reply/continuation/delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "../auto-reply/continuation/delegate-dispatch.js";
 import {
+  annotateQueuedDelegatesChainTokensFold,
   enqueuePendingDelegate,
   resetDelegateStoreForTests,
 } from "../auto-reply/continuation/delegate-store.js";
@@ -263,6 +272,7 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     gatewayState.runCounter = 0;
     gatewayState.waitResults.clear();
     chainCost.writeFailsFor = undefined;
+    chainCost.beforeDrainPersist = undefined;
     callGatewayMock.mockClear();
     stateDir = mkdtempSync(join(tmpdir(), "openclaw-tool-and-bracket-"));
     vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
@@ -619,5 +629,55 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       tokensBefore,
     );
     expect(dispatchesOf("TB-REFUSED")).toBe(0);
+  });
+
+  it("a drain's record-ID clear erases a fold another completion wrote on its row before the clear", async () => {
+    const run = await spawnRunA(true);
+    await upsertSessionEntryCore(
+      {
+        sessionKey: run.childSessionKey,
+        agentId: "main",
+        storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+      },
+      { inputTokens: 1_000 },
+    );
+    chainCost.writeFailsFor = run.childSessionKey;
+    await enqueuePendingDelegate(run.childSessionKey, {
+      task: "TB-ANNOTATED",
+      delayMs: 4_000,
+      originRunId: run.runA,
+    });
+    // Between this completion's annotation and its drain's clear, another completion
+    // whose chain-cost write also failed annotates the same queued row.
+    const seen: { annotated?: unknown; replacedRows?: string[]; replacement?: unknown } = {};
+    chainCost.beforeDrainPersist = async () => {
+      const [annotated] = await delegateRows(run.childSessionKey, "TB-ANNOTATED");
+      seen.annotated = annotated?.state.chainTokensFold;
+      seen.replacedRows = await annotateQueuedDelegatesChainTokensFold(run.childSessionKey, 123);
+      const [replaced] = await delegateRows(run.childSessionKey, "TB-ANNOTATED");
+      seen.replacement = replaced?.state.chainTokensFold;
+    };
+    endRun({
+      runId: run.runA,
+      sessionKey: run.childSessionKey,
+      startedAt: run.startedAt,
+      endedAt: Date.now(),
+      text: "A done [[CONTINUE_DELEGATE: TB-REFUSED | target=agent:main:elsewhere]]",
+    });
+    await waitFor(
+      async () =>
+        ((await loadSessionEntryByKey(run.childSessionKey))?.continuationChainTokens ?? 0) >= 1_000,
+      15_000,
+    );
+    await settle(200);
+
+    const [row] = await delegateRows(run.childSessionKey, "TB-ANNOTATED");
+    expect(seen).toEqual({
+      annotated: 1_000,
+      replacedRows: [row?.record.recordId],
+      replacement: 123,
+    });
+    expect(row?.record.status).toBe("queued");
+    expect(row?.state.chainTokensFold).toBeUndefined();
   });
 });
