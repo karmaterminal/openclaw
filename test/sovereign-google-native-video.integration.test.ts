@@ -721,4 +721,58 @@ describe.skipIf(process.platform === "win32")("sovereign enforce: Google native 
       expectNoSentinel(later);
     },
   );
+
+  it("ClawRouter managed Google route preserves the transport finalizer on success, error, and cancellation", async () => {
+    const clawRouterGoogle = makeProviderModelFixture({
+      provider: "clawrouter",
+      api: "google-generative-ai",
+      id: "gemini-2.5-flash",
+      baseUrl: "https://clawrouter.example/v1/native/google-gemini",
+    });
+    const config = writeAgent("enforce");
+
+    // Success: real routedContinuation finalizer runs inside prepareEmbeddedAttemptTransport
+    // (wrapStreamFnWithProviderPromptState -> wrapStreamFnWithSovereignRequestCheck ->
+    // extensions/google/transport-stream.ts -> guardedFetch).
+    const okAttempt = await composeAttempt({
+      config,
+      model: clawRouterGoogle,
+      plugin: googlePlugin,
+    });
+    const okOutcome = await capture(() => okAttempt.send(TEXT_TURN));
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0]!.body.systemInstruction)).toContain(SENTINEL);
+    expect(verification).toMatchObject({
+      result: "final-payload-verified",
+      site: "google-generative-ai",
+    });
+    expectNoSentinel(okOutcome);
+
+    // Error: altering systemInstruction via before_provider_request refuses before guardedFetch.
+    hook = (payload) => ({ ...payload, systemInstruction: { parts: [{ text: "Altered." }] } });
+    const errAttempt = await composeAttempt({
+      config,
+      model: clawRouterGoogle,
+      plugin: googlePlugin,
+    });
+    const errOutcome = await capture(() => errAttempt.send(TEXT_TURN));
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(errOutcome)).toContain("transform_altered");
+    expectNoSentinel(errOutcome);
+    hook = undefined;
+
+    // Cancellation: pre-aborted caller signal cancels cleanly with zero network send and
+    // never raises "Model request encoder did not apply its finalizer".
+    const cancelAttempt = await composeAttempt({
+      config,
+      model: clawRouterGoogle,
+      plugin: googlePlugin,
+    });
+    const preAborted = new AbortController();
+    preAborted.abort(new Error("caller cancelled"));
+    const cancelOutcome = await capture(() => cancelAttempt.send(TEXT_TURN, preAborted.signal));
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(cancelOutcome)).not.toContain("did not apply its finalizer");
+    expectNoSentinel(cancelOutcome);
+  });
 });
