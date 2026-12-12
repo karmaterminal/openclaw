@@ -81,6 +81,12 @@ it("provisions only the ambient owner once in the selected partition without hos
         delivery: { mode: "announce", target: "owner" },
       });
       expect(job.state.nextRunAtMs).toBeUndefined();
+      expect(job.payload).toHaveProperty(
+        "message",
+        expect.stringContaining(
+          "If no further check is useful and the user isn't waiting for an answer, it's fine to stop.",
+        ),
+      );
       expect(getCronJobsStoreRevision(storePath)).toBeGreaterThan(before);
       expect(await provision("main", config, 120_000)).toEqual(job);
       expect(await readJobs(storePath)).toEqual([job]);
