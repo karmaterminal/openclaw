@@ -15,7 +15,7 @@ import { getOpenClawStatePredecessorSchema } from "../state/openclaw-state-schem
 import { upgradeStateOnGatewayStart } from "../state/state-upgrade-startup.js";
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { cleanupSessionStateForTest } from "../test-utils/session-state-cleanup.js";
-import { resolvePrefix } from "../update/store.js";
+import { resolvePrefix, writeTrial } from "../update/store.js";
 import { prepareDoctorDatabaseMigrations } from "./doctor-schema-migrations.js";
 import { withMaintenance } from "./doctor-schema-migrations.test-support.js";
 
@@ -244,9 +244,8 @@ it("refuses an unsupported agent in a launcher trial before checkpointing live W
     const prefix = resolvePrefix(env);
     const targetDir = path.join(prefix, "releases", "next", "openclaw");
     fs.mkdirSync(targetDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(prefix, "trial.json"),
-      JSON.stringify({
+    await writeTrial(
+      {
         v: 2,
         runId: "trial-precheck-order",
         phase: "trial",
@@ -255,7 +254,8 @@ it("refuses an unsupported agent in a launcher trial before checkpointing live W
         version: "9.9.9",
         createdAt: Date.now(),
         attempts: 1,
-      }),
+      },
+      prefix,
     );
     const writeWal = `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(stores.state)});
       db.exec("PRAGMA wal_autocheckpoint = 0; INSERT INTO config_machine_state VALUES ('trial.wal.probe', '1', 1);");
