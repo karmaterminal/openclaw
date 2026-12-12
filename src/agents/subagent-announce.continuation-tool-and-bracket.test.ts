@@ -4,7 +4,7 @@ import "./subagents/spawn/subagent-spawn-model.mocks.shared.js";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 type GatewayRequest = {
   method?: string;
@@ -360,6 +360,13 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       bracket: { task: "TB-BRACKET" },
       runEnd: "before the tool rows",
     },
+    {
+      work: "a tool delegate recorded after the run's end and a bracket with the same task",
+      chain: true,
+      toolTasks: ["TB-SAME-LATE"],
+      bracket: { task: "TB-SAME-LATE" },
+      runEnd: "before the tool rows",
+    },
     { work: "a tool delegate only", chain: true, toolTasks: ["TB-TOOL"] },
     { work: "two tool delegates only", chain: true, toolTasks: ["TB-TOOL-ONE", "TB-TOOL-TWO"] },
     { work: "a bracket only", chain: true, toolTasks: [], bracket: { task: "TB-BRACKET" } },
@@ -469,6 +476,12 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
   });
 
   it("does not elect again a bracket a run elected before bracket records had their own identity", async () => {
+    // Run A and an earlier build's election of its bracket both happened before this process started.
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(performance.timeOrigin - 60_000);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const run = await spawnRunA(true);
     await queueToolDelegate(run.childSessionKey, run.runA, "TB-TOOL");
     const runAEndedAt = Date.now();
