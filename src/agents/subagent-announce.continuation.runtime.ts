@@ -394,7 +394,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
           (record) => record.status === "queued" || record.status === "running",
         ) ?? quarantine
       ).status;
-      bracketDrainArmed = election.record !== undefined;
+      bracketDrainArmed = true;
     } else if (signal.postCompaction) {
       const staged = await stagePostCompactionDelegate(
         params.childSessionKey,
