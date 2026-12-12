@@ -533,3 +533,121 @@ it("refuses activation and keeps rollback possible on restart when completion di
     expect(readVersion(stores.agents.main!)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
   });
 });
+
+it("enforces the full post-restore preflight verdict and refuses an incompatible restored sibling", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    const manifestPath = path.join(stores.stateDir, ".upgrade-pair-rollback.json");
+    let capturedManifest: string | undefined;
+    let capturedBackupDir: string | undefined;
+    let capturedBackupCopy: string | undefined;
+    const migrate = agentSchema.ensureOpenClawAgentDatabaseSchemaSteps;
+    {
+      using spy = vi
+        .spyOn(agentSchema, "ensureOpenClawAgentDatabaseSchemaSteps")
+        .mockImplementation((database, options) => {
+          if (!capturedManifest && fs.existsSync(manifestPath)) {
+            capturedManifest = fs.readFileSync(manifestPath, "utf8");
+            const parsed = JSON.parse(capturedManifest) as { backupDir: string };
+            capturedBackupDir = parsed.backupDir;
+            capturedBackupCopy = `${parsed.backupDir}-snapshot`;
+            fs.cpSync(parsed.backupDir, capturedBackupCopy, { recursive: true });
+          }
+          return migrate(database, options);
+        });
+      await withMaintenance(async () => {
+        await expect(
+          prepareDoctorDatabaseMigrations(versionMigrations(stores, env)),
+        ).rejects.toThrow(/malformed JSON/i);
+      });
+      expect(spy).toHaveBeenCalled();
+    }
+    fs.cpSync(capturedBackupCopy!, capturedBackupDir!, { recursive: true });
+    fs.rmSync(capturedBackupCopy!, { recursive: true, force: true });
+    fs.writeFileSync(manifestPath, capturedManifest!);
+    {
+      using stateDb = new DatabaseSync(stores.state);
+      stateDb.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION};`);
+    }
+    // Add an incompatible future-version sibling agent discovered only after restore.
+    const futurePath = path.join(
+      stores.stateDir,
+      "agents",
+      "future",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    fs.mkdirSync(path.dirname(futurePath), { recursive: true });
+    {
+      using futureDb = new DatabaseSync(futurePath);
+      futureDb.exec(getOpenClawAgentMigrationSchema(42));
+      futureDb.exec(`PRAGMA user_version = ${OPENCLAW_AGENT_SCHEMA_VERSION + 1};`);
+    }
+
+    const full = versionMigrations(stores, env);
+    const staleAgentsOnly = {
+      ...full,
+      pendingMigrations: full.pendingMigrations.filter((entry) => entry.kind === "agent"),
+      pendingDatabasePaths: full.pendingMigrations
+        .filter((entry) => entry.kind === "agent")
+        .map((entry) => entry.path),
+    };
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(staleAgentsOnly)).rejects.toThrow(
+        /incompatible|newer than this build|refused/i,
+      );
+    });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(39);
+  });
+});
+
+it("captures and restores an already-current agent target that Doctor's pre-backup repair can mutate", async () => {
+  await withPreUpgradeStores({ main: "valid", later: "malformed-v43" }, async (stores, env) => {
+    // Recreate main at the canonical current version BEFORE Doctor runs, then seed an orphan
+    // session_windows row on it. main is NOT in pendingMigrations, but IS in agentDatabaseTargets!
+    fs.rmSync(stores.agents.main!, { force: true });
+    for (const suffix of ["-wal", "-shm", "-journal", ".seal"]) {
+      fs.rmSync(`${stores.agents.main!}${suffix}`, { force: true });
+    }
+    {
+      using mainDb = new DatabaseSync(stores.agents.main!);
+      mainDb.exec(getOpenClawAgentMigrationSchema(OPENCLAW_AGENT_SCHEMA_VERSION));
+      mainDb.exec(`PRAGMA journal_mode = WAL;
+        PRAGMA user_version = ${OPENCLAW_AGENT_SCHEMA_VERSION};
+        INSERT INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+          VALUES ('primary', 'agent', ${OPENCLAW_AGENT_SCHEMA_VERSION}, 'main', 1, 1);
+        INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+        INSERT INTO session_nodes (session_key, current_session_id, entry_json, updated_at)
+          VALUES ('agent:main:main', 'kept', '{"sessionId":"kept","updatedAt":1}', 1);
+        UPDATE session_nodes SET entry_valid = 1;
+        PRAGMA foreign_keys = OFF;
+        INSERT INTO session_windows (session_id, session_key, created_at, updated_at)
+          VALUES ('current-orphan-window', 'agent:main:missing-parent', 1, 1);`);
+    }
+    const mainBefore = fs.readFileSync(stores.agents.main!);
+    const full = versionMigrations(stores, env);
+    const pendingWithoutCurrent = {
+      ...full,
+      pendingMigrations: full.pendingMigrations.filter(
+        (entry) => entry.path !== stores.agents.main,
+      ),
+      pendingDatabasePaths: full.pendingDatabasePaths.filter((p) => p !== stores.agents.main),
+    };
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(pendingWithoutCurrent)).rejects.toThrow(
+        /malformed JSON/i,
+      );
+    });
+    await cleanupSessionStateForTest();
+    expect(readVersion(stores.state)).toBe(39);
+    using mainReader = new DatabaseSync(stores.agents.main!, { readOnly: true });
+    expect(
+      mainReader
+        .prepare(
+          "SELECT session_id FROM session_windows WHERE session_id = 'current-orphan-window'",
+        )
+        .get(),
+    ).toEqual({ session_id: "current-orphan-window" });
+    expectBytesEqual(fs.readFileSync(stores.agents.main!), mainBefore, stores.agents.main!);
+  });
+});

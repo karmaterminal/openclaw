@@ -209,7 +209,7 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
   const realFsync = fs.fsyncSync;
   let injected = false;
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
-    if (!injected && !hasPendingNonTrialPairRollback(stateDir)) {
+    if (!injected && !fs.existsSync(rollback!.manifestPath)) {
       injected = true;
       const err = new Error("EIO: dir fsync failed after unlink") as NodeJS.ErrnoException;
       err.code = "EIO";
@@ -223,6 +223,37 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
   vi.restoreAllMocks();
 
   // Rollback must still be possible and restore both migrated databases to pre-start!
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
+  expect(readMarker(dbA)).toBe("before-a");
+  expect(readMarker(dbB)).toBe("before-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {
+  const stateDir = makeTempDir("pair-rollback-inner-manifest-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  // Simulate SIGKILL immediately after unlinking top-level .upgrade-pair-rollback.json
+  // (before dir-sync succeeds and before any republication could run).
+  fs.rmSync(rollback!.manifestPath, { force: true });
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(false);
+
+  // Fresh process (no in-memory fallbackRollback) must still discover and restore the pair!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
   expect(readMarker(dbA)).toBe("before-a");
   expect(readMarker(dbB)).toBe("before-b");

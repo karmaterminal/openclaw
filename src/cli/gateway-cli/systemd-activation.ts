@@ -67,12 +67,14 @@ export async function prepareSystemdGatewayActivation(params: {
       await import("../../state/state-upgrade-pair-rollback.js");
     const stateDir = resolveStateDir(process.env);
     const hasPendingPairRollback = hasPendingNonTrialPairRollback(stateDir);
-    // Header inspection keeps healthy restarts out of Doctor maintenance entirely.
-    const initial = await prepareDoctorDatabasePreflight();
-    if (!hasPendingPairRollback && !initial.pendingMigrations?.length) {
-      return;
+    if (!hasPendingPairRollback) {
+      // Header inspection keeps healthy restarts out of Doctor maintenance entirely.
+      const initial = await prepareDoctorDatabasePreflight();
+      if (!initial.pendingMigrations?.length) {
+        return;
+      }
+      assertRepairable(initial);
     }
-    assertRepairable(initial);
     if (!(await params.beforeStatePreparation())) {
       throw new Error("Systemd activation config changed before repair; retry startup.");
     }

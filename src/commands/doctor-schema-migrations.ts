@@ -108,6 +108,25 @@ export async function prepareDoctorDatabaseMigrations(
         env: inputParams.env,
         configuredAgentDatabaseTargets: restoredTargets,
       });
+      if (
+        preflight.incompatible.length > 0 ||
+        preflight.indeterminate.length > 0 ||
+        (preflight.agentRefusals?.length ?? 0) > 0
+      ) {
+        const reasons = [
+          ...preflight.incompatible.map(
+            (entry) =>
+              `${entry.kind} database ${entry.path} uses schema ${entry.foundVersion} (newer than this build's ${entry.supportedVersion})`,
+          ),
+          ...preflight.indeterminate.map(
+            (entry) => `${entry.kind} database ${entry.path} could not be inspected`,
+          ),
+          ...(preflight.agentRefusals ?? []).map((entry) => entry.reason),
+        ];
+        throw new Error(
+          `Post-restore database preflight refused migration: ${reasons.join("; ")}.`,
+        );
+      }
       const restoredPending = preflight.pendingMigrations ?? [];
       params = {
         ...inputParams,
@@ -129,14 +148,29 @@ export async function prepareDoctorDatabaseMigrations(
   }
   const pendingState = params.pendingMigrations?.filter((entry) => entry.kind === "state") ?? [];
   const pendingAgents = params.pendingMigrations?.filter((entry) => entry.kind === "agent") ?? [];
-  // Capture the untouched pre-start pair BEFORE backupDoctorMigrationDatabases,
-  // which can run session-window repair on a live agent before retrying backup.
+  // Capture EVERY untouched SQLite database Doctor can mutate (pending state + pending agents
+  // + already-current agentDatabaseTargets that backupDoctorMigrationDatabases may repair)
+  // BEFORE backupDoctorMigrationDatabases runs.
+  const mutableSqlitePaths = new Set<string>();
+  if (
+    !isStatePostgres() &&
+    !agentEngineInput() &&
+    pendingState.length > 0 &&
+    pendingAgents.length > 0
+  ) {
+    for (const entry of [...pendingState, ...pendingAgents]) {
+      mutableSqlitePaths.add(nodePath.resolve(entry.path));
+    }
+    for (const target of params.agentDatabaseTargets ?? []) {
+      mutableSqlitePaths.add(nodePath.resolve(target.path));
+    }
+  }
   const pairRollback =
-    !isStatePostgres() && !agentEngineInput() && pendingState.length > 0 && pendingAgents.length > 0
+    mutableSqlitePaths.size >= 2
       ? await captureNonTrialPairRollback(
           stateDir,
-          [...pendingState, ...pendingAgents].map((entry) => ({
-            path: entry.path,
+          [...mutableSqlitePaths].map((targetPath) => ({
+            path: targetPath,
             engine: "sqlite" as const,
           })),
         )
@@ -146,8 +180,8 @@ export async function prepareDoctorDatabaseMigrations(
     result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
     const migrations = result.versionMigrations;
     if (!migrations?.length) {
-      completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
       await prepareUpdateAgentAdditiveSchemas(params, result.changes);
+      completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
       return result;
     }
     const stateMigrations = migrations.filter((entry) => entry.kind === "state");
