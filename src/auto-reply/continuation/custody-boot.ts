@@ -8,7 +8,11 @@ import type { GatewayContextResolver } from "../../gateway/server-methods/types.
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { reapOrphanedContinuationCustody } from "./custody-orphan-reaper.js";
-import { pruneContinuationRecords, whenContinuationCustodyReady } from "./custody/custody-store.js";
+import {
+  pruneContinuationRecords,
+  pruneOrphanContinuationFoldCohorts,
+  whenContinuationCustodyReady,
+} from "./custody/custody-store.js";
 
 const log = createSubsystemLogger("continuation/custody-boot");
 
@@ -51,6 +55,17 @@ export async function maintainContinuationCustody(params: {
   const now = params.now ?? Date.now();
   const pruned = await pruneExpiredContinuationCustody(now);
   const { reaped } = await reapOrphanedContinuationCustody({ aliveSince: params.aliveSince, now });
+  const { dropped } = await pruneOrphanContinuationFoldCohorts({
+    unpaidCreatedBefore: params.aliveSince,
+    heldUpdatedBefore: now - CONTINUATION_CUSTODY_RETENTION_MS,
+  });
+  for (const cohort of dropped) {
+    if (cohort.state !== "paid") {
+      log.warn(
+        `[continuation:fold-cohort-dropped] cohort=${cohort.cohortId} session=${cohort.ownerSessionKey} amount=${cohort.amount} state=${cohort.state}: no live delegate carries this chain cost any longer, so nothing can charge it`,
+      );
+    }
+  }
   return { pruned, orphansReaped: reaped };
 }
 

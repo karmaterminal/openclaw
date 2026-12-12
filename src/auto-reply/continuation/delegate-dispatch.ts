@@ -43,6 +43,7 @@ import {
   buildDelegateSpawnRequest,
   delegateBudgetChainState,
 } from "./delegate-dispatch-request.js";
+import { payContinuationFoldCohorts, sumFoldCohorts } from "./delegate-fold-payment.js";
 import { commitPendingDelegateSpawnAcceptance } from "./delegate-spawn-acceptance.js";
 import {
   createContinuationOwnerSessionLoader,
@@ -51,7 +52,6 @@ import {
 import { terminalizeInterruptedDelegateClaim } from "./delegate-spawn-interrupted.js";
 import {
   annotateQueuedDelegatesInheritedPolicy,
-  clearRecoverableDelegatesChainTokensFold,
   consumePendingDelegates,
   listUnresolvedDelegateClaims,
   markPendingDelegateFailed,
@@ -78,6 +78,10 @@ function hedgeParamsFor(params: DelegateDispatchParams) {
     ...(params.config ? { config: params.config } : {}),
     loadFreshChainState: params.loadFreshChainState,
     ...(params.applyDelegateChainTokensFold ? { applyDelegateChainTokensFold: true } : {}),
+    ...(params.chainTokensFoldScope ? { chainTokensFoldScope: params.chainTokensFoldScope } : {}),
+    ...(params.chainTokensFoldCountedCohortIds?.length
+      ? { chainTokensFoldCountedCohortIds: params.chainTokensFoldCountedCohortIds }
+      : {}),
     persistChainState: params.persistChainState,
     ...(params.persistBeforeTerminalCommit ? { persistBeforeTerminalCommit: true } : {}),
   };
@@ -187,14 +191,25 @@ export async function dispatchToolDelegates(
   let dispatched = 0,
     rejected = delegatesOverLimit.length + interruptedDelegates.length;
   let currentChainCount = chainState.currentChainCount;
-  const foldBearingDelegates = acceptedDelegates
+  const foldBearingRecordIds = acceptedDelegates
     .map(({ delegate }) => delegate)
     .concat(
       interruptedDelegates.map(({ delegate }) => delegate),
       pendingDelegates,
-    );
-  const appliedChainTokensFold = params.applyDelegateChainTokensFold
-    ? Math.max(0, ...foldBearingDelegates.map((delegate) => delegate.chainTokensFold ?? 0))
+    )
+    .flatMap((delegate) => (delegate.flowId ? [delegate.flowId] : []));
+  // Each distinct cohort the claimed rows carry is charged once, with its receipt, into the
+  // session entry; one still owed after a failed charge is counted here and stays claimable.
+  const foldPayment =
+    params.applyDelegateChainTokensFold && params.chainTokensFoldScope
+      ? await payContinuationFoldCohorts({
+          scope: params.chainTokensFoldScope,
+          recordIds: foldBearingRecordIds,
+          excludeCohortIds: params.chainTokensFoldCountedCohortIds ?? [],
+        })
+      : undefined;
+  const appliedChainTokensFold = foldPayment
+    ? foldPayment.addedTokens + sumFoldCohorts(foldPayment.uncharged)
     : 0;
   let currentAccumulatedTokens = chainState.accumulatedChainTokens + appliedChainTokensFold;
   let currentChainId = chainState.chainId;
@@ -211,30 +226,16 @@ export async function dispatchToolDelegates(
     nextState: ChainState,
     options: { markPlannedChainState?: boolean; markerKind?: "advanced" | "terminal" } = {},
   ): Promise<PendingContinuationDelegate> => {
-    try {
-      const updatedDelegate = await persistChainStateBeforeTerminalCommit(
-        params,
-        delegate,
-        nextState,
-        options,
-      );
-      if (params.persistBeforeTerminalCommit && params.persistChainState) {
-        chainStatePersistedBeforeTerminalCommit = true;
-      }
-      return updatedDelegate;
-    } catch (error) {
-      const persistedFoldNeedsCleanup =
-        error instanceof DelegateTerminalChainStatePersistError &&
-        chainStatePersistedBeforeTerminalCommit &&
-        appliedChainTokensFold > 0;
-      if (persistedFoldNeedsCleanup) {
-        await clearRecoverableDelegatesChainTokensFold(sessionKey, {
-          queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
-          queuedOriginRunIds: params.queuedOriginRunIds,
-        });
-      }
-      throw error;
+    const updatedDelegate = await persistChainStateBeforeTerminalCommit(
+      params,
+      delegate,
+      nextState,
+      options,
+    );
+    if (params.persistBeforeTerminalCommit && params.persistChainState) {
+      chainStatePersistedBeforeTerminalCommit = true;
     }
+    return updatedDelegate;
   };
   const persistTerminalFailure = (delegate: PendingContinuationDelegate) =>
     persistTerminalChainState(delegate, terminalChainStateForDelegate(delegate), {

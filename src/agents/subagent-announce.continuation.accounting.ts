@@ -1,4 +1,10 @@
 import type { QueuedDelegateCutoff } from "../auto-reply/continuation/delegate-flow-store.js";
+import {
+  chargeContinuationChainFold,
+  type ContinuationChainChargeScope,
+  continuationFoldEventCohortId,
+  payContinuationFoldCohorts,
+} from "../auto-reply/continuation/delegate-fold-payment.js";
 import { annotateQueuedDelegatesChainTokensFold } from "../auto-reply/continuation/delegate-store.js";
 import { resolveAgentIdFromSessionKey, resolveSessionStorePathCore } from "../config/sessions.js";
 import { updateSessionEntry } from "../config/sessions/session-accessor.js";
@@ -24,6 +30,18 @@ export type ContinuationChainSource = {
 type ChainTokenEntry = ContinuationChainSource & {
   inputTokens?: number;
   outputTokens?: number;
+};
+
+/**
+ * A completion's chain cost its child entry did not take. Until `charge` lands it, the
+ * cost is owed: drains count it in memory, and its cohort stays claimable on the
+ * queued delegates it was annotated on.
+ */
+export type SubagentChildChainFold = {
+  cohortId: string;
+  scope: ContinuationChainChargeScope;
+  owed: () => number;
+  charge: () => Promise<void>;
 };
 
 export function parseContinuationChainHop(task: string): number | undefined {
@@ -53,6 +71,7 @@ export function mergeContinuationChainStateFloor(
 export async function prepareSubagentContinuationAccounting(params: {
   enabled: boolean;
   childSessionKey: string;
+  childRunId: string;
   requesterSessionKey: string;
   task: string;
   queueCutoff: QueuedDelegateCutoff;
@@ -65,7 +84,7 @@ export async function prepareSubagentContinuationAccounting(params: {
 }): Promise<{
   isContinuationChainDelegate: boolean;
   childChainTokensToFold: number;
-  childChainTokensFoldRecordIds: string[];
+  childChainFold?: SubagentChildChainFold;
   parentChainTokensToFold: number;
   buildChildContinuationSpawnState: (count: number) => Promise<{
     count: number;
@@ -76,7 +95,7 @@ export async function prepareSubagentContinuationAccounting(params: {
 }> {
   const isContinuationChainDelegate = CONTINUATION_CHAIN_HOP_PATTERN.test(params.task);
   let childChainTokensToFold = 0;
-  let childChainTokensFoldRecordIds: string[] = [];
+  let childChainFold: SubagentChildChainFold | undefined;
   let parentChainTokensToFold = 0;
 
   if (params.enabled && isContinuationChainDelegate) {
@@ -133,38 +152,59 @@ export async function prepareSubagentContinuationAccounting(params: {
         );
       }
 
-      const childAgentId = resolveAgentIdFromSessionKey(params.childSessionKey);
-      const childStorePath = resolveSessionStorePathCore(configuredSessionStore, {
-        agentId: childAgentId,
-      });
+      const childScope: ContinuationChainChargeScope = {
+        agentId: resolveAgentIdFromSessionKey(params.childSessionKey),
+        sessionKey: params.childSessionKey,
+        storePath: resolveSessionStorePathCore(configuredSessionStore, {
+          agentId: resolveAgentIdFromSessionKey(params.childSessionKey),
+        }),
+      };
+      // The child's cost is this completion's event: its receipt rides the same entry
+      // commit, so a replayed completion charges nothing a second time.
+      const cohort = {
+        cohortId: continuationFoldEventCohortId(params.childSessionKey, params.childRunId),
+        amount: accumulatedChildTokens,
+      };
       try {
-        const persistedChild = await updateSessionEntry(
-          {
-            agentId: childAgentId,
-            sessionKey: params.childSessionKey,
-            storePath: childStorePath,
-          },
-          (entry) => ({
-            continuationChainTokens:
-              (typeof entry.continuationChainTokens === "number"
-                ? entry.continuationChainTokens
-                : 0) + accumulatedChildTokens,
-          }),
-          { requireWriteSuccess: true },
-        );
+        const { entry: persistedChild } = await chargeContinuationChainFold(childScope, [cohort]);
         if (!persistedChild) {
           throw new Error(`child entry not found: ${params.childSessionKey}`);
         }
         params.invalidateSessionEntry(params.childSessionKey);
       } catch (error) {
         childChainTokensToFold = accumulatedChildTokens;
-        childChainTokensFoldRecordIds = await annotateQueuedDelegatesChainTokensFold(
+        let owed = accumulatedChildTokens;
+        childChainFold = {
+          cohortId: cohort.cohortId,
+          scope: childScope,
+          owed: () => owed,
+          charge: async () => {
+            if (owed === 0) {
+              return;
+            }
+            try {
+              const payment = await payContinuationFoldCohorts({
+                scope: childScope,
+                cohortIds: [cohort.cohortId],
+              });
+              if (payment.charged.some((charged) => charged.cohortId === cohort.cohortId)) {
+                owed = 0;
+              }
+            } catch (chargeError) {
+              defaultRuntime.log(
+                `[subagent-chain-hop] Chain cost ${cohort.cohortId} for ${params.childSessionKey} stays owed: ${String(chargeError)}`,
+              );
+            }
+          },
+        };
+        const annotated = await annotateQueuedDelegatesChainTokensFold(
           params.childSessionKey,
           accumulatedChildTokens,
           params.queueCutoff,
+          cohort.cohortId,
         );
         defaultRuntime.log(
-          `[subagent-chain-hop] Failed to persist child chain cost for ${params.childSessionKey}; folding ${accumulatedChildTokens} into the live drain cost basis and annotating ${childChainTokensFoldRecordIds.length} queued delegate(s) for restart recovery: ${String(error)}`,
+          `[subagent-chain-hop] Failed to persist child chain cost for ${params.childSessionKey}; folding ${accumulatedChildTokens} into the live drain cost basis and annotating ${annotated.length} queued delegate(s) for restart recovery: ${String(error)}`,
         );
       }
     }
@@ -172,11 +212,14 @@ export async function prepareSubagentContinuationAccounting(params: {
 
   let fallbackChildContinuationChainId: string | undefined;
   const buildChildContinuationSpawnState = async (count: number) => {
+    // Read what is owed before the entry: a charge landing in between is then counted twice,
+    // never missed.
+    const owed = childChainFold?.owed() ?? 0;
     const childEntry = await params.loadEntry(params.childSessionKey);
     return {
       count,
       startedAt: childEntry?.continuationChainStartedAt ?? Date.now(),
-      tokens: (childEntry?.continuationChainTokens ?? 0) + childChainTokensToFold,
+      tokens: (childEntry?.continuationChainTokens ?? 0) + owed,
       chainId:
         childEntry?.continuationChainId ?? (fallbackChildContinuationChainId ??= generateChainId()),
     };
@@ -185,7 +228,7 @@ export async function prepareSubagentContinuationAccounting(params: {
   return {
     isContinuationChainDelegate,
     childChainTokensToFold,
-    childChainTokensFoldRecordIds,
+    ...(childChainFold ? { childChainFold } : {}),
     parentChainTokensToFold,
     buildChildContinuationSpawnState,
   };

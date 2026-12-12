@@ -267,3 +267,51 @@ export type ContinuationRecordQuery = {
   statuses?: readonly ContinuationRecordStatus[];
   recordIds?: readonly string[];
 };
+
+export type ContinuationFoldCohortOrigin = "event" | "unidentified";
+
+export type ContinuationFoldCohortState = "unpaid" | "paying" | "held" | "paid";
+
+/** One chain-cost deficit and the payment intent recorded against it. */
+export type ContinuationFoldCohort = {
+  cohortId: string;
+  ownerSessionKey: string;
+  amount: number;
+  origin: ContinuationFoldCohortOrigin;
+  state: ContinuationFoldCohortState;
+  payer?: string;
+  targetSessionId?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type ContinuationFoldAnnotationInput = {
+  ownerSessionKey: string;
+  cohortId: string;
+  amount: number;
+  records: readonly { recordId: string; expectedRevision: number }[];
+  now: number;
+};
+
+export type ContinuationFoldAnnotationResult =
+  | ({ outcome: "minted"; annotatedRecordIds: readonly string[] } & ContinuationCommitFacts)
+  | { outcome: "exists"; cohortId: string };
+
+export type ContinuationFoldPaymentClaimInput = {
+  ownerSessionKey: string;
+  recordIds: readonly string[];
+  cohortIds: readonly string[];
+  excludeCohortIds: readonly string[];
+  payer: string;
+  targetSessionId?: string;
+  now: number;
+};
+
+export type ContinuationFoldPaymentClaim = {
+  claimed: readonly ContinuationFoldCohort[];
+  skipped: readonly ContinuationFoldCohort[];
+};
+
+export type ContinuationFoldPaymentSettlement = {
+  settledCohortIds: readonly string[];
+} & ContinuationCommitFacts;

@@ -9,6 +9,7 @@ import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { readContinuationLiveWork } from "./custody/custody-projection.js";
 import {
+  annotateContinuationFoldCohort,
   claimContinuationSpawnAttempt,
   recordContinuationSpawnAttemptFailure,
   resolveContinuationCustodyDatabasePath,
@@ -655,65 +656,34 @@ export function pendingDelegateCount(sessionKey: string): number {
   return countQueuedPendingDelegates(sessionKey);
 }
 
-/** Exact queued delegate counts for a correctness decision; never a guessed zero. */
+/**
+ * Mint one accounting event's fold cohort and bind it to the queued delegates in
+ * scope, all in one custody commit. Each row keeps every cohort it already
+ * carried; a replayed event mints nothing.
+ */
 export async function annotateQueuedDelegatesChainTokensFold(
   sessionKey: string,
   chainTokensFold: number,
-  cutoff: QueuedDelegateCutoff = {},
-): Promise<string[]> {
+  cutoff: QueuedDelegateCutoff,
+  cohortId: string,
+): Promise<readonly string[]> {
   if (!(chainTokensFold > 0)) {
     return [];
   }
-  const annotated: string[] = [];
-  for (const record of await listQueuedPendingFlows(sessionKey)) {
-    if (!isQueuedDelegateWithinCutoff(record, cutoff) || !decodeDelegateState(record)) {
-      continue;
-    }
-    const result = await updateDelegateRecord({ record, changes: { chainTokensFold } });
-    if (result.applied) {
-      annotated.push(record.recordId);
-    }
-  }
-  return annotated;
-}
-
-async function clearDelegatesChainTokensFold(
-  records: readonly DelegateCustodyRecord[],
-): Promise<number> {
-  let cleared = 0;
-  for (const record of records) {
-    if (!decodeDelegateState(record)?.chainTokensFold) {
-      continue;
-    }
-    const result = await updateDelegateRecord({ record, changes: { chainTokensFold: null } });
-    if (result.applied) {
-      cleared += 1;
-    }
-  }
-  return cleared;
-}
-
-export async function clearQueuedDelegatesChainTokensFold(
-  sessionKey: string,
-  recordIds: readonly string[],
-): Promise<number> {
-  return await clearDelegatesChainTokensFold(
-    (await listQueuedPendingFlows(sessionKey)).filter((record) =>
-      recordIds.includes(record.recordId),
-    ),
+  const records = (await listQueuedPendingFlows(sessionKey)).filter(
+    (record) => isQueuedDelegateWithinCutoff(record, cutoff) && decodeDelegateState(record),
   );
-}
-
-export async function clearRecoverableDelegatesChainTokensFold(
-  sessionKey: string,
-  cutoff: QueuedDelegateCutoff,
-): Promise<number> {
-  return await clearDelegatesChainTokensFold(
-    (await listLiveDelegateRecords({ ownerSessionKey: sessionKey, kinds: ["delegate"] })).filter(
-      (record) =>
-        record.cancelRequestedAt === undefined && isQueuedDelegateWithinCutoff(record, cutoff),
-    ),
-  );
+  const result = await annotateContinuationFoldCohort({
+    ownerSessionKey: sessionKey,
+    cohortId,
+    amount: chainTokensFold,
+    records: records.map((record) => ({
+      recordId: record.recordId,
+      expectedRevision: record.revision,
+    })),
+    now: Date.now(),
+  });
+  return result.outcome === "minted" ? result.annotatedRecordIds : [];
 }
 
 export async function annotateQueuedDelegatesInheritedPolicy(

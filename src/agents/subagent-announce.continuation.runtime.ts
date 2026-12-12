@@ -12,7 +12,6 @@ import {
 import { terminalizeInterruptedDelegateClaim } from "../auto-reply/continuation/delegate-spawn-interrupted.js";
 import { stagePostCompactionDelegate } from "../auto-reply/continuation/delegate-store-post-compaction.js";
 import {
-  clearQueuedDelegatesChainTokensFold,
   consumePendingDelegates,
   continuationBracketDelegateRecordId,
   enqueuePendingDelegate,
@@ -24,7 +23,10 @@ import {
   spawnResultNeverDispatched,
 } from "../auto-reply/continuation/delegate-store.js";
 import { stripContinuationSignal } from "../auto-reply/continuation/signal.js";
-import { loadContinuationChainState } from "../auto-reply/continuation/state.js";
+import {
+  committedContinuationChainTokens,
+  loadContinuationChainState,
+} from "../auto-reply/continuation/state.js";
 import { withContinuationOwner } from "../auto-reply/continuation/system-event-ownership.js";
 import { resolveAgentIdFromSessionKey, resolveSessionStorePathCore } from "../config/sessions.js";
 import { updateSessionEntry } from "../config/sessions/session-accessor.js";
@@ -49,6 +51,7 @@ import {
   mergeContinuationChainStateFloor,
   parseContinuationChainHop,
   prepareSubagentContinuationAccounting,
+  type SubagentChildChainFold,
 } from "./subagent-announce.continuation.accounting.js";
 import { deriveContinuationDelegateChildSessionKeyFromParent } from "./subagent-continuation-ids.js";
 import { loadSessionEntryByKey } from "./subagents/announce/subagent-announce-delivery.js";
@@ -70,30 +73,33 @@ async function drainChildContinuationQueue(params: {
   childSessionKey: string;
   childAgentId?: string;
   requesterOrigin?: DeliveryContext;
-  additionalChainTokens?: number;
+  fold?: SubagentChildChainFold;
   dispatchRegardlessOfDelay?: boolean;
   inheritedSilent?: boolean;
   inheritedWake?: boolean;
   chainStateOverride?: ContinuationChainState;
   queueCutoff: QueuedDelegateCutoff;
-  foldRecordIds: readonly string[];
 }): Promise<ChildContinuationDrainResult | undefined> {
   if (params.cfg.agents?.defaults?.continuation?.enabled !== true) {
     return undefined;
   }
   try {
+    // An override was built from the entry before this charge, with any owed cost added.
+    await params.fold?.charge();
+    const owed = params.chainStateOverride ? 0 : (params.fold?.owed() ?? 0);
     const childEntry = await loadSessionEntryByKey(
       params.childSessionKey,
       parseAgentSessionKey(params.childSessionKey) ? undefined : params.childAgentId,
     );
     const config = resolveContinuationRuntimeConfig(params.cfg);
+    const agentId = resolveAgentIdFromSessionKey(params.childSessionKey);
+    const storePath = resolveSessionStorePathCore(params.cfg.session?.store, { agentId });
     const baseChainState = params.chainStateOverride ?? loadContinuationChainState(childEntry);
     const chainState =
-      !params.chainStateOverride && (params.additionalChainTokens ?? 0) > 0
+      owed > 0
         ? {
             ...baseChainState,
-            accumulatedChainTokens:
-              baseChainState.accumulatedChainTokens + (params.additionalChainTokens ?? 0),
+            accumulatedChainTokens: baseChainState.accumulatedChainTokens + owed,
           }
         : baseChainState;
     let chainStateFloor = chainState;
@@ -106,14 +112,13 @@ async function drainChildContinuationQueue(params: {
       // through this drain and updateSessionEntry persists it.
       chainStateFloor = mergeContinuationChainStateFloor(advanced, chainStateFloor);
       try {
-        const agentId = resolveAgentIdFromSessionKey(params.childSessionKey);
-        const storePath = resolveSessionStorePathCore(params.cfg.session?.store, { agentId });
+        await params.fold?.charge();
         const persisted = await updateSessionEntry(
           { agentId, sessionKey: params.childSessionKey, storePath },
-          () => ({
+          (entry) => ({
             continuationChainCount: advanced.currentChainCount,
             continuationChainStartedAt: advanced.chainStartedAt,
-            continuationChainTokens: advanced.accumulatedChainTokens,
+            continuationChainTokens: committedContinuationChainTokens(entry, advanced),
             ...(advanced.chainId ? { continuationChainId: advanced.chainId } : {}),
           }),
           { requireWriteSuccess: true },
@@ -135,12 +140,9 @@ async function drainChildContinuationQueue(params: {
 
     let forceDispatch = params.dispatchRegardlessOfDelay === true;
     if (params.chainStateOverride) {
-      const persisted = await persistAdvancedChainState(chainState);
-      forceDispatch ||= !persisted;
-      if (persisted && params.foldRecordIds.length > 0) {
-        await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.foldRecordIds);
-      }
+      forceDispatch ||= !(await persistAdvancedChainState(chainState));
     }
+    const fold = params.fold;
     const dispatchResult = await dispatchToolDelegates({
       sessionKey: params.childSessionKey,
       chainState,
@@ -155,6 +157,9 @@ async function drainChildContinuationQueue(params: {
       maxChainLength: config.maxChainLength,
       config,
       ...(forceDispatch ? { dispatchQueuedRegardlessOfDelay: true } : {}),
+      applyDelegateChainTokensFold: true,
+      chainTokensFoldScope: { agentId, sessionKey: params.childSessionKey, storePath },
+      ...(fold && fold.owed() > 0 ? { chainTokensFoldCountedCohortIds: [fold.cohortId] } : {}),
       loadFreshChainState,
       persistChainState: async (advanced) => {
         if (!(await persistAdvancedChainState(advanced))) {
@@ -167,12 +172,8 @@ async function drainChildContinuationQueue(params: {
       ...(params.inheritedWake ? { inheritedWake: true } : {}),
       ...params.queueCutoff,
     });
-    if (
-      dispatchResult.dispatched > 0 &&
-      (await persistAdvancedChainState(dispatchResult.chainState)) &&
-      params.foldRecordIds.length > 0
-    ) {
-      await clearQueuedDelegatesChainTokensFold(params.childSessionKey, params.foldRecordIds);
+    if (dispatchResult.dispatched > 0) {
+      await persistAdvancedChainState(dispatchResult.chainState);
     }
     return dispatchResult;
   } catch (error) {
@@ -247,6 +248,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
   const accounting = await prepareSubagentContinuationAccounting({
     enabled: continuationEnabled,
     childSessionKey: params.childSessionKey,
+    childRunId: params.childRunId,
     requesterSessionKey: params.targetRequesterSessionKey,
     task: params.task,
     queueCutoff: ownQueue,
@@ -280,12 +282,11 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       childSessionKey: params.childSessionKey,
       childAgentId: childOwnerAgentId,
       requesterOrigin: params.targetRequesterOrigin,
-      additionalChainTokens: accounting.childChainTokensToFold,
+      ...(accounting.childChainFold ? { fold: accounting.childChainFold } : {}),
       dispatchRegardlessOfDelay: accounting.childChainTokensToFold > 0,
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
       queueCutoff: ownQueue,
-      foldRecordIds: accounting.childChainTokensFoldRecordIds,
     });
   }
 
@@ -478,7 +479,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
               inheritedSilent: params.silentAnnounce === true,
               inheritedWake: params.wakeOnReturn === true,
               queueCutoff: ownQueue,
-              foldRecordIds: accounting.childChainTokensFoldRecordIds,
+              ...(accounting.childChainFold ? { fold: accounting.childChainFold } : {}),
             });
             bracketReserved = (dispatchResult?.dispatched ?? 0) > 0;
             originDelegateFlowStatus = (
@@ -718,7 +719,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
         inheritedSilent: params.silentAnnounce === true,
         inheritedWake: params.wakeOnReturn === true,
         queueCutoff: ownQueue,
-        foldRecordIds: accounting.childChainTokensFoldRecordIds,
+        ...(accounting.childChainFold ? { fold: accounting.childChainFold } : {}),
       });
     }
   }
@@ -740,7 +741,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       inheritedSilent: params.silentAnnounce === true,
       inheritedWake: params.wakeOnReturn === true,
       queueCutoff: ownQueue,
-      foldRecordIds: accounting.childChainTokensFoldRecordIds,
+      ...(accounting.childChainFold ? { fold: accounting.childChainFold } : {}),
     });
   }
 
