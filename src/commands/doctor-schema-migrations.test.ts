@@ -593,21 +593,22 @@ it("bounds the version phase and restores a committed member when a later migrat
       ).toBe('"later owner write"');
     }
 
+    using reopened = new DatabaseSync(pathname);
     await withAgentDatabaseMaintenanceLease({ env: state.env }, async () => {
-      agentSchema.ensureOpenClawAgentDatabaseSchema(database, {
+      agentSchema.ensureOpenClawAgentDatabaseSchema(reopened, {
         agentId: "main",
         path: pathname,
         env: state.env,
       });
       // Re-running at the same version retains the explicit repair contract.
-      database.exec("ALTER TABLE session_nodes DROP COLUMN project_id");
-      agentSchema.ensureOpenClawAgentDatabaseSchema(database, {
+      reopened.exec("ALTER TABLE session_nodes DROP COLUMN project_id");
+      agentSchema.ensureOpenClawAgentDatabaseSchema(reopened, {
         agentId: "main",
         path: pathname,
         env: state.env,
       });
     });
-    expect(database.prepare("PRAGMA table_info(session_nodes)").all()).toEqual(
+    expect(reopened.prepare("PRAGMA table_info(session_nodes)").all()).toEqual(
       expect.arrayContaining([expect.objectContaining({ name: "project_id" })]),
     );
   });
