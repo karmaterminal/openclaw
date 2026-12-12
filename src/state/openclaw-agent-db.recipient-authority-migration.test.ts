@@ -721,6 +721,12 @@ describe("openclaw agent database", () => {
       refusal: /session_transcript_active_event_facts/u,
     },
     {
+      shape: "a 42 holding upstream's 41",
+      version: 42,
+      ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v41.sql"),
+      refusal: /agent_tool_usage/u,
+    },
+    {
       shape: "a 43 holding upstream's 42",
       version: 43,
       ddl: () => readCapturedAgentSchema("openclaw-agent-schema-v42.sql"),
