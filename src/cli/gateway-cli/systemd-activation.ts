@@ -106,6 +106,16 @@ export async function prepareSystemdGatewayActivation(params: {
     });
     try {
       await maintenance.run(async () => {
+        const { resolveStateDir } = await import("../../config/paths.js");
+        const { hasPendingNonTrialPairRollback, restoreNonTrialPairRollback } =
+          await import("../../state/state-upgrade-pair-rollback.js");
+        const stateDir = resolveStateDir(process.env);
+        if (hasPendingNonTrialPairRollback(stateDir)) {
+          await restoreNonTrialPairRollback(stateDir, {
+            info: (message) => params.runtime.log(message),
+            warn: (message) => params.runtime.error(message),
+          });
+        }
         const schemas = await prepareDoctorDatabasePreflight();
         assertRepairable(schemas);
         if (!schemas.pendingMigrations?.length) {

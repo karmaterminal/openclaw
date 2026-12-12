@@ -1,0 +1,187 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, expect, it, vi } from "vitest";
+import * as sqliteFileCopy from "../infra/sqlite-file-copy.js";
+import type { DatabaseTarget } from "./state-upgrade-databases.js";
+import {
+  captureNonTrialPairRollback,
+  completeNonTrialPairRollback,
+  hasPendingNonTrialPairRollback,
+  restoreNonTrialPairRollback,
+} from "./state-upgrade-pair-rollback.js";
+
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function makeSqliteDb(pathname: string, label: string): void {
+  fs.mkdirSync(path.dirname(pathname), { recursive: true });
+  using db = new DatabaseSync(pathname);
+  db.exec(`PRAGMA journal_mode = WAL;
+    CREATE TABLE marker (label TEXT PRIMARY KEY) STRICT;
+    INSERT INTO marker VALUES ('${label}');`);
+}
+
+function readMarker(pathname: string): string | undefined {
+  using db = new DatabaseSync(pathname, { readOnly: true });
+  return (db.prepare("SELECT label FROM marker").get() as { label: string } | undefined)?.label;
+}
+
+function pairTargets(stateDir: string, liveA: string, liveB: string): DatabaseTarget[] {
+  return [
+    { kind: "state", path: liveA, version: 39, minReader: 39, engine: "sqlite" },
+    { kind: "agent", agentId: "main", path: liveB, version: 42, minReader: 42, engine: "sqlite" },
+  ];
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("preserves live -wal and -shm sidecars when replacement staging fails before swap", async () => {
+  const stateDir = makeTempDir("pair-rollback-stage-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  fs.writeFileSync(`${dbA}-wal`, "live-wal-bytes");
+  fs.writeFileSync(`${dbA}-shm`, "live-shm-bytes");
+  fs.writeFileSync(`${dbB}-wal`, "live-wal-b");
+
+  const realCopy = sqliteFileCopy.copySqliteFile;
+  let calls = 0;
+  vi.spyOn(sqliteFileCopy, "copySqliteFile").mockImplementation(async (...args) => {
+    calls += 1;
+    if (calls === 2) {
+      const err = new Error("ENOSPC: no space left on device") as NodeJS.ErrnoException;
+      err.code = "ENOSPC";
+      throw err;
+    }
+    return realCopy(...args);
+  });
+
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(/ENOSPC/);
+  expect(fs.readFileSync(`${dbA}-wal`, "utf8")).toBe("live-wal-bytes");
+  expect(fs.readFileSync(`${dbA}-shm`, "utf8")).toBe("live-shm-bytes");
+  expect(fs.readFileSync(`${dbB}-wal`, "utf8")).toBe("live-wal-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+
+  vi.restoreAllMocks();
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
+  expect(readMarker(dbA)).toBe("before-a");
+  expect(readMarker(dbB)).toBe("before-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it("refuses restore when a symlinked live alias was repointed to a different physical database", async () => {
+  const stateDir = makeTempDir("pair-rollback-alias-");
+  const externalDir = makeTempDir("pair-rollback-external-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const physicalOrig = path.join(externalDir, "orig.sqlite");
+  const physicalOther = path.join(externalDir, "other.sqlite");
+  const aliasB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(physicalOrig, "orig-b");
+  makeSqliteDb(physicalOther, "other-b");
+  fs.mkdirSync(path.dirname(aliasB), { recursive: true });
+  fs.symlinkSync(physicalOrig, aliasB);
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, aliasB));
+  expect(rollback).toBeDefined();
+
+  fs.unlinkSync(aliasB);
+  fs.symlinkSync(physicalOther, aliasB);
+
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /resolves to .* instead of captured/i,
+  );
+  expect(readMarker(physicalOther)).toBe("other-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+});
+
+it("refuses a manifest whose backupDir is tampered to stateDir or an unrelated directory", async () => {
+  const stateDir = makeTempDir("pair-rollback-dir-");
+  const unrelated = path.join(stateDir, "unrelated-data");
+  fs.mkdirSync(unrelated, { recursive: true });
+  fs.writeFileSync(path.join(unrelated, "keep.txt"), "precious");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const manifest = JSON.parse(fs.readFileSync(rollback!.manifestPath, "utf8")) as {
+    backupDir: string;
+  };
+  manifest.backupDir = stateDir;
+  fs.writeFileSync(rollback!.manifestPath, JSON.stringify(manifest));
+
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /Invalid paired state upgrade rollback manifest/i,
+  );
+  expect(fs.readFileSync(path.join(unrelated, "keep.txt"), "utf8")).toBe("precious");
+});
+
+it("never leaves a published manifest without its backup images on directory fsync failure", async () => {
+  const stateDir = makeTempDir("pair-rollback-fsync-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const realFsync = fs.fsyncSync;
+  let manifestSeen = false;
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (!manifestSeen && hasPendingNonTrialPairRollback(stateDir)) {
+      manifestSeen = true;
+      const err = new Error("EIO: dir fsync failed") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realFsync(fd);
+  });
+
+  await expect(
+    captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB)),
+  ).rejects.toThrow(/EIO/);
+  expect(manifestSeen).toBe(true);
+  if (hasPendingNonTrialPairRollback(stateDir)) {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(stateDir, ".upgrade-pair-rollback.json"), "utf8"),
+    ) as { entries: { backup: string }[] };
+    for (const entry of manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+  }
+});
+
+it("refuses to publish a fresh capture over an unsettled paired rollback manifest", async () => {
+  const stateDir = makeTempDir("pair-rollback-unsettled-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const first = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(first).toBeDefined();
+
+  await expect(
+    captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB)),
+  ).rejects.toThrow(/unsettled paired rollback manifest/i);
+  completeNonTrialPairRollback(first);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});

@@ -612,7 +612,7 @@ export async function upgradeStateDirectory(params: {
                     },
                   );
                 }
-                completeNonTrialPairRollback(pairRollback);
+                completeNonTrialPairRollback(pairRollback, log);
               } catch (migrationError) {
                 if (pairRollback) {
                   try {

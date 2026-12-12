@@ -16,9 +16,12 @@ import type { DatabaseTarget } from "./state-upgrade-databases.js";
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
 const COMPANIONS = ["-wal", "-shm", "-journal", ".seal"] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const BACKUP_FILE_RE = /^\d+-[^/\\]+$/u;
 
 type PairRollbackEntry = {
   readonly live: string;
+  readonly physicalLive: string;
   readonly backup: string;
   readonly size: number;
   readonly sha256: string;
@@ -36,6 +39,8 @@ export type NonTrialPairRollback = {
   readonly manifestPath: string;
   readonly backupDir: string;
 };
+
+export type PairRollbackTarget = Pick<DatabaseTarget, "path" | "engine">;
 
 function fsyncPath(pathname: string, directory = false): void {
   let fd: number | undefined;
@@ -70,7 +75,8 @@ function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): 
 }
 
 function readPairRollbackManifest(stateDir: string): PairRollbackManifest | undefined {
-  const manifestPath = resolveManifestPath(stateDir);
+  const resolvedStateDir = path.resolve(stateDir);
+  const manifestPath = resolveManifestPath(resolvedStateDir);
   if (!fs.existsSync(manifestPath)) {
     return undefined;
   }
@@ -87,19 +93,32 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
     parsed.v !== 1 ||
     !("runId" in parsed) ||
     typeof parsed.runId !== "string" ||
-    !parsed.runId ||
+    !UUID_RE.test(parsed.runId) ||
     !("backupDir" in parsed) ||
     typeof parsed.backupDir !== "string" ||
-    !path.isAbsolute(parsed.backupDir) ||
-    !isPathInside(stateDir, parsed.backupDir) ||
     !("entries" in parsed) ||
     !Array.isArray(parsed.entries) ||
     parsed.entries.length === 0
   ) {
     throw invalidManifest(manifestPath);
   }
+  const expectedBackupDir = path.join(
+    resolvedStateDir,
+    `${PAIR_ROLLBACK_DIR_PREFIX}${parsed.runId}`,
+  );
+  if (
+    parsed.backupDir !== expectedBackupDir ||
+    !isPathInside(resolvedStateDir, expectedBackupDir)
+  ) {
+    throw invalidManifest(manifestPath);
+  }
+  const backupDirStat = fs.lstatSync(expectedBackupDir, { throwIfNoEntry: false });
+  if (backupDirStat?.isSymbolicLink()) {
+    throw invalidManifest(manifestPath);
+  }
   const entries: PairRollbackEntry[] = [];
-  const seen = new Set<string>();
+  const seenLive = new Set<string>();
+  const seenPhysical = new Set<string>();
   for (const item of parsed.entries) {
     if (
       !item ||
@@ -107,11 +126,14 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
       !("live" in item) ||
       typeof item.live !== "string" ||
       !path.isAbsolute(item.live) ||
-      seen.has(item.live) ||
+      seenLive.has(item.live) ||
+      !("physicalLive" in item) ||
+      typeof item.physicalLive !== "string" ||
+      !path.isAbsolute(item.physicalLive) ||
+      seenPhysical.has(item.physicalLive) ||
       !("backup" in item) ||
       typeof item.backup !== "string" ||
       !path.isAbsolute(item.backup) ||
-      !isPathInside(parsed.backupDir, item.backup) ||
       !("size" in item) ||
       typeof item.size !== "number" ||
       !Number.isInteger(item.size) ||
@@ -122,10 +144,17 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
     ) {
       throw invalidManifest(manifestPath);
     }
-    seen.add(item.live);
+    const backupName = path.basename(item.backup);
+    const expectedBackupPath = path.join(expectedBackupDir, backupName);
+    if (!BACKUP_FILE_RE.test(backupName) || item.backup !== expectedBackupPath) {
+      throw invalidManifest(manifestPath);
+    }
+    seenLive.add(item.live);
+    seenPhysical.add(item.physicalLive);
     entries.push({
       live: item.live,
-      backup: item.backup,
+      physicalLive: item.physicalLive,
+      backup: expectedBackupPath,
       size: item.size,
       sha256: item.sha256,
     });
@@ -133,19 +162,25 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
   return {
     v: 1,
     runId: parsed.runId,
-    backupDir: parsed.backupDir,
+    backupDir: expectedBackupDir,
     entries,
   };
 }
 
 export function hasPendingNonTrialPairRollback(stateDir: string): boolean {
-  return fs.existsSync(resolveManifestPath(stateDir));
+  return fs.existsSync(resolveManifestPath(path.resolve(stateDir)));
 }
 
 export async function captureNonTrialPairRollback(
   stateDir: string,
-  targets: readonly DatabaseTarget[],
+  targets: readonly PairRollbackTarget[],
 ): Promise<NonTrialPairRollback | undefined> {
+  const resolvedStateDir = path.resolve(stateDir);
+  if (hasPendingNonTrialPairRollback(resolvedStateDir)) {
+    throw new Error(
+      `Cannot capture a new paired upgrade backup while an unsettled paired rollback manifest exists in ${resolvedStateDir}.`,
+    );
+  }
   const sqliteTargets = targets.filter(
     (target) =>
       target.engine === "sqlite" &&
@@ -155,13 +190,15 @@ export async function captureNonTrialPairRollback(
     return undefined;
   }
   const runId = randomUUID();
-  const backupDir = path.join(stateDir, `${PAIR_ROLLBACK_DIR_PREFIX}${runId}`);
-  const manifestPath = resolveManifestPath(stateDir);
+  const backupDir = path.join(resolvedStateDir, `${PAIR_ROLLBACK_DIR_PREFIX}${runId}`);
+  const manifestPath = resolveManifestPath(resolvedStateDir);
+  const temporary = `${manifestPath}.tmp-${process.pid}`;
   fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") {
     fs.chmodSync(backupDir, 0o700);
   }
   const entries: PairRollbackEntry[] = [];
+  let manifestPublished = false;
   try {
     for (const [index, target] of sqliteTargets.entries()) {
       const physicalLive = fs.realpathSync.native(target.path);
@@ -193,6 +230,7 @@ export async function captureNonTrialPairRollback(
       const digest = hashPublishedFileSync(backupPath, stat);
       entries.push({
         live: target.path,
+        physicalLive,
         backup: backupPath,
         size: Number(stat.size),
         sha256: digest.sha256,
@@ -200,14 +238,24 @@ export async function captureNonTrialPairRollback(
     }
     fsyncPath(backupDir, true);
     const manifest: PairRollbackManifest = { v: 1, runId, backupDir, entries };
-    const temporary = `${manifestPath}.tmp-${process.pid}`;
     fs.writeFileSync(temporary, JSON.stringify(manifest), { mode: 0o600 });
     fsyncPath(temporary);
     fs.renameSync(temporary, manifestPath);
-    fsyncPath(stateDir, true);
-    return { stateDir, manifestPath, backupDir };
+    manifestPublished = true;
+    fsyncPath(resolvedStateDir, true);
+    return { stateDir: resolvedStateDir, manifestPath, backupDir };
   } catch (error) {
-    fs.rmSync(backupDir, { recursive: true, force: true });
+    fs.rmSync(temporary, { force: true });
+    if (manifestPublished) {
+      try {
+        fs.rmSync(manifestPath, { force: true });
+      } catch {
+        // Keep backupDir intact if the published manifest could not be removed.
+      }
+    }
+    if (!manifestPublished || !fs.existsSync(manifestPath)) {
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
     throw error;
   }
 }
@@ -216,13 +264,14 @@ export async function restoreNonTrialPairRollback(
   stateDir: string,
   log: { info: (message: string) => void; warn?: (message: string) => void },
 ): Promise<boolean> {
-  const manifest = readPairRollbackManifest(stateDir);
+  const resolvedStateDir = path.resolve(stateDir);
+  const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
     return false;
   }
   for (const entry of manifest.entries) {
     const stat = fs.lstatSync(entry.backup, { throwIfNoEntry: false, bigint: true });
-    if (!stat?.isFile()) {
+    if (!stat?.isFile() || stat.isSymbolicLink()) {
       throw new Error(
         `Paired upgrade rollback image for ${entry.live} is missing: ${entry.backup}.`,
       );
@@ -236,54 +285,89 @@ export async function restoreNonTrialPairRollback(
     if (digest.sha256 !== entry.sha256) {
       throw new Error(`Paired upgrade rollback image checksum mismatch for ${entry.live}.`);
     }
+    if (fs.existsSync(entry.live)) {
+      const currentPhysical = fs.realpathSync.native(entry.live);
+      if (currentPhysical !== entry.physicalLive) {
+        throw new Error(
+          `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
+        );
+      }
+    }
   }
   await closeOpenClawAgentDatabasesAsync();
   await closeOpenClawStateDatabaseAsync();
-  for (const entry of manifest.entries) {
-    const physicalLive = fs.existsSync(entry.live)
-      ? fs.realpathSync.native(entry.live)
-      : entry.live;
-    retireSqliteDatabaseAdmissionForPath(entry.live);
-    if (physicalLive !== entry.live) {
-      retireSqliteDatabaseAdmissionForPath(physicalLive);
-    }
-    for (const suffix of COMPANIONS) {
-      fs.rmSync(`${physicalLive}${suffix}`, { force: true });
-    }
-    const temporary = `${physicalLive}.pair-restore-tmp-${process.pid}`;
-    fs.rmSync(temporary, { force: true });
-    try {
-      await copySqliteFile(entry.backup, temporary, fs.lstatSync(entry.backup, { bigint: true }), {
+  const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
+  try {
+    for (const entry of manifest.entries) {
+      const stagedPath = `${entry.physicalLive}.pair-restore-staged-${manifest.runId}`;
+      fs.rmSync(stagedPath, { force: true });
+      await copySqliteFile(entry.backup, stagedPath, fs.lstatSync(entry.backup, { bigint: true }), {
         clone: "never",
       });
-      fsyncPath(temporary);
-      fs.renameSync(temporary, physicalLive);
-      fsyncPath(path.dirname(physicalLive), true);
-    } catch (error) {
-      fs.rmSync(temporary, { force: true });
-      throw error;
+      fsyncPath(stagedPath);
+      const stagedStat = fs.lstatSync(stagedPath, { bigint: true });
+      if (
+        !stagedStat.isFile() ||
+        Number(stagedStat.size) !== entry.size ||
+        hashPublishedFileSync(stagedPath, stagedStat).sha256 !== entry.sha256
+      ) {
+        throw new Error(`Staged rollback replacement verification failed for ${entry.live}.`);
+      }
+      staged.push({ entry, stagedPath });
     }
+  } catch (error) {
+    for (const { stagedPath } of staged) {
+      fs.rmSync(stagedPath, { force: true });
+    }
+    throw error;
+  }
+  for (const { entry, stagedPath } of staged) {
     retireSqliteDatabaseAdmissionForPath(entry.live);
-    if (physicalLive !== entry.live) {
-      retireSqliteDatabaseAdmissionForPath(physicalLive);
+    if (entry.physicalLive !== entry.live) {
+      retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+    }
+    fs.renameSync(stagedPath, entry.physicalLive);
+    fsyncPath(path.dirname(entry.physicalLive), true);
+    for (const suffix of COMPANIONS) {
+      fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
+    }
+    fsyncPath(path.dirname(entry.physicalLive), true);
+    retireSqliteDatabaseAdmissionForPath(entry.live);
+    if (entry.physicalLive !== entry.live) {
+      retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  fs.rmSync(resolveManifestPath(stateDir), { force: true });
-  fsyncPath(stateDir, true);
-  fs.rmSync(manifest.backupDir, { recursive: true, force: true });
+  fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
+  fsyncPath(resolvedStateDir, true);
+  try {
+    fs.rmSync(manifest.backupDir, { recursive: true, force: true });
+  } catch (error) {
+    log.warn?.(
+      `Restored paired upgrade databases, but cleanup of ${manifest.backupDir} failed: ${formatErrorMessage(error)}`,
+    );
+  }
   log.info(
     `Restored ${manifest.entries.length} pre-upgrade database(s) after an incomplete paired state upgrade.`,
   );
   return true;
 }
 
-export function completeNonTrialPairRollback(rollback: NonTrialPairRollback | undefined): void {
+export function completeNonTrialPairRollback(
+  rollback: NonTrialPairRollback | undefined,
+  log?: { warn?: (message: string) => void },
+): void {
   if (!rollback) {
     return;
   }
   fs.rmSync(rollback.manifestPath, { force: true });
   fsyncPath(rollback.stateDir, true);
-  fs.rmSync(rollback.backupDir, { recursive: true, force: true });
+  try {
+    fs.rmSync(rollback.backupDir, { recursive: true, force: true });
+  } catch (error) {
+    log?.warn?.(
+      `Paired state upgrade completed, but cleanup of ${rollback.backupDir} failed: ${formatErrorMessage(error)}`,
+    );
+  }
 }
 
 export function formatPairRollbackFailure(migrationError: unknown, restoreError: unknown): Error {
