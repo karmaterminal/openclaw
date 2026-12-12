@@ -409,6 +409,44 @@ describe("hedge timer ref/handle cleanup", () => {
     });
     expect(hasLiveContinuationTimerRefs(sessionKey)).toBe(false);
   });
+  it("keeps finished runs' own delegates through hedge merges and the error retry", async () => {
+    const sessionKey = "session-hedge-run-scope";
+    const runsEndedAt = Date.now();
+    vi.setSystemTime(runsEndedAt + 1);
+    const queue = async (task: string, originRunId: string) =>
+      await enqueuePendingDelegate(sessionKey, { task, delayMs: 30_000, originRunId });
+    const runA = await queue("run A bracket", "run-a");
+    const runC = await queue("run C bracket", "run-c");
+    const followUp = await queue("follow-up work", "run-b");
+    for (const originRunId of ["run-a", "run-c"]) {
+      await dispatchToolDelegates({
+        sessionKey,
+        chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+        ctx: { sessionKey },
+        maxChainLength: 10,
+        queuedCreatedAtOrBefore: runsEndedAt,
+        queuedOriginRunIds: [originRunId],
+      });
+    }
+
+    listQueuedPendingFlowsShouldThrow = true;
+    await fireHedgesAfter(30_000 + 100);
+    expect(loggerRecords).toContainEqual({
+      level: "error",
+      message: `[continuation:delegate-hedge-error] error=custody unavailable session=${sessionKey}`,
+    });
+    listQueuedPendingFlowsShouldThrow = false;
+    await fireHedgesAfter(30_000);
+
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(2);
+    for (const own of [runA, runC]) {
+      expect(await readCustodyRecordForTest(own.recordId)).toMatchObject({ status: "succeeded" });
+    }
+    expect(await readCustodyRecordForTest(followUp.recordId)).toMatchObject({
+      status: "queued",
+      revision: followUp.revision,
+    });
+  });
   it("persists advanced chain state after hedge-fired dispatch when a callback is provided", async () => {
     const sessionKey = "session-hedge-persist-chain";
     const persistChainState = vi.fn();

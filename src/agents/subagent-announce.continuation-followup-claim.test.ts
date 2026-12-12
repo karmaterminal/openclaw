@@ -16,7 +16,10 @@ const gatewayState = vi.hoisted(() => ({
   waitResults: new Map<string, { status: string; startedAt?: number; endedAt?: number }>(),
 }));
 
-const followUp = vi.hoisted(() => ({ childSessionId: undefined as string | undefined }));
+const followUp = vi.hoisted(() => ({
+  childSessionId: undefined as string | undefined,
+  chainCostWriteFailsFor: undefined as string | undefined,
+}));
 
 const callGatewayMock = vi.hoisted(() =>
   vi.fn(async (request: GatewayRequest) => {
@@ -76,6 +79,25 @@ vi.mock("../sessions/session-controller.native-runtime.js", async (importOrigina
       sessionId === followUp.childSessionId && runId !== undefined
         ? true
         : await actual.waitForSessionRunEnd(sessionId, timeoutMs, runId),
+  };
+});
+// The child's chain-cost write can fail; completion then folds that cost into queued rows.
+vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../config/sessions/session-accessor.js")>();
+  return {
+    ...actual,
+    updateSessionEntry: async (...args: Parameters<typeof actual.updateSessionEntry>) => {
+      const [scope, update] = args;
+      if (scope.sessionKey === followUp.chainCostWriteFailsFor) {
+        const patch = await update(
+          {} as Awaited<ReturnType<typeof actual.updateSessionEntry>> & {},
+        );
+        if (patch && "continuationChainTokens" in patch && !("continuationChainCount" in patch)) {
+          throw new Error("child chain cost write failed");
+        }
+      }
+      return await actual.updateSessionEntry(...args);
+    },
   };
 });
 // mock-isolation: Browser cleanup has owner tests; these cases load no browser plugin.
@@ -138,7 +160,7 @@ function makeConfig(): OpenClawConfig {
           maxChainLength: 10,
           costCapTokens: 500_000,
           minDelayMs: 25,
-          maxDelayMs: 25,
+          maxDelayMs: 2_000,
           maxDelegatesPerTurn: 10,
           crossSessionTargeting: "disabled" as const,
         },
@@ -186,7 +208,12 @@ function delegateRunsOf(task: string) {
     .filter((entry) => entry.task.includes(task));
 }
 
-async function queueDelegate(childSessionKey: string, runId: string | undefined, task: string) {
+async function queueDelegate(
+  childSessionKey: string,
+  runId: string | undefined,
+  task: string,
+  delaySeconds?: number,
+) {
   const tool = createOpenClawContinuationTools({
     config: makeConfig(),
     runSessionKey: childSessionKey,
@@ -196,7 +223,10 @@ async function queueDelegate(childSessionKey: string, runId: string | undefined,
   if (!tool) {
     throw new Error("continue_delegate was not registered");
   }
-  const result = await tool.execute(`queue-${task}`, { task });
+  const result = await tool.execute(`queue-${task}`, {
+    task,
+    ...(delaySeconds ? { delaySeconds } : {}),
+  });
   expect(result?.details).toMatchObject({ status: "scheduled" });
   return (await delegateRow(childSessionKey, task)).record;
 }
@@ -231,6 +261,7 @@ describe("continuation coordination while a follow-up runs on the child", () => 
     gatewayState.runCounter = 0;
     gatewayState.waitResults.clear();
     followUp.childSessionId = undefined;
+    followUp.chainCostWriteFailsFor = undefined;
     childSessionKeys.length = 0;
     callGatewayMock.mockClear();
     stateDir = mkdtempSync(join(tmpdir(), "openclaw-followup-claim-"));
@@ -278,15 +309,23 @@ describe("continuation coordination while a follow-up runs on the child", () => 
   });
 
   it.for([
-    { work: "tool", ownTasks: ["FUC-A-TOOL", "FUC-AT-A-END"] },
-    { work: "bracket", ownTasks: ["FUC-A-BRACKET", "FUC-AT-A-END"] },
+    { work: "tool", chain: true, ownTasks: ["FUC-A-TOOL", "FUC-A-LATER", "FUC-AT-A-END"] },
+    { work: "bracket", chain: true, ownTasks: ["FUC-A-BRACKET", "FUC-AT-A-END"] },
+    { work: "non-chain tool", chain: false, ownTasks: ["FUC-A-TOOL", "FUC-AT-A-END"] },
+    {
+      work: "unpersisted chain-cost tool",
+      chain: true,
+      ownTasks: ["FUC-A-TOOL", "FUC-AT-A-END"],
+    },
   ] as const)(
     "dispatches only finished run A's $work work while follow-up B runs, and B's on B's completion",
-    async ({ work, ownTasks }) => {
+    async ({ work, chain, ownTasks }) => {
       const followUpTasks = ["FUC-B-TOOL", "FUC-AFTER-A-END"];
       const spawnA = await spawnSubagentDirect(
         {
-          task: "[continuation:chain-hop:1] run A",
+          task: chain ? "[continuation:chain-hop:1] run A" : "run A",
+          // A quiet child's hedge records that policy on the rows it will dispatch.
+          ...(work === "tool" ? { silentAnnounce: true, wakeOnReturn: true } : {}),
           drainsContinuationDelegateQueue: true,
           continuationChainState: { count: 1, startedAt: Date.now(), tokens: 0, chainId: "ab" },
         },
@@ -300,9 +339,13 @@ describe("continuation coordination while a follow-up runs on the child", () => 
       const runA = spawnA.runId as string;
       const runAStartedAt = getSubagentRunByRunId(runA)?.execution.startedAt ?? Date.now();
 
-      // During run A: its own tool delegate, then an ownerless row queued exactly at A's end.
-      if (work === "tool") {
+      // During run A: its own tool work, then an ownerless row queued exactly at A's end.
+      if (ownTasks.includes("FUC-A-TOOL")) {
         await queueDelegate(childSessionKey, runA, "FUC-A-TOOL");
+      }
+      if (ownTasks.includes("FUC-A-LATER")) {
+        // Not due at A's completion: the dispatch hedge owns it.
+        await queueDelegate(childSessionKey, runA, "FUC-A-LATER", 1);
       }
       const atEnd = await queueDelegate(childSessionKey, undefined, "FUC-AT-A-END");
       const runAEndedAt = atEnd.createdAt;
@@ -328,6 +371,17 @@ describe("continuation coordination while a follow-up runs on the child", () => 
       const followUpRowsBeforeA = await followUpRows();
       expect(custodyStateForTest(followUpRowsBeforeA[0]!).chainTokensFold).toBe(77);
 
+      if (work === "unpersisted chain-cost tool") {
+        await upsertSessionEntryCore(
+          {
+            sessionKey: childSessionKey,
+            agentId: "main",
+            storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+          },
+          { inputTokens: 1_000 },
+        );
+        followUp.chainCostWriteFailsFor = childSessionKey;
+      }
       followUp.childSessionId = (await loadSessionEntryByKey(childSessionKey))?.sessionId;
       expect(followUp.childSessionId).toBeTruthy();
       endRun({
@@ -342,7 +396,7 @@ describe("continuation coordination while a follow-up runs on the child", () => 
 
       for (const task of ownTasks) {
         expect(dispatchesOf(task), task).toBe(1);
-        expect((await delegateRow(childSessionKey, task)).state.originRunId).toBe(
+        expect((await delegateRow(childSessionKey, task)).state.originRunId, task).toBe(
           task === "FUC-AT-A-END" ? undefined : runA,
         );
       }
@@ -351,6 +405,20 @@ describe("continuation coordination while a follow-up runs on the child", () => 
           (await delegateRow(childSessionKey, "FUC-A-BRACKET")).record.createdAt,
         ).toBeGreaterThan(runAEndedAt);
       }
+      if (work === "tool") {
+        expect((await delegateRow(childSessionKey, "FUC-A-LATER")).state).toMatchObject({
+          inheritedSilent: true,
+          inheritedWake: true,
+        });
+      }
+      if (work === "unpersisted chain-cost tool") {
+        // A's completion folded the cost it could not persist into its own rows only.
+        for (const task of ownTasks) {
+          expect((await delegateRow(childSessionKey, task)).state.chainTokensFold, task).toBe(
+            1_000,
+          );
+        }
+      }
       for (const task of followUpTasks) {
         expect(dispatchesOf(task), task).toBe(0);
       }
@@ -358,6 +426,7 @@ describe("continuation coordination while a follow-up runs on the child", () => 
 
       // B finishes on its own completion owner once it leaves the session.
       followUp.childSessionId = undefined;
+      followUp.chainCostWriteFailsFor = undefined;
       await expect(
         reactivateCompletedSubagentSession({
           sessionKey: childSessionKey,
