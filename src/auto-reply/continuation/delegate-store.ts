@@ -707,11 +707,14 @@ export async function clearQueuedDelegatesChainTokensFold(
 export async function clearRecoverableDelegatesChainTokensFold(
   sessionKey: string,
   cutoff: QueuedDelegateCutoff,
+  chainTokensFold: number,
 ): Promise<number> {
   return await clearDelegatesChainTokensFold(
     (await listLiveDelegateRecords({ ownerSessionKey: sessionKey, kinds: ["delegate"] })).filter(
       (record) =>
-        record.cancelRequestedAt === undefined && isQueuedDelegateWithinCutoff(record, cutoff),
+        record.cancelRequestedAt === undefined &&
+        isQueuedDelegateWithinCutoff(record, cutoff) &&
+        decodeDelegateState(record)?.chainTokensFold === chainTokensFold,
     ),
   );
 }

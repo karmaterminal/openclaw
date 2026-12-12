@@ -228,10 +228,14 @@ export async function dispatchToolDelegates(
         chainStatePersistedBeforeTerminalCommit &&
         appliedChainTokensFold > 0;
       if (persistedFoldNeedsCleanup) {
-        await clearRecoverableDelegatesChainTokensFold(sessionKey, {
-          queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
-          queuedOriginRunIds: params.queuedOriginRunIds,
-        });
+        await clearRecoverableDelegatesChainTokensFold(
+          sessionKey,
+          {
+            queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
+            queuedOriginRunIds: params.queuedOriginRunIds,
+          },
+          appliedChainTokensFold,
+        );
       }
       throw error;
     }

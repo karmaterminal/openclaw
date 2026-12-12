@@ -222,10 +222,14 @@ export function armDelegateDispatchHedge(
             await activeParams.persistChainState(result.chainState);
           }
           if (result.appliedChainTokensFold && result.appliedChainTokensFold > 0) {
-            await clearRecoverableDelegatesChainTokensFold(sessionKey, {
-              queuedCreatedAtOrBefore: activeParams.queuedCreatedAtOrBefore,
-              queuedOriginRunIds: activeParams.queuedOriginRunIds,
-            });
+            await clearRecoverableDelegatesChainTokensFold(
+              sessionKey,
+              {
+                queuedCreatedAtOrBefore: activeParams.queuedCreatedAtOrBefore,
+                queuedOriginRunIds: activeParams.queuedOriginRunIds,
+              },
+              result.appliedChainTokensFold,
+            );
           }
         }
       }),

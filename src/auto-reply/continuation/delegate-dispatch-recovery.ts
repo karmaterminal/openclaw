@@ -263,9 +263,11 @@ export async function recoverPendingContinuationDelegates(
         await persistRecoveredChainState(result.chainState);
       }
       if (result.appliedChainTokensFold && result.appliedChainTokensFold > 0) {
-        await clearRecoverableDelegatesChainTokensFold(sessionKey, {
-          queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
-        });
+        await clearRecoverableDelegatesChainTokensFold(
+          sessionKey,
+          { queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore },
+          result.appliedChainTokensFold,
+        );
       }
     }
   }
