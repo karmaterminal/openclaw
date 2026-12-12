@@ -91,7 +91,7 @@ function dump(databasePath: string) {
       .all()
       .map((row) => {
         const text = String(row.state_json);
-        return { ...row, state_json: text.startsWith("{") ? JSON.parse(text) : text };
+        return Object.assign(row, { state_json: text.startsWith("{") ? JSON.parse(text) : text });
       });
     const members = hasTable(db, "continuation_fold_cohort_members")
       ? db.prepare("SELECT * FROM continuation_fold_cohort_members ORDER BY record_id").all()
@@ -130,13 +130,7 @@ const VARIANTS: Record<string, (db: DatabaseSync) => void> = {
       "UPDATE continuation_records SET state_json = json_set(state_json, '$.chainTokensFoldCohort', CASE record_id WHEN 'b' THEN 'cohort-b' ELSE 'cohort-a' END) WHERE record_id IN ('a1', 'a2', 'b')",
     );
   },
-  "b-column": (db) => {
-    db.exec("ALTER TABLE continuation_records ADD COLUMN fold_cohort_id TEXT");
-    db.exec("ALTER TABLE continuation_records ADD COLUMN fold_cohort_revision INTEGER");
-    db.exec(
-      "UPDATE continuation_records SET fold_cohort_id = CASE record_id WHEN 'b' THEN 'cohort-b' ELSE 'cohort-a' END, fold_cohort_revision = revision WHERE record_id IN ('a1', 'a2', 'b')",
-    );
-  },
+  "b-column": addCohortColumns,
   "c-table": (db) => {
     db.exec(
       `CREATE TABLE continuation_fold_cohort_members (
@@ -152,10 +146,18 @@ const VARIANTS: Record<string, (db: DatabaseSync) => void> = {
   "v43-nofloor": (db) => bumpStateVersion(db, 43, null),
   "v43-floor42": (db) => bumpStateVersion(db, 43, 42),
   "v43-floor42-b-column": (db) => {
-    VARIANTS["b-column"](db);
+    addCohortColumns(db);
     bumpStateVersion(db, 43, 42);
   },
 };
+
+function addCohortColumns(db: DatabaseSync): void {
+  db.exec("ALTER TABLE continuation_records ADD COLUMN fold_cohort_id TEXT");
+  db.exec("ALTER TABLE continuation_records ADD COLUMN fold_cohort_revision INTEGER");
+  db.exec(
+    "UPDATE continuation_records SET fold_cohort_id = CASE record_id WHEN 'b' THEN 'cohort-b' ELSE 'cohort-a' END, fold_cohort_revision = revision WHERE record_id IN ('a1', 'a2', 'b')",
+  );
+}
 
 function bumpStateVersion(db: DatabaseSync, version: number, minReader: number | null): void {
   const columns = (

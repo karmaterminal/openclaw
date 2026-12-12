@@ -203,7 +203,7 @@ const COHORT_ROWS: readonly SeedRow[] = [
 async function runOldBuildWriters(): Promise<Map<string, number>> {
   const before = await records();
   const claimed = await consumePendingDelegates(OWNER);
-  expect(claimed.map((delegate) => delegate.flowId).toSorted()).toEqual(["a1", "a2", "legacy"]);
+  expect(claimed.map((delegate) => delegate.flowId)).toEqual(["a1", "a2", "legacy"]);
   await clearRecoverableDelegatesChainTokensFold(OWNER, {});
   expect(foldOf((await records()).get("b"))).toBeUndefined();
   await annotateQueuedDelegatesChainTokensFold(OWNER, 300);
@@ -239,10 +239,10 @@ describe("(b) a nullable cohort column on continuation_records", () => {
       const after = new Map(
         rawRows(
           databasePath,
-          "SELECT record_id, status, revision, fold_cohort_id, fold_cohort_revision FROM continuation_records",
+          "SELECT record_id, status, revision, fold_cohort_id, fold_cohort_revision FROM continuation_records ORDER BY record_id",
         ).map((row) => [row.record_id, row]),
       );
-      expect([...after.keys()].toSorted()).toEqual(["a1", "a2", "legacy"]);
+      expect([...after.keys()]).toEqual(["a1", "a2", "legacy"]);
       for (const id of ["a1", "a2"]) {
         expect(after.get(id)).toMatchObject({
           status: "running",
@@ -285,10 +285,10 @@ describe("(b) a nullable cohort column on continuation_records", () => {
       );
     });
     const written = await runOldBuildWriters();
-    const [b] = rawRows(
+    const b = rawRows(
       databasePath,
       "SELECT revision, state_json, fold_cohort_id, fold_cohort_revision FROM continuation_records WHERE record_id = 'b'",
-    );
+    )[0]!;
     expect(JSON.parse(String(b.state_json)).chainTokensFold).toBe(300);
     expect(b).toMatchObject({ fold_cohort_id: "cohort-b", fold_cohort_revision: written.get("b") });
     expect(b.revision).toBe(written.get("b")! + 2);
