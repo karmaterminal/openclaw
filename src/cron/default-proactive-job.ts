@@ -49,7 +49,7 @@ export function createDefaultProactiveJob(
     idleOnly: true,
     payload: {
       kind: "agentTurn",
-      message: `${DEFAULT_PROACTIVE_PROMPT} A quiet reply can still leave a next step you want to take. If this turn supports continue_work, you can ask to revisit it. If nothing needs another check, it's fine to stop.`,
+      message: `${DEFAULT_PROACTIVE_PROMPT} A quiet reply can still leave a next step you want to take. If this turn supports continue_work, you can ask to revisit it. If no further check is useful and the user isn't waiting for an answer, it's fine to stop.`,
       skipIfScratchEmpty: true,
     },
     delivery: { mode: "announce", target: "owner" },

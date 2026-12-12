@@ -196,7 +196,9 @@ describe("buildDeveloperInstructions deferred tool discovery", () => {
     };
     const base = resolveCodexOpenClawBaseInstructions({ ...params, config }, options);
     expect(base).toContain("Ask for another turn with `continue_work` while you finish this one");
-    expect(base).toContain("If you have no next step in mind, it's fine to stop");
+    expect(base).toContain(
+      "It's fine to stop exploring. If the user is still waiting for a result",
+    );
     expect(base).not.toMatch(/`continue_delegate`|`request_compaction`|CONTINUE_WORK:/);
     expect(resolveCodexOpenClawBaseInstructions({ ...params, config: {} }, options)).not.toContain(
       "## Continuation & Delegation",
