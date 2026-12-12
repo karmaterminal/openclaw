@@ -1,4 +1,4 @@
-// Continuation (karmaterminal): agent schema 46 is recipient authority on top of upstream's 45.
+// Continuation (karmaterminal): agent schema 49 is recipient authority on top of upstream's 48.
 // Doctor's version phase must take upstream's 37-45 stores to 46 inside the declared backup scope,
 // re-run as a no-op, and restore the exact predecessor. Stores below 43 are staged before optional
 // pending-input first use: upstream's 43 scope names that AUTOINCREMENT table, so a present one

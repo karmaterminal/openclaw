@@ -5,7 +5,7 @@ import {
   RECIPIENT_AUTHORITY_TABLE,
 } from "./openclaw-agent-recipient-authority-schema.js";
 
-/** Upstream's empty companion tables, then continuation's recipient-authority step (46). */
+/** Upstream's empty companion tables, then continuation's recipient-authority step (49). */
 export function withAdditiveTables(
   upstream: readonly (readonly [string, number])[],
 ): Map<string, number> {

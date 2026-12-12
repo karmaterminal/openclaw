@@ -64,9 +64,9 @@ pre-upgrade backup and its matching build. Reinstalling the older package is not
 | 45      | Private nullable archive occurrence marker on the logical session node; no historical issuance                                                                                                                                                         | `Unreleased` |
 | 46      | Retain PostgreSQL transcripts that exceed the full-text search vector limit; metadata-only SQLite advance                                                                                                                                              | `Unreleased` |
 | 47      | Locale-independent PostgreSQL keyword search for transcripts and installed text-search extensions; SQLite advances metadata only                                                                                                                       | `Unreleased` |
-| 48      | Continuation: durable session-key recipient-authority generations for delayed named returns                                                                                                                                                            | `Unreleased` |
 
 | 48 | Compact trajectory archive run index and contiguous acknowledgment watermark; existing event bytes are unchanged | `Unreleased` |
+| 49 | Continuation: durable session-key recipient-authority generations for delayed named returns | `Unreleased` |
 
 Schema 1 first appeared in `v2026.5.30-beta.1` and was also written by the
 extended-stable `v2026.7.35`. Versions 2, 4, 5–6, and 7 were development-only
@@ -481,9 +481,9 @@ the existing [schema migration handoff](/reference/database-schemas/versioning#s
 
 ### Session recipient authority
 
-Agent schema **46** (continuation) adds `session_recipient_authority`, one durable
+Agent schema **49** (continuation) adds `session_recipient_authority`, one durable
 recipient-authority generation per canonical logical `sessionKey` for delayed named
-returns, on top of upstream's schema 45. The generation survives session materialization
+returns, on top of upstream's schema 48. The generation survives session materialization
 and deletion; the table has no `session_nodes` foreign key because deletion is one of
 its generation edges.
 
@@ -497,7 +497,7 @@ retention, and permissions are unchanged. Doctor's declared backup scope for the
 the new table alone.
 
 The recipient-authority step publishes `min_reader` at the recipient-authority schema
-version in SQLite and PostgreSQL. Older builds refuse schema 46; rollback requires the
+version in SQLite and PostgreSQL. Older builds refuse schema 49; rollback requires the
 pre-upgrade database backup and matching build, not lower version markers.
 
 ### Session hot facts and snapshots
