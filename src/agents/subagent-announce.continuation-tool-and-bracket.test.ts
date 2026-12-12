@@ -620,6 +620,7 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     });
     await waitFor(() => dispatchesOf("TB-OLD-TOOL") > 0, 15_000);
     await settle(200);
+    expect(dispatchesOf("TB-OLD-TOOL")).toBe(1);
 
     const quarantine = await quarantineOf(run);
     expectQuarantined(quarantine, run, "TB-OLD-TOOL", [legacyTool.recordId]);
