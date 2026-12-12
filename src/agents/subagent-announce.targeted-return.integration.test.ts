@@ -267,6 +267,40 @@ describe("subagent announce targeted continuation return integration", () => {
     });
   });
 
+  it("routes a bound default silent-wake return through the delegate-return wake", async () => {
+    await withTestDir({ prefix: "openclaw-bound-default-return-" }, async (stateDir) => {
+      vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
+      const requesterSessionKey = "agent:main:bound-default-return";
+      const continuationRecipientAuthorityBinding =
+        await createContinuationRecipientAuthorityBinding({ requesterSessionKey });
+
+      const didAnnounce = await runSubagentAnnounceFlow({
+        childSessionKey: "agent:main:subagent:bound-default-child",
+        childAgentId: "main",
+        childRunId: "run-bound-default-return",
+        requesterSessionKey,
+        task: "[continuation:chain-hop:1] bound default return",
+        timeoutMs: 100,
+        cleanup: "keep",
+        startedAt: 10,
+        endedAt: 20,
+        outcome: { status: "ok" },
+        roundOneReply: "delegate completed",
+        silentAnnounce: true,
+        wakeOnReturn: true,
+        continuationRecipientAuthorityBinding,
+      });
+
+      expect(didAnnounce).toBe("delivered");
+      expect(
+        (await readQueuedSystemEventDeliveries(stateDir)).map((entry) => entry.sessionKey),
+      ).toEqual([requesterSessionKey]);
+      expect(requestContinuationWakeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionKey: requesterSessionKey, reason: "delegate-return" }),
+      );
+    });
+  });
+
   it("routes an explicit return past an inactive cleaned internal requester", async () => {
     await withTestDir(
       { prefix: "openclaw-targeted-return-inactive-explicit-" },
