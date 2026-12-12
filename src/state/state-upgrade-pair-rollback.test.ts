@@ -185,3 +185,77 @@ it("refuses to publish a fresh capture over an unsettled paired rollback manifes
   completeNonTrialPairRollback(first);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
+
+it("keeps rollback possible when directory fsync fails after manifest unlink during completion", async () => {
+  const stateDir = makeTempDir("pair-rollback-complete-fsync-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Simulate both databases having migrated forward.
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  const realFsync = fs.fsyncSync;
+  let injected = false;
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (!injected && !hasPendingNonTrialPairRollback(stateDir)) {
+      injected = true;
+      const err = new Error("EIO: dir fsync failed after unlink") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realFsync(fd);
+  });
+
+  expect(() => completeNonTrialPairRollback(rollback)).toThrow(/EIO/);
+  expect(injected).toBe(true);
+  vi.restoreAllMocks();
+
+  // Rollback must still be possible and restore both migrated databases to pre-start!
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
+  expect(readMarker(dbA)).toBe("before-a");
+  expect(readMarker(dbB)).toBe("before-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it.each(["missing", "dangling"] as const)(
+  "refuses restore when a live destination alias is %s",
+  async (kind) => {
+    const stateDir = makeTempDir(`pair-rollback-${kind}-`);
+    const externalDir = makeTempDir(`pair-rollback-${kind}-ext-`);
+    const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+    const physicalOrig = path.join(externalDir, "orig.sqlite");
+    const aliasB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbA, "before-a");
+    makeSqliteDb(physicalOrig, "orig-b");
+    fs.mkdirSync(path.dirname(aliasB), { recursive: true });
+    fs.symlinkSync(physicalOrig, aliasB);
+
+    const rollback = await captureNonTrialPairRollback(
+      stateDir,
+      pairTargets(stateDir, dbA, aliasB),
+    );
+    expect(rollback).toBeDefined();
+
+    fs.unlinkSync(aliasB);
+    if (kind === "dangling") {
+      fs.symlinkSync(path.join(externalDir, "does-not-exist.sqlite"), aliasB);
+    }
+
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /missing|dangling|verified destination/i,
+    );
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+  },
+);
