@@ -127,6 +127,7 @@ type CommittedRecord = {
   readonly v: 1;
   readonly runId: string;
   readonly entries: readonly CommittedRecordEntry[];
+  readonly dirSynced?: boolean;
 };
 
 function readVerifiedCommittedRecord(
@@ -134,6 +135,7 @@ function readVerifiedCommittedRecord(
   expectedRunId: string,
   expectedEntries?: readonly PairRollbackEntry[],
   markerPath: string = resolveCommittedPath(backupDir),
+  options?: { requireDirSynced?: boolean },
 ): CommittedRecord | undefined {
   if (!hasRegularFile(markerPath)) {
     return undefined;
@@ -155,6 +157,9 @@ function readVerifiedCommittedRecord(
     !Array.isArray(parsed.entries) ||
     parsed.entries.length === 0
   ) {
+    return undefined;
+  }
+  if (options?.requireDirSynced && (!("dirSynced" in parsed) || parsed.dirSynced !== true)) {
     return undefined;
   }
   const entries: CommittedRecordEntry[] = [];
@@ -689,7 +694,28 @@ function commitRunDurably(
           );
         }
       }
-      writeDurableMarker(manifest.backupDir, verifiedPath, committedJson);
+      // Two-phase `commit-verified` seal:
+      // 1. Rename + dir-fsync with `dirSynced: false` (NOT admissible on restart!). If dir-fsync
+      //    throws EIO — even with immediate SIGKILL before unlink or EIO on unlink — restart sees
+      //    `dirSynced: false` and ALWAYS HOLDS with 2/2 recovery images preserved.
+      // 2. Only AFTER dir-fsync succeeds, seal `dirSynced: true` in-place + fsync(fd).
+      writeDurableMarker(
+        manifest.backupDir,
+        verifiedPath,
+        JSON.stringify({ ...committedPayload, dirSynced: false }),
+      );
+      const sealFd = fs.openSync(verifiedPath, "r+");
+      try {
+        const sealedBytes = Buffer.from(
+          JSON.stringify({ ...committedPayload, dirSynced: true }),
+          "utf8",
+        );
+        fs.ftruncateSync(sealFd, 0);
+        fs.writeSync(sealFd, sealedBytes, 0, sealedBytes.length, 0);
+        fs.fsyncSync(sealFd);
+      } finally {
+        fs.closeSync(sealFd);
+      }
     } catch (postPublishError) {
       // FIRST: retract any run-owned `commit-verified` marker BEFORE writing `commit-rejected`,
       // so even if the process is SIGKILLed as `commit-rejected` begins writing (e.g. after a
@@ -1086,6 +1112,7 @@ export async function restoreNonTrialPairRollback(
       manifest.runId,
       manifest.entries,
       resolveCommitVerifiedPath(manifest.backupDir),
+      { requireDirSynced: true },
     );
     if (!postVerified) {
       throw new Error(
