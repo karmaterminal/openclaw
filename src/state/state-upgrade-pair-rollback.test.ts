@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -186,7 +187,7 @@ it("refuses to publish a fresh capture over an unsettled paired rollback manifes
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
 
-it("fails closed on fresh start after dir-sync EIO following committed rename, keeps pair intact, and completes via explicit recovery", async () => {
+it("fails closed on fresh start when committing is present without committed, keeps pair intact, and completes via explicit recovery", async () => {
   const stateDir = makeTempDir("pair-rollback-ambiguous-commit-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -204,15 +205,17 @@ it("fails closed on fresh start after dir-sync EIO following committed rename, k
     b.exec("UPDATE marker SET label = 'after-b'");
   }
 
-  // Inject EIO on backupDir fsync AFTER committed is renamed (and simulate process death / failed unlink
-  // so committed remains on disk with durability unproven).
+  // Inject EIO on backupDir fsync BEFORE committed is renamed (committing present, committed absent).
+  const committingPath = path.join(rollback!.backupDir, "committing");
   const committedPath = path.join(rollback!.backupDir, "committed");
   const realFsync = fs.fsyncSync;
   let injected = false;
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
-    if (!injected && fs.existsSync(committedPath)) {
+    if (!injected && fs.existsSync(committingPath) && !fs.existsSync(committedPath)) {
       injected = true;
-      const err = new Error("EIO: commit dir-sync failed") as NodeJS.ErrnoException;
+      const err = new Error(
+        "EIO: commit dir-sync failed before committed",
+      ) as NodeJS.ErrnoException;
       err.code = "EIO";
       throw err;
     }
@@ -223,7 +226,7 @@ it("fails closed on fresh start after dir-sync EIO following committed rename, k
   expect(injected).toBe(true);
   vi.restoreAllMocks();
 
-  // Fresh start MUST see the ambiguous commit state, FAIL CLOSED (refuse), and keep both manifests + images intact!
+  // Fresh start MUST see committing without committed, FAIL CLOSED, and keep manifests + images intact!
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
     /ambiguous/i,
@@ -316,14 +319,54 @@ it("treats EIO on backupDir fsync immediately after unlinking committing as genu
   expect(injected).toBe(true);
   expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
 
-  // Fresh process agrees: durably committed, never restores over migrated DBs.
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  // Fresh process resolves as cleanup-only (finishes cleanup visibly, never restores over migrated DBs).
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
   expect(readMarker(dbA)).toBe("after-a");
   expect(readMarker(dbB)).toBe("after-b");
 });
 
-it("fails closed when a committed marker does not bind the captured pair", async () => {
+it("resolves verified pair-bound committed as cleanup-only whether committing is present or absent", async () => {
+  const stateDir = makeTempDir("pair-rollback-both-images-cleanup-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  // Stop cleanup right before unlinking `committing` so BOTH `committing` AND verified `committed` remain.
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith("committing")) {
+      const err = new Error("EIO: committing unlink failed") as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realRm(target, opts);
+  });
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+  expect(fs.existsSync(path.join(rollback!.backupDir, "committing"))).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.backupDir, "committed"))).toBe(true);
+
+  // Fresh start sees verified pair-bound committed + committing present -> cleanup-only, NEVER restores!
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+});
+
+it("fails closed when a committed marker does not bind the captured pair (same runId, wrong hash)", async () => {
   const stateDir = makeTempDir("pair-rollback-committed-mismatch-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -332,14 +375,75 @@ it("fails closed when a committed marker does not bind the captured pair", async
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  // Write a mismatched committed marker (wrong runId) with no committing file.
+  // Same runId, well-formed entries, but wrong backupSha256!
   fs.writeFileSync(
     path.join(rollback!.backupDir, "committed"),
-    JSON.stringify({ v: 1, runId: "00000000-0000-0000-0000-000000000000", entries: [] }),
+    JSON.stringify({
+      v: 1,
+      runId: rollback!.manifest.runId,
+      entries: rollback!.manifest.entries.map((e) => ({
+        physicalLive: e.physicalLive,
+        backupSha256: "0".repeat(64),
+      })),
+    }),
   );
 
-  // Mismatched committed record must NOT authorize skipping recovery!
+  // Mismatched committed record MUST fail closed (reject) and retain images — neither skip nor restore!
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /does not match the captured pair/i,
+  );
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+});
+
+it("checkpoints WAL and fsyncs both DB main files and parent dirs strictly BEFORE writing committed", async () => {
+  const stateDir = makeTempDir("pair-rollback-sync-order-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  // Create real uncheckpointed WAL frames on dbA before commitRunDurably runs.
+  spawnSync(process.execPath, [
+    "-e",
+    `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(dbA)});
+     db.exec("PRAGMA wal_autocheckpoint = 0; UPDATE marker SET label = 'wal-only-a';");
+     process.kill(process.pid, "SIGKILL");`,
+  ]);
+  expect(fs.statSync(`${dbA}-wal`, { throwIfNoEntry: false })?.size ?? 0).toBeGreaterThan(0);
+
+  const fdPaths = new Map<number, string>();
+  const fsyncOrder: string[] = [];
+  const realOpen = fs.openSync;
+  const realFsync = fs.fsyncSync;
+  vi.spyOn(fs, "openSync").mockImplementation((p, ...rest) => {
+    const fd = realOpen(p, ...(rest as [fs.OpenMode]));
+    fdPaths.set(fd, String(p));
+    return fd;
+  });
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    const p = fdPaths.get(fd);
+    if (p) {
+      fsyncOrder.push(p);
+    }
+    return realFsync(fd);
+  });
+
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+
+  // WAL must be truncated to 0 bytes and both DBs + their parent dirs must be fsynced BEFORE committed.tmp!
+  expect(fs.statSync(`${dbA}-wal`, { throwIfNoEntry: false })?.size ?? 0).toBe(0);
+  const committedTmpIdx = fsyncOrder.findIndex((p) => p.includes("committed.tmp-"));
+  expect(committedTmpIdx).toBeGreaterThan(0);
+  const dbAIdx = fsyncOrder.indexOf(fs.realpathSync.native(dbA));
+  const dbBIdx = fsyncOrder.indexOf(fs.realpathSync.native(dbB));
+  expect(dbAIdx).toBeGreaterThanOrEqual(0);
+  expect(dbBIdx).toBeGreaterThanOrEqual(0);
+  expect(dbAIdx).toBeLessThan(committedTmpIdx);
+  expect(dbBIdx).toBeLessThan(committedTmpIdx);
 });
 
 it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {
@@ -442,9 +546,9 @@ it("never restores over a committed upgrade when inner manifest unlink fails dur
     a.exec("UPDATE marker SET label = 'post-upgrade-write'");
   }
 
-  // Next start MUST see the durable commit record and NEVER restore over post-upgrade writes!
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  // Next start MUST see the durable commit record, finish cleanup, and NEVER restore over post-upgrade writes!
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
   expect(readMarker(dbA)).toBe("post-upgrade-write");
   expect(readMarker(dbB)).toBe("after-b");
 });
@@ -486,9 +590,9 @@ it("never re-restores over new writes when inner manifest unlink fails during re
     a.exec("UPDATE marker SET label = 'old-runtime-new-write'");
   }
 
-  // Next start MUST NOT re-restore over the old runtime's new writes!
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  // Next start MUST finish cleanup and NOT re-restore over the old runtime's new writes!
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
   expect(readMarker(dbA)).toBe("old-runtime-new-write");
 });
 

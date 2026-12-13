@@ -612,6 +612,7 @@ export async function upgradeStateDirectory(params: {
                     },
                   );
                 }
+                await closeOpenClawStateDatabaseAsync();
                 completeNonTrialPairRollback(pairRollback, log);
               } catch (migrationError) {
                 if (pairRollback) {
