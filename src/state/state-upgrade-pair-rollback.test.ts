@@ -618,19 +618,21 @@ it("refuses commit without mutating a replacement file when the path is swapped 
   const physB = fs.realpathSync.native(dbB);
   const decoyFd = fs.openSync(physB, "r+");
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
-  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
-    if (loc.includes(encodeURI(physB)) || loc === physB) {
-      fs.renameSync(physB, savedOrig);
-      fs.renameSync(replacement, physB);
-      fs.renameSync(`${replacement}-wal`, `${physB}-wal`);
-      const handle = realOpen(loc, opts, expectedId);
-      fs.renameSync(physB, replacement);
-      fs.renameSync(`${physB}-wal`, `${replacement}-wal`);
-      fs.renameSync(savedOrig, physB);
-      return handle;
-    }
-    return realOpen(loc, opts, expectedId);
-  });
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      if (loc.includes(encodeURI(physB)) || loc === physB) {
+        fs.renameSync(physB, savedOrig);
+        fs.renameSync(replacement, physB);
+        fs.renameSync(`${replacement}-wal`, `${physB}-wal`);
+        const handle = realOpen(loc, opts, expectedId, gateToken);
+        fs.renameSync(physB, replacement);
+        fs.renameSync(`${physB}-wal`, `${replacement}-wal`);
+        fs.renameSync(savedOrig, physB);
+        return handle;
+      }
+      return realOpen(loc, opts, expectedId, gateToken);
+    },
+  );
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
@@ -662,14 +664,16 @@ it("refuses commit when a concurrent open on the same inode creates ambiguous fd
   const physB = fs.realpathSync.native(dbB);
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let collidingFd: number | undefined;
-  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
-    const handle = realOpen(loc, opts, expectedId);
-    if (loc.includes(encodeURI(physB)) || loc === physB) {
-      // Force a second new fd on the EXACT same inode inside the before/open/after window!
-      collidingFd = fs.openSync(physB, "r+");
-    }
-    return handle;
-  });
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      const handle = realOpen(loc, opts, expectedId, gateToken);
+      if (loc.includes(encodeURI(physB)) || loc === physB) {
+        // Force a second new fd on the EXACT same inode inside the before/open/after window!
+        collidingFd = fs.openSync(physB, "r+");
+      }
+      return handle;
+    },
+  );
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
@@ -778,17 +782,19 @@ it("uniquely identifies SQLite's fd even when SQLite reuses a closed fd number f
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let closed = false;
   let reusedBySqlite = false;
-  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
-    if (!closed && (loc.includes(encodeURI(physB)) || loc === physB)) {
-      closed = true;
-      fs.closeSync(reusableFd);
-      const handle = realOpen(loc, opts, expectedId);
-      const reusedStat = fs.statSync(`/proc/self/fd/${reusableFd}`, { bigint: true });
-      reusedBySqlite = reusedStat.dev === expectedB.dev && reusedStat.ino === expectedB.ino;
-      return handle;
-    }
-    return realOpen(loc, opts, expectedId);
-  });
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      if (!closed && (loc.includes(encodeURI(physB)) || loc === physB)) {
+        closed = true;
+        fs.closeSync(reusableFd);
+        const handle = realOpen(loc, opts, expectedId, gateToken);
+        const reusedStat = fs.statSync(`/proc/self/fd/${reusableFd}`, { bigint: true });
+        reusedBySqlite = reusedStat.dev === expectedB.dev && reusedStat.ino === expectedB.ino;
+        return handle;
+      }
+      return realOpen(loc, opts, expectedId, gateToken);
+    },
+  );
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).not.toThrow();
@@ -828,18 +834,25 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let decoyFd: number | undefined;
   let wrongReaderClosed = false;
-  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
-    if (loc.includes(encodeURI(physB)) || loc === physB) {
-      decoyFd = fs.openSync(physB, "r+");
-      const handle = realOpen(nodeSqlite.resolveExistingSqliteFileUri(wrongDb), opts, expectedId);
-      // Release wrongReader after pUnused reuse so BEGIN EXCLUSIVE succeeds on wrongDb
-      // and /proc/locks directly proves db locked wrongDb rather than physB.
-      wrongReader.close();
-      wrongReaderClosed = true;
-      return handle;
-    }
-    return realOpen(loc, opts, expectedId);
-  });
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      if (loc.includes(encodeURI(physB)) || loc === physB) {
+        decoyFd = fs.openSync(physB, "r+");
+        const handle = realOpen(
+          nodeSqlite.resolveExistingSqliteFileUri(wrongDb),
+          opts,
+          expectedId,
+          gateToken,
+        );
+        // Release wrongReader after pUnused reuse so BEGIN EXCLUSIVE succeeds on wrongDb
+        // and /proc/locks directly proves db locked wrongDb rather than physB.
+        wrongReader.close();
+        wrongReaderClosed = true;
+        return handle;
+      }
+      return realOpen(loc, opts, expectedId, gateToken);
+    },
+  );
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
@@ -897,6 +910,78 @@ it("refuses commit when a live destination pathname is swapped after identity ch
   }
   expect(swapped).toBe(true);
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("refuses any competing in-process openNodeSqliteDatabase call on a gated pair inode during the commit window", async () => {
+  const stateDir = makeTempDir("pair-rollback-open-gate-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  const physB = fs.realpathSync.native(dbB);
+  const realOpen = nodeSqlite.openNodeSqliteDatabase;
+  let competingOpenError: unknown;
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      if (loc.includes(encodeURI(physB)) || loc === physB) {
+        try {
+          // Competing in-process caller without the exclusive gate token must be refused!
+          const competing = realOpen(physB, { readOnly: true });
+          competing.close();
+        } catch (error) {
+          competingOpenError = error;
+        }
+      }
+      return realOpen(loc, opts, expectedId, gateToken);
+    },
+  );
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).not.toThrow();
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(competingOpenError).toBeInstanceOf(Error);
+  expect(String(competingOpenError)).toMatch(/fenced by an active exclusive commit gate/i);
+  // Once commit finishes, the gate is released and normal opens succeed again.
+  const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  after.close();
+});
+
+it("refuses post-commit restart cleanup and retains recovery images when a live destination inode was swapped after committed publication", async () => {
+  const stateDir = makeTempDir("pair-rollback-restart-swap-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement-post-commit.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "post-commit-replacement");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith("committing")) {
+      throw new Error("stop before cleanup");
+    }
+    return realRm(target, opts);
+  });
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+
+  // Swap dbB to a different inode after `committed` was published, then simulate restart.
+  fs.renameSync(replacement, dbB);
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/changed identity/i);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);

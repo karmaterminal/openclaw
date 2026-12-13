@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { formatErrorMessage } from "../infra/errors.js";
-import { openNodeSqliteDatabase, resolveExistingSqliteFileUri } from "../infra/node-sqlite.js";
+import {
+  acquireSqliteInodeExclusiveOpenGate,
+  openNodeSqliteDatabase,
+  resolveExistingSqliteFileUri,
+} from "../infra/node-sqlite.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { backupNodeSqliteDatabase } from "../infra/sqlite-backup.js";
 import { retireSqliteDatabaseAdmissionForPath } from "../infra/sqlite-database-admission.js";
@@ -102,10 +106,17 @@ function hasRegularFile(pathname: string): boolean {
   return Boolean(stat?.isFile() && !stat.isSymbolicLink());
 }
 
+type CommittedRecordEntry = {
+  readonly physicalLive: string;
+  readonly backupSha256: string;
+  readonly liveDev: string;
+  readonly liveIno: string;
+};
+
 type CommittedRecord = {
   readonly v: 1;
   readonly runId: string;
-  readonly entries: readonly { readonly physicalLive: string; readonly backupSha256: string }[];
+  readonly entries: readonly CommittedRecordEntry[];
 };
 
 function readVerifiedCommittedRecord(
@@ -136,7 +147,7 @@ function readVerifiedCommittedRecord(
   ) {
     return undefined;
   }
-  const entries: Array<{ physicalLive: string; backupSha256: string }> = [];
+  const entries: CommittedRecordEntry[] = [];
   for (const item of parsed.entries) {
     if (
       !item ||
@@ -146,11 +157,22 @@ function readVerifiedCommittedRecord(
       !path.isAbsolute(item.physicalLive) ||
       !("backupSha256" in item) ||
       typeof item.backupSha256 !== "string" ||
-      !/^[0-9a-f]{64}$/u.test(item.backupSha256)
+      !/^[0-9a-f]{64}$/u.test(item.backupSha256) ||
+      !("liveDev" in item) ||
+      typeof item.liveDev !== "string" ||
+      !/^\d+$/u.test(item.liveDev) ||
+      !("liveIno" in item) ||
+      typeof item.liveIno !== "string" ||
+      !/^\d+$/u.test(item.liveIno)
     ) {
       return undefined;
     }
-    entries.push({ physicalLive: item.physicalLive, backupSha256: item.backupSha256 });
+    entries.push({
+      physicalLive: item.physicalLive,
+      backupSha256: item.backupSha256,
+      liveDev: item.liveDev,
+      liveIno: item.liveIno,
+    });
   }
   if (expectedEntries) {
     if (entries.length !== expectedEntries.length) {
@@ -361,9 +383,15 @@ function openVerifiedSqliteHandle(
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
   retainedFds: number[],
+  exclusiveOpenGateToken: symbol,
 ): { db: ReturnType<typeof openNodeSqliteDatabase>; fd: number } {
   const fdsBefore = snapshotProcessRegularFds();
-  const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(physicalLive));
+  const db = openNodeSqliteDatabase(
+    resolveExistingSqliteFileUri(physicalLive),
+    undefined,
+    undefined,
+    exclusiveOpenGateToken,
+  );
   let fdsAfter: Map<string, OpenRegularFdEntry>;
   try {
     fdsAfter = snapshotProcessRegularFds();
@@ -540,6 +568,7 @@ function commitRunDurably(
   const sortedEntries = [...manifest.entries].toSorted((a, b) =>
     a.physicalLive.localeCompare(b.physicalLive),
   );
+  const openGate = acquireSqliteInodeExclusiveOpenGate([...expectedIdentities.values()]);
   const lockedHandles: Array<{
     physicalLive: string;
     fd: number;
@@ -555,7 +584,12 @@ function commitRunDurably(
           `Paired upgrade rollback target ${entry.physicalLive} has no verified destination identity.`,
         );
       }
-      const { db, fd } = openVerifiedSqliteHandle(entry.physicalLive, expected, retainedFds);
+      const { db, fd } = openVerifiedSqliteHandle(
+        entry.physicalLive,
+        expected,
+        retainedFds,
+        openGate.token,
+      );
       lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
       if (!afterOpen || afterOpen.dev !== expected.dev || afterOpen.ino !== expected.ino) {
@@ -589,42 +623,56 @@ function commitRunDurably(
     const committedPayload: CommittedRecord = {
       v: 1,
       runId: manifest.runId,
-      entries: manifest.entries.map((entry) => ({
-        physicalLive: entry.physicalLive,
-        backupSha256: entry.sha256,
-      })),
+      entries: manifest.entries.map((entry) => {
+        const verified = expectedIdentities.get(entry.physicalLive);
+        if (!verified) {
+          throw new Error(
+            `Paired upgrade rollback target ${entry.physicalLive} missing verified inode for committed record.`,
+          );
+        }
+        return {
+          physicalLive: entry.physicalLive,
+          backupSha256: entry.sha256,
+          liveDev: verified.dev.toString(10),
+          liveIno: verified.ino.toString(10),
+        };
+      }),
     };
     writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
   } finally {
-    for (const { physicalLive, db } of lockedHandles) {
-      let rollbackErr: unknown;
-      let closeErr: unknown;
-      try {
-        if (db.isTransaction) {
-          db.exec("ROLLBACK;");
+    try {
+      for (const { physicalLive, db } of lockedHandles) {
+        let rollbackErr: unknown;
+        let closeErr: unknown;
+        try {
+          if (db.isTransaction) {
+            db.exec("ROLLBACK;");
+          }
+        } catch (error) {
+          rollbackErr = error;
         }
-      } catch (error) {
-        rollbackErr = error;
-      }
-      try {
-        if (db.isOpen) {
-          db.close();
+        try {
+          if (db.isOpen) {
+            db.close();
+          }
+        } catch (error) {
+          closeErr = error;
         }
-      } catch (error) {
-        closeErr = error;
+        if (rollbackErr !== undefined && closeErr !== undefined) {
+          const msg = `Failed to release commit writer lock on ${physicalLive} (rollback: ${formatErrorMessage(rollbackErr)}; close: ${formatErrorMessage(closeErr)}).`;
+          log?.warn?.(msg);
+          doubleReleaseError ??= new Error(msg, { cause: closeErr });
+        }
       }
-      if (rollbackErr !== undefined && closeErr !== undefined) {
-        const msg = `Failed to release commit writer lock on ${physicalLive} (rollback: ${formatErrorMessage(rollbackErr)}; close: ${formatErrorMessage(closeErr)}).`;
-        log?.warn?.(msg);
-        doubleReleaseError ??= new Error(msg, { cause: closeErr });
+      for (const fd of retainedFds) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          // Best-effort close of retained fsync descriptors after publication.
+        }
       }
-    }
-    for (const fd of retainedFds) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // Best-effort close of retained fsync descriptors after publication.
-      }
+    } finally {
+      openGate.release();
     }
   }
   if (doubleReleaseError) {
@@ -927,14 +975,21 @@ export async function restoreNonTrialPairRollback(
         `Paired upgrade committed record in ${manifest.backupDir} is unreadable or does not match the captured pair. Activation stays stopped with manifests and pre-upgrade images preserved.`,
       );
     }
-    assertLiveDestinationsMatch(manifest.entries);
-    // Pair-bound `committed` matches the exact captured pair (DBs were checkpointed & synced
-    // under pair-wide writer exclusion before `committed` was published). Whether `committing`
-    // is present or absent, this is cleanup-only — never restore over the committed pair!
+    const committedIdentities = new Map(
+      verified.entries.map((entry) => [
+        entry.physicalLive,
+        { dev: BigInt(entry.liveDev), ino: BigInt(entry.liveIno) },
+      ]),
+    );
+    assertLiveDestinationsMatch(manifest.entries, committedIdentities);
+    // Pair-bound `committed` matches the exact captured pair AND committed live (dev, ino)
+    // (DBs were checkpointed & synced under pair-wide writer exclusion before `committed`
+    // was published). Whether `committing` is present or absent, this is cleanup-only —
+    // never restore over the committed pair!
     log.info(
       `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
     );
-    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log);
+    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log, undefined, committedIdentities);
     return false;
   }
   if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {

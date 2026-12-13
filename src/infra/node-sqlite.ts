@@ -1,6 +1,7 @@
 // Opens SQLite files through the native-runtime and database-admission owners.
+import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getSqliteRuntimeCapabilities } from "./bun-sqlite-library.js";
 import { registerNodeSqliteDisposeCallback } from "./kysely-sync-cache-state.js";
 import { rememberSqliteBusyTimeout } from "./sqlite-busy-timeout.js";
@@ -87,16 +88,103 @@ export function resolveImmutableSqliteFileUri(
   return `${resolveSqliteFileUriPath(pathname, platform)}?mode=ro&immutable=1`;
 }
 
+// Process-wide (dev, ino) exclusive-open gate used during paired upgrade commit
+// so no competing in-process OpenClaw SQLite opener can race the commit window.
+const exclusiveInodeOpenGates = new Map<string, symbol>();
+
+export function acquireSqliteInodeExclusiveOpenGate(
+  identities: ReadonlyArray<{ dev: bigint; ino: bigint }>,
+): { token: symbol; release: () => void } {
+  const token = Symbol("sqlite-inode-exclusive-open-gate");
+  const keys = [...new Set(identities.map((id) => `${id.dev}:${id.ino}`))];
+  for (const key of keys) {
+    if (exclusiveInodeOpenGates.has(key)) {
+      throw new Error(
+        `SQLite exclusive open gate is already held for inode ${key} in this process.`,
+      );
+    }
+  }
+  for (const key of keys) {
+    exclusiveInodeOpenGates.set(key, token);
+  }
+  let released = false;
+  return {
+    token,
+    release() {
+      if (released) {
+        return;
+      }
+      released = true;
+      for (const key of keys) {
+        if (exclusiveInodeOpenGates.get(key) === token) {
+          exclusiveInodeOpenGates.delete(key);
+        }
+      }
+    },
+  };
+}
+
+function resolveFilesystemPathFromSqliteLocation(resolvedLocation: string): string | undefined {
+  if (resolvedLocation === "" || resolvedLocation === ":memory:") {
+    return undefined;
+  }
+  if (resolvedLocation.startsWith("file:")) {
+    const queryIdx = resolvedLocation.indexOf("?");
+    const hashIdx = resolvedLocation.indexOf("#");
+    const cutIdx =
+      queryIdx >= 0 && hashIdx >= 0
+        ? Math.min(queryIdx, hashIdx)
+        : queryIdx >= 0
+          ? queryIdx
+          : hashIdx;
+    const baseUri = cutIdx >= 0 ? resolvedLocation.slice(0, cutIdx) : resolvedLocation;
+    try {
+      return fileURLToPath(baseUri);
+    } catch {
+      return undefined;
+    }
+  }
+  return resolvedLocation;
+}
+
+function assertSqliteInodeOpenGateAllowed(
+  resolvedLocation: string,
+  exclusiveOpenGateToken?: symbol,
+): void {
+  if (exclusiveInodeOpenGates.size === 0) {
+    return;
+  }
+  const fsPath = resolveFilesystemPathFromSqliteLocation(resolvedLocation);
+  if (!fsPath) {
+    return;
+  }
+  const stat = fs.statSync(fsPath, { bigint: true, throwIfNoEntry: false });
+  if (!stat) {
+    return;
+  }
+  const key = `${stat.dev}:${stat.ino}`;
+  const holder = exclusiveInodeOpenGates.get(key);
+  if (holder && holder !== exclusiveOpenGateToken) {
+    throw new Error(
+      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate (dev=${stat.dev}, ino=${stat.ino}).`,
+    );
+  }
+}
+
 /** Open node:sqlite through OpenClaw's runtime and filesystem-location boundary. */
 export function openNodeSqliteDatabase(
   location: string,
   options?: NodeSqliteDatabaseOptions,
   expectedAdmissionIdentity?: string,
+  exclusiveOpenGateToken?: symbol,
 ): import("node:sqlite").DatabaseSync {
   const sqlite = requireNodeSqlite();
   // Callers may pass file: URIs or already-namespaced paths from specialized
   // resolvers; location normalization must remain idempotent for those forms.
   const resolvedLocation = resolveNodeSqliteLocation(location);
+  if (options?.open !== false) {
+    assertSqliteInodeOpenGateAllowed(resolvedLocation, exclusiveOpenGateToken);
+  }
   const identity =
     options?.open === false
       ? undefined
@@ -118,6 +206,7 @@ export function openNodeSqliteDatabase(
     }
   }
   database.open = () => {
+    assertSqliteInodeOpenGateAllowed(resolvedLocation, exclusiveOpenGateToken);
     const reopenedIdentity = prepareSqliteDatabaseAdmission(resolvedLocation, {
       create: options?.readOnly !== true,
     });
