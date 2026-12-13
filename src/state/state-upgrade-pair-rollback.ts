@@ -6,7 +6,7 @@ import {
   acquireSqliteInodeExclusiveOpenGate,
   openNodeSqliteDatabase,
   resolveExistingSqliteFileUri,
-  resolveReadOnlyShmSqliteFileUri,
+  resolveImmutableSqliteFileUri,
 } from "../infra/node-sqlite.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { backupNodeSqliteDatabase } from "../infra/sqlite-backup.js";
@@ -289,23 +289,43 @@ function hashLiveFileSync(pathname: string): { size: number; sha256: string } {
   }
 }
 
-function verifyCommittedLiveDatabasePair(entries: readonly CommittedRecordEntry[]): void {
+/**
+ * Restart durability contract (separate from the 3b pathname-swap observation residual):
+ * - Trusts ONLY pair-bound `committed` + `commit-verified` + `seal-verified` (with exact
+ *   canonical serialized bytes, `dirSynced: true`, `payloadSha256`, and `commit-rejected` absent)
+ *   to distinguish an interrupted commit from an in-progress migration that must roll back.
+ * - Never trusts marker presence alone to delete recovery images: before deleting images on
+ *   restart, re-establishes live destination `(dev, ino)` identity, independently verifies both
+ *   live DBs via `PRAGMA quick_check(1) === "ok"` (plus 0-byte WAL and exact post-commit
+ *   `liveSize` + `liveSha256` whenever `committing` is still present, i.e., before post-commit
+ *   runtime writes could begin), and runs fresh `fsync` on every live DB, its parent dir, and
+ *   `manifest.backupDir`.
+ * - HOLDs (preserving manifest and 2/2 SHA-256-intact recovery images) on any missing/mismatched
+ *   marker, `commit-rejected`, destination identity mismatch, content/integrity mismatch, or
+ *   restart `fsync` EIO.
+ */
+function verifyCommittedLiveDatabasePair(
+  entries: readonly CommittedRecordEntry[],
+  options: { requireExactCommittedBytes: boolean },
+): void {
   for (const entry of entries) {
     const walBytes = fs.statSync(`${entry.physicalLive}-wal`, { throwIfNoEntry: false })?.size ?? 0;
-    if (walBytes > 0) {
-      throw new Error(
-        `Committed live database ${entry.physicalLive} has unexpected non-empty WAL (${walBytes} bytes) during restart verification. Refusing image deletion.`,
-      );
+    if (options.requireExactCommittedBytes) {
+      if (walBytes > 0) {
+        throw new Error(
+          `Committed live database ${entry.physicalLive} has unexpected non-empty WAL (${walBytes} bytes) during restart verification. Refusing image deletion.`,
+        );
+      }
+      const actual = hashLiveFileSync(entry.physicalLive);
+      if (actual.size !== entry.liveSize || actual.sha256 !== entry.liveSha256) {
+        throw new Error(
+          `Committed live database ${entry.physicalLive} content mismatch on restart (expected size=${entry.liveSize} sha256=${entry.liveSha256}, got size=${actual.size} sha256=${actual.sha256}). Refusing image deletion.`,
+        );
+      }
     }
-    const actual = hashLiveFileSync(entry.physicalLive);
-    if (actual.size !== entry.liveSize || actual.sha256 !== entry.liveSha256) {
-      throw new Error(
-        `Committed live database ${entry.physicalLive} content mismatch on restart (expected size=${entry.liveSize} sha256=${entry.liveSha256}, got size=${actual.size} sha256=${actual.sha256}). Refusing image deletion.`,
-      );
-    }
-    const db = openNodeSqliteDatabase(resolveReadOnlyShmSqliteFileUri(entry.physicalLive), {
-      readOnly: true,
-    });
+    const readLocation =
+      walBytes === 0 ? resolveImmutableSqliteFileUri(entry.physicalLive) : entry.physicalLive;
+    const db = openNodeSqliteDatabase(readLocation, { readOnly: true });
     try {
       const row = db.prepare("PRAGMA quick_check(1);").get() as
         | { quick_check?: string }
@@ -1292,11 +1312,13 @@ export async function restoreNonTrialPairRollback(
       ]),
     );
     assertLiveDestinationsMatch(manifest.entries, committedIdentities);
-    // Never let marker presence + a fresh fsync alone authorize image deletion (fsyncgate:
-    // a later successful fsync does not prove earlier writes survived a transient EIO).
-    // Independently verify BOTH live DBs on disk (0-byte WAL, exact post-commit liveSize +
-    // liveSha256, and PRAGMA quick_check(1) === "ok") BEFORE re-fsyncing and deleting images!
-    verifyCommittedLiveDatabasePair(sealVerified.entries);
+    // Re-establish durability and verify both live DBs independently before deleting any
+    // recovery image. When `committing` is still present, commitRunDurably did not finish
+    // (no post-commit runtime writes could have occurred), so enforce exact `liveSha256` +
+    // `liveSize` + 0-byte WAL alongside `PRAGMA quick_check(1)` and fresh fsyncs.
+    verifyCommittedLiveDatabasePair(sealVerified.entries, {
+      requireExactCommittedBytes: isAmbiguousCommitRun(manifest.backupDir),
+    });
     for (const entry of manifest.entries) {
       fsyncPath(entry.physicalLive);
       fsyncPath(path.dirname(entry.physicalLive), true);

@@ -810,8 +810,9 @@ describe("canonical in-place migration", () => {
       const stage = vi.spyOn(snapshotStaging, "createSqliteSnapshotStagingDirectory");
       const result = await withLiveStateReads(() => upgrade());
       expect(result, JSON.stringify(result)).toEqual({ status: "upgraded" });
-      // After the recovery image is published, session repair reads the live database.
-      expect(stage).not.toHaveBeenCalled();
+      // Non-trial paired migration captures WAL-aware preimages for both DBs (state + agent = 2)
+      // before migrating; trial uses its launcher restore image, and session repair reads live.
+      expect(stage).toHaveBeenCalledTimes(trial ? 0 : 2);
       stage.mockRestore();
       publication.mockRestore();
       if (trial) {
