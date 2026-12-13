@@ -691,7 +691,28 @@ function commitRunDurably(
       }
       writeDurableMarker(manifest.backupDir, verifiedPath, committedJson);
     } catch (postPublishError) {
-      // Write a durable `commit-rejected` tombstone BEFORE attempting to unlink `committed`,
+      // FIRST: retract any run-owned `commit-verified` marker BEFORE writing `commit-rejected`,
+      // so even if the process is SIGKILLed as `commit-rejected` begins writing (e.g. after a
+      // `commit-verified` dir-fsync EIO), restart NEVER sees an un-durable `commit-verified`
+      // and ALWAYS HOLDS with 2/2 recovery images preserved.
+      try {
+        if (
+          readVerifiedCommittedRecord(
+            manifest.backupDir,
+            manifest.runId,
+            manifest.entries,
+            verifiedPath,
+          )
+        ) {
+          fs.rmSync(verifiedPath, { force: true });
+          fsyncPath(manifest.backupDir, true);
+        }
+      } catch (verifiedRollbackError) {
+        log?.warn?.(
+          `Failed to roll back commit-verified marker ${verifiedPath} (${formatErrorMessage(verifiedRollbackError)}).`,
+        );
+      }
+      // SECOND: write a durable `commit-rejected` tombstone BEFORE attempting to unlink `committed`,
       // so even if retraction fails (EIO) or the process dies before unlink — and even when
       // rejection was due to lock loss alone with unchanged inodes — restart will ALWAYS HOLD
       // and preserve recovery images. Only unlink `committed` if it belongs to this run.
@@ -787,6 +808,7 @@ function cleanupCommittedRunBestEffort(
     }
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
+    fs.rmSync(resolveCommitVerifiedPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmdirSync(manifest.backupDir);
     fsyncPath(resolvedStateDir, true);
