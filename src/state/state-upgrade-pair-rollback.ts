@@ -22,6 +22,7 @@ const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
 const PAIR_ROLLBACK_COMMITTING_NAME = "committing";
 const PAIR_ROLLBACK_COMMITTED_NAME = "committed";
 const PAIR_ROLLBACK_COMMIT_VERIFIED_NAME = "commit-verified";
+const PAIR_ROLLBACK_SEAL_VERIFIED_NAME = "seal-verified";
 const PAIR_ROLLBACK_COMMIT_REJECTED_NAME = "commit-rejected";
 const PAIR_ROLLBACK_RESTORING_NAME = "restoring";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
@@ -103,6 +104,10 @@ function resolveCommitVerifiedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMIT_VERIFIED_NAME);
 }
 
+function resolveSealVerifiedPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_SEAL_VERIFIED_NAME);
+}
+
 function resolveCommitRejectedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMIT_REJECTED_NAME);
 }
@@ -151,9 +156,11 @@ function readVerifiedCommittedRecord(
   if (!hasRegularFile(markerPath)) {
     return undefined;
   }
+  let rawText: string;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    rawText = fs.readFileSync(markerPath, "utf8");
+    parsed = JSON.parse(rawText);
   } catch {
     return undefined;
   }
@@ -225,6 +232,16 @@ function readVerifiedCommittedRecord(
   if (options?.requireDirSynced) {
     const expectedSha = computeCommittedPayloadSha256({ v: 1, runId: expectedRunId, entries });
     if ((parsed as { payloadSha256?: unknown }).payloadSha256 !== expectedSha) {
+      return undefined;
+    }
+    const expectedCanonical = JSON.stringify({
+      v: 1,
+      runId: expectedRunId,
+      entries,
+      dirSynced: true,
+      payloadSha256: expectedSha,
+    });
+    if (rawText !== expectedCanonical) {
       return undefined;
     }
   }
@@ -726,12 +743,12 @@ function commitRunDurably(
     };
     const committedJson = JSON.stringify(committedPayload);
     const verifiedPath = resolveCommitVerifiedPath(manifest.backupDir);
+    const sealVerifiedPath = resolveSealVerifiedPath(manifest.backupDir);
     // Publish `committed`, re-verify pathname->(dev, ino) AND kernel exclusive lock
     // while still holding all exclusive locks and the open gate, then publish durable
-    // positive proof (`commit-verified`). Any failure at `committed` publication (e.g.
-    // dir-fsync EIO), post-verification, or `commit-verified` publication enters the
-    // rejection handler AND leaves `commit-verified` absent so restart ALWAYS HOLDS
-    // and preserves recovery images even if the process dies before `commit-rejected`.
+    // positive proof (`commit-verified` + `seal-verified`). Any failure enters the
+    // rejection handler AND leaves `seal-verified` absent so restart ALWAYS HOLDS
+    // and preserves recovery images even on immediate SIGKILL after dir-fsync EIO.
     try {
       writeDurableMarker(manifest.backupDir, committedPath, committedJson);
       assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
@@ -743,46 +760,46 @@ function commitRunDurably(
           );
         }
       }
-      // Two-phase `commit-verified` seal (both phases via temp -> writeAllSync -> fsync -> rename -> dir-fsync):
+      // Two-phase `commit-verified` seal + `seal-verified` confirmation:
       // 1. Publish `dirSynced: false` (NOT admissible on restart) and dir-fsync `backupDir`.
-      // 2. Write `{ ...committedPayload, dirSynced: true, payloadSha256 }` to a temp file,
-      //    fsync the temp file BEFORE rename (so seal-file fsync EIO + immediate SIGKILL leaves
-      //    `commit-verified` at `dirSynced: false` -> HOLD with 2/2 images!), then rename + dir-fsync.
+      // 2. Write `{ ...committedPayload, dirSynced: true, payloadSha256 }` via temp->fsync->rename->dir-fsync.
+      // 3. Only AFTER `commit-verified`'s directory fsync succeeds, publish `seal-verified`
+      //    so an EIO or SIGKILL at `commit-verified`'s dir-fsync ALWAYS leaves `seal-verified`
+      //    absent and causes restart to HOLD with 2/2 images!
+      const sealedJson = JSON.stringify({
+        ...committedPayload,
+        dirSynced: true,
+        payloadSha256: computeCommittedPayloadSha256(committedPayload),
+      });
       writeDurableMarker(
         manifest.backupDir,
         verifiedPath,
         JSON.stringify({ ...committedPayload, dirSynced: false }),
       );
-      writeDurableMarker(
-        manifest.backupDir,
-        verifiedPath,
-        JSON.stringify({
-          ...committedPayload,
-          dirSynced: true,
-          payloadSha256: computeCommittedPayloadSha256(committedPayload),
-        }),
-      );
+      writeDurableMarker(manifest.backupDir, verifiedPath, sealedJson);
+      writeDurableMarker(manifest.backupDir, sealVerifiedPath, sealedJson);
     } catch (postPublishError) {
-      // FIRST: retract any run-owned `commit-verified` marker BEFORE writing `commit-rejected`,
-      // so even if the process is SIGKILLed as `commit-rejected` begins writing (e.g. after a
-      // `commit-verified` dir-fsync EIO), restart NEVER sees an un-durable `commit-verified`
-      // and ALWAYS HOLDS with 2/2 recovery images preserved.
-      try {
-        if (
-          readVerifiedCommittedRecord(
-            manifest.backupDir,
-            manifest.runId,
-            manifest.entries,
-            verifiedPath,
-          )
-        ) {
-          fs.rmSync(verifiedPath, { force: true });
-          fsyncPath(manifest.backupDir, true);
+      // FIRST: retract any run-owned `seal-verified` and `commit-verified` markers BEFORE
+      // writing `commit-rejected`, so even if the process is SIGKILLed as `commit-rejected`
+      // begins writing, restart NEVER sees an unproven seal and ALWAYS HOLDS with 2/2 images.
+      for (const proofPath of [sealVerifiedPath, verifiedPath]) {
+        try {
+          if (
+            readVerifiedCommittedRecord(
+              manifest.backupDir,
+              manifest.runId,
+              manifest.entries,
+              proofPath,
+            )
+          ) {
+            fs.rmSync(proofPath, { force: true });
+            fsyncPath(manifest.backupDir, true);
+          }
+        } catch (verifiedRollbackError) {
+          log?.warn?.(
+            `Failed to roll back proof marker ${proofPath} (${formatErrorMessage(verifiedRollbackError)}).`,
+          );
         }
-      } catch (verifiedRollbackError) {
-        log?.warn?.(
-          `Failed to roll back commit-verified marker ${verifiedPath} (${formatErrorMessage(verifiedRollbackError)}).`,
-        );
       }
       // SECOND: write a durable `commit-rejected` tombstone BEFORE attempting to unlink `committed`,
       // so even if retraction fails (EIO) or the process dies before unlink — and even when
@@ -881,6 +898,7 @@ function cleanupCommittedRunBestEffort(
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
     fs.rmSync(resolveCommitVerifiedPath(manifest.backupDir), { force: true });
+    fs.rmSync(resolveSealVerifiedPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmdirSync(manifest.backupDir);
     fsyncPath(resolvedStateDir, true);
@@ -1165,17 +1183,36 @@ export async function restoreNonTrialPairRollback(
         `Paired upgrade committed record in ${manifest.backupDir} lacks durable post-verification proof (commit-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`,
       );
     }
+    const sealVerified = readVerifiedCommittedRecord(
+      manifest.backupDir,
+      manifest.runId,
+      manifest.entries,
+      resolveSealVerifiedPath(manifest.backupDir),
+      { requireDirSynced: true },
+    );
+    if (!sealVerified) {
+      throw new Error(
+        `Paired upgrade committed record in ${manifest.backupDir} lacks durable seal-verified proof (seal-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`,
+      );
+    }
     const committedIdentities = new Map(
-      postVerified.entries.map((entry) => [
+      sealVerified.entries.map((entry) => [
         entry.physicalLive,
         { dev: BigInt(entry.liveDev), ino: BigInt(entry.liveIno) },
       ]),
     );
     assertLiveDestinationsMatch(manifest.entries, committedIdentities);
-    // Pair-bound `committed` matches the exact captured pair AND committed live (dev, ino)
-    // (DBs were checkpointed & synced under pair-wide writer exclusion before `committed`
-    // was published). Whether `committing` is present or absent, this is cleanup-only —
-    // never restore over the committed pair!
+    // Never let `seal-verified` self-attest its own directory-sync durability: before
+    // retiring any recovery image on restart, freshly re-fsync every committed live DB,
+    // its parent directory, and `manifest.backupDir`. Any EIO here HOLDS with 2/2 images.
+    for (const entry of manifest.entries) {
+      fsyncPath(entry.physicalLive);
+      fsyncPath(path.dirname(entry.physicalLive), true);
+    }
+    fsyncPath(manifest.backupDir, true);
+    // Pair-bound `committed` + `commit-verified` + `seal-verified` match the exact captured pair
+    // AND committed live (dev, ino), and fresh restart fsyncs just succeeded. Whether `committing`
+    // is present or absent, this is cleanup-only — never restore over the committed pair!
     log.info(
       `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
     );

@@ -1612,6 +1612,203 @@ it("refuses commit and retains 2/2 recovery images on a one-byte-short seal writ
   }
 });
 
+it("HOLDS with 2/2 SHA-256-intact images after real SIGKILL at commit-verified final directory fsync (R23 Row 5)", async () => {
+  const stateDir = makeTempDir("pair-rollback-verified-final-dir-sigkill-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const rollbackModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
+
+  // Real OS SIGKILL in a child process right at the backupDir fsync AFTER the second-phase
+  // (`dirSynced: true`) `commit-verified` rename (before proof unlink can run).
+  // On R23 base (b642a18517), restart accepted `commit-verified` and deleted 2/2 images (RED).
+  // On HEAD, `seal-verified` is absent so restart HOLDS with 2/2 SHA-256-intact images (GREEN).
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "./scripts/tsx.mjs",
+      "-e",
+      `
+      import fs from "node:fs";
+      import path from "node:path";
+      const mod = await import(${JSON.stringify(rollbackModuleUrl)});
+      const stateDir = ${JSON.stringify(stateDir)};
+      const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const origRename = fs.renameSync;
+      const origOpen = fs.openSync;
+      const origFsync = fs.fsyncSync;
+      let commitVerifiedRenameCount = 0;
+      let dirFd = undefined;
+      fs.renameSync = function (src, dst) {
+        const out = origRename.call(fs, src, dst);
+        if (String(dst).endsWith(path.sep + "commit-verified")) {
+          commitVerifiedRenameCount += 1;
+        }
+        return out;
+      };
+      fs.openSync = function (p, ...rest) {
+        const fd = origOpen.call(fs, p, ...rest);
+        if (commitVerifiedRenameCount === 2 && String(p) === manifest.backupDir) {
+          dirFd = fd;
+        }
+        return fd;
+      };
+      fs.fsyncSync = function (fd) {
+        if (commitVerifiedRenameCount === 2 && fd === dirFd) {
+          process.kill(process.pid, "SIGKILL");
+        }
+        return origFsync.call(fs, fd);
+      };
+      mod.completeNonTrialPairRollback({ stateDir, manifestPath, manifest }, { warn: () => {} });
+      `,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  expect(child.signal).toBe("SIGKILL");
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "commit-verified"))).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(false);
+
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/lacks durable seal-verified proof/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+    const actualSha = createHash("sha256").update(fs.readFileSync(entry.backup)).digest("hex");
+    expect(actualSha).toBe(entry.sha256);
+  }
+});
+
+it("re-verifies backupDir fsync on restart after real SIGKILL at seal-verified dir-fsync and HOLDS with 2/2 images if fsync still fails", async () => {
+  const stateDir = makeTempDir("pair-rollback-seal-verified-dir-sigkill-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const rollbackModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
+
+  // Real OS SIGKILL right at `seal-verified`'s directory fsync (after rename).
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "./scripts/tsx.mjs",
+      "-e",
+      `
+      import fs from "node:fs";
+      import path from "node:path";
+      const mod = await import(${JSON.stringify(rollbackModuleUrl)});
+      const stateDir = ${JSON.stringify(stateDir)};
+      const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const origRename = fs.renameSync;
+      const origOpen = fs.openSync;
+      const origFsync = fs.fsyncSync;
+      let sealRenamed = false;
+      let dirFd = undefined;
+      fs.renameSync = function (src, dst) {
+        const out = origRename.call(fs, src, dst);
+        if (String(dst).endsWith(path.sep + "seal-verified")) {
+          sealRenamed = true;
+        }
+        return out;
+      };
+      fs.openSync = function (p, ...rest) {
+        const fd = origOpen.call(fs, p, ...rest);
+        if (sealRenamed && String(p) === manifest.backupDir) {
+          dirFd = fd;
+        }
+        return fd;
+      };
+      fs.fsyncSync = function (fd) {
+        if (sealRenamed && fd === dirFd) {
+          process.kill(process.pid, "SIGKILL");
+        }
+        return origFsync.call(fs, fd);
+      };
+      mod.completeNonTrialPairRollback({ stateDir, manifestPath, manifest }, { warn: () => {} });
+      `,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  expect(child.signal).toBe("SIGKILL");
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(true);
+
+  // On restart, `seal-verified` does NOT self-attest: restart freshly re-fsyncs backupDir.
+  // If that fsync fails with EIO, restart MUST HOLD and retain 2/2 SHA-256-intact images!
+  const realOpen = fs.openSync;
+  const realFsync = fs.fsyncSync;
+  let restartDirFd: number | undefined;
+  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
+    const fd = realOpen(target, ...(rest as [fs.OpenMode]));
+    if (String(target) === rollback!.manifest.backupDir) {
+      restartDirFd = fd;
+    }
+    return fd;
+  });
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (fd === restartDirFd) {
+      throw new Error("EIO: persistent backupDir fsync failure on restart");
+    }
+    return realFsync(fd);
+  });
+
+  try {
+    await expect(
+      restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+    ).rejects.toThrow(/persistent backupDir fsync failure on restart/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+    const actualSha = createHash("sha256").update(fs.readFileSync(entry.backup)).digest("hex");
+    expect(actualSha).toBe(entry.sha256);
+  }
+});
+
+it("refuses restart cleanup and retains 2/2 images when commit-verified has even one trailing space", async () => {
+  const stateDir = makeTempDir("pair-rollback-trailing-space-seal-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith(`${path.sep}committing`)) {
+      throw new Error("stop before cleanup");
+    }
+    return realRm(target, opts);
+  });
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+
+  // Append a single trailing space to commit-verified; exact canonical byte check must reject it!
+  const verifiedPath = path.join(rollback!.manifest.backupDir, "commit-verified");
+  fs.appendFileSync(verifiedPath, " ");
+
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/lacks durable post-verification proof/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
   const stateDir = makeTempDir("pair-rollback-cleanup-missing-dest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
