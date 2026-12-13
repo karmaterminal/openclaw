@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
+import * as nodeSqlite from "../infra/node-sqlite.js";
 import * as sqliteFileCopy from "../infra/sqlite-file-copy.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
 import {
@@ -578,6 +579,61 @@ it("refuses commit without mutating a replacement file swapped in during the mar
   );
   vi.restoreAllMocks();
   expect(fs.readFileSync(dbB).equals(replacementBytes)).toBe(true);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("refuses commit without mutating a replacement file when the path is swapped between fstat and SQLite open (A-B-A)", async () => {
+  const stateDir = makeTempDir("pair-rollback-toctou-aba-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement.sqlite");
+  const savedOrig = path.join(stateDir, "saved-orig.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "untouched-aba");
+  // Give replacement a non-empty WAL so a checkpoint on it would mutate it!
+  spawnSync(process.execPath, [
+    "-e",
+    `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(replacement)});
+     db.exec("PRAGMA wal_autocheckpoint = 0; UPDATE marker SET label = 'aba-wal';");
+     process.kill(process.pid, "SIGKILL");`,
+  ]);
+  const replacementBytes = fs.readFileSync(replacement);
+  const replacementWalBytes = fs.readFileSync(`${replacement}-wal`);
+  expect(replacementWalBytes.length).toBeGreaterThan(0);
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // A-B-A swap right around SQLite's openNodeSqliteDatabase call:
+  // 1. Move original dbB aside and put replacement at dbB just before SQLite opens it.
+  // 2. Immediately restore original dbB at the pathname right after SQLite opens replacement,
+  //    so any pathname-only stat check sees the original inode again!
+  const realOpen = nodeSqlite.openNodeSqliteDatabase;
+  const physB = fs.realpathSync.native(dbB);
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
+    if (String(loc).includes(encodeURI(physB)) || String(loc) === physB) {
+      fs.renameSync(physB, savedOrig);
+      fs.renameSync(replacement, physB);
+      fs.renameSync(`${replacement}-wal`, `${physB}-wal`);
+      const handle = realOpen(loc, opts, expectedId);
+      fs.renameSync(physB, replacement);
+      fs.renameSync(`${physB}-wal`, `${replacement}-wal`);
+      fs.renameSync(savedOrig, physB);
+      return handle;
+    }
+    return realOpen(loc, opts, expectedId);
+  });
+
+  expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+    /different inode|changed identity/i,
+  );
+  vi.restoreAllMocks();
+  expect(fs.readFileSync(replacement).equals(replacementBytes)).toBe(true);
+  expect(fs.readFileSync(`${replacement}-wal`).equals(replacementWalBytes)).toBe(true);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);

@@ -218,8 +218,67 @@ function checkpointAndAcquireWriterLock(
   );
 }
 
+function snapshotProcessFds(): Set<string> | undefined {
+  if (process.platform !== "linux") {
+    return undefined;
+  }
+  try {
+    return new Set(fs.readdirSync("/proc/self/fd"));
+  } catch {
+    return undefined;
+  }
+}
+
+function assertSqliteHandleMatchesInode(
+  physicalLive: string,
+  expected: { dev: bigint; ino: bigint },
+  fdsBefore: Set<string> | undefined,
+): void {
+  if (!fdsBefore) {
+    return;
+  }
+  const fdsAfter = fs.readdirSync("/proc/self/fd");
+  let matchedExpected = false;
+  for (const name of fdsAfter) {
+    if (fdsBefore.has(name) || !/^\d+$/u.test(name)) {
+      continue;
+    }
+    const procPath = `/proc/self/fd/${name}`;
+    let stat: fs.BigIntStats;
+    try {
+      stat = fs.statSync(procPath, { bigint: true });
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) {
+      continue;
+    }
+    if (stat.dev === expected.dev && stat.ino === expected.ino) {
+      matchedExpected = true;
+      continue;
+    }
+    let linkTarget = "";
+    try {
+      linkTarget = fs.readlinkSync(procPath);
+    } catch {
+      continue;
+    }
+    if (!/(?:-wal|-shm|-journal)$/u.test(linkTarget)) {
+      throw new Error(
+        `SQLite opened a different inode for ${physicalLive} (opened ${linkTarget}, dev=${stat.dev}, ino=${stat.ino}; expected dev=${expected.dev}, ino=${expected.ino}).`,
+      );
+    }
+  }
+  if (!matchedExpected) {
+    throw new Error(
+      `Could not verify SQLite's open file descriptor matches ${physicalLive} (expected dev=${expected.dev}, ino=${expected.ino}).`,
+    );
+  }
+}
+
 function assertLiveDestinationsMatch(
   entries: readonly PairRollbackEntry[],
+  expectedIdentities?: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
 ): Map<string, { dev: bigint; ino: bigint }> {
   const identities = new Map<string, { dev: bigint; ino: bigint }>();
   for (const entry of entries) {
@@ -247,6 +306,12 @@ function assertLiveDestinationsMatch(
     if (!physicalStat?.isFile()) {
       throw new Error(
         `Paired upgrade rollback physical target ${entry.physicalLive} is missing or not a regular file.`,
+      );
+    }
+    const expected = expectedIdentities?.get(entry.physicalLive);
+    if (expected && (physicalStat.dev !== expected.dev || physicalStat.ino !== expected.ino)) {
+      throw new Error(
+        `Paired upgrade rollback physical target ${entry.physicalLive} changed identity before cleanup.`,
       );
     }
     identities.set(entry.physicalLive, { dev: physicalStat.dev, ino: physicalStat.ino });
@@ -285,7 +350,7 @@ function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = f
 function commitRunDurably(
   manifest: PairRollbackManifest,
   log?: { warn?: (message: string) => void },
-): void {
+): Map<string, { dev: bigint; ino: bigint }> {
   const expectedIdentities = assertLiveDestinationsMatch(manifest.entries);
   const committingPath = resolveCommittingPath(manifest.backupDir);
   const committedPath = resolveCommittedPath(manifest.backupDir);
@@ -313,8 +378,11 @@ function commitRunDurably(
           `Paired upgrade rollback target ${entry.physicalLive} changed identity between verification and open.`,
         );
       }
+      const fdsBefore = snapshotProcessFds();
       const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(entry.physicalLive));
       lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
+      // Bind identity to SQLite's OWN open file descriptor via /proc/self/fd BEFORE any checkpoint!
+      assertSqliteHandleMatchesInode(entry.physicalLive, openedStat, fdsBefore);
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
       if (!afterOpen || afterOpen.dev !== openedStat.dev || afterOpen.ino !== openedStat.ino) {
         throw new Error(
@@ -377,6 +445,7 @@ function commitRunDurably(
   if (doubleReleaseError) {
     throw doubleReleaseError;
   }
+  return expectedIdentities;
 }
 
 /**
@@ -390,8 +459,9 @@ function cleanupCommittedRunBestEffort(
   manifest: PairRollbackManifest,
   log?: { warn?: (message: string) => void },
   label = "Paired state upgrade completed",
+  expectedIdentities?: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
 ): void {
-  assertLiveDestinationsMatch(manifest.entries);
+  assertLiveDestinationsMatch(manifest.entries, expectedIdentities);
   try {
     fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
@@ -760,12 +830,13 @@ export async function restoreNonTrialPairRollback(
       retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  commitRunDurably(manifest, log);
+  const verifiedIdentities = commitRunDurably(manifest, log);
   cleanupCommittedRunBestEffort(
     resolvedStateDir,
     manifest,
     log,
     "Restored paired upgrade databases",
+    verifiedIdentities,
   );
   log.info(
     `Restored ${manifest.entries.length} pre-upgrade database(s) after an incomplete paired state upgrade.`,
@@ -780,8 +851,14 @@ export function completeNonTrialPairRollback(
   if (!rollback) {
     return;
   }
-  commitRunDurably(rollback.manifest, log);
-  cleanupCommittedRunBestEffort(rollback.stateDir, rollback.manifest, log);
+  const verifiedIdentities = commitRunDurably(rollback.manifest, log);
+  cleanupCommittedRunBestEffort(
+    rollback.stateDir,
+    rollback.manifest,
+    log,
+    "Paired state upgrade completed",
+    verifiedIdentities,
+  );
 }
 
 export function formatPairRollbackFailure(migrationError: unknown, restoreError: unknown): Error {
