@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { formatErrorMessage } from "../infra/errors.js";
-import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
+import { openNodeSqliteDatabase, resolveExistingSqliteFileUri } from "../infra/node-sqlite.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { backupNodeSqliteDatabase } from "../infra/sqlite-backup.js";
 import { retireSqliteDatabaseAdmissionForPath } from "../infra/sqlite-database-admission.js";
@@ -218,7 +218,10 @@ function checkpointAndAcquireWriterLock(
   );
 }
 
-function assertLiveDestinationsMatch(entries: readonly PairRollbackEntry[]): void {
+function assertLiveDestinationsMatch(
+  entries: readonly PairRollbackEntry[],
+): Map<string, { dev: bigint; ino: bigint }> {
+  const identities = new Map<string, { dev: bigint; ino: bigint }>();
   for (const entry of entries) {
     const liveStat = fs.lstatSync(entry.live, { throwIfNoEntry: false });
     if (!liveStat) {
@@ -240,7 +243,15 @@ function assertLiveDestinationsMatch(entries: readonly PairRollbackEntry[]): voi
         `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
       );
     }
+    const physicalStat = fs.statSync(entry.physicalLive, { throwIfNoEntry: false, bigint: true });
+    if (!physicalStat?.isFile()) {
+      throw new Error(
+        `Paired upgrade rollback physical target ${entry.physicalLive} is missing or not a regular file.`,
+      );
+    }
+    identities.set(entry.physicalLive, { dev: physicalStat.dev, ino: physicalStat.ino });
   }
+  return identities;
 }
 
 /**
@@ -271,32 +282,56 @@ function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = f
   }
 }
 
-function commitRunDurably(manifest: PairRollbackManifest): void {
-  assertLiveDestinationsMatch(manifest.entries);
+function commitRunDurably(
+  manifest: PairRollbackManifest,
+  log?: { warn?: (message: string) => void },
+): void {
+  const expectedIdentities = assertLiveDestinationsMatch(manifest.entries);
   const committingPath = resolveCommittingPath(manifest.backupDir);
   const committedPath = resolveCommittedPath(manifest.backupDir);
   writeDurableMarker(manifest.backupDir, committingPath, `${manifest.runId}\n`);
   const sortedEntries = [...manifest.entries].toSorted((a, b) =>
     a.physicalLive.localeCompare(b.physicalLive),
   );
-  const lockedHandles: Array<ReturnType<typeof openNodeSqliteDatabase>> = [];
+  const lockedHandles: Array<{
+    physicalLive: string;
+    fd: number;
+    db: ReturnType<typeof openNodeSqliteDatabase>;
+  }> = [];
   const retainedFds: number[] = [];
+  let doubleReleaseError: Error | undefined;
   try {
     for (const entry of sortedEntries) {
-      const db = openNodeSqliteDatabase(entry.physicalLive);
-      lockedHandles.push(db);
+      // Open existing descriptor FIRST and verify fstat(dev, ino) BEFORE SQLite open or checkpoint,
+      // so a deleted or replaced file is never recreated empty or mutated by wal_checkpoint.
+      const expected = expectedIdentities.get(entry.physicalLive);
+      const fd = fs.openSync(entry.physicalLive, "r+");
+      retainedFds.push(fd);
+      const openedStat = fs.fstatSync(fd, { bigint: true });
+      if (!expected || openedStat.dev !== expected.dev || openedStat.ino !== expected.ino) {
+        throw new Error(
+          `Paired upgrade rollback target ${entry.physicalLive} changed identity between verification and open.`,
+        );
+      }
+      const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(entry.physicalLive));
+      lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
+      const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
+      if (!afterOpen || afterOpen.dev !== openedStat.dev || afterOpen.ino !== openedStat.ino) {
+        throw new Error(
+          `Paired upgrade rollback target ${entry.physicalLive} changed identity after SQLite open.`,
+        );
+      }
       checkpointAndAcquireWriterLock(db, entry.physicalLive);
     }
-    for (const entry of sortedEntries) {
-      const walPath = `${entry.physicalLive}-wal`;
-      // Retain every opened file descriptor until AFTER `committed` is published:
-      // on POSIX, closing ANY descriptor to a file drops all fcntl locks held by
-      // this process on that inode, including SQLite's BEGIN IMMEDIATE writer lock.
-      fsyncAndRetainFd(entry.physicalLive, retainedFds);
+    for (const { physicalLive, fd } of lockedHandles) {
+      const walPath = `${physicalLive}-wal`;
+      // Sync through the retained descriptor (kept open until AFTER `committed` is published
+      // so closing any descriptor cannot drop SQLite's POSIX fcntl writer locks).
+      fs.fsyncSync(fd);
       if (fs.existsSync(walPath)) {
         fsyncAndRetainFd(walPath, retainedFds);
       }
-      fsyncPath(path.dirname(entry.physicalLive), true);
+      fsyncPath(path.dirname(physicalLive), true);
     }
     const committedPayload: CommittedRecord = {
       v: 1,
@@ -308,20 +343,27 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
     };
     writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
   } finally {
-    for (const db of lockedHandles) {
+    for (const { physicalLive, db } of lockedHandles) {
+      let rollbackErr: unknown;
+      let closeErr: unknown;
       try {
         if (db.isTransaction) {
           db.exec("ROLLBACK;");
         }
-      } catch {
-        // Best-effort rollback of fence transaction before close.
+      } catch (error) {
+        rollbackErr = error;
       }
       try {
         if (db.isOpen) {
           db.close();
         }
-      } catch {
-        // Guard every close so one throw cannot skip rollback/close of remaining handles.
+      } catch (error) {
+        closeErr = error;
+      }
+      if (rollbackErr !== undefined && closeErr !== undefined) {
+        const msg = `Failed to release commit writer lock on ${physicalLive} (rollback: ${formatErrorMessage(rollbackErr)}; close: ${formatErrorMessage(closeErr)}).`;
+        log?.warn?.(msg);
+        doubleReleaseError ??= new Error(msg, { cause: closeErr });
       }
     }
     for (const fd of retainedFds) {
@@ -332,12 +374,15 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
       }
     }
   }
+  if (doubleReleaseError) {
+    throw doubleReleaseError;
+  }
 }
 
 /**
- * Ordered post-commit cleanup: first verify live destinations, then unlink `committing`
- * (+ dir-fsync), top-level manifest, inner manifest.json (+ dir-fsync), images/restoring
- * (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
+ * Ordered post-commit cleanup: first verify live destinations (visible refusal on mismatch),
+ * then best-effort unlink `committing` (+ dir-fsync), top-level manifest, inner manifest.json
+ * (+ dir-fsync), images/restoring (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
  * Partial cleanup can never remove `committed` while `manifest.json` is still selectable.
  */
 function cleanupCommittedRunBestEffort(
@@ -346,8 +391,8 @@ function cleanupCommittedRunBestEffort(
   log?: { warn?: (message: string) => void },
   label = "Paired state upgrade completed",
 ): void {
+  assertLiveDestinationsMatch(manifest.entries);
   try {
-    assertLiveDestinationsMatch(manifest.entries);
     fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
@@ -715,7 +760,7 @@ export async function restoreNonTrialPairRollback(
       retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  commitRunDurably(manifest);
+  commitRunDurably(manifest, log);
   cleanupCommittedRunBestEffort(
     resolvedStateDir,
     manifest,
@@ -735,7 +780,7 @@ export function completeNonTrialPairRollback(
   if (!rollback) {
     return;
   }
-  commitRunDurably(rollback.manifest);
+  commitRunDurably(rollback.manifest, log);
   cleanupCommittedRunBestEffort(rollback.stateDir, rollback.manifest, log);
 }
 
