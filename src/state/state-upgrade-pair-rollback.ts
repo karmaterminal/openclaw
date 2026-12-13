@@ -137,18 +137,23 @@ function writeDurableMarker(backupDir: string, pathname: string, content: string
  * process detects `committing` on disk and fails closed as an AMBIGUOUS commit
  * (keeping manifests and backup images intact), never skipping recovery on `committed` alone.
  */
-function commitRunDurably(backupDir: string, runId: string): void {
-  const committingPath = resolveCommittingPath(backupDir);
-  const committedPath = resolveCommittedPath(backupDir);
-  writeDurableMarker(backupDir, committingPath, `${runId}\n`);
-  writeDurableMarker(backupDir, committedPath, `${runId}\n`);
-  fs.rmSync(committingPath, { force: true });
-  fsyncPath(backupDir, true);
+function commitRunDurably(manifest: PairRollbackManifest): void {
+  const committingPath = resolveCommittingPath(manifest.backupDir);
+  const committedPath = resolveCommittedPath(manifest.backupDir);
+  writeDurableMarker(manifest.backupDir, committingPath, `${manifest.runId}\n`);
+  // Explicitly file+dir sync every database in the pair before publishing `committed`,
+  // so once `committed` is file+dir synced, nothing a later cleanup EIO touches can make success false.
+  for (const entry of manifest.entries) {
+    fsyncPath(entry.physicalLive);
+    fsyncPath(path.dirname(entry.physicalLive), true);
+  }
+  writeDurableMarker(manifest.backupDir, committedPath, `${manifest.runId}\n`);
 }
 
 /**
- * Ordered post-commit cleanup: unlink top-level manifest, then inner manifest.json (+ dir-fsync),
- * then images/restoring (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
+ * Ordered post-commit cleanup: first unlink `committing` (+ dir-fsync), then unlink
+ * top-level manifest, then inner manifest.json (+ dir-fsync), then images/restoring
+ * (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
  * Partial cleanup can never remove `committed` while `manifest.json` is still selectable.
  */
 function cleanupCommittedRunBestEffort(
@@ -158,6 +163,8 @@ function cleanupCommittedRunBestEffort(
   label = "Paired state upgrade completed",
 ): void {
   try {
+    fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
+    fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
     fsyncPath(resolvedStateDir, true);
     fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
@@ -550,7 +557,7 @@ export async function restoreNonTrialPairRollback(
       retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  commitRunDurably(manifest.backupDir, manifest.runId);
+  commitRunDurably(manifest);
   cleanupCommittedRunBestEffort(
     resolvedStateDir,
     manifest,
@@ -570,7 +577,7 @@ export function completeNonTrialPairRollback(
   if (!rollback) {
     return;
   }
-  commitRunDurably(rollback.backupDir, rollback.manifest.runId);
+  commitRunDurably(rollback.manifest);
   cleanupCommittedRunBestEffort(rollback.stateDir, rollback.manifest, log);
 }
 
