@@ -216,7 +216,7 @@ function hasSqliteExclusiveProcLock(identity: { dev: bigint; ino: bigint }): boo
       parts[3] === "WRITE" &&
       parts[4] === pidText &&
       parts[5] === targetId &&
-      parts[6] === "1073741826" &&
+      (parts[6] === "1073741826" || parts[6] === "1073741824") &&
       parts[7] === "1073742335"
     ) {
       return true;

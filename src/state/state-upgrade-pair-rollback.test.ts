@@ -827,10 +827,16 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
 
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let decoyFd: number | undefined;
+  let wrongReaderClosed = false;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
     if (loc.includes(encodeURI(physB)) || loc === physB) {
       decoyFd = fs.openSync(physB, "r+");
-      return realOpen(nodeSqlite.resolveExistingSqliteFileUri(wrongDb), opts, expectedId);
+      const handle = realOpen(nodeSqlite.resolveExistingSqliteFileUri(wrongDb), opts, expectedId);
+      // Release wrongReader after pUnused reuse so BEGIN EXCLUSIVE succeeds on wrongDb
+      // and /proc/locks directly proves db locked wrongDb rather than physB.
+      wrongReader.close();
+      wrongReaderClosed = true;
+      return handle;
     }
     return realOpen(loc, opts, expectedId);
   });
@@ -841,7 +847,9 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
     );
   } finally {
     vi.restoreAllMocks();
-    wrongReader.close();
+    if (!wrongReaderClosed) {
+      wrongReader.close();
+    }
     if (decoyFd !== undefined) {
       fs.closeSync(decoyFd);
     }
