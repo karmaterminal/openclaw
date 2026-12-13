@@ -1437,8 +1437,13 @@ it("HOLDS with 2/2 images on restart when commit-verified dir-fsync returns EIO 
     return realFsync(fd);
   });
   vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (dirFsyncFailed && String(target).endsWith(`${path.sep}commit-verified`)) {
+    if (
+      dirFsyncFailed &&
+      (String(target).endsWith(`${path.sep}commit-verified`) ||
+        String(target).endsWith(`${path.sep}committed`))
+    ) {
       // Simulate SIGKILL immediately before unlinking commit-verified (or EIO on unlink — Row 5!)
+      // so both `committed` and `commit-verified` remain on disk at restart.
       throw new Error("EIO: simulated unlink failure / SIGKILL before commit-verified unlink");
     }
     return realRm(target, opts);
