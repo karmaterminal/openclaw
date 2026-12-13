@@ -102,11 +102,81 @@ function hasRegularFile(pathname: string): boolean {
   return Boolean(stat?.isFile() && !stat.isSymbolicLink());
 }
 
-/** A run is durably committed ONLY when `committed` is present AND `committing` is absent. */
-function isDurablyCommittedRun(backupDir: string): boolean {
+type CommittedRecord = {
+  readonly v: 1;
+  readonly runId: string;
+  readonly entries: readonly { readonly physicalLive: string; readonly backupSha256: string }[];
+};
+
+function readVerifiedCommittedRecord(
+  backupDir: string,
+  expectedRunId: string,
+  expectedEntries?: readonly PairRollbackEntry[],
+): CommittedRecord | undefined {
+  const committedPath = resolveCommittedPath(backupDir);
+  if (!hasRegularFile(committedPath)) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(committedPath, "utf8"));
+  } catch {
+    return undefined;
+  }
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    !("v" in parsed) ||
+    parsed.v !== 1 ||
+    !("runId" in parsed) ||
+    parsed.runId !== expectedRunId ||
+    !("entries" in parsed) ||
+    !Array.isArray(parsed.entries) ||
+    parsed.entries.length === 0
+  ) {
+    return undefined;
+  }
+  const entries: Array<{ physicalLive: string; backupSha256: string }> = [];
+  for (const item of parsed.entries) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !("physicalLive" in item) ||
+      typeof item.physicalLive !== "string" ||
+      !path.isAbsolute(item.physicalLive) ||
+      !("backupSha256" in item) ||
+      typeof item.backupSha256 !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(item.backupSha256)
+    ) {
+      return undefined;
+    }
+    entries.push({ physicalLive: item.physicalLive, backupSha256: item.backupSha256 });
+  }
+  if (expectedEntries) {
+    if (entries.length !== expectedEntries.length) {
+      return undefined;
+    }
+    for (let i = 0; i < expectedEntries.length; i += 1) {
+      if (
+        entries[i]!.physicalLive !== expectedEntries[i]!.physicalLive ||
+        entries[i]!.backupSha256 !== expectedEntries[i]!.sha256
+      ) {
+        return undefined;
+      }
+    }
+  }
+  return { v: 1, runId: expectedRunId, entries };
+}
+
+/** A run is durably committed ONLY when a pair-bound `committed` record matches AND `committing` is absent. */
+function isDurablyCommittedRun(
+  backupDir: string,
+  expectedRunId: string,
+  expectedEntries?: readonly PairRollbackEntry[],
+): boolean {
   return (
-    hasRegularFile(resolveCommittedPath(backupDir)) &&
-    !hasRegularFile(resolveCommittingPath(backupDir))
+    !hasRegularFile(resolveCommittingPath(backupDir)) &&
+    readVerifiedCommittedRecord(backupDir, expectedRunId, expectedEntries) !== undefined
   );
 }
 
@@ -147,7 +217,15 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
     fsyncPath(entry.physicalLive);
     fsyncPath(path.dirname(entry.physicalLive), true);
   }
-  writeDurableMarker(manifest.backupDir, committedPath, `${manifest.runId}\n`);
+  const committedPayload: CommittedRecord = {
+    v: 1,
+    runId: manifest.runId,
+    entries: manifest.entries.map((entry) => ({
+      physicalLive: entry.physicalLive,
+      backupSha256: entry.sha256,
+    })),
+  };
+  writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
 }
 
 /**
@@ -208,7 +286,7 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
     if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
       continue;
     }
-    if (isDurablyCommittedRun(candidateDir)) {
+    if (isDurablyCommittedRun(candidateDir, runId)) {
       continue;
     }
     const inner = resolveInnerManifestPath(candidateDir);
@@ -234,7 +312,7 @@ function isTopLevelManifestCommitted(resolvedStateDir: string, topLevelPath: str
         resolvedStateDir,
         `${PAIR_ROLLBACK_DIR_PREFIX}${parsed.runId}`,
       );
-      return isDurablyCommittedRun(expectedBackupDir);
+      return isDurablyCommittedRun(expectedBackupDir, parsed.runId);
     }
   } catch {
     // Unreadable/corrupt top-level manifest must fail closed, not be treated as committed.
@@ -292,9 +370,6 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
   if (backupDirStat?.isSymbolicLink()) {
     throw invalidManifest(manifestPath);
   }
-  if (isDurablyCommittedRun(expectedBackupDir)) {
-    return undefined;
-  }
   const entries: PairRollbackEntry[] = [];
   const seenLive = new Set<string>();
   const seenPhysical = new Set<string>();
@@ -337,6 +412,9 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
       size: item.size,
       sha256: item.sha256,
     });
+  }
+  if (isDurablyCommittedRun(expectedBackupDir, parsed.runId, entries)) {
+    return undefined;
   }
   return {
     v: 1,

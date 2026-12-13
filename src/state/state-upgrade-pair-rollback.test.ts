@@ -323,6 +323,25 @@ it("treats EIO on backupDir fsync immediately after unlinking committing as genu
   expect(readMarker(dbB)).toBe("after-b");
 });
 
+it("fails closed when a committed marker does not bind the captured pair", async () => {
+  const stateDir = makeTempDir("pair-rollback-committed-mismatch-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  // Write a mismatched committed marker (wrong runId) with no committing file.
+  fs.writeFileSync(
+    path.join(rollback!.backupDir, "committed"),
+    JSON.stringify({ v: 1, runId: "00000000-0000-0000-0000-000000000000", entries: [] }),
+  );
+
+  // Mismatched committed record must NOT authorize skipping recovery!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+});
+
 it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {
   const stateDir = makeTempDir("pair-rollback-inner-manifest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
