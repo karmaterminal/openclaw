@@ -421,7 +421,8 @@ it("checkpoints WAL and fsyncs both DB main files and parent dirs strictly BEFOR
   const realFsync = fs.fsyncSync;
   vi.spyOn(fs, "openSync").mockImplementation((p, ...rest) => {
     const fd = realOpen(p, ...(rest as [fs.OpenMode]));
-    fdPaths.set(fd, String(p));
+    const target = String(p);
+    fdPaths.set(fd, target.startsWith("/proc/self/fd/") ? fs.readlinkSync(target) : target);
     return fd;
   });
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
@@ -575,7 +576,7 @@ it("refuses commit without mutating a replacement file swapped in during the mar
   });
 
   expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-    /changed identity/i,
+    /changed identity|different inode/i,
   );
   vi.restoreAllMocks();
   expect(fs.readFileSync(dbB).equals(replacementBytes)).toBe(true);
