@@ -1120,10 +1120,6 @@ it("refuses competing SQLite open and gate acquisition from a same-PID worker_th
   const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
 
   const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
-  const workerExecArgv =
-    "Bun" in process.versions
-      ? []
-      : ["--import", path.resolve(process.cwd(), "scripts", "tsx.mjs")];
   try {
     const workerResult = await new Promise<{
       pid: number;
@@ -1133,6 +1129,10 @@ it("refuses competing SQLite open and gate acquisition from a same-PID worker_th
       const worker = new Worker(
         `
         const { parentPort, workerData } = require("node:worker_threads");
+        if (!("Bun" in process.versions)) {
+          const { register } = require("tsx/esm/api");
+          register();
+        }
         (async () => {
           const mod = await import(workerData.moduleUrl);
           let gateError = null;
@@ -1156,7 +1156,6 @@ it("refuses competing SQLite open and gate acquisition from a same-PID worker_th
         `,
         {
           eval: true,
-          execArgv: workerExecArgv,
           workerData: {
             moduleUrl: nodeSqliteModuleUrl,
             physB,

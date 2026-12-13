@@ -3,7 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolveGlobalSingleton } from "../shared/global-singleton.js";
 import { getSqliteRuntimeCapabilities } from "./bun-sqlite-library.js";
+import { hasErrnoCode } from "./errno.js";
 import { registerNodeSqliteDisposeCallback } from "./kysely-sync-cache-state.js";
 import { rememberSqliteBusyTimeout } from "./sqlite-busy-timeout.js";
 import {
@@ -88,13 +90,7 @@ export function resolveImmutableSqliteFileUri(
 const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
 
 function getExclusiveInodeOpenGates(): Map<string, symbol> {
-  const host = globalThis as Record<PropertyKey, unknown>;
-  let gates = host[EXCLUSIVE_INODE_OPEN_GATES_KEY];
-  if (!(gates instanceof Map)) {
-    gates = new Map<string, symbol>();
-    host[EXCLUSIVE_INODE_OPEN_GATES_KEY] = gates;
-  }
-  return gates as Map<string, symbol>;
+  return resolveGlobalSingleton(EXCLUSIVE_INODE_OPEN_GATES_KEY, () => new Map<string, symbol>());
 }
 
 function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
@@ -130,7 +126,7 @@ export function acquireSqliteInodeExclusiveOpenGate(
       try {
         lockFd = fs.openSync(entry.lockPath, "wx", 0o600);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        if (hasErrnoCode(error, "EEXIST")) {
           throw new Error(
             `SQLite exclusive open gate is already held for inode ${key} in this process.`,
             { cause: error },

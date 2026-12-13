@@ -133,11 +133,17 @@ export function retainSqliteWriteAdmissionService(
   };
 }
 
+const SQLITE_BEGIN_IMMEDIATE_SQL = "BEGIN IMMEDIATE";
+
+export function beginSqliteImmediateTransaction(db: DatabaseSync): void {
+  db.exec(SQLITE_BEGIN_IMMEDIATE_SQL);
+}
+
 function execNativeBegin(db: DatabaseSync, diagnostics: SqliteBeginAdmissionDiagnostics): void {
   const startedAt = Date.now();
   diagnostics.nativeAttempts += 1;
   try {
-    db.exec("BEGIN IMMEDIATE");
+    db.exec(SQLITE_BEGIN_IMMEDIATE_SQL);
   } finally {
     diagnostics.nativeMs += Date.now() - startedAt;
   }
