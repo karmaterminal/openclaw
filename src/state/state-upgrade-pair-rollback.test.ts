@@ -1120,6 +1120,10 @@ it("refuses competing SQLite open and gate acquisition from a same-PID worker_th
   const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
 
   const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  const workerExecArgv =
+    "Bun" in process.versions
+      ? []
+      : ["--import", path.resolve(process.cwd(), "scripts", "tsx.mjs")];
   try {
     const workerResult = await new Promise<{
       pid: number;
@@ -1152,6 +1156,7 @@ it("refuses competing SQLite open and gate acquisition from a same-PID worker_th
         `,
         {
           eval: true,
+          execArgv: workerExecArgv,
           workerData: {
             moduleUrl: nodeSqliteModuleUrl,
             physB,
@@ -1197,7 +1202,7 @@ it("preserves recovery images in durable commit-rejected HOLD on restart when pu
   vi.spyOn(fs, "readFileSync").mockImplementation(((
     ...args: Parameters<typeof fs.readFileSync>
   ) => {
-    if (committedPublished && String(args[0]) === "/proc/locks") {
+    if (committedPublished && String(args[0]).startsWith("/proc/self/fdinfo/")) {
       return "";
     }
     return Reflect.apply(realReadFile, fs, args);
@@ -1250,11 +1255,14 @@ it("refuses restart cleanup and preserves 2/2 recovery images when committed is 
     runId: rollback!.manifest.runId,
     entries: rollback!.manifest.entries.map((entry) => {
       const st = fs.statSync(entry.physicalLive, { bigint: true });
+      const raw = fs.readFileSync(entry.physicalLive);
       return {
         physicalLive: entry.physicalLive,
         backupSha256: entry.sha256,
         liveDev: st.dev.toString(10),
         liveIno: st.ino.toString(10),
+        liveSize: raw.length,
+        liveSha256: createHash("sha256").update(raw).digest("hex"),
       };
     }),
   };
@@ -1807,6 +1815,155 @@ it("refuses restart cleanup and retains 2/2 images when commit-verified has even
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
   }
+});
+
+it("HOLDS with 2/2 SHA-256-intact images after transient EIO on seal-verified dir-fsync -> real SIGKILL -> reopen with fsync succeeding when live DB bytes fail independent liveSha256 verification (fsyncgate)", async () => {
+  const stateDir = makeTempDir("pair-rollback-fsyncgate-mismatch-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const rollbackModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
+
+  // Transient EIO at `seal-verified`'s dir-fsync followed immediately by real OS SIGKILL
+  // before the catch block can retract `seal-verified`.
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "./scripts/tsx.mjs",
+      "-e",
+      `
+      import fs from "node:fs";
+      import path from "node:path";
+      const mod = await import(${JSON.stringify(rollbackModuleUrl)});
+      const stateDir = ${JSON.stringify(stateDir)};
+      const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const origRename = fs.renameSync;
+      const origOpen = fs.openSync;
+      const origFsync = fs.fsyncSync;
+      let sealRenamed = false;
+      let dirFd = undefined;
+      fs.renameSync = function (src, dst) {
+        const out = origRename.call(fs, src, dst);
+        if (String(dst).endsWith(path.sep + "seal-verified")) {
+          sealRenamed = true;
+        }
+        return out;
+      };
+      fs.openSync = function (p, ...rest) {
+        const fd = origOpen.call(fs, p, ...rest);
+        if (sealRenamed && String(p) === manifest.backupDir) {
+          dirFd = fd;
+        }
+        return fd;
+      };
+      fs.fsyncSync = function (fd) {
+        if (sealRenamed && fd === dirFd) {
+          process.kill(process.pid, "SIGKILL");
+        }
+        return origFsync.call(fs, fd);
+      };
+      mod.completeNonTrialPairRollback({ stateDir, manifestPath, manifest }, { warn: () => {} });
+      `,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  expect(child.signal).toBe("SIGKILL");
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(true);
+
+  // Simulate fsyncgate silent write loss on dbB (same inode, different bytes) while
+  // restart's fresh fsync SUCCEEDS!
+  const fdB = fs.openSync(dbB, "r+");
+  try {
+    const flip = Buffer.alloc(1);
+    fs.readSync(fdB, flip, 0, 1, 96);
+    flip[0] = (flip[0]! ^ 0xff) & 0xff;
+    fs.writeSync(fdB, flip, 0, 1, 96);
+  } finally {
+    fs.closeSync(fdB);
+  }
+
+  // Restart runs with fsync SUCCEEDING; independent liveSha256 verification MUST catch
+  // the mismatch, HOLD, and retain 2/2 SHA-256-intact recovery images!
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/content mismatch on restart/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+    const actualSha = createHash("sha256").update(fs.readFileSync(entry.backup)).digest("hex");
+    expect(actualSha).toBe(entry.sha256);
+  }
+});
+
+it("retires recovery images cleanly after transient EIO on seal-verified dir-fsync -> real SIGKILL -> reopen with fsync succeeding when both live DBs pass independent liveSha256 and PRAGMA quick_check(1)", async () => {
+  const stateDir = makeTempDir("pair-rollback-fsyncgate-verified-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const rollbackModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
+
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "./scripts/tsx.mjs",
+      "-e",
+      `
+      import fs from "node:fs";
+      import path from "node:path";
+      const mod = await import(${JSON.stringify(rollbackModuleUrl)});
+      const stateDir = ${JSON.stringify(stateDir)};
+      const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const origRename = fs.renameSync;
+      const origOpen = fs.openSync;
+      const origFsync = fs.fsyncSync;
+      let sealRenamed = false;
+      let dirFd = undefined;
+      fs.renameSync = function (src, dst) {
+        const out = origRename.call(fs, src, dst);
+        if (String(dst).endsWith(path.sep + "seal-verified")) {
+          sealRenamed = true;
+        }
+        return out;
+      };
+      fs.openSync = function (p, ...rest) {
+        const fd = origOpen.call(fs, p, ...rest);
+        if (sealRenamed && String(p) === manifest.backupDir) {
+          dirFd = fd;
+        }
+        return fd;
+      };
+      fs.fsyncSync = function (fd) {
+        if (sealRenamed && fd === dirFd) {
+          process.kill(process.pid, "SIGKILL");
+        }
+        return origFsync.call(fs, fd);
+      };
+      mod.completeNonTrialPairRollback({ stateDir, manifestPath, manifest }, { warn: () => {} });
+      `,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  expect(child.signal).toBe("SIGKILL");
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(true);
+
+  // Both live DBs are intact on disk and match their recorded post-commit liveSha256 +
+  // PRAGMA quick_check(1) === "ok", so restart cleanly retires the recovery images.
+  const restored = await restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} });
+  expect(restored).toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  expect(fs.existsSync(rollback!.manifest.backupDir)).toBe(false);
 });
 
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
