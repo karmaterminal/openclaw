@@ -81,13 +81,25 @@ export function resolveImmutableSqliteFileUri(
   return `${resolveSqliteFileUriPath(pathname, platform)}?mode=ro&immutable=1`;
 }
 
-// Process-wide (dev, ino) exclusive-open gate used during paired upgrade commit
-// so no competing in-process OpenClaw SQLite opener can race the commit window.
-const exclusiveInodeOpenGates = new Map<string, symbol>();
+// Process-global (within the JS isolate, shared across all module instances via
+// Symbol.for) (dev, ino) exclusive-open gate used during paired upgrade commit
+// so no competing in-isolate OpenClaw SQLite opener can race the commit window.
+const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
+
+function getExclusiveInodeOpenGates(): Map<string, symbol> {
+  const host = globalThis as Record<PropertyKey, unknown>;
+  let gates = host[EXCLUSIVE_INODE_OPEN_GATES_KEY];
+  if (!(gates instanceof Map)) {
+    gates = new Map<string, symbol>();
+    host[EXCLUSIVE_INODE_OPEN_GATES_KEY] = gates;
+  }
+  return gates as Map<string, symbol>;
+}
 
 export function acquireSqliteInodeExclusiveOpenGate(
   identities: ReadonlyArray<{ dev: bigint; ino: bigint }>,
 ): { token: symbol; release: () => void } {
+  const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
   const token = Symbol("sqlite-inode-exclusive-open-gate");
   const keys = [...new Set(identities.map((id) => `${id.dev}:${id.ino}`))];
   for (const key of keys) {
@@ -144,6 +156,7 @@ function assertSqliteInodeOpenGateAllowed(
   resolvedLocation: string,
   exclusiveOpenGateToken?: symbol,
 ): void {
+  const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
   if (exclusiveInodeOpenGates.size === 0) {
     return;
   }

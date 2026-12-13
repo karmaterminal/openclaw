@@ -808,7 +808,7 @@ it("uniquely identifies SQLite's fd even when SQLite reuses a closed fd number f
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
 
-it("refuses commit in the ambiguous-single case where SQLite reuses another inode's fd while a same-inode decoy opens", async () => {
+it("refuses commit without mutating the wrong DB or its WAL in the ambiguous-single case where SQLite reuses another inode's fd while a same-inode decoy opens", async () => {
   const stateDir = makeTempDir("pair-rollback-ambiguous-single-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -816,20 +816,26 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
   makeSqliteDb(dbA, "before-a");
   makeSqliteDb(dbB, "before-b");
   makeSqliteDb(wrongDb, "wrong-db");
+  // Give wrongDb a real live committed WAL so any accidental WAL recovery or
+  // close-time checkpoint would visibly mutate wrongDb and remove wrongDb-wal.
+  spawnSync(process.execPath, [
+    "-e",
+    `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(wrongDb)});
+     db.exec("PRAGMA wal_autocheckpoint = 0; UPDATE marker SET label = 'wrong-wal-live';");
+     process.kill(process.pid, "SIGKILL");`,
+  ]);
+  const wrongMainBefore = fs.readFileSync(wrongDb);
+  const wrongWalBefore = fs.readFileSync(`${wrongDb}-wal`);
+  expect(wrongWalBefore.length).toBeGreaterThan(0);
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
 
-  // Force SQLite's POSIX pUnused reuse on wrongDb (0 new fds when opening wrongDb)
+  // Hold a read-only reader on wrongDb so opening wrongDb reuses an existing WAL state
   // while opening a single new same-inode decoy fd on physB inside the open window.
-  // A /proc/self/fd-only check sees 1 new fd on physB's exact (dev, ino) and is fooled;
-  // kernel /proc/locks exclusive-lock ownership proof catches that db locked wrongDb, not physB!
   const physB = fs.realpathSync.native(dbB);
-  const wrongWriter = new DatabaseSync(wrongDb);
-  wrongWriter.exec("UPDATE marker SET label = 'wrong-after';");
   const wrongReader = new DatabaseSync(wrongDb, { readOnly: true });
   wrongReader.prepare("SELECT label FROM marker").all();
-  wrongWriter.close();
 
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let decoyFd: number | undefined;
@@ -844,8 +850,6 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
           expectedId,
           gateToken,
         );
-        // Release wrongReader after pUnused reuse so BEGIN EXCLUSIVE succeeds on wrongDb
-        // and /proc/locks directly proves db locked wrongDb rather than physB.
         wrongReader.close();
         wrongReaderClosed = true;
         return handle;
@@ -856,7 +860,7 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-      /kernel \/proc\/locks ownership proof/i,
+      /location mismatch|kernel \/proc\/locks ownership proof/i,
     );
   } finally {
     vi.restoreAllMocks();
@@ -867,6 +871,10 @@ it("refuses commit in the ambiguous-single case where SQLite reuses another inod
       fs.closeSync(decoyFd);
     }
   }
+  // Mandatory zero-mutation invariant: wrongDb main AND WAL must be 100% byte-identical!
+  expect(fs.readFileSync(wrongDb).equals(wrongMainBefore)).toBe(true);
+  expect(fs.existsSync(`${wrongDb}-wal`)).toBe(true);
+  expect(fs.readFileSync(`${wrongDb}-wal`).equals(wrongWalBefore)).toBe(true);
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
@@ -982,6 +990,112 @@ it("refuses post-commit restart cleanup and retains recovery images when a live 
   await expect(
     restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
   ).rejects.toThrow(/changed identity/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("rolls back committed while still locked without overwriting replacement and enters recoverable HOLD when a pathname swap occurs at the committed rename", async () => {
+  const stateDir = makeTempDir("pair-rollback-post-rename-swap-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement-at-rename.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "at-rename-replacement");
+  const replacementBytes = fs.readFileSync(replacement);
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  const physB = fs.realpathSync.native(dbB);
+  const realRename = fs.renameSync;
+  let swapped = false;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const out = realRename(src, dst);
+    if (!swapped && String(dst).endsWith(`${path.sep}committed`)) {
+      swapped = true;
+      realRename(replacement, physB);
+    }
+    return out;
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /changed identity/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(swapped).toBe(true);
+  // Compensating rollback unlinked `committed` while still locked; `committing` + images stay,
+  // and replacement is NOT overwritten.
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committing"))).toBe(true);
+  expect(fs.readFileSync(physB).equals(replacementBytes)).toBe(true);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+  // Fresh restart enters recoverable HOLD (ambiguous commit), never accepting publication or overwriting replacement.
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/Ambiguous paired state upgrade commit/i);
+  expect(fs.readFileSync(physB).equals(replacementBytes)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("remains in recoverable HOLD on restart without overwriting replacement if compensating rollback of committed fails after a rename-time swap", async () => {
+  const stateDir = makeTempDir("pair-rollback-post-rename-eio-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement-eio.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "eio-replacement");
+  const replacementBytes = fs.readFileSync(replacement);
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  const physB = fs.realpathSync.native(dbB);
+  const realRename = fs.renameSync;
+  const realRm = fs.rmSync;
+  let swapped = false;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const out = realRename(src, dst);
+    if (!swapped && String(dst).endsWith(`${path.sep}committed`)) {
+      swapped = true;
+      realRename(replacement, physB);
+    }
+    return out;
+  });
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith(`${path.sep}committed`)) {
+      throw new Error("EIO: simulated compensating unlink failure");
+    }
+    return realRm(target, opts);
+  });
+
+  const warnings: string[] = [];
+  try {
+    expect(() =>
+      completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
+    ).toThrow(/changed identity/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(swapped).toBe(true);
+  expect(warnings.some((w) => w.includes("Failed to roll back committed marker"))).toBe(true);
+  // Even though `committed` remained on disk, restart checks liveDev/liveIno and HOLDS without overwriting replacement.
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(true);
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/changed identity/i);
+  expect(fs.readFileSync(physB).equals(replacementBytes)).toBe(true);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
