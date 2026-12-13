@@ -218,46 +218,31 @@ function checkpointAndAcquireWriterLock(
   );
 }
 
-function snapshotProcessFds(): Map<string, string> | undefined {
-  if (process.platform !== "linux") {
-    return undefined;
-  }
-  try {
-    const entries = fs.readdirSync("/proc/self/fd");
-    const map = new Map<string, string>();
-    for (const name of entries) {
-      if (!/^\d+$/u.test(name)) {
-        continue;
-      }
-      try {
-        const stat = fs.statSync(`/proc/self/fd/${name}`, { bigint: true });
-        if (stat.isFile()) {
-          map.set(name, `${stat.dev}:${stat.ino}`);
-        }
-      } catch {
-        // Ignore transient descriptors that closed during enumeration.
-      }
-    }
-    return map;
-  } catch {
-    return undefined;
-  }
-}
+type OpenRegularFdEntry = {
+  name: string;
+  dev: bigint;
+  ino: bigint;
+  key: string;
+  linkTarget: string;
+};
 
-function assertSqliteHandleMatchesInode(
-  physicalLive: string,
-  expected: { dev: bigint; ino: bigint },
-  retainedFd: number,
-  fdsBefore: Map<string, string> | undefined,
-): void {
-  if (!fdsBefore) {
-    return;
+function snapshotProcessRegularFds(): Map<string, OpenRegularFdEntry> {
+  if (process.platform !== "linux") {
+    throw new Error(
+      `Cannot verify SQLite's open file descriptor identity on ${process.platform} (/proc/self/fd is unavailable). Refusing commit with recovery images preserved.`,
+    );
   }
-  const fdsAfter = fs.readdirSync("/proc/self/fd");
-  const expectedKey = `${expected.dev}:${expected.ino}`;
-  const retainedFdName = String(retainedFd);
-  let matchedExpected = false;
-  for (const name of fdsAfter) {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync("/proc/self/fd");
+  } catch (error) {
+    throw new Error(
+      `Cannot enumerate /proc/self/fd to verify SQLite's open file descriptor identity: ${String(error)}. Refusing commit with recovery images preserved.`,
+      { cause: error },
+    );
+  }
+  const map = new Map<string, OpenRegularFdEntry>();
+  for (const name of entries) {
     if (!/^\d+$/u.test(name)) {
       continue;
     }
@@ -265,41 +250,138 @@ function assertSqliteHandleMatchesInode(
     let stat: fs.BigIntStats;
     try {
       stat = fs.statSync(procPath, { bigint: true });
-    } catch {
-      continue;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        continue;
+      }
+      throw new Error(
+        `Failed to inspect ${procPath} while verifying SQLite handle identity: ${String(error)}.`,
+        { cause: error },
+      );
     }
     if (!stat.isFile()) {
-      continue;
-    }
-    const key = `${stat.dev}:${stat.ino}`;
-    if (key === expectedKey) {
-      // Accept either a newly opened fd or a SQLite POSIX pUnused reused fd
-      // on the exact same (dev, ino), excluding our own retained fsync fd.
-      if (name !== retainedFdName) {
-        matchedExpected = true;
-      }
-      continue;
-    }
-    if (fdsBefore.get(name) === key) {
       continue;
     }
     let linkTarget: string;
     try {
       linkTarget = fs.readlinkSync(procPath);
-    } catch {
-      continue;
-    }
-    if (!/(?:-wal|-shm|-journal)$/u.test(linkTarget)) {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        continue;
+      }
       throw new Error(
-        `SQLite opened a different inode for ${physicalLive} (opened ${linkTarget}, dev=${stat.dev}, ino=${stat.ino}; expected dev=${expected.dev}, ino=${expected.ino}).`,
+        `Failed to readlink ${procPath} while verifying SQLite handle identity: ${String(error)}.`,
+        { cause: error },
       );
     }
+    map.set(name, {
+      name,
+      dev: stat.dev,
+      ino: stat.ino,
+      key: `${stat.dev}:${stat.ino}`,
+      linkTarget,
+    });
   }
-  if (!matchedExpected) {
+  return map;
+}
+
+function isExactSqliteSidecarLink(physicalLive: string, linkTarget: string): boolean {
+  return (
+    linkTarget === `${physicalLive}-wal` ||
+    linkTarget === `${physicalLive}-shm` ||
+    linkTarget === `${physicalLive}-journal`
+  );
+}
+
+function openVerifiedSqliteHandle(
+  physicalLive: string,
+  expected: { dev: bigint; ino: bigint },
+  retainedFds: number[],
+): { db: ReturnType<typeof openNodeSqliteDatabase>; fd: number } {
+  const fdsBefore = snapshotProcessRegularFds();
+  const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(physicalLive));
+  let fdsAfter: Map<string, OpenRegularFdEntry>;
+  try {
+    fdsAfter = snapshotProcessRegularFds();
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw error;
+  }
+  const newMainFds: OpenRegularFdEntry[] = [];
+  for (const [name, afterEntry] of fdsAfter) {
+    const beforeEntry = fdsBefore.get(name);
+    if (beforeEntry && beforeEntry.key === afterEntry.key) {
+      continue;
+    }
+    if (isExactSqliteSidecarLink(physicalLive, afterEntry.linkTarget)) {
+      continue;
+    }
+    newMainFds.push(afterEntry);
+  }
+  const [sqliteFd] = newMainFds;
+  if (!sqliteFd) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
     throw new Error(
-      `Could not verify SQLite's open file descriptor matches ${physicalLive} (expected dev=${expected.dev}, ino=${expected.ino}).`,
+      `No newly opened SQLite file descriptor found for ${physicalLive} (expected dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
     );
   }
+  if (newMainFds.length > 1) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw new Error(
+      `Ambiguous SQLite file descriptor attribution for ${physicalLive}: expected 1 newly opened descriptor, found ${newMainFds.length}. Refusing commit with recovery images preserved.`,
+    );
+  }
+  if (sqliteFd.dev !== expected.dev || sqliteFd.ino !== expected.ino) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw new Error(
+      `SQLite opened a different inode for ${physicalLive} (opened ${sqliteFd.linkTarget}, dev=${sqliteFd.dev}, ino=${sqliteFd.ino}; expected dev=${expected.dev}, ino=${expected.ino}).`,
+    );
+  }
+  let derivedFd: number;
+  try {
+    // Derive our retained fsync descriptor directly from SQLite's own open fd
+    // so both handles reference the exact same inode by construction.
+    derivedFd = fs.openSync(`/proc/self/fd/${sqliteFd.name}`, "r+");
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw new Error(
+      `Failed to derive fsync descriptor from SQLite handle /proc/self/fd/${sqliteFd.name} for ${physicalLive}: ${String(error)}.`,
+      { cause: error },
+    );
+  }
+  retainedFds.push(derivedFd);
+  const derivedStat = fs.fstatSync(derivedFd, { bigint: true });
+  if (derivedStat.dev !== expected.dev || derivedStat.ino !== expected.ino) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw new Error(
+      `Derived fsync descriptor for ${physicalLive} changed identity (dev=${derivedStat.dev}, ino=${derivedStat.ino}; expected dev=${expected.dev}, ino=${expected.ino}).`,
+    );
+  }
+  return { db, fd: derivedFd };
 }
 
 function assertLiveDestinationsMatch(
@@ -393,24 +475,16 @@ function commitRunDurably(
   let doubleReleaseError: Error | undefined;
   try {
     for (const entry of sortedEntries) {
-      // Open existing descriptor FIRST and verify fstat(dev, ino) BEFORE SQLite open or checkpoint,
-      // so a deleted or replaced file is never recreated empty or mutated by wal_checkpoint.
       const expected = expectedIdentities.get(entry.physicalLive);
-      const fd = fs.openSync(entry.physicalLive, "r+");
-      retainedFds.push(fd);
-      const openedStat = fs.fstatSync(fd, { bigint: true });
-      if (!expected || openedStat.dev !== expected.dev || openedStat.ino !== expected.ino) {
+      if (!expected) {
         throw new Error(
-          `Paired upgrade rollback target ${entry.physicalLive} changed identity between verification and open.`,
+          `Paired upgrade rollback target ${entry.physicalLive} has no verified destination identity.`,
         );
       }
-      const fdsBefore = snapshotProcessFds();
-      const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(entry.physicalLive));
+      const { db, fd } = openVerifiedSqliteHandle(entry.physicalLive, expected, retainedFds);
       lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
-      // Bind identity to SQLite's OWN open file descriptor via /proc/self/fd BEFORE any checkpoint!
-      assertSqliteHandleMatchesInode(entry.physicalLive, openedStat, fd, fdsBefore);
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
-      if (!afterOpen || afterOpen.dev !== openedStat.dev || afterOpen.ino !== openedStat.ino) {
+      if (!afterOpen || afterOpen.dev !== expected.dev || afterOpen.ino !== expected.ino) {
         throw new Error(
           `Paired upgrade rollback target ${entry.physicalLive} changed identity after SQLite open.`,
         );
