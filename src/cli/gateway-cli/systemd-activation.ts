@@ -199,11 +199,7 @@ export async function prepareSystemdGatewayActivation(params: {
         } catch (fallbackError) {
           if (prepared.pairRollback) {
             try {
-              const restored = await restoreNonTrialPairRollback(
-                stateDir,
-                rollbackLog,
-                prepared.pairRollback,
-              );
+              const restored = await restoreNonTrialPairRollback(stateDir, rollbackLog);
               if (!restored) {
                 throw new Error("Rollback manifest was absent.", { cause: fallbackError });
               }

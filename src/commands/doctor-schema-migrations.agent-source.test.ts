@@ -496,7 +496,7 @@ it("captures the untouched pre-start pair before Doctor's pre-backup session-win
   });
 });
 
-it("refuses activation and keeps rollback possible on restart when completion directory fsync fails", async () => {
+it("fails closed on activation and fresh restart when commit directory fsync fails, preserving manifests and images for attended recovery", async () => {
   await withPreUpgradeStores({ main: "valid" }, async (stores, env) => {
     const before = captureFamilies(stores);
     const content = before.map(({ pathname }) => readContent(pathname));
@@ -516,23 +516,50 @@ it("refuses activation and keeps rollback possible on restart when completion di
         }
         return realFsync(fd);
       });
-      await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(/EIO/);
+      await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(
+        /Ambiguous paired state upgrade commit/i,
+      );
       expect(spy).toHaveBeenCalled();
     }
     expect(injected).toBe(true);
     await cleanupSessionStateForTest();
-    // Production handler automatically rolled BOTH migrated DBs back to pre-start (39 / 42).
+    // Manifests and backup images stay intact; activation stays stopped!
+    expect(fs.existsSync(manifestPath)).toBe(true);
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      backupDir: string;
+      entries: { backup: string }[];
+    };
+    expect(fs.existsSync(path.join(parsed.backupDir, "committing"))).toBe(true);
+    expect(fs.existsSync(path.join(parsed.backupDir, "committed"))).toBe(true);
+    for (const entry of parsed.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+
+    // Fresh Gateway restart MUST ALSO refuse (fail closed on on-disk ambiguity)!
+    await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(
+      /Ambiguous paired state upgrade commit/i,
+    );
+    // Fresh Doctor restart MUST ALSO refuse (fail closed on on-disk ambiguity)!
+    await withMaintenance(async () => {
+      await expect(prepareDoctorDatabaseMigrations(versionMigrations(stores, env))).rejects.toThrow(
+        /Ambiguous paired state upgrade commit/i,
+      );
+    });
+
+    // Attended recovery restores the exact pre-start pair and settles cleanly.
+    const { restoreNonTrialPairRollback } = await import("../state/state-upgrade-pair-rollback.js");
+    await expect(
+      restoreNonTrialPairRollback(
+        stores.stateDir,
+        { info: () => {} },
+        { allowAmbiguousCommit: true },
+      ),
+    ).resolves.toBe(true);
+    await cleanupSessionStateForTest();
     expect(readVersion(stores.state)).toBe(39);
     expect(readVersion(stores.agents.main!)).toBe(42);
     expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
     expect(fs.existsSync(manifestPath)).toBe(false);
-
-    // Next restart after the refused activation proceeds cleanly from the restored pair!
-    const retry = await upgradeStateOnGatewayStart(env, () => true);
-    expect(retry).toEqual({ status: "upgraded" });
-    await cleanupSessionStateForTest();
-    expect(readVersion(stores.state)).toBe(OPENCLAW_STATE_SCHEMA_VERSION);
-    expect(readVersion(stores.agents.main!)).toBe(OPENCLAW_AGENT_SCHEMA_VERSION);
   });
 });
 
