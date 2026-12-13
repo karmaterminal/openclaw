@@ -186,8 +186,8 @@ it("refuses to publish a fresh capture over an unsettled paired rollback manifes
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
 
-it("keeps rollback possible when directory fsync fails after manifest unlink during completion", async () => {
-  const stateDir = makeTempDir("pair-rollback-complete-fsync-");
+it("fails closed on fresh start after dir-sync EIO following committed rename, keeps pair intact, and completes via explicit recovery", async () => {
+  const stateDir = makeTempDir("pair-rollback-ambiguous-commit-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
   makeSqliteDb(dbA, "before-a");
@@ -195,8 +195,6 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-
-  // Simulate both databases having migrated forward.
   {
     using a = new DatabaseSync(dbA);
     a.exec("UPDATE marker SET label = 'after-a'");
@@ -206,13 +204,15 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
     b.exec("UPDATE marker SET label = 'after-b'");
   }
 
-  const realFsync = fs.fsyncSync;
+  // Inject EIO on backupDir fsync AFTER committed is renamed (and simulate process death / failed unlink
+  // so committed remains on disk with durability unproven).
   const committedPath = path.join(rollback!.backupDir, "committed");
+  const realFsync = fs.fsyncSync;
   let injected = false;
   vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
     if (!injected && fs.existsSync(committedPath)) {
       injected = true;
-      const err = new Error("EIO: commit dir fsync failed") as NodeJS.ErrnoException;
+      const err = new Error("EIO: commit dir-sync failed") as NodeJS.ErrnoException;
       err.code = "EIO";
       throw err;
     }
@@ -223,11 +223,49 @@ it("keeps rollback possible when directory fsync fails after manifest unlink dur
   expect(injected).toBe(true);
   vi.restoreAllMocks();
 
-  // Rollback must still be possible and restore both migrated databases to pre-start!
-  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
+  // Fresh start MUST see the ambiguous commit state, FAIL CLOSED (refuse), and keep both manifests + images intact!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /ambiguous/i,
+  );
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.backupDir, "manifest.json"))).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+
+  // Explicit recovery path completes the restore and settles cleanly.
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+  ).resolves.toBe(true);
   expect(readMarker(dbA)).toBe("before-a");
   expect(readMarker(dbB)).toBe("before-b");
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it("unlinks manifest.json before removing committed so partial cleanup never re-exposes a committed run", async () => {
+  const stateDir = makeTempDir("pair-rollback-cleanup-order-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const rmOrder: string[] = [];
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    rmOrder.push(path.basename(String(target)));
+    return realRm(target, opts);
+  });
+
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+
+  const innerManifestIndex = rmOrder.indexOf("manifest.json");
+  const committedIndex = rmOrder.indexOf("committed");
+  expect(innerManifestIndex).toBeGreaterThanOrEqual(0);
+  expect(committedIndex).toBeGreaterThan(innerManifestIndex);
 });
 
 it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {

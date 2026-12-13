@@ -327,11 +327,7 @@ export async function prepareDoctorDatabaseMigrations(
   } catch (migrationError) {
     if (pairRollback) {
       try {
-        const restored = await restoreNonTrialPairRollback(
-          stateDir,
-          doctorMigrationLog,
-          pairRollback,
-        );
+        const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
         if (!restored) {
           throw new Error("Rollback manifest was absent.", { cause: migrationError });
         }

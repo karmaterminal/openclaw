@@ -15,7 +15,9 @@ import type { DatabaseTarget } from "./state-upgrade-databases.js";
 
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
+const PAIR_ROLLBACK_COMMITTING_NAME = "committing";
 const PAIR_ROLLBACK_COMMITTED_NAME = "committed";
+const PAIR_ROLLBACK_RESTORING_NAME = "restoring";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
 const COMPANIONS = ["-wal", "-shm", "-journal", ".seal"] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -83,35 +85,96 @@ function resolveInnerManifestPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_INNER_MANIFEST_NAME);
 }
 
+function resolveCommittingPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_COMMITTING_NAME);
+}
+
 function resolveCommittedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMITTED_NAME);
 }
 
-function isCommittedRun(backupDir: string): boolean {
-  const stat = fs.lstatSync(resolveCommittedPath(backupDir), { throwIfNoEntry: false });
+function resolveRestoringPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_RESTORING_NAME);
+}
+
+function hasRegularFile(pathname: string): boolean {
+  const stat = fs.lstatSync(pathname, { throwIfNoEntry: false });
   return Boolean(stat?.isFile() && !stat.isSymbolicLink());
 }
 
-function writeCommittedRecord(backupDir: string, runId: string): void {
-  const committedPath = resolveCommittedPath(backupDir);
-  const committedTmp = `${committedPath}.tmp-${process.pid}`;
-  let renamed = false;
+/** A run is durably committed ONLY when `committed` is present AND `committing` is absent. */
+function isDurablyCommittedRun(backupDir: string): boolean {
+  return (
+    hasRegularFile(resolveCommittedPath(backupDir)) &&
+    !hasRegularFile(resolveCommittingPath(backupDir))
+  );
+}
+
+/** `committing` present (with or without `committed`) means commit durability was never proven. */
+function isAmbiguousCommitRun(backupDir: string): boolean {
+  return hasRegularFile(resolveCommittingPath(backupDir));
+}
+
+function writeDurableMarker(backupDir: string, pathname: string, content: string): void {
+  const tmp = `${pathname}.tmp-${process.pid}`;
   try {
-    fs.writeFileSync(committedTmp, `${runId}\n`, { mode: 0o600 });
-    fsyncPath(committedTmp);
-    fs.renameSync(committedTmp, committedPath);
-    renamed = true;
+    fs.writeFileSync(tmp, content, { mode: 0o600 });
+    fsyncPath(tmp);
+    fs.renameSync(tmp, pathname);
     fsyncPath(backupDir, true);
   } catch (error) {
-    fs.rmSync(committedTmp, { force: true });
-    if (renamed) {
-      try {
-        fs.rmSync(committedPath, { force: true });
-      } catch {
-        // If unlinking the renamed commit marker fails, it stays committed rather than ambiguous.
-      }
-    }
+    fs.rmSync(tmp, { force: true });
     throw error;
+  }
+}
+
+/**
+ * 2-phase durable commit:
+ * 1. Write + fsync `committing` (file + dir).
+ * 2. Write + fsync `committed` (file + dir).
+ * 3. Unlink `committing` + dir-fsync.
+ * If step 2 or 3 fails or the process dies while `committing` is present, a fresh
+ * process detects `committing` on disk and fails closed as an AMBIGUOUS commit
+ * (keeping manifests and backup images intact), never skipping recovery on `committed` alone.
+ */
+function commitRunDurably(backupDir: string, runId: string): void {
+  const committingPath = resolveCommittingPath(backupDir);
+  const committedPath = resolveCommittedPath(backupDir);
+  writeDurableMarker(backupDir, committingPath, `${runId}\n`);
+  writeDurableMarker(backupDir, committedPath, `${runId}\n`);
+  fs.rmSync(committingPath, { force: true });
+  fsyncPath(backupDir, true);
+}
+
+/**
+ * Ordered post-commit cleanup: unlink top-level manifest, then inner manifest.json (+ dir-fsync),
+ * then images/restoring (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
+ * Partial cleanup can never remove `committed` while `manifest.json` is still selectable.
+ */
+function cleanupCommittedRunBestEffort(
+  resolvedStateDir: string,
+  manifest: PairRollbackManifest,
+  log?: { warn?: (message: string) => void },
+  label = "Paired state upgrade completed",
+): void {
+  try {
+    fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
+    fsyncPath(resolvedStateDir, true);
+    fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
+    fsyncPath(manifest.backupDir, true);
+    fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
+    for (const entry of manifest.entries) {
+      fs.rmSync(entry.backup, { force: true });
+    }
+    fsyncPath(manifest.backupDir, true);
+    fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
+    fsyncPath(manifest.backupDir, true);
+    fs.rmdirSync(manifest.backupDir);
+    fsyncPath(resolvedStateDir, true);
+  } catch (error) {
+    log?.warn?.(
+      `${label}, but cleanup of ${manifest.backupDir} failed: ${formatErrorMessage(error)}`,
+    );
   }
 }
 
@@ -138,7 +201,7 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
     if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
       continue;
     }
-    if (isCommittedRun(candidateDir)) {
+    if (isDurablyCommittedRun(candidateDir)) {
       continue;
     }
     const inner = resolveInnerManifestPath(candidateDir);
@@ -164,7 +227,7 @@ function isTopLevelManifestCommitted(resolvedStateDir: string, topLevelPath: str
         resolvedStateDir,
         `${PAIR_ROLLBACK_DIR_PREFIX}${parsed.runId}`,
       );
-      return isCommittedRun(expectedBackupDir);
+      return isDurablyCommittedRun(expectedBackupDir);
     }
   } catch {
     // Unreadable/corrupt top-level manifest must fail closed, not be treated as committed.
@@ -222,7 +285,7 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
   if (backupDirStat?.isSymbolicLink()) {
     throw invalidManifest(manifestPath);
   }
-  if (isCommittedRun(expectedBackupDir)) {
+  if (isDurablyCommittedRun(expectedBackupDir)) {
     return undefined;
   }
   const entries: PairRollbackEntry[] = [];
@@ -383,16 +446,17 @@ export async function captureNonTrialPairRollback(
 export async function restoreNonTrialPairRollback(
   stateDir: string,
   log: { info: (message: string) => void; warn?: (message: string) => void },
-  fallbackRollback?: NonTrialPairRollback,
+  options?: { allowAmbiguousCommit?: boolean },
 ): Promise<boolean> {
   const resolvedStateDir = path.resolve(stateDir);
-  const manifest =
-    readPairRollbackManifest(resolvedStateDir) ??
-    (fallbackRollback && path.resolve(fallbackRollback.stateDir) === resolvedStateDir
-      ? fallbackRollback.manifest
-      : undefined);
+  const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
     return false;
+  }
+  if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
+    throw new Error(
+      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (durability of commit record was not proven). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery to restore or settle.`,
+    );
   }
   for (const entry of manifest.entries) {
     const stat = fs.lstatSync(entry.backup, { throwIfNoEntry: false, bigint: true });
@@ -458,6 +522,18 @@ export async function restoreNonTrialPairRollback(
     }
     throw error;
   }
+  // Durable restore-in-progress marker BEFORE any destructive rename or companion removal.
+  // Clear any ambiguous commit markers only after explicit allowAmbiguousCommit opted into restore.
+  writeDurableMarker(
+    manifest.backupDir,
+    resolveRestoringPath(manifest.backupDir),
+    `${manifest.runId}\n`,
+  );
+  if (options?.allowAmbiguousCommit) {
+    fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
+    fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
+    fsyncPath(manifest.backupDir, true);
+  }
   for (const { entry, stagedPath } of staged) {
     retireSqliteDatabaseAdmissionForPath(entry.live);
     if (entry.physicalLive !== entry.live) {
@@ -474,18 +550,13 @@ export async function restoreNonTrialPairRollback(
       retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
     }
   }
-  // Single unambiguous durable commit point for restore: write + fsync <backupDir>/committed
-  // BEFORE unlinking manifests so no future start can re-restore over old-runtime writes.
-  writeCommittedRecord(manifest.backupDir, manifest.runId);
-  try {
-    fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
-    fsyncPath(resolvedStateDir, true);
-    fs.rmSync(manifest.backupDir, { recursive: true, force: true });
-  } catch (error) {
-    log.warn?.(
-      `Restored paired upgrade databases, but cleanup of ${manifest.backupDir} failed: ${formatErrorMessage(error)}`,
-    );
-  }
+  commitRunDurably(manifest.backupDir, manifest.runId);
+  cleanupCommittedRunBestEffort(
+    resolvedStateDir,
+    manifest,
+    log,
+    "Restored paired upgrade databases",
+  );
   log.info(
     `Restored ${manifest.entries.length} pre-upgrade database(s) after an incomplete paired state upgrade.`,
   );
@@ -499,20 +570,8 @@ export function completeNonTrialPairRollback(
   if (!rollback) {
     return;
   }
-  // Single unambiguous durable commit point: write + fsync <backupDir>/committed BEFORE
-  // unlinking manifests. Before this succeeds, both manifests and images stay intact for
-  // rollback; after it succeeds, no leftover manifest can ever trigger a restore over
-  // committed post-upgrade writes.
-  writeCommittedRecord(rollback.backupDir, rollback.manifest.runId);
-  try {
-    fs.rmSync(rollback.manifestPath, { force: true });
-    fsyncPath(rollback.stateDir, true);
-    fs.rmSync(rollback.backupDir, { recursive: true, force: true });
-  } catch (error) {
-    log?.warn?.(
-      `Paired state upgrade completed, but cleanup of ${rollback.backupDir} failed: ${formatErrorMessage(error)}`,
-    );
-  }
+  commitRunDurably(rollback.backupDir, rollback.manifest.runId);
+  cleanupCommittedRunBestEffort(rollback.stateDir, rollback.manifest, log);
 }
 
 export function formatPairRollbackFailure(migrationError: unknown, restoreError: unknown): Error {

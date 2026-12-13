@@ -616,7 +616,7 @@ export async function upgradeStateDirectory(params: {
               } catch (migrationError) {
                 if (pairRollback) {
                   try {
-                    const restored = await restoreNonTrialPairRollback(stateDir, log, pairRollback);
+                    const restored = await restoreNonTrialPairRollback(stateDir, log);
                     if (!restored) {
                       throw new Error("Rollback manifest was absent.", { cause: migrationError });
                     }
