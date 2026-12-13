@@ -193,9 +193,9 @@ function checkpointAndSyncLiveDatabase(physicalLive: string): void {
     const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
       | { busy?: number; log?: number; checkpointed?: number }
       | undefined;
-    const busy = Number(row?.busy ?? 1);
-    const logFrames = Number(row?.log ?? -1);
-    const checkpointed = Number(row?.checkpointed ?? -1);
+    const busy = row?.busy ?? 1;
+    const logFrames = row?.log ?? -1;
+    const checkpointed = row?.checkpointed ?? -1;
     const remainingWalBytes = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
     if (busy !== 0 || checkpointed !== logFrames || remainingWalBytes !== 0) {
       throw new Error(
