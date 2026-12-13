@@ -12,7 +12,7 @@ import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-state-db-contract.js";
 
 export const stateMigrationWitnessVersions = new Set([39, 40, 41, OPENCLAW_STATE_SCHEMA_VERSION]);
 
-export const STATE_DERIVED_COLUMN_VERSIONS = new Map<string, ReadonlyMap<string, number>>([
+const STATE_DERIVED_COLUMN_VERSIONS = new Map<string, ReadonlyMap<string, number>>([
   ["worker_environments", new Map([["provision_source_json", 40]])],
   ["operator_approvals", new Map([["requested_by_profile_id", 41]])],
   ["worker_session_placements", new Map([["confirmed_loss_recovery_json", 42]])],

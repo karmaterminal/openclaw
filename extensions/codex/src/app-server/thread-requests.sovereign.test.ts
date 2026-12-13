@@ -139,6 +139,7 @@ describe.skipIf(process.platform === "win32")("Codex route: sovereign prompt tex
       ...options(),
       dynamicTools: [
         {
+          type: "function" as const,
           name: "continue_work",
           description: "Ask for a later turn here.",
           inputSchema: { type: "object" },

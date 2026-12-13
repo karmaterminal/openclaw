@@ -262,6 +262,7 @@ async function composeAttempt(params: {
     } as unknown as EmbeddedRunAttemptParams,
     session,
     settingsManager,
+    preparedRequesterPolicy: undefined,
     providerThinkingLevel: undefined,
     sessionAgentId: "main",
     workspaceDir: WORKSPACE,
