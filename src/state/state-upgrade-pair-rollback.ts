@@ -186,55 +186,118 @@ function writeDurableMarker(backupDir: string, pathname: string, content: string
   }
 }
 
-function checkpointAndSyncLiveDatabase(physicalLive: string): void {
+function checkpointAndAcquireWriterLock(
+  db: ReturnType<typeof openNodeSqliteDatabase>,
+  physicalLive: string,
+): void {
   const walPath = `${physicalLive}-wal`;
-  if ((fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0) > 0) {
-    using db = openNodeSqliteDatabase(physicalLive);
-    const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
-      | { busy?: number; log?: number; checkpointed?: number }
-      | undefined;
-    const busy = row?.busy ?? 1;
-    const logFrames = row?.log ?? -1;
-    const checkpointed = row?.checkpointed ?? -1;
-    const remainingWalBytes = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
-    if (busy !== 0 || checkpointed !== logFrames || remainingWalBytes !== 0) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if ((fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0) > 0) {
+      const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
+        | { busy?: number; log?: number; checkpointed?: number }
+        | undefined;
+      const busy = row?.busy ?? 1;
+      const logFrames = row?.log ?? -1;
+      const checkpointed = row?.checkpointed ?? -1;
+      const remainingWalBytes = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
+      if (busy !== 0 || checkpointed !== logFrames || remainingWalBytes !== 0) {
+        throw new Error(
+          `Cannot durably checkpoint ${physicalLive} before committing paired upgrade (busy=${busy}, log=${logFrames}, checkpointed=${checkpointed}, walBytes=${remainingWalBytes}).`,
+        );
+      }
+    }
+    db.exec("BEGIN IMMEDIATE;");
+    const walAfterLock = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
+    if (walAfterLock === 0) {
+      return;
+    }
+    db.exec("ROLLBACK;");
+  }
+  throw new Error(
+    `Concurrent SQLite writer appended WAL frames to ${physicalLive} while acquiring pair-wide commit fence.`,
+  );
+}
+
+function assertLiveDestinationsMatch(entries: readonly PairRollbackEntry[]): void {
+  for (const entry of entries) {
+    const liveStat = fs.lstatSync(entry.live, { throwIfNoEntry: false });
+    if (!liveStat) {
       throw new Error(
-        `Cannot durably checkpoint ${physicalLive} before committing paired upgrade (busy=${busy}, log=${logFrames}, checkpointed=${checkpointed}, walBytes=${remainingWalBytes}).`,
+        `Paired upgrade rollback target ${entry.live} is missing; refusing to proceed without a verified destination.`,
+      );
+    }
+    let currentPhysical: string;
+    try {
+      currentPhysical = fs.realpathSync.native(entry.live);
+    } catch (error) {
+      throw new Error(
+        `Paired upgrade rollback target ${entry.live} is dangling or unreadable; refusing to proceed without a verified destination.`,
+        { cause: error },
+      );
+    }
+    if (currentPhysical !== entry.physicalLive) {
+      throw new Error(
+        `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
       );
     }
   }
-  fsyncPath(physicalLive);
-  if (fs.existsSync(walPath)) {
-    fsyncPath(walPath);
-  }
-  fsyncPath(path.dirname(physicalLive), true);
 }
 
 /**
- * 2-phase durable commit:
+ * 2-phase durable commit under pair-wide SQLite writer exclusion:
  * 1. Write + fsync `committing` (file + dir).
- * 2. Checkpoint WAL & file+dir sync every live DB in the captured pair.
- * 3. Write + fsync pair-bound `committed` JSON (file + dir).
- * Once step 3 completes, both the DB pair and its pair-bound `committed` proof are
- * durable on disk; any subsequent cleanup (unlinking `committing`, manifests, images,
- * and finally `committed`) is cleanup-only and never restores over the committed pair.
+ * 2. In deterministic physicalLive order, checkpoint WAL (TRUNCATE, busy=0, 0-byte WAL)
+ *    and hold `BEGIN IMMEDIATE` across EVERY database in the pair simultaneously.
+ * 3. While all writer locks remain held, fsync every main file, any -wal, and parent dir,
+ *    then write + fsync pair-bound `committed` JSON (file + dir).
+ * 4. Release all `BEGIN IMMEDIATE` locks only after `committed` is durably published.
  */
 function commitRunDurably(manifest: PairRollbackManifest): void {
   const committingPath = resolveCommittingPath(manifest.backupDir);
   const committedPath = resolveCommittedPath(manifest.backupDir);
   writeDurableMarker(manifest.backupDir, committingPath, `${manifest.runId}\n`);
-  for (const entry of manifest.entries) {
-    checkpointAndSyncLiveDatabase(entry.physicalLive);
+  const sortedEntries = [...manifest.entries].toSorted((a, b) =>
+    a.physicalLive.localeCompare(b.physicalLive),
+  );
+  const lockedHandles: Array<ReturnType<typeof openNodeSqliteDatabase>> = [];
+  try {
+    for (const entry of sortedEntries) {
+      const db = openNodeSqliteDatabase(entry.physicalLive);
+      lockedHandles.push(db);
+      checkpointAndAcquireWriterLock(db, entry.physicalLive);
+    }
+    for (const entry of sortedEntries) {
+      const walPath = `${entry.physicalLive}-wal`;
+      fsyncPath(entry.physicalLive);
+      if (fs.existsSync(walPath)) {
+        fsyncPath(walPath);
+      }
+      fsyncPath(path.dirname(entry.physicalLive), true);
+    }
+    const committedPayload: CommittedRecord = {
+      v: 1,
+      runId: manifest.runId,
+      entries: manifest.entries.map((entry) => ({
+        physicalLive: entry.physicalLive,
+        backupSha256: entry.sha256,
+      })),
+    };
+    writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
+  } finally {
+    for (const db of lockedHandles) {
+      try {
+        if (db.isTransaction) {
+          db.exec("ROLLBACK;");
+        }
+      } catch {
+        // Best-effort rollback of read-only fence transaction before close.
+      } finally {
+        if (db.isOpen) {
+          db.close();
+        }
+      }
+    }
   }
-  const committedPayload: CommittedRecord = {
-    v: 1,
-    runId: manifest.runId,
-    entries: manifest.entries.map((entry) => ({
-      physicalLive: entry.physicalLive,
-      backupSha256: entry.sha256,
-    })),
-  };
-  writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
 }
 
 /**
@@ -529,9 +592,10 @@ export async function restoreNonTrialPairRollback(
         `Paired upgrade committed record in ${manifest.backupDir} is unreadable or does not match the captured pair. Activation stays stopped with manifests and pre-upgrade images preserved.`,
       );
     }
+    assertLiveDestinationsMatch(manifest.entries);
     // Pair-bound `committed` matches the exact captured pair (DBs were checkpointed & synced
-    // before `committed` was published). Whether `committing` is present or absent, this is
-    // cleanup-only — never restore over the committed pair!
+    // under pair-wide writer exclusion before `committed` was published). Whether `committing`
+    // is present or absent, this is cleanup-only — never restore over the committed pair!
     log.info(
       `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
     );
@@ -559,27 +623,8 @@ export async function restoreNonTrialPairRollback(
     if (digest.sha256 !== entry.sha256) {
       throw new Error(`Paired upgrade rollback image checksum mismatch for ${entry.live}.`);
     }
-    const liveStat = fs.lstatSync(entry.live, { throwIfNoEntry: false });
-    if (!liveStat) {
-      throw new Error(
-        `Paired upgrade rollback target ${entry.live} is missing; refusing to restore without a verified destination.`,
-      );
-    }
-    let currentPhysical: string;
-    try {
-      currentPhysical = fs.realpathSync.native(entry.live);
-    } catch (error) {
-      throw new Error(
-        `Paired upgrade rollback target ${entry.live} is dangling or unreadable; refusing to restore without a verified destination.`,
-        { cause: error },
-      );
-    }
-    if (currentPhysical !== entry.physicalLive) {
-      throw new Error(
-        `Paired upgrade rollback target ${entry.live} now resolves to ${currentPhysical} instead of captured ${entry.physicalLive}.`,
-      );
-    }
   }
+  assertLiveDestinationsMatch(manifest.entries);
   await closeOpenClawAgentDatabasesAsync();
   await closeOpenClawStateDatabaseAsync();
   const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
