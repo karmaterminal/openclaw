@@ -21,6 +21,7 @@ const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
 const PAIR_ROLLBACK_COMMITTING_NAME = "committing";
 const PAIR_ROLLBACK_COMMITTED_NAME = "committed";
+const PAIR_ROLLBACK_COMMIT_VERIFIED_NAME = "commit-verified";
 const PAIR_ROLLBACK_COMMIT_REJECTED_NAME = "commit-rejected";
 const PAIR_ROLLBACK_RESTORING_NAME = "restoring";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
@@ -98,6 +99,10 @@ function resolveCommittedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMITTED_NAME);
 }
 
+function resolveCommitVerifiedPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_COMMIT_VERIFIED_NAME);
+}
+
 function resolveCommitRejectedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMIT_REJECTED_NAME);
 }
@@ -128,14 +133,14 @@ function readVerifiedCommittedRecord(
   backupDir: string,
   expectedRunId: string,
   expectedEntries?: readonly PairRollbackEntry[],
+  markerPath: string = resolveCommittedPath(backupDir),
 ): CommittedRecord | undefined {
-  const committedPath = resolveCommittedPath(backupDir);
-  if (!hasRegularFile(committedPath)) {
+  if (!hasRegularFile(markerPath)) {
     return undefined;
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(committedPath, "utf8"));
+    parsed = JSON.parse(fs.readFileSync(markerPath, "utf8"));
   } catch {
     return undefined;
   }
@@ -665,12 +670,16 @@ function commitRunDurably(
         };
       }),
     };
-    writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
-    // Re-verify pathname->(dev, ino) AND kernel exclusive lock AFTER `committed` rename
-    // while still holding all exclusive locks and the open gate. On any mismatch, perform
-    // a compensating unlink of `committed` (keeping `committing` + recovery images intact)
-    // and fail closed so no success receipt is emitted.
+    const committedJson = JSON.stringify(committedPayload);
+    const verifiedPath = resolveCommitVerifiedPath(manifest.backupDir);
+    // Publish `committed`, re-verify pathname->(dev, ino) AND kernel exclusive lock
+    // while still holding all exclusive locks and the open gate, then publish durable
+    // positive proof (`commit-verified`). Any failure at `committed` publication (e.g.
+    // dir-fsync EIO), post-verification, or `commit-verified` publication enters the
+    // rejection handler AND leaves `commit-verified` absent so restart ALWAYS HOLDS
+    // and preserves recovery images even if the process dies before `commit-rejected`.
     try {
+      writeDurableMarker(manifest.backupDir, committedPath, committedJson);
       assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
       for (const entry of sortedEntries) {
         const expected = expectedIdentities.get(entry.physicalLive);
@@ -680,6 +689,7 @@ function commitRunDurably(
           );
         }
       }
+      writeDurableMarker(manifest.backupDir, verifiedPath, committedJson);
     } catch (postPublishError) {
       // Write a durable `commit-rejected` tombstone BEFORE attempting to unlink `committed`,
       // so even if retraction fails (EIO) or the process dies before unlink — and even when
@@ -1049,8 +1059,19 @@ export async function restoreNonTrialPairRollback(
         `Paired upgrade committed record in ${manifest.backupDir} is unreadable or does not match the captured pair. Activation stays stopped with manifests and pre-upgrade images preserved.`,
       );
     }
+    const postVerified = readVerifiedCommittedRecord(
+      manifest.backupDir,
+      manifest.runId,
+      manifest.entries,
+      resolveCommitVerifiedPath(manifest.backupDir),
+    );
+    if (!postVerified) {
+      throw new Error(
+        `Paired upgrade committed record in ${manifest.backupDir} lacks durable post-verification proof (commit-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`,
+      );
+    }
     const committedIdentities = new Map(
-      verified.entries.map((entry) => [
+      postVerified.entries.map((entry) => [
         entry.physicalLive,
         { dev: BigInt(entry.liveDev), ino: BigInt(entry.liveIno) },
       ]),
