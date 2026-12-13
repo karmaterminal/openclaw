@@ -434,16 +434,100 @@ it("checkpoints WAL and fsyncs both DB main files and parent dirs strictly BEFOR
   completeNonTrialPairRollback(rollback, { warn: () => {} });
   vi.restoreAllMocks();
 
-  // WAL must be truncated to 0 bytes and both DBs + their parent dirs must be fsynced BEFORE committed.tmp!
+  // WAL must be truncated to 0 bytes, wal-only-a must be in main-file-only copy,
+  // and BOTH main files AND BOTH parent directories must be fsynced strictly BEFORE committed.tmp!
   expect(fs.statSync(`${dbA}-wal`, { throwIfNoEntry: false })?.size ?? 0).toBe(0);
+  const mainOnlyCopy = path.join(makeTempDir("pair-rollback-main-only-"), "dbA.sqlite");
+  fs.copyFileSync(dbA, mainOnlyCopy);
+  expect(readMarker(mainOnlyCopy)).toBe("wal-only-a");
+
   const committedTmpIdx = fsyncOrder.findIndex((p) => p.includes("committed.tmp-"));
   expect(committedTmpIdx).toBeGreaterThan(0);
-  const dbAIdx = fsyncOrder.indexOf(fs.realpathSync.native(dbA));
-  const dbBIdx = fsyncOrder.indexOf(fs.realpathSync.native(dbB));
+  const physA = fs.realpathSync.native(dbA);
+  const physB = fs.realpathSync.native(dbB);
+  const dbAIdx = fsyncOrder.indexOf(physA);
+  const dbBIdx = fsyncOrder.indexOf(physB);
+  const dirAIdx = fsyncOrder.indexOf(path.dirname(physA));
+  const dirBIdx = fsyncOrder.indexOf(path.dirname(physB));
   expect(dbAIdx).toBeGreaterThanOrEqual(0);
   expect(dbBIdx).toBeGreaterThanOrEqual(0);
-  expect(dbAIdx).toBeLessThan(committedTmpIdx);
-  expect(dbBIdx).toBeLessThan(committedTmpIdx);
+  expect(dirAIdx).toBeGreaterThan(dbAIdx);
+  expect(dirBIdx).toBeGreaterThan(dbBIdx);
+  expect(dirAIdx).toBeLessThan(committedTmpIdx);
+  expect(dirBIdx).toBeLessThan(committedTmpIdx);
+});
+
+it("holds SQLite writer exclusion across both pair members until committed is published", async () => {
+  const stateDir = makeTempDir("pair-rollback-writer-fence-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  let writerBlockedOnA = false;
+  let writerBlockedOnB = false;
+  const realRename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    if (String(dst).endsWith("committed")) {
+      // At the exact moment `committed` is being published, an independent SQLite writer
+      // must be blocked by SQLite writer exclusion on BOTH members of the pair!
+      for (const [target, mark] of [
+        [dbA, () => (writerBlockedOnA = true)],
+        [dbB, () => (writerBlockedOnB = true)],
+      ] as const) {
+        using probe = new DatabaseSync(target);
+        probe.exec("PRAGMA busy_timeout = 0;");
+        try {
+          probe.exec("BEGIN IMMEDIATE;");
+          probe.exec("ROLLBACK;");
+        } catch (err) {
+          if (/locked|busy/i.test(String(err))) {
+            mark();
+          }
+        }
+      }
+    }
+    return realRename(src, dst);
+  });
+
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+  expect(writerBlockedOnA).toBe(true);
+  expect(writerBlockedOnB).toBe(true);
+});
+
+it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
+  const stateDir = makeTempDir("pair-rollback-cleanup-missing-dest-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith("committing")) {
+      throw new Error("stop before cleanup");
+    }
+    return realRm(target, opts);
+  });
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+
+  // Remove live destination dbB before next start tries post-commit cleanup.
+  fs.rmSync(dbB, { force: true });
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /missing|verified destination/i,
+  );
+  // Recovery images and manifest MUST remain intact!
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
 });
 
 it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {
