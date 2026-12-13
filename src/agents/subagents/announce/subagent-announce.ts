@@ -352,6 +352,21 @@ async function runSubagentAnnounceFlowBound(
     ) => {
       const candidateOwnResult = prepared.ownResult;
       const candidateText = prepared.reply;
+      if (initialChildRun?.continuationBracketResolvedAt !== undefined) {
+        return {
+          kind: "coordinated" as const,
+          continuation: {
+            findings: candidateText || "(no output)",
+            skipAnnounceDelivery: Boolean(prepared.skipAnnounceDelivery),
+            continuationEnabled: false,
+            isContinuationChainDelegate: false,
+            ownerAgentId: params.childAgentId ?? "main",
+            originDelegateFlowStatus: undefined,
+            bracketElectionResolved: true,
+            bracketElectionUnresolved: false,
+          },
+        };
+      }
       if (candidateOwnResult?.authoritativeSourceUnavailable) {
         shouldDeleteChildSession = false;
         await params.onContinuationElectionUnresolved?.();
@@ -450,7 +465,7 @@ async function runSubagentAnnounceFlowBound(
         }
         if (preWakeContinuation.continuation.bracketElectionResolved) {
           continuationCoordinated = true;
-          params.onContinuationElectionResolved?.();
+          params.onContinuationElectionResolved?.({ durableBracketDecision: true });
         } else if (
           params.hasPendingContinuationElection &&
           !preWakeRawHasDelegateBracket &&
@@ -545,7 +560,7 @@ async function runSubagentAnnounceFlowBound(
       ).some((part) => stripContinuationSignal(part).signal?.kind === "delegate");
       if (continuation.bracketElectionResolved) {
         continuationCoordinated = true;
-        params.onContinuationElectionResolved?.();
+        params.onContinuationElectionResolved?.({ durableBracketDecision: true });
       } else if (
         params.hasPendingContinuationElection &&
         !ownRawHasDelegateBracket &&
