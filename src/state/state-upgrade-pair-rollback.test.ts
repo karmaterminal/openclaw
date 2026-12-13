@@ -1229,6 +1229,106 @@ it("preserves recovery images in durable commit-rejected HOLD on restart when pu
   }
 });
 
+it("refuses restart cleanup and preserves 2/2 recovery images when committed is present without durable commit-verified proof (even with unchanged inodes and no commit-rejected)", async () => {
+  const stateDir = makeTempDir("pair-rollback-unverified-committed-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  // Simulate crash after `committed` rename BEFORE post-verification completes and BEFORE
+  // `commit-rejected` could be written, with both live inodes completely unchanged.
+  fs.writeFileSync(
+    path.join(rollback!.manifest.backupDir, "committing"),
+    `${rollback!.manifest.runId}\n`,
+  );
+  const committedRecord = {
+    v: 1,
+    runId: rollback!.manifest.runId,
+    entries: rollback!.manifest.entries.map((entry) => {
+      const st = fs.statSync(entry.physicalLive, { bigint: true });
+      return {
+        physicalLive: entry.physicalLive,
+        backupSha256: entry.sha256,
+        liveDev: st.dev.toString(10),
+        liveIno: st.ino.toString(10),
+      };
+    }),
+  };
+  fs.writeFileSync(
+    path.join(rollback!.manifest.backupDir, "committed"),
+    JSON.stringify(committedRecord),
+  );
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "commit-rejected"))).toBe(false);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "commit-verified"))).toBe(false);
+
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/lacks durable post-verification proof/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("refuses restart cleanup and preserves 2/2 recovery images when dir-fsync after committed rename throws EIO", async () => {
+  const stateDir = makeTempDir("pair-rollback-committed-dir-eio-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Single-I/O-error path: `committed` rename succeeds, then dir-fsync of backupDir throws EIO.
+  // `commit-verified` is never written, so restart MUST HOLD and keep 2/2 recovery images.
+  const realRename = fs.renameSync;
+  const realOpen = fs.openSync;
+  const realFsync = fs.fsyncSync;
+  let committedRenamed = false;
+  let backupDirFd: number | undefined;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const out = realRename(src, dst);
+    if (String(dst).endsWith(`${path.sep}committed`)) {
+      committedRenamed = true;
+    }
+    return out;
+  });
+  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
+    const fd = realOpen(target, ...(rest as [fs.OpenMode]));
+    if (committedRenamed && String(target) === rollback!.manifest.backupDir) {
+      backupDirFd = fd;
+    }
+    return fd;
+  });
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (committedRenamed && fd === backupDirFd) {
+      throw new Error("EIO: simulated backupDir fsync failure after committed rename");
+    }
+    return realFsync(fd);
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /simulated backupDir fsync failure/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(committedRenamed).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "commit-verified"))).toBe(false);
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/rejected after publication|lacks durable post-verification proof|Ambiguous/i);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
   const stateDir = makeTempDir("pair-rollback-cleanup-missing-dest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
