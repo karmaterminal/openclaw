@@ -268,6 +268,80 @@ it("unlinks manifest.json before removing committed so partial cleanup never re-
   expect(committedIndex).toBeGreaterThan(innerManifestIndex);
 });
 
+it("treats EIO on backupDir fsync immediately after unlinking committing as genuine durable success", async () => {
+  const stateDir = makeTempDir("pair-rollback-committing-unlink-eio-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  const committingPath = path.join(rollback!.backupDir, "committing");
+  const committedPath = path.join(rollback!.backupDir, "committed");
+  const warnings: string[] = [];
+  const realFsync = fs.fsyncSync;
+  let injected = false;
+  vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+    if (
+      !injected &&
+      fs.existsSync(committedPath) &&
+      !fs.existsSync(committingPath) &&
+      fs.existsSync(rollback!.manifestPath)
+    ) {
+      injected = true;
+      const err = new Error(
+        "EIO: post-unlink committing dir fsync failed",
+      ) as NodeJS.ErrnoException;
+      err.code = "EIO";
+      throw err;
+    }
+    return realFsync(fd);
+  });
+
+  // Live owner warns & succeeds (committed was already file+dir synced before committing unlink).
+  expect(() =>
+    completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
+  ).not.toThrow();
+  vi.restoreAllMocks();
+  expect(injected).toBe(true);
+  expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+
+  // Fresh process agrees: durably committed, never restores over migrated DBs.
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+});
+
+it("fails closed when a committed marker does not bind the captured pair", async () => {
+  const stateDir = makeTempDir("pair-rollback-committed-mismatch-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  // Write a mismatched committed marker (wrong runId) with no committing file.
+  fs.writeFileSync(
+    path.join(rollback!.backupDir, "committed"),
+    JSON.stringify({ v: 1, runId: "00000000-0000-0000-0000-000000000000", entries: [] }),
+  );
+
+  // Mismatched committed record must NOT authorize skipping recovery!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+});
+
 it("keeps a restart-visible recovery route on disk when killed after manifest unlink before dir-sync succeeds", async () => {
   const stateDir = makeTempDir("pair-rollback-inner-manifest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
