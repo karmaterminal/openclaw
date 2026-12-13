@@ -505,3 +505,51 @@ export function migrateSqliteSchemaToStrict(
     }
   }
 }
+
+export function readSqliteTableDefinitionsByNames(
+  db: DatabaseSync,
+  tableNames: readonly string[],
+): Array<{ name: string; sql: string | null }> {
+  if (tableNames.length === 0) {
+    return [];
+  }
+  const placeholders = tableNames.map(() => "?").join(", ");
+  const rows = db
+    .prepare(
+      `SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name IN (${placeholders})`,
+    )
+    .all(...tableNames);
+  const result: Array<{ name: string; sql: string | null }> = [];
+  for (const row of rows) {
+    if (row && typeof row === "object" && "name" in row && typeof row.name === "string") {
+      const sqlValue = "sql" in row && typeof row.sql === "string" ? row.sql : null;
+      result.push({ name: row.name, sql: sqlValue });
+    }
+  }
+  return result;
+}
+
+export function readSqliteNonTableObjectsForTable(
+  db: DatabaseSync,
+  tableName: string,
+): Array<{ type: string; name: string }> {
+  const rows = db
+    .prepare(
+      "SELECT type, name FROM sqlite_schema WHERE tbl_name = ? AND type != 'table' AND name NOT LIKE 'sqlite_autoindex_%'",
+    )
+    .all(tableName);
+  const result: Array<{ type: string; name: string }> = [];
+  for (const row of rows) {
+    if (
+      row &&
+      typeof row === "object" &&
+      "type" in row &&
+      typeof row.type === "string" &&
+      "name" in row &&
+      typeof row.name === "string"
+    ) {
+      result.push({ type: row.type, name: row.name });
+    }
+  }
+  return result;
+}

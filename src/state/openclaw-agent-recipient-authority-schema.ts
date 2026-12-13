@@ -2,6 +2,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { extractSqliteTableSchema } from "../infra/sqlite-schema-sql.js";
 import {
+  readSqliteNonTableObjectsForTable,
+  readSqliteTableDefinitionsByNames,
+} from "../infra/sqlite-strict.js";
+import {
   AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
   AGENT_TOOL_USAGE_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
@@ -26,11 +30,10 @@ export function resolveAgentSchema42Lineage(
   if (version !== AGENT_TOOL_USAGE_SCHEMA_VERSION) {
     return "other";
   }
-  const rows = db
-    .prepare(
-      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name IN ('agent_tool_usage', 'session_recipient_authority')",
-    )
-    .all() as Array<{ name: string; sql: string | null }>;
+  const rows = readSqliteTableDefinitionsByNames(db, [
+    "agent_tool_usage",
+    RECIPIENT_AUTHORITY_TABLE,
+  ]);
   const hasToolUsage = rows.some((row) => row.name === "agent_tool_usage");
   const authorityRow = rows.find((row) => row.name === RECIPIENT_AUTHORITY_TABLE);
   const hasRecipientAuthority = authorityRow !== undefined;
@@ -49,11 +52,7 @@ export function resolveAgentSchema42Lineage(
         `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table; preserve it before upgrading.`,
       );
     }
-    const extraAuthorityObjects = db
-      .prepare(
-        "SELECT type, name FROM sqlite_schema WHERE tbl_name = ? AND type != 'table' AND name NOT LIKE 'sqlite_autoindex_%'",
-      )
-      .all(RECIPIENT_AUTHORITY_TABLE) as Array<{ type: string; name: string }>;
+    const extraAuthorityObjects = readSqliteNonTableObjectsForTable(db, RECIPIENT_AUTHORITY_TABLE);
     if (extraAuthorityObjects.length > 0) {
       throw new SqliteSchemaMismatchError(
         `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table (unexpected ${extraAuthorityObjects.map((o) => `${o.type} ${o.name}`).join(", ")}); preserve it before upgrading.`,
