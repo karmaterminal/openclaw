@@ -322,7 +322,8 @@ function openVerifiedSqliteHandle(
     }
     newMainFds.push(afterEntry);
   }
-  if (newMainFds.length === 0) {
+  const [sqliteFd] = newMainFds;
+  if (!sqliteFd) {
     try {
       db.close();
     } catch {
@@ -342,7 +343,6 @@ function openVerifiedSqliteHandle(
       `Ambiguous SQLite file descriptor attribution for ${physicalLive}: expected 1 newly opened descriptor, found ${newMainFds.length}. Refusing commit with recovery images preserved.`,
     );
   }
-  const sqliteFd = newMainFds[0];
   if (sqliteFd.dev !== expected.dev || sqliteFd.ino !== expected.ino) {
     try {
       db.close();
