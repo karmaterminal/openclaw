@@ -773,19 +773,26 @@ it("uniquely identifies SQLite's fd even when SQLite reuses a closed fd number f
   // Pre-open an unrelated regular file so its fd number N is recorded in fdsBefore,
   // then close N right before SQLite opens physB so the kernel assigns fd N to SQLite.
   const physB = fs.realpathSync.native(dbB);
+  const expectedB = fs.statSync(physB, { bigint: true });
   const reusableFd = fs.openSync(otherFile, "r+");
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let closed = false;
+  let reusedBySqlite = false;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
     if (!closed && (loc.includes(encodeURI(physB)) || loc === physB)) {
       closed = true;
       fs.closeSync(reusableFd);
+      const handle = realOpen(loc, opts, expectedId);
+      const reusedStat = fs.statSync(`/proc/self/fd/${reusableFd}`, { bigint: true });
+      reusedBySqlite = reusedStat.dev === expectedB.dev && reusedStat.ino === expectedB.ino;
+      return handle;
     }
     return realOpen(loc, opts, expectedId);
   });
 
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).not.toThrow();
+    expect(reusedBySqlite).toBe(true);
   } finally {
     vi.restoreAllMocks();
     if (!closed) {
@@ -793,6 +800,107 @@ it("uniquely identifies SQLite's fd even when SQLite reuses a closed fd number f
     }
   }
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it("refuses commit in the ambiguous-single case where SQLite reuses another inode's fd while a same-inode decoy opens", async () => {
+  const stateDir = makeTempDir("pair-rollback-ambiguous-single-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const wrongDb = path.join(stateDir, "wrong.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(wrongDb, "wrong-db");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Force SQLite's POSIX pUnused reuse on wrongDb (0 new fds when opening wrongDb)
+  // while opening a single new same-inode decoy fd on physB inside the open window.
+  // A /proc/self/fd-only check sees 1 new fd on physB's exact (dev, ino) and is fooled;
+  // kernel /proc/locks exclusive-lock ownership proof catches that db locked wrongDb, not physB!
+  const physB = fs.realpathSync.native(dbB);
+  const wrongWriter = new DatabaseSync(wrongDb);
+  wrongWriter.exec("UPDATE marker SET label = 'wrong-after';");
+  const wrongReader = new DatabaseSync(wrongDb, { readOnly: true });
+  wrongReader.prepare("SELECT label FROM marker").all();
+  wrongWriter.close();
+
+  const realOpen = nodeSqlite.openNodeSqliteDatabase;
+  let decoyFd: number | undefined;
+  let wrongReaderClosed = false;
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
+    if (loc.includes(encodeURI(physB)) || loc === physB) {
+      decoyFd = fs.openSync(physB, "r+");
+      const handle = realOpen(nodeSqlite.resolveExistingSqliteFileUri(wrongDb), opts, expectedId);
+      // Release wrongReader after pUnused reuse so BEGIN EXCLUSIVE succeeds on wrongDb
+      // and /proc/locks directly proves db locked wrongDb rather than physB.
+      wrongReader.close();
+      wrongReaderClosed = true;
+      return handle;
+    }
+    return realOpen(loc, opts, expectedId);
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /kernel \/proc\/locks ownership proof/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+    if (!wrongReaderClosed) {
+      wrongReader.close();
+    }
+    if (decoyFd !== undefined) {
+      fs.closeSync(decoyFd);
+    }
+  }
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("refuses commit when a live destination pathname is swapped after identity check and checkpoint before committed publication", async () => {
+  const stateDir = makeTempDir("pair-rollback-swap-before-publish-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement-late.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "late-replacement");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Let identity check, exclusive lock, wal_checkpoint(TRUNCATE), and fsyncs finish,
+  // then swap physB with replacement right before `committed` is written.
+  const physB = fs.realpathSync.native(dbB);
+  const physBDir = path.dirname(physB);
+  const realOpen = fs.openSync;
+  let swapped = false;
+  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
+    const out = realOpen(target, ...(rest as [fs.OpenMode]));
+    if (!swapped && String(target) === physBDir) {
+      swapped = true;
+      fs.renameSync(replacement, physB);
+    }
+    return out;
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /changed identity/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(swapped).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
 });
 
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
