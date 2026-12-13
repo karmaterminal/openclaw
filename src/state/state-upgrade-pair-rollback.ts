@@ -218,12 +218,27 @@ function checkpointAndAcquireWriterLock(
   );
 }
 
-function snapshotProcessFds(): Set<string> | undefined {
+function snapshotProcessFds(): Map<string, string> | undefined {
   if (process.platform !== "linux") {
     return undefined;
   }
   try {
-    return new Set(fs.readdirSync("/proc/self/fd"));
+    const entries = fs.readdirSync("/proc/self/fd");
+    const map = new Map<string, string>();
+    for (const name of entries) {
+      if (!/^\d+$/u.test(name)) {
+        continue;
+      }
+      try {
+        const stat = fs.statSync(`/proc/self/fd/${name}`, { bigint: true });
+        if (stat.isFile()) {
+          map.set(name, `${stat.dev}:${stat.ino}`);
+        }
+      } catch {
+        // Ignore transient descriptors that closed during enumeration.
+      }
+    }
+    return map;
   } catch {
     return undefined;
   }
@@ -232,15 +247,16 @@ function snapshotProcessFds(): Set<string> | undefined {
 function assertSqliteHandleMatchesInode(
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
-  fdsBefore: Set<string> | undefined,
+  fdsBefore: Map<string, string> | undefined,
 ): void {
   if (!fdsBefore) {
     return;
   }
   const fdsAfter = fs.readdirSync("/proc/self/fd");
+  const expectedKey = `${expected.dev}:${expected.ino}`;
   let matchedExpected = false;
   for (const name of fdsAfter) {
-    if (fdsBefore.has(name) || !/^\d+$/u.test(name)) {
+    if (!/^\d+$/u.test(name)) {
       continue;
     }
     const procPath = `/proc/self/fd/${name}`;
@@ -253,7 +269,11 @@ function assertSqliteHandleMatchesInode(
     if (!stat.isFile()) {
       continue;
     }
-    if (stat.dev === expected.dev && stat.ino === expected.ino) {
+    const key = `${stat.dev}:${stat.ino}`;
+    if (fdsBefore.get(name) === key) {
+      continue;
+    }
+    if (key === expectedKey) {
       matchedExpected = true;
       continue;
     }
