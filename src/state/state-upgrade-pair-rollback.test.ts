@@ -735,13 +735,13 @@ it("fails closed and retains recovery images when /proc/self/fd is unavailable",
   expect(rollback).toBeDefined();
 
   const realReaddir = fs.readdirSync;
-  vi.spyOn(fs, "readdirSync").mockImplementation(((target: fs.PathLike, opts?: unknown) => {
-    if (String(target) === "/proc/self/fd") {
+  vi.spyOn(fs, "readdirSync").mockImplementation(((...args: Parameters<typeof fs.readdirSync>) => {
+    if (String(args[0]) === "/proc/self/fd") {
       throw Object.assign(new Error("EACCES: permission denied, scandir '/proc/self/fd'"), {
         code: "EACCES",
       });
     }
-    return realReaddir(target, opts as never);
+    return Reflect.apply(realReaddir, fs, args);
   }) as typeof fs.readdirSync);
 
   try {
