@@ -247,6 +247,7 @@ function snapshotProcessFds(): Map<string, string> | undefined {
 function assertSqliteHandleMatchesInode(
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
+  retainedFd: number,
   fdsBefore: Map<string, string> | undefined,
 ): void {
   if (!fdsBefore) {
@@ -254,6 +255,7 @@ function assertSqliteHandleMatchesInode(
   }
   const fdsAfter = fs.readdirSync("/proc/self/fd");
   const expectedKey = `${expected.dev}:${expected.ino}`;
+  const retainedFdName = String(retainedFd);
   let matchedExpected = false;
   for (const name of fdsAfter) {
     if (!/^\d+$/u.test(name)) {
@@ -270,11 +272,15 @@ function assertSqliteHandleMatchesInode(
       continue;
     }
     const key = `${stat.dev}:${stat.ino}`;
-    if (fdsBefore.get(name) === key) {
+    if (key === expectedKey) {
+      // Accept either a newly opened fd or a SQLite POSIX pUnused reused fd
+      // on the exact same (dev, ino), excluding our own retained fsync fd.
+      if (name !== retainedFdName) {
+        matchedExpected = true;
+      }
       continue;
     }
-    if (key === expectedKey) {
-      matchedExpected = true;
+    if (fdsBefore.get(name) === key) {
       continue;
     }
     let linkTarget: string;
@@ -402,7 +408,7 @@ function commitRunDurably(
       const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(entry.physicalLive));
       lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
       // Bind identity to SQLite's OWN open file descriptor via /proc/self/fd BEFORE any checkpoint!
-      assertSqliteHandleMatchesInode(entry.physicalLive, openedStat, fdsBefore);
+      assertSqliteHandleMatchesInode(entry.physicalLive, openedStat, fd, fdsBefore);
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
       if (!afterOpen || afterOpen.dev !== openedStat.dev || afterOpen.ino !== openedStat.ino) {
         throw new Error(
