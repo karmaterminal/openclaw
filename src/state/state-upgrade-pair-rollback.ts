@@ -186,12 +186,71 @@ function writeDurableMarker(backupDir: string, pathname: string, content: string
   }
 }
 
+function formatProcLocksDeviceInode(identity: { dev: bigint; ino: bigint }): string {
+  const major = Number(((identity.dev >> 8n) & 0xfffn) | ((identity.dev >> 32n) & ~0xfffn));
+  const minor = Number((identity.dev & 0xffn) | ((identity.dev >> 12n) & ~0xffn));
+  return `${major.toString(16).padStart(2, "0")}:${minor.toString(16).padStart(2, "0")}:${identity.ino.toString(10)}`;
+}
+
+function hasSqliteExclusiveProcLock(identity: { dev: bigint; ino: bigint }): boolean {
+  if (process.platform !== "linux") {
+    throw new Error(
+      `Cannot verify SQLite exclusive lock ownership via /proc/locks on ${process.platform}. Refusing commit with recovery images preserved.`,
+    );
+  }
+  let content: string;
+  try {
+    content = fs.readFileSync("/proc/locks", "utf8");
+  } catch (error) {
+    throw new Error(
+      `Cannot read /proc/locks to verify SQLite exclusive lock ownership: ${String(error)}. Refusing commit with recovery images preserved.`,
+      { cause: error },
+    );
+  }
+  const targetId = formatProcLocksDeviceInode(identity);
+  const pidText = String(process.pid);
+  for (const line of content.split("\n")) {
+    const parts = line.trim().split(/\s+/u);
+    if (
+      parts[1] === "POSIX" &&
+      parts[3] === "WRITE" &&
+      parts[4] === pidText &&
+      parts[5] === targetId &&
+      parts[6] === "1073741826" &&
+      parts[7] === "1073742335"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function checkpointAndAcquireWriterLock(
   db: ReturnType<typeof openNodeSqliteDatabase>,
   physicalLive: string,
+  expected: { dev: bigint; ino: bigint },
 ): void {
   const walPath = `${physicalLive}-wal`;
+  if (hasSqliteExclusiveProcLock(expected)) {
+    throw new Error(
+      `Unexpected pre-existing SQLite exclusive lock held by pid ${process.pid} on ${physicalLive} (dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
+    );
+  }
+  // Prove THIS specific DatabaseSync instance owns the verified inode by acquiring
+  // SQLite's POSIX EXCLUSIVE lock (0x40000002..0x400001ff) and verifying the kernel
+  // /proc/locks entry on (expected.dev, expected.ino) BEFORE any checkpoint or write.
+  db.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;");
+  if (!hasSqliteExclusiveProcLock(expected)) {
+    throw new Error(
+      `SQLite handle failed kernel /proc/locks ownership proof for ${physicalLive} (expected exclusive POSIX WRITE lock on dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
+    );
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    // ROLLBACK ends the transaction while PRAGMA locking_mode = EXCLUSIVE keeps
+    // the kernel exclusive lock held continuously across wal_checkpoint(TRUNCATE).
+    if (db.isTransaction) {
+      db.exec("ROLLBACK;");
+    }
     if ((fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0) > 0) {
       const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
         | { busy?: number; log?: number; checkpointed?: number }
@@ -206,7 +265,12 @@ function checkpointAndAcquireWriterLock(
         );
       }
     }
-    db.exec("BEGIN IMMEDIATE;");
+    db.exec("BEGIN EXCLUSIVE;");
+    if (!hasSqliteExclusiveProcLock(expected)) {
+      throw new Error(
+        `SQLite handle lost kernel /proc/locks exclusive lock on ${physicalLive} after checkpoint.`,
+      );
+    }
     const walAfterLock = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
     if (walAfterLock === 0) {
       return;
@@ -370,7 +434,17 @@ function openVerifiedSqliteHandle(
     );
   }
   retainedFds.push(derivedFd);
-  const derivedStat = fs.fstatSync(derivedFd, { bigint: true });
+  let derivedStat: fs.BigIntStats;
+  try {
+    derivedStat = fs.fstatSync(derivedFd, { bigint: true });
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw error;
+  }
   if (derivedStat.dev !== expected.dev || derivedStat.ino !== expected.ino) {
     try {
       db.close();
@@ -489,7 +563,7 @@ function commitRunDurably(
           `Paired upgrade rollback target ${entry.physicalLive} changed identity after SQLite open.`,
         );
       }
-      checkpointAndAcquireWriterLock(db, entry.physicalLive);
+      checkpointAndAcquireWriterLock(db, entry.physicalLive, expected);
     }
     for (const { physicalLive, fd } of lockedHandles) {
       const walPath = `${physicalLive}-wal`;
@@ -500,6 +574,17 @@ function commitRunDurably(
         fsyncAndRetainFd(walPath, retainedFds);
       }
       fsyncPath(path.dirname(physicalLive), true);
+    }
+    // Re-verify pathname->(dev, ino) AND kernel exclusive lock immediately before
+    // publishing `committed`, since SQLite locks do not prevent pathname replacement.
+    assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
+    for (const entry of sortedEntries) {
+      const expected = expectedIdentities.get(entry.physicalLive);
+      if (!expected || !hasSqliteExclusiveProcLock(expected)) {
+        throw new Error(
+          `Paired upgrade rollback target ${entry.physicalLive} lost exclusive lock ownership before committed publication.`,
+        );
+      }
     }
     const committedPayload: CommittedRecord = {
       v: 1,
