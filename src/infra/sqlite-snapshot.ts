@@ -734,3 +734,8 @@ async function verifyAndPublishSqliteSnapshot(
     );
   }
 }
+
+/** Switch an existing SQLite connection to EXCLUSIVE locking mode during commit fencing. */
+export function setSqliteExclusiveLockingMode(database: DatabaseSync): void {
+  database.exec("PRAGMA locking_mode = EXCLUSIVE;");
+}

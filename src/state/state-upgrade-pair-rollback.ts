@@ -1,18 +1,24 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { hasErrnoCode } from "../infra/errno.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import {
   acquireSqliteInodeExclusiveOpenGate,
   openNodeSqliteDatabase,
   resolveExistingSqliteFileUri,
+  resolveImmutableSqliteFileUri,
 } from "../infra/node-sqlite.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { backupNodeSqliteDatabase } from "../infra/sqlite-backup.js";
 import { retireSqliteDatabaseAdmissionForPath } from "../infra/sqlite-database-admission.js";
 import { copySqliteFile } from "../infra/sqlite-file-copy.js";
+import { assertSqliteIntegrity } from "../infra/sqlite-integrity.js";
 import { hashPublishedFileSync } from "../infra/sqlite-snapshot-file.js";
 import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
+import { setSqliteExclusiveLockingMode } from "../infra/sqlite-snapshot.js";
+import { beginSqliteImmediateTransaction } from "../infra/sqlite-transaction.js";
+import { truncateSqliteWal } from "../infra/sqlite-wal-checkpoint.js";
 import { closeOpenClawAgentDatabasesAsync } from "./openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
@@ -60,12 +66,13 @@ function fsyncPath(pathname: string, directory = false): void {
     fd = fs.openSync(pathname, directory ? "r" : "r+");
     fs.fsyncSync(fd);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
     if (
       !(
         process.platform === "win32" &&
         directory &&
-        (code === "EISDIR" || code === "EPERM" || code === "EACCES")
+        (hasErrnoCode(error, "EISDIR") ||
+          hasErrnoCode(error, "EPERM") ||
+          hasErrnoCode(error, "EACCES"))
       )
     ) {
       throw error;
@@ -126,6 +133,8 @@ type CommittedRecordEntry = {
   readonly backupSha256: string;
   readonly liveDev: string;
   readonly liveIno: string;
+  readonly liveSize: number;
+  readonly liveSha256: string;
 };
 
 type CommittedRecord = {
@@ -148,7 +157,7 @@ function computeCommittedPayloadSha256(payload: {
 
 function readVerifiedCommittedRecord(
   backupDir: string,
-  expectedRunId: string,
+  expectedManifestId: string,
   expectedEntries?: readonly PairRollbackEntry[],
   markerPath: string = resolveCommittedPath(backupDir),
   options?: { requireDirSynced?: boolean },
@@ -164,19 +173,19 @@ function readVerifiedCommittedRecord(
   } catch {
     return undefined;
   }
+  if (!parsed || typeof parsed !== "object" || !("v" in parsed) || parsed.v !== 1) {
+    return undefined;
+  }
+  const actualId = "runId" in parsed && typeof parsed.runId === "string" ? parsed.runId : undefined;
   if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    !("v" in parsed) ||
-    parsed.v !== 1 ||
-    !("runId" in parsed) ||
-    parsed.runId !== expectedRunId ||
+    actualId !== expectedManifestId ||
     !("entries" in parsed) ||
     !Array.isArray(parsed.entries) ||
     parsed.entries.length === 0
   ) {
     return undefined;
   }
+  let parsedPayloadSha256: string | undefined;
   if (options?.requireDirSynced) {
     if (!("dirSynced" in parsed) || parsed.dirSynced !== true) {
       return undefined;
@@ -188,6 +197,7 @@ function readVerifiedCommittedRecord(
     ) {
       return undefined;
     }
+    parsedPayloadSha256 = parsed.payloadSha256;
   }
   const entries: CommittedRecordEntry[] = [];
   for (const item of parsed.entries) {
@@ -205,7 +215,14 @@ function readVerifiedCommittedRecord(
       !/^\d+$/u.test(item.liveDev) ||
       !("liveIno" in item) ||
       typeof item.liveIno !== "string" ||
-      !/^\d+$/u.test(item.liveIno)
+      !/^\d+$/u.test(item.liveIno) ||
+      !("liveSize" in item) ||
+      typeof item.liveSize !== "number" ||
+      !Number.isInteger(item.liveSize) ||
+      item.liveSize < 0 ||
+      !("liveSha256" in item) ||
+      typeof item.liveSha256 !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(item.liveSha256)
     ) {
       return undefined;
     }
@@ -214,6 +231,8 @@ function readVerifiedCommittedRecord(
       backupSha256: item.backupSha256,
       liveDev: item.liveDev,
       liveIno: item.liveIno,
+      liveSize: item.liveSize,
+      liveSha256: item.liveSha256,
     });
   }
   if (expectedEntries) {
@@ -230,13 +249,17 @@ function readVerifiedCommittedRecord(
     }
   }
   if (options?.requireDirSynced) {
-    const expectedSha = computeCommittedPayloadSha256({ v: 1, runId: expectedRunId, entries });
-    if ((parsed as { payloadSha256?: unknown }).payloadSha256 !== expectedSha) {
+    const expectedSha = computeCommittedPayloadSha256({
+      v: 1,
+      runId: expectedManifestId,
+      entries,
+    });
+    if (parsedPayloadSha256 !== expectedSha) {
       return undefined;
     }
     const expectedCanonical = JSON.stringify({
       v: 1,
-      runId: expectedRunId,
+      runId: expectedManifestId,
       entries,
       dirSynced: true,
       payloadSha256: expectedSha,
@@ -245,12 +268,81 @@ function readVerifiedCommittedRecord(
       return undefined;
     }
   }
-  return { v: 1, runId: expectedRunId, entries };
+  return { v: 1, runId: expectedManifestId, entries };
 }
 
 /** `committing` present without a verified `committed` record means commit durability was never proven. */
 function isAmbiguousCommitRun(backupDir: string): boolean {
   return hasRegularFile(resolveCommittingPath(backupDir));
+}
+
+function hashFileDescriptorSync(fd: number): { size: number; sha256: string } {
+  const hash = createHash("sha256");
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  let offset = 0;
+  for (;;) {
+    const bytesRead = fs.readSync(fd, chunk, 0, chunk.length, offset);
+    if (bytesRead === 0) {
+      break;
+    }
+    hash.update(chunk.subarray(0, bytesRead));
+    offset += bytesRead;
+  }
+  return { size: offset, sha256: hash.digest("hex") };
+}
+
+function hashLiveFileSync(pathname: string): { size: number; sha256: string } {
+  const fd = fs.openSync(pathname, "r");
+  try {
+    return hashFileDescriptorSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * Restart durability contract (separate from the 3b pathname-swap observation residual):
+ * - Trusts ONLY pair-bound `committed` + `commit-verified` + `seal-verified` (with exact
+ *   canonical serialized bytes, `dirSynced: true`, `payloadSha256`, and `commit-rejected` absent)
+ *   to distinguish an interrupted commit from an in-progress migration that must roll back.
+ * - Never trusts marker presence alone to delete recovery images: before deleting images on
+ *   restart, re-establishes live destination `(dev, ino)` identity, independently verifies both
+ *   live DBs via `PRAGMA quick_check(1) === "ok"` (plus 0-byte WAL and exact post-commit
+ *   `liveSize` + `liveSha256` whenever `committing` is still present, i.e., before post-commit
+ *   runtime writes could begin), and runs fresh `fsync` on every live DB, its parent dir, and
+ *   `manifest.backupDir`.
+ * - HOLDs (preserving manifest and 2/2 SHA-256-intact recovery images) on any missing/mismatched
+ *   marker, `commit-rejected`, destination identity mismatch, content/integrity mismatch, or
+ *   restart `fsync` EIO.
+ */
+function verifyCommittedLiveDatabasePair(
+  entries: readonly CommittedRecordEntry[],
+  options: { requireExactCommittedBytes: boolean },
+): void {
+  for (const entry of entries) {
+    const walBytes = fs.statSync(`${entry.physicalLive}-wal`, { throwIfNoEntry: false })?.size ?? 0;
+    if (options.requireExactCommittedBytes) {
+      if (walBytes > 0) {
+        throw new Error(
+          `Committed live database ${entry.physicalLive} has unexpected non-empty WAL (${walBytes} bytes) during restart verification. Refusing image deletion.`,
+        );
+      }
+      const actual = hashLiveFileSync(entry.physicalLive);
+      if (actual.size !== entry.liveSize || actual.sha256 !== entry.liveSha256) {
+        throw new Error(
+          `Committed live database ${entry.physicalLive} content mismatch on restart (expected size=${entry.liveSize} sha256=${entry.liveSha256}, got size=${actual.size} sha256=${actual.sha256}). Refusing image deletion.`,
+        );
+      }
+    }
+    const readLocation =
+      walBytes === 0 ? resolveImmutableSqliteFileUri(entry.physicalLive) : entry.physicalLive;
+    const db = openNodeSqliteDatabase(readLocation, { readOnly: true });
+    try {
+      assertSqliteIntegrity(db, entry.physicalLive, { check: "quick" });
+    } finally {
+      db.close();
+    }
+  }
 }
 
 function writeAllSync(fd: number, bytes: Buffer, pathname: string): void {
@@ -295,32 +387,46 @@ function formatProcLocksDeviceInode(identity: { dev: bigint; ino: bigint }): str
   return `${major.toString(16).padStart(2, "0")}:${minor.toString(16).padStart(2, "0")}:${identity.ino.toString(10)}`;
 }
 
-function hasSqliteExclusiveProcLock(identity: { dev: bigint; ino: bigint }): boolean {
+function hasSqliteExclusiveProcLock(
+  identity: { dev: bigint; ino: bigint },
+  sqliteFdName: string,
+): boolean {
   if (process.platform !== "linux") {
     throw new Error(
-      `Cannot verify SQLite exclusive lock ownership via /proc/locks on ${process.platform}. Refusing commit with recovery images preserved.`,
+      `Cannot verify SQLite exclusive lock ownership via /proc/self/fdinfo on ${process.platform}. Refusing commit with recovery images preserved.`,
     );
   }
+  // Read `/proc/self/fdinfo/<sqliteFd>` rather than the global `/proc/locks` seq_file:
+  // fdinfo is ~150 bytes (single read(2), immune to Linux's `/proc/locks` seq_file
+  // positional cursor-shift race under concurrent host lock churn) AND binds the lock
+  // directly to SQLite's own file descriptor.
+  const fdinfoPath = `/proc/self/fdinfo/${sqliteFdName}`;
   let content: string;
   try {
-    content = fs.readFileSync("/proc/locks", "utf8");
+    content = fs.readFileSync(fdinfoPath, "utf8");
   } catch (error) {
     throw new Error(
-      `Cannot read /proc/locks to verify SQLite exclusive lock ownership: ${String(error)}. Refusing commit with recovery images preserved.`,
+      `Cannot read ${fdinfoPath} to verify SQLite exclusive lock ownership: ${String(error)}. Refusing commit with recovery images preserved.`,
       { cause: error },
     );
   }
   const targetId = formatProcLocksDeviceInode(identity);
   const pidText = String(process.pid);
   for (const line of content.split("\n")) {
-    const parts = line.trim().split(/\s+/u);
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("lock:")) {
+      continue;
+    }
+    const parts = trimmed.slice("lock:".length).trim().split(/\s+/u);
+    const isExclusiveOrReservedWrite =
+      ((parts[6] === "1073741826" || parts[6] === "1073741824") && parts[7] === "1073742335") ||
+      (parts[6] === "1073741825" && parts[7] === "1073741825");
     if (
       parts[1] === "POSIX" &&
       parts[3] === "WRITE" &&
       parts[4] === pidText &&
       parts[5] === targetId &&
-      (parts[6] === "1073741826" || parts[6] === "1073741824") &&
-      parts[7] === "1073742335"
+      isExclusiveOrReservedWrite
     ) {
       return true;
     }
@@ -332,44 +438,41 @@ function checkpointAndAcquireWriterLock(
   db: ReturnType<typeof openNodeSqliteDatabase>,
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
+  sqliteFdName: string,
 ): void {
   const walPath = `${physicalLive}-wal`;
-  if (hasSqliteExclusiveProcLock(expected)) {
+  if (hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
     throw new Error(
       `Unexpected pre-existing SQLite exclusive lock held by pid ${process.pid} on ${physicalLive} (dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
     );
   }
   // Prove THIS specific DatabaseSync instance owns the verified inode by acquiring
-  // SQLite's POSIX EXCLUSIVE lock (0x40000002..0x400001ff) and verifying the kernel
-  // /proc/locks entry on (expected.dev, expected.ino) BEFORE any checkpoint or write.
-  db.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;");
-  if (!hasSqliteExclusiveProcLock(expected)) {
+  // SQLite's POSIX EXCLUSIVE/RESERVED write lock and verifying the kernel
+  // /proc/self/fdinfo/<sqliteFd> lock entry on (expected.dev, expected.ino) BEFORE any checkpoint or write.
+  setSqliteExclusiveLockingMode(db);
+  beginSqliteImmediateTransaction(db);
+  if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
     throw new Error(
       `SQLite handle failed kernel /proc/locks ownership proof for ${physicalLive} (expected exclusive POSIX WRITE lock on dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
     );
   }
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    // ROLLBACK ends the transaction while PRAGMA locking_mode = EXCLUSIVE keeps
+    // ROLLBACK ends the transaction while EXCLUSIVE locking mode keeps
     // the kernel exclusive lock held continuously across wal_checkpoint(TRUNCATE).
     if (db.isTransaction) {
       db.exec("ROLLBACK;");
     }
     if ((fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0) > 0) {
-      const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
-        | { busy?: number; log?: number; checkpointed?: number }
-        | undefined;
-      const busy = row?.busy ?? 1;
-      const logFrames = row?.log ?? -1;
-      const checkpointed = row?.checkpointed ?? -1;
+      truncateSqliteWal(db, physicalLive);
       const remainingWalBytes = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
-      if (busy !== 0 || checkpointed !== logFrames || remainingWalBytes !== 0) {
+      if (remainingWalBytes !== 0) {
         throw new Error(
-          `Cannot durably checkpoint ${physicalLive} before committing paired upgrade (busy=${busy}, log=${logFrames}, checkpointed=${checkpointed}, walBytes=${remainingWalBytes}).`,
+          `Cannot durably checkpoint ${physicalLive} before committing paired upgrade (walBytes=${remainingWalBytes}).`,
         );
       }
     }
-    db.exec("BEGIN EXCLUSIVE;");
-    if (!hasSqliteExclusiveProcLock(expected)) {
+    beginSqliteImmediateTransaction(db);
+    if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
       throw new Error(
         `SQLite handle lost kernel /proc/locks exclusive lock on ${physicalLive} after checkpoint.`,
       );
@@ -418,7 +521,7 @@ function snapshotProcessRegularFds(): Map<string, OpenRegularFdEntry> {
     try {
       stat = fs.statSync(procPath, { bigint: true });
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      if (hasErrnoCode(error, "ENOENT")) {
         continue;
       }
       throw new Error(
@@ -433,7 +536,7 @@ function snapshotProcessRegularFds(): Map<string, OpenRegularFdEntry> {
     try {
       linkTarget = fs.readlinkSync(procPath);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      if (hasErrnoCode(error, "ENOENT")) {
         continue;
       }
       throw new Error(
@@ -460,12 +563,34 @@ function isExactSqliteSidecarLink(physicalLive: string, linkTarget: string): boo
   );
 }
 
+const SQLITE_HEADER_MAGIC = Buffer.from("SQLite format 3\0", "utf8");
+
+function isSqliteDatabaseFileDescriptor(procFdPath: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(procFdPath, "r");
+    const header = Buffer.alloc(16);
+    const bytesRead = fs.readSync(fd, header, 0, 16, 0);
+    return bytesRead === 16 && header.equals(SQLITE_HEADER_MAGIC);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore cleanup failure on read-only header probe.
+      }
+    }
+  }
+}
+
 function openVerifiedSqliteHandle(
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
   retainedFds: number[],
   exclusiveOpenGateToken: symbol,
-): { db: ReturnType<typeof openNodeSqliteDatabase>; fd: number } {
+): { db: ReturnType<typeof openNodeSqliteDatabase>; fd: number; sqliteFdName: string } {
   const fdsBefore = snapshotProcessRegularFds();
   const db = openNodeSqliteDatabase(
     resolveExistingSqliteFileUri(physicalLive),
@@ -513,6 +638,13 @@ function openVerifiedSqliteHandle(
       continue;
     }
     if (isExactSqliteSidecarLink(physicalLive, afterEntry.linkTarget)) {
+      continue;
+    }
+    // Ignore unrelated non-SQLite files opened concurrently by background runtime/test
+    // threads (e.g. module caches, logs, lockfiles), while still counting every new fd
+    // matching the target (dev, ino) OR any SQLite database file (catching A-B-A swaps).
+    const matchesTargetInode = afterEntry.dev === expected.dev && afterEntry.ino === expected.ino;
+    if (!matchesTargetInode && !isSqliteDatabaseFileDescriptor(`/proc/self/fd/${name}`)) {
       continue;
     }
     newMainFds.push(afterEntry);
@@ -586,7 +718,7 @@ function openVerifiedSqliteHandle(
       `Derived fsync descriptor for ${physicalLive} changed identity (dev=${derivedStat.dev}, ino=${derivedStat.ino}; expected dev=${expected.dev}, ino=${expected.ino}).`,
     );
   }
-  return { db, fd: derivedFd };
+  return { db, fd: derivedFd, sqliteFdName: sqliteFd.name };
 }
 
 function assertLiveDestinationsMatch(
@@ -647,12 +779,13 @@ function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = f
   try {
     fs.fsyncSync(fd);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
     if (
       !(
         process.platform === "win32" &&
         directory &&
-        (code === "EISDIR" || code === "EPERM" || code === "EACCES")
+        (hasErrnoCode(error, "EISDIR") ||
+          hasErrnoCode(error, "EPERM") ||
+          hasErrnoCode(error, "EACCES"))
       )
     ) {
       throw error;
@@ -675,6 +808,7 @@ function commitRunDurably(
   const lockedHandles: Array<{
     physicalLive: string;
     fd: number;
+    sqliteFdName: string;
     db: ReturnType<typeof openNodeSqliteDatabase>;
   }> = [];
   const retainedFds: number[] = [];
@@ -687,21 +821,23 @@ function commitRunDurably(
           `Paired upgrade rollback target ${entry.physicalLive} has no verified destination identity.`,
         );
       }
-      const { db, fd } = openVerifiedSqliteHandle(
+      const { db, fd, sqliteFdName } = openVerifiedSqliteHandle(
         entry.physicalLive,
         expected,
         retainedFds,
         openGate.token,
       );
-      lockedHandles.push({ physicalLive: entry.physicalLive, fd, db });
+      lockedHandles.push({ physicalLive: entry.physicalLive, fd, sqliteFdName, db });
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
       if (!afterOpen || afterOpen.dev !== expected.dev || afterOpen.ino !== expected.ino) {
         throw new Error(
           `Paired upgrade rollback target ${entry.physicalLive} changed identity after SQLite open.`,
         );
       }
-      checkpointAndAcquireWriterLock(db, entry.physicalLive, expected);
+      checkpointAndAcquireWriterLock(db, entry.physicalLive, expected, sqliteFdName);
     }
+    const lockedByPath = new Map(lockedHandles.map((handle) => [handle.physicalLive, handle]));
+    const liveDigests = new Map<string, { size: number; sha256: string }>();
     for (const { physicalLive, fd } of lockedHandles) {
       const walPath = `${physicalLive}-wal`;
       // Sync through the retained descriptor (kept open until AFTER `committed` is published
@@ -711,13 +847,15 @@ function commitRunDurably(
         fsyncAndRetainFd(walPath, retainedFds);
       }
       fsyncPath(path.dirname(physicalLive), true);
+      liveDigests.set(physicalLive, hashFileDescriptorSync(fd));
     }
     // Re-verify pathname->(dev, ino) AND kernel exclusive lock immediately before
     // publishing `committed`, since SQLite locks do not prevent pathname replacement.
     assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
     for (const entry of sortedEntries) {
       const expected = expectedIdentities.get(entry.physicalLive);
-      if (!expected || !hasSqliteExclusiveProcLock(expected)) {
+      const handle = lockedByPath.get(entry.physicalLive);
+      if (!expected || !handle || !hasSqliteExclusiveProcLock(expected, handle.sqliteFdName)) {
         throw new Error(
           `Paired upgrade rollback target ${entry.physicalLive} lost exclusive lock ownership before committed publication.`,
         );
@@ -728,9 +866,10 @@ function commitRunDurably(
       runId: manifest.runId,
       entries: manifest.entries.map((entry) => {
         const verified = expectedIdentities.get(entry.physicalLive);
-        if (!verified) {
+        const digest = liveDigests.get(entry.physicalLive);
+        if (!verified || !digest) {
           throw new Error(
-            `Paired upgrade rollback target ${entry.physicalLive} missing verified inode for committed record.`,
+            `Paired upgrade rollback target ${entry.physicalLive} missing verified inode or digest for committed record.`,
           );
         }
         return {
@@ -738,6 +877,8 @@ function commitRunDurably(
           backupSha256: entry.sha256,
           liveDev: verified.dev.toString(10),
           liveIno: verified.ino.toString(10),
+          liveSize: digest.size,
+          liveSha256: digest.sha256,
         };
       }),
     };
@@ -754,7 +895,8 @@ function commitRunDurably(
       assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
       for (const entry of sortedEntries) {
         const expected = expectedIdentities.get(entry.physicalLive);
-        if (!expected || !hasSqliteExclusiveProcLock(expected)) {
+        const handle = lockedByPath.get(entry.physicalLive);
+        if (!expected || !handle || !hasSqliteExclusiveProcLock(expected, handle.sqliteFdName)) {
           throw new Error(
             `Paired upgrade rollback target ${entry.physicalLive} lost exclusive lock ownership after committed publication.`,
           );
@@ -914,7 +1056,7 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
   try {
     entries = fs.readdirSync(resolvedStateDir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (hasErrnoCode(error, "ENOENT")) {
       return undefined;
     }
     throw error;
@@ -1202,9 +1344,13 @@ export async function restoreNonTrialPairRollback(
       ]),
     );
     assertLiveDestinationsMatch(manifest.entries, committedIdentities);
-    // Never let `seal-verified` self-attest its own directory-sync durability: before
-    // retiring any recovery image on restart, freshly re-fsync every committed live DB,
-    // its parent directory, and `manifest.backupDir`. Any EIO here HOLDS with 2/2 images.
+    // Re-establish durability and verify both live DBs independently before deleting any
+    // recovery image. When `committing` is still present, commitRunDurably did not finish
+    // (no post-commit runtime writes could have occurred), so enforce exact `liveSha256` +
+    // `liveSize` + 0-byte WAL alongside `PRAGMA quick_check(1)` and fresh fsyncs.
+    verifyCommittedLiveDatabasePair(sealVerified.entries, {
+      requireExactCommittedBytes: isAmbiguousCommitRun(manifest.backupDir),
+    });
     for (const entry of manifest.entries) {
       fsyncPath(entry.physicalLive);
       fsyncPath(path.dirname(entry.physicalLive), true);

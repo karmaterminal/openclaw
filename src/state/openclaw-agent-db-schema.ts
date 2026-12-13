@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { migrateMemoryIndexSourcesIdentity } from "../../packages/memory-host-sdk/src/host/memory-schema.js";
-import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
+import { openNodeSqliteDatabase, resolveImmutableSqliteFileUri } from "../infra/node-sqlite.js";
 import { setSqliteBusyTimeout } from "../infra/sqlite-busy-timeout.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { repairCanonicalSqliteIndexes } from "../infra/sqlite-index-schema.js";
@@ -171,11 +171,19 @@ export async function assertOpenClawAgentMigrationSources(
     if ((fs.statSync(pathname, { throwIfNoEntry: false })?.size ?? 0) === 0) {
       continue;
     }
-    const prepared = await prepareSqliteReadOnlyLocation(pathname, {
-      preserveSourceArtifacts: true,
-    });
+    const hasLiveSidecars =
+      (fs.statSync(`${pathname}-wal`, { throwIfNoEntry: false })?.size ?? 0) > 0 ||
+      (fs.statSync(`${pathname}-journal`, { throwIfNoEntry: false })?.size ?? 0) > 0;
+    const prepared = hasLiveSidecars
+      ? await prepareSqliteReadOnlyLocation(pathname, {
+          preserveSourceArtifacts: true,
+        })
+      : undefined;
     try {
-      using db = openNodeSqliteDatabase(prepared.location, { readOnly: true });
+      using db = openNodeSqliteDatabase(
+        prepared ? prepared.location : resolveImmutableSqliteFileUri(pathname),
+        { readOnly: true },
+      );
       const version = assertSupportedAgentSchemaVersion(db, pathname);
       if (
         version < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION ||
@@ -187,7 +195,7 @@ export async function assertOpenClawAgentMigrationSources(
       assertSupportedAgentMigrationSchemas(db, pathname, version);
       assertAgentMigrationSourceShape(db, { agentId, pathname, version });
     } finally {
-      await prepared.cleanupAsync();
+      await prepared?.cleanupAsync();
     }
   }
 }
