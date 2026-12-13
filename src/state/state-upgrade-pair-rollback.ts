@@ -17,7 +17,7 @@ import { assertSqliteIntegrity } from "../infra/sqlite-integrity.js";
 import { hashPublishedFileSync } from "../infra/sqlite-snapshot-file.js";
 import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import { setSqliteExclusiveLockingMode } from "../infra/sqlite-snapshot.js";
-import { beginSqliteImmediateTransaction } from "../infra/sqlite-transaction.js";
+import { beginSqliteExclusiveTransaction } from "../infra/sqlite-staging-token.js";
 import { truncateSqliteWal } from "../infra/sqlite-wal-checkpoint.js";
 import { closeOpenClawAgentDatabasesAsync } from "./openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
@@ -418,15 +418,13 @@ function hasSqliteExclusiveProcLock(
       continue;
     }
     const parts = trimmed.slice("lock:".length).trim().split(/\s+/u);
-    const isExclusiveOrReservedWrite =
-      ((parts[6] === "1073741826" || parts[6] === "1073741824") && parts[7] === "1073742335") ||
-      (parts[6] === "1073741825" && parts[7] === "1073741825");
     if (
       parts[1] === "POSIX" &&
       parts[3] === "WRITE" &&
       parts[4] === pidText &&
       parts[5] === targetId &&
-      isExclusiveOrReservedWrite
+      (parts[6] === "1073741826" || parts[6] === "1073741824") &&
+      parts[7] === "1073742335"
     ) {
       return true;
     }
@@ -447,10 +445,11 @@ function checkpointAndAcquireWriterLock(
     );
   }
   // Prove THIS specific DatabaseSync instance owns the verified inode by acquiring
-  // SQLite's POSIX EXCLUSIVE/RESERVED write lock and verifying the kernel
-  // /proc/self/fdinfo/<sqliteFd> lock entry on (expected.dev, expected.ino) BEFORE any checkpoint or write.
+  // SQLite's POSIX EXCLUSIVE lock (0x40000002..0x400001ff WAL / 0x40000000..0x400001ff
+  // rollback-journal, excluding both writers and rollback-journal readers) and verifying
+  // `/proc/self/fdinfo/<sqliteFd>` on (expected.dev, expected.ino) BEFORE any checkpoint.
   setSqliteExclusiveLockingMode(db);
-  beginSqliteImmediateTransaction(db);
+  beginSqliteExclusiveTransaction(db);
   if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
     throw new Error(
       `SQLite handle failed kernel /proc/locks ownership proof for ${physicalLive} (expected exclusive POSIX WRITE lock on dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
@@ -471,7 +470,7 @@ function checkpointAndAcquireWriterLock(
         );
       }
     }
-    beginSqliteImmediateTransaction(db);
+    beginSqliteExclusiveTransaction(db);
     if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
       throw new Error(
         `SQLite handle lost kernel /proc/locks exclusive lock on ${physicalLive} after checkpoint.`,
@@ -565,23 +564,20 @@ function isExactSqliteSidecarLink(physicalLive: string, linkTarget: string): boo
 
 const SQLITE_HEADER_MAGIC = Buffer.from("SQLite format 3\0", "utf8");
 
-function isSqliteDatabaseFileDescriptor(procFdPath: string): boolean {
-  let fd: number | undefined;
+function isSqliteDatabaseFileDescriptor(fdName: string): boolean {
+  const fd = Number(fdName);
+  if (!Number.isInteger(fd) || fd < 0) {
+    return false;
+  }
+  // Use positional pread(2) on the already-open descriptor instead of opening and closing
+  // a new descriptor on `/proc/self/fd/<fd>`: on Linux, closing any descriptor to an inode
+  // releases all traditional POSIX fcntl record locks the process holds on that inode.
   try {
-    fd = fs.openSync(procFdPath, "r");
     const header = Buffer.alloc(16);
     const bytesRead = fs.readSync(fd, header, 0, 16, 0);
     return bytesRead === 16 && header.equals(SQLITE_HEADER_MAGIC);
   } catch {
     return false;
-  } finally {
-    if (fd !== undefined) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // Ignore cleanup failure on read-only header probe.
-      }
-    }
   }
 }
 
@@ -644,7 +640,7 @@ function openVerifiedSqliteHandle(
     // threads (e.g. module caches, logs, lockfiles), while still counting every new fd
     // matching the target (dev, ino) OR any SQLite database file (catching A-B-A swaps).
     const matchesTargetInode = afterEntry.dev === expected.dev && afterEntry.ino === expected.ino;
-    if (!matchesTargetInode && !isSqliteDatabaseFileDescriptor(`/proc/self/fd/${name}`)) {
+    if (!matchesTargetInode && !isSqliteDatabaseFileDescriptor(name)) {
       continue;
     }
     newMainFds.push(afterEntry);
@@ -885,11 +881,14 @@ function commitRunDurably(
     const committedJson = JSON.stringify(committedPayload);
     const verifiedPath = resolveCommitVerifiedPath(manifest.backupDir);
     const sealVerifiedPath = resolveSealVerifiedPath(manifest.backupDir);
-    // Publish `committed`, re-verify pathname->(dev, ino) AND kernel exclusive lock
-    // while still holding all exclusive locks and the open gate, then publish durable
-    // positive proof (`commit-verified` + `seal-verified`). Any failure enters the
-    // rejection handler AND leaves `seal-verified` absent so restart ALWAYS HOLDS
-    // and preserves recovery images even on immediate SIGKILL after dir-fsync EIO.
+    // Publish `committed`, re-verify pathname->(dev, ino) AND kernel writer lock
+    // while still holding all pair locks and the open gate, then publish durable
+    // positive proof (`commit-verified` + `seal-verified`). Any failure before
+    // `seal-verified` is renamed leaves `seal-verified` absent so restart HOLDs with
+    // 2/2 images; if `seal-verified`'s own dir-fsync fails and the process dies before
+    // retraction, restart follows the durability contract above (re-verifying live
+    // identity, liveSha256/quick_check, and fresh fsyncs — HOLDing if any check fails,
+    // and retiring only when all fresh checks succeed).
     try {
       writeDurableMarker(manifest.backupDir, committedPath, committedJson);
       assertLiveDestinationsMatch(sortedEntries, expectedIdentities);

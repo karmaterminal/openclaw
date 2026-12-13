@@ -1927,7 +1927,9 @@ it("retires recovery images cleanly after transient EIO on seal-verified dir-fsy
       const origRename = fs.renameSync;
       const origOpen = fs.openSync;
       const origFsync = fs.fsyncSync;
+      const origRm = fs.rmSync;
       let sealRenamed = false;
+      let dirFsyncRejected = false;
       let dirFd = undefined;
       fs.renameSync = function (src, dst) {
         const out = origRename.call(fs, src, dst);
@@ -1938,22 +1940,33 @@ it("retires recovery images cleanly after transient EIO on seal-verified dir-fsy
       };
       fs.openSync = function (p, ...rest) {
         const fd = origOpen.call(fs, p, ...rest);
-        if (sealRenamed && String(p) === manifest.backupDir) {
+        if (sealRenamed && !dirFsyncRejected && String(p) === manifest.backupDir) {
           dirFd = fd;
         }
         return fd;
       };
       fs.fsyncSync = function (fd) {
-        if (sealRenamed && fd === dirFd) {
-          process.kill(process.pid, "SIGKILL");
+        if (sealRenamed && !dirFsyncRejected && fd === dirFd) {
+          dirFsyncRejected = true;
+          const err = new Error("EIO: simulated transient seal-verified dir-fsync failure");
+          err.code = "EIO";
+          throw err;
         }
         return origFsync.call(fs, fd);
+      };
+      fs.rmSync = function (target, ...rest) {
+        if (dirFsyncRejected && String(target).endsWith(path.sep + "seal-verified")) {
+          console.error("OBSERVED_EIO_BEFORE_SIGKILL");
+          process.kill(process.pid, "SIGKILL");
+        }
+        return origRm.call(fs, target, ...rest);
       };
       mod.completeNonTrialPairRollback({ stateDir, manifestPath, manifest }, { warn: () => {} });
       `,
     ],
     { cwd: process.cwd(), encoding: "utf8" },
   );
+  expect(child.stderr).toContain("OBSERVED_EIO_BEFORE_SIGKILL");
   expect(child.signal).toBe("SIGKILL");
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(true);
 
@@ -1963,6 +1976,145 @@ it("retires recovery images cleanly after transient EIO on seal-verified dir-fsy
   expect(restored).toBe(false);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
   expect(fs.existsSync(rollback!.manifest.backupDir)).toBe(false);
+});
+
+it("does not drop a held POSIX SQLite record lock on an unrelated candidate inode during fd-header inspection", async () => {
+  const stateDir = makeTempDir("pair-rollback-probe-preserves-lock-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const unrelatedDb = path.join(stateDir, "unrelated-locked.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(unrelatedDb, "locked-unrelated");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Hold a real POSIX WRITE lock on unrelatedDb in this process via SQLite.
+  const physUnrelated = fs.realpathSync.native(unrelatedDb);
+  const unrelatedConn = new DatabaseSync(physUnrelated);
+  unrelatedConn.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN IMMEDIATE;");
+  const findLockInFdinfo = (): boolean => {
+    for (const name of fs.readdirSync("/proc/self/fd")) {
+      try {
+        if (fs.readlinkSync(`/proc/self/fd/${name}`) === physUnrelated) {
+          const info = fs.readFileSync(`/proc/self/fdinfo/${name}`, "utf8");
+          if (info.includes("POSIX  ADVISORY  WRITE")) {
+            return true;
+          }
+        }
+      } catch {
+        // Ignore transient descriptors.
+      }
+    }
+    return false;
+  };
+  expect(findLockInFdinfo()).toBe(true);
+
+  // During openNodeSqliteDatabase(physB), open an extra fd on unrelatedDb so
+  // openVerifiedSqliteHandle's candidate filter probes it. The probe MUST NOT open+close
+  // another fd on unrelatedDb (which on Linux drops unrelatedConn's POSIX record lock!).
+  const physB = fs.realpathSync.native(dbB);
+  const realOpen = nodeSqlite.openNodeSqliteDatabase;
+  let extraFd: number | undefined;
+  vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
+    (loc, opts, expectedId, gateToken) => {
+      const handle = realOpen(loc, opts, expectedId, gateToken);
+      if (loc.includes(encodeURI(physB)) || loc === physB) {
+        extraFd = fs.openSync(physUnrelated, "r");
+      }
+      return handle;
+    },
+  );
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /Ambiguous SQLite file descriptor attribution/i,
+    );
+    // CRITICAL INVARIANT: unrelatedConn's POSIX WRITE lock must STILL be held AND
+    // an external OS process attempting to write unrelatedDb must still be REFUSED!
+    expect(findLockInFdinfo()).toBe(true);
+    const competingWriter = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(physUnrelated)});
+         db.exec("PRAGMA busy_timeout = 0; BEGIN IMMEDIATE;");`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(competingWriter.status).not.toBe(0);
+    expect(competingWriter.stderr).toMatch(/database is locked/i);
+  } finally {
+    vi.restoreAllMocks();
+    if (extraFd !== undefined) {
+      fs.closeSync(extraFd);
+    }
+    try {
+      if (unrelatedConn.isTransaction) {
+        unrelatedConn.exec("ROLLBACK;");
+      }
+    } finally {
+      unrelatedConn.close();
+    }
+  }
+});
+
+it("excludes external rollback-journal readers during commit verification via BEGIN EXCLUSIVE", async () => {
+  const stateDir = makeTempDir("pair-rollback-delete-reader-exclusion-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "delete-a");
+  makeSqliteDb(dbB, "delete-b");
+  for (const p of [dbA, dbB]) {
+    using d = new DatabaseSync(p);
+    d.exec("PRAGMA journal_mode = DELETE;");
+  }
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  const physB = fs.realpathSync.native(dbB);
+  const realRename = fs.renameSync;
+  let readerResultDuringCommit: ReturnType<typeof spawnSync> | undefined;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    if (!readerResultDuringCommit && String(dst).endsWith(`${path.sep}committed`)) {
+      // While commitRunDurably holds its pair lock on rollback-journal dbB, an external
+      // OS reader attempting SELECT must be REFUSED (SQLITE_BUSY / database is locked)!
+      readerResultDuringCommit = spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(physB)}, { readOnly: true });
+           db.exec("PRAGMA busy_timeout = 0;");
+           db.prepare("SELECT label FROM marker").all();`,
+        ],
+        { encoding: "utf8" },
+      );
+    }
+    return realRename(src, dst);
+  });
+
+  try {
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(readerResultDuringCommit).toBeDefined();
+  expect(readerResultDuringCommit!.status).not.toBe(0);
+  expect(readerResultDuringCommit!.stderr).toMatch(/database is locked/i);
+  // After commit completes and locks release, an external reader succeeds normally.
+  const readerAfter = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(physB)}, { readOnly: true });
+       console.log(JSON.stringify(db.prepare("SELECT label FROM marker").all()));`,
+    ],
+    { encoding: "utf8" },
+  );
+  expect(readerAfter.status).toBe(0);
+  expect(readerAfter.stdout).toContain("delete-b");
 });
 
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {

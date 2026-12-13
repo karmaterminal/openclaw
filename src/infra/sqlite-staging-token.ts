@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { executeWithCachedStatement } from "./kysely-sync-cache-state.js";
 import { openNodeSqliteDatabase, resolveExistingSqliteFileUri } from "./node-sqlite.js";
@@ -8,6 +9,13 @@ import { withSqliteDatabaseAdmissionSettlement } from "./sqlite-database-admissi
 import { retireSqliteDatabaseAdmissionForPath } from "./sqlite-database-admission.js";
 import { withSqliteNativeOpen } from "./sqlite-error-diagnostics.js";
 import { assertDatabaseFileIdentity, type DatabaseFileIdentity } from "./sqlite-worker-identity.js";
+
+const SQLITE_BEGIN_EXCLUSIVE_SQL = "BEGIN EXCLUSIVE";
+
+/** Acquire SQLite's EXCLUSIVE transaction lock (excludes both writers and rollback-journal readers). */
+export function beginSqliteExclusiveTransaction(db: DatabaseSync): void {
+  db.exec(SQLITE_BEGIN_EXCLUSIVE_SQL);
+}
 
 export const SQLITE_STAGING_TOKEN_FILES = [
   "owner.sqlite",
@@ -133,7 +141,7 @@ function acquireStagingToken(
       if (db.isTransaction) {
         db.exec("ROLLBACK");
       }
-      db.exec("BEGIN EXCLUSIVE");
+      beginSqliteExclusiveTransaction(db);
       exclusive = true;
     }
     return token;
@@ -165,7 +173,7 @@ function acquireStagingToken(
   try {
     tokenIdentity = existingIdentity ?? readIdentity(location, "file");
     if (exclusive) {
-      db.exec("BEGIN EXCLUSIVE");
+      beginSqliteExclusiveTransaction(db);
     } else if (mode === "create") {
       db.exec("BEGIN IMMEDIATE");
     } else {
