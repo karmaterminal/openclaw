@@ -21,6 +21,7 @@ const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
 const PAIR_ROLLBACK_COMMITTING_NAME = "committing";
 const PAIR_ROLLBACK_COMMITTED_NAME = "committed";
+const PAIR_ROLLBACK_COMMIT_REJECTED_NAME = "commit-rejected";
 const PAIR_ROLLBACK_RESTORING_NAME = "restoring";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
 const COMPANIONS = ["-wal", "-shm", "-journal", ".seal"] as const;
@@ -95,6 +96,10 @@ function resolveCommittingPath(backupDir: string): string {
 
 function resolveCommittedPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_COMMITTED_NAME);
+}
+
+function resolveCommitRejectedPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_COMMIT_REJECTED_NAME);
 }
 
 function resolveRestoringPath(backupDir: string): string {
@@ -676,12 +681,29 @@ function commitRunDurably(
         }
       }
     } catch (postPublishError) {
+      // Write a durable `commit-rejected` tombstone BEFORE attempting to unlink `committed`,
+      // so even if retraction fails (EIO) or the process dies before unlink — and even when
+      // rejection was due to lock loss alone with unchanged inodes — restart will ALWAYS HOLD
+      // and preserve recovery images. Only unlink `committed` if it belongs to this run.
       try {
-        fs.rmSync(committedPath, { force: true });
-        fsyncPath(manifest.backupDir, true);
+        writeDurableMarker(
+          manifest.backupDir,
+          resolveCommitRejectedPath(manifest.backupDir),
+          `${manifest.runId}\n`,
+        );
+      } catch (tombstoneError) {
+        log?.warn?.(
+          `Failed to write commit-rejected marker in ${manifest.backupDir} (${formatErrorMessage(tombstoneError)}).`,
+        );
+      }
+      try {
+        if (readVerifiedCommittedRecord(manifest.backupDir, manifest.runId, manifest.entries)) {
+          fs.rmSync(committedPath, { force: true });
+          fsyncPath(manifest.backupDir, true);
+        }
       } catch (rollbackMarkerError) {
         log?.warn?.(
-          `Failed to roll back committed marker ${committedPath} after post-publication mismatch (${formatErrorMessage(rollbackMarkerError)}); liveDev/liveIno verification will hold recovery on restart.`,
+          `Failed to roll back committed marker ${committedPath} after post-publication mismatch (${formatErrorMessage(rollbackMarkerError)}); commit-rejected marker will hold recovery on restart.`,
         );
       }
       throw postPublishError;
@@ -1009,6 +1031,11 @@ export async function restoreNonTrialPairRollback(
   const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
     return false;
+  }
+  if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
+    throw new Error(
+      `Paired state upgrade commit in ${manifest.backupDir} was rejected after publication. Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery to restore or settle.`,
+    );
   }
   const committedPath = resolveCommittedPath(manifest.backupDir);
   if (hasRegularFile(committedPath)) {

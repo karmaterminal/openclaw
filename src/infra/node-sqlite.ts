@@ -1,5 +1,6 @@
 // Opens SQLite files through the native-runtime and database-admission owners.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { getSqliteRuntimeCapabilities } from "./bun-sqlite-library.js";
@@ -81,9 +82,9 @@ export function resolveImmutableSqliteFileUri(
   return `${resolveSqliteFileUriPath(pathname, platform)}?mode=ro&immutable=1`;
 }
 
-// Process-global (within the JS isolate, shared across all module instances via
-// Symbol.for) (dev, ino) exclusive-open gate used during paired upgrade commit
-// so no competing in-isolate OpenClaw SQLite opener can race the commit window.
+// Process-wide (shared across module copies via Symbol.for AND across
+// node:worker_threads isolates in the same PID via O_CREAT|O_EXCL lockfiles)
+// (dev, ino) exclusive-open gate used during paired upgrade commit.
 const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
 
 function getExclusiveInodeOpenGates(): Map<string, symbol> {
@@ -96,21 +97,67 @@ function getExclusiveInodeOpenGates(): Map<string, symbol> {
   return gates as Map<string, symbol>;
 }
 
+function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
+  return path.join(os.tmpdir(), `.openclaw-sqlite-open-gate-${process.pid}-${dev}-${ino}.lock`);
+}
+
 export function acquireSqliteInodeExclusiveOpenGate(
   identities: ReadonlyArray<{ dev: bigint; ino: bigint }>,
 ): { token: symbol; release: () => void } {
   const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
   const token = Symbol("sqlite-inode-exclusive-open-gate");
-  const keys = [...new Set(identities.map((id) => `${id.dev}:${id.ino}`))];
-  for (const key of keys) {
-    if (exclusiveInodeOpenGates.has(key)) {
-      throw new Error(
-        `SQLite exclusive open gate is already held for inode ${key} in this process.`,
-      );
+  const unique = new Map<string, { dev: bigint; ino: bigint; lockPath: string }>();
+  for (const id of identities) {
+    const key = `${id.dev}:${id.ino}`;
+    if (!unique.has(key)) {
+      unique.set(key, {
+        dev: id.dev,
+        ino: id.ino,
+        lockPath: resolveExclusiveOpenGateLockPath(id.dev, id.ino),
+      });
     }
   }
-  for (const key of keys) {
-    exclusiveInodeOpenGates.set(key, token);
+  const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
+  const acquired: Array<{ key: string; lockPath: string }> = [];
+  try {
+    for (const [key, entry] of ordered) {
+      if (exclusiveInodeOpenGates.has(key)) {
+        throw new Error(
+          `SQLite exclusive open gate is already held for inode ${key} in this process.`,
+        );
+      }
+      let lockFd: number;
+      try {
+        lockFd = fs.openSync(entry.lockPath, "wx", 0o600);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+          throw new Error(
+            `SQLite exclusive open gate is already held for inode ${key} in this process.`,
+            { cause: error },
+          );
+        }
+        throw error;
+      }
+      try {
+        fs.writeSync(lockFd, `${process.pid}\n`);
+      } finally {
+        fs.closeSync(lockFd);
+      }
+      exclusiveInodeOpenGates.set(key, token);
+      acquired.push({ key, lockPath: entry.lockPath });
+    }
+  } catch (error) {
+    for (const entry of acquired) {
+      if (exclusiveInodeOpenGates.get(entry.key) === token) {
+        exclusiveInodeOpenGates.delete(entry.key);
+      }
+      try {
+        fs.rmSync(entry.lockPath, { force: true });
+      } catch {
+        // Best-effort cleanup on partial gate acquisition failure.
+      }
+    }
+    throw error;
   }
   let released = false;
   return {
@@ -120,9 +167,14 @@ export function acquireSqliteInodeExclusiveOpenGate(
         return;
       }
       released = true;
-      for (const key of keys) {
-        if (exclusiveInodeOpenGates.get(key) === token) {
-          exclusiveInodeOpenGates.delete(key);
+      for (const entry of acquired) {
+        if (exclusiveInodeOpenGates.get(entry.key) === token) {
+          exclusiveInodeOpenGates.delete(entry.key);
+        }
+        try {
+          fs.rmSync(entry.lockPath, { force: true });
+        } catch {
+          // Best-effort lockfile cleanup on release.
         }
       }
     },
@@ -156,10 +208,6 @@ function assertSqliteInodeOpenGateAllowed(
   resolvedLocation: string,
   exclusiveOpenGateToken?: symbol,
 ): void {
-  const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
-  if (exclusiveInodeOpenGates.size === 0) {
-    return;
-  }
   const fsPath = resolveFilesystemPathFromSqliteLocation(resolvedLocation);
   if (!fsPath) {
     return;
@@ -169,8 +217,12 @@ function assertSqliteInodeOpenGateAllowed(
     return;
   }
   const key = `${stat.dev}:${stat.ino}`;
+  const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
   const holder = exclusiveInodeOpenGates.get(key);
-  if (holder && holder !== exclusiveOpenGateToken) {
+  if (holder && holder === exclusiveOpenGateToken) {
+    return;
+  }
+  if (holder || fs.existsSync(resolveExclusiveOpenGateLockPath(stat.dev, stat.ino))) {
     throw new Error(
       `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate (dev=${stat.dev}, ino=${stat.ino}).`,
     );

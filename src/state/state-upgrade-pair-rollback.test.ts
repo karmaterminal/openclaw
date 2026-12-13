@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { Worker } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 import * as nodeSqlite from "../infra/node-sqlite.js";
 import * as sqliteFileCopy from "../infra/sqlite-file-copy.js";
@@ -824,18 +825,25 @@ it("refuses commit without mutating the wrong DB or its WAL in the ambiguous-sin
      db.exec("PRAGMA wal_autocheckpoint = 0; UPDATE marker SET label = 'wrong-wal-live';");
      process.kill(process.pid, "SIGKILL");`,
   ]);
-  const wrongMainBefore = fs.readFileSync(wrongDb);
-  const wrongWalBefore = fs.readFileSync(`${wrongDb}-wal`);
-  expect(wrongWalBefore.length).toBeGreaterThan(0);
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
 
-  // Hold a read-only reader on wrongDb so opening wrongDb reuses an existing WAL state
-  // while opening a single new same-inode decoy fd on physB inside the open window.
+  // Force SQLite's POSIX pUnused reuse on wrongDb (0 new fds when opening wrongDb)
+  // while keeping wrongDb's live WAL uncheckpointed (wal_autocheckpoint=0 + wrongReader open),
+  // and open a single new same-inode decoy fd on physB inside the open window.
+  // On pre-fix base (b0da218a1d), /proc/self/fd sees 1 new fd, runs BEGIN EXCLUSIVE on
+  // wrongDb, fails /proc/locks, and db.close() MUTATES wrongDb + deletes wrongDb-wal (RED on bytes!).
+  // On HEAD, zero-SQL db.location() closes wrongDb before any SQL runs -> 0 bytes mutated (GREEN!).
   const physB = fs.realpathSync.native(dbB);
+  const wrongWriter = new DatabaseSync(wrongDb);
+  wrongWriter.exec("PRAGMA wal_autocheckpoint = 0; UPDATE marker SET label = 'wrong-wal-live-2';");
   const wrongReader = new DatabaseSync(wrongDb, { readOnly: true });
   wrongReader.prepare("SELECT label FROM marker").all();
+  wrongWriter.close();
+  const wrongMainBeforeCommit = fs.readFileSync(wrongDb);
+  const wrongWalBeforeCommit = fs.readFileSync(`${wrongDb}-wal`);
+  expect(wrongWalBeforeCommit.length).toBeGreaterThan(0);
 
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let decoyFd: number | undefined;
@@ -872,9 +880,9 @@ it("refuses commit without mutating the wrong DB or its WAL in the ambiguous-sin
     }
   }
   // Mandatory zero-mutation invariant: wrongDb main AND WAL must be 100% byte-identical!
-  expect(fs.readFileSync(wrongDb).equals(wrongMainBefore)).toBe(true);
+  expect(fs.readFileSync(wrongDb).equals(wrongMainBeforeCommit)).toBe(true);
   expect(fs.existsSync(`${wrongDb}-wal`)).toBe(true);
-  expect(fs.readFileSync(`${wrongDb}-wal`).equals(wrongWalBefore)).toBe(true);
+  expect(fs.readFileSync(`${wrongDb}-wal`).equals(wrongWalBeforeCommit)).toBe(true);
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(false);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
@@ -1038,10 +1046,10 @@ it("rolls back committed while still locked without overwriting replacement and 
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
   }
-  // Fresh restart enters recoverable HOLD (ambiguous commit), never accepting publication or overwriting replacement.
+  // Fresh restart enters recoverable HOLD (commit-rejected), never accepting publication or overwriting replacement.
   await expect(
     restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
-  ).rejects.toThrow(/Ambiguous paired state upgrade commit/i);
+  ).rejects.toThrow(/rejected after publication/i);
   expect(fs.readFileSync(physB).equals(replacementBytes)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
@@ -1090,12 +1098,131 @@ it("remains in recoverable HOLD on restart without overwriting replacement if co
   }
   expect(swapped).toBe(true);
   expect(warnings.some((w) => w.includes("Failed to roll back committed marker"))).toBe(true);
-  // Even though `committed` remained on disk, restart checks liveDev/liveIno and HOLDS without overwriting replacement.
+  // Even though `committed` remained on disk, restart checks commit-rejected and HOLDS without overwriting replacement.
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(true);
   await expect(
     restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
-  ).rejects.toThrow(/changed identity/i);
+  ).rejects.toThrow(/rejected after publication/i);
   expect(fs.readFileSync(physB).equals(replacementBytes)).toBe(true);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
+it("refuses competing SQLite open and gate acquisition from a same-PID worker_threads Worker during the exclusive commit gate", async () => {
+  const stateDir = makeTempDir("pair-rollback-worker-gate-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "worker-gate-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+  const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  try {
+    const workerResult = await new Promise<{
+      pid: number;
+      gateError: string | null;
+      openError: string | null;
+    }>((resolve, reject) => {
+      const worker = new Worker(
+        `
+        const { parentPort, workerData } = require("node:worker_threads");
+        (async () => {
+          const mod = await import(workerData.moduleUrl);
+          let gateError = null;
+          let openError = null;
+          try {
+            const g = mod.acquireSqliteInodeExclusiveOpenGate([
+              { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+            ]);
+            g.release();
+          } catch (err) {
+            gateError = String(err);
+          }
+          try {
+            const db = mod.openNodeSqliteDatabase(workerData.physB, { readOnly: true });
+            db.close();
+          } catch (err) {
+            openError = String(err);
+          }
+          parentPort.postMessage({ pid: process.pid, gateError, openError });
+        })().catch((err) => parentPort.postMessage({ pid: process.pid, gateError: "FATAL:" + String(err), openError: "FATAL:" + String(err) }));
+        `,
+        {
+          eval: true,
+          workerData: {
+            moduleUrl: nodeSqliteModuleUrl,
+            physB,
+            dev: statB.dev.toString(10),
+            ino: statB.ino.toString(10),
+          },
+        },
+      );
+      worker.once("message", resolve);
+      worker.once("error", reject);
+    });
+    expect(workerResult.pid).toBe(process.pid);
+    expect(workerResult.gateError).toMatch(/already held/i);
+    expect(workerResult.openError).toMatch(/fenced by an active exclusive commit gate/i);
+  } finally {
+    gate.release();
+  }
+});
+
+it("preserves recovery images in durable commit-rejected HOLD on restart when publication is rejected for lock loss alone with unchanged inodes and retraction fails", async () => {
+  const stateDir = makeTempDir("pair-rollback-lock-loss-eio-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Pathnames and inodes remain UNCHANGED. Inject lock loss ONLY on the post-rename
+  // /proc/locks check AND EIO on committed retraction so `committed` remains on disk.
+  const realReadFile = fs.readFileSync;
+  const realRm = fs.rmSync;
+  let committedPublished = false;
+  const realRename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const out = realRename(src, dst);
+    if (String(dst).endsWith(`${path.sep}committed`)) {
+      committedPublished = true;
+    }
+    return out;
+  });
+  vi.spyOn(fs, "readFileSync").mockImplementation(((
+    ...args: Parameters<typeof fs.readFileSync>
+  ) => {
+    if (committedPublished && String(args[0]) === "/proc/locks") {
+      return "";
+    }
+    return Reflect.apply(realReadFile, fs, args);
+  }) as typeof fs.readFileSync);
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith(`${path.sep}committed`)) {
+      throw new Error("EIO: simulated retraction failure after lock loss");
+    }
+    return realRm(target, opts);
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /lost exclusive lock ownership after committed publication/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(committedPublished).toBe(true);
+  // Both `committed` AND `commit-rejected` exist, and both live DBs still have their
+  // original inodes; restart MUST HOLD and MUST NOT erase recovery images!
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "committed"))).toBe(true);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "commit-rejected"))).toBe(true);
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
+  ).rejects.toThrow(/rejected after publication/i);
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
