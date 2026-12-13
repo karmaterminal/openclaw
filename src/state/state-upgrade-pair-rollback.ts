@@ -761,13 +761,15 @@ function assertLiveDestinationsMatch(
 }
 
 /**
- * 2-phase durable commit under pair-wide SQLite writer exclusion:
+ * 2-phase durable commit under pair-wide SQLite exclusive lock fencing:
  * 1. Write + fsync `committing` (file + dir).
  * 2. In deterministic physicalLive order, checkpoint WAL (TRUNCATE, busy=0, 0-byte WAL)
- *    and hold `BEGIN IMMEDIATE` across EVERY database in the pair simultaneously.
- * 3. While all writer locks remain held, fsync every main file, any -wal, and parent dir,
- *    then write + fsync pair-bound `committed` JSON (file + dir).
- * 4. Release all `BEGIN IMMEDIATE` locks only after `committed` is durably published.
+ *    and hold `PRAGMA locking_mode = EXCLUSIVE` + `BEGIN EXCLUSIVE` across EVERY database
+ *    in the pair simultaneously.
+ * 3. While all exclusive locks remain held, fsync every main file, any -wal, and parent dir,
+ *    record post-commit digests, then write + fsync pair-bound `committed`, `commit-verified`,
+ *    and `seal-verified` JSON (file + dir).
+ * 4. Release all `BEGIN EXCLUSIVE` locks only after `seal-verified` is durably published.
  */
 function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = false): void {
   const fd = fs.openSync(pathname, directory ? "r" : "r+");
@@ -921,8 +923,12 @@ function commitRunDurably(
       writeDurableMarker(manifest.backupDir, sealVerifiedPath, sealedJson);
     } catch (postPublishError) {
       // FIRST: retract any run-owned `seal-verified` and `commit-verified` markers BEFORE
-      // writing `commit-rejected`, so even if the process is SIGKILLed as `commit-rejected`
-      // begins writing, restart NEVER sees an unproven seal and ALWAYS HOLDS with 2/2 images.
+      // writing `commit-rejected`, so if retraction succeeds and the process is SIGKILLed as
+      // `commit-rejected` begins writing, restart sees no `seal-verified` and HOLDs with 2/2
+      // images. (If retraction fails or the process dies before `commit-rejected` while
+      // `seal-verified` remains visible, restart follows the durability contract above:
+      // re-verifying live identity, liveSha256/quick_check, and fresh fsyncs — HOLDing if
+      // any check fails and retiring only when all fresh checks succeed.)
       for (const proofPath of [sealVerifiedPath, verifiedPath]) {
         try {
           if (

@@ -1816,7 +1816,7 @@ it("refuses restart cleanup and retains 2/2 images when commit-verified has even
   }
 });
 
-it("HOLDS with 2/2 SHA-256-intact images after transient EIO on seal-verified dir-fsync -> real SIGKILL -> reopen with fsync succeeding when live DB bytes fail independent liveSha256 verification (fsyncgate)", async () => {
+it("HOLDS with 2/2 SHA-256-intact images on kill-before-sync + changed-live-content refusal when live DB bytes fail independent liveSha256 verification", async () => {
   const stateDir = makeTempDir("pair-rollback-fsyncgate-mismatch-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -1827,8 +1827,8 @@ it("HOLDS with 2/2 SHA-256-intact images after transient EIO on seal-verified di
   expect(rollback).toBeDefined();
   const rollbackModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
 
-  // Transient EIO at `seal-verified`'s dir-fsync followed immediately by real OS SIGKILL
-  // before the catch block can retract `seal-verified`.
+  // Real OS SIGKILL at `seal-verified`'s dir-fsync (kill-before-sync) followed by
+  // changed-live-content refusal on reopen even when restart fsync succeeds.
   const child = spawnSync(
     process.execPath,
     [
