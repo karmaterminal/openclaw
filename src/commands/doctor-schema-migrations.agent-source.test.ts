@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -318,6 +319,37 @@ it("keeps a WAL-mode main with absent companions untouched during scoped Doctor 
     expect(entriesAfter).not.toContain("openclaw-agent.sqlite-wal");
     expect(entriesAfter).not.toContain("openclaw-agent.sqlite-shm");
     expectBytesEqual(fs.readFileSync(agentPath), mainBefore, agentPath);
+  });
+});
+
+it("keeps a WAL-mode main with empty -wal and present -shm byte-identical during scoped Doctor backup", async () => {
+  await withPreUpgradeStores({ main: "fork-42" }, async (stores, env) => {
+    const agentPath = stores.agents.main!;
+    const walPath = `${agentPath}-wal`;
+    const shmPath = `${agentPath}-shm`;
+    fs.rmSync(`${agentPath}-journal`, { force: true });
+    fs.writeFileSync(walPath, Buffer.alloc(0));
+    fs.writeFileSync(shmPath, Buffer.alloc(32768, 0x5a));
+    expect(fs.statSync(walPath).size).toBe(0);
+    expect(fs.statSync(shmPath).size).toBe(32768);
+
+    const sha256 = (filePath: string) =>
+      createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+    const mainHashBefore = sha256(agentPath);
+    const walHashBefore = sha256(walPath);
+    const shmHashBefore = sha256(shmPath);
+
+    const { backupDoctorMigrationDatabases } = await import("./doctor-migration-backup.js");
+    await withMaintenance(async () => {
+      await backupDoctorMigrationDatabases({
+        ...versionMigrations(stores, env),
+        versionMigrationsOnly: true,
+      });
+    });
+
+    expect(sha256(agentPath)).toBe(mainHashBefore);
+    expect(sha256(walPath)).toBe(walHashBefore);
+    expect(sha256(shmPath)).toBe(shmHashBefore);
   });
 });
 

@@ -302,15 +302,15 @@ export async function backupDoctorMigrationDatabases(params: {
     ) {
       return true;
     }
-    // A WAL-mode main with absent -wal/-shm companions cannot be opened read-only in place:
-    // SQLite creates -wal/-shm beside the live source even on SELECT (sqlite-readonly-location.ts).
+    // Any WAL-mode main cannot be opened read-only in place: even with an empty -wal and
+    // present -shm, SQLite creates or rewrites -shm beside the live source on SELECT.
     const header = Buffer.alloc(20);
     let fd: number | undefined;
     try {
       fd = openSync(pathname, "r");
       const bytesRead = readSync(fd, header, 0, 20, 0);
       if (bytesRead >= 20 && (header[18] === 2 || header[19] === 2)) {
-        return !existsSync(`${pathname}-wal`) || !existsSync(`${pathname}-shm`);
+        return true;
       }
     } catch {
       return true;
