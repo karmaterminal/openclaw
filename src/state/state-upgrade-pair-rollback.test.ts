@@ -550,6 +550,40 @@ it("refuses commit without creating an empty file when a live member disappears 
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
 });
 
+it("refuses commit without mutating a replacement file swapped in during the marker-I/O gap", async () => {
+  const stateDir = makeTempDir("pair-rollback-toctou-replace-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const replacement = path.join(stateDir, "replacement.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+  makeSqliteDb(replacement, "untouched-replacement");
+  const replacementBytes = fs.readFileSync(replacement);
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Swap dbB with a different inode at the same pathname during the marker-I/O gap.
+  const realRename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const out = realRename(src, dst);
+    if (String(dst).endsWith("committing")) {
+      fs.renameSync(replacement, dbB);
+    }
+    return out;
+  });
+
+  expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+    /changed identity/i,
+  );
+  vi.restoreAllMocks();
+  expect(fs.readFileSync(dbB).equals(replacementBytes)).toBe(true);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+});
+
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
   const stateDir = makeTempDir("pair-rollback-cleanup-missing-dest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
