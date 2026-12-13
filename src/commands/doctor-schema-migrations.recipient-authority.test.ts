@@ -153,7 +153,8 @@ it.each([37, 38, 39, 40, 41, 42, 43, 44, 45])(
       });
       expect(database.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
       expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-      expect(stateDatabase.db.prepare("PRAGMA user_version").get()?.user_version).toBe(
+      const reopenedStateDatabase = openOpenClawStateDatabase({ env: state.env });
+      expect(reopenedStateDatabase.db.prepare("PRAGMA user_version").get()?.user_version).toBe(
         OPENCLAW_STATE_SCHEMA_VERSION,
       );
 
