@@ -338,7 +338,7 @@ function verifyCommittedLiveDatabasePair(
       walBytes === 0 ? resolveImmutableSqliteFileUri(entry.physicalLive) : entry.physicalLive;
     const db = openNodeSqliteDatabase(readLocation, { readOnly: true });
     try {
-      assertSqliteIntegrity(db, entry.physicalLive, { check: "quick", maxErrors: 1 });
+      assertSqliteIntegrity(db, entry.physicalLive, { check: "quick" });
     } finally {
       db.close();
     }
