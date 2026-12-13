@@ -561,6 +561,28 @@ function isExactSqliteSidecarLink(physicalLive: string, linkTarget: string): boo
   );
 }
 
+const SQLITE_HEADER_MAGIC = Buffer.from("SQLite format 3\0", "utf8");
+
+function isSqliteDatabaseFileDescriptor(procFdPath: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(procFdPath, "r");
+    const header = Buffer.alloc(16);
+    const bytesRead = fs.readSync(fd, header, 0, 16, 0);
+    return bytesRead === 16 && header.equals(SQLITE_HEADER_MAGIC);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore cleanup failure on read-only header probe.
+      }
+    }
+  }
+}
+
 function openVerifiedSqliteHandle(
   physicalLive: string,
   expected: { dev: bigint; ino: bigint },
@@ -614,6 +636,13 @@ function openVerifiedSqliteHandle(
       continue;
     }
     if (isExactSqliteSidecarLink(physicalLive, afterEntry.linkTarget)) {
+      continue;
+    }
+    // Ignore unrelated non-SQLite files opened concurrently by background runtime/test
+    // threads (e.g. module caches, logs, lockfiles), while still counting every new fd
+    // matching the target (dev, ino) OR any SQLite database file (catching A-B-A swaps).
+    const matchesTargetInode = afterEntry.dev === expected.dev && afterEntry.ino === expected.ino;
+    if (!matchesTargetInode && !isSqliteDatabaseFileDescriptor(`/proc/self/fd/${name}`)) {
       continue;
     }
     newMainFds.push(afterEntry);
