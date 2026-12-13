@@ -392,6 +392,28 @@ function openVerifiedSqliteHandle(
     undefined,
     exclusiveOpenGateToken,
   );
+  // Zero-SQL handle check BEFORE any writable statement runs: if this DatabaseSync
+  // resolved to a different path than physicalLive, close immediately so SQLite
+  // never enters WAL recovery or checkpoints a wrong database on close.
+  const openedLocation = typeof db.location === "function" ? db.location() : undefined;
+  let resolvedOpenedLocation: string | undefined;
+  if (openedLocation) {
+    try {
+      resolvedOpenedLocation = fs.realpathSync.native(openedLocation);
+    } catch {
+      resolvedOpenedLocation = undefined;
+    }
+  }
+  if (!resolvedOpenedLocation || resolvedOpenedLocation !== physicalLive) {
+    try {
+      db.close();
+    } catch {
+      // Preserve primary verification error.
+    }
+    throw new Error(
+      `SQLite handle location mismatch for ${physicalLive} (opened ${openedLocation ?? "<unknown>"}). Refusing commit with recovery images preserved.`,
+    );
+  }
   let fdsAfter: Map<string, OpenRegularFdEntry>;
   try {
     fdsAfter = snapshotProcessRegularFds();
@@ -639,6 +661,31 @@ function commitRunDurably(
       }),
     };
     writeDurableMarker(manifest.backupDir, committedPath, JSON.stringify(committedPayload));
+    // Re-verify pathname->(dev, ino) AND kernel exclusive lock AFTER `committed` rename
+    // while still holding all exclusive locks and the open gate. On any mismatch, perform
+    // a compensating unlink of `committed` (keeping `committing` + recovery images intact)
+    // and fail closed so no success receipt is emitted.
+    try {
+      assertLiveDestinationsMatch(sortedEntries, expectedIdentities);
+      for (const entry of sortedEntries) {
+        const expected = expectedIdentities.get(entry.physicalLive);
+        if (!expected || !hasSqliteExclusiveProcLock(expected)) {
+          throw new Error(
+            `Paired upgrade rollback target ${entry.physicalLive} lost exclusive lock ownership after committed publication.`,
+          );
+        }
+      }
+    } catch (postPublishError) {
+      try {
+        fs.rmSync(committedPath, { force: true });
+        fsyncPath(manifest.backupDir, true);
+      } catch (rollbackMarkerError) {
+        log?.warn?.(
+          `Failed to roll back committed marker ${committedPath} after post-publication mismatch (${formatErrorMessage(rollbackMarkerError)}); liveDev/liveIno verification will hold recovery on restart.`,
+        );
+      }
+      throw postPublishError;
+    }
   } finally {
     try {
       for (const { physicalLive, db } of lockedHandles) {
