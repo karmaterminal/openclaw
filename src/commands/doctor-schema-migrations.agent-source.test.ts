@@ -743,7 +743,10 @@ it("fails closed on activation and fresh restart when commit directory fsync fai
       using spy = vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
         if (!injected && fs.existsSync(manifestPath)) {
           const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { backupDir: string };
-          if (fs.existsSync(path.join(parsed.backupDir, "committed"))) {
+          if (
+            fs.existsSync(path.join(parsed.backupDir, "committing")) &&
+            !fs.existsSync(path.join(parsed.backupDir, "committed"))
+          ) {
             injected = true;
             const err = new Error("EIO: completion dir fsync failed") as NodeJS.ErrnoException;
             err.code = "EIO";
@@ -766,7 +769,7 @@ it("fails closed on activation and fresh restart when commit directory fsync fai
       entries: { backup: string }[];
     };
     expect(fs.existsSync(path.join(parsed.backupDir, "committing"))).toBe(true);
-    expect(fs.existsSync(path.join(parsed.backupDir, "committed"))).toBe(true);
+    expect(fs.existsSync(path.join(parsed.backupDir, "committed"))).toBe(false);
     for (const entry of parsed.entries) {
       expect(fs.existsSync(entry.backup)).toBe(true);
     }

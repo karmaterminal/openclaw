@@ -168,19 +168,7 @@ function readVerifiedCommittedRecord(
   return { v: 1, runId: expectedRunId, entries };
 }
 
-/** A run is durably committed ONLY when a pair-bound `committed` record matches AND `committing` is absent. */
-function isDurablyCommittedRun(
-  backupDir: string,
-  expectedRunId: string,
-  expectedEntries?: readonly PairRollbackEntry[],
-): boolean {
-  return (
-    !hasRegularFile(resolveCommittingPath(backupDir)) &&
-    readVerifiedCommittedRecord(backupDir, expectedRunId, expectedEntries) !== undefined
-  );
-}
-
-/** `committing` present (with or without `committed`) means commit durability was never proven. */
+/** `committing` present without a verified `committed` record means commit durability was never proven. */
 function isAmbiguousCommitRun(backupDir: string): boolean {
   return hasRegularFile(resolveCommittingPath(backupDir));
 }
@@ -198,24 +186,45 @@ function writeDurableMarker(backupDir: string, pathname: string, content: string
   }
 }
 
+function checkpointAndSyncLiveDatabase(physicalLive: string): void {
+  const walPath = `${physicalLive}-wal`;
+  if ((fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0) > 0) {
+    using db = openNodeSqliteDatabase(physicalLive);
+    const row = db.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get() as
+      | { busy?: number; log?: number; checkpointed?: number }
+      | undefined;
+    const busy = row?.busy ?? 1;
+    const logFrames = row?.log ?? -1;
+    const checkpointed = row?.checkpointed ?? -1;
+    const remainingWalBytes = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
+    if (busy !== 0 || checkpointed !== logFrames || remainingWalBytes !== 0) {
+      throw new Error(
+        `Cannot durably checkpoint ${physicalLive} before committing paired upgrade (busy=${busy}, log=${logFrames}, checkpointed=${checkpointed}, walBytes=${remainingWalBytes}).`,
+      );
+    }
+  }
+  fsyncPath(physicalLive);
+  if (fs.existsSync(walPath)) {
+    fsyncPath(walPath);
+  }
+  fsyncPath(path.dirname(physicalLive), true);
+}
+
 /**
  * 2-phase durable commit:
  * 1. Write + fsync `committing` (file + dir).
- * 2. Write + fsync `committed` (file + dir).
- * 3. Unlink `committing` + dir-fsync.
- * If step 2 or 3 fails or the process dies while `committing` is present, a fresh
- * process detects `committing` on disk and fails closed as an AMBIGUOUS commit
- * (keeping manifests and backup images intact), never skipping recovery on `committed` alone.
+ * 2. Checkpoint WAL & file+dir sync every live DB in the captured pair.
+ * 3. Write + fsync pair-bound `committed` JSON (file + dir).
+ * Once step 3 completes, both the DB pair and its pair-bound `committed` proof are
+ * durable on disk; any subsequent cleanup (unlinking `committing`, manifests, images,
+ * and finally `committed`) is cleanup-only and never restores over the committed pair.
  */
 function commitRunDurably(manifest: PairRollbackManifest): void {
   const committingPath = resolveCommittingPath(manifest.backupDir);
   const committedPath = resolveCommittedPath(manifest.backupDir);
   writeDurableMarker(manifest.backupDir, committingPath, `${manifest.runId}\n`);
-  // Explicitly file+dir sync every database in the pair before publishing `committed`,
-  // so once `committed` is file+dir synced, nothing a later cleanup EIO touches can make success false.
   for (const entry of manifest.entries) {
-    fsyncPath(entry.physicalLive);
-    fsyncPath(path.dirname(entry.physicalLive), true);
+    checkpointAndSyncLiveDatabase(entry.physicalLive);
   }
   const committedPayload: CommittedRecord = {
     v: 1,
@@ -286,9 +295,6 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
     if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
       continue;
     }
-    if (isDurablyCommittedRun(candidateDir, runId)) {
-      continue;
-    }
     const inner = resolveInnerManifestPath(candidateDir);
     const innerStat = fs.lstatSync(inner, { throwIfNoEntry: false });
     if (innerStat?.isFile() && !innerStat.isSymbolicLink()) {
@@ -298,28 +304,6 @@ function findInnerManifestPath(resolvedStateDir: string): string | undefined {
   return undefined;
 }
 
-function isTopLevelManifestCommitted(resolvedStateDir: string, topLevelPath: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(topLevelPath, "utf8"));
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      "runId" in parsed &&
-      typeof parsed.runId === "string" &&
-      UUID_RE.test(parsed.runId)
-    ) {
-      const expectedBackupDir = path.join(
-        resolvedStateDir,
-        `${PAIR_ROLLBACK_DIR_PREFIX}${parsed.runId}`,
-      );
-      return isDurablyCommittedRun(expectedBackupDir, parsed.runId);
-    }
-  } catch {
-    // Unreadable/corrupt top-level manifest must fail closed, not be treated as committed.
-  }
-  return false;
-}
-
 function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): boolean {
   return (fs.statSync(`${physicalPath}${suffix}`, { throwIfNoEntry: false })?.size ?? 0) > 0;
 }
@@ -327,10 +311,9 @@ function hasNonEmptySidecar(physicalPath: string, suffix: "-wal" | "-journal"): 
 function readPairRollbackManifest(stateDir: string): PairRollbackManifest | undefined {
   const resolvedStateDir = path.resolve(stateDir);
   const topLevelPath = resolveManifestPath(resolvedStateDir);
-  const manifestPath =
-    fs.existsSync(topLevelPath) && !isTopLevelManifestCommitted(resolvedStateDir, topLevelPath)
-      ? topLevelPath
-      : findInnerManifestPath(resolvedStateDir);
+  const manifestPath = fs.existsSync(topLevelPath)
+    ? topLevelPath
+    : findInnerManifestPath(resolvedStateDir);
   if (!manifestPath) {
     return undefined;
   }
@@ -413,9 +396,6 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
       sha256: item.sha256,
     });
   }
-  if (isDurablyCommittedRun(expectedBackupDir, parsed.runId, entries)) {
-    return undefined;
-  }
   return {
     v: 1,
     runId: parsed.runId,
@@ -426,8 +406,7 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
 
 export function hasPendingNonTrialPairRollback(stateDir: string): boolean {
   const resolvedStateDir = path.resolve(stateDir);
-  const topLevelPath = resolveManifestPath(resolvedStateDir);
-  if (fs.existsSync(topLevelPath) && !isTopLevelManifestCommitted(resolvedStateDir, topLevelPath)) {
+  if (fs.existsSync(resolveManifestPath(resolvedStateDir))) {
     return true;
   }
   return findInnerManifestPath(resolvedStateDir) !== undefined;
@@ -538,9 +517,30 @@ export async function restoreNonTrialPairRollback(
   if (!manifest) {
     return false;
   }
+  const committedPath = resolveCommittedPath(manifest.backupDir);
+  if (hasRegularFile(committedPath)) {
+    const verified = readVerifiedCommittedRecord(
+      manifest.backupDir,
+      manifest.runId,
+      manifest.entries,
+    );
+    if (!verified) {
+      throw new Error(
+        `Paired upgrade committed record in ${manifest.backupDir} is unreadable or does not match the captured pair. Activation stays stopped with manifests and pre-upgrade images preserved.`,
+      );
+    }
+    // Pair-bound `committed` matches the exact captured pair (DBs were checkpointed & synced
+    // before `committed` was published). Whether `committing` is present or absent, this is
+    // cleanup-only — never restore over the committed pair!
+    log.info(
+      `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
+    );
+    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log);
+    return false;
+  }
   if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
     throw new Error(
-      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (durability of commit record was not proven). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery to restore or settle.`,
+      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery to restore or settle.`,
     );
   }
   for (const entry of manifest.entries) {
