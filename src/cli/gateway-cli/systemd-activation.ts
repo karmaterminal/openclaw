@@ -10,6 +10,7 @@ import {
 import { DoctorMaintenanceRefusalError } from "../../infra/update-doctor-result.js";
 import type { RuntimeEnv } from "../../runtime.js";
 import type { OpenClawDatabaseSchemaPreflight } from "../../state/openclaw-database-preflight.types.js";
+import { closeOpenClawStateDatabaseAsync } from "../../state/openclaw-state-db.js";
 import { isOpenClawStateWriteContentionError } from "../../state/openclaw-state-ownership.js";
 import { readOwnGatewayServiceCommand } from "../run-main-service-installation.js";
 
@@ -195,6 +196,7 @@ export async function prepareSystemdGatewayActivation(params: {
               { cause: statePrep.failure },
             );
           }
+          await closeOpenClawStateDatabaseAsync();
           completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
         } catch (fallbackError) {
           if (prepared.pairRollback) {

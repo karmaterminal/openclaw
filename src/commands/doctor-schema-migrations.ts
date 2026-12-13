@@ -22,6 +22,7 @@ import {
 import { repairDoctorStateSchemaAsync } from "../state/openclaw-state-db-doctor-repair.js";
 import { isStatePostgres } from "../state/openclaw-state-db-engine.js";
 import {
+  closeOpenClawStateDatabaseAsync,
   openOpenClawStateDatabaseForDoctor,
   prepareOpenClawStateDatabaseSchema,
 } from "../state/openclaw-state-db.js";
@@ -193,6 +194,7 @@ export async function prepareDoctorDatabaseMigrations(
     if (!migrations?.length) {
       await prepareUpdateAgentAdditiveSchemas(params, result.changes);
       if (!params.deferPairRollbackCompletion) {
+        await closeOpenClawStateDatabaseAsync();
         completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
         return result;
       }
@@ -310,6 +312,7 @@ export async function prepareDoctorDatabaseMigrations(
       );
     }
     if (!params.deferPairRollbackCompletion) {
+      await closeOpenClawStateDatabaseAsync();
       completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
     }
   } catch (migrationError) {
