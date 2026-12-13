@@ -615,7 +615,7 @@ it("refuses commit without mutating a replacement file when the path is swapped 
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   const physB = fs.realpathSync.native(dbB);
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation((loc, opts, expectedId) => {
-    if (String(loc).includes(encodeURI(physB)) || String(loc) === physB) {
+    if (loc.includes(encodeURI(physB)) || loc === physB) {
       fs.renameSync(physB, savedOrig);
       fs.renameSync(replacement, physB);
       fs.renameSync(`${replacement}-wal`, `${physB}-wal`);

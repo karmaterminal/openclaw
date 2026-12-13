@@ -277,7 +277,7 @@ function assertSqliteHandleMatchesInode(
       matchedExpected = true;
       continue;
     }
-    let linkTarget = "";
+    let linkTarget: string;
     try {
       linkTarget = fs.readlinkSync(procPath);
     } catch {
