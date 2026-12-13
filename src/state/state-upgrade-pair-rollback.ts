@@ -989,7 +989,7 @@ export async function restoreNonTrialPairRollback(
     log.info(
       `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
     );
-    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log, committedIdentities);
+    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log, undefined, committedIdentities);
     return false;
   }
   if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
