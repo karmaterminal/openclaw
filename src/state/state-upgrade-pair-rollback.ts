@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { formatErrorMessage } from "../infra/errors.js";
@@ -128,7 +128,18 @@ type CommittedRecord = {
   readonly runId: string;
   readonly entries: readonly CommittedRecordEntry[];
   readonly dirSynced?: boolean;
+  readonly payloadSha256?: string;
 };
+
+function computeCommittedPayloadSha256(payload: {
+  readonly v: 1;
+  readonly runId: string;
+  readonly entries: readonly CommittedRecordEntry[];
+}): string {
+  return createHash("sha256")
+    .update(JSON.stringify({ v: payload.v, runId: payload.runId, entries: payload.entries }))
+    .digest("hex");
+}
 
 function readVerifiedCommittedRecord(
   backupDir: string,
@@ -159,8 +170,17 @@ function readVerifiedCommittedRecord(
   ) {
     return undefined;
   }
-  if (options?.requireDirSynced && (!("dirSynced" in parsed) || parsed.dirSynced !== true)) {
-    return undefined;
+  if (options?.requireDirSynced) {
+    if (!("dirSynced" in parsed) || parsed.dirSynced !== true) {
+      return undefined;
+    }
+    if (
+      !("payloadSha256" in parsed) ||
+      typeof parsed.payloadSha256 !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(parsed.payloadSha256)
+    ) {
+      return undefined;
+    }
   }
   const entries: CommittedRecordEntry[] = [];
   for (const item of parsed.entries) {
@@ -202,6 +222,12 @@ function readVerifiedCommittedRecord(
       }
     }
   }
+  if (options?.requireDirSynced) {
+    const expectedSha = computeCommittedPayloadSha256({ v: 1, runId: expectedRunId, entries });
+    if ((parsed as { payloadSha256?: unknown }).payloadSha256 !== expectedSha) {
+      return undefined;
+    }
+  }
   return { v: 1, runId: expectedRunId, entries };
 }
 
@@ -210,11 +236,34 @@ function isAmbiguousCommitRun(backupDir: string): boolean {
   return hasRegularFile(resolveCommittingPath(backupDir));
 }
 
+function writeAllSync(fd: number, bytes: Buffer, pathname: string): void {
+  let offset = 0;
+  while (offset < bytes.length) {
+    const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset);
+    if (written <= 0) {
+      throw new Error(`Short write on ${pathname}: wrote ${offset} of ${bytes.length} bytes.`);
+    }
+    offset += written;
+  }
+  const stat = fs.fstatSync(fd);
+  if (stat.size !== bytes.length) {
+    throw new Error(
+      `Length mismatch after write on ${pathname}: expected ${bytes.length} bytes, got ${stat.size}.`,
+    );
+  }
+}
+
 function writeDurableMarker(backupDir: string, pathname: string, content: string): void {
   const tmp = `${pathname}.tmp-${process.pid}`;
+  const bytes = Buffer.from(content, "utf8");
   try {
-    fs.writeFileSync(tmp, content, { mode: 0o600 });
-    fsyncPath(tmp);
+    const fd = fs.openSync(tmp, "w", 0o600);
+    try {
+      writeAllSync(fd, bytes, tmp);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, pathname);
     fsyncPath(backupDir, true);
   } catch (error) {
@@ -694,28 +743,25 @@ function commitRunDurably(
           );
         }
       }
-      // Two-phase `commit-verified` seal:
-      // 1. Rename + dir-fsync with `dirSynced: false` (NOT admissible on restart!). If dir-fsync
-      //    throws EIO — even with immediate SIGKILL before unlink or EIO on unlink — restart sees
-      //    `dirSynced: false` and ALWAYS HOLDS with 2/2 recovery images preserved.
-      // 2. Only AFTER dir-fsync succeeds, seal `dirSynced: true` in-place + fsync(fd).
+      // Two-phase `commit-verified` seal (both phases via temp -> writeAllSync -> fsync -> rename -> dir-fsync):
+      // 1. Publish `dirSynced: false` (NOT admissible on restart) and dir-fsync `backupDir`.
+      // 2. Write `{ ...committedPayload, dirSynced: true, payloadSha256 }` to a temp file,
+      //    fsync the temp file BEFORE rename (so seal-file fsync EIO + immediate SIGKILL leaves
+      //    `commit-verified` at `dirSynced: false` -> HOLD with 2/2 images!), then rename + dir-fsync.
       writeDurableMarker(
         manifest.backupDir,
         verifiedPath,
         JSON.stringify({ ...committedPayload, dirSynced: false }),
       );
-      const sealFd = fs.openSync(verifiedPath, "r+");
-      try {
-        const sealedBytes = Buffer.from(
-          JSON.stringify({ ...committedPayload, dirSynced: true }),
-          "utf8",
-        );
-        fs.ftruncateSync(sealFd, 0);
-        fs.writeSync(sealFd, sealedBytes, 0, sealedBytes.length, 0);
-        fs.fsyncSync(sealFd);
-      } finally {
-        fs.closeSync(sealFd);
-      }
+      writeDurableMarker(
+        manifest.backupDir,
+        verifiedPath,
+        JSON.stringify({
+          ...committedPayload,
+          dirSynced: true,
+          payloadSha256: computeCommittedPayloadSha256(committedPayload),
+        }),
+      );
     } catch (postPublishError) {
       // FIRST: retract any run-owned `commit-verified` marker BEFORE writing `commit-rejected`,
       // so even if the process is SIGKILLed as `commit-rejected` begins writing (e.g. after a
