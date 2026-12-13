@@ -457,7 +457,7 @@ it("checkpoints WAL and fsyncs both DB main files and parent dirs strictly BEFOR
   expect(dirBIdx).toBeLessThan(committedTmpIdx);
 });
 
-it("holds SQLite writer exclusion across both pair members until committed is published", async () => {
+it("holds POSIX SQLite writer exclusion against an external exclusive-WAL process until committed is published", async () => {
   const stateDir = makeTempDir("pair-rollback-writer-fence-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -467,26 +467,29 @@ it("holds SQLite writer exclusion across both pair members until committed is pu
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
 
-  let writerBlockedOnA = false;
-  let writerBlockedOnB = false;
+  let externalBlockedOnA = false;
+  let externalBlockedOnB = false;
   const realRename = fs.renameSync;
   vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
     if (String(dst).endsWith("committed")) {
-      // At the exact moment `committed` is being published, an independent SQLite writer
-      // must be blocked by SQLite writer exclusion on BOTH members of the pair!
+      // Spawn a REAL external process attempting an exclusive-mode WAL write on BOTH members.
+      // Closing any separate fsync fd on POSIX would drop fcntl locks and admit this writer!
       for (const [target, mark] of [
-        [dbA, () => (writerBlockedOnA = true)],
-        [dbB, () => (writerBlockedOnB = true)],
+        [dbA, () => (externalBlockedOnA = true)],
+        [dbB, () => (externalBlockedOnB = true)],
       ] as const) {
-        using probe = new DatabaseSync(target);
-        probe.exec("PRAGMA busy_timeout = 0;");
-        try {
-          probe.exec("BEGIN IMMEDIATE;");
-          probe.exec("ROLLBACK;");
-        } catch (err) {
-          if (/locked|busy/i.test(String(err))) {
-            mark();
-          }
+        const probe = spawnSync(
+          process.execPath,
+          [
+            "-e",
+            `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(target)});
+             db.exec("PRAGMA busy_timeout = 0; PRAGMA locking_mode = EXCLUSIVE;");
+             db.exec("BEGIN IMMEDIATE; UPDATE marker SET label = 'external-sneak'; COMMIT;");`,
+          ],
+          { encoding: "utf8" },
+        );
+        if (probe.status !== 0 && /locked|busy/i.test(probe.stderr)) {
+          mark();
         }
       }
     }
@@ -495,8 +498,28 @@ it("holds SQLite writer exclusion across both pair members until committed is pu
 
   completeNonTrialPairRollback(rollback, { warn: () => {} });
   vi.restoreAllMocks();
-  expect(writerBlockedOnA).toBe(true);
-  expect(writerBlockedOnB).toBe(true);
+  expect(externalBlockedOnA).toBe(true);
+  expect(externalBlockedOnB).toBe(true);
+  expect(readMarker(dbA)).toBe("before-a");
+  expect(readMarker(dbB)).toBe("before-b");
+});
+
+it("refuses commit and does not recreate an empty database when a live member is missing", async () => {
+  const stateDir = makeTempDir("pair-rollback-commit-missing-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  fs.rmSync(dbB, { force: true });
+
+  expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+    /missing|verified destination/i,
+  );
+  expect(fs.existsSync(dbB)).toBe(false);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
 });
 
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
