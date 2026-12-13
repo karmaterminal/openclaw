@@ -252,7 +252,27 @@ function assertLiveDestinationsMatch(entries: readonly PairRollbackEntry[]): voi
  *    then write + fsync pair-bound `committed` JSON (file + dir).
  * 4. Release all `BEGIN IMMEDIATE` locks only after `committed` is durably published.
  */
+function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = false): void {
+  const fd = fs.openSync(pathname, directory ? "r" : "r+");
+  retainedFds.push(fd);
+  try {
+    fs.fsyncSync(fd);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (
+      !(
+        process.platform === "win32" &&
+        directory &&
+        (code === "EISDIR" || code === "EPERM" || code === "EACCES")
+      )
+    ) {
+      throw error;
+    }
+  }
+}
+
 function commitRunDurably(manifest: PairRollbackManifest): void {
+  assertLiveDestinationsMatch(manifest.entries);
   const committingPath = resolveCommittingPath(manifest.backupDir);
   const committedPath = resolveCommittedPath(manifest.backupDir);
   writeDurableMarker(manifest.backupDir, committingPath, `${manifest.runId}\n`);
@@ -260,6 +280,7 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
     a.physicalLive.localeCompare(b.physicalLive),
   );
   const lockedHandles: Array<ReturnType<typeof openNodeSqliteDatabase>> = [];
+  const retainedFds: number[] = [];
   try {
     for (const entry of sortedEntries) {
       const db = openNodeSqliteDatabase(entry.physicalLive);
@@ -268,9 +289,12 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
     }
     for (const entry of sortedEntries) {
       const walPath = `${entry.physicalLive}-wal`;
-      fsyncPath(entry.physicalLive);
+      // Retain every opened file descriptor until AFTER `committed` is published:
+      // on POSIX, closing ANY descriptor to a file drops all fcntl locks held by
+      // this process on that inode, including SQLite's BEGIN IMMEDIATE writer lock.
+      fsyncAndRetainFd(entry.physicalLive, retainedFds);
       if (fs.existsSync(walPath)) {
-        fsyncPath(walPath);
+        fsyncAndRetainFd(walPath, retainedFds);
       }
       fsyncPath(path.dirname(entry.physicalLive), true);
     }
@@ -290,19 +314,29 @@ function commitRunDurably(manifest: PairRollbackManifest): void {
           db.exec("ROLLBACK;");
         }
       } catch {
-        // Best-effort rollback of read-only fence transaction before close.
-      } finally {
+        // Best-effort rollback of fence transaction before close.
+      }
+      try {
         if (db.isOpen) {
           db.close();
         }
+      } catch {
+        // Guard every close so one throw cannot skip rollback/close of remaining handles.
+      }
+    }
+    for (const fd of retainedFds) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Best-effort close of retained fsync descriptors after publication.
       }
     }
   }
 }
 
 /**
- * Ordered post-commit cleanup: first unlink `committing` (+ dir-fsync), then unlink
- * top-level manifest, then inner manifest.json (+ dir-fsync), then images/restoring
+ * Ordered post-commit cleanup: first verify live destinations, then unlink `committing`
+ * (+ dir-fsync), top-level manifest, inner manifest.json (+ dir-fsync), images/restoring
  * (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
  * Partial cleanup can never remove `committed` while `manifest.json` is still selectable.
  */
@@ -313,6 +347,7 @@ function cleanupCommittedRunBestEffort(
   label = "Paired state upgrade completed",
 ): void {
   try {
+    assertLiveDestinationsMatch(manifest.entries);
     fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
