@@ -1,9 +1,11 @@
+import { resolveStateDir } from "../config/paths.js";
 import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { runSqliteIntegrityOperationSync } from "../infra/sqlite-integrity.js";
 import { resolveSqliteInspectionSignal } from "../infra/sqlite-readonly-worker-context.js";
+import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import {
   hasUpdateDoctorMigrationCapture,
   runUpdateSqliteMigrationAsync,
@@ -25,6 +27,7 @@ import {
   prepareOpenClawStateDatabaseSchema,
 } from "../state/openclaw-state-db.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import { completeDoctorMigrationBackups } from "./doctor-migration-backup-artifacts.js";
 import { backupDoctorMigrationDatabases } from "./doctor-migration-backup.js";
 
@@ -79,19 +82,31 @@ async function prepareUpdateAgentAdditiveSchemas(
 export async function prepareDoctorDatabaseMigrations(
   params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
 ) {
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(resolveStateDir(params.env));
+  if (historicalHold) {
+    throw new Error(historicalHold);
+  }
   if (!agentEngineInput() && params.pendingMigrations?.length) {
     for (const migration of params.pendingMigrations) {
       if (
         migration.kind === "agent" &&
         migration.foundVersion === AGENT_TOOL_USAGE_SCHEMA_VERSION
       ) {
-        using database = openNodeSqliteDatabase(migration.path, { readOnly: true });
-        resolveAgentSchema42Lineage(
-          database,
-          migration.path,
-          migration.foundVersion,
-          OPENCLAW_AGENT_SCHEMA_SQL,
-        );
+        // Inspect lineage on a coherent private copy (never open the live DB/sidecars before backup).
+        const prepared = await prepareSqliteReadOnlyLocation(migration.path, {
+          preserveSourceArtifacts: true,
+        });
+        try {
+          using database = openNodeSqliteDatabase(prepared.pathname, { readOnly: true });
+          resolveAgentSchema42Lineage(
+            database,
+            migration.path,
+            migration.foundVersion,
+            OPENCLAW_AGENT_SCHEMA_SQL,
+          );
+        } finally {
+          prepared.cleanup();
+        }
       }
     }
   }
