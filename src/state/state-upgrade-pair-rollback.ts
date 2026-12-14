@@ -5,6 +5,7 @@ import { hasErrnoCode } from "../infra/errno.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import {
   acquireSqliteInodeExclusiveOpenGate,
+  listPendingSqliteInodeOpenGateReleaseKeys,
   openNodeSqliteDatabase,
   resolveExistingSqliteFileUri,
   resolveImmutableSqliteFileUri,
@@ -1298,12 +1299,33 @@ export async function restoreNonTrialPairRollback(
   options?: { allowAmbiguousCommit?: boolean },
 ): Promise<boolean> {
   const resolvedStateDir = path.resolve(stateDir);
-  // Drain any retryable open-gate release from an earlier transient EIO in this process
-  // before recovery or post-commit verification opens the live databases.
-  retryPendingSqliteInodeOpenGateReleases();
   const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
+    const unrelatedPending = listPendingSqliteInodeOpenGateReleaseKeys();
+    if (unrelatedPending.length > 0) {
+      log.warn?.(
+        `Unrelated pending SQLite open-gate releases remain tracked for retry (${unrelatedPending.join(", ")}); not blocking ${resolvedStateDir}.`,
+      );
+    }
     return false;
+  }
+  // Drain only pending open-gate releases for the inodes THIS stateDir's manifest needs,
+  // so a persistent fault on an unrelated directory's inode does not refuse recovery here.
+  const neededIdentities: Array<{ dev: bigint; ino: bigint }> = [];
+  for (const entry of manifest.entries) {
+    for (const candidatePath of [entry.physicalLive, entry.live]) {
+      const stat = fs.lstatSync(candidatePath, { bigint: true, throwIfNoEntry: false });
+      if (stat) {
+        neededIdentities.push({ dev: stat.dev, ino: stat.ino });
+      }
+    }
+  }
+  retryPendingSqliteInodeOpenGateReleases(neededIdentities);
+  const remainingPending = listPendingSqliteInodeOpenGateReleaseKeys();
+  if (remainingPending.length > 0) {
+    log.warn?.(
+      `Unrelated pending SQLite open-gate releases remain tracked for retry (${remainingPending.join(", ")}); proceeding with ${resolvedStateDir}.`,
+    );
   }
   if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
     throw new Error(

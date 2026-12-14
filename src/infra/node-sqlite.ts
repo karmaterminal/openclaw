@@ -99,11 +99,24 @@ function getPendingGateReleases(): Map<string, () => void> {
   return resolveGlobalSingleton(PENDING_GATE_RELEASES_KEY, () => new Map<string, () => void>());
 }
 
-/** Retry any previously failed gate releases in this process before starting recovery or a new commit. */
-export function retryPendingSqliteInodeOpenGateReleases(): void {
+/**
+ * Retry previously failed gate releases in this process. When `identities` is supplied,
+ * only retries pending releases for those specific `(dev, ino)` keys so a persistent fault
+ * on one directory's inode does not block recovery of an unrelated directory.
+ */
+export function retryPendingSqliteInodeOpenGateReleases(
+  identities?: ReadonlyArray<{ dev: bigint; ino: bigint }>,
+): void {
   const pending = getPendingGateReleases();
+  const keys = identities
+    ? Array.from(new Set(identities.map((id) => `${id.dev}:${id.ino}`)))
+    : Array.from(pending.keys());
   let firstError: Error | undefined;
-  for (const retry of Array.from(pending.values())) {
+  for (const key of keys) {
+    const retry = pending.get(key);
+    if (!retry) {
+      continue;
+    }
     try {
       retry();
     } catch (error) {
@@ -113,6 +126,10 @@ export function retryPendingSqliteInodeOpenGateReleases(): void {
   if (firstError !== undefined) {
     throw firstError;
   }
+}
+
+export function listPendingSqliteInodeOpenGateReleaseKeys(): string[] {
+  return Array.from(getPendingGateReleases().keys());
 }
 
 let cachedProcessInstanceId: string | undefined;
@@ -162,30 +179,110 @@ type OwnedGateLockEntry = {
   claimPath?: string;
 };
 
+function writeAllToFdSync(fd: number, payload: Buffer): void {
+  let offset = 0;
+  while (offset < payload.length) {
+    const written = fs.writeSync(fd, payload, offset, payload.length - offset);
+    if (written <= 0) {
+      throw new Error(
+        `Short write while writing SQLite open-gate receipt (${offset}/${payload.length} bytes).`,
+      );
+    }
+    offset += written;
+  }
+}
+
+function withGatePathMutex<T>(lockPath: string, fn: () => T): T {
+  const mutexPath = `${lockPath}.mutex`;
+  const deadline = Date.now() + 5_000;
+  let mutexFd: number | undefined;
+  for (;;) {
+    try {
+      mutexFd = fs.openSync(mutexPath, "wx", 0o600);
+      break;
+    } catch (error) {
+      if (hasErrnoCode(error, "EEXIST")) {
+        if (Date.now() >= deadline) {
+          throw new Error(`Timed out waiting for SQLite open-gate mutex ${mutexPath}.`, {
+            cause: error,
+          });
+        }
+        try {
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
+        } catch {
+          // SharedArrayBuffer unavailable; fall back to immediate retry.
+        }
+        continue;
+      }
+      throw error;
+    }
+  }
+  let fnThrew = false;
+  let result!: T;
+  let mutexRemoveError: Error | undefined;
+  try {
+    fs.closeSync(mutexFd);
+    mutexFd = undefined;
+    result = fn();
+  } catch (error) {
+    fnThrew = true;
+    throw error;
+  } finally {
+    if (mutexFd !== undefined) {
+      try {
+        fs.closeSync(mutexFd);
+      } catch {
+        // Best-effort close before releasing mutex.
+      }
+    }
+    try {
+      fs.rmSync(mutexPath, { force: true });
+    } catch (rmError) {
+      if (fnThrew) {
+        console.warn(
+          `[openclaw] Failed to remove SQLite open-gate mutex ${mutexPath} after error; mutex file remains for cleanup: ${rmError instanceof Error ? rmError.message : String(rmError)}`,
+        );
+      } else {
+        mutexRemoveError = rmError instanceof Error ? rmError : new Error(String(rmError));
+      }
+    }
+  }
+  if (mutexRemoveError !== undefined) {
+    throw mutexRemoveError;
+  }
+  return result;
+}
+
 function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
   // If a prior attempt already claimed `entry.lockPath` to `entry.claimPath` and then
   // failed during `rmSync` or `linkSync` restoration, retry THAT EXACT `claimPath`
   // rather than generating a new claim name and abandoning the original claim file.
   if (!entry.claimPath) {
-    // Compare identity BEFORE moving anything so a foreign/successor file already
-    // occupying `entry.lockPath` is never displaced off its canonical name.
-    const preCheck = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
-    if (!preCheck) {
-      return;
-    }
-    if (preCheck.dev !== entry.lockDev || preCheck.ino !== entry.lockIno) {
-      return;
-    }
-    const nextClaim = `${entry.lockPath}.releasing-${randomUUID()}`;
-    try {
-      fs.renameSync(entry.lockPath, nextClaim);
-    } catch (error) {
-      if (hasErrnoCode(error, "ENOENT")) {
+    // Serialize identity check + atomic move against every acquirer in this process
+    // (including worker_threads isolates) via the process-scoped O_EXCL mutex file so
+    // no successor can publish between `lstatSync` and `renameSync`.
+    withGatePathMutex(entry.lockPath, () => {
+      const preCheck = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
+      if (!preCheck) {
         return;
       }
-      throw error;
+      if (preCheck.dev !== entry.lockDev || preCheck.ino !== entry.lockIno) {
+        return;
+      }
+      const nextClaim = `${entry.lockPath}.releasing-${randomUUID()}`;
+      try {
+        fs.renameSync(entry.lockPath, nextClaim);
+      } catch (error) {
+        if (hasErrnoCode(error, "ENOENT")) {
+          return;
+        }
+        throw error;
+      }
+      entry.claimPath = nextClaim;
+    });
+    if (!entry.claimPath) {
+      return;
     }
-    entry.claimPath = nextClaim;
   }
   const claimPath = entry.claimPath;
   const claimed = fs.lstatSync(claimPath, { bigint: true, throwIfNoEntry: false });
@@ -194,9 +291,23 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
     return;
   }
   if (claimed.dev !== entry.lockDev || claimed.ino !== entry.lockIno) {
-    // Foreign claim raced into `lockPath` between preCheck and renameSync: restore it
-    // to `entry.lockPath` BEFORE unlinking `claimPath` (never discarding a foreign claim).
-    fs.linkSync(claimPath, entry.lockPath);
+    // Foreign file occupies `claimPath`: restore it to `entry.lockPath` BEFORE unlinking
+    // `claimPath`. If a prior retry already restored it and then failed on `rmSync`,
+    // `linkSync` returns `EEXIST` — accept that ONLY when `entry.lockPath` proves to be
+    // the exact `(claimed.dev, claimed.ino)` inode, never a different successor.
+    withGatePathMutex(entry.lockPath, () => {
+      try {
+        fs.linkSync(claimPath, entry.lockPath);
+      } catch (error) {
+        if (!hasErrnoCode(error, "EEXIST")) {
+          throw error;
+        }
+        const existing = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
+        if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
+          throw error;
+        }
+      }
+    });
     fs.rmSync(claimPath, { force: true });
     entry.claimPath = undefined;
     return;
@@ -251,29 +362,33 @@ export function acquireSqliteInodeExclusiveOpenGate(
           const lockStat = fs.fstatSync(privateFd, { bigint: true });
           lockDev = lockStat.dev;
           lockIno = lockStat.ino;
-          fs.writeSync(privateFd, `${process.pid}\n`);
+          writeAllToFdSync(privateFd, Buffer.from(`${process.pid}\n`, "utf8"));
         } finally {
           fs.closeSync(privateFd);
           privateFd = undefined;
         }
-        // Atomically publish to the canonical lockPath via POSIX link(2) (fails with EEXIST
-        // if another owner holds it, and `(lockDev, lockIno)` is already proven by construction!).
-        try {
-          fs.linkSync(privatePath, entry.lockPath);
-        } catch (error) {
-          if (hasErrnoCode(error, "EEXIST")) {
-            throw new Error(
-              `SQLite exclusive open gate is already held for inode ${key} in this process.`,
-              { cause: error },
-            );
+        // Atomically publish to the canonical lockPath via POSIX link(2) under the
+        // process-scoped mutex (serializes with any concurrent cleanup across isolates).
+        withGatePathMutex(entry.lockPath, () => {
+          try {
+            fs.linkSync(privatePath, entry.lockPath);
+          } catch (error) {
+            if (hasErrnoCode(error, "EEXIST")) {
+              throw new Error(
+                `SQLite exclusive open gate is already held for inode ${key} in this process.`,
+                { cause: error },
+              );
+            }
+            throw error;
           }
-          throw error;
-        }
+        });
       } finally {
         try {
           fs.rmSync(privatePath, { force: true });
-        } catch {
-          // Best-effort removal of attempt-private staging hardlink.
+        } catch (cleanupError) {
+          console.warn(
+            `[openclaw] Failed to remove private SQLite open-gate staging file ${privatePath}; orphan staging file remains for cleanup (does not fence canonical gate ${entry.lockPath}): ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+          );
         }
       }
       const owned: OwnedGateLockEntry = {
