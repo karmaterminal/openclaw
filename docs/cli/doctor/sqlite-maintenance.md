@@ -95,9 +95,16 @@ authorization to overwrite either live database.
      `<state-dir>/.upgrade-pair-rollback-restoring`. Verify every text marker
      matches `manifest.runId`.
    - **Branch A — Valid, agreeing seal (`committed`, `commit-verified`, and
-     `seal-verified` all present, valid, and identical payloads)**: **DO NOT
-     overwrite either live database.** Verify live destinations and integrity,
-     and let `openclaw doctor` / Gateway settle the manifest (retaining backups).
+     `seal-verified` all present, valid, and agreeing on common fields)**:
+     compare the common pair-binding fields (`v`, `runId`, and for each
+     `entries[]` item: `live`, `physicalLive`, `backup`, `size`, `sha256`,
+     `liveDev`, `liveIno`, `liveSize`, `liveSha256`) across all three files,
+     and verify `dirSynced === true` and `payloadSha256` on `commit-verified`
+     and `seal-verified` (note: `committed` intentionally omits `dirSynced`
+     and `payloadSha256`; do **not** compare whole-file JSON equality). **DO
+     NOT overwrite either live database.** Verify live destinations and
+     integrity, and let `openclaw doctor` / Gateway settle the manifest
+     (retaining backups).
    - **Branch B — Contradictory seal, partial seal (`committed` without both
      verified records or vice versa), `commit-rejected`, wrong-run marker, or
      any uncertainty**: **DO NOT overwrite either live database.** Keep all
@@ -106,6 +113,24 @@ authorization to overwrite either live database.
      contradiction)**: verify every backup file's byte size and SHA-256 checksum
      against `manifest.json`, and verify every destination `physicalLive` path
      (real regular file, not a symlink) before proceeding to step 3.
+   - **Branch D — Half-retired `CLEANUP DEBT` archive (`.upgrade-pair-rollback-<runId>/`
+     containing `retiring`, `settled` with `"cleanupDebt": true`, or leftover
+     archive files without a clean `settled` inventory)**: **DO NOT overwrite
+     either live database** (the live pair already committed). Verify live
+     database integrity (`PRAGMA integrity_check`), reconcile remaining files
+     in the archive directory, and remove the archive directory offline.
+   - **Branch E — Orphan `<state-dir>/.upgrade-pair-rollback-restoring` fence
+     (no manifest) or historical `.openclaw-upgrade-work-*/plan.json`**: stop
+     and escalate with all files preserved; inspect the live pair offline
+     (`PRAGMA integrity_check` and pair-level schema coherence) before removing
+     any fence or work directory.
+   - **Operator boundary-file constraint**: never unlink, replace, rename away,
+     or restore over `<state-dir>/.openclaw-pair-boundary.sqlite` (created
+     `0600`, never deleted by OpenClaw) while any cooperating participant is
+     running. Note that `0600` on the file does not block unlink/replace by a
+     process with write+search on `<state-dir>` or isolate same-UID writers;
+     per-effect identity re-checks detect observed replacement and `HOLD`, but
+     do not eliminate the check-to-effect race under external interference.
 3. **Establish a durable restart point and replace offline (Branch C only)**:
    - Ensure `<state-dir>/.upgrade-pair-rollback-restoring` (containing
      `<runId>\n`) is durably present on disk BEFORE modifying either live file

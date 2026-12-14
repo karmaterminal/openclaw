@@ -153,20 +153,47 @@ function resolveOpenClawStateDirFromSqlitePath(fsPath: string): string | undefin
 }
 
 function ensureBoundaryDatabaseInitialized(boundaryPath: string): void {
-  if (fs.existsSync(boundaryPath)) {
+  if (fs.lstatSync(boundaryPath, { throwIfNoEntry: false })) {
     return;
   }
-  const sqlite = requireNodeSqlite();
-  const db = new sqlite.DatabaseSync(boundaryPath, { timeout: 2000 });
+  const tmpPath = `${boundaryPath}.init-${randomUUID()}`;
+  let fd: number | undefined;
   try {
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS boundary (id INTEGER PRIMARY KEY); INSERT INTO boundary(id) VALUES (1) ON CONFLICT(id) DO NOTHING;",
-    );
-  } finally {
+    fd = fs.openSync(tmpPath, "wx", 0o600);
+    fs.closeSync(fd);
+    fd = undefined;
+    const sqlite = requireNodeSqlite();
+    const db = new sqlite.DatabaseSync(tmpPath, { timeout: 2000 });
     try {
-      db.close();
+      db.exec(
+        "CREATE TABLE IF NOT EXISTS boundary (id INTEGER PRIMARY KEY); INSERT INTO boundary(id) VALUES (1) ON CONFLICT(id) DO NOTHING;",
+      );
+    } finally {
+      try {
+        db.close();
+      } catch {
+        // Best-effort close after one-time initialization.
+      }
+    }
+    try {
+      fs.linkSync(tmpPath, boundaryPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | undefined)?.code !== "EEXIST") {
+        throw error;
+      }
+    }
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Best-effort close.
+      }
+    }
+    try {
+      fs.rmSync(tmpPath, { force: true });
     } catch {
-      // Best-effort close after one-time initialization.
+      // Best-effort temp cleanup.
     }
   }
 }
@@ -246,7 +273,7 @@ function assertStateDirNotRestoring(stateDir: string): void {
   }
 }
 
-export function acquireStateDirPairBoundaryShared(
+function acquireStateDirPairBoundaryShared(
   stateDir: string,
   exclusiveBoundaryToken?: symbol,
   readOnly?: boolean,
@@ -367,6 +394,7 @@ export function acquireStateDirPairBoundaryShared(
  */
 export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
   token: symbol;
+  assertHeld: () => void;
   release: () => void;
 } {
   const canonicalDir = resolveCanonicalStateDirForBoundary(stateDir);
@@ -428,6 +456,21 @@ export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
   let released = false;
   return {
     token,
+    assertHeld: () => {
+      if (released || slot.exclusiveToken !== token || !slot.identity) {
+        throw new Error(
+          `HOLD: Exclusive SQLite pair boundary for ${canonicalDir} is no longer held; refusing further paired operation.`,
+        );
+      }
+      try {
+        assertBoundaryFileIdentityAndJournalMode(boundaryPath, slot.identity);
+      } catch (error) {
+        throw new Error(
+          `HOLD: Exclusive SQLite pair boundary for ${canonicalDir} lost path/inode identity (${error instanceof Error ? error.message : String(error)}). Refusing to continue or recreate boundary.`,
+          { cause: error },
+        );
+      }
+    },
     release: () => {
       if (released) {
         return;

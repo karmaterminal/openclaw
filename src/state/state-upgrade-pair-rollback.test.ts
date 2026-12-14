@@ -37,6 +37,38 @@ function readMarker(pathname: string): string | undefined {
   return (db.prepare("SELECT label FROM marker").get() as { label: string } | undefined)?.label;
 }
 
+function sealWithoutCleanupForRestartTest(
+  rollback: NonNullable<Awaited<ReturnType<typeof captureNonTrialPairRollback>>>,
+  options?: { simulateOwnerExit?: boolean },
+): void {
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const s = String(target);
+    if (
+      rollback.manifest.entries.some((entry) => entry.backup === s) ||
+      s.endsWith(`${path.sep}committing`)
+    ) {
+      throw new Error("stop before cleanup");
+    }
+    return realRm(target, opts);
+  });
+  expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+    /HOLD: CLEANUP DEBT|stop before cleanup/i,
+  );
+  vi.restoreAllMocks();
+  fs.rmSync(path.join(rollback.backupDir, "retiring"), { force: true });
+  fs.rmSync(path.join(rollback.backupDir, "settled"), { force: true });
+  if (options?.simulateOwnerExit !== false) {
+    for (const mf of [rollback.manifestPath, path.join(rollback.backupDir, "manifest.json")]) {
+      if (fs.existsSync(mf)) {
+        const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;
+        parsed.ownerProcessInstanceId = "999999999-1";
+        fs.writeFileSync(mf, `${JSON.stringify(parsed, null, 2)}\n`);
+      }
+    }
+  }
+}
+
 function pairTargets(stateDir: string, liveA: string, liveB: string): DatabaseTarget[] {
   return [
     { kind: "state", path: liveA, version: 39, minReader: 39, engine: "sqlite" },
@@ -293,15 +325,22 @@ it("treats EIO on backupDir fsync immediately after unlinking committing as genu
     return realFsync(fd);
   });
 
-  // Live owner warns & succeeds (committed was already file+dir synced before committing unlink).
+  // Live owner reports named CLEANUP DEBT (committed was already file+dir synced before cleanup).
   expect(() =>
     completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
-  ).not.toThrow();
+  ).toThrow(/HOLD: CLEANUP DEBT/i);
   vi.restoreAllMocks();
   expect(injected).toBe(true);
   expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+  for (const mf of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+    if (fs.existsSync(mf)) {
+      const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;
+      parsed.ownerProcessInstanceId = "999999999-1";
+      fs.writeFileSync(mf, `${JSON.stringify(parsed, null, 2)}\n`);
+    }
+  }
 
-  // Fresh process resolves as cleanup-only (finishes cleanup visibly, never restores over migrated DBs).
+  // Fresh process resolves as cleanup-only (never restores over migrated DBs).
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
   expect(readMarker(dbA)).toBe("after-a");
@@ -326,18 +365,8 @@ it("resolves verified pair-bound committed as cleanup-only whether committing is
     b.exec("UPDATE marker SET label = 'after-b'");
   }
 
-  // Stop cleanup right before unlinking `committing` so BOTH `committing` AND verified `committed` remain.
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      const err = new Error("EIO: committing unlink failed") as NodeJS.ErrnoException;
-      err.code = "EIO";
-      throw err;
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  // Stop cleanup right before unlinking backups so BOTH `committing` AND verified `committed` remain.
+  sealWithoutCleanupForRestartTest(rollback!);
   expect(fs.existsSync(path.join(rollback!.backupDir, "committing"))).toBe(true);
   expect(fs.existsSync(path.join(rollback!.backupDir, "committed"))).toBe(true);
 
@@ -600,18 +629,18 @@ it("refuses commit without mutating a replacement file when the path is swapped 
   const decoyFd = fs.openSync(physB, "r+");
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
       if (loc.includes(encodeURI(physB)) || loc === physB) {
         fs.renameSync(physB, savedOrig);
         fs.renameSync(replacement, physB);
         fs.renameSync(`${replacement}-wal`, `${physB}-wal`);
-        const handle = realOpen(loc, opts, expectedId, gateToken);
+        const handle = realOpen(loc, opts, expectedId, gateToken, boundaryToken);
         fs.renameSync(physB, replacement);
         fs.renameSync(`${physB}-wal`, `${replacement}-wal`);
         fs.renameSync(savedOrig, physB);
         return handle;
       }
-      return realOpen(loc, opts, expectedId, gateToken);
+      return realOpen(loc, opts, expectedId, gateToken, boundaryToken);
     },
   );
 
@@ -646,8 +675,8 @@ it("refuses commit when a concurrent open on the same inode creates ambiguous fd
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let collidingFd: number | undefined;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
-      const handle = realOpen(loc, opts, expectedId, gateToken);
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
+      const handle = realOpen(loc, opts, expectedId, gateToken, boundaryToken);
       if (loc.includes(encodeURI(physB)) || loc === physB) {
         // Force a second new fd on the EXACT same inode inside the before/open/after window!
         collidingFd = fs.openSync(physB, "r+");
@@ -764,16 +793,16 @@ it("uniquely identifies SQLite's fd even when SQLite reuses a closed fd number f
   let closed = false;
   let reusedBySqlite = false;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
       if (!closed && (loc.includes(encodeURI(physB)) || loc === physB)) {
         closed = true;
         fs.closeSync(reusableFd);
-        const handle = realOpen(loc, opts, expectedId, gateToken);
+        const handle = realOpen(loc, opts, expectedId, gateToken, boundaryToken);
         const reusedStat = fs.statSync(`/proc/self/fd/${reusableFd}`, { bigint: true });
         reusedBySqlite = reusedStat.dev === expectedB.dev && reusedStat.ino === expectedB.ino;
         return handle;
       }
-      return realOpen(loc, opts, expectedId, gateToken);
+      return realOpen(loc, opts, expectedId, gateToken, boundaryToken);
     },
   );
 
@@ -829,7 +858,7 @@ it("refuses commit without mutating the wrong DB or its WAL in the ambiguous-sin
   let decoyFd: number | undefined;
   let wrongReaderClosed = false;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
       if (loc.includes(encodeURI(physB)) || loc === physB) {
         decoyFd = fs.openSync(physB, "r+");
         const handle = realOpen(
@@ -837,12 +866,13 @@ it("refuses commit without mutating the wrong DB or its WAL in the ambiguous-sin
           opts,
           expectedId,
           gateToken,
+          boundaryToken,
         );
         wrongReader.close();
         wrongReaderClosed = true;
         return handle;
       }
-      return realOpen(loc, opts, expectedId, gateToken);
+      return realOpen(loc, opts, expectedId, gateToken, boundaryToken);
     },
   );
 
@@ -926,7 +956,7 @@ it("refuses any competing in-process openNodeSqliteDatabase call on a gated pair
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let competingOpenError: unknown;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
       if (loc.includes(encodeURI(physB)) || loc === physB) {
         try {
           // Competing in-process caller without the exclusive gate token must be refused!
@@ -936,7 +966,7 @@ it("refuses any competing in-process openNodeSqliteDatabase call on a gated pair
           competingOpenError = error;
         }
       }
-      return realOpen(loc, opts, expectedId, gateToken);
+      return realOpen(loc, opts, expectedId, gateToken, boundaryToken);
     },
   );
 
@@ -963,15 +993,7 @@ it("refuses post-commit restart cleanup and retains recovery images when a live 
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
 
   // Swap dbB to a different inode after `committed` was published, then simulate restart.
   fs.renameSync(replacement, dbB);
@@ -1504,6 +1526,11 @@ it("HOLDS with 2/2 SHA-256-intact images after real SIGKILL at the final seal-fi
       const stateDir = ${JSON.stringify(stateDir)};
       const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const selfStat = fs.readFileSync("/proc/self/stat", "utf8");
+      const selfTicks = selfStat.slice(selfStat.lastIndexOf(")") + 2).trim().split(" ")[19];
+      manifest.ownerProcessInstanceId = String(process.pid) + "-" + selfTicks;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      fs.writeFileSync(path.join(manifest.backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
       const origOpen = fs.openSync;
       const origWrite = fs.writeSync;
       const origFsync = fs.fsyncSync;
@@ -1626,6 +1653,11 @@ it("HOLDS with 2/2 SHA-256-intact images after real SIGKILL at commit-verified f
       const stateDir = ${JSON.stringify(stateDir)};
       const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const selfStat = fs.readFileSync("/proc/self/stat", "utf8");
+      const selfTicks = selfStat.slice(selfStat.lastIndexOf(")") + 2).trim().split(" ")[19];
+      manifest.ownerProcessInstanceId = String(process.pid) + "-" + selfTicks;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      fs.writeFileSync(path.join(manifest.backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
       const origRename = fs.renameSync;
       const origOpen = fs.openSync;
       const origFsync = fs.fsyncSync;
@@ -1696,6 +1728,11 @@ it("re-verifies backupDir fsync on restart after real SIGKILL at seal-verified d
       const stateDir = ${JSON.stringify(stateDir)};
       const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const selfStat = fs.readFileSync("/proc/self/stat", "utf8");
+      const selfTicks = selfStat.slice(selfStat.lastIndexOf(")") + 2).trim().split(" ")[19];
+      manifest.ownerProcessInstanceId = String(process.pid) + "-" + selfTicks;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      fs.writeFileSync(path.join(manifest.backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
       const origRename = fs.renameSync;
       const origOpen = fs.openSync;
       const origFsync = fs.fsyncSync;
@@ -1772,15 +1809,7 @@ it("refuses restart cleanup and retains 2/2 images when commit-verified has even
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith(`${path.sep}committing`)) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
 
   // Append a single trailing space to commit-verified; exact canonical byte check must reject it!
   const verifiedPath = path.join(rollback!.manifest.backupDir, "commit-verified");
@@ -1821,6 +1850,11 @@ it("HOLDS with 2/2 SHA-256-intact images on kill-before-sync + changed-live-cont
       const stateDir = ${JSON.stringify(stateDir)};
       const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const selfStat = fs.readFileSync("/proc/self/stat", "utf8");
+      const selfTicks = selfStat.slice(selfStat.lastIndexOf(")") + 2).trim().split(" ")[19];
+      manifest.ownerProcessInstanceId = String(process.pid) + "-" + selfTicks;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      fs.writeFileSync(path.join(manifest.backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
       const origRename = fs.renameSync;
       const origOpen = fs.openSync;
       const origFsync = fs.fsyncSync;
@@ -1903,6 +1937,11 @@ it("retires recovery images cleanly after transient EIO on seal-verified dir-fsy
       const stateDir = ${JSON.stringify(stateDir)};
       const manifestPath = ${JSON.stringify(rollback!.manifestPath)};
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const selfStat = fs.readFileSync("/proc/self/stat", "utf8");
+      const selfTicks = selfStat.slice(selfStat.lastIndexOf(")") + 2).trim().split(" ")[19];
+      manifest.ownerProcessInstanceId = String(process.pid) + "-" + selfTicks;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      fs.writeFileSync(path.join(manifest.backupDir, "manifest.json"), JSON.stringify(manifest, null, 2));
       const origRename = fs.renameSync;
       const origOpen = fs.openSync;
       const origFsync = fs.fsyncSync;
@@ -1998,8 +2037,8 @@ it("does not drop a held POSIX SQLite record lock on an unrelated candidate inod
   const realOpen = nodeSqlite.openNodeSqliteDatabase;
   let extraFd: number | undefined;
   vi.spyOn(nodeSqlite, "openNodeSqliteDatabase").mockImplementation(
-    (loc, opts, expectedId, gateToken) => {
-      const handle = realOpen(loc, opts, expectedId, gateToken);
+    (loc, opts, expectedId, gateToken, boundaryToken) => {
+      const handle = realOpen(loc, opts, expectedId, gateToken, boundaryToken);
       if (loc.includes(encodeURI(physB)) || loc === physB) {
         extraFd = fs.openSync(physUnrelated, "r");
       }
@@ -2376,8 +2415,18 @@ it("recovers in the same process through production restoreNonTrialPairRollback 
   }
   expect(failedOnce).toBe(true);
 
-  // In the SAME process (no restart!), production recovery (`restoreNonTrialPairRollback`)
-  // retries the pending gate release, verifies the committed pair, and retires cleanly!
+  // In the SAME process (no restart!), retry pending gate release, then verify an exited-owner
+  // restart settles cleanly via production recovery (`restoreNonTrialPairRollback`)!
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys().length).toBeGreaterThan(0);
+  nodeSqlite.retryPendingSqliteInodeOpenGateReleases();
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toEqual([]);
+  for (const mf of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+    if (fs.existsSync(mf)) {
+      const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;
+      parsed.ownerProcessInstanceId = "999999999-1";
+      fs.writeFileSync(mf, `${JSON.stringify(parsed, null, 2)}\n`);
+    }
+  }
   const restored = await restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} });
   expect(restored).toBe(false);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
@@ -2742,16 +2791,8 @@ it("scopes pending gate release drain in restoreNonTrialPairRollback to the requ
       using b2 = new DatabaseSync(dbB2);
       b2.exec("UPDATE marker SET label = 'after-b2'");
     }
-    const realRm = fs.rmSync;
-    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      if (String(target).endsWith("committing")) {
-        throw new Error("stop before cleanup");
-      }
-      return realRm(target, opts);
-    });
-    completeNonTrialPairRollback(rollbackB, { warn: () => {} });
+    sealWithoutCleanupForRestartTest(rollbackB!);
     const warnings2: string[] = [];
-    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => realRm(target, opts));
     await expect(
       restoreNonTrialPairRollback(stateDirB, {
         info: () => {},
@@ -3183,7 +3224,7 @@ it.runIf(process.platform === "linux")(
     const selfStartTicks = selfStat
       .slice(selfStat.lastIndexOf(")") + 2)
       .trim()
-      .split(/\s+/u)[19]!;
+      .split(" ")[19]!;
     expect(path.basename(lockPath1!)).toBe(
       `.openclaw-sqlite-open-gate-${process.pid}-${selfStartTicks}-${stat1.dev}-${stat1.ino}.lock`,
     );
@@ -3372,15 +3413,7 @@ it("refuses backup deletion when committed, commit-verified, and seal-verified p
     b.exec("UPDATE marker SET label = 'after-b'");
   }
   // Stop completion right before cleanup so all 3 durable commit records remain on disk.
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
 
   // Alter `committed`'s first entry `liveSize` by 1 byte so it contradicts commit-verified/seal-verified.
   const committedPath = path.join(rollback!.backupDir, "committed");
@@ -3763,15 +3796,7 @@ it.runIf(process.platform === "linux")(
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
-    const realRm = fs.rmSync;
-    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      if (String(target).endsWith("committing")) {
-        throw new Error("stop before cleanup");
-      }
-      return realRm(target, opts);
-    });
-    completeNonTrialPairRollback(rollback, { warn: () => {} });
-    vi.restoreAllMocks();
+    sealWithoutCleanupForRestartTest(rollback!);
 
     // 1. Unavailable `/proc/self/fd` inspection MUST refuse BEFORE touching manifests or backups!
     const realReaddir = fs.readdirSync;
@@ -3900,13 +3925,23 @@ it.runIf(process.platform === "linux")(
       return realLink(src, dst);
     });
     vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      if (String(target).endsWith("committing")) {
+      const s = String(target);
+      if (rollback!.manifest.entries.some((entry) => entry.backup === s)) {
         throw new Error("stop before cleanup");
       }
       return realRm(target, opts);
     });
-    completeNonTrialPairRollback(rollback, { warn: () => {} });
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /HOLD: CLEANUP DEBT|stop before cleanup/i,
+    );
     vi.restoreAllMocks();
+    fs.rmSync(path.join(rollback!.backupDir, "retiring"), { force: true });
+    fs.rmSync(path.join(rollback!.backupDir, "settled"), { force: true });
+    for (const mf of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+      const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;
+      parsed.ownerProcessInstanceId = "999999999-1";
+      fs.writeFileSync(mf, `${JSON.stringify(parsed, null, 2)}\n`);
+    }
     expect(lockPathB).toBeDefined();
 
     // Plant a stranded mutex on dbB: BOTH ordinary open AND sealed cleanup MUST refuse!
@@ -3949,22 +3984,14 @@ it.runIf(process.platform === "linux")(
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
-    const realRm = fs.rmSync;
-    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      if (String(target).endsWith("committing")) {
-        throw new Error("stop before cleanup");
-      }
-      return realRm(target, opts);
-    });
-    completeNonTrialPairRollback(rollback, { warn: () => {} });
-    vi.restoreAllMocks();
+    sealWithoutCleanupForRestartTest(rollback!);
 
     // Rewrite manifest's ownerProcessInstanceId to live `process.ppid` (which holds NO DB FD!).
     const ppidStat = fs.readFileSync(`/proc/${process.ppid}/stat`, "utf8");
     const ppidStart = ppidStat
       .slice(ppidStat.lastIndexOf(")") + 2)
       .trim()
-      .split(/\s+/u)[19]!;
+      .split(" ")[19]!;
     const liveOwnerId = `${process.ppid}-${ppidStart}`;
     for (const mpath of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
       const m = JSON.parse(fs.readFileSync(mpath, "utf8")) as Record<string, unknown>;
@@ -4028,11 +4055,11 @@ it("validates root .upgrade-pair-rollback-restoring runId, preserves manifests o
     fs.rmSync(rootRestoring, { force: true });
   }
 
-  // R39-6: Failed shared-boundary acquisition in `commitRunDurably` MUST NOT strand openGate!
+  // R39-6: Failed boundary acquisition in `commitRunDurably` MUST NOT strand openGate!
   const heldBoundary = nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir);
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-      /exclusively locked/i,
+      /exclusively locked|Cannot acquire exclusive/i,
     );
   } finally {
     heldBoundary.release();
@@ -4070,7 +4097,7 @@ it("validates root .upgrade-pair-rollback-restoring runId, preserves manifests o
   });
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-      /HOLD: Failed to retire restoring fence/i,
+      /HOLD:.*retire restoring fence|HOLD: CLEANUP DEBT/i,
     );
     // Manifests MUST STILL EXIST (discoverable recovery route preserved)!
     expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
@@ -4124,7 +4151,7 @@ it("refuses pre-commit replay with HOLD, detects standalone orphan restoring mar
   const heldBoundary = nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir);
   try {
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-      /exclusively locked/i,
+      /exclusively locked|Cannot acquire exclusive/i,
     );
     expect(fs.existsSync(path.join(rollback!.backupDir, "committing"))).toBe(false);
   } finally {
@@ -4148,15 +4175,7 @@ it("refuses pre-commit replay with HOLD, detects standalone orphan restoring mar
 
   // R40-3: Missing backup image during sealed settlement is reported accurately (1/2 present,
   // 1/2 verified) — NEVER falsely claiming 2/2 verified backup images retained!
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
   fs.rmSync(rollback!.manifest.entries[0]!.backup, { force: true });
 
   const logs: string[] = [];
@@ -4330,15 +4349,7 @@ it("refuses post-commit cleanup and retains recovery images when a live destinat
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
 
   // Remove live destination dbB before next start tries post-commit cleanup.
   fs.rmSync(dbB, { force: true });
@@ -4409,7 +4420,7 @@ it("treats post-commit inner-manifest cleanup fsync EIO as a warning rather than
 
   expect(() =>
     completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
-  ).not.toThrow();
+  ).toThrow(/HOLD: CLEANUP DEBT/i);
   expect(injected).toBe(true);
   expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
 });
@@ -4444,9 +4455,18 @@ it("never restores over a committed upgrade when inner manifest unlink fails dur
   });
 
   const warnings: string[] = [];
-  completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) });
+  expect(() =>
+    completeNonTrialPairRollback(rollback, { warn: (msg) => warnings.push(msg) }),
+  ).toThrow(/HOLD: CLEANUP DEBT/i);
   vi.restoreAllMocks();
   expect(warnings.some((msg) => /EIO/i.test(msg))).toBe(true);
+  for (const mf of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+    if (fs.existsSync(mf)) {
+      const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;
+      parsed.ownerProcessInstanceId = "999999999-1";
+      fs.writeFileSync(mf, `${JSON.stringify(parsed, null, 2)}\n`);
+    }
+  }
 
   // Subsequent runtime accepts new writes after committed upgrade.
   {
@@ -4470,15 +4490,7 @@ it("throws named HOLD and preserves manifests + backups if settled inventory pub
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  const realRm = fs.rmSync;
-  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    if (String(target).endsWith("committing")) {
-      throw new Error("stop before cleanup");
-    }
-    return realRm(target, opts);
-  });
-  completeNonTrialPairRollback(rollback, { warn: () => {} });
-  vi.restoreAllMocks();
+  sealWithoutCleanupForRestartTest(rollback!);
 
   // Inject EIO writing `settled`: MUST throw named HOLD and preserve manifests + backups!
   const realRename = fs.renameSync;
@@ -4542,3 +4554,323 @@ it.each(["missing", "dangling"] as const)(
     expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   },
 );
+
+it("enforces exact owner incarnation, held exclusive boundary + gates, and verified backup/seal agreement before normal retirement, and refuses live same-process sealed settlement (R41-B4)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r41-b4-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  // 1. Foreign owner, PID-only owner, and same-PID/different-start-ticks owner MUST all HOLD
+  //    with 0 images deleted and 0 `committing` marker created.
+  for (const badOwner of ["999999999-1", `${process.pid}`, `${process.pid}-1`]) {
+    const forged = {
+      ...rollback!,
+      manifest: { ...rollback!.manifest, ownerProcessInstanceId: badOwner },
+    };
+    expect(() => completeNonTrialPairRollback(forged, { warn: () => {} })).toThrow(/HOLD:/i);
+    expect(fs.existsSync(path.join(rollback!.backupDir, "committing"))).toBe(false);
+    for (const entry of rollback!.manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+  }
+
+  // 2. Corrupted backup image before retirement MUST HOLD and delete 0/2 backup images!
+  const backup0 = rollback!.manifest.entries[0]!.backup;
+  const origBackup0Bytes = fs.readFileSync(backup0);
+  fs.writeFileSync(backup0, Buffer.from("corrupted-backup-bytes"));
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /HOLD:.*backup verification failed/i,
+    );
+    expect(fs.existsSync(rollback!.manifest.entries[0]!.backup)).toBe(true);
+    expect(fs.existsSync(rollback!.manifest.entries[1]!.backup)).toBe(true);
+    // Live same-process owner CANNOT call crash/sealed-after-exit settlement without exiting!
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*still alive \(current process\)/i,
+    );
+  } finally {
+    fs.writeFileSync(backup0, origBackup0Bytes);
+  }
+
+  // 3. During actual backup unlink inside `completeNonTrialPairRollback`, BOTH the EXCLUSIVE
+  //    state-dir boundary AND both member open gates MUST STILL BE HELD!
+  let boundaryReacquireErr: unknown;
+  let gateReacquireErr: unknown;
+  const statA = fs.lstatSync(dbA, { bigint: true });
+  const statB = fs.lstatSync(dbB, { bigint: true });
+  const realRm = fs.rmSync;
+  let checkedAtBackupUnlink = false;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (!checkedAtBackupUnlink && String(target) === backup0) {
+      checkedAtBackupUnlink = true;
+      try {
+        const b = nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir);
+        b.release();
+      } catch (err) {
+        boundaryReacquireErr = err;
+      }
+      try {
+        const g = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+          { dev: statA.dev, ino: statA.ino },
+          { dev: statB.dev, ino: statB.ino },
+        ]);
+        g.release();
+      } catch (err) {
+        gateReacquireErr = err;
+      }
+    }
+    return realRm(target, opts);
+  });
+  try {
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(checkedAtBackupUnlink).toBe(true);
+  expect(boundaryReacquireErr).toBeDefined();
+  expect(gateReacquireErr).toBeDefined();
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+});
+
+it("refuses wrong-run inner restoring marker at completion start and drains zero pending releases before HOLD in restoreNonTrialPairRollback (R41-B3)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r41-b3-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // 1. Wrong-run inner `restoring` marker at completion start MUST HOLD without removing marker, manifests, or backups!
+  const innerRestoring = path.join(rollback!.backupDir, "restoring");
+  fs.writeFileSync(innerRestoring, "00000000-0000-4000-8000-000000000000\n", { mode: 0o600 });
+  expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+    /HOLD:.*Damaged/i,
+  );
+  expect(fs.existsSync(innerRestoring)).toBe(true);
+  expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+
+  // 2. Pending gate release for a pair member MUST NOT be drained or unlinked when
+  //    `restoreNonTrialPairRollback` refuses on a damaged marker OR pre-commit capture!
+  const statA = fs.lstatSync(dbA, { bigint: true });
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statA.dev, ino: statA.ino }]);
+  const realRename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    if (String(src).endsWith(`-${statA.dev}-${statA.ino}.lock`)) {
+      throw Object.assign(new Error("EIO: hold pending release"), { code: "EIO" });
+    }
+    return realRename(src, dst);
+  });
+  try {
+    expect(() => gate.release()).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  const pendingBefore = nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys();
+  expect(pendingBefore).toContain(`${statA.dev}:${statA.ino}`);
+  try {
+    // Damaged marker HOLD -> pending release stays untouched!
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*Damaged/i,
+    );
+    expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toEqual(pendingBefore);
+
+    // Pre-commit HOLD -> pending release STILL stays untouched!
+    fs.rmSync(innerRestoring, { force: true });
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*Unsettled paired state upgrade/i,
+    );
+    expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toEqual(pendingBefore);
+  } finally {
+    nodeSqlite.retryPendingSqliteInodeOpenGateReleases();
+  }
+});
+
+it("surfaces half-retired partial-retirement archives as named HOLD: CLEANUP DEBT in inspectPendingNonTrialPairRollbackHold (R41-B6)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r41-b6-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+
+  // Inject EIO on the SECOND backup unlink: 1st backup unlinked, 2nd backup survives!
+  const backup1 = rollback!.manifest.entries[1]!.backup;
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target) === backup1) {
+      throw Object.assign(new Error("EIO: second backup unlink failed"), { code: "EIO" });
+    }
+    return realRm(target, opts);
+  });
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /HOLD: CLEANUP DEBT/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+
+  // Even if manifests + retiring + settled were absent (killed right after 1st unlink with
+  // 1 image + seal records left), Doctor inspection MUST surface named CLEANUP DEBT, NEVER clean!
+  fs.rmSync(rollback!.manifestPath, { force: true });
+  fs.rmSync(path.join(rollback!.backupDir, "manifest.json"), { force: true });
+  fs.rmSync(path.join(rollback!.backupDir, "retiring"), { force: true });
+  fs.rmSync(path.join(rollback!.backupDir, "settled"), { force: true });
+  const holdNoSettled = inspectPendingNonTrialPairRollbackHold(stateDir);
+  expect(holdNoSettled).toMatch(/HOLD: CLEANUP DEBT:/i);
+  expect(holdNoSettled).toContain(rollback!.backupDir);
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+});
+
+it("throws named HOLD on inner-manifest EIO during sealed settlement while preserving root fence, top manifest, settled inventory, and backups, and succeeds on retry (R41-B7)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r41-b7-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  sealWithoutCleanupForRestartTest(rollback!);
+
+  const rootRestoring = path.join(stateDir, nodeSqlite.PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME);
+  fs.writeFileSync(rootRestoring, `${rollback!.manifest.runId}\n`, { mode: 0o600 });
+  const innerManifest = path.join(rollback!.backupDir, "manifest.json");
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target) === innerManifest) {
+      throw Object.assign(new Error("EIO: inner manifest unlink denied"), { code: "EIO" });
+    }
+    return realRm(target, opts);
+  });
+  try {
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD: Failed to remove inner manifest/i,
+    );
+    // Root fence, top manifest, inner manifest, settled inventory, and 2/2 backups ALL preserved!
+    expect(fs.existsSync(rootRestoring)).toBe(true);
+    expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+    expect(fs.existsSync(innerManifest)).toBe(true);
+    expect(fs.existsSync(path.join(rollback!.backupDir, "settled"))).toBe(true);
+    for (const entry of rollback!.manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
+
+  // Retry succeeds cleanly once EIO clears!
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  expect(fs.existsSync(rootRestoring)).toBe(false);
+});
+
+it("refuses historical copy-and-swap plan.json in replayInterruptedStateUpgrade with named HOLD before any rename or mixed pair (R41-B5)", async () => {
+  const { replayInterruptedStateUpgrade } = await import("./state-upgrade-replay.js");
+  const { UPGRADE_WORK_PREFIX } = await import("./state-upgrade-receipts.js");
+  const stateDir = makeTempDir("pair-rollback-r41-b5-plan-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "old-11");
+  makeSqliteDb(dbB, "old-12");
+
+  const workDir = path.join(stateDir, `${UPGRADE_WORK_PREFIX}v2026.11.10`);
+  const nextA = path.join(workDir, "next-a.sqlite");
+  const nextB = path.join(workDir, "next-b.sqlite");
+  makeSqliteDb(nextA, "new-21");
+  makeSqliteDb(nextB, "new-22");
+  fs.writeFileSync(
+    path.join(workDir, "plan.json"),
+    JSON.stringify({
+      appVersion: "v2026.11.10",
+      ops: [
+        { kind: "replace", live: dbA, next: nextA },
+        { kind: "replace", live: dbB, next: nextB },
+      ],
+    }),
+  );
+
+  await expect(
+    replayInterruptedStateUpgrade({ ...process.env, OPENCLAW_STATE_DIR: stateDir }, stateDir, {
+      info: () => {},
+    }),
+  ).rejects.toThrow(/HOLD:.*Historical interrupted copy-and-swap/i);
+
+  // Neither DB was renamed (no mixed pair!), and plan + shadow files remain intact!
+  expect(readMarker(dbA)).toBe("old-11");
+  expect(readMarker(dbB)).toBe("old-12");
+  expect(fs.existsSync(path.join(workDir, "plan.json"))).toBe(true);
+  expect(fs.existsSync(nextA)).toBe(true);
+  expect(fs.existsSync(nextB)).toBe(true);
+});
+
+it("creates boundary file with mode 0600 and HOLDs immediately if boundary inode is replaced between two protected effects (R41-B1)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r41-b1-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  const boundaryPath = path.join(stateDir, ".openclaw-pair-boundary.sqlite");
+  const backup0 = rollback!.manifest.entries[0]!.backup;
+  const backup1 = rollback!.manifest.entries[1]!.backup;
+
+  // Replace the boundary file right after backup0 unlink -> before backup1 unlink,
+  // `assertHeld()` MUST detect the inode change and HOLD without unlinking backup1!
+  const realRm = fs.rmSync;
+  let replaced = false;
+  let boundaryModeBeforeReplace: number | undefined;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const out = realRm(target, opts);
+    if (!replaced && String(target) === backup0) {
+      replaced = true;
+      boundaryModeBeforeReplace = fs.lstatSync(boundaryPath).mode & 0o777;
+      const copyPath = `${boundaryPath}.external-copy`;
+      fs.copyFileSync(boundaryPath, copyPath);
+      fs.renameSync(copyPath, boundaryPath);
+    }
+    return out;
+  });
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /HOLD: Exclusive SQLite pair boundary.*lost path\/inode identity/i,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(replaced).toBe(true);
+  expect(boundaryModeBeforeReplace).toBe(0o600);
+  // Second backup was NOT unlinked after boundary replacement was detected!
+  expect(fs.existsSync(backup1)).toBe(true);
+});
