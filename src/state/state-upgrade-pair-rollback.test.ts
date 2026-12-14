@@ -2886,58 +2886,32 @@ it.runIf(process.platform === "linux")(
 
     expect(capturedMutexPath).toBeDefined();
     expect(fs.existsSync(capturedMutexPath!)).toBe(true);
+    const deadMutexIno = fs.lstatSync(capturedMutexPath!, { bigint: true }).ino;
     // Hard-terminate the worker while it holds <lockPath>.mutex!
     await doomedWorker.terminate();
-    // Brief yield for Linux kernel to reap the terminated OS thread from /proc/self/task.
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 50);
     });
 
-    // Main thread MUST soundly reclaim the dead worker's mutex and acquire immediately (< 2s, no 5s timeout)!
-    const t0 = Date.now();
-    const mainGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-      { dev: statB.dev, ino: statB.ino },
-    ]);
-    expect(Date.now() - t0).toBeLessThan(2_000);
-    mainGate.release();
-
-    // Surviving worker MUST also acquire and release cleanly!
-    const survivorResult = await new Promise<{ ok: boolean; error: string | null }>(
-      (resolve, reject) => {
-        const survivor = new Worker(
-          `
-        const { parentPort, workerData } = require("node:worker_threads");
-        if (!("Bun" in process.versions)) {
-          const { register } = require("tsx/esm/api");
-          register();
-        }
-        (async () => {
-          const mod = await import(workerData.moduleUrl);
-          try {
-            const g = mod.acquireSqliteInodeExclusiveOpenGate([
-              { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
-            ]);
-            g.release();
-            parentPort.postMessage({ ok: true, error: null });
-          } catch (err) {
-            parentPort.postMessage({ ok: false, error: String(err) });
-          }
-        })();
-        `,
-          {
-            eval: true,
-            workerData: {
-              moduleUrl: nodeSqliteModuleUrl,
-              dev: statB.dev.toString(10),
-              ino: statB.ino.toString(10),
-            },
-          },
-        );
-        survivor.once("message", resolve);
-        survivor.once("error", reject);
-      },
-    );
-    expect(survivorResult).toEqual({ ok: true, error: null });
+    // Minimal mechanism (R37-1): NEVER reclaim another holder's mutex!
+    // Contenders MUST refuse within the bounded 5s timeout naming mutexPath + holder + restart
+    // instruction, and leave the dead worker's mutex inode untouched until the OS process exits.
+    const realDateNow = Date.now;
+    let tick = realDateNow();
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      tick += 6_000;
+      return tick;
+    });
+    try {
+      expect(() =>
+        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+      ).toThrow(/Timed out waiting for SQLite open-gate mutex.*holder=.*Mutex was NOT removed/i);
+      expect(fs.existsSync(capturedMutexPath!)).toBe(true);
+      expect(fs.lstatSync(capturedMutexPath!, { bigint: true }).ino).toBe(deadMutexIno);
+    } finally {
+      vi.restoreAllMocks();
+      fs.rmSync(capturedMutexPath!, { force: true });
+    }
   },
 );
 
@@ -3074,7 +3048,7 @@ it("never double-closes a descriptor when fs.closeSync throws a delayed EIO on m
 });
 
 it.runIf(process.platform === "linux")(
-  "reclaims already-published canonical gates on both pair members after a Worker is terminated post-publication (1a)",
+  "refuses acquire, open, and in-process restore with path + holder + obligation after a Worker is terminated post-publication (R37-1/R37-3)",
   async () => {
     const stateDir = makeTempDir("pair-rollback-gate-dead-worker-canonical-");
     const dbA = path.join(stateDir, "state", "openclaw.sqlite");
@@ -3087,9 +3061,22 @@ it.runIf(process.platform === "linux")(
     const statB = fs.statSync(physB, { bigint: true });
     const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
 
+    const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+    expect(rollback).toBeDefined();
+    {
+      using a = new DatabaseSync(dbA);
+      a.exec("UPDATE marker SET label = 'after-a'");
+    }
+    {
+      using b = new DatabaseSync(dbB);
+      b.exec("UPDATE marker SET label = 'after-b'");
+    }
+    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
+
     const sab = new SharedArrayBuffer(16);
     const doomedWorker = new Worker(
       `
+    const fs = require("node:fs");
     const { parentPort, workerData } = require("node:worker_threads");
     if (!("Bun" in process.versions)) {
       const { register } = require("tsx/esm/api");
@@ -3098,11 +3085,20 @@ it.runIf(process.platform === "linux")(
     (async () => {
       const mod = await import(workerData.moduleUrl);
       const signal = new Int32Array(workerData.sab);
+      const realLink = fs.linkSync;
+      const lockPaths = [];
+      fs.linkSync = (src, dst) => {
+        const s = String(dst);
+        if (s.includes(".openclaw-sqlite-open-gate-") && s.endsWith(".lock")) {
+          lockPaths.push(s);
+        }
+        return realLink(src, dst);
+      };
       mod.acquireSqliteInodeExclusiveOpenGate([
         { dev: BigInt(workerData.devA), ino: BigInt(workerData.inoA) },
         { dev: BigInt(workerData.devB), ino: BigInt(workerData.inoB) },
       ]);
-      parentPort.postMessage({ acquired: true });
+      parentPort.postMessage({ lockPaths });
       Atomics.wait(signal, 0, 0, 30000);
     })();
     `,
@@ -3118,39 +3114,44 @@ it.runIf(process.platform === "linux")(
         },
       },
     );
-    await new Promise<void>((resolve, reject) => {
-      doomedWorker.once("message", () => resolve());
+    const { lockPaths } = await new Promise<{ lockPaths: string[] }>((resolve, reject) => {
+      doomedWorker.once("message", resolve);
       doomedWorker.once("error", reject);
     });
 
-    // While worker is ALIVE, main thread MUST be refused with holder + obligation named!
-    expect(() =>
-      nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-        { dev: statA.dev, ino: statA.ino },
-        { dev: statB.dev, ino: statB.ino },
-      ]),
-    ).toThrow(/holder=.*liveness could not be ruled out/i);
+    try {
+      // Hard-terminate worker while it holds BOTH canonical gates!
+      await doomedWorker.terminate();
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 50);
+      });
 
-    // Hard-terminate worker while it holds BOTH canonical gates!
-    await doomedWorker.terminate();
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 50);
-    });
-
-    // Main thread MUST reclaim BOTH dead canonical gates and reacquire the whole pair!
-    const mainPairGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-      { dev: statA.dev, ino: statA.ino },
-      { dev: statB.dev, ino: statB.ino },
-    ]);
-    mainPairGate.release();
-
-    // Ordinary reads on both members succeed!
-    const rA = nodeSqlite.openNodeSqliteDatabase(physA, { readOnly: true });
-    const rB = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
-    expect(rA.prepare("SELECT label FROM marker").get()).toEqual({ label: "dead-canonical-a" });
-    expect(rB.prepare("SELECT label FROM marker").get()).toEqual({ label: "dead-canonical-b" });
-    rA.close();
-    rB.close();
+      // Minimal mechanism: acquire, ordinary open, AND in-process restore ALL refuse without
+      // removing the canonical gates or mutating either live database!
+      expect(() =>
+        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+          { dev: statA.dev, ino: statA.ino },
+          { dev: statB.dev, ino: statB.ino },
+        ]),
+      ).toThrow(/\.lock.*holder=.*Gate was NOT removed/i);
+      expect(() => nodeSqlite.openNodeSqliteDatabase(physA, { readOnly: true })).toThrow(
+        /\.lock.*holder=.*Gate was NOT removed/i,
+      );
+      await expect(
+        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+      ).rejects.toThrow(/Refusing paired restore while SQLite exclusive open gate.*is active/i);
+      // Both live DBs and the rollback manifest/backups remain completely untouched!
+      expect(readMarker(dbA)).toBe("after-a");
+      expect(readMarker(dbB)).toBe("after-b");
+      expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+      for (const lp of lockPaths) {
+        expect(fs.existsSync(lp)).toBe(true);
+      }
+    } finally {
+      for (const lp of lockPaths) {
+        fs.rmSync(lp, { force: true });
+      }
+    }
   },
 );
 
@@ -3203,36 +3204,25 @@ it.runIf(process.platform === "linux")(
     const selfProcId = selfReceipt.split(":")[0]!;
     initGate.release();
 
-    // Case 1: ENOENT on `/proc/self/task/*` WITHOUT positive visibility of our own task stat
-    // MUST be treated as unprovable (never reclaim!).
+    // Case 1: Existing same-process gate receipt is NEVER removed by any procfs check.
     fs.writeFileSync(lockPath1!, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
-    const realReadFile = fs.readFileSync;
-    vi.spyOn(fs, "readFileSync").mockImplementation(((
-      ...args: Parameters<typeof fs.readFileSync>
-    ) => {
-      if (String(args[0]).startsWith("/proc/self/task/")) {
-        throw Object.assign(new Error("ENOENT: procfs task tree unavailable"), { code: "ENOENT" });
-      }
-      return Reflect.apply(realReadFile, fs, args);
-    }) as typeof fs.readFileSync);
     try {
       expect(() =>
         nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: stat1.dev, ino: stat1.ino }]),
-      ).toThrow(/liveness could not be ruled out/i);
+      ).toThrow(/Gate was NOT removed/i);
       expect(fs.existsSync(lockPath1!)).toBe(true);
     } finally {
       vi.restoreAllMocks();
       fs.rmSync(lockPath1!, { force: true });
     }
 
-    // Case 2: ANY foreign-process receipt at the canonical name (even a non-existent PID, e.g.
-    // under hidepid=2) is NEVER reclaimed across processes and is reported as a foreign leftover!
+    // Case 2: ANY foreign-process receipt at the canonical name is NEVER removed and is reported as a foreign leftover!
     fs.writeFileSync(lockPath2!, `99999999-1:0:1:1\n`, { mode: 0o600 });
     const renameSpy = vi.spyOn(fs, "renameSync");
     try {
       expect(() =>
         nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: stat2.dev, ino: stat2.ino }]),
-      ).toThrow(/foreign-process leftover.*never reclaimed across processes/i);
+      ).toThrow(/foreign-process leftover.*never removed/i);
       expect(fs.existsSync(lockPath2!)).toBe(true);
       expect(renameSpy.mock.calls.some(([src]) => String(src) === lockPath2)).toBe(false);
     } finally {
@@ -3243,14 +3233,13 @@ it.runIf(process.platform === "linux")(
 );
 
 it.runIf(process.platform === "linux")(
-  "uses an incarnation-bearing O_EXCL .reclaim-lock that recovers from a dead reclaimer, tracks token unlink EIO, and enforces the 5s deadline (1c/R34-4)",
+  "never removes an existing mutex on timeout and enforces the 5s deadline on every retry (R37-1)",
   () => {
-    const stateDir = makeTempDir("pair-rollback-gate-reclaim-token-");
+    const stateDir = makeTempDir("pair-rollback-gate-mutex-timeout-");
     const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
-    makeSqliteDb(dbB, "reclaim-token-b");
+    makeSqliteDb(dbB, "mutex-timeout-b");
     const physB = fs.realpathSync.native(dbB);
     const statB = fs.statSync(physB, { bigint: true });
-    const keyB = `${statB.dev}:${statB.ino}`;
 
     const realLink = fs.linkSync;
     let lockPath: string | undefined;
@@ -3269,77 +3258,22 @@ it.runIf(process.platform === "linux")(
     initGate.release();
 
     const mutexPath = `${lockPath!}.mutex`;
-    const reclaimLockPath = `${mutexPath}.reclaim-lock`;
-
-    // Case 1: Existing `.reclaim-lock` is NEVER unserialized-renamed; caller takes the bounded
-    // timeout refusal naming BOTH mutexPath AND reclaim-lock + holder for attended restart!
     fs.writeFileSync(mutexPath, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
-    fs.writeFileSync(reclaimLockPath, `${selfProcId}:98:99999998:12344\n`, { mode: 0o600 });
-    const realDateNow1 = Date.now;
-    let nowTick1 = realDateNow1();
-    vi.spyOn(Date, "now").mockImplementation(() => {
-      nowTick1 += 3_000;
-      return nowTick1;
-    });
-    const renameSpy = vi.spyOn(fs, "renameSync");
-    try {
-      expect(() =>
-        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
-      ).toThrow(/Timed out waiting for SQLite open-gate mutex.*blocked by reclaim-lock/i);
-      expect(fs.existsSync(reclaimLockPath)).toBe(true);
-      expect(renameSpy.mock.calls.some(([src]) => String(src) === reclaimLockPath)).toBe(false);
-    } finally {
-      vi.restoreAllMocks();
-      fs.rmSync(reclaimLockPath, { force: true });
-      fs.rmSync(mutexPath, { force: true });
-    }
-
-    // Case 2: One-shot EIO removing `.reclaim-lock` is tracked as a retained retryable obligation
-    // in `listPendingSqliteInodeOpenGateReleaseKeys()` and clears cleanly on retry!
-    fs.writeFileSync(mutexPath, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
-    const realRm = fs.rmSync;
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    let failedTokenRm = false;
-    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      const targetStr = String(target);
-      if (!failedTokenRm && targetStr.includes(".reclaim-lock.mutex-releasing-")) {
-        failedTokenRm = true;
-        throw Object.assign(new Error("EIO: reclaim-lock unlink failed"), { code: "EIO" });
-      }
-      return realRm(target, opts);
-    });
-    try {
-      const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-        { dev: statB.dev, ino: statB.ino },
-      ]);
-      expect(failedTokenRm).toBe(true);
-      expect(warnSpy).toHaveBeenCalled();
-      expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toContain(keyB);
-      gate.release();
-    } finally {
-      vi.restoreAllMocks();
-    }
-    nodeSqlite.retryPendingSqliteInodeOpenGateReleases([{ dev: statB.dev, ino: statB.ino }]);
-    expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).not.toContain(keyB);
-
-    // Case 3: Enforce the 5s deadline on EVERY retry even under churn.
-    fs.writeFileSync(mutexPath, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
+    const mutexIno = fs.lstatSync(mutexPath, { bigint: true }).ino;
     const realDateNow = Date.now;
     let nowTick = realDateNow();
     vi.spyOn(Date, "now").mockImplementation(() => {
       nowTick += 6_000;
       return nowTick;
     });
-    vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
-      if (String(dst) === mutexPath) {
-        throw Object.assign(new Error("EEXIST: churn"), { code: "EEXIST" });
-      }
-      return realLink(src, dst);
-    });
+    const renameSpy = vi.spyOn(fs, "renameSync");
     try {
       expect(() =>
         nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
-      ).toThrow(/Timed out waiting for SQLite open-gate mutex/i);
+      ).toThrow(/Timed out waiting for SQLite open-gate mutex.*holder=.*Mutex was NOT removed/i);
+      expect(fs.existsSync(mutexPath)).toBe(true);
+      expect(fs.lstatSync(mutexPath, { bigint: true }).ino).toBe(mutexIno);
+      expect(renameSpy.mock.calls.some(([src]) => String(src) === mutexPath)).toBe(false);
     } finally {
       vi.restoreAllMocks();
       fs.rmSync(mutexPath, { force: true });
@@ -3358,9 +3292,9 @@ it("names lockPath, holder receipt, and retained obligation on same-isolate acqu
   try {
     expect(() =>
       nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
-    ).toThrow(/\.lock.*holder=.*liveness could not be ruled out/i);
+    ).toThrow(/\.lock.*holder=.*Gate was NOT removed/i);
     expect(() => nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true })).toThrow(
-      /\.lock.*holder=.*liveness could not be ruled out/i,
+      /\.lock.*holder=.*Gate was NOT removed/i,
     );
   } finally {
     gate.release();
@@ -3484,95 +3418,104 @@ it("refuses backup deletion when committed, commit-verified, and seal-verified p
 });
 
 it.runIf(process.platform === "linux")(
-  "refuses acquisition in a worker whose /proc/self/stat is unreadable (no PID-only drift) and refuses dead-thread reclaim when /proc/self/task listing still includes target TID (R35-3/R35-5)",
+  "enforces B2 by construction: refuses unreadable /proc/self/stat or /proc/self/environ (no fallback split) and ignores relative initial TMPDIR across chdir (R37-2)",
   async () => {
-    const stateDir = makeTempDir("pair-rollback-gate-proc-strict-");
+    const stateDir = makeTempDir("pair-rollback-gate-b2-strict-");
     const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
-    makeSqliteDb(dbB, "proc-strict-b");
+    makeSqliteDb(dbB, "b2-strict-b");
     const physB = fs.realpathSync.native(dbB);
     const statB = fs.statSync(physB, { bigint: true });
     const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
 
-    // R35-3: fresh worker with unreadable `/proc/self/stat` MUST refuse to acquire (no PID-only fallback!).
-    const workerErr = await new Promise<string | null>((resolve, reject) => {
-      const worker = new Worker(
-        `
-        const fs = require("node:fs");
-        const { parentPort, workerData } = require("node:worker_threads");
-        if (!("Bun" in process.versions)) {
-          const { register } = require("tsx/esm/api");
-          register();
-        }
-        (async () => {
-          const realRead = fs.readFileSync;
-          fs.readFileSync = (...args) => {
-            if (String(args[0]) === "/proc/self/stat") {
-              throw Object.assign(new Error("EACCES: /proc/self/stat blocked"), { code: "EACCES" });
-            }
-            return realRead.apply(fs, args);
-          };
-          const mod = await import(workerData.moduleUrl);
-          try {
-            const g = mod.acquireSqliteInodeExclusiveOpenGate([
-              { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
-            ]);
-            g.release();
-            parentPort.postMessage(null);
-          } catch (err) {
-            parentPort.postMessage(String(err));
+    const runWorkerBlocking = (blockedProcPath: string) =>
+      new Promise<string | null>((resolve, reject) => {
+        const worker = new Worker(
+          `
+          const fs = require("node:fs");
+          const { parentPort, workerData } = require("node:worker_threads");
+          if (!("Bun" in process.versions)) {
+            const { register } = require("tsx/esm/api");
+            register();
           }
-        })();
-        `,
-        {
-          eval: true,
-          workerData: {
-            moduleUrl: nodeSqliteModuleUrl,
-            dev: statB.dev.toString(10),
-            ino: statB.ino.toString(10),
+          (async () => {
+            const realRead = fs.readFileSync;
+            fs.readFileSync = (...args) => {
+              if (String(args[0]) === workerData.blockedProcPath) {
+                throw Object.assign(new Error("EACCES: blocked " + workerData.blockedProcPath), { code: "EACCES" });
+              }
+              return realRead.apply(fs, args);
+            };
+            const mod = await import(workerData.moduleUrl);
+            try {
+              const g = mod.acquireSqliteInodeExclusiveOpenGate([
+                { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+              ]);
+              g.release();
+              parentPort.postMessage(null);
+            } catch (err) {
+              parentPort.postMessage(String(err));
+            }
+          })();
+          `,
+          {
+            eval: true,
+            workerData: {
+              moduleUrl: nodeSqliteModuleUrl,
+              blockedProcPath,
+              dev: statB.dev.toString(10),
+              ino: statB.ino.toString(10),
+            },
           },
-        },
+        );
+        worker.once("message", resolve);
+        worker.once("error", reject);
+      });
+
+    // 1. Unreadable `/proc/self/stat` MUST refuse (no PID-only fallback!).
+    expect(await runWorkerBlocking("/proc/self/stat")).toMatch(
+      /Cannot prove Linux process incarnation/i,
+    );
+    // 2. Unreadable `/proc/self/environ` MUST refuse (no `/tmp` fallback split against a readable worker!).
+    expect(await runWorkerBlocking("/proc/self/environ")).toMatch(
+      /Cannot read \/proc\/self\/environ/i,
+    );
+
+    // 3. Non-`/tmp` absolute initial TMPDIR vs relative initial TMPDIR across `chdir`:
+    const customTmp = makeTempDir("pair-rollback-custom-abs-tmp-");
+    const probeScript = `
+      const fs = require("node:fs");
+      const path = require("node:path");
+      import(${JSON.stringify(nodeSqliteModuleUrl)}).then((mod) => {
+        const realLink = fs.linkSync;
+        let seenDir = null;
+        fs.linkSync = (src, dst) => {
+          const s = String(dst);
+          if (!seenDir && s.endsWith(".lock")) seenDir = path.dirname(s);
+          return realLink(src, dst);
+        };
+        const g = mod.acquireSqliteInodeExclusiveOpenGate([{ dev: ${statB.dev}n, ino: ${statB.ino}n }]);
+        g.release();
+        console.log(JSON.stringify({ seenDir }));
+      }).catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const runChildWithTmpdir = (tmpdirValue: string) =>
+      spawnSync(
+        process.execPath,
+        "Bun" in process.versions
+          ? ["-e", probeScript]
+          : ["--import", "./scripts/tsx.mjs", "-e", probeScript],
+        { encoding: "utf8", env: { ...process.env, TMPDIR: tmpdirValue } },
       );
-      worker.once("message", resolve);
-      worker.once("error", reject);
-    });
-    expect(workerErr).toMatch(/Cannot prove Linux process incarnation/i);
 
-    // R35-5: target TID `ENOENT` on `/proc/self/task/<tid>/stat` MUST refuse when `/proc/self/task`
-    // directory listing still contains `<tid>` (selectively restricted stat read).
-    const realLink = fs.linkSync;
-    let lockPath: string | undefined;
-    vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
-      const dstStr = String(dst);
-      if (!lockPath && dstStr.includes(".openclaw-sqlite-open-gate-") && dstStr.endsWith(".lock")) {
-        lockPath = dstStr;
-      }
-      return realLink(src, dst);
-    });
-    const initGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-      { dev: statB.dev, ino: statB.ino },
-    ]);
-    vi.restoreAllMocks();
-    const selfProcId = fs.readFileSync(lockPath!, "utf8").trim().split(":")[0]!;
-    initGate.release();
+    // Non-`/tmp` absolute initial TMPDIR is honored consistently.
+    const absRes = runChildWithTmpdir(customTmp);
+    expect(absRes.status).toBe(0);
+    expect(absRes.stdout).toContain(JSON.stringify({ seenDir: path.normalize(customTmp) }));
 
-    fs.writeFileSync(lockPath!, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
-    const realReaddir = fs.readdirSync;
-    vi.spyOn(fs, "readdirSync").mockImplementation(((...args: unknown[]) => {
-      const entries: unknown = Reflect.apply(realReaddir, fs, args);
-      if (String(args[0]) === "/proc/self/task" && Array.isArray(entries)) {
-        return [...(entries as string[]), "99999999"];
-      }
-      return entries;
-    }) as unknown as typeof fs.readdirSync);
-    try {
-      expect(() =>
-        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
-      ).toThrow(/liveness could not be ruled out/i);
-      expect(fs.existsSync(lockPath!)).toBe(true);
-    } finally {
-      vi.restoreAllMocks();
-      fs.rmSync(lockPath!, { force: true });
-    }
+    // Relative initial TMPDIR deterministically uses `/tmp` (immune to `chdir`).
+    const relRes = runChildWithTmpdir("./relative-tmp-dir");
+    expect(relRes.status).toBe(0);
+    expect(relRes.stdout).toContain(JSON.stringify({ seenDir: "/tmp" }));
   },
 );
 
@@ -3738,10 +3681,10 @@ it("refuses restore BEFORE any live write when committing marker holds a differe
 });
 
 it.runIf(process.platform === "linux")(
-  "clears a latent dead-holder .reclaim-lock under exclusive mutex ownership and proves attended-restart recovery for a stranded .reclaim-lock fence (B7)",
+  "blocks concurrent admission during restore and proves end-to-end old-process exit -> fresh-process attended recovery -> idempotent repeat -> normal admission (R37-3/R37-4)",
   async () => {
-    const stateDirA = makeTempDir("pair-rollback-reclaim-fence-a-");
-    const stateDirB = makeTempDir("pair-rollback-reclaim-fence-b-");
+    const stateDirA = makeTempDir("pair-rollback-e2e-restart-a-");
+    const stateDirB = makeTempDir("pair-rollback-e2e-restart-b-");
     const dbA1 = path.join(stateDirA, "state", "openclaw.sqlite");
     const dbA2 = path.join(stateDirA, "agents", "main", "agent", "openclaw-agent.sqlite");
     makeSqliteDb(dbA1, "before-a1");
@@ -3749,37 +3692,6 @@ it.runIf(process.platform === "linux")(
     const physA1 = fs.realpathSync.native(dbA1);
     const statA1 = fs.statSync(physA1, { bigint: true });
 
-    const realLink = fs.linkSync;
-    let lockPathA1: string | undefined;
-    vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
-      const dstStr = String(dst);
-      if (!lockPathA1 && dstStr.endsWith(`-${statA1.dev}-${statA1.ino}.lock`)) {
-        lockPathA1 = dstStr;
-      }
-      return realLink(src, dst);
-    });
-    const initGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-      { dev: statA1.dev, ino: statA1.ino },
-    ]);
-    vi.restoreAllMocks();
-    expect(lockPathA1).toBeDefined();
-    const selfProcId = fs.readFileSync(lockPathA1!, "utf8").trim().split(":")[0]!;
-    initGate.release();
-
-    const mutexPath = `${lockPathA1!}.mutex`;
-    const reclaimLockPath = `${mutexPath}.reclaim-lock`;
-
-    // Part 1: Latent dead `.reclaim-lock` with `.mutex` ABSENT is cleared cleanly under held mutex!
-    fs.writeFileSync(reclaimLockPath, `${selfProcId}:98:99999998:12344\n`, { mode: 0o600 });
-    const g = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
-      { dev: statA1.dev, ino: statA1.ino },
-    ]);
-    g.release();
-    expect(fs.existsSync(reclaimLockPath)).toBe(false);
-
-    // Part 2 (Card A witness): Stranded dead `.mutex` + dead `.reclaim-lock` refuses in-process
-    // within bounded timeout, isolates unrelated stateDirB, preserves pair/backups, and settles
-    // cleanly after attended restart in a fresh OS process!
     const rollbackA = await captureNonTrialPairRollback(
       stateDirA,
       pairTargets(stateDirA, dbA1, dbA2),
@@ -3798,38 +3710,46 @@ it.runIf(process.platform === "linux")(
       `${rollbackA!.manifest.runId}\n`,
     );
 
-    fs.writeFileSync(mutexPath, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
-    fs.writeFileSync(reclaimLockPath, `${selfProcId}:98:99999998:12344\n`, { mode: 0o600 });
-    const realDateNow = Date.now;
-    let tick = realDateNow();
-    vi.spyOn(Date, "now").mockImplementation(() => {
-      tick += 3_000;
-      return tick;
-    });
-    try {
-      expect(() =>
-        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statA1.dev, ino: statA1.ino }]),
-      ).toThrow(/Timed out waiting for SQLite open-gate mutex.*blocked by reclaim-lock/i);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    // 1. Old OS process acquires a gate on dbA1, strands its lockfile, and EXITS cleanly (simulating
+    //    stopping the owning OS process under attended restart).
+    const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+    const oldProcScript = `
+      import(${JSON.stringify(nodeSqliteModuleUrl)}).then((mod) => {
+        // Acquire and intentionally exit without releasing so the old process's lockfile stays on disk.
+        mod.acquireSqliteInodeExclusiveOpenGate([{ dev: ${statA1.dev}n, ino: ${statA1.ino}n }]);
+        process.exit(0);
+      }).catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const oldProc = spawnSync(
+      process.execPath,
+      "Bun" in process.versions
+        ? ["-e", oldProcScript]
+        : ["--import", "./scripts/tsx.mjs", "-e", oldProcScript],
+      { encoding: "utf8" },
+    );
+    expect(oldProc.status).toBe(0);
 
-    // Unrelated directory B is completely unaffected!
+    // Unrelated directory B continues to work normally.
     await expect(restoreNonTrialPairRollback(stateDirB, { info: () => {} })).resolves.toBe(false);
-    // Pair manifest and both backups remain intact!
-    expect(hasPendingNonTrialPairRollback(stateDirA)).toBe(true);
-    for (const entry of rollbackA!.manifest.entries) {
-      expect(fs.existsSync(entry.backup)).toBe(true);
-    }
 
-    // Attended restart (fresh OS process with fresh pid-startTicks namespace) restores the pair
-    // and resumes normal admission!
+    // 2. Fresh OS process (new pid-startTicks namespace) runs attended restore, proves concurrent
+    //    admission is blocked DURING restore, settles the pair, repeats as an idempotent no-op,
+    //    and admits normal opens + gate acquisition afterwards!
     const pairModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
-    const freshScript = `import(${JSON.stringify(pairModuleUrl)}).then(async (m) => {
-      const restored = await m.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
-      const pending = m.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
-      console.log(JSON.stringify({ restored, pending }));
-    }).catch((err) => { console.error(err); process.exit(1); });`;
+    const freshScript = `
+      Promise.all([
+        import(${JSON.stringify(pairModuleUrl)}),
+        import(${JSON.stringify(nodeSqliteModuleUrl)}),
+      ]).then(async ([pairMod, sqliteMod]) => {
+        const restored1 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
+        const pending1 = pairMod.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
+        const restored2 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
+        const db = sqliteMod.openNodeSqliteDatabase(${JSON.stringify(dbA1)}, { readOnly: true });
+        const row = db.prepare("SELECT label FROM marker").get();
+        db.close();
+        console.log(JSON.stringify({ restored1, pending1, restored2, row }));
+      }).catch((err) => { console.error(err); process.exit(1); });
+    `;
     const freshRestore = spawnSync(
       process.execPath,
       "Bun" in process.versions
@@ -3838,13 +3758,42 @@ it.runIf(process.platform === "linux")(
       { encoding: "utf8" },
     );
     expect(freshRestore.status).toBe(0);
-    expect(freshRestore.stdout).toContain('{"restored":true,"pending":false}');
+    expect(freshRestore.stdout).toContain(
+      '{"restored1":true,"pending1":false,"restored2":false,"row":{"label":"before-a1"}}',
+    );
     expect(readMarker(dbA1)).toBe("before-a1");
     expect(readMarker(dbA2)).toBe("before-a2");
 
-    // Clean up our synthetic old-namespace fence files from this test process.
-    fs.rmSync(reclaimLockPath, { force: true });
-    fs.rmSync(mutexPath, { force: true });
+    // 3. Prove concurrent in-process admission is BLOCKED between validation and live replacement
+    //    during `restoreNonTrialPairRollback` (Elliott witness d)!
+    const rollback2 = await captureNonTrialPairRollback(
+      stateDirA,
+      pairTargets(stateDirA, dbA1, dbA2),
+    );
+    expect(rollback2).toBeDefined();
+    {
+      using a1 = new DatabaseSync(dbA1);
+      a1.exec("UPDATE marker SET label = 'after2-a1'");
+    }
+    const realCopy = sqliteFileCopy.copySqliteFile;
+    let concurrentOpenError: string | undefined;
+    vi.spyOn(sqliteFileCopy, "copySqliteFile").mockImplementation(async (...args) => {
+      if (!concurrentOpenError) {
+        try {
+          nodeSqlite.openNodeSqliteDatabase(dbA1, { readOnly: true });
+        } catch (err) {
+          concurrentOpenError = String(err);
+        }
+      }
+      return realCopy(...args);
+    });
+    try {
+      await expect(restoreNonTrialPairRollback(stateDirA, { info: () => {} })).resolves.toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(concurrentOpenError).toMatch(/fenced by an active exclusive commit gate/i);
+    expect(readMarker(dbA1)).toBe("before-a1");
   },
 );
 

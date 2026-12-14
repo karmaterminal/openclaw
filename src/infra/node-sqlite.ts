@@ -168,7 +168,6 @@ export function listPendingSqliteInodeOpenGateReleaseKeys(): string[] {
 }
 
 let cachedProcessInstanceId: string | undefined;
-let cachedProcessInstanceProven = false;
 
 function resolveProcessInstanceId(): string {
   if (cachedProcessInstanceId) {
@@ -202,11 +201,9 @@ function resolveProcessInstanceId(): string {
     // after ") "). Shared across all worker_threads in this process and distinct within the
     // same Linux PID namespace and boot epoch (assuming standard boot-cleared os.tmpdir()).
     cachedProcessInstanceId = `${process.pid}-${startTicks}`;
-    cachedProcessInstanceProven = true;
     return cachedProcessInstanceId;
   }
   cachedProcessInstanceId = String(process.pid);
-  cachedProcessInstanceProven = false;
   return cachedProcessInstanceId;
 }
 
@@ -222,32 +219,40 @@ let cachedProcessGateDir: string | undefined;
 
 /**
  * Resolve one process-wide gate directory shared by every thread/worker in this PID,
- * immune to per-worker `process.env.TMPDIR` overrides. On Linux, `/proc/self/environ`
- * reflects the process-wide `execve(2)` environment (identical across all `worker_threads`
- * isolates regardless of worker-local `env` overrides), falling back to `"/tmp"`.
+ * immune to per-worker `process.env.TMPDIR` overrides, unreadable procfs fallbacks,
+ * and `process.chdir()` on relative paths:
+ * - On Linux: reads `/proc/self/environ` (fails closed if unreadable — NEVER falls back
+ *   to `/tmp` so no worker can split onto a different directory). Uses `TMPDIR` only when
+ *   it is an absolute path (`path.normalize(value)`); otherwise uses `"/tmp"` deterministically
+ *   for every worker in this process.
+ * - On non-Linux: uses `os.tmpdir()`.
  */
 function resolveProcessWideGateDirectory(): string {
   if (cachedProcessGateDir) {
     return cachedProcessGateDir;
   }
   if (process.platform === "linux") {
+    let envText: string;
     try {
-      const envText = fs.readFileSync("/proc/self/environ", "utf8");
-      for (const entry of envText.split("\0")) {
-        if (entry.startsWith("TMPDIR=")) {
-          const value = entry.slice("TMPDIR=".length).trim();
-          if (value.length > 0) {
-            cachedProcessGateDir = path.resolve(value);
-            return cachedProcessGateDir;
-          }
-        }
-      }
-      cachedProcessGateDir = "/tmp";
-      return cachedProcessGateDir;
-    } catch {
-      cachedProcessGateDir = "/tmp";
-      return cachedProcessGateDir;
+      envText = fs.readFileSync("/proc/self/environ", "utf8");
+    } catch (error) {
+      throw new Error(
+        "Cannot read /proc/self/environ to prove process-wide SQLite open-gate directory; refusing to derive a fallback gate path.",
+        { cause: error },
+      );
     }
+    for (const entry of envText.split("\0")) {
+      if (entry.startsWith("TMPDIR=")) {
+        const value = entry.slice("TMPDIR=".length).trim();
+        if (value.length > 0 && path.isAbsolute(value)) {
+          cachedProcessGateDir = path.normalize(value);
+          return cachedProcessGateDir;
+        }
+        break;
+      }
+    }
+    cachedProcessGateDir = "/tmp";
+    return cachedProcessGateDir;
   }
   cachedProcessGateDir = os.tmpdir();
   return cachedProcessGateDir;
@@ -348,135 +353,12 @@ function parseMutexHolderReceipt(raw: string): MutexHolderReceipt | undefined {
   };
 }
 
-/**
- * Positively confirm that `/proc/self/task` is readable as a directory containing our own
- * verified TID AND omitting `targetTid` before trusting `ENOENT`/`ESRCH` on
- * `/proc/self/task/<targetTid>/stat` as thread death.
- */
-function isTargetTidAbsentFromVisibleProcTaskDir(targetTid: string): boolean {
-  const self = readCurrentLinuxThreadIdentity();
-  if (!self) {
-    return false;
-  }
-  try {
-    const statText = fs.readFileSync(`/proc/self/task/${self.tid}/stat`, "utf8");
-    const closeParen = statText.lastIndexOf(")");
-    if (closeParen < 0) {
-      return false;
-    }
-    const fields = statText
-      .slice(closeParen + 2)
-      .trim()
-      .split(/\s+/u);
-    if (fields[19] !== self.tidStartTicks) {
-      return false;
-    }
-    const taskEntries = fs.readdirSync("/proc/self/task");
-    return taskEntries.includes(self.tid) && !taskEntries.includes(targetTid);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Returns true ONLY when the holder's incarnation is a kernel-provably-dead thread of THIS
- * process (never on age/timeout, and NEVER across processes — gate/mutex filenames are
- * already process-incarnation-scoped so foreign-process receipts are non-authoritative
- * litter and are never reclaimed, avoiding hidepid=2 false negatives):
- * - Same `processInstanceId` on Linux: `/proc/self/task/<tid>/stat` returns `ENOENT`/`ESRCH`
- *   AND `/proc/self/task` directory listing positively contains our own TID while omitting
- *   `holder.tid`, OR its `startTicks` differs (TID reused), OR its kernel state is `'Z'`/`'X'`.
- */
-function isMutexHolderProvablyDead(holder: MutexHolderReceipt): boolean {
-  const currentInstanceId = resolveProcessInstanceId();
-  if (!cachedProcessInstanceProven || holder.processInstanceId !== currentInstanceId) {
-    return false;
-  }
-  if (
-    process.platform === "linux" &&
-    holder.tid &&
-    /^\d+$/u.test(holder.tid) &&
-    holder.tidStartTicks &&
-    /^\d+$/u.test(holder.tidStartTicks)
-  ) {
-    try {
-      const statText = fs.readFileSync(`/proc/self/task/${holder.tid}/stat`, "utf8");
-      const closeParen = statText.lastIndexOf(")");
-      if (closeParen < 0) {
-        return false;
-      }
-      const fields = statText
-        .slice(closeParen + 2)
-        .trim()
-        .split(/\s+/u);
-      const state = fields[0];
-      const startTicks = fields[19];
-      if (!startTicks || !/^\d+$/u.test(startTicks)) {
-        return false;
-      }
-      if (startTicks !== holder.tidStartTicks || state === "Z" || state === "X") {
-        return true;
-      }
-      return false;
-    } catch (error) {
-      if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ESRCH")) {
-        // Require corroboration from `/proc/self/task` directory listing containing self
-        // and omitting `holder.tid`.
-        return isTargetTidAbsentFromVisibleProcTaskDir(holder.tid);
-      }
-      return false;
-    }
-  }
-  return false;
-}
-
 function formatHolderDiagnostic(holderDesc: string): string {
   const parsed = parseMutexHolderReceipt(holderDesc);
   if (parsed && parsed.processInstanceId !== resolveProcessInstanceId()) {
-    return `holder=${holderDesc} (foreign-process leftover for ${parsed.processInstanceId}, current=${resolveProcessInstanceId()}; foreign leftovers are never reclaimed across processes)`;
+    return `holder=${holderDesc} (foreign-process leftover for ${parsed.processInstanceId}, current=${resolveProcessInstanceId()}; foreign leftovers are never removed)`;
   }
   return `holder=${holderDesc}`;
-}
-
-function sweepDeadHolderPrivateResidue(lockPath: string, deadReceiptRaw: string): void {
-  const deadParsed = parseMutexHolderReceipt(deadReceiptRaw);
-  if (!deadParsed) {
-    return;
-  }
-  const dir = path.dirname(lockPath);
-  const base = path.basename(lockPath);
-  let entries: string[];
-  try {
-    entries = fs.readdirSync(dir);
-  } catch {
-    return;
-  }
-  for (const name of entries) {
-    if (
-      !name.startsWith(`${base}.attempt-`) &&
-      !name.startsWith(`${base}.releasing-`) &&
-      !name.startsWith(`${base}.mutex.mutex-attempt-`) &&
-      !name.startsWith(`${base}.mutex.mutex-releasing-`) &&
-      !name.startsWith(`${base}.mutex.reclaim-lock.attempt-`)
-    ) {
-      continue;
-    }
-    const candidate = path.join(dir, name);
-    try {
-      const content = fs.readFileSync(candidate, "utf8");
-      const parsed = parseMutexHolderReceipt(content);
-      if (
-        parsed &&
-        parsed.processInstanceId === deadParsed.processInstanceId &&
-        parsed.tid === deadParsed.tid &&
-        parsed.tidStartTicks === deadParsed.tidStartTicks
-      ) {
-        fs.rmSync(candidate, { force: true });
-      }
-    } catch {
-      // Best-effort residue cleanup; ignore vanished or unreadable private files.
-    }
-  }
 }
 
 function removeOwnedMutexFile(entry: OwnedMutexEntry): void {
@@ -525,260 +407,12 @@ function removeOwnedMutexFile(entry: OwnedMutexEntry): void {
   entry.claimPath = undefined;
 }
 
-function tryReclaimDeadMutexHolder(
-  mutexPath: string,
-  lockPath: string,
-  key: string,
-): { reclaimed: boolean; blockerDetail?: string } {
-  // Serialize concurrent reclaimers via an incarnation-bearing O_EXCL reclaim token so two
-  // contenders can never race to rename a live replacement. Never perform an unserialized
-  // rename on `reclaimLockPath` itself: if `reclaimLockPath` already exists (`EEXIST`),
-  // report it as the active blocker so the caller fails closed after the bounded 5s timeout
-  // naming both `mutexPath` and `reclaimLockPath` + holder for attended restart.
-  const reclaimLockPath = `${mutexPath}.reclaim-lock`;
-  const privateReclaimPath = `${reclaimLockPath}.attempt-${randomUUID()}`;
-  let reclaimDev = 0n;
-  let reclaimIno = 0n;
-  let privateFd: number | undefined;
-  let acquiredToken = false;
-  try {
-    retryPendingGateMutexRelease(reclaimLockPath);
-    privateFd = fs.openSync(privateReclaimPath, "wx", 0o600);
-    try {
-      const st = fs.fstatSync(privateFd, { bigint: true });
-      reclaimDev = st.dev;
-      reclaimIno = st.ino;
-      writeAllToFdSync(privateFd, Buffer.from(formatMutexHolderReceipt(), "utf8"));
-    } finally {
-      const fdToClose = privateFd;
-      privateFd = undefined;
-      if (fdToClose !== undefined) {
-        fs.closeSync(fdToClose);
-      }
-    }
-    try {
-      fs.linkSync(privateReclaimPath, reclaimLockPath);
-      acquiredToken = true;
-    } catch (error) {
-      if (hasErrnoCode(error, "EEXIST")) {
-        const tokenHolder = readHolderDescriptionBestEffort(reclaimLockPath);
-        return {
-          reclaimed: false,
-          blockerDetail: `reclaim-lock ${reclaimLockPath} (${formatHolderDiagnostic(tokenHolder)})`,
-        };
-      }
-      return { reclaimed: false };
-    }
-  } finally {
-    try {
-      fs.rmSync(privateReclaimPath, { force: true });
-    } catch (cleanupError) {
-      console.warn(
-        `[openclaw] Failed to remove private SQLite open-gate reclaim-token staging file ${privateReclaimPath}; orphan staging file remains for cleanup: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
-      );
-    }
-  }
-  if (!acquiredToken) {
-    return { reclaimed: false };
-  }
-  const ownedReclaimLock: OwnedMutexEntry = {
-    mutexPath: reclaimLockPath,
-    mutexDev: reclaimDev,
-    mutexIno: reclaimIno,
-  };
-  const pendingMutex = getPendingGateMutexReleases();
-  try {
-    const preCheck = fs.lstatSync(mutexPath, { bigint: true, throwIfNoEntry: false });
-    if (!preCheck) {
-      return { reclaimed: true };
-    }
-    let raw: string;
-    try {
-      raw = fs.readFileSync(mutexPath, "utf8");
-    } catch (error) {
-      if (hasErrnoCode(error, "ENOENT")) {
-        return { reclaimed: true };
-      }
-      return { reclaimed: false };
-    }
-    const parsed = parseMutexHolderReceipt(raw);
-    if (!parsed || !isMutexHolderProvablyDead(parsed)) {
-      return { reclaimed: false };
-    }
-    // Re-verify pathname still points to the exact dead-holder inode before renaming.
-    const recheck = fs.lstatSync(mutexPath, { bigint: true, throwIfNoEntry: false });
-    if (!recheck) {
-      return { reclaimed: true };
-    }
-    if (recheck.dev !== preCheck.dev || recheck.ino !== preCheck.ino) {
-      return { reclaimed: false };
-    }
-    const reclaimPath = `${mutexPath}.reclaim-${randomUUID()}`;
-    try {
-      fs.renameSync(mutexPath, reclaimPath);
-    } catch (error) {
-      if (hasErrnoCode(error, "ENOENT")) {
-        return { reclaimed: true };
-      }
-      return { reclaimed: false };
-    }
-    const claimed = fs.lstatSync(reclaimPath, { bigint: true, throwIfNoEntry: false });
-    if (!claimed) {
-      sweepDeadHolderPrivateResidue(lockPath, raw);
-      return { reclaimed: true };
-    }
-    if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
-      try {
-        fs.linkSync(reclaimPath, mutexPath);
-      } catch (error) {
-        if (!hasErrnoCode(error, "EEXIST")) {
-          throw error;
-        }
-        const existing = fs.lstatSync(mutexPath, { bigint: true, throwIfNoEntry: false });
-        if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
-          throw error;
-        }
-      }
-      fs.rmSync(reclaimPath, { force: true });
-      return { reclaimed: false };
-    }
-    fs.rmSync(reclaimPath, { force: true });
-    sweepDeadHolderPrivateResidue(lockPath, raw);
-    return { reclaimed: true };
-  } finally {
-    try {
-      removeOwnedMutexFile(ownedReclaimLock);
-      pendingMutex.delete(reclaimLockPath);
-    } catch (rmError) {
-      pendingMutex.set(reclaimLockPath, {
-        key,
-        retry: () => {
-          removeOwnedMutexFile(ownedReclaimLock);
-          pendingMutex.delete(reclaimLockPath);
-        },
-      });
-      console.warn(
-        `[openclaw] Failed to remove SQLite open-gate reclaim token ${reclaimLockPath}; cleanup retained as retryable obligation for ${key}: ${rmError instanceof Error ? rmError.message : String(rmError)}`,
-      );
-    }
-  }
-}
-
-/**
- * Reclaim a canonical `<lockPath>` ONLY when we already hold `<lockPath>.mutex` AND the
- * existing canonical lockfile's incarnation receipt is a kernel-provably-dead thread of THIS process.
- */
-function tryReclaimDeadCanonicalGateLocked(lockPath: string): boolean {
-  const preCheck = fs.lstatSync(lockPath, { bigint: true, throwIfNoEntry: false });
-  if (!preCheck) {
-    return true;
-  }
-  let raw: string;
-  try {
-    raw = fs.readFileSync(lockPath, "utf8");
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
-      return true;
-    }
-    return false;
-  }
-  const parsed = parseMutexHolderReceipt(raw);
-  if (!parsed || !isMutexHolderProvablyDead(parsed)) {
-    return false;
-  }
-  const reclaimPath = `${lockPath}.reclaim-${randomUUID()}`;
-  try {
-    fs.renameSync(lockPath, reclaimPath);
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
-      return true;
-    }
-    return false;
-  }
-  const claimed = fs.lstatSync(reclaimPath, { bigint: true, throwIfNoEntry: false });
-  if (!claimed) {
-    sweepDeadHolderPrivateResidue(lockPath, raw);
-    return true;
-  }
-  if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
-    try {
-      fs.linkSync(reclaimPath, lockPath);
-    } catch (error) {
-      if (!hasErrnoCode(error, "EEXIST")) {
-        throw error;
-      }
-      const existing = fs.lstatSync(lockPath, { bigint: true, throwIfNoEntry: false });
-      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
-        throw error;
-      }
-    }
-    fs.rmSync(reclaimPath, { force: true });
-    return false;
-  }
-  fs.rmSync(reclaimPath, { force: true });
-  sweepDeadHolderPrivateResidue(lockPath, raw);
-  return true;
-}
-
 function readHolderDescriptionBestEffort(filePath: string): string {
   try {
     return fs.readFileSync(filePath, "utf8").trim() || "empty";
   } catch {
     return "unknown";
   }
-}
-
-/**
- * Called ONLY while the caller exclusively holds `mutexPath`. Clears any latent canonical
- * `<mutexPath>.reclaim-lock` left behind by a kernel-provably-dead same-process reclaimer
- * that died after removing the old mutex and before unlinking its reclaim token. Because
- * only the live holder of `mutexPath` runs this (and `tryReclaimDeadMutexHolder` never
- * unlinks an existing `.reclaim-lock`), this cleanup has a single exclusive owner.
- */
-function cleanupDeadReclaimTokenUnderHeldMutex(mutexPath: string, lockPath: string): void {
-  const reclaimLockPath = `${mutexPath}.reclaim-lock`;
-  const preCheck = fs.lstatSync(reclaimLockPath, { bigint: true, throwIfNoEntry: false });
-  if (!preCheck) {
-    return;
-  }
-  let raw: string;
-  try {
-    raw = fs.readFileSync(reclaimLockPath, "utf8");
-  } catch {
-    return;
-  }
-  const parsed = parseMutexHolderReceipt(raw);
-  if (!parsed || !isMutexHolderProvablyDead(parsed)) {
-    return;
-  }
-  const deadClaim = `${reclaimLockPath}.dead-${randomUUID()}`;
-  try {
-    fs.renameSync(reclaimLockPath, deadClaim);
-  } catch {
-    return;
-  }
-  const claimed = fs.lstatSync(deadClaim, { bigint: true, throwIfNoEntry: false });
-  if (!claimed) {
-    sweepDeadHolderPrivateResidue(lockPath, raw);
-    return;
-  }
-  if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
-    try {
-      fs.linkSync(deadClaim, reclaimLockPath);
-    } catch (error) {
-      if (!hasErrnoCode(error, "EEXIST")) {
-        throw error;
-      }
-      const existing = fs.lstatSync(reclaimLockPath, { bigint: true, throwIfNoEntry: false });
-      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
-        throw error;
-      }
-    }
-    fs.rmSync(deadClaim, { force: true });
-    return;
-  }
-  fs.rmSync(deadClaim, { force: true });
-  sweepDeadHolderPrivateResidue(lockPath, raw);
 }
 
 function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
@@ -804,7 +438,6 @@ function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
       }
     }
     const deadline = Date.now() + 5_000;
-    let lastReclaimBlocker: string | undefined;
     for (;;) {
       retryPendingGateMutexRelease(mutexPath);
       try {
@@ -812,26 +445,13 @@ function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
         break;
       } catch (error) {
         if (hasErrnoCode(error, "EEXIST")) {
-          // Enforce the 5-second deadline on EVERY retry iteration (including under churn).
+          // Never remove another holder's mutex by timeout, age, or procfs probe.
+          // If a worker exited while holding it, refuse with path + holder + obligation
+          // until the owning OS process exits and a fresh process starts.
           if (Date.now() >= deadline) {
             const holderDesc = readHolderDescriptionBestEffort(mutexPath);
-            const blockerSuffix = lastReclaimBlocker ? `; blocked by ${lastReclaimBlocker}` : "";
             throw new Error(
-              `Timed out waiting for SQLite open-gate mutex ${mutexPath} (${formatHolderDiagnostic(holderDesc)}${blockerSuffix}). Mutex was NOT removed because holder liveness could not be ruled out; retry after holder finishes or perform an attended restart.`,
-              { cause: error },
-            );
-          }
-          const reclaimOutcome = tryReclaimDeadMutexHolder(mutexPath, lockPath, key);
-          if (reclaimOutcome.reclaimed) {
-            lastReclaimBlocker = undefined;
-            continue;
-          }
-          lastReclaimBlocker = reclaimOutcome.blockerDetail;
-          if (Date.now() >= deadline) {
-            const holderDesc = readHolderDescriptionBestEffort(mutexPath);
-            const blockerSuffix = lastReclaimBlocker ? `; blocked by ${lastReclaimBlocker}` : "";
-            throw new Error(
-              `Timed out waiting for SQLite open-gate mutex ${mutexPath} (${formatHolderDiagnostic(holderDesc)}${blockerSuffix}). Mutex was NOT removed because holder liveness could not be ruled out; retry after holder finishes or perform an attended restart.`,
+              `Timed out waiting for SQLite open-gate mutex ${mutexPath} (${formatHolderDiagnostic(holderDesc)}). Mutex was NOT removed; stop and restart the owning OpenClaw process to clear a dead worker's fence.`,
               { cause: error },
             );
           }
@@ -865,7 +485,6 @@ function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
   let result!: T;
   let mutexRemoveError: Error | undefined;
   try {
-    cleanupDeadReclaimTokenUnderHeldMutex(mutexPath, lockPath);
     result = fn();
   } catch (error) {
     fnThrew = true;
@@ -1037,27 +656,9 @@ export function acquireSqliteInodeExclusiveOpenGate(
             publishedCanonical = true;
           } catch (error) {
             if (hasErrnoCode(error, "EEXIST")) {
-              // If the existing canonical gate belongs to a kernel-provably-dead thread
-              // incarnation, reclaim it under this mutex and retry publication once.
-              if (tryReclaimDeadCanonicalGateLocked(entry.lockPath)) {
-                try {
-                  fs.linkSync(privatePath, entry.lockPath);
-                  publishedCanonical = true;
-                  return;
-                } catch (retryError) {
-                  if (hasErrnoCode(retryError, "EEXIST")) {
-                    const holderDesc = readHolderDescriptionBestEffort(entry.lockPath);
-                    throw new Error(
-                      `SQLite exclusive open gate ${entry.lockPath} is already held for inode ${key} in this process (${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed because holder liveness could not be ruled out.`,
-                      { cause: retryError },
-                    );
-                  }
-                  throw retryError;
-                }
-              }
               const holderDesc = readHolderDescriptionBestEffort(entry.lockPath);
               throw new Error(
-                `SQLite exclusive open gate ${entry.lockPath} is already held for inode ${key} in this process (${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed because holder liveness could not be ruled out.`,
+                `SQLite exclusive open gate ${entry.lockPath} is already held for inode ${key} in this process (${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed; stop and restart the owning OpenClaw process if its holder thread exited.`,
                 { cause: error },
               );
             }
@@ -1206,23 +807,39 @@ function assertSqliteInodeOpenGateAllowed(
   const pendingSuffix = hasPendingRelease
     ? `; retained pending gate release obligation is active for ${key} (retry required)`
     : "";
-  if (holder) {
+  if (holder || fs.existsSync(lockPath)) {
     const holderDesc = readHolderDescriptionBestEffort(lockPath);
     throw new Error(
-      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed because holder liveness could not be ruled out.`,
+      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed; stop and restart the owning OpenClaw process if its holder thread exited.`,
     );
   }
-  if (fs.existsSync(lockPath)) {
-    const reclaimed = withGatePathMutex(lockPath, key, () =>
-      tryReclaimDeadCanonicalGateLocked(lockPath),
-    );
-    if (reclaimed) {
-      return;
+}
+
+/**
+ * Refuse paired rollback replacement if any target inode is currently fenced in this process
+ * (active gate, stranded dead-worker gate, or active/stranded mutex), before closing handles
+ * or touching live database files.
+ */
+export function assertSqliteInodesNotFencedInProcess(
+  identities: ReadonlyArray<{ dev: bigint; ino: bigint }>,
+): void {
+  const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
+  for (const id of identities) {
+    const key = `${id.dev}:${id.ino}`;
+    const lockPath = resolveExclusiveOpenGateLockPath(id.dev, id.ino);
+    const mutexPath = `${lockPath}.mutex`;
+    if (exclusiveInodeOpenGates.has(key) || fs.existsSync(lockPath)) {
+      const holderDesc = readHolderDescriptionBestEffort(lockPath);
+      throw new Error(
+        `Refusing paired restore while SQLite exclusive open gate ${lockPath} is active for inode ${key} (${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed; stop and restart the owning OpenClaw process before running attended recovery.`,
+      );
     }
-    const holderDesc = readHolderDescriptionBestEffort(lockPath);
-    throw new Error(
-      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed because holder liveness could not be ruled out.`,
-    );
+    if (fs.existsSync(mutexPath)) {
+      const holderDesc = readHolderDescriptionBestEffort(mutexPath);
+      throw new Error(
+        `Refusing paired restore while SQLite open-gate mutex ${mutexPath} is active for inode ${key} (${formatHolderDiagnostic(holderDesc)}). Mutex was NOT removed; stop and restart the owning OpenClaw process before running attended recovery.`,
+      );
+    }
   }
 }
 

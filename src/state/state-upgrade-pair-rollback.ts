@@ -5,6 +5,7 @@ import { hasErrnoCode } from "../infra/errno.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import {
   acquireSqliteInodeExclusiveOpenGate,
+  assertSqliteInodesNotFencedInProcess,
   listPendingSqliteInodeOpenGateReleaseKeys,
   openNodeSqliteDatabase,
   resolveExistingSqliteFileUri,
@@ -1598,61 +1599,75 @@ export async function restoreNonTrialPairRollback(
       throw new Error(`Paired upgrade rollback image checksum mismatch for ${entry.live}.`);
     }
   }
-  assertLiveDestinationsMatch(manifest.entries);
-  await closeOpenClawAgentDatabasesAsync();
-  await closeOpenClawStateDatabaseAsync();
-  const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
+  const liveIdentities = assertLiveDestinationsMatch(manifest.entries);
+  // Refuse BEFORE closing handles or mutating files if any pair member is fenced in this process.
+  assertSqliteInodesNotFencedInProcess([...liveIdentities.values()]);
+  // Hold the process-wide open gate across handle close, staging, and live replacement so
+  // no concurrent in-process admission can slip in between validation and replacement.
+  const restoreGate = acquireSqliteInodeExclusiveOpenGate([...liveIdentities.values()]);
   try {
-    for (const entry of manifest.entries) {
-      const stagedPath = `${entry.physicalLive}.pair-restore-staged-${manifest.runId}`;
-      fs.rmSync(stagedPath, { force: true });
-      await copySqliteFile(entry.backup, stagedPath, fs.lstatSync(entry.backup, { bigint: true }), {
-        clone: "never",
-      });
-      fsyncPath(stagedPath);
-      const stagedStat = fs.lstatSync(stagedPath, { bigint: true });
-      if (
-        !stagedStat.isFile() ||
-        Number(stagedStat.size) !== entry.size ||
-        hashPublishedFileSync(stagedPath, stagedStat).sha256 !== entry.sha256
-      ) {
-        throw new Error(`Staged rollback replacement verification failed for ${entry.live}.`);
+    await closeOpenClawAgentDatabasesAsync();
+    await closeOpenClawStateDatabaseAsync();
+    const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
+    try {
+      for (const entry of manifest.entries) {
+        const stagedPath = `${entry.physicalLive}.pair-restore-staged-${manifest.runId}`;
+        fs.rmSync(stagedPath, { force: true });
+        await copySqliteFile(
+          entry.backup,
+          stagedPath,
+          fs.lstatSync(entry.backup, { bigint: true }),
+          {
+            clone: "never",
+          },
+        );
+        fsyncPath(stagedPath);
+        const stagedStat = fs.lstatSync(stagedPath, { bigint: true });
+        if (
+          !stagedStat.isFile() ||
+          Number(stagedStat.size) !== entry.size ||
+          hashPublishedFileSync(stagedPath, stagedStat).sha256 !== entry.sha256
+        ) {
+          throw new Error(`Staged rollback replacement verification failed for ${entry.live}.`);
+        }
+        staged.push({ entry, stagedPath });
       }
-      staged.push({ entry, stagedPath });
+    } catch (error) {
+      for (const { stagedPath } of staged) {
+        fs.rmSync(stagedPath, { force: true });
+      }
+      throw error;
     }
-  } catch (error) {
-    for (const { stagedPath } of staged) {
-      fs.rmSync(stagedPath, { force: true });
+    // Durable restore-in-progress marker BEFORE any destructive rename or companion removal.
+    // Clear any ambiguous commit markers only after explicit allowAmbiguousCommit opted into restore.
+    writeDurableMarker(
+      manifest.backupDir,
+      resolveRestoringPath(manifest.backupDir),
+      `${manifest.runId}\n`,
+    );
+    if (options?.allowAmbiguousCommit) {
+      fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
+      fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
+      fsyncPath(manifest.backupDir, true);
     }
-    throw error;
-  }
-  // Durable restore-in-progress marker BEFORE any destructive rename or companion removal.
-  // Clear any ambiguous commit markers only after explicit allowAmbiguousCommit opted into restore.
-  writeDurableMarker(
-    manifest.backupDir,
-    resolveRestoringPath(manifest.backupDir),
-    `${manifest.runId}\n`,
-  );
-  if (options?.allowAmbiguousCommit) {
-    fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
-  }
-  for (const { entry, stagedPath } of staged) {
-    retireSqliteDatabaseAdmissionForPath(entry.live);
-    if (entry.physicalLive !== entry.live) {
-      retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+    for (const { entry, stagedPath } of staged) {
+      retireSqliteDatabaseAdmissionForPath(entry.live);
+      if (entry.physicalLive !== entry.live) {
+        retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+      }
+      fs.renameSync(stagedPath, entry.physicalLive);
+      fsyncPath(path.dirname(entry.physicalLive), true);
+      for (const suffix of COMPANIONS) {
+        fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
+      }
+      fsyncPath(path.dirname(entry.physicalLive), true);
+      retireSqliteDatabaseAdmissionForPath(entry.live);
+      if (entry.physicalLive !== entry.live) {
+        retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+      }
     }
-    fs.renameSync(stagedPath, entry.physicalLive);
-    fsyncPath(path.dirname(entry.physicalLive), true);
-    for (const suffix of COMPANIONS) {
-      fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
-    }
-    fsyncPath(path.dirname(entry.physicalLive), true);
-    retireSqliteDatabaseAdmissionForPath(entry.live);
-    if (entry.physicalLive !== entry.live) {
-      retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
-    }
+  } finally {
+    restoreGate.release();
   }
   const verifiedIdentities = commitRunDurably(manifest, log);
   cleanupCommittedRunBestEffort(

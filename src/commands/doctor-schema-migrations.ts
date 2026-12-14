@@ -14,7 +14,6 @@ import {
 import { createUpdateDoctorDatabaseWriteCapture } from "../infra/update-doctor-result.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { agentEngineInput, openAgentEngineStore } from "../state/openclaw-agent-db-engine.js";
-import { closeOpenClawAgentDatabasesAsync } from "../state/openclaw-agent-db-lifecycle.js";
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import {
   assertOpenClawAgentMigrationSources,
@@ -138,8 +137,6 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
           `Pending paired state upgrade in ${classified.backupDir} (pair: ${classified.pairPaths}) never entered commit (no committing marker). --restore-ambiguous-pair-rollback is restricted to ambiguous pre-seal commits; run normal openclaw doctor --fix or Gateway startup to settle a pre-commit capture.`,
         );
       }
-      await closeOpenClawStateDatabaseAsync();
-      await closeOpenClawAgentDatabasesAsync();
       lock.assertCurrent();
       const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
         allowAmbiguousCommit: true,
