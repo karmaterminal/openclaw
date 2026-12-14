@@ -89,9 +89,30 @@ export function resolveImmutableSqliteFileUri(
 // node:worker_threads isolates in the same PID via O_CREAT|O_EXCL lockfiles)
 // (dev, ino) exclusive-open gate used during paired upgrade commit.
 const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
+const PENDING_GATE_RELEASES_KEY = Symbol.for("openclaw.sqlite.pendingGateReleases");
 
 function getExclusiveInodeOpenGates(): Map<string, symbol> {
   return resolveGlobalSingleton(EXCLUSIVE_INODE_OPEN_GATES_KEY, () => new Map<string, symbol>());
+}
+
+function getPendingGateReleases(): Map<string, () => void> {
+  return resolveGlobalSingleton(PENDING_GATE_RELEASES_KEY, () => new Map<string, () => void>());
+}
+
+/** Retry any previously failed gate releases in this process before starting recovery or a new commit. */
+export function retryPendingSqliteInodeOpenGateReleases(): void {
+  const pending = getPendingGateReleases();
+  let firstError: Error | undefined;
+  for (const retry of Array.from(pending.values())) {
+    try {
+      retry();
+    } catch (error) {
+      firstError ??= error instanceof Error ? error : new Error(String(error));
+    }
+  }
+  if (firstError !== undefined) {
+    throw firstError;
+  }
 }
 
 let cachedProcessInstanceId: string | undefined;
@@ -136,49 +157,59 @@ function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
 type OwnedGateLockEntry = {
   key: string;
   lockPath: string;
-  lockDev?: bigint;
-  lockIno?: bigint;
+  lockDev: bigint;
+  lockIno: bigint;
+  claimPath?: string;
 };
 
 function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
-  // Never touch the canonical path when this attempt failed to establish (dev, ino)
-  // ownership (a successor might already occupy it).
-  if (entry.lockDev === undefined || entry.lockIno === undefined) {
-    throw new Error(
-      `Refusing to remove SQLite open-gate lockfile ${entry.lockPath}: lockfile identity was not established.`,
-    );
-  }
-  // Atomically move `lockPath` to an attempt-unique `claimPath` BEFORE inspecting its
-  // (dev, ino), eliminating the lstatSync -> rmSync pathname TOCTOU window:
-  // - Any successor created at `lockPath` AFTER renameSync is untouched by rmSync(claimPath).
-  // - Any successor that replaced `lockPath` BEFORE renameSync has a different (dev, ino)
-  //   on `claimPath` and is restored to `lockPath`; `claimPath` is only unlinked if
-  //   restoration succeeds (never discarding a foreign claim).
-  const claimPath = `${entry.lockPath}.releasing-${randomUUID()}`;
-  try {
-    fs.renameSync(entry.lockPath, claimPath);
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
+  // If a prior attempt already claimed `entry.lockPath` to `entry.claimPath` and then
+  // failed during `rmSync` or `linkSync` restoration, retry THAT EXACT `claimPath`
+  // rather than generating a new claim name and abandoning the original claim file.
+  if (!entry.claimPath) {
+    // Compare identity BEFORE moving anything so a foreign/successor file already
+    // occupying `entry.lockPath` is never displaced off its canonical name.
+    const preCheck = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
+    if (!preCheck) {
       return;
     }
-    throw error;
+    if (preCheck.dev !== entry.lockDev || preCheck.ino !== entry.lockIno) {
+      return;
+    }
+    const nextClaim = `${entry.lockPath}.releasing-${randomUUID()}`;
+    try {
+      fs.renameSync(entry.lockPath, nextClaim);
+    } catch (error) {
+      if (hasErrnoCode(error, "ENOENT")) {
+        return;
+      }
+      throw error;
+    }
+    entry.claimPath = nextClaim;
   }
+  const claimPath = entry.claimPath;
   const claimed = fs.lstatSync(claimPath, { bigint: true, throwIfNoEntry: false });
   if (!claimed) {
+    entry.claimPath = undefined;
     return;
   }
   if (claimed.dev !== entry.lockDev || claimed.ino !== entry.lockIno) {
+    // Foreign claim raced into `lockPath` between preCheck and renameSync: restore it
+    // to `entry.lockPath` BEFORE unlinking `claimPath` (never discarding a foreign claim).
     fs.linkSync(claimPath, entry.lockPath);
     fs.rmSync(claimPath, { force: true });
+    entry.claimPath = undefined;
     return;
   }
   fs.rmSync(claimPath, { force: true });
+  entry.claimPath = undefined;
 }
 
 export function acquireSqliteInodeExclusiveOpenGate(
   identities: ReadonlyArray<{ dev: bigint; ino: bigint }>,
 ): { token: symbol; release: () => void } {
   const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
+  const pendingReleases = getPendingGateReleases();
   const token = Symbol("sqlite-inode-exclusive-open-gate");
   const unique = new Map<string, { dev: bigint; ino: bigint; lockPath: string }>();
   for (const id of identities) {
@@ -192,6 +223,13 @@ export function acquireSqliteInodeExclusiveOpenGate(
     }
   }
   const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
+  // Drain any retryable failed releases for the requested inodes before acquiring.
+  for (const [key] of ordered) {
+    const retry = pendingReleases.get(key);
+    if (retry) {
+      retry();
+    }
+  }
   const acquired: OwnedGateLockEntry[] = [];
   try {
     for (const [key, entry] of ordered) {
@@ -200,27 +238,52 @@ export function acquireSqliteInodeExclusiveOpenGate(
           `SQLite exclusive open gate is already held for inode ${key} in this process.`,
         );
       }
-      let lockFd: number;
+      // Prepare the receipt on an attempt-unique PRIVATE path FIRST (openSync -> fstatSync ->
+      // writeSync -> closeSync). If ANY of those steps fails (EIO/ENOSPC), `entry.lockPath`
+      // was never created, so it can neither strand our own fence nor touch a successor's!
+      const privatePath = `${entry.lockPath}.attempt-${randomUUID()}`;
+      let lockDev: bigint;
+      let lockIno: bigint;
+      let privateFd: number | undefined;
       try {
-        lockFd = fs.openSync(entry.lockPath, "wx", 0o600);
-      } catch (error) {
-        if (hasErrnoCode(error, "EEXIST")) {
-          throw new Error(
-            `SQLite exclusive open gate is already held for inode ${key} in this process.`,
-            { cause: error },
-          );
+        privateFd = fs.openSync(privatePath, "wx", 0o600);
+        try {
+          const lockStat = fs.fstatSync(privateFd, { bigint: true });
+          lockDev = lockStat.dev;
+          lockIno = lockStat.ino;
+          fs.writeSync(privateFd, `${process.pid}\n`);
+        } finally {
+          fs.closeSync(privateFd);
+          privateFd = undefined;
         }
-        throw error;
+        // Atomically publish to the canonical lockPath via POSIX link(2) (fails with EEXIST
+        // if another owner holds it, and `(lockDev, lockIno)` is already proven by construction!).
+        try {
+          fs.linkSync(privatePath, entry.lockPath);
+        } catch (error) {
+          if (hasErrnoCode(error, "EEXIST")) {
+            throw new Error(
+              `SQLite exclusive open gate is already held for inode ${key} in this process.`,
+              { cause: error },
+            );
+          }
+          throw error;
+        }
+      } finally {
+        try {
+          fs.rmSync(privatePath, { force: true });
+        } catch {
+          // Best-effort removal of attempt-private staging hardlink.
+        }
       }
-      // Cover EVERY post-create step (fstatSync, writeSync, Map.set, acquired.push, and
-      // closeSync) inside one try/finally so no step can leak lockFd or an owned lockfile.
-      const owned: OwnedGateLockEntry = { key, lockPath: entry.lockPath };
+      const owned: OwnedGateLockEntry = {
+        key,
+        lockPath: entry.lockPath,
+        lockDev,
+        lockIno,
+      };
       let registeredInAcquired = false;
       try {
-        const lockStat = fs.fstatSync(lockFd, { bigint: true });
-        owned.lockDev = lockStat.dev;
-        owned.lockIno = lockStat.ino;
-        fs.writeSync(lockFd, `${process.pid}\n`);
         exclusiveInodeOpenGates.set(key, token);
         acquired.push(owned);
         registeredInAcquired = true;
@@ -229,47 +292,53 @@ export function acquireSqliteInodeExclusiveOpenGate(
           if (exclusiveInodeOpenGates.get(key) === token) {
             exclusiveInodeOpenGates.delete(key);
           }
-          if (owned.lockDev !== undefined && owned.lockIno !== undefined) {
-            try {
-              removeOwnedGateLockfile(owned);
-            } catch {
-              // Preserve primary acquisition error during partial unwind.
-            }
+          try {
+            removeOwnedGateLockfile(owned);
+          } catch {
+            // Preserve primary acquisition error during partial unwind.
           }
         }
         throw stepError;
-      } finally {
-        fs.closeSync(lockFd);
       }
     }
   } catch (error) {
     for (const entry of acquired) {
-      if (exclusiveInodeOpenGates.get(entry.key) === token) {
-        exclusiveInodeOpenGates.delete(entry.key);
-      }
-      if (entry.lockDev !== undefined && entry.lockIno !== undefined) {
-        try {
-          removeOwnedGateLockfile(entry);
-        } catch {
-          // Preserve primary acquisition error during partial unwind.
+      try {
+        removeOwnedGateLockfile(entry);
+        if (exclusiveInodeOpenGates.get(entry.key) === token) {
+          exclusiveInodeOpenGates.delete(entry.key);
         }
+      } catch {
+        // Retain retryable ownership for any entry whose unwind failed.
+        pendingReleases.set(entry.key, () => {
+          removeOwnedGateLockfile(entry);
+          if (exclusiveInodeOpenGates.get(entry.key) === token) {
+            exclusiveInodeOpenGates.delete(entry.key);
+          }
+          pendingReleases.delete(entry.key);
+        });
       }
     }
     throw error;
   }
   const remaining = new Set<OwnedGateLockEntry>(acquired);
+  const releaseEntry = (entry: OwnedGateLockEntry): void => {
+    removeOwnedGateLockfile(entry);
+    if (exclusiveInodeOpenGates.get(entry.key) === token) {
+      exclusiveInodeOpenGates.delete(entry.key);
+    }
+    remaining.delete(entry);
+    pendingReleases.delete(entry.key);
+  };
   return {
     token,
     release() {
       let firstError: Error | undefined;
       for (const entry of Array.from(remaining)) {
         try {
-          removeOwnedGateLockfile(entry);
-          if (exclusiveInodeOpenGates.get(entry.key) === token) {
-            exclusiveInodeOpenGates.delete(entry.key);
-          }
-          remaining.delete(entry);
+          releaseEntry(entry);
         } catch (error) {
+          pendingReleases.set(entry.key, () => releaseEntry(entry));
           firstError ??= error instanceof Error ? error : new Error(String(error));
         }
       }

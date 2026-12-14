@@ -8,6 +8,7 @@ import {
   openNodeSqliteDatabase,
   resolveExistingSqliteFileUri,
   resolveImmutableSqliteFileUri,
+  retryPendingSqliteInodeOpenGateReleases,
 } from "../infra/node-sqlite.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { backupNodeSqliteDatabase } from "../infra/sqlite-backup.js";
@@ -1297,6 +1298,9 @@ export async function restoreNonTrialPairRollback(
   options?: { allowAmbiguousCommit?: boolean },
 ): Promise<boolean> {
   const resolvedStateDir = path.resolve(stateDir);
+  // Drain any retryable open-gate release from an earlier transient EIO in this process
+  // before recovery or post-commit verification opens the live databases.
+  retryPendingSqliteInodeOpenGateReleases();
   const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
     return false;

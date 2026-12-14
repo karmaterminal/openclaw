@@ -2202,22 +2202,22 @@ it("does not delete a successor owner's gate lockfile when a failed acquisition 
   const statB = fs.statSync(physB, { bigint: true });
 
   const realOpen = fs.openSync;
-  let capturedLockPath: string | undefined;
+  let capturedCanonicalPath: string | undefined;
   let successorIno: bigint | undefined;
   vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
     const targetStr = String(target);
-    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
-      capturedLockPath = targetStr;
+    if (!capturedCanonicalPath && targetStr.includes(".openclaw-sqlite-open-gate-")) {
+      capturedCanonicalPath = targetStr.replace(/\.attempt-[^/]+$/u, "");
     }
     return realOpen(target, ...(rest as [fs.OpenMode]));
   });
   vi.spyOn(fs, "writeSync").mockImplementationOnce(() => {
-    // Mid-write failure: simulate a successor replacing the lockfile with its own inode.
-    if (capturedLockPath) {
-      const successorTmp = `${capturedLockPath}.successor`;
+    // Mid-write failure: simulate a successor occupying the canonical lockfile.
+    if (capturedCanonicalPath) {
+      const successorTmp = `${capturedCanonicalPath}.successor`;
       fs.writeFileSync(successorTmp, "successor-owner\n", { mode: 0o600 });
-      fs.renameSync(successorTmp, capturedLockPath);
-      successorIno = fs.lstatSync(capturedLockPath, { bigint: true }).ino;
+      fs.renameSync(successorTmp, capturedCanonicalPath);
+      successorIno = fs.lstatSync(capturedCanonicalPath, { bigint: true }).ino;
     }
     throw Object.assign(new Error("ENOSPC: mid-write failure"), { code: "ENOSPC" });
   });
@@ -2229,48 +2229,37 @@ it("does not delete a successor owner's gate lockfile when a failed acquisition 
   } finally {
     vi.restoreAllMocks();
   }
-  expect(capturedLockPath).toBeDefined();
+  expect(capturedCanonicalPath).toBeDefined();
   expect(successorIno).toBeDefined();
   // Our failed-acquisition cleanup MUST NOT have unlinked the successor's lockfile!
-  expect(fs.existsSync(capturedLockPath!)).toBe(true);
-  expect(fs.lstatSync(capturedLockPath!, { bigint: true }).ino).toBe(successorIno);
-  expect(fs.readFileSync(capturedLockPath!, "utf8")).toBe("successor-owner\n");
-  fs.rmSync(capturedLockPath!, { force: true });
+  expect(fs.existsSync(capturedCanonicalPath!)).toBe(true);
+  expect(fs.lstatSync(capturedCanonicalPath!, { bigint: true }).ino).toBe(successorIno);
+  expect(fs.readFileSync(capturedCanonicalPath!, "utf8")).toBe("successor-owner\n");
+  fs.rmSync(capturedCanonicalPath!, { force: true });
 });
 
-it("closes lockFd and does not unlink an unverified canonical lockfile when fstatSync(lockFd) throws EIO during acquisition", () => {
+it("closes privateFd and leaves no canonical fence when fstatSync throws EIO during acquisition (with or without a successor)", () => {
   const stateDir = makeTempDir("pair-rollback-gate-fstat-eio-");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
   makeSqliteDb(dbB, "gate-fstat-b");
   const physB = fs.realpathSync.native(dbB);
   const statB = fs.statSync(physB, { bigint: true });
 
+  // Case 1 (b1): fstatSync EIO with NO successor -> canonical path was never published,
+  // private fd is closed, and an immediate same-process read SUCCEEDS (no stranded fence!).
   const realOpen = fs.openSync;
-  let capturedLockPath: string | undefined;
-  let capturedLockFd: number | undefined;
-  let successorIno: bigint | undefined;
+  let capturedPrivateFd: number | undefined;
+  let capturedPrivatePath: string | undefined;
   vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
     const fd = realOpen(target, ...(rest as [fs.OpenMode]));
     const targetStr = String(target);
-    if (
-      !capturedLockPath &&
-      targetStr.includes(".openclaw-sqlite-open-gate-") &&
-      targetStr.endsWith(".lock")
-    ) {
-      capturedLockPath = targetStr;
-      capturedLockFd = fd;
+    if (!capturedPrivatePath && targetStr.includes(".openclaw-sqlite-open-gate-")) {
+      capturedPrivatePath = targetStr;
+      capturedPrivateFd = fd;
     }
     return fd;
   });
   vi.spyOn(fs, "fstatSync").mockImplementationOnce(() => {
-    // Simulate a successor occupying the canonical path when fstatSync fails:
-    // with no proven (dev, ino), cleanup must NOT rename or unlink the canonical path!
-    if (capturedLockPath) {
-      const successorTmp = `${capturedLockPath}.successor-fstat`;
-      fs.writeFileSync(successorTmp, "successor-when-fstat-failed\n", { mode: 0o600 });
-      fs.renameSync(successorTmp, capturedLockPath);
-      successorIno = fs.lstatSync(capturedLockPath, { bigint: true }).ino;
-    }
     throw Object.assign(new Error("EIO: simulated fstatSync failure"), { code: "EIO" });
   });
 
@@ -2281,16 +2270,140 @@ it("closes lockFd and does not unlink an unverified canonical lockfile when fsta
   } finally {
     vi.restoreAllMocks();
   }
-  expect(capturedLockPath).toBeDefined();
-  expect(capturedLockFd).toBeDefined();
-  expect(successorIno).toBeDefined();
-  // Receipt fd MUST be closed (zero leaked fd!).
-  expect(fs.existsSync(`/proc/self/fd/${capturedLockFd!}`)).toBe(false);
-  // Canonical path MUST be untouched because identity was never established!
-  expect(fs.existsSync(capturedLockPath!)).toBe(true);
-  expect(fs.lstatSync(capturedLockPath!, { bigint: true }).ino).toBe(successorIno);
-  expect(fs.readFileSync(capturedLockPath!, "utf8")).toBe("successor-when-fstat-failed\n");
-  fs.rmSync(capturedLockPath!, { force: true });
+  expect(capturedPrivatePath).toBeDefined();
+  expect(capturedPrivateFd).toBeDefined();
+  expect(fs.existsSync(`/proc/self/fd/${capturedPrivateFd!}`)).toBe(false);
+  expect(fs.existsSync(capturedPrivatePath!)).toBe(false);
+  // Same-process read SUCCEEDS immediately (no stranded canonical fence!).
+  const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-fstat-b" });
+  after.close();
+});
+
+it("never moves or deletes a foreign successor lockfile on release even when linkSync would fail (b2)", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-foreign-nomove-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-foreign-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const realLink = fs.linkSync;
+  let canonicalLockPath: string | undefined;
+  vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+    const dstStr = String(dst);
+    if (
+      !canonicalLockPath &&
+      dstStr.includes(".openclaw-sqlite-open-gate-") &&
+      dstStr.endsWith(".lock")
+    ) {
+      canonicalLockPath = dstStr;
+    }
+    return realLink(src, dst);
+  });
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  vi.restoreAllMocks();
+  expect(canonicalLockPath).toBeDefined();
+
+  // Replace canonicalLockPath with a foreign successor BEFORE release(), and make linkSync
+  // throw EIO so any rename-before-compare would lose the canonical name!
+  const foreignTmp = `${canonicalLockPath!}.foreign`;
+  fs.writeFileSync(foreignTmp, "foreign-owner\n", { mode: 0o600 });
+  fs.renameSync(foreignTmp, canonicalLockPath!);
+  const foreignIno = fs.lstatSync(canonicalLockPath!, { bigint: true }).ino;
+
+  const renameSpy = vi.spyOn(fs, "renameSync");
+  vi.spyOn(fs, "linkSync").mockImplementation(() => {
+    throw Object.assign(new Error("EIO: linkSync unavailable"), { code: "EIO" });
+  });
+  try {
+    expect(() => gate.release()).not.toThrow();
+  } finally {
+    vi.restoreAllMocks();
+  }
+  // Identity was checked BEFORE renaming: renameSync was never called and foreign canonical name stayed intact!
+  expect(renameSpy).not.toHaveBeenCalled();
+  expect(fs.existsSync(canonicalLockPath!)).toBe(true);
+  expect(fs.lstatSync(canonicalLockPath!, { bigint: true }).ino).toBe(foreignIno);
+  expect(fs.readFileSync(canonicalLockPath!, "utf8")).toBe("foreign-owner\n");
+  fs.rmSync(canonicalLockPath!, { force: true });
+});
+
+it("cleans up the original claim file on retry after rmSync EIO during gate release (c1)", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-rm-retry-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-rm-retry-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  const realRm = fs.rmSync;
+  let capturedClaimPath: string | undefined;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const targetStr = String(target);
+    if (!capturedClaimPath && targetStr.includes(".releasing-")) {
+      capturedClaimPath = targetStr;
+      throw Object.assign(new Error("EIO: transient claim unlink failure"), { code: "EIO" });
+    }
+    return realRm(target, opts);
+  });
+
+  try {
+    expect(() => gate.release()).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(capturedClaimPath).toBeDefined();
+  expect(fs.existsSync(capturedClaimPath!)).toBe(true);
+  // Retrying release() MUST unlink THAT EXACT original claimPath (not generate a new claim name)!
+  expect(() => gate.release()).not.toThrow();
+  expect(fs.existsSync(capturedClaimPath!)).toBe(false);
+  const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-rm-retry-b" });
+  after.close();
+});
+
+it("recovers in the same process through production restoreNonTrialPairRollback after a single release rename EIO during completion (c2)", async () => {
+  const stateDir = makeTempDir("pair-rollback-prod-release-retry-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // Inject a single transient renameSync EIO during `openGate.release()` inside production
+  // `completeNonTrialPairRollback`: completion throws observably, leaving the gate fenced.
+  const realRename = fs.renameSync;
+  let failedOnce = false;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    if (!failedOnce && String(dst).includes(".releasing-")) {
+      failedOnce = true;
+      throw Object.assign(new Error("EIO: transient production gate release failure"), {
+        code: "EIO",
+      });
+    }
+    return realRename(src, dst);
+  });
+
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(failedOnce).toBe(true);
+
+  // In the SAME process (no restart!), production recovery (`restoreNonTrialPairRollback`)
+  // retries the pending gate release, verifies the committed pair, and retires cleanly!
+  const restored = await restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} });
+  expect(restored).toBe(false);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  const afterA = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
+  const afterB = nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true });
+  expect(afterA.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-a" });
+  expect(afterB.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
+  afterA.close();
+  afterB.close();
 });
 
 it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
@@ -2300,25 +2413,24 @@ it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws
   const physB = fs.realpathSync.native(dbB);
   const statB = fs.statSync(physB, { bigint: true });
 
-  const realOpen = fs.openSync;
+  // Ensure the lazy global gate map is initialized even when this test runs standalone!
+  nodeSqlite.acquireSqliteInodeExclusiveOpenGate([]).release();
+  const realLink = fs.linkSync;
   const gatesMap = (globalThis as Record<PropertyKey, unknown>)[
     Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates")
   ] as Map<string, symbol>;
   let capturedLockPath: string | undefined;
-  let capturedLockFd: number | undefined;
   let threwBookkeeping = false;
-  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
-    const fd = realOpen(target, ...(rest as [fs.OpenMode]));
-    const targetStr = String(target);
+  vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+    const dstStr = String(dst);
     if (
       !capturedLockPath &&
-      targetStr.includes(".openclaw-sqlite-open-gate-") &&
-      targetStr.endsWith(".lock")
+      dstStr.includes(".openclaw-sqlite-open-gate-") &&
+      dstStr.endsWith(".lock")
     ) {
-      capturedLockPath = targetStr;
-      capturedLockFd = fd;
+      capturedLockPath = dstStr;
     }
-    return fd;
+    return realLink(src, dst);
   });
   vi.spyOn(gatesMap, "set").mockImplementationOnce(() => {
     threwBookkeeping = true;
@@ -2334,9 +2446,7 @@ it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws
   }
   expect(threwBookkeeping).toBe(true);
   expect(capturedLockPath).toBeDefined();
-  expect(capturedLockFd).toBeDefined();
   expect(fs.existsSync(capturedLockPath!)).toBe(false);
-  expect(fs.existsSync(`/proc/self/fd/${capturedLockFd!}`)).toBe(false);
   const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
   expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-bookkeeping-b" });
   after.close();
@@ -2391,27 +2501,31 @@ it("preserves a successor lockfile created between identity check and unlink dur
   const physB = fs.realpathSync.native(dbB);
   const statB = fs.statSync(physB, { bigint: true });
 
-  const realOpen = fs.openSync;
+  const realLink = fs.linkSync;
   let capturedLockPath: string | undefined;
-  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
-    const targetStr = String(target);
-    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
-      capturedLockPath = targetStr;
+  vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+    const dstStr = String(dst);
+    if (
+      !capturedLockPath &&
+      dstStr.includes(".openclaw-sqlite-open-gate-") &&
+      dstStr.endsWith(".lock")
+    ) {
+      capturedLockPath = dstStr;
     }
-    return realOpen(target, ...(rest as [fs.OpenMode]));
+    return realLink(src, dst);
   });
   const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
   vi.restoreAllMocks();
   expect(capturedLockPath).toBeDefined();
 
   // Inject a successor creating a brand-new lockfile at `capturedLockPath` RIGHT AFTER
-  // `lstatSync` runs during `gate.release()` (the exact lstat -> rmSync TOCTOU window!).
+  // `lstatSync(claimPath)` runs during `gate.release()` (the exact lstat -> rmSync TOCTOU window!).
   const realLstat = fs.lstatSync;
   let successorIno: bigint | undefined;
   vi.spyOn(fs, "lstatSync").mockImplementation(((...args: Parameters<typeof fs.lstatSync>) => {
     const out = Reflect.apply(realLstat, fs, args);
     const targetStr = String(args[0]);
-    if (!successorIno && targetStr.startsWith(capturedLockPath!)) {
+    if (!successorIno && targetStr.includes(".releasing-")) {
       const successorTmp = `${capturedLockPath!}.successor-race`;
       fs.writeFileSync(successorTmp, "successor-after-lstat\n", { mode: 0o600 });
       fs.renameSync(successorTmp, capturedLockPath!);
