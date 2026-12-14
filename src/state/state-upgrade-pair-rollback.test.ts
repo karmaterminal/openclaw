@@ -2238,7 +2238,7 @@ it("does not delete a successor owner's gate lockfile when a failed acquisition 
   fs.rmSync(capturedLockPath!, { force: true });
 });
 
-it("closes lockFd and cleans up the gate lockfile when fstatSync(lockFd) throws EIO during acquisition", () => {
+it("closes lockFd and does not unlink an unverified canonical lockfile when fstatSync(lockFd) throws EIO during acquisition", () => {
   const stateDir = makeTempDir("pair-rollback-gate-fstat-eio-");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
   makeSqliteDb(dbB, "gate-fstat-b");
@@ -2248,6 +2248,7 @@ it("closes lockFd and cleans up the gate lockfile when fstatSync(lockFd) throws 
   const realOpen = fs.openSync;
   let capturedLockPath: string | undefined;
   let capturedLockFd: number | undefined;
+  let successorIno: bigint | undefined;
   vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
     const fd = realOpen(target, ...(rest as [fs.OpenMode]));
     const targetStr = String(target);
@@ -2258,6 +2259,14 @@ it("closes lockFd and cleans up the gate lockfile when fstatSync(lockFd) throws 
     return fd;
   });
   vi.spyOn(fs, "fstatSync").mockImplementationOnce(() => {
+    // Simulate a successor occupying the canonical path when fstatSync fails:
+    // with no proven (dev, ino), cleanup must NOT rename or unlink the canonical path!
+    if (capturedLockPath) {
+      const successorTmp = `${capturedLockPath}.successor-fstat`;
+      fs.writeFileSync(successorTmp, "successor-when-fstat-failed\n", { mode: 0o600 });
+      fs.renameSync(successorTmp, capturedLockPath);
+      successorIno = fs.lstatSync(capturedLockPath, { bigint: true }).ino;
+    }
     throw Object.assign(new Error("EIO: simulated fstatSync failure"), { code: "EIO" });
   });
 
@@ -2270,13 +2279,102 @@ it("closes lockFd and cleans up the gate lockfile when fstatSync(lockFd) throws 
   }
   expect(capturedLockPath).toBeDefined();
   expect(capturedLockFd).toBeDefined();
-  // Lockfile must be removed AND receipt fd must be closed (no leaked fd!).
+  expect(successorIno).toBeDefined();
+  // Receipt fd MUST be closed (zero leaked fd!).
+  expect(fs.existsSync(`/proc/self/fd/${capturedLockFd!}`)).toBe(false);
+  // Canonical path MUST be untouched because identity was never established!
+  expect(fs.existsSync(capturedLockPath!)).toBe(true);
+  expect(fs.lstatSync(capturedLockPath!, { bigint: true }).ino).toBe(successorIno);
+  expect(fs.readFileSync(capturedLockPath!, "utf8")).toBe("successor-when-fstat-failed\n");
+  fs.rmSync(capturedLockPath!, { force: true });
+});
+
+it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-bookkeeping-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-bookkeeping-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const realOpen = fs.openSync;
+  const realMapSet = Map.prototype.set;
+  let capturedLockPath: string | undefined;
+  let capturedLockFd: number | undefined;
+  let threwBookkeeping = false;
+  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
+    const fd = realOpen(target, ...(rest as [fs.OpenMode]));
+    const targetStr = String(target);
+    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
+      capturedLockPath = targetStr;
+      capturedLockFd = fd;
+    }
+    return fd;
+  });
+  vi.spyOn(Map.prototype, "set").mockImplementation(function (this: Map<unknown, unknown>, k, v) {
+    if (!threwBookkeeping && typeof v === "symbol" && String(k) === `${statB.dev}:${statB.ino}`) {
+      threwBookkeeping = true;
+      throw new Error("SIMULATED_BOOKKEEPING_THROW");
+    }
+    return realMapSet.call(this, k, v);
+  });
+
+  try {
+    expect(() =>
+      nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+    ).toThrow(/SIMULATED_BOOKKEEPING_THROW/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(threwBookkeeping).toBe(true);
+  expect(capturedLockPath).toBeDefined();
+  expect(capturedLockFd).toBeDefined();
   expect(fs.existsSync(capturedLockPath!)).toBe(false);
   expect(fs.existsSync(`/proc/self/fd/${capturedLockFd!}`)).toBe(false);
-  // Immediate ordinary read-only open must SUCCEED (not fenced!).
   const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
-  expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-fstat-b" });
+  expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-bookkeeping-b" });
   after.close();
+});
+
+it("reports renameSync EIO during gate release, retains retryable ownership, and unfences after a retry succeeds", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-release-retry-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-release-retry-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+    throw Object.assign(new Error("EIO: transient release rename failure"), { code: "EIO" });
+  });
+  try {
+    // First release() MUST report the EIO (not swallow it silently!).
+    expect(() => gate.release()).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  // Ownership was retained (still fenced until retry succeeds).
+  expect(() => nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true })).toThrow(
+    /fenced by an active exclusive commit gate/i,
+  );
+  // Retrying release() now succeeds and removes the fence!
+  expect(() => gate.release()).not.toThrow();
+  const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(after.prepare("SELECT label FROM marker").get()).toEqual({
+    label: "gate-release-retry-b",
+  });
+  after.close();
+  // Fresh OS process can also open and read without being fenced.
+  const freshRead = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(physB)}, { readOnly: true });
+       console.log(JSON.stringify(db.prepare("SELECT label FROM marker").get()));`,
+    ],
+    { encoding: "utf8" },
+  );
+  expect(freshRead.status).toBe(0);
+  expect(freshRead.stdout).toContain("gate-release-retry-b");
 });
 
 it("preserves a successor lockfile created between identity check and unlink during gate release (no lstat->rmSync TOCTOU)", () => {
