@@ -836,10 +836,11 @@ it("keeps an existing cached shared-state handle open and usable when Doctor has
   });
 });
 
-it("holds an ambiguous pre-seal paired commit by default, requires explicit confirmation and exclusive state-dir lock, restores once via attended Doctor entry, and is an idempotent no-op on repeat (1d/R34-1/R34-2)", async () => {
+it("holds an ambiguous pre-seal paired commit with in-product restore disabled, requires confirmation and exclusive lock, settles sealed pairs retaining backups, and preserves unrelated handles (R39-1/R39-2)", async () => {
   await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
     const {
       captureNonTrialPairRollback,
+      completeNonTrialPairRollback,
       hasPendingNonTrialPairRollback,
       inspectPendingNonTrialPairRollbackHold,
     } = await import("../state/state-upgrade-pair-rollback.js");
@@ -873,14 +874,14 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
     // Simulate whole-process kill in the pre-seal window: `committing` present, `committed` absent.
     fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
-    // 0. Read-only diagnostic Doctor inspection MUST report HOLD naming the pair + attended command!
+    // 0. Read-only diagnostic Doctor inspection MUST report HOLD naming the pair + manual offline doc!
     const diagHold = inspectPendingNonTrialPairRollbackHold(state.stateDir);
-    expect(diagHold).toMatch(/openclaw doctor --restore-ambiguous-pair-rollback --yes/i);
+    expect(diagHold).toMatch(/HOLD:.*disabled.*sqlite-maintenance\.md/i);
     expect(diagHold).toContain(dbA);
     expect(diagHold).toContain(dbB);
     expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
 
-    // 1. Default Doctor preparation MUST HOLD and name the attended recovery command!
+    // 1. Default Doctor preparation MUST HOLD!
     await expect(
       prepareDoctorDatabaseMigrations({
         env: state.env,
@@ -888,14 +889,12 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
         databasePaths: [dbA, dbB],
         agentDatabaseTargets: [],
       }),
-    ).rejects.toThrow(/openclaw doctor --restore-ambiguous-pair-rollback --yes/i);
-    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+    ).rejects.toThrow(/HOLD:.*disabled/i);
 
     // 2. Attended entry WITHOUT confirmation MUST refuse!
     await expect(
       restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: false }),
     ).rejects.toThrow(/explicit confirmation/i);
-    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
 
     // 2b. Attended entry while another Gateway/writer holds the exclusive state lock MUST refuse!
     const liveLock = await acquireGatewayLock({
@@ -908,70 +907,63 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
       await expect(
         restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
       ).rejects.toThrow();
-      expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
     } finally {
       await liveLock?.release();
     }
 
-    // 3. Attended entry WITH confirmation and exclusive custody restores BOTH predecessor rows ONCE
-    //    AND preserves an unrelated cached shared-state handle outside `state.stateDir`!
+    // 3. Confirmed attended entry on an AMBIGUOUS pair MUST REFUSE (in-product restore disabled)
+    //    BEFORE touching live DBs, manifests, backups, or unrelated cached handles!
     await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
       const unrelatedCached = openOpenClawStateDatabase({ env: unrelatedState.env });
       try {
-        expect(unrelatedCached.db.isOpen).toBe(true);
-        const first = await restoreAmbiguousPairRollbackForDoctor({
-          env: state.env,
-          confirmed: true,
-        });
-        expect(first.restored).toBe(true);
-        expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
-        expect(inspectPendingNonTrialPairRollbackHold(state.stateDir)).toBeUndefined();
+        await expect(
+          restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
+        ).rejects.toThrow(/HOLD:.*disabled.*sqlite-maintenance\.md/i);
         expect(unrelatedCached.db.isOpen).toBe(true);
         expect(unrelatedCached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
+        expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+        using a = new DatabaseSync(dbA, { readOnly: true });
+        expect(a.prepare("SELECT label FROM marker").get()).toEqual({ label: "after-a" });
       } finally {
         await closeOpenClawStateDatabaseAsync();
       }
     });
-    {
-      using a = new DatabaseSync(dbA, { readOnly: true });
-      using b = new DatabaseSync(dbB, { readOnly: true });
-      expect(a.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-a" });
-      expect(b.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
-    }
 
-    // 4. Repeating the attended entry is an idempotent no-op AND leaves unrelated cached handles open!
+    // 4. Positive control: intact SEALED pair after owning process exit settles via attended Doctor
+    //    while RETAINING verified backups and preserving unrelated handles, and repeat is a no-op!
+    fs.rmSync(path.join(rollback!.backupDir, "committing"), { force: true });
+    const realRm = fs.rmSync;
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+      if (String(target).endsWith("committing")) {
+        throw new Error("stop before cleanup");
+      }
+      return realRm(target, opts);
+    });
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+    vi.restoreAllMocks();
+
     await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
-      const cached = openOpenClawStateDatabase({ env: unrelatedState.env });
+      const unrelatedCached = openOpenClawStateDatabase({ env: unrelatedState.env });
       try {
-        expect(cached.db.isOpen).toBe(true);
+        const settled = await restoreAmbiguousPairRollbackForDoctor({
+          env: state.env,
+          confirmed: true,
+        });
+        expect(settled.restored).toBe(false);
+        expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
+        expect(fs.existsSync(path.join(rollback!.backupDir, "settled"))).toBe(true);
+        for (const entry of rollback!.manifest.entries) {
+          expect(fs.existsSync(entry.backup)).toBe(true);
+        }
+        expect(unrelatedCached.db.isOpen).toBe(true);
         const repeat = await restoreAmbiguousPairRollbackForDoctor({
           env: state.env,
           confirmed: true,
         });
         expect(repeat.restored).toBe(false);
-        expect(cached.db.isOpen).toBe(true);
-        expect(cached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
       } finally {
         await closeOpenClawStateDatabaseAsync();
       }
     });
-
-    // 5. A pre-commit capture (no `committing` marker) MUST be refused by the ambiguity flag!
-    const preCommit = await captureNonTrialPairRollback(state.stateDir, [
-      { path: dbA, engine: "sqlite" },
-      { path: dbB, engine: "sqlite" },
-    ]);
-    expect(preCommit).toBeDefined();
-    {
-      using a = new DatabaseSync(dbA);
-      a.exec("UPDATE marker SET label = 'pre-commit-newer-a'");
-    }
-    await expect(
-      restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
-    ).rejects.toThrow(/never entered commit/i);
-    {
-      using a = new DatabaseSync(dbA, { readOnly: true });
-      expect(a.prepare("SELECT label FROM marker").get()).toEqual({ label: "pre-commit-newer-a" });
-    }
   });
 });

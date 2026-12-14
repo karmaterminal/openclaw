@@ -55,59 +55,67 @@ During a non-trial paired schema upgrade, OpenClaw captures a WAL-aware backup o
 both the shared state database (`<state-dir>/state/openclaw.sqlite`) and the
 upgrading agent SQLite database(s) before committing the upgraded pair. If the
 process is hard-killed (`SIGKILL` or the Gateway shutdown watchdog) after commit
-publication begins (`committing` is present) and before `committed` is written,
-Gateway startup and `openclaw doctor` (piped, `--non-interactive`, and
-interactive TTY) **HOLD** with a non-zero exit code, preserve both backup images,
-and name the affected database pair and attended recovery command.
+publication begins (`committing` is present) and before `committed`,
+`commit-verified`, and `seal-verified` all finish, Gateway startup and
+`openclaw doctor` (piped, `--non-interactive`, and interactive TTY) **HOLD**
+with a non-zero exit code, preserve both backup images and all markers, and name
+the affected database pair.
 
-If `committed` is already present but `commit-verified` or `seal-verified` is
-missing, contradictory, or malformed, `openclaw doctor` also **HOLD**s and names
-both databases, but does **not** offer `--restore-ambiguous-pair-rollback`: that
-is a preserve-and-escalate state requiring manual inspection rather than
-automatic rollback. Likewise, a pre-commit capture (no `committing` marker) is
-settled by normal Gateway startup or `openclaw doctor --fix`, not by the
-ambiguity flag.
+**In-product automated restore is disabled for this pilot.** Because snapshot
+copies, managed-update handoff helpers, native apps, and external CLI readers do
+not all share one enforced opener boundary, `openclaw doctor --restore-ambiguous-pair-rollback`
+**refuses** any ambiguous or interrupted pre-seal pair with a named `HOLD` and
+never writes live databases. For an intact **sealed** pair (`committed`,
+`commit-verified`, and `seal-verified` all valid and agreeing), after the owning
+OS process has exited, Doctor settles the pending manifest for admission while
+**retaining** the verified backup images in `.upgrade-pair-rollback-<runId>/`
+(inventoried in `settled`) for offline retirement.
 
-1. **Ensure offline custody**: stop the Gateway and any other Doctor or CLI
-   writer for the same state directory. The attended command acquires the same
-   exclusive state-directory lock used by Gateway startup replay and refuses to
-   write if another writer holds that lock.
-2. **Inspect the held pair**: confirm the affected pair paths and backup
-   directory reported by `openclaw doctor`. Do not delete backup directories or
-   markers by hand.
-3. **Run attended recovery with explicit confirmation**:
+### Manual offline recovery procedure (documentation only — not a completed drill)
 
-```bash
-openclaw doctor --restore-ambiguous-pair-rollback --yes
-```
+If any step below is uncertain, stop immediately and keep the `HOLD`, markers,
+and backup images intact.
 
-Running `--restore-ambiguous-pair-rollback` without `--yes` fails closed
-without modifying any database.
+1. **Authorized shutdown AND inhibit relaunch of ALL state-directory users**:
+   stop the Gateway, Doctor, CLI tools, worker hosts, managed-update handoff
+   helpers, and any native apps sharing `<state-dir>`. Disable automatic restart
+   (for example, `systemctl --user stop` + mask/inhibit or `launchctl bootout`)
+   so no process can relaunch during recovery.
+2. **Verify exclusive offline exclusion**: confirm zero live processes hold open
+   file descriptors to `<state-dir>/state/openclaw.sqlite`, any
+   `<state-dir>/agents/*/agent/openclaw-agent.sqlite`, or any `-wal`, `-shm`,
+   `-journal`, or `.seal` sidecar (`lsof` / `/proc/*/fd`), and keep exclusion
+   enforced until step 5.
+3. **Validate the complete pair, sidecars, and backup digests**: inspect
+   `<state-dir>/.upgrade-pair-rollback-<runId>/manifest.json`, verify every
+   backup file's byte size and SHA-256 checksum matches the manifest, and check
+   whether `committed` / `commit-verified` / `seal-verified` are present.
+4. **Recover offline and prove coherence**: copy each verified backup into its
+   recorded `physicalLive` path via atomic same-directory temp file + `fsync` +
+   `rename`, remove stale `-wal`, `-shm`, `-journal`, and `.seal` sidecars,
+   `fsync` parent directories, and verify `PRAGMA integrity_check` returns `ok`
+   on every database in the pair. Only after coherence is proven, remove
+   `<state-dir>/.upgrade-pair-rollback-restoring`,
+   `<state-dir>/.upgrade-pair-rollback.json`, and
+   `<state-dir>/.upgrade-pair-rollback-<runId>/manifest.json` (retain the backup
+   directory for audit or archive it offline).
+5. **Explicit readmission**: run `openclaw doctor` to confirm clean health, then
+   re-enable service management and start the Gateway.
 
-4. **Distinguish restore from sealed cleanup and refusal states**:
-   - **Pre-seal ambiguous commit (`committing` present, `committed` absent)**:
-     restores both pre-upgrade SQLite databases once from the verified backup
-     images and clears the pending manifest (`restored: true` in `--json`).
-   - **Intact sealed commit (`committed`, `commit-verified`, and `seal-verified`
-     all valid and agreeing)**: verifies both live databases, retains the
-     migrated rows without rolling back, and clears the backup manifest
-     (`restored: false`).
-   - **Pre-commit capture (`committing` and `committed` both absent)**: refused
-     by `--restore-ambiguous-pair-rollback`; settle with normal Gateway startup
-     or `openclaw doctor --fix`.
-   - **Partial seal, contradictory payloads, or malformed marker**: preserve and
-     escalate; `--restore-ambiguous-pair-rollback` refuses without modifying
-     either live database or deleting backups.
-   - **Repeat invocation**: once settled, re-running the command is an idempotent
-     no-op (`restored: false`, no pending rollback manifest).
+### Retiring retained sealed backups offline
 
-5. **Resume normal admission**: run `openclaw doctor` to confirm clean health,
-   then start the Gateway normally.
+When a sealed pair is settled after owning-process exit, its verified backup
+images remain under `<state-dir>/.upgrade-pair-rollback-<runId>/` alongside a
+`settled` inventory file and do not block admission or future migrations. During
+an offline maintenance window with all state-directory users stopped, verify the
+live databases and remove the archived `.upgrade-pair-rollback-<runId>/`
+directory.
 
-Note: Process-scoped SQLite open-gate filenames in `os.tmpdir()` are keyed by
-Linux `<pid>-<startTicks>` and assume a single PID namespace and boot-cleared
-temporary directory. Cross-process exclusion for paired writes and attended
-recovery is enforced separately by the exclusive state-directory lock.
+Note: Process-scoped SQLite open-gate filenames in the process-wide gate
+directory require Linux `/proc/self/stat` (`<pid>-<startTicks>`) and
+`/proc/self/environ` (absolute `TMPDIR` or `/tmp`), assuming a single Linux PID
+namespace and boot-cleared temporary directory. Non-Linux hosts refuse the
+paired open-gate path rather than running with an unproven PID-only incarnation.
 
 ### Shared state SQLite compaction details
 

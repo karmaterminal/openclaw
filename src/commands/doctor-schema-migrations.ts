@@ -91,10 +91,14 @@ async function prepareUpdateAgentAdditiveSchemas(
 }
 
 /**
- * Explicit attended operator entry to restore a pre-upgrade paired SQLite backup when a
- * prior process was hard-killed in the ambiguous pre-seal commit window (`committing`
- * present without `committed`). Requires explicit confirmation (`confirmed: true`) and is
- * idempotent on repeat once the pair is settled.
+ * Attended Doctor entry for paired upgrade settlement:
+ * - In-product automated restore of ambiguous pre-seal pairs is DISABLED for this pilot
+ *   (universal opener participation cannot be enforced across snapshot/handoff/native/CLI
+ *   readers): refuses with a named HOLD pointing to the manual offline recovery procedure
+ *   before closing handles or modifying any database.
+ * - Intact sealed pairs (committed + commit-verified + seal-verified agreeing) are settled
+ *   for admission only after proving the owning OS process exited, while retaining backup
+ *   images on disk for offline retirement.
  */
 export async function restoreAmbiguousPairRollbackForDoctor(params: {
   env?: NodeJS.ProcessEnv;
@@ -102,7 +106,7 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
 }): Promise<{ restored: boolean; stateDir: string; message: string }> {
   if (!params.confirmed) {
     throw new Error(
-      "Refusing ambiguous paired state upgrade rollback restore without explicit confirmation (--yes).",
+      "Refusing paired state upgrade recovery without explicit confirmation (--yes).",
     );
   }
   const stateDir = nodePath.resolve(resolveStateDir(params.env));
@@ -119,8 +123,8 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
   try {
     return await lock.run(async () => {
       lock.assertCurrent();
-      // Classify BEFORE closing any unrelated local database handles so a no-pair no-op
-      // or refused state leaves existing handles open and usable.
+      // Classify BEFORE closing any local database handles so any refusal or no-op
+      // leaves existing handles open and usable.
       const classified = classifyNonTrialPairRollbackState(stateDir);
       if (classified.kind === "none") {
         return {
@@ -132,21 +136,22 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
       if (classified.kind === "hold") {
         throw new Error(classified.reason);
       }
+      if (classified.kind === "ambiguous") {
+        throw new Error(
+          `HOLD: In-product automated restore for ambiguous paired upgrade ${classified.backupDir} (pair: ${classified.pairPaths}) is disabled for this pilot. Manifests, markers, and verified backup images are preserved; stop and inhibit relaunch of ALL state-directory users (Gateway, Doctor, CLI, worker hosts, native apps) and follow docs/cli/doctor/sqlite-maintenance.md#ambiguous-paired-upgrade-recovery.`,
+        );
+      }
       if (classified.kind === "pre-commit") {
         throw new Error(
-          `Pending paired state upgrade in ${classified.backupDir} (pair: ${classified.pairPaths}) never entered commit (no committing marker). --restore-ambiguous-pair-rollback is restricted to ambiguous pre-seal commits; run normal openclaw doctor --fix or Gateway startup to settle a pre-commit capture.`,
+          `Pending paired state upgrade in ${classified.backupDir} (pair: ${classified.pairPaths}) never entered commit (no committing marker). --restore-ambiguous-pair-rollback does not restore pre-commit captures; run normal openclaw doctor --fix or Gateway startup to settle.`,
         );
       }
       lock.assertCurrent();
-      const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
-        allowAmbiguousCommit: true,
-      });
+      await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
       return {
-        restored,
+        restored: false,
         stateDir,
-        message: restored
-          ? `Restored pre-upgrade paired SQLite backup in ${stateDir}.`
-          : `Settled pending paired state upgrade rollback in ${stateDir} (already committed).`,
+        message: `Settled sealed paired state upgrade in ${stateDir} for admission (verified backup images retained in ${classified.backupDir} for offline retirement).`,
       };
     });
   } finally {
@@ -161,7 +166,6 @@ export async function prepareDoctorDatabaseMigrations(
     "versionMigrationsOnly"
   > & {
     deferPairRollbackCompletion?: boolean;
-    allowAmbiguousPairRollback?: boolean;
   },
 ): Promise<
   Awaited<ReturnType<typeof backupDoctorMigrationDatabases>> & {
@@ -171,9 +175,7 @@ export async function prepareDoctorDatabaseMigrations(
   const stateDir = nodePath.resolve(resolveStateDir(inputParams.env));
   let params = inputParams;
   if (hasPendingNonTrialPairRollback(stateDir)) {
-    const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
-      allowAmbiguousCommit: inputParams.allowAmbiguousPairRollback === true,
-    });
+    const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
     if (restored) {
       const [{ prepareAgentDatabaseMigrationDiscovery }, { preflightOpenClawDatabaseSchemas }] =
         await Promise.all([

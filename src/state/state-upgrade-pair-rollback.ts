@@ -8,6 +8,7 @@ import {
   acquireStateDirPairBoundaryExclusive,
   acquireStateDirPairBoundaryShared,
   assertSqliteInodesNotFencedInProcess,
+  getCurrentSqliteOpenGateProcessInstanceId,
   listPendingSqliteInodeOpenGateReleaseKeys,
   openNodeSqliteDatabase,
   PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME,
@@ -54,6 +55,7 @@ type PairRollbackManifest = {
   readonly v: 1;
   readonly runId: string;
   readonly backupDir: string;
+  readonly ownerProcessInstanceId?: string;
   readonly entries: readonly PairRollbackEntry[];
 };
 
@@ -261,9 +263,117 @@ function hasRegularFile(pathname: string): boolean {
   return classifyMarkerPath(pathname) === "regular";
 }
 
+const PAIR_ROLLBACK_SETTLED_NAME = "settled";
+const MANUAL_OFFLINE_RECOVERY_DOC =
+  "docs/cli/doctor/sqlite-maintenance.md#ambiguous-paired-upgrade-recovery";
+
+function resolveSettledPath(backupDir: string): string {
+  return path.join(backupDir, PAIR_ROLLBACK_SETTLED_NAME);
+}
+
+/**
+ * Prove that the OS process incarnation recorded in `ownerProcessInstanceId` (`<pid>-<startTicks>`)
+ * has exited before allowing sealed settlement from a different process.
+ * - Missing/malformed owner incarnation -> unprovable -> refuse (HOLD).
+ * - Same process incarnation -> allow only if no in-process open-gate/mutex remains (checked separately).
+ * - Different process incarnation -> require Linux kernel proof via `/proc/<pid>/stat` (mismatched
+ *   startTicks or Z/X state) OR (`ENOENT`/`ESRCH` corroborated by `process.kill(pid, 0) === ESRCH`,
+ *   preventing hidepid=2 false negatives). Live or unprovable -> refuse (HOLD).
+ */
+function assertOwnerProcessExitedForSealedCleanup(
+  ownerProcessInstanceId: string | undefined,
+  backupDir: string,
+): void {
+  if (!ownerProcessInstanceId) {
+    throw new Error(
+      `HOLD: Sealed paired upgrade in ${backupDir} has no recorded owner process incarnation; cannot prove owning process exited. Backups and manifests preserved.`,
+    );
+  }
+  const currentInstanceId = getCurrentSqliteOpenGateProcessInstanceId();
+  if (ownerProcessInstanceId === currentInstanceId) {
+    return;
+  }
+  const dashIdx = ownerProcessInstanceId.indexOf("-");
+  const pidStr = dashIdx > 0 ? ownerProcessInstanceId.slice(0, dashIdx) : "";
+  const ownerStartTicks = dashIdx > 0 ? ownerProcessInstanceId.slice(dashIdx + 1) : "";
+  if (!/^\d+$/u.test(pidStr) || !/^\d+$/u.test(ownerStartTicks)) {
+    throw new Error(
+      `HOLD: Sealed paired upgrade in ${backupDir} has malformed owner process incarnation (${ownerProcessInstanceId}); cannot prove owning process exited. Backups and manifests preserved.`,
+    );
+  }
+  const ownerPid = Number(pidStr);
+  if (!Number.isSafeInteger(ownerPid) || ownerPid <= 0) {
+    throw new Error(
+      `HOLD: Sealed paired upgrade in ${backupDir} has invalid owner PID (${pidStr}); cannot prove owning process exited. Backups and manifests preserved.`,
+    );
+  }
+  try {
+    fs.readFileSync("/proc/self/stat", "utf8");
+  } catch (error) {
+    throw new Error(
+      `HOLD: Cannot read /proc/self/stat to verify whether owning process ${ownerProcessInstanceId} exited for ${backupDir}. Backups and manifests preserved.`,
+      { cause: error },
+    );
+  }
+  try {
+    const statText = fs.readFileSync(`/proc/${ownerPid}/stat`, "utf8");
+    const closeParen = statText.lastIndexOf(")");
+    const fields =
+      closeParen >= 0
+        ? statText
+            .slice(closeParen + 2)
+            .trim()
+            .split(/\s+/u)
+        : [];
+    const state = fields[0];
+    const startTicks = fields[19];
+    if (!startTicks || !/^\d+$/u.test(startTicks)) {
+      throw new Error(
+        `HOLD: Cannot parse /proc/${ownerPid}/stat for owning process ${ownerProcessInstanceId} (${backupDir}). Backups and manifests preserved.`,
+      );
+    }
+    if (startTicks !== ownerStartTicks || state === "Z" || state === "X") {
+      return;
+    }
+    throw new Error(
+      `HOLD: Refusing sealed settlement in ${backupDir}: owning process ${ownerProcessInstanceId} is still alive. Stop the owning process before settling recovery evidence.`,
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("HOLD:")) {
+      throw error;
+    }
+    if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ESRCH")) {
+      // Corroborate with process.kill(ownerPid, 0) === ESRCH so hidepid=2 cannot mask a live PID.
+      try {
+        process.kill(ownerPid, 0);
+        throw new Error(
+          `HOLD: Refusing sealed settlement in ${backupDir}: owning process ${ownerProcessInstanceId} is still alive (kill(0) succeeded despite hidden /proc entry). Backups and manifests preserved.`,
+          { cause: error },
+        );
+      } catch (killErr) {
+        if (killErr instanceof Error && killErr.message.startsWith("HOLD:")) {
+          throw killErr;
+        }
+        if (hasErrnoCode(killErr, "ESRCH")) {
+          return;
+        }
+        throw new Error(
+          `HOLD: Refusing sealed settlement in ${backupDir}: cannot prove owning process ${ownerProcessInstanceId} exited (${formatErrorMessage(killErr)}). Backups and manifests preserved.`,
+          { cause: killErr },
+        );
+      }
+    }
+    throw new Error(
+      `HOLD: Refusing sealed settlement in ${backupDir}: cannot inspect owning process ${ownerProcessInstanceId} (${formatErrorMessage(error)}). Backups and manifests preserved.`,
+      { cause: error },
+    );
+  }
+}
+
 function findDamagedMarkerReason(
   backupDir: string,
   expectedManifestId: string,
+  resolvedStateDir?: string,
 ): string | undefined {
   const allNames = [
     PAIR_ROLLBACK_COMMITTING_NAME,
@@ -296,6 +406,24 @@ function findDamagedMarkerReason(
     }
     if (content !== expectedManifestId) {
       return `marker ${name} runId (${content || "empty"}) does not match manifest runId ${expectedManifestId}`;
+    }
+  }
+  if (resolvedStateDir) {
+    const rootRestoring = resolveStateDirRestoringPath(resolvedStateDir);
+    const rootKind = classifyMarkerPath(rootRestoring);
+    if (rootKind === "malformed") {
+      return `root marker ${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME} is present but not a regular file`;
+    }
+    if (rootKind === "regular") {
+      let content: string;
+      try {
+        content = fs.readFileSync(rootRestoring, "utf8").trim();
+      } catch {
+        return `root marker ${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME} is unreadable`;
+      }
+      if (content !== expectedManifestId) {
+        return `root marker ${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME} runId (${content || "empty"}) does not match manifest runId ${expectedManifestId}`;
+      }
     }
   }
   return undefined;
@@ -997,13 +1125,19 @@ function commitRunDurably(
   const sortedEntries = [...manifest.entries].toSorted((a, b) =>
     a.physicalLive.localeCompare(b.physicalLive),
   );
-  const openGate = acquireSqliteInodeExclusiveOpenGate([...expectedIdentities.values()]);
-  // Hold the shared boundary once across all entries when not already under an exclusive
-  // restore boundary so `.openclaw-pair-boundary.sqlite` is opened before per-entry fd snapshots.
+  // Acquire the shared boundary BEFORE acquiring `openGate` so a failed boundary acquisition
+  // never strands open-gate lockfiles without an owner!
   const sharedBoundary =
     exclusiveBoundaryToken === undefined
       ? acquireStateDirPairBoundaryShared(path.dirname(manifest.backupDir))
       : undefined;
+  let openGate: { token: symbol; release: () => void };
+  try {
+    openGate = acquireSqliteInodeExclusiveOpenGate([...expectedIdentities.values()]);
+  } catch (error) {
+    sharedBoundary?.release();
+    throw error;
+  }
   const lockedHandles: Array<{
     physicalLive: string;
     fd: number;
@@ -1224,10 +1358,10 @@ function commitRunDurably(
 }
 
 /**
- * Ordered post-commit cleanup: first verify live destinations (visible refusal on mismatch),
- * then best-effort unlink `committing` (+ dir-fsync), top-level manifest, inner manifest.json
- * (+ dir-fsync), images/restoring (+ dir-fsync), and LAST unlink `committed` and remove the empty dir.
- * Partial cleanup can never remove `committed` while `manifest.json` is still selectable.
+ * Ordered post-commit cleanup: first verify live destinations, then retire the root
+ * `.upgrade-pair-rollback-restoring` fence FIRST (if removing the admission-blocking
+ * root fence fails, throw a named HOLD BEFORE removing manifests so recovery stays
+ * discoverable!). Then best-effort unlink `committing`, manifests, backups, and `committed`.
  */
 function cleanupCommittedRunBestEffort(
   resolvedStateDir: string,
@@ -1237,16 +1371,24 @@ function cleanupCommittedRunBestEffort(
   expectedIdentities?: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
 ): void {
   assertLiveDestinationsMatch(manifest.entries, expectedIdentities);
+  const rootRestoring = resolveStateDirRestoringPath(resolvedStateDir);
   try {
+    fs.rmSync(rootRestoring, { force: true });
+    fsyncPath(resolvedStateDir, true);
+  } catch (error) {
+    throw new Error(
+      `HOLD: Failed to retire restoring fence ${rootRestoring} (${formatErrorMessage(error)}). Manifests and backups in ${manifest.backupDir} are preserved so recovery remains discoverable.`,
+      { cause: error },
+    );
+  }
+  try {
+    fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
     fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
     fsyncPath(resolvedStateDir, true);
     fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
-    fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveStateDirRestoringPath(resolvedStateDir), { force: true });
-    fsyncPath(resolvedStateDir, true);
     for (const entry of manifest.entries) {
       fs.rmSync(entry.backup, { force: true });
     }
@@ -1262,6 +1404,52 @@ function cleanupCommittedRunBestEffort(
       `${label}, but cleanup of ${manifest.backupDir} failed: ${formatErrorMessage(error)}`,
     );
   }
+}
+
+/**
+ * Pilot-safe sealed settlement: retires the admission-blocking root restoring marker and
+ * pending manifests so later admission and migrations are unblocked, while RETAINING both
+ * verified backup images on disk (inventoried in `settled`) for offline operator retirement.
+ */
+function settleSealedManifestRetainingBackups(
+  resolvedStateDir: string,
+  manifest: PairRollbackManifest,
+  log: { info: (message: string) => void; warn?: (message: string) => void },
+  expectedIdentities: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
+): void {
+  assertLiveDestinationsMatch(manifest.entries, expectedIdentities);
+  const rootRestoring = resolveStateDirRestoringPath(resolvedStateDir);
+  try {
+    fs.rmSync(rootRestoring, { force: true });
+    fsyncPath(resolvedStateDir, true);
+  } catch (error) {
+    throw new Error(
+      `HOLD: Failed to retire restoring fence ${rootRestoring} (${formatErrorMessage(error)}). Manifests and backups in ${manifest.backupDir} are preserved so recovery remains discoverable.`,
+      { cause: error },
+    );
+  }
+  const inventory = JSON.stringify({
+    v: 1,
+    runId: manifest.runId,
+    settledAt: new Date().toISOString(),
+    retainedBackups: manifest.entries.map((entry) => ({
+      live: entry.live,
+      backup: entry.backup,
+      size: entry.size,
+      sha256: entry.sha256,
+    })),
+  });
+  writeDurableMarker(manifest.backupDir, resolveSettledPath(manifest.backupDir), `${inventory}\n`);
+  fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
+  fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
+  fsyncPath(manifest.backupDir, true);
+  fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
+  fsyncPath(resolvedStateDir, true);
+  fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
+  fsyncPath(manifest.backupDir, true);
+  log.info(
+    `Settled sealed paired upgrade ${manifest.runId} for admission; verified backup images retained in ${manifest.backupDir} (${manifest.entries.map((e) => e.backup).join(", ")}) for offline retirement.`,
+  );
 }
 
 function findInnerManifestPath(resolvedStateDir: string): string | undefined {
@@ -1388,10 +1576,15 @@ function readPairRollbackManifest(stateDir: string): PairRollbackManifest | unde
       sha256: item.sha256,
     });
   }
+  const ownerProcessInstanceId =
+    "ownerProcessInstanceId" in parsed && typeof parsed.ownerProcessInstanceId === "string"
+      ? parsed.ownerProcessInstanceId
+      : undefined;
   return {
     v: 1,
     runId: parsed.runId,
     backupDir: expectedBackupDir,
+    ...(ownerProcessInstanceId ? { ownerProcessInstanceId } : {}),
     entries,
   };
 }
@@ -1469,7 +1662,14 @@ export async function captureNonTrialPairRollback(
         sha256: digest.sha256,
       });
     }
-    const manifest: PairRollbackManifest = { v: 1, runId, backupDir, entries };
+    const ownerProcessInstanceId = getCurrentSqliteOpenGateProcessInstanceId();
+    const manifest: PairRollbackManifest = {
+      v: 1,
+      runId,
+      backupDir,
+      ownerProcessInstanceId,
+      entries,
+    };
     const manifestJson = JSON.stringify(manifest);
     const innerManifestPath = resolveInnerManifestPath(backupDir);
     const innerTemporary = `${innerManifestPath}.tmp-${process.pid}`;
@@ -1513,7 +1713,11 @@ export function classifyNonTrialPairRollbackState(stateDir: string): NonTrialPai
     return { kind: "none" };
   }
   const pairPaths = manifest.entries.map((entry) => entry.live).join(", ");
-  const damagedMarkerReason = findDamagedMarkerReason(manifest.backupDir, manifest.runId);
+  const damagedMarkerReason = findDamagedMarkerReason(
+    manifest.backupDir,
+    manifest.runId,
+    resolvedStateDir,
+  );
   if (damagedMarkerReason) {
     return {
       kind: "hold",
@@ -1603,7 +1807,7 @@ export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string
     return classified.reason;
   }
   if (classified.kind === "ambiguous") {
-    return `HOLD: Ambiguous paired state upgrade commit detected in ${classified.backupDir} (pair: ${classified.pairPaths}; commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; stop any running Gateway and run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`;
+    return `HOLD: Ambiguous paired state upgrade commit detected in ${classified.backupDir} (pair: ${classified.pairPaths}; commit marker absent while committing/restoring is present). In-product automated restore is disabled for this pilot; stop and inhibit relaunch of ALL state-directory users (Gateway, Doctor, CLI, worker hosts, native apps) and follow the manual offline recovery procedure in ${MANUAL_OFFLINE_RECOVERY_DOC}.`;
   }
   return undefined;
 }
@@ -1611,7 +1815,6 @@ export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string
 export async function restoreNonTrialPairRollback(
   stateDir: string,
   log: { info: (message: string) => void; warn?: (message: string) => void },
-  options?: { allowAmbiguousCommit?: boolean },
 ): Promise<boolean> {
   const resolvedStateDir = path.resolve(stateDir);
   const manifest = readPairRollbackManifest(resolvedStateDir);
@@ -1642,7 +1845,11 @@ export async function restoreNonTrialPairRollback(
       `Unrelated pending SQLite open-gate releases remain tracked for retry (${remainingPending.join(", ")}); proceeding with ${resolvedStateDir}.`,
     );
   }
-  const damagedMarkerReason = findDamagedMarkerReason(manifest.backupDir, manifest.runId);
+  const damagedMarkerReason = findDamagedMarkerReason(
+    manifest.backupDir,
+    manifest.runId,
+    resolvedStateDir,
+  );
   if (damagedMarkerReason) {
     throw new Error(
       `Damaged paired state upgrade record in ${manifest.backupDir}: ${damagedMarkerReason}. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
@@ -1704,14 +1911,16 @@ export async function restoreNonTrialPairRollback(
       ]),
     );
     const liveIdentities = assertLiveDestinationsMatch(manifest.entries, committedIdentities);
-    // Refuse sealed cleanup while ANY in-process gate/mutex or other OS process holds the pair!
+    // Refuse sealed settlement while the owning OS process is still alive (or unprovable),
+    // while ANY in-process gate/mutex remains, or while any other OS process holds target FDs.
+    assertOwnerProcessExitedForSealedCleanup(manifest.ownerProcessInstanceId, manifest.backupDir);
     assertSqliteInodesNotFencedInProcess([...liveIdentities.values()]);
     assertNoOtherProcessHoldsTargetInodes(manifest.entries);
     await closeStateDirScopedDatabaseHandlesAsync(resolvedStateDir, manifest.entries);
     const boundary = acquireStateDirPairBoundaryExclusive(resolvedStateDir);
     try {
-      // Re-establish durability and verify both live DBs independently before deleting any
-      // recovery image. When `committing` is still present, commitRunDurably did not finish
+      // Re-establish durability and verify both live DBs independently before settling.
+      // When `committing` is still present, commitRunDurably did not finish
       // (no post-commit runtime writes could have occurred), so enforce exact `liveSha256` +
       // `liveSize` + 0-byte WAL alongside `PRAGMA quick_check(1)` and fresh fsyncs.
       verifyCommittedLiveDatabasePair(
@@ -1726,19 +1935,9 @@ export async function restoreNonTrialPairRollback(
         fsyncPath(path.dirname(entry.physicalLive), true);
       }
       fsyncPath(manifest.backupDir, true);
-      // Pair-bound `committed` + `commit-verified` + `seal-verified` match the exact captured pair
-      // AND committed live (dev, ino), and fresh restart fsyncs just succeeded. Whether `committing`
-      // is present or absent, this is cleanup-only — never restore over the committed pair!
-      log.info(
-        `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
-      );
-      cleanupCommittedRunBestEffort(
-        resolvedStateDir,
-        manifest,
-        log,
-        undefined,
-        committedIdentities,
-      );
+      // Pair-bound `committed` + `commit-verified` + `seal-verified` match and owning process
+      // has exited: settle pending manifests for admission while RETAINING backup images on disk.
+      settleSealedManifestRetainingBackups(resolvedStateDir, manifest, log, committedIdentities);
     } finally {
       boundary.release();
     }
@@ -1749,12 +1948,17 @@ export async function restoreNonTrialPairRollback(
     hasRegularFile(resolveSealVerifiedPath(manifest.backupDir))
   ) {
     throw new Error(
-      `Inconsistent paired state upgrade commit record in ${manifest.backupDir}: later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing rollback restore with manifests and pre-upgrade images preserved.`,
+      `HOLD: Inconsistent paired state upgrade commit record in ${manifest.backupDir}: later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing rollback restore with manifests and pre-upgrade images preserved.`,
     );
   }
-  if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
+  if (
+    isAmbiguousCommitRun(manifest.backupDir) ||
+    hasRegularFile(resolveRestoringPath(manifest.backupDir)) ||
+    hasRegularFile(resolveStateDirRestoringPath(resolvedStateDir))
+  ) {
+    const pairPaths = manifest.entries.map((entry) => entry.live).join(", ");
     throw new Error(
-      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`,
+      `HOLD: Ambiguous or interrupted paired state upgrade commit detected in ${manifest.backupDir} (pair: ${pairPaths}). In-product automated restore is disabled for this pilot; activation stays stopped with manifests, markers, and pre-upgrade images preserved. Stop and inhibit relaunch of ALL state-directory users and follow ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
     );
   }
   for (const entry of manifest.entries) {
@@ -1832,26 +2036,28 @@ export async function restoreNonTrialPairRollback(
         resolveStateDirRestoringPath(resolvedStateDir),
         `${manifest.runId}\n`,
       );
-      if (options?.allowAmbiguousCommit) {
-        fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
-        fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
-        fsyncPath(manifest.backupDir, true);
-      }
-      for (const { entry, stagedPath } of staged) {
-        retireSqliteDatabaseAdmissionForPath(entry.live);
-        if (entry.physicalLive !== entry.live) {
-          retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+      try {
+        for (const { entry, stagedPath } of staged) {
+          retireSqliteDatabaseAdmissionForPath(entry.live);
+          if (entry.physicalLive !== entry.live) {
+            retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+          }
+          fs.renameSync(stagedPath, entry.physicalLive);
+          fsyncPath(path.dirname(entry.physicalLive), true);
+          for (const suffix of COMPANIONS) {
+            fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
+          }
+          fsyncPath(path.dirname(entry.physicalLive), true);
+          retireSqliteDatabaseAdmissionForPath(entry.live);
+          if (entry.physicalLive !== entry.live) {
+            retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+          }
         }
-        fs.renameSync(stagedPath, entry.physicalLive);
-        fsyncPath(path.dirname(entry.physicalLive), true);
-        for (const suffix of COMPANIONS) {
-          fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
-        }
-        fsyncPath(path.dirname(entry.physicalLive), true);
-        retireSqliteDatabaseAdmissionForPath(entry.live);
-        if (entry.physicalLive !== entry.live) {
-          retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
-        }
+      } catch (replaceError) {
+        throw new Error(
+          `HOLD: Paired state upgrade rollback failed during live replacement in ${manifest.backupDir} (${formatErrorMessage(replaceError)}). Durable restoring marker ${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME}, manifests, and verified backup images are preserved; follow ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
+          { cause: replaceError },
+        );
       }
     } finally {
       restoreGate.release();

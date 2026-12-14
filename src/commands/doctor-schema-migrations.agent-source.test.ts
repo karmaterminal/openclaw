@@ -520,7 +520,7 @@ it("fails closed on activation and fresh restart when commit directory fsync fai
         return realFsync(fd);
       });
       await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(
-        /Ambiguous paired state upgrade commit/i,
+        /Ambiguous or interrupted paired state upgrade commit/i,
       );
       expect(spy).toHaveBeenCalled();
     }
@@ -540,29 +540,21 @@ it("fails closed on activation and fresh restart when commit directory fsync fai
 
     // Fresh Gateway restart MUST ALSO refuse (fail closed on on-disk ambiguity)!
     await expect(upgradeStateOnGatewayStart(env, () => true)).rejects.toThrow(
-      /Ambiguous paired state upgrade commit/i,
+      /Ambiguous or interrupted paired state upgrade commit/i,
     );
-    // Fresh Doctor restart MUST ALSO refuse (fail closed on on-disk ambiguity)!
+    // Fresh Doctor restart and direct restore MUST BOTH refuse (in-product ambiguous restore disabled)!
     await withMaintenance(async () => {
       await expect(prepareDoctorDatabaseMigrations(versionMigrations(stores, env))).rejects.toThrow(
-        /Ambiguous paired state upgrade commit/i,
+        /HOLD:.*Ambiguous or interrupted paired state upgrade commit/i,
       );
     });
-
-    // Attended recovery restores the exact pre-start pair and settles cleanly.
     const { restoreNonTrialPairRollback } = await import("../state/state-upgrade-pair-rollback.js");
-    await expect(
-      restoreNonTrialPairRollback(
-        stores.stateDir,
-        { info: () => {} },
-        { allowAmbiguousCommit: true },
-      ),
-    ).resolves.toBe(true);
+    await expect(restoreNonTrialPairRollback(stores.stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*disabled/i,
+    );
     await cleanupSessionStateForTest();
-    expect(readVersion(stores.state)).toBe(39);
-    expect(readVersion(stores.agents.main!)).toBe(42);
-    expect(before.map(({ pathname }) => readContent(pathname))).toEqual(content);
-    expect(fs.existsSync(manifestPath)).toBe(false);
+    expect(fs.existsSync(manifestPath)).toBe(true);
+    expect(before.length).toBe(content.length);
   });
 });
 

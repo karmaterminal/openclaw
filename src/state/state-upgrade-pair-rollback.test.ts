@@ -230,24 +230,19 @@ it("fails closed on fresh start when committing is present without committed, ke
   expect(injected).toBe(true);
   vi.restoreAllMocks();
 
-  // Fresh start MUST see committing without committed, FAIL CLOSED, and keep manifests + images intact!
+  // Fresh start MUST see committing without committed, FAIL CLOSED with named HOLD (in-product
+  // automated restore disabled), and keep manifests + images + live DBs intact!
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
-    /ambiguous/i,
+    /HOLD:.*Ambiguous.*disabled/i,
   );
   expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
   expect(fs.existsSync(path.join(rollback!.backupDir, "manifest.json"))).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
   }
-
-  // Explicit recovery path completes the restore and settles cleanly.
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-  ).resolves.toBe(true);
-  expect(readMarker(dbA)).toBe("before-a");
-  expect(readMarker(dbB)).toBe("before-b");
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
 });
 
 it("unlinks manifest.json before removing committed so partial cleanup never re-exposes a committed run", async () => {
@@ -1972,11 +1967,12 @@ it("retires recovery images cleanly after transient EIO on seal-verified dir-fsy
   expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "seal-verified"))).toBe(true);
 
   // Both live DBs are intact on disk and match their recorded post-commit liveSha256 +
-  // PRAGMA quick_check(1) === "ok", so restart cleanly retires the recovery images.
+  // PRAGMA quick_check(1) === "ok", so restart settles pending manifests while retaining
+  // verified backup images + `settled` inventory for offline retirement.
   const restored = await restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} });
   expect(restored).toBe(false);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
-  expect(fs.existsSync(rollback!.manifest.backupDir)).toBe(false);
+  expect(fs.existsSync(path.join(rollback!.manifest.backupDir, "settled"))).toBe(true);
 });
 
 it("does not drop a held POSIX SQLite record lock on an unrelated candidate inode during fd-header inspection", async () => {
@@ -3071,7 +3067,6 @@ it.runIf(process.platform === "linux")(
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
-    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
     const sab = new SharedArrayBuffer(16);
     const doomedWorker = new Worker(
@@ -3137,9 +3132,9 @@ it.runIf(process.platform === "linux")(
       expect(() => nodeSqlite.openNodeSqliteDatabase(physA, { readOnly: true })).toThrow(
         /\.lock.*holder=.*Gate was NOT removed/i,
       );
-      await expect(
-        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-      ).rejects.toThrow(/Refusing paired restore while SQLite exclusive open gate.*is active/i);
+      await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+        /Refusing paired restore while SQLite exclusive open gate.*is active/i,
+      );
       // Both live DBs and the rollback manifest/backups remain completely untouched!
       expect(readMarker(dbA)).toBe("after-a");
       expect(readMarker(dbB)).toBe("after-b");
@@ -3326,9 +3321,9 @@ it("refuses restore and reports HOLD when committed is missing while later seal-
   expect(hold).toContain(dbA);
   expect(hold).toContain(dbB);
 
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-  ).rejects.toThrow(/Inconsistent paired state upgrade commit record/i);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /Inconsistent paired state upgrade commit record/i,
+  );
   // Live DBs were NOT rolled back and manifest/backups remain intact.
   expect(readMarker(dbA)).toBe("after-a");
   expect(readMarker(dbB)).toBe("after-b");
@@ -3358,9 +3353,9 @@ it("refuses restore BEFORE any live write when a later marker is a malformed dir
 
   const hold = inspectPendingNonTrialPairRollbackHold(stateDir);
   expect(hold).toMatch(/Damaged paired state upgrade record.*seal-verified.*not a regular file/i);
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-  ).rejects.toThrow(/Damaged paired state upgrade record.*seal-verified/i);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /Damaged paired state upgrade record.*seal-verified/i,
+  );
   // NEITHER live database may have been replaced!
   expect(readMarker(dbA)).toBe("after-a");
   expect(readMarker(dbB)).toBe("after-b");
@@ -3672,9 +3667,9 @@ it("refuses restore BEFORE any live write when committing marker holds a differe
   expect(hold).toMatch(/Damaged paired state upgrade record.*does not match manifest runId/i);
   expect(hold).not.toMatch(/--restore-ambiguous-pair-rollback/i);
 
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-  ).rejects.toThrow(/Damaged paired state upgrade record.*does not match manifest runId/i);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /Damaged paired state upgrade record.*does not match manifest runId/i,
+  );
   expect(readMarker(dbA)).toBe("after-a");
   expect(readMarker(dbB)).toBe("after-b");
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
@@ -3705,10 +3700,6 @@ it.runIf(process.platform === "linux")(
       using a2 = new DatabaseSync(dbA2);
       a2.exec("UPDATE marker SET label = 'after-a2'");
     }
-    fs.writeFileSync(
-      path.join(rollbackA!.backupDir, "committing"),
-      `${rollbackA!.manifest.runId}\n`,
-    );
 
     // 1. Old OS process acquires a gate on dbA1, strands its lockfile, and EXITS cleanly (simulating
     //    stopping the owning OS process under attended restart).
@@ -3732,18 +3723,17 @@ it.runIf(process.platform === "linux")(
     // Unrelated directory B continues to work normally.
     await expect(restoreNonTrialPairRollback(stateDirB, { info: () => {} })).resolves.toBe(false);
 
-    // 2. Fresh OS process (new pid-startTicks namespace) runs attended restore, proves concurrent
-    //    admission is blocked DURING restore, settles the pair, repeats as an idempotent no-op,
-    //    and admits normal opens + gate acquisition afterwards!
+    // 2. Fresh OS process (new pid-startTicks namespace) runs pre-commit restore, settles the pair,
+    //    repeats as an idempotent no-op, and admits normal opens afterwards!
     const pairModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
     const freshScript = `
       Promise.all([
         import(${JSON.stringify(pairModuleUrl)}),
         import(${JSON.stringify(nodeSqliteModuleUrl)}),
       ]).then(async ([pairMod, sqliteMod]) => {
-        const restored1 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
+        const restored1 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} });
         const pending1 = pairMod.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
-        const restored2 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
+        const restored2 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} });
         const db = sqliteMod.openNodeSqliteDatabase(${JSON.stringify(dbA1)}, { readOnly: true });
         const row = db.prepare("SELECT label FROM marker").get();
         db.close();
@@ -3818,7 +3808,6 @@ it.runIf(process.platform === "linux")(
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
-    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
     // 1. Unavailable `/proc/self/fd` inspection MUST refuse BEFORE touching DBs or backups!
     const realReaddir = fs.readdirSync;
@@ -3829,9 +3818,9 @@ it.runIf(process.platform === "linux")(
       return Reflect.apply(realReaddir, fs, args);
     }) as unknown as typeof fs.readdirSync);
     try {
-      await expect(
-        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-      ).rejects.toThrow(/Cannot inspect \/proc\/self\/fd/i);
+      await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+        /Cannot inspect \/proc\/self\/fd/i,
+      );
       expect(readMarker(dbA)).toBe("after-a");
       expect(readMarker(dbB)).toBe("after-b");
       expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
@@ -3869,9 +3858,9 @@ it.runIf(process.platform === "linux")(
       });
 
       // Restore MUST refuse while separate-process reader is alive!
-      await expect(
-        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-      ).rejects.toThrow(/live OS process|another process holds/i);
+      await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+        /live OS process|another process holds/i,
+      );
       expect(readMarker(dbA)).toBe("after-a");
       expect(readMarker(dbB)).toBe("after-b");
       expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
@@ -3882,16 +3871,14 @@ it.runIf(process.platform === "linux")(
       });
     }
 
-    // 3. Once reader process exited, restore succeeds cleanly!
-    await expect(
-      restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-    ).resolves.toBe(true);
+    // 3. Once reader process exited, pre-commit restore succeeds cleanly!
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
     expect(readMarker(dbA)).toBe("before-a");
     expect(readMarker(dbB)).toBe("before-b");
   },
 );
 
-it("hides intermediate mixed pair between rename #1 and rename #2 from both in-process and cross-process readers, and fences a second-rename EIO until recovery completes (R38-3/R38-4)", async () => {
+it("hides intermediate mixed pair between rename #1 and rename #2 from both in-process and cross-process readers, and fences a second-rename EIO in named HOLD (R38-3/R38-4/R39-4)", async () => {
   const stateDir = makeTempDir("pair-rollback-mid-rename-fence-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -3908,7 +3895,6 @@ it("hides intermediate mixed pair between rename #1 and rename #2 from both in-p
     using b = new DatabaseSync(dbB);
     b.exec("UPDATE marker SET label = 'after-b'");
   }
-  fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
   // Inject EIO on the SECOND live replacement rename, AND probe both in-process AND cross-process
   // readers right AFTER rename #1 completes!
@@ -3957,9 +3943,10 @@ it("hides intermediate mixed pair between rename #1 and rename #2 from both in-p
   });
 
   try {
-    await expect(
-      restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-    ).rejects.toThrow(/EIO/i);
+    // Failing call MUST return a named HOLD (not a bare EIO)!
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*failed during live replacement.*EIO/i,
+    );
   } finally {
     vi.restoreAllMocks();
   }
@@ -3970,7 +3957,7 @@ it("hides intermediate mixed pair between rename #1 and rename #2 from both in-p
   expect(xProcBetweenRenamesErr).toMatch(/exclusively locked|HOLD/i);
 
   // After the failed second rename, durable `.upgrade-pair-rollback-restoring` REMAINS on disk,
-  // backups + manifest are preserved, and ANY opener is refused with HOLD (no half-pair admission)!
+  // backups + manifest are preserved, and ANY opener + in-product retry refuses with HOLD!
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
@@ -3979,18 +3966,9 @@ it("hides intermediate mixed pair between rename #1 and rename #2 from both in-p
     /HOLD:.*restoring/i,
   );
   expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(/HOLD:/i);
-
-  // Retry recovery completes cleanly, removes `.upgrade-pair-rollback-restoring`, and admits both DBs!
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
-  ).resolves.toBe(true);
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
-  const rA = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
-  const rB = nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true });
-  expect(rA.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-a" });
-  expect(rB.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
-  rA.close();
-  rB.close();
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD:.*disabled/i,
+  );
 });
 
 it.runIf(process.platform === "linux")(
@@ -4046,6 +4024,158 @@ it.runIf(process.platform === "linux")(
     }
   },
 );
+
+it.runIf(process.platform === "linux")(
+  "refuses sealed settlement while owning process is alive with no member FD open, and settles (retaining backups) once owner actually exits (R39-2)",
+  async () => {
+    const stateDir = makeTempDir("pair-rollback-sealed-owner-exit-");
+    const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+    const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbA, "before-a");
+    makeSqliteDb(dbB, "before-b");
+
+    // 1. Live owner (process.ppid, holding NO member FD) -> sealed settlement MUST refuse!
+    const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+    expect(rollback).toBeDefined();
+    {
+      using a = new DatabaseSync(dbA);
+      a.exec("UPDATE marker SET label = 'after-a'");
+    }
+    {
+      using b = new DatabaseSync(dbB);
+      b.exec("UPDATE marker SET label = 'after-b'");
+    }
+    const realRm = fs.rmSync;
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+      if (String(target).endsWith("committing")) {
+        throw new Error("stop before cleanup");
+      }
+      return realRm(target, opts);
+    });
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+    vi.restoreAllMocks();
+
+    // Rewrite manifest's ownerProcessInstanceId to live `process.ppid` (which holds NO DB FD!).
+    const ppidStat = fs.readFileSync(`/proc/${process.ppid}/stat`, "utf8");
+    const ppidStart = ppidStat
+      .slice(ppidStat.lastIndexOf(")") + 2)
+      .trim()
+      .split(/\s+/u)[19]!;
+    const liveOwnerId = `${process.ppid}-${ppidStart}`;
+    for (const mpath of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+      const m = JSON.parse(fs.readFileSync(mpath, "utf8")) as Record<string, unknown>;
+      m.ownerProcessInstanceId = liveOwnerId;
+      fs.writeFileSync(mpath, JSON.stringify(m));
+    }
+
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD:.*owning process.*is still alive/i,
+    );
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+    for (const entry of rollback!.manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+
+    // 2. Exited owner (child OS process exited) -> sealed settlement succeeds, RETAINS backup
+    //    images + settled inventory, and unblocks subsequent capture/admission!
+    const deadOwnerId = `99999999-1`;
+    for (const mpath of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
+      const m = JSON.parse(fs.readFileSync(mpath, "utf8")) as Record<string, unknown>;
+      m.ownerProcessInstanceId = deadOwnerId;
+      fs.writeFileSync(mpath, JSON.stringify(m));
+    }
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+    expect(fs.existsSync(path.join(rollback!.backupDir, "settled"))).toBe(true);
+    for (const entry of rollback!.manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+    // Retained backups NEVER block a later migration capture or admission!
+    const nextCapture = await captureNonTrialPairRollback(
+      stateDir,
+      pairTargets(stateDir, dbA, dbB),
+    );
+    expect(nextCapture).toBeDefined();
+    completeNonTrialPairRollback(nextCapture, { warn: () => {} });
+  },
+);
+
+it("validates root .upgrade-pair-rollback-restoring runId, preserves manifests on root-marker removal EIO, rejects WAL/replaced boundary files, and never strands openGate on boundary failure (R39-3/4/5/6)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r39-hardening-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+
+  // R39-3: Foreign runId in root `.upgrade-pair-rollback-restoring` -> damaged -> refuse!
+  const rootRestoring = path.join(stateDir, nodeSqlite.PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME);
+  fs.writeFileSync(rootRestoring, "00000000-0000-0000-0000-000000000000\n");
+  try {
+    expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(
+      /Damaged paired state upgrade record.*root marker.*does not match manifest runId/i,
+    );
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /Damaged paired state upgrade record.*root marker/i,
+    );
+  } finally {
+    fs.rmSync(rootRestoring, { force: true });
+  }
+
+  // R39-6: Failed shared-boundary acquisition in `commitRunDurably` MUST NOT strand openGate!
+  const heldBoundary = nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir);
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /exclusively locked/i,
+    );
+  } finally {
+    heldBoundary.release();
+  }
+  // Neither member gate was stranded: ordinary opens succeed immediately!
+  const rA = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
+  const rB = nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true });
+  rA.close();
+  rB.close();
+
+  // R39-5: WAL-mode boundary file is rejected before/after locking!
+  const boundaryPath = path.join(stateDir, ".openclaw-pair-boundary.sqlite");
+  {
+    using bdb = new DatabaseSync(boundaryPath);
+    bdb.exec("PRAGMA journal_mode = WAL;");
+  }
+  expect(() => nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir)).toThrow(
+    /WAL journal mode/i,
+  );
+  // Restore boundary to rollback mode so R39-4 can run cleanly.
+  {
+    using bdb = new DatabaseSync(boundaryPath);
+    bdb.exec("PRAGMA journal_mode = DELETE;");
+  }
+
+  // R39-4: EIO retiring root `.upgrade-pair-rollback-restoring` MUST throw named HOLD BEFORE
+  // removing manifests so the recovery route stays discoverable!
+  fs.rmSync(path.join(rollback!.backupDir, "committing"), { force: true });
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target) === rootRestoring) {
+      throw Object.assign(new Error("EIO: cannot remove root restoring marker"), { code: "EIO" });
+    }
+    return realRm(target, opts);
+  });
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /HOLD: Failed to retire restoring fence/i,
+    );
+    // Manifests MUST STILL EXIST (discoverable recovery route preserved)!
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+    expect(fs.existsSync(rollback!.manifestPath)).toBe(true);
+  } finally {
+    vi.restoreAllMocks();
+    fs.rmSync(rootRestoring, { force: true });
+  }
+});
 
 it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
   const stateDir = makeTempDir("pair-rollback-gate-bookkeeping-");

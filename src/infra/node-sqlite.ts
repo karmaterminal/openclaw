@@ -170,18 +170,69 @@ function ensureBoundaryDatabaseInitialized(boundaryPath: string): void {
   }
 }
 
-function openBoundaryDatabaseForShared(boundaryPath: string): import("node:sqlite").DatabaseSync {
-  ensureBoundaryDatabaseInitialized(boundaryPath);
-  const sqlite = requireNodeSqlite();
-  return new sqlite.DatabaseSync(boundaryPath, { readOnly: true, timeout: 0 });
+function assertBoundaryFileIdentityAndJournalMode(
+  boundaryPath: string,
+  expected?: { dev: bigint; ino: bigint },
+): { dev: bigint; ino: bigint } {
+  const stat = fs.lstatSync(boundaryPath, { bigint: true, throwIfNoEntry: false });
+  if (!stat || !stat.isFile() || stat.isSymbolicLink()) {
+    throw new Error(
+      `SQLite pair boundary file ${boundaryPath} is missing or not a regular file; refusing boundary lock.`,
+    );
+  }
+  if (expected) {
+    if (stat.dev !== expected.dev || stat.ino !== expected.ino) {
+      throw new Error(
+        `SQLite pair boundary file ${boundaryPath} inode mismatch during locking (expected ${expected.dev}:${expected.ino}, got ${stat.dev}:${stat.ino}); refusing boundary lock.`,
+      );
+    }
+    // Never open+close `boundaryPath` AFTER locking: on Linux, closing any fd to the same
+    // inode releases POSIX fcntl locks held by this process!
+    return { dev: stat.dev, ino: stat.ino };
+  }
+  // Pre-lock check: SQLite file format header bytes 18 and 19 encode write/read journal
+  // version (2 = WAL). BEGIN EXCLUSIVE does not exclude WAL readers, so reject WAL mode.
+  if (stat.size >= 20n) {
+    const fd = fs.openSync(boundaryPath, "r");
+    try {
+      const header = Buffer.allocUnsafe(20);
+      const n = fs.readSync(fd, header, 0, 20, 0);
+      if (n >= 20 && (header[18] === 2 || header[19] === 2)) {
+        throw new Error(
+          `SQLite pair boundary file ${boundaryPath} uses WAL journal mode; refusing boundary lock.`,
+        );
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  return { dev: stat.dev, ino: stat.ino };
 }
 
-function openBoundaryDatabaseForExclusive(
-  boundaryPath: string,
-): import("node:sqlite").DatabaseSync {
+function openBoundaryDatabaseForShared(boundaryPath: string): {
+  db: import("node:sqlite").DatabaseSync;
+  identity: { dev: bigint; ino: bigint };
+} {
   ensureBoundaryDatabaseInitialized(boundaryPath);
+  const identity = assertBoundaryFileIdentityAndJournalMode(boundaryPath);
   const sqlite = requireNodeSqlite();
-  return new sqlite.DatabaseSync(boundaryPath, { timeout: 0 });
+  return {
+    db: new sqlite.DatabaseSync(boundaryPath, { readOnly: true, timeout: 0 }),
+    identity,
+  };
+}
+
+function openBoundaryDatabaseForExclusive(boundaryPath: string): {
+  db: import("node:sqlite").DatabaseSync;
+  identity: { dev: bigint; ino: bigint };
+} {
+  ensureBoundaryDatabaseInitialized(boundaryPath);
+  const identity = assertBoundaryFileIdentityAndJournalMode(boundaryPath);
+  const sqlite = requireNodeSqlite();
+  return {
+    db: new sqlite.DatabaseSync(boundaryPath, { timeout: 0 }),
+    identity,
+  };
 }
 
 function assertStateDirNotRestoring(stateDir: string): void {
@@ -224,9 +275,12 @@ export function acquireStateDirPairBoundaryShared(
     if (!fs.existsSync(canonicalDir)) {
       return { release: () => {} };
     }
-    let db: import("node:sqlite").DatabaseSync;
+    let opened: {
+      db: import("node:sqlite").DatabaseSync;
+      identity: { dev: bigint; ino: bigint };
+    };
     try {
-      db = openBoundaryDatabaseForShared(boundaryPath);
+      opened = openBoundaryDatabaseForShared(boundaryPath);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (readOnly && /readonly|read-only|EACCES|EROFS/iu.test(msg)) {
@@ -238,10 +292,13 @@ export function acquireStateDirPairBoundaryShared(
         { cause: error },
       );
     }
+    const { db, identity } = opened;
     try {
       // Acquire OS-kernel POSIX F_RDLCK (SHARED) lock for the lifetime of open handles.
       db.exec("BEGIN");
       db.prepare("SELECT id FROM boundary").get();
+      // Verify the boundary pathname still points to the exact locked inode and rollback mode.
+      assertBoundaryFileIdentityAndJournalMode(boundaryPath, identity);
       // Check durable restoring marker UNDER the held shared lock (zero TOCTOU window!).
       assertStateDirNotRestoring(canonicalDir);
     } catch (error) {
@@ -328,17 +385,23 @@ export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
       `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: ${slot.sharedCount} open SQLite handle(s) remain active in this process.`,
     );
   }
-  let db: import("node:sqlite").DatabaseSync;
+  let opened: {
+    db: import("node:sqlite").DatabaseSync;
+    identity: { dev: bigint; ino: bigint };
+  };
   try {
-    db = openBoundaryDatabaseForExclusive(boundaryPath);
+    opened = openBoundaryDatabaseForExclusive(boundaryPath);
   } catch (error) {
     throw new Error(
       `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: another process holds an open database handle or exclusive boundary lock (${error instanceof Error ? error.message : String(error)}).`,
       { cause: error },
     );
   }
+  const { db, identity } = opened;
   try {
     beginSqliteExclusiveTransaction(db);
+    // Verify the boundary pathname still points to the exact locked inode and rollback mode.
+    assertBoundaryFileIdentityAndJournalMode(boundaryPath, identity);
   } catch (error) {
     try {
       db.close();
@@ -462,38 +525,43 @@ function resolveProcessInstanceId(): string {
   if (cachedProcessInstanceId) {
     return cachedProcessInstanceId;
   }
-  if (process.platform === "linux") {
-    let statText: string;
-    try {
-      statText = fs.readFileSync("/proc/self/stat", "utf8");
-    } catch (error) {
-      throw new Error(
-        `Cannot prove Linux process incarnation from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
-        { cause: error },
-      );
-    }
-    const closeParen = statText.lastIndexOf(")");
-    const fields =
-      closeParen >= 0
-        ? statText
-            .slice(closeParen + 2)
-            .trim()
-            .split(/\s+/u)
-        : [];
-    const startTicks = fields[19];
-    if (!startTicks || !/^\d+$/u.test(startTicks)) {
-      throw new Error(
-        `Cannot parse Linux process start ticks from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
-      );
-    }
-    // Field 22 in /proc/self/stat is process start time in clock ticks since boot (index 19
-    // after ") "). Shared across all worker_threads in this process and distinct within the
-    // same Linux PID namespace and boot epoch (assuming standard boot-cleared os.tmpdir()).
-    cachedProcessInstanceId = `${process.pid}-${startTicks}`;
-    return cachedProcessInstanceId;
+  if (process.platform !== "linux") {
+    throw new Error(
+      `SQLite exclusive open gate requires Linux /proc/self/stat process incarnation proof; refusing unproven PID-only gate on ${process.platform}.`,
+    );
   }
-  cachedProcessInstanceId = String(process.pid);
+  let statText: string;
+  try {
+    statText = fs.readFileSync("/proc/self/stat", "utf8");
+  } catch (error) {
+    throw new Error(
+      `Cannot prove Linux process incarnation from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
+      { cause: error },
+    );
+  }
+  const closeParen = statText.lastIndexOf(")");
+  const fields =
+    closeParen >= 0
+      ? statText
+          .slice(closeParen + 2)
+          .trim()
+          .split(/\s+/u)
+      : [];
+  const startTicks = fields[19];
+  if (!startTicks || !/^\d+$/u.test(startTicks)) {
+    throw new Error(
+      `Cannot parse Linux process start ticks from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
+    );
+  }
+  // Field 22 in /proc/self/stat is process start time in clock ticks since boot (index 19
+  // after ") "). Shared across all worker_threads in this process and distinct within the
+  // same Linux PID namespace and boot epoch (assuming standard boot-cleared os.tmpdir()).
+  cachedProcessInstanceId = `${process.pid}-${startTicks}`;
   return cachedProcessInstanceId;
+}
+
+export function getCurrentSqliteOpenGateProcessInstanceId(): string {
+  return resolveProcessInstanceId();
 }
 
 function formatExclusiveOpenGateLockFilename(
@@ -1088,6 +1156,14 @@ function assertSqliteInodeOpenGateAllowed(
   const exclusiveInodeOpenGates = getExclusiveInodeOpenGates();
   const holder = exclusiveInodeOpenGates.get(key);
   if (holder && holder === exclusiveOpenGateToken) {
+    return;
+  }
+  if (process.platform !== "linux") {
+    if (holder) {
+      throw new Error(
+        `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate (dev=${stat.dev}, ino=${stat.ino}).`,
+      );
+    }
     return;
   }
   const lockPath = resolveExclusiveOpenGateLockPath(stat.dev, stat.ino);
