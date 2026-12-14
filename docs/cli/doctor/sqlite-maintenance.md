@@ -49,6 +49,50 @@ help even when the Gateway itself runs as a user service.
 
 See [Database schemas](/reference/database-schemas) for schema versioning, integrity checks, and downgrade recovery.
 
+## Ambiguous paired upgrade recovery
+
+During a non-trial paired schema upgrade, OpenClaw captures a WAL-aware backup of
+both the shared state database (`<state-dir>/state/openclaw.sqlite`) and the
+upgrading agent SQLite database(s) before committing the upgraded pair. If the
+process is hard-killed (`SIGKILL` or the Gateway shutdown watchdog) after commit
+publication begins (`committing` is present) and before the durable seal markers
+(`committed`, `commit-verified`, and `seal-verified`) finish, Gateway startup and
+default `openclaw doctor` (including piped and `--non-interactive` diagnostic
+runs) **HOLD** with a non-zero exit code, preserve both backup images, and name
+the affected database pair and attended recovery command.
+
+1. **Ensure offline custody**: stop the Gateway and any other Doctor or CLI
+   writer for the same state directory. The attended command acquires the same
+   exclusive state-directory lock used by Gateway startup replay and refuses to
+   write if another writer holds that lock.
+2. **Inspect the held pair**: confirm the affected pair paths and backup
+   directory reported by `openclaw doctor`. Do not delete backup directories or
+   markers by hand.
+3. **Run attended recovery with explicit confirmation**:
+
+```bash
+openclaw doctor --restore-ambiguous-pair-rollback --yes
+```
+
+Running `--restore-ambiguous-pair-rollback` without `--yes` fails closed
+without modifying any database. 4. **Distinguish restore from sealed cleanup**:
+
+- **Pre-seal ambiguous commit (`committing` present, `committed` absent)**:
+  restores both pre-upgrade SQLite databases once from the verified backup
+  images and clears the pending manifest (`restored: true` in `--json`).
+- **Intact sealed commit (`committed`, `commit-verified`, and `seal-verified`
+  all valid)**: verifies both live databases, retains the migrated rows
+  without rolling back, and clears the backup manifest (`restored: false`).
+- **Damaged/inconsistent record (`committed` absent while `commit-verified` or
+  `seal-verified` is present)**: refuses to restore and preserves all files.
+- **Repeat invocation**: once settled, re-running the command is an idempotent
+  no-op (`restored: false`, no pending rollback manifest).
+
+5. **Resume normal admission**: run `openclaw doctor` to confirm clean health,
+   then start the Gateway normally.
+
+### Shared state SQLite compaction details
+
 `openclaw doctor --state-sqlite compact` is explicit offline maintenance for
 the shared state database at
 `<state-dir>/state/openclaw.sqlite`. It does not accept an arbitrary database

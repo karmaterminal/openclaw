@@ -2,6 +2,7 @@ import nodePath from "node:path";
 import { resolveStateDir } from "../config/paths.js";
 import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { formatErrorMessage } from "../infra/errors.js";
+import { acquireGatewayLock } from "../infra/gateway-lock.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { runSqliteIntegrityOperationSync } from "../infra/sqlite-integrity.js";
@@ -13,6 +14,7 @@ import {
 import { createUpdateDoctorDatabaseWriteCapture } from "../infra/update-doctor-result.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { agentEngineInput, openAgentEngineStore } from "../state/openclaw-agent-db-engine.js";
+import { closeOpenClawAgentDatabasesAsync } from "../state/openclaw-agent-db-lifecycle.js";
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import {
   assertOpenClawAgentMigrationSources,
@@ -104,23 +106,43 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
     );
   }
   const stateDir = nodePath.resolve(resolveStateDir(params.env));
-  if (!hasPendingNonTrialPairRollback(stateDir)) {
-    return {
-      restored: false,
-      stateDir,
-      message: `No pending paired state upgrade rollback found in ${stateDir}.`,
-    };
-  }
-  const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
-    allowAmbiguousCommit: true,
+  const lock = await acquireGatewayLock({
+    env: params.env,
+    databaseAccess: "none",
+    allowInTests: true,
   });
-  return {
-    restored,
-    stateDir,
-    message: restored
-      ? `Restored pre-upgrade paired SQLite backup in ${stateDir}.`
-      : `Settled pending paired state upgrade rollback in ${stateDir} (already committed).`,
-  };
+  if (!lock) {
+    throw new Error(
+      `Could not acquire exclusive state-directory lock for ${stateDir}; stop any running Gateway or Doctor process before running attended recovery.`,
+    );
+  }
+  try {
+    return await lock.run(async () => {
+      lock.assertCurrent();
+      await closeOpenClawStateDatabaseAsync();
+      await closeOpenClawAgentDatabasesAsync();
+      if (!hasPendingNonTrialPairRollback(stateDir)) {
+        return {
+          restored: false,
+          stateDir,
+          message: `No pending paired state upgrade rollback found in ${stateDir}.`,
+        };
+      }
+      lock.assertCurrent();
+      const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
+        allowAmbiguousCommit: true,
+      });
+      return {
+        restored,
+        stateDir,
+        message: restored
+          ? `Restored pre-upgrade paired SQLite backup in ${stateDir}.`
+          : `Settled pending paired state upgrade rollback in ${stateDir} (already committed).`,
+      };
+    });
+  } finally {
+    await lock.release();
+  }
 }
 
 /** Commit the declared version phase before ordinary Doctor maintenance begins. */

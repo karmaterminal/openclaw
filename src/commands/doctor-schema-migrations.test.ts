@@ -836,10 +836,14 @@ it("keeps an existing cached shared-state handle open and usable when Doctor has
   });
 });
 
-it("holds an ambiguous pre-seal paired commit by default, requires explicit confirmation, restores once via attended Doctor entry, and is an idempotent no-op on repeat (1d)", async () => {
+it("holds an ambiguous pre-seal paired commit by default, requires explicit confirmation and exclusive state-dir lock, restores once via attended Doctor entry, and is an idempotent no-op on repeat (1d/R34-1/R34-2)", async () => {
   await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
-    const { captureNonTrialPairRollback, hasPendingNonTrialPairRollback } =
-      await import("../state/state-upgrade-pair-rollback.js");
+    const {
+      captureNonTrialPairRollback,
+      hasPendingNonTrialPairRollback,
+      inspectPendingNonTrialPairRollbackHold,
+    } = await import("../state/state-upgrade-pair-rollback.js");
+    const { acquireGatewayLock } = await import("../infra/gateway-lock.js");
     const dbA = state.statePath("state", "openclaw.sqlite");
     const dbB = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
     fs.mkdirSync(path.dirname(dbA), { recursive: true });
@@ -869,6 +873,13 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
     // Simulate whole-process kill in the pre-seal window: `committing` present, `committed` absent.
     fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
+    // 0. Read-only diagnostic Doctor inspection MUST report HOLD naming the pair + attended command!
+    const diagHold = inspectPendingNonTrialPairRollbackHold(state.stateDir);
+    expect(diagHold).toMatch(/openclaw doctor --restore-ambiguous-pair-rollback --yes/i);
+    expect(diagHold).toContain(dbA);
+    expect(diagHold).toContain(dbB);
+    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+
     // 1. Default Doctor preparation MUST HOLD and name the attended recovery command!
     await expect(
       prepareDoctorDatabaseMigrations({
@@ -886,10 +897,27 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
     ).rejects.toThrow(/explicit confirmation/i);
     expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
 
-    // 3. Attended entry WITH confirmation restores BOTH predecessor rows ONCE!
+    // 2b. Attended entry while another Gateway/writer holds the exclusive state lock MUST refuse!
+    const liveLock = await acquireGatewayLock({
+      env: state.env,
+      databaseAccess: "none",
+      allowInTests: true,
+    });
+    expect(liveLock).toBeDefined();
+    try {
+      await expect(
+        restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
+      ).rejects.toThrow();
+      expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+    } finally {
+      await liveLock?.release();
+    }
+
+    // 3. Attended entry WITH confirmation and exclusive custody restores BOTH predecessor rows ONCE!
     const first = await restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true });
     expect(first.restored).toBe(true);
     expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
+    expect(inspectPendingNonTrialPairRollbackHold(state.stateDir)).toBeUndefined();
     {
       using a = new DatabaseSync(dbA, { readOnly: true });
       using b = new DatabaseSync(dbB, { readOnly: true });

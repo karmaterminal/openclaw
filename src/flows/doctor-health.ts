@@ -367,6 +367,15 @@ async function runDoctorHealthFlowWithResult(
           runtime: effectiveRuntime,
           measure,
         });
+      } else {
+        const { inspectPendingNonTrialPairRollbackHold } =
+          await import("../state/state-upgrade-pair-rollback.js");
+        const holdMessage = inspectPendingNonTrialPairRollbackHold(resolveStateDir(process.env));
+        if (holdMessage) {
+          effectiveRuntime.error(holdMessage);
+          exitCode = 1;
+          return undefined;
+        }
       }
 
       await tracePending("state-schema", () => startup.checkDoctorStateSchemaPending(schemas));

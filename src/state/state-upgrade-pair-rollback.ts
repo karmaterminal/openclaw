@@ -1293,6 +1293,58 @@ export async function captureNonTrialPairRollback(
   }
 }
 
+export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string | undefined {
+  const resolvedStateDir = path.resolve(stateDir);
+  const manifest = readPairRollbackManifest(resolvedStateDir);
+  if (!manifest) {
+    return undefined;
+  }
+  const pairPaths = manifest.entries.map((entry) => entry.live).join(", ");
+  if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
+    return `HOLD: Paired state upgrade commit in ${manifest.backupDir} (pair: ${pairPaths}) was rejected after publication. Activation stays stopped with manifests and pre-upgrade images preserved; inspect the held pair before attended recovery.`;
+  }
+  const committedPath = resolveCommittedPath(manifest.backupDir);
+  if (hasRegularFile(committedPath)) {
+    const verified = readVerifiedCommittedRecord(
+      manifest.backupDir,
+      manifest.runId,
+      manifest.entries,
+    );
+    const postVerified =
+      verified &&
+      readVerifiedCommittedRecord(
+        manifest.backupDir,
+        manifest.runId,
+        manifest.entries,
+        resolveCommitVerifiedPath(manifest.backupDir),
+        { requireDirSynced: true },
+      );
+    const sealVerified =
+      postVerified &&
+      readVerifiedCommittedRecord(
+        manifest.backupDir,
+        manifest.runId,
+        manifest.entries,
+        resolveSealVerifiedPath(manifest.backupDir),
+        { requireDirSynced: true },
+      );
+    if (!sealVerified) {
+      return `HOLD: Paired state upgrade committed record in ${manifest.backupDir} (pair: ${pairPaths}) lacks complete durable seal proof (commit-verified/seal-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`;
+    }
+    return undefined;
+  }
+  if (
+    hasRegularFile(resolveCommitVerifiedPath(manifest.backupDir)) ||
+    hasRegularFile(resolveSealVerifiedPath(manifest.backupDir))
+  ) {
+    return `HOLD: Inconsistent paired state upgrade commit record in ${manifest.backupDir} (pair: ${pairPaths}): later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing automatic restore with manifests and pre-upgrade images preserved.`;
+  }
+  if (isAmbiguousCommitRun(manifest.backupDir)) {
+    return `HOLD: Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (pair: ${pairPaths}; commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; stop any running Gateway and run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`;
+  }
+  return undefined;
+}
+
 export async function restoreNonTrialPairRollback(
   stateDir: string,
   log: { info: (message: string) => void; warn?: (message: string) => void },
@@ -1395,6 +1447,14 @@ export async function restoreNonTrialPairRollback(
     );
     cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log, undefined, committedIdentities);
     return false;
+  }
+  if (
+    hasRegularFile(resolveCommitVerifiedPath(manifest.backupDir)) ||
+    hasRegularFile(resolveSealVerifiedPath(manifest.backupDir))
+  ) {
+    throw new Error(
+      `Inconsistent paired state upgrade commit record in ${manifest.backupDir}: later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing rollback restore with manifests and pre-upgrade images preserved.`,
+    );
   }
   if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
     throw new Error(
