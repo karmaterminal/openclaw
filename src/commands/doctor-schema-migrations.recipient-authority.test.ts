@@ -443,7 +443,7 @@ it("inspects fork-v42 lineage on a private copy without mutating live WAL/SHM/ho
     await import("../state/openclaw-agent-recipient-authority-schema.js");
   const { OPENCLAW_AGENT_SCHEMA_SQL } = await import("../state/openclaw-agent-schema.js");
 
-  await withOpenClawTestState("doctor-c1-private-lineage-", async (state) => {
+  await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
     const seedFork42 = (dbPath: string, journalMode: "WAL" | "DELETE") => {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
       const db = new DatabaseSync(dbPath);

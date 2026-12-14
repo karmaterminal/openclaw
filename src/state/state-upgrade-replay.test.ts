@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { prepareDoctorDatabaseMigrations } from "../commands/doctor-schema-migrations.js";
 import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
-import { APPLIED_UPGRADE_PREFIX, UPGRADE_WORK_PREFIX } from "./state-upgrade-receipts.js";
+import { UPGRADE_WORK_PREFIX } from "./state-upgrade-receipts.js";
 import {
   inspectPendingHistoricalUpgradePlanHold,
   replayInterruptedStateUpgrade,
@@ -73,6 +73,7 @@ it("refuses a shipped v2026.11.10 copy-and-swap plan with HOLD, zero renames, an
   await expect(
     prepareDoctorDatabaseMigrations({
       env,
+      databasePaths: [live],
       pendingDatabasePaths: [live],
     }),
   ).rejects.toThrow(/HOLD:.*2026\.11\.10/u);
@@ -87,9 +88,7 @@ it("refuses a shipped v2026.11.10 copy-and-swap plan with HOLD, zero renames, an
   expect(fs.existsSync(sidecar)).toBe(false);
   expect(fs.existsSync(removed)).toBe(true);
   expect(fs.existsSync(path.join(workDir, "plan.json"))).toBe(true);
-  expect(fs.existsSync(path.join(stateDir, `${APPLIED_UPGRADE_PREFIX}${appVersion}.json`))).toBe(
-    false,
-  );
+  expect(fs.existsSync(path.join(stateDir, `.upgraded-${appVersion}.json`))).toBe(false);
 });
 
 it("refuses with named HOLD on EIO or invalid JSON when reading plan.json (never treats as absent)", async () => {
@@ -111,7 +110,10 @@ it("refuses with named HOLD on EIO or invalid JSON when reading plan.json (never
 
   // Simulated EIO on fs.readFileSync -> HOLD (unreadable: EIO), never absent.
   const origReadFileSync = fs.readFileSync;
-  vi.spyOn(fs, "readFileSync").mockImplementation(((target: fs.PathOrFileDescriptor, ...rest) => {
+  vi.spyOn(fs, "readFileSync").mockImplementation(((
+    target: fs.PathOrFileDescriptor,
+    ...rest: unknown[]
+  ) => {
     if (typeof target === "string" && target === planPath) {
       const eio = Object.assign(new Error("EIO: i/o error, read"), { code: "EIO" });
       throw eio;
@@ -126,6 +128,7 @@ it("refuses with named HOLD on EIO or invalid JSON when reading plan.json (never
   await expect(
     prepareDoctorDatabaseMigrations({
       env,
+      databasePaths: [],
       pendingDatabasePaths: [],
     }),
   ).rejects.toThrow(/HOLD:.*unreadable:.*EIO/u);
