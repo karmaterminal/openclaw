@@ -16,6 +16,7 @@ import {
 } from "../infra/exec-approvals-migration-gate.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 
 /** Inspect all required inputs before maintenance can create a store or migrate shared schema. */
 async function prepareRequiredLegacyClientCredentials(env: NodeJS.ProcessEnv) {
@@ -177,6 +178,10 @@ export async function prepareLegacyMacIdentityCredentials(
   env: NodeJS.ProcessEnv,
   runtime: RuntimeEnv,
 ) {
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(resolveStateDir(env));
+  if (historicalHold) {
+    throw new Error(historicalHold);
+  }
   const [
     { withDatabaseEngineSelection },
     { withExistingOpenClawStateDatabaseArtifactPreservingReadOnlyAsync },
@@ -228,6 +233,10 @@ export async function prepareStartupClientCredentials(
   } = {},
 ): Promise<void> {
   const env = cloneEnvWithPlatformSemantics(params.env ?? process.env);
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(resolveStateDir(env));
+  if (historicalHold) {
+    throw new Error(historicalHold);
+  }
   const preparation = await readCredentialPreparationState(env);
   if (preparation === "ready" && !params.prepareRuntimePins) {
     return;

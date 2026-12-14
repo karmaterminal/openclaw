@@ -517,8 +517,13 @@ it("inspects fork-v42 lineage on a private copy without mutating live WAL/SHM/ho
     expect(fs.readFileSync(`${walWithShm}-wal`)).toEqual(walShmWalBefore);
     expect(fs.readFileSync(`${walWithShm}-shm`)).toEqual(walShmShmBefore);
 
-    // Shape 3: Valid hot rollback journal (-journal) from uncommitted write -> Doctor does NOT fail with SQLITE_READONLY_ROLLBACK (776),
-    // live main + -journal bytes are untouched during lineage inspection, and full Doctor migration reaches v49 with committed row intact.
+    // Shape 3: Genuine hot rollback journal (-journal) with dirty-page spill and SQLite journal magic ->
+    // direct read-only live open fails with SQLITE_READONLY_ROLLBACK (positive control),
+    // Doctor does NOT touch live main + -journal bytes during lineage inspection (observed before and after),
+    // and full Doctor migration reaches v49 with committed row intact and uncommitted rows rolled back.
+    const SQLITE_ROLLBACK_JOURNAL_MAGIC = Buffer.from([
+      0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7,
+    ]);
     const hotJournal = path.join(
       state.stateDir,
       "agents",
@@ -528,16 +533,42 @@ it("inspects fork-v42 lineage on a private copy without mutating live WAL/SHM/ho
     );
     seedFork42(hotJournal, "DELETE");
     const writer = new DatabaseSync(hotJournal);
+    writer.exec("PRAGMA cache_size = 2; PRAGMA synchronous = FULL;");
     writer.exec("BEGIN IMMEDIATE;");
-    writer.exec(
-      "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES ('agent:main:uncommitted', '0195f1e0-0000-4abc-8def-0123456789ab', 3, 4);",
+    const payload = "x".repeat(2048);
+    const insert = writer.prepare(
+      "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES (?, ?, 3, 4)",
     );
+    for (let index = 0; index < 200; index += 1) {
+      insert.run(`agent:main:uncommitted-${index}`, `${payload}-${index}`);
+    }
     const hotMainCopy = fs.readFileSync(hotJournal);
     const hotJournalCopy = fs.readFileSync(`${hotJournal}-journal`);
     writer.exec("ROLLBACK;");
     writer.close();
     fs.writeFileSync(hotJournal, hotMainCopy);
     fs.writeFileSync(`${hotJournal}-journal`, hotJournalCopy);
+
+    // Witness: the rollback journal header carries genuine SQLite rollback journal magic (not all-zero).
+    expect(hotJournalCopy.length).toBeGreaterThan(512);
+    expect(hotJournalCopy.subarray(0, 8)).toEqual(SQLITE_ROLLBACK_JOURNAL_MAGIC);
+
+    // Positive control: a direct read-only open of the live hot-journal DB fails with SQLITE_READONLY_ROLLBACK (776).
+    let liveReadError: unknown;
+    try {
+      using liveDb = openNodeSqliteDatabase(hotJournal, { readOnly: true });
+      liveDb.prepare("SELECT name FROM sqlite_master LIMIT 1").all();
+    } catch (error) {
+      liveReadError = error;
+    }
+    expect(liveReadError).toBeDefined();
+    expect(
+      `${(liveReadError as { errcode?: number; errstr?: string; message?: string })?.errcode ?? ""} ${
+        liveReadError instanceof Error ? liveReadError.message : String(liveReadError)
+      }`,
+    ).toMatch(/776|readonly|SQLITE_READONLY/iu);
+    expect(fs.readFileSync(hotJournal)).toEqual(hotMainCopy);
+    expect(fs.readFileSync(`${hotJournal}-journal`)).toEqual(hotJournalCopy);
 
     const prep3 = await prepareSqliteReadOnlyLocation(hotJournal, {
       preserveSourceArtifacts: true,
@@ -550,8 +581,12 @@ it("inspects fork-v42 lineage on a private copy without mutating live WAL/SHM/ho
     } finally {
       await prep3.cleanupAsync();
     }
+    // Witness after snapshot lineage read: live main + hot -journal bytes (and magic) remain byte-identical.
     expect(fs.readFileSync(hotJournal)).toEqual(hotMainCopy);
     expect(fs.readFileSync(`${hotJournal}-journal`)).toEqual(hotJournalCopy);
+    expect(fs.readFileSync(`${hotJournal}-journal`).subarray(0, 8)).toEqual(
+      SQLITE_ROLLBACK_JOURNAL_MAGIC,
+    );
 
     await withMaintenance(async () => {
       await prepareDoctorDatabaseMigrations({

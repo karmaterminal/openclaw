@@ -9,6 +9,7 @@ import {
   formatSchemaRefusalLines,
   hasSchemaRefusal,
 } from "../cli/update-cli/schema-preflight.js";
+import { resolveStateDir } from "../config/paths.js";
 import { isBunRuntime } from "../daemon/runtime-binary.js";
 import { resolveBunRuntimeInfo } from "../daemon/runtime-paths.js";
 import { findPinnedGatewayReleaseEntry } from "../daemon/service-layout.js";
@@ -25,6 +26,7 @@ import {
   parsePackageOpenClawSchemaVersions,
   type OpenClawSchemaVersions,
 } from "../state/openclaw-schema-versions.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import type { UpdateTarget } from "./target.js";
 
 export type PreflightResult = { ok: true } | { ok: false; reason: string; message: string };
@@ -81,6 +83,12 @@ export async function preflight(params: {
     reason,
     message,
   });
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
+    path.resolve(resolveStateDir(env)),
+  );
+  if (historicalHold) {
+    return refuse("historical-upgrade-plan-hold", historicalHold);
+  }
   let reason = "prefix-not-writable";
   try {
     const ancestor = await existingAncestor(params.prefix);

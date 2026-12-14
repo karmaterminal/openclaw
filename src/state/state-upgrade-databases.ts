@@ -82,6 +82,7 @@ import {
   readStateSchemaMinReader,
 } from "./openclaw-state-db-schema-version.js";
 import { resolveOpenClawRegisteredAgentDatabasePath } from "./openclaw-state-db.paths.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "./state-upgrade-replay.js";
 
 export type DatabaseTarget = {
   kind: "state" | "agent";
@@ -470,6 +471,10 @@ export async function preflightStateUpgrade(
   config: OpenClawConfig,
 ): Promise<StateUpgradeInventory> {
   const stateDir = path.resolve(resolveStateDir(env));
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(stateDir);
+  if (historicalHold) {
+    throw new Error(historicalHold);
+  }
   const inventory: StateUpgradeInventory = fs.existsSync(stateDir)
     ? await discoverDatabases(stateDir, config, env)
     : { targets: [], metadataRows: [], registeredAgents: [] };
