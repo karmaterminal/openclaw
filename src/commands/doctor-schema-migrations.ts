@@ -97,7 +97,7 @@ export async function prepareDoctorDatabaseMigrations(
           preserveSourceArtifacts: true,
         });
         try {
-          using database = openNodeSqliteDatabase(prepared.pathname, { readOnly: true });
+          using database = openNodeSqliteDatabase(prepared.location, { readOnly: true });
           resolveAgentSchema42Lineage(
             database,
             migration.path,
@@ -105,7 +105,7 @@ export async function prepareDoctorDatabaseMigrations(
             OPENCLAW_AGENT_SCHEMA_SQL,
           );
         } finally {
-          prepared.cleanup();
+          await prepared.cleanupAsync();
         }
       }
     }

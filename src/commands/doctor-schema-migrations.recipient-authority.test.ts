@@ -431,3 +431,156 @@ it("refuses a mixed-lineage schema-42 agent store through Doctor before either D
     expect(fs.readFileSync(agentPath)).toEqual(agentBytes);
   });
 });
+
+it("inspects fork-v42 lineage on a private copy without mutating live WAL/SHM/hot-journal bytes before Doctor backup (C1)", async () => {
+  const fork42Sql = fs.readFileSync(
+    path.join(process.cwd(), "test/fixtures/sqlite/openclaw-agent-schema-fork-v42.sql"),
+    "utf8",
+  );
+  const { prepareSqliteReadOnlyLocation } = await import("../infra/sqlite-snapshot-source.js");
+  const { openNodeSqliteDatabase } = await import("../infra/node-sqlite.js");
+  const { resolveAgentSchema42Lineage } =
+    await import("../state/openclaw-agent-recipient-authority-schema.js");
+  const { OPENCLAW_AGENT_SCHEMA_SQL } = await import("../state/openclaw-agent-schema.js");
+
+  await withOpenClawTestState("doctor-c1-private-lineage-", async (state) => {
+    const seedFork42 = (dbPath: string, journalMode: "WAL" | "DELETE") => {
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      const db = new DatabaseSync(dbPath);
+      try {
+        db.exec(`PRAGMA journal_mode = ${journalMode};`);
+        db.exec(fork42Sql);
+        db.exec(`
+          PRAGMA user_version = 42;
+          INSERT OR REPLACE INTO schema_meta (meta_key, role, schema_version, agent_id, created_at, updated_at)
+            VALUES ('primary', 'agent', 42, 'main', 1, 1);
+          INSERT OR IGNORE INTO session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
+          INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at)
+            VALUES ('agent:main:c1', '0195f1e0-1234-4abc-8def-0123456789ab', 1, 2);
+        `);
+      } finally {
+        db.close();
+      }
+    };
+
+    // Shape 1: WAL-mode main with NO companions -> lineage inspection creates NO -wal/-shm and leaves main bytes identical.
+    const walNoComp = path.join(
+      state.stateDir,
+      "agents",
+      "c1-wal-none",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    seedFork42(walNoComp, "WAL");
+    fs.rmSync(`${walNoComp}-wal`, { force: true });
+    fs.rmSync(`${walNoComp}-shm`, { force: true });
+    const walNoCompMainBefore = fs.readFileSync(walNoComp);
+    const prep1 = await prepareSqliteReadOnlyLocation(walNoComp, { preserveSourceArtifacts: true });
+    try {
+      using db1 = openNodeSqliteDatabase(prep1.location, { readOnly: true });
+      expect(resolveAgentSchema42Lineage(db1, walNoComp, 42, OPENCLAW_AGENT_SCHEMA_SQL)).toBe(
+        "fork-42",
+      );
+    } finally {
+      await prep1.cleanupAsync();
+    }
+    expect(fs.readFileSync(walNoComp)).toEqual(walNoCompMainBefore);
+    expect(fs.existsSync(`${walNoComp}-wal`)).toBe(false);
+    expect(fs.existsSync(`${walNoComp}-shm`)).toBe(false);
+
+    // Shape 2: WAL-mode main with empty -wal + existing -shm -> main, -wal, and -shm bytes remain identical.
+    const walWithShm = path.join(
+      state.stateDir,
+      "agents",
+      "c1-wal-shm",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    seedFork42(walWithShm, "WAL");
+    fs.writeFileSync(`${walWithShm}-wal`, Buffer.alloc(0));
+    fs.writeFileSync(`${walWithShm}-shm`, Buffer.alloc(32768, 0x5a));
+    const walShmMainBefore = fs.readFileSync(walWithShm);
+    const walShmWalBefore = fs.readFileSync(`${walWithShm}-wal`);
+    const walShmShmBefore = fs.readFileSync(`${walWithShm}-shm`);
+    const prep2 = await prepareSqliteReadOnlyLocation(walWithShm, {
+      preserveSourceArtifacts: true,
+    });
+    try {
+      using db2 = openNodeSqliteDatabase(prep2.location, { readOnly: true });
+      expect(resolveAgentSchema42Lineage(db2, walWithShm, 42, OPENCLAW_AGENT_SCHEMA_SQL)).toBe(
+        "fork-42",
+      );
+    } finally {
+      await prep2.cleanupAsync();
+    }
+    expect(fs.readFileSync(walWithShm)).toEqual(walShmMainBefore);
+    expect(fs.readFileSync(`${walWithShm}-wal`)).toEqual(walShmWalBefore);
+    expect(fs.readFileSync(`${walWithShm}-shm`)).toEqual(walShmShmBefore);
+
+    // Shape 3: Valid hot rollback journal (-journal) from uncommitted write -> Doctor does NOT fail with SQLITE_READONLY_ROLLBACK (776),
+    // live main + -journal bytes are untouched during lineage inspection, and full Doctor migration reaches v49 with committed row intact.
+    const hotJournal = path.join(
+      state.stateDir,
+      "agents",
+      "main",
+      "agent",
+      "openclaw-agent.sqlite",
+    );
+    seedFork42(hotJournal, "DELETE");
+    const writer = new DatabaseSync(hotJournal);
+    writer.exec("BEGIN IMMEDIATE;");
+    writer.exec(
+      "INSERT INTO session_recipient_authority (session_key, epoch, created_at, updated_at) VALUES ('agent:main:uncommitted', '0195f1e0-0000-4abc-8def-0123456789ab', 3, 4);",
+    );
+    const hotMainCopy = fs.readFileSync(hotJournal);
+    const hotJournalCopy = fs.readFileSync(`${hotJournal}-journal`);
+    writer.exec("ROLLBACK;");
+    writer.close();
+    fs.writeFileSync(hotJournal, hotMainCopy);
+    fs.writeFileSync(`${hotJournal}-journal`, hotJournalCopy);
+
+    const prep3 = await prepareSqliteReadOnlyLocation(hotJournal, {
+      preserveSourceArtifacts: true,
+    });
+    try {
+      using db3 = openNodeSqliteDatabase(prep3.location, { readOnly: true });
+      expect(resolveAgentSchema42Lineage(db3, hotJournal, 42, OPENCLAW_AGENT_SCHEMA_SQL)).toBe(
+        "fork-42",
+      );
+    } finally {
+      await prep3.cleanupAsync();
+    }
+    expect(fs.readFileSync(hotJournal)).toEqual(hotMainCopy);
+    expect(fs.readFileSync(`${hotJournal}-journal`)).toEqual(hotJournalCopy);
+
+    await withMaintenance(async () => {
+      await prepareDoctorDatabaseMigrations({
+        env: state.env,
+        pendingMigrations: [
+          {
+            kind: "agent",
+            agentId: "main",
+            path: hotJournal,
+            foundVersion: 42,
+            supportedVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
+          },
+        ],
+        pendingDatabasePaths: [hotJournal],
+        databasePaths: [hotJournal],
+        agentDatabaseTargets: [
+          { agentId: "main", path: hotJournal, realPath: hotJournal, source: "disk" },
+        ],
+      });
+    });
+
+    using migrated = new DatabaseSync(hotJournal, { readOnly: true });
+    expect(migrated.prepare("PRAGMA user_version").get()).toEqual({
+      user_version: OPENCLAW_AGENT_SCHEMA_VERSION,
+    });
+    expect(
+      migrated
+        .prepare("SELECT session_key FROM session_recipient_authority ORDER BY session_key")
+        .all(),
+    ).toEqual([{ session_key: "agent:main:c1" }]);
+  });
+});
