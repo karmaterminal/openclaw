@@ -218,9 +218,44 @@ function formatExclusiveOpenGateLockFilename(
   return `.openclaw-sqlite-open-gate-${processInstanceId}-${dev}-${ino}.lock`;
 }
 
+let cachedProcessGateDir: string | undefined;
+
+/**
+ * Resolve one process-wide gate directory shared by every thread/worker in this PID,
+ * immune to per-worker `process.env.TMPDIR` overrides. On Linux, `/proc/self/environ`
+ * reflects the process-wide `execve(2)` environment (identical across all `worker_threads`
+ * isolates regardless of worker-local `env` overrides), falling back to `"/tmp"`.
+ */
+function resolveProcessWideGateDirectory(): string {
+  if (cachedProcessGateDir) {
+    return cachedProcessGateDir;
+  }
+  if (process.platform === "linux") {
+    try {
+      const envText = fs.readFileSync("/proc/self/environ", "utf8");
+      for (const entry of envText.split("\0")) {
+        if (entry.startsWith("TMPDIR=")) {
+          const value = entry.slice("TMPDIR=".length).trim();
+          if (value.length > 0) {
+            cachedProcessGateDir = path.resolve(value);
+            return cachedProcessGateDir;
+          }
+        }
+      }
+      cachedProcessGateDir = "/tmp";
+      return cachedProcessGateDir;
+    } catch {
+      cachedProcessGateDir = "/tmp";
+      return cachedProcessGateDir;
+    }
+  }
+  cachedProcessGateDir = os.tmpdir();
+  return cachedProcessGateDir;
+}
+
 function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
   return path.join(
-    os.tmpdir(),
+    resolveProcessWideGateDirectory(),
     formatExclusiveOpenGateLockFilename(resolveProcessInstanceId(), dev, ino),
   );
 }
@@ -693,6 +728,59 @@ function readHolderDescriptionBestEffort(filePath: string): string {
   }
 }
 
+/**
+ * Called ONLY while the caller exclusively holds `mutexPath`. Clears any latent canonical
+ * `<mutexPath>.reclaim-lock` left behind by a kernel-provably-dead same-process reclaimer
+ * that died after removing the old mutex and before unlinking its reclaim token. Because
+ * only the live holder of `mutexPath` runs this (and `tryReclaimDeadMutexHolder` never
+ * unlinks an existing `.reclaim-lock`), this cleanup has a single exclusive owner.
+ */
+function cleanupDeadReclaimTokenUnderHeldMutex(mutexPath: string, lockPath: string): void {
+  const reclaimLockPath = `${mutexPath}.reclaim-lock`;
+  const preCheck = fs.lstatSync(reclaimLockPath, { bigint: true, throwIfNoEntry: false });
+  if (!preCheck) {
+    return;
+  }
+  let raw: string;
+  try {
+    raw = fs.readFileSync(reclaimLockPath, "utf8");
+  } catch {
+    return;
+  }
+  const parsed = parseMutexHolderReceipt(raw);
+  if (!parsed || !isMutexHolderProvablyDead(parsed)) {
+    return;
+  }
+  const deadClaim = `${reclaimLockPath}.dead-${randomUUID()}`;
+  try {
+    fs.renameSync(reclaimLockPath, deadClaim);
+  } catch {
+    return;
+  }
+  const claimed = fs.lstatSync(deadClaim, { bigint: true, throwIfNoEntry: false });
+  if (!claimed) {
+    sweepDeadHolderPrivateResidue(lockPath, raw);
+    return;
+  }
+  if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
+    try {
+      fs.linkSync(deadClaim, reclaimLockPath);
+    } catch (error) {
+      if (!hasErrnoCode(error, "EEXIST")) {
+        throw error;
+      }
+      const existing = fs.lstatSync(reclaimLockPath, { bigint: true, throwIfNoEntry: false });
+      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
+        throw error;
+      }
+    }
+    fs.rmSync(deadClaim, { force: true });
+    return;
+  }
+  fs.rmSync(deadClaim, { force: true });
+  sweepDeadHolderPrivateResidue(lockPath, raw);
+}
+
 function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
   const mutexPath = `${lockPath}.mutex`;
   const privateMutexPath = `${mutexPath}.mutex-attempt-${randomUUID()}`;
@@ -777,6 +865,7 @@ function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
   let result!: T;
   let mutexRemoveError: Error | undefined;
   try {
+    cleanupDeadReclaimTokenUnderHeldMutex(mutexPath, lockPath);
     result = fn();
   } catch (error) {
     fnThrew = true;

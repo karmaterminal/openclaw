@@ -139,8 +139,11 @@ function hasRegularFile(pathname: string): boolean {
   return classifyMarkerPath(pathname) === "regular";
 }
 
-function findMalformedMarkerName(backupDir: string): string | undefined {
-  const names = [
+function findDamagedMarkerReason(
+  backupDir: string,
+  expectedManifestId: string,
+): string | undefined {
+  const allNames = [
     PAIR_ROLLBACK_COMMITTING_NAME,
     PAIR_ROLLBACK_COMMITTED_NAME,
     PAIR_ROLLBACK_COMMIT_VERIFIED_NAME,
@@ -148,9 +151,29 @@ function findMalformedMarkerName(backupDir: string): string | undefined {
     PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
     PAIR_ROLLBACK_RESTORING_NAME,
   ] as const;
-  for (const name of names) {
+  for (const name of allNames) {
     if (classifyMarkerPath(path.join(backupDir, name)) === "malformed") {
-      return name;
+      return `marker ${name} is present but not a regular file`;
+    }
+  }
+  const manifestIdMarkers = [
+    PAIR_ROLLBACK_COMMITTING_NAME,
+    PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
+    PAIR_ROLLBACK_RESTORING_NAME,
+  ] as const;
+  for (const name of manifestIdMarkers) {
+    const markerPath = path.join(backupDir, name);
+    if (classifyMarkerPath(markerPath) !== "regular") {
+      continue;
+    }
+    let content: string;
+    try {
+      content = fs.readFileSync(markerPath, "utf8").trim();
+    } catch {
+      return `marker ${name} is unreadable`;
+    }
+    if (content !== expectedManifestId) {
+      return `marker ${name} runId (${content || "empty"}) does not match manifest runId ${expectedManifestId}`;
     }
   }
   return undefined;
@@ -1337,13 +1360,13 @@ export function classifyNonTrialPairRollbackState(stateDir: string): NonTrialPai
     return { kind: "none" };
   }
   const pairPaths = manifest.entries.map((entry) => entry.live).join(", ");
-  const malformedMarker = findMalformedMarkerName(manifest.backupDir);
-  if (malformedMarker) {
+  const damagedMarkerReason = findDamagedMarkerReason(manifest.backupDir, manifest.runId);
+  if (damagedMarkerReason) {
     return {
       kind: "hold",
       backupDir: manifest.backupDir,
       pairPaths,
-      reason: `HOLD: Damaged paired state upgrade record in ${manifest.backupDir} (pair: ${pairPaths}): marker ${malformedMarker} is present but not a regular file. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
+      reason: `HOLD: Damaged paired state upgrade record in ${manifest.backupDir} (pair: ${pairPaths}): ${damagedMarkerReason}. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
     };
   }
   if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
@@ -1462,10 +1485,10 @@ export async function restoreNonTrialPairRollback(
       `Unrelated pending SQLite open-gate releases remain tracked for retry (${remainingPending.join(", ")}); proceeding with ${resolvedStateDir}.`,
     );
   }
-  const malformedMarker = findMalformedMarkerName(manifest.backupDir);
-  if (malformedMarker) {
+  const damagedMarkerReason = findDamagedMarkerReason(manifest.backupDir, manifest.runId);
+  if (damagedMarkerReason) {
     throw new Error(
-      `Damaged paired state upgrade record in ${manifest.backupDir}: marker ${malformedMarker} is present but not a regular file. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
+      `Damaged paired state upgrade record in ${manifest.backupDir}: ${damagedMarkerReason}. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
     );
   }
   if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {

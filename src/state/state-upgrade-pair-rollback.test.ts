@@ -3606,6 +3606,248 @@ it("names the active retained pending release obligation in same-isolate acquire
   }
 });
 
+it.runIf(process.platform === "linux")(
+  "derives the exact same canonical gate directory across workers with different worker-local TMPDIR values (B2)",
+  async () => {
+    const stateDir = makeTempDir("pair-rollback-gate-tmpdir-");
+    const tmpDir1 = makeTempDir("pair-rollback-worker-tmp1-");
+    const tmpDir2 = makeTempDir("pair-rollback-worker-tmp2-");
+    const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbB, "tmpdir-b");
+    const physB = fs.realpathSync.native(dbB);
+    const statB = fs.statSync(physB, { bigint: true });
+    const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+
+    const sab = new SharedArrayBuffer(16);
+    const signal = new Int32Array(sab);
+    const worker1 = new Worker(
+      `
+      const { parentPort, workerData } = require("node:worker_threads");
+      if (!("Bun" in process.versions)) {
+        const { register } = require("tsx/esm/api");
+        register();
+      }
+      (async () => {
+        const mod = await import(workerData.moduleUrl);
+        const signal = new Int32Array(workerData.sab);
+        const g = mod.acquireSqliteInodeExclusiveOpenGate([
+          { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+        ]);
+        parentPort.postMessage({ acquired: true });
+        Atomics.wait(signal, 0, 0, 10000);
+        g.release();
+        parentPort.postMessage({ released: true });
+      })();
+      `,
+      {
+        eval: true,
+        env: { ...process.env, TMPDIR: tmpDir1 },
+        workerData: {
+          moduleUrl: nodeSqliteModuleUrl,
+          dev: statB.dev.toString(10),
+          ino: statB.ino.toString(10),
+          sab,
+        },
+      },
+    );
+    await new Promise<void>((resolve, reject) => {
+      worker1.once("message", () => resolve());
+      worker1.once("error", reject);
+    });
+
+    // Worker 2 has a DIFFERENT worker-local TMPDIR, yet MUST collide on the exact same
+    // canonical gate path and be refused while Worker 1 holds the gate!
+    const worker2Err = await new Promise<string | null>((resolve, reject) => {
+      const worker2 = new Worker(
+        `
+        const { parentPort, workerData } = require("node:worker_threads");
+        if (!("Bun" in process.versions)) {
+          const { register } = require("tsx/esm/api");
+          register();
+        }
+        (async () => {
+          const mod = await import(workerData.moduleUrl);
+          try {
+            const g = mod.acquireSqliteInodeExclusiveOpenGate([
+              { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+            ]);
+            g.release();
+            parentPort.postMessage(null);
+          } catch (err) {
+            parentPort.postMessage(String(err));
+          }
+        })();
+        `,
+        {
+          eval: true,
+          env: { ...process.env, TMPDIR: tmpDir2 },
+          workerData: {
+            moduleUrl: nodeSqliteModuleUrl,
+            dev: statB.dev.toString(10),
+            ino: statB.ino.toString(10),
+          },
+        },
+      );
+      worker2.once("message", resolve);
+      worker2.once("error", reject);
+    });
+    expect(worker2Err).toMatch(/already held|liveness could not be ruled out/i);
+
+    Atomics.store(signal, 0, 1);
+    Atomics.notify(signal, 0);
+    await new Promise<void>((resolve, reject) => {
+      worker1.once("message", () => resolve());
+      worker1.once("error", reject);
+    });
+  },
+);
+
+it("refuses restore BEFORE any live write when committing marker holds a different run UUID (B3/B5)", async () => {
+  const stateDir = makeTempDir("pair-rollback-wrong-runid-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+  // Regular `committing` file carrying a DIFFERENT run's UUID: damaged record set, NOT ambiguous!
+  fs.writeFileSync(
+    path.join(rollback!.backupDir, "committing"),
+    "00000000-0000-0000-0000-000000000000\n",
+  );
+
+  const hold = inspectPendingNonTrialPairRollbackHold(stateDir);
+  expect(hold).toMatch(/Damaged paired state upgrade record.*does not match manifest runId/i);
+  expect(hold).not.toMatch(/--restore-ambiguous-pair-rollback/i);
+
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+  ).rejects.toThrow(/Damaged paired state upgrade record.*does not match manifest runId/i);
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+});
+
+it.runIf(process.platform === "linux")(
+  "clears a latent dead-holder .reclaim-lock under exclusive mutex ownership and proves attended-restart recovery for a stranded .reclaim-lock fence (B7)",
+  async () => {
+    const stateDirA = makeTempDir("pair-rollback-reclaim-fence-a-");
+    const stateDirB = makeTempDir("pair-rollback-reclaim-fence-b-");
+    const dbA1 = path.join(stateDirA, "state", "openclaw.sqlite");
+    const dbA2 = path.join(stateDirA, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbA1, "before-a1");
+    makeSqliteDb(dbA2, "before-a2");
+    const physA1 = fs.realpathSync.native(dbA1);
+    const statA1 = fs.statSync(physA1, { bigint: true });
+
+    const realLink = fs.linkSync;
+    let lockPathA1: string | undefined;
+    vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+      const dstStr = String(dst);
+      if (!lockPathA1 && dstStr.endsWith(`-${statA1.dev}-${statA1.ino}.lock`)) {
+        lockPathA1 = dstStr;
+      }
+      return realLink(src, dst);
+    });
+    const initGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+      { dev: statA1.dev, ino: statA1.ino },
+    ]);
+    vi.restoreAllMocks();
+    expect(lockPathA1).toBeDefined();
+    const selfProcId = fs.readFileSync(lockPathA1!, "utf8").trim().split(":")[0]!;
+    initGate.release();
+
+    const mutexPath = `${lockPathA1!}.mutex`;
+    const reclaimLockPath = `${mutexPath}.reclaim-lock`;
+
+    // Part 1: Latent dead `.reclaim-lock` with `.mutex` ABSENT is cleared cleanly under held mutex!
+    fs.writeFileSync(reclaimLockPath, `${selfProcId}:98:99999998:12344\n`, { mode: 0o600 });
+    const g = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+      { dev: statA1.dev, ino: statA1.ino },
+    ]);
+    g.release();
+    expect(fs.existsSync(reclaimLockPath)).toBe(false);
+
+    // Part 2 (Card A witness): Stranded dead `.mutex` + dead `.reclaim-lock` refuses in-process
+    // within bounded timeout, isolates unrelated stateDirB, preserves pair/backups, and settles
+    // cleanly after attended restart in a fresh OS process!
+    const rollbackA = await captureNonTrialPairRollback(
+      stateDirA,
+      pairTargets(stateDirA, dbA1, dbA2),
+    );
+    expect(rollbackA).toBeDefined();
+    {
+      using a1 = new DatabaseSync(dbA1);
+      a1.exec("UPDATE marker SET label = 'after-a1'");
+    }
+    {
+      using a2 = new DatabaseSync(dbA2);
+      a2.exec("UPDATE marker SET label = 'after-a2'");
+    }
+    fs.writeFileSync(
+      path.join(rollbackA!.backupDir, "committing"),
+      `${rollbackA!.manifest.runId}\n`,
+    );
+
+    fs.writeFileSync(mutexPath, `${selfProcId}:99:99999999:12345\n`, { mode: 0o600 });
+    fs.writeFileSync(reclaimLockPath, `${selfProcId}:98:99999998:12344\n`, { mode: 0o600 });
+    const realDateNow = Date.now;
+    let tick = realDateNow();
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      tick += 3_000;
+      return tick;
+    });
+    try {
+      expect(() =>
+        nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statA1.dev, ino: statA1.ino }]),
+      ).toThrow(/Timed out waiting for SQLite open-gate mutex.*blocked by reclaim-lock/i);
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    // Unrelated directory B is completely unaffected!
+    await expect(restoreNonTrialPairRollback(stateDirB, { info: () => {} })).resolves.toBe(false);
+    // Pair manifest and both backups remain intact!
+    expect(hasPendingNonTrialPairRollback(stateDirA)).toBe(true);
+    for (const entry of rollbackA!.manifest.entries) {
+      expect(fs.existsSync(entry.backup)).toBe(true);
+    }
+
+    // Attended restart (fresh OS process with fresh pid-startTicks namespace) restores the pair
+    // and resumes normal admission!
+    const pairModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
+    const freshScript = `import(${JSON.stringify(pairModuleUrl)}).then(async (m) => {
+      const restored = await m.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} }, { allowAmbiguousCommit: true });
+      const pending = m.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
+      console.log(JSON.stringify({ restored, pending }));
+    }).catch((err) => { console.error(err); process.exit(1); });`;
+    const freshRestore = spawnSync(
+      process.execPath,
+      "Bun" in process.versions
+        ? ["-e", freshScript]
+        : ["--import", "./scripts/tsx.mjs", "-e", freshScript],
+      { encoding: "utf8" },
+    );
+    expect(freshRestore.status).toBe(0);
+    expect(freshRestore.stdout).toContain('{"restored":true,"pending":false}');
+    expect(readMarker(dbA1)).toBe("before-a1");
+    expect(readMarker(dbA2)).toBe("before-a2");
+
+    // Clean up our synthetic old-namespace fence files from this test process.
+    fs.rmSync(reclaimLockPath, { force: true });
+    fs.rmSync(mutexPath, { force: true });
+  },
+);
+
 it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
   const stateDir = makeTempDir("pair-rollback-gate-bookkeeping-");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
