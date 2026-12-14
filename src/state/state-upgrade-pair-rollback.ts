@@ -125,9 +125,39 @@ function resolveRestoringPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_RESTORING_NAME);
 }
 
-function hasRegularFile(pathname: string): boolean {
+type MarkerKind = "absent" | "regular" | "malformed";
+
+function classifyMarkerPath(pathname: string): MarkerKind {
   const stat = fs.lstatSync(pathname, { throwIfNoEntry: false });
-  return Boolean(stat?.isFile() && !stat.isSymbolicLink());
+  if (!stat) {
+    return "absent";
+  }
+  return stat.isFile() && !stat.isSymbolicLink() ? "regular" : "malformed";
+}
+
+function hasRegularFile(pathname: string): boolean {
+  return classifyMarkerPath(pathname) === "regular";
+}
+
+function findMalformedMarkerName(backupDir: string): string | undefined {
+  const names = [
+    PAIR_ROLLBACK_COMMITTING_NAME,
+    PAIR_ROLLBACK_COMMITTED_NAME,
+    PAIR_ROLLBACK_COMMIT_VERIFIED_NAME,
+    PAIR_ROLLBACK_SEAL_VERIFIED_NAME,
+    PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
+    PAIR_ROLLBACK_RESTORING_NAME,
+  ] as const;
+  for (const name of names) {
+    if (classifyMarkerPath(path.join(backupDir, name)) === "malformed") {
+      return name;
+    }
+  }
+  return undefined;
+}
+
+function committedRecordsAgree(a: CommittedRecord, b: CommittedRecord): boolean {
+  return computeCommittedPayloadSha256(a) === computeCommittedPayloadSha256(b);
 }
 
 type CommittedRecordEntry = {
@@ -1293,15 +1323,36 @@ export async function captureNonTrialPairRollback(
   }
 }
 
-export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string | undefined {
+export type NonTrialPairRollbackState =
+  | { kind: "none" }
+  | { kind: "pre-commit"; backupDir: string; pairPaths: string }
+  | { kind: "ambiguous"; backupDir: string; pairPaths: string }
+  | { kind: "sealed"; backupDir: string; pairPaths: string }
+  | { kind: "hold"; backupDir: string; pairPaths: string; reason: string };
+
+export function classifyNonTrialPairRollbackState(stateDir: string): NonTrialPairRollbackState {
   const resolvedStateDir = path.resolve(stateDir);
   const manifest = readPairRollbackManifest(resolvedStateDir);
   if (!manifest) {
-    return undefined;
+    return { kind: "none" };
   }
   const pairPaths = manifest.entries.map((entry) => entry.live).join(", ");
+  const malformedMarker = findMalformedMarkerName(manifest.backupDir);
+  if (malformedMarker) {
+    return {
+      kind: "hold",
+      backupDir: manifest.backupDir,
+      pairPaths,
+      reason: `HOLD: Damaged paired state upgrade record in ${manifest.backupDir} (pair: ${pairPaths}): marker ${malformedMarker} is present but not a regular file. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
+    };
+  }
   if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
-    return `HOLD: Paired state upgrade commit in ${manifest.backupDir} (pair: ${pairPaths}) was rejected after publication. Activation stays stopped with manifests and pre-upgrade images preserved; inspect the held pair before attended recovery.`;
+    return {
+      kind: "hold",
+      backupDir: manifest.backupDir,
+      pairPaths,
+      reason: `HOLD: Paired state upgrade commit in ${manifest.backupDir} (pair: ${pairPaths}) was rejected after publication. Activation stays stopped with manifests and pre-upgrade images preserved; inspect the held pair before attended recovery.`,
+    };
   }
   const committedPath = resolveCommittedPath(manifest.backupDir);
   if (hasRegularFile(committedPath)) {
@@ -1328,19 +1379,51 @@ export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string
         resolveSealVerifiedPath(manifest.backupDir),
         { requireDirSynced: true },
       );
-    if (!sealVerified) {
-      return `HOLD: Paired state upgrade committed record in ${manifest.backupDir} (pair: ${pairPaths}) lacks complete durable seal proof (commit-verified/seal-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`;
+    if (!verified || !postVerified || !sealVerified) {
+      return {
+        kind: "hold",
+        backupDir: manifest.backupDir,
+        pairPaths,
+        reason: `HOLD: Paired state upgrade committed record in ${manifest.backupDir} (pair: ${pairPaths}) lacks complete durable seal proof (commit-verified/seal-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`,
+      };
     }
-    return undefined;
+    if (
+      !committedRecordsAgree(verified, postVerified) ||
+      !committedRecordsAgree(verified, sealVerified)
+    ) {
+      return {
+        kind: "hold",
+        backupDir: manifest.backupDir,
+        pairPaths,
+        reason: `HOLD: Contradictory paired state upgrade commit records in ${manifest.backupDir} (pair: ${pairPaths}): committed, commit-verified, and seal-verified payloads disagree. Refusing cleanup with manifests and pre-upgrade images preserved.`,
+      };
+    }
+    return { kind: "sealed", backupDir: manifest.backupDir, pairPaths };
   }
   if (
     hasRegularFile(resolveCommitVerifiedPath(manifest.backupDir)) ||
     hasRegularFile(resolveSealVerifiedPath(manifest.backupDir))
   ) {
-    return `HOLD: Inconsistent paired state upgrade commit record in ${manifest.backupDir} (pair: ${pairPaths}): later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing automatic restore with manifests and pre-upgrade images preserved.`;
+    return {
+      kind: "hold",
+      backupDir: manifest.backupDir,
+      pairPaths,
+      reason: `HOLD: Inconsistent paired state upgrade commit record in ${manifest.backupDir} (pair: ${pairPaths}): later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing automatic restore with manifests and pre-upgrade images preserved.`,
+    };
   }
   if (isAmbiguousCommitRun(manifest.backupDir)) {
-    return `HOLD: Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (pair: ${pairPaths}; commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; stop any running Gateway and run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`;
+    return { kind: "ambiguous", backupDir: manifest.backupDir, pairPaths };
+  }
+  return { kind: "pre-commit", backupDir: manifest.backupDir, pairPaths };
+}
+
+export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string | undefined {
+  const classified = classifyNonTrialPairRollbackState(stateDir);
+  if (classified.kind === "hold") {
+    return classified.reason;
+  }
+  if (classified.kind === "ambiguous") {
+    return `HOLD: Ambiguous paired state upgrade commit detected in ${classified.backupDir} (pair: ${classified.pairPaths}; commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; stop any running Gateway and run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`;
   }
   return undefined;
 }
@@ -1377,6 +1460,12 @@ export async function restoreNonTrialPairRollback(
   if (remainingPending.length > 0) {
     log.warn?.(
       `Unrelated pending SQLite open-gate releases remain tracked for retry (${remainingPending.join(", ")}); proceeding with ${resolvedStateDir}.`,
+    );
+  }
+  const malformedMarker = findMalformedMarkerName(manifest.backupDir);
+  if (malformedMarker) {
+    throw new Error(
+      `Damaged paired state upgrade record in ${manifest.backupDir}: marker ${malformedMarker} is present but not a regular file. Refusing restore or cleanup with manifests and pre-upgrade images preserved.`,
     );
   }
   if (hasRegularFile(resolveCommitRejectedPath(manifest.backupDir))) {
@@ -1418,6 +1507,14 @@ export async function restoreNonTrialPairRollback(
     if (!sealVerified) {
       throw new Error(
         `Paired upgrade committed record in ${manifest.backupDir} lacks durable seal-verified proof (seal-verified). Activation stays stopped with manifests and pre-upgrade images preserved.`,
+      );
+    }
+    if (
+      !committedRecordsAgree(verified, postVerified) ||
+      !committedRecordsAgree(verified, sealVerified)
+    ) {
+      throw new Error(
+        `Contradictory paired state upgrade commit records in ${manifest.backupDir}: committed, commit-verified, and seal-verified payloads disagree. Refusing cleanup with manifests and pre-upgrade images preserved.`,
       );
     }
     const committedIdentities = new Map(

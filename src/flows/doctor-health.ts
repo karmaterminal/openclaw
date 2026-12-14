@@ -180,6 +180,20 @@ async function runDoctorHealthFlowWithResult(
     doctorResult = refusal;
     return true;
   };
+  // Check for any held/ambiguous paired SQLite upgrade BEFORE interactive TTY admission,
+  // repair prompts, or lint handoff so all Doctor modes (piped, --non-interactive, TTY
+  // accept, and TTY decline) surface the held pair + attended recovery command and exit 1.
+  {
+    const { inspectPendingNonTrialPairRollbackHold } =
+      await import("../state/state-upgrade-pair-rollback.js");
+    const holdMessage = inspectPendingNonTrialPairRollbackHold(resolveStateDir(process.env));
+    if (holdMessage) {
+      effectiveRuntime.error(holdMessage);
+      exitCode = 1;
+      requestExit(effectiveRuntime, 1);
+      return;
+    }
+  }
   const repairMode = doctorMode.resolveDoctorRepairMode(options);
   let interactiveRepair = false;
   let updateAdmissionComplete = false;
@@ -367,15 +381,6 @@ async function runDoctorHealthFlowWithResult(
           runtime: effectiveRuntime,
           measure,
         });
-      } else {
-        const { inspectPendingNonTrialPairRollbackHold } =
-          await import("../state/state-upgrade-pair-rollback.js");
-        const holdMessage = inspectPendingNonTrialPairRollbackHold(resolveStateDir(process.env));
-        if (holdMessage) {
-          effectiveRuntime.error(holdMessage);
-          exitCode = 1;
-          return undefined;
-        }
       }
 
       await tracePending("state-schema", () => startup.checkDoctorStateSchemaPending(schemas));

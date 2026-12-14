@@ -925,8 +925,39 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
       expect(b.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
     }
 
-    // 4. Repeating the attended entry is an idempotent no-op!
-    const repeat = await restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true });
-    expect(repeat.restored).toBe(false);
+    // 4. Repeating the attended entry is an idempotent no-op AND leaves unrelated cached handles open!
+    await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
+      const cached = openOpenClawStateDatabase({ env: unrelatedState.env });
+      try {
+        expect(cached.db.isOpen).toBe(true);
+        const repeat = await restoreAmbiguousPairRollbackForDoctor({
+          env: state.env,
+          confirmed: true,
+        });
+        expect(repeat.restored).toBe(false);
+        expect(cached.db.isOpen).toBe(true);
+        expect(cached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
+      } finally {
+        await closeOpenClawStateDatabaseAsync();
+      }
+    });
+
+    // 5. A pre-commit capture (no `committing` marker) MUST be refused by the ambiguity flag!
+    const preCommit = await captureNonTrialPairRollback(state.stateDir, [
+      { path: dbA, engine: "sqlite" },
+      { path: dbB, engine: "sqlite" },
+    ]);
+    expect(preCommit).toBeDefined();
+    {
+      using a = new DatabaseSync(dbA);
+      a.exec("UPDATE marker SET label = 'pre-commit-newer-a'");
+    }
+    await expect(
+      restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
+    ).rejects.toThrow(/never entered commit/i);
+    {
+      using a = new DatabaseSync(dbA, { readOnly: true });
+      expect(a.prepare("SELECT label FROM marker").get()).toEqual({ label: "pre-commit-newer-a" });
+    }
   });
 });

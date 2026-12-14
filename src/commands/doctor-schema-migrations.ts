@@ -32,6 +32,7 @@ import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
 import {
   captureNonTrialPairRollback,
+  classifyNonTrialPairRollbackState,
   completeNonTrialPairRollback,
   formatPairRollbackFailure,
   hasPendingNonTrialPairRollback,
@@ -119,15 +120,26 @@ export async function restoreAmbiguousPairRollbackForDoctor(params: {
   try {
     return await lock.run(async () => {
       lock.assertCurrent();
-      await closeOpenClawStateDatabaseAsync();
-      await closeOpenClawAgentDatabasesAsync();
-      if (!hasPendingNonTrialPairRollback(stateDir)) {
+      // Classify BEFORE closing any unrelated local database handles so a no-pair no-op
+      // or refused state leaves existing handles open and usable.
+      const classified = classifyNonTrialPairRollbackState(stateDir);
+      if (classified.kind === "none") {
         return {
           restored: false,
           stateDir,
           message: `No pending paired state upgrade rollback found in ${stateDir}.`,
         };
       }
+      if (classified.kind === "hold") {
+        throw new Error(classified.reason);
+      }
+      if (classified.kind === "pre-commit") {
+        throw new Error(
+          `Pending paired state upgrade in ${classified.backupDir} (pair: ${classified.pairPaths}) never entered commit (no committing marker). --restore-ambiguous-pair-rollback is restricted to ambiguous pre-seal commits; run normal openclaw doctor --fix or Gateway startup to settle a pre-commit capture.`,
+        );
+      }
+      await closeOpenClawStateDatabaseAsync();
+      await closeOpenClawAgentDatabasesAsync();
       lock.assertCurrent();
       const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
         allowAmbiguousCommit: true,

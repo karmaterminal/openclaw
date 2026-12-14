@@ -175,27 +175,35 @@ function resolveProcessInstanceId(): string {
     return cachedProcessInstanceId;
   }
   if (process.platform === "linux") {
+    let statText: string;
     try {
-      const statText = fs.readFileSync("/proc/self/stat", "utf8");
-      const closeParen = statText.lastIndexOf(")");
-      if (closeParen >= 0) {
-        // Field 22 in /proc/self/stat is process start time in clock ticks since boot
-        // (index 19 after ") "). Identical across all worker_threads in this process,
-        // and strictly distinct after any restart even if the OS/container reuses our PID.
-        const fields = statText
-          .slice(closeParen + 2)
-          .trim()
-          .split(/\s+/u);
-        const startTicks = fields[19];
-        if (startTicks && /^\d+$/u.test(startTicks)) {
-          cachedProcessInstanceId = `${process.pid}-${startTicks}`;
-          cachedProcessInstanceProven = true;
-          return cachedProcessInstanceId;
-        }
-      }
-    } catch {
-      // Fall back to PID-only key when /proc/self/stat is unavailable.
+      statText = fs.readFileSync("/proc/self/stat", "utf8");
+    } catch (error) {
+      throw new Error(
+        `Cannot prove Linux process incarnation from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
+        { cause: error },
+      );
     }
+    const closeParen = statText.lastIndexOf(")");
+    const fields =
+      closeParen >= 0
+        ? statText
+            .slice(closeParen + 2)
+            .trim()
+            .split(/\s+/u)
+        : [];
+    const startTicks = fields[19];
+    if (!startTicks || !/^\d+$/u.test(startTicks)) {
+      throw new Error(
+        `Cannot parse Linux process start ticks from /proc/self/stat; refusing to derive a PID-only SQLite open-gate name.`,
+      );
+    }
+    // Field 22 in /proc/self/stat is process start time in clock ticks since boot (index 19
+    // after ") "). Shared across all worker_threads in this process and distinct within the
+    // same Linux PID namespace and boot epoch (assuming standard boot-cleared os.tmpdir()).
+    cachedProcessInstanceId = `${process.pid}-${startTicks}`;
+    cachedProcessInstanceProven = true;
+    return cachedProcessInstanceId;
   }
   cachedProcessInstanceId = String(process.pid);
   cachedProcessInstanceProven = false;
@@ -306,11 +314,11 @@ function parseMutexHolderReceipt(raw: string): MutexHolderReceipt | undefined {
 }
 
 /**
- * Positively confirm that `/proc/self/task/<selfTid>/stat` is readable and matches our own
- * `/proc/thread-self/stat` start ticks before trusting `ENOENT`/`ESRCH` on another TID as death.
- * Prevents restricted/hidden/unmounted procfs views from being mistaken for an exited thread.
+ * Positively confirm that `/proc/self/task` is readable as a directory containing our own
+ * verified TID AND omitting `targetTid` before trusting `ENOENT`/`ESRCH` on
+ * `/proc/self/task/<targetTid>/stat` as thread death.
  */
-function isCurrentLinuxProcTaskTreeVisible(): boolean {
+function isTargetTidAbsentFromVisibleProcTaskDir(targetTid: string): boolean {
   const self = readCurrentLinuxThreadIdentity();
   if (!self) {
     return false;
@@ -325,7 +333,11 @@ function isCurrentLinuxProcTaskTreeVisible(): boolean {
       .slice(closeParen + 2)
       .trim()
       .split(/\s+/u);
-    return fields[19] === self.tidStartTicks;
+    if (fields[19] !== self.tidStartTicks) {
+      return false;
+    }
+    const taskEntries = fs.readdirSync("/proc/self/task");
+    return taskEntries.includes(self.tid) && !taskEntries.includes(targetTid);
   } catch {
     return false;
   }
@@ -337,8 +349,8 @@ function isCurrentLinuxProcTaskTreeVisible(): boolean {
  * already process-incarnation-scoped so foreign-process receipts are non-authoritative
  * litter and are never reclaimed, avoiding hidepid=2 false negatives):
  * - Same `processInstanceId` on Linux: `/proc/self/task/<tid>/stat` returns `ENOENT`/`ESRCH`
- *   AFTER positively confirming our own `/proc/self/task/<selfTid>/stat` is visible, OR its
- *   `startTicks` differs (TID reused by a newer incarnation), OR its kernel state is `'Z'`/`'X'`.
+ *   AND `/proc/self/task` directory listing positively contains our own TID while omitting
+ *   `holder.tid`, OR its `startTicks` differs (TID reused), OR its kernel state is `'Z'`/`'X'`.
  */
 function isMutexHolderProvablyDead(holder: MutexHolderReceipt): boolean {
   const currentInstanceId = resolveProcessInstanceId();
@@ -373,9 +385,9 @@ function isMutexHolderProvablyDead(holder: MutexHolderReceipt): boolean {
       return false;
     } catch (error) {
       if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ESRCH")) {
-        // Only treat ENOENT/ESRCH as thread death after positively confirming our own
-        // task entry is visible in `/proc/self/task`.
-        return isCurrentLinuxProcTaskTreeVisible();
+        // Require corroboration from `/proc/self/task` directory listing containing self
+        // and omitting `holder.tid`.
+        return isTargetTidAbsentFromVisibleProcTaskDir(holder.tid);
       }
       return false;
     }
@@ -478,65 +490,16 @@ function removeOwnedMutexFile(entry: OwnedMutexEntry): void {
   entry.claimPath = undefined;
 }
 
-function tryReclaimDeadTokenFile(tokenPath: string): boolean {
-  const preCheck = fs.lstatSync(tokenPath, { bigint: true, throwIfNoEntry: false });
-  if (!preCheck) {
-    return true;
-  }
-  let raw: string;
-  try {
-    raw = fs.readFileSync(tokenPath, "utf8");
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
-      return true;
-    }
-    return false;
-  }
-  const parsed = parseMutexHolderReceipt(raw);
-  if (!parsed || !isMutexHolderProvablyDead(parsed)) {
-    return false;
-  }
-  const deadClaim = `${tokenPath}.dead-${randomUUID()}`;
-  try {
-    fs.renameSync(tokenPath, deadClaim);
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
-      return true;
-    }
-    return false;
-  }
-  const claimed = fs.lstatSync(deadClaim, { bigint: true, throwIfNoEntry: false });
-  if (!claimed) {
-    return true;
-  }
-  if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
-    try {
-      fs.linkSync(deadClaim, tokenPath);
-    } catch (error) {
-      if (!hasErrnoCode(error, "EEXIST")) {
-        throw error;
-      }
-      const existing = fs.lstatSync(tokenPath, { bigint: true, throwIfNoEntry: false });
-      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
-        throw error;
-      }
-    }
-    fs.rmSync(deadClaim, { force: true });
-    return false;
-  }
-  fs.rmSync(deadClaim, { force: true });
-  return true;
-}
-
 function tryReclaimDeadMutexHolder(
   mutexPath: string,
   lockPath: string,
   key: string,
 ): { reclaimed: boolean; blockerDetail?: string } {
-  // Serialize concurrent reclaimers via an incarnation-bearing O_EXCL reclaim token so:
-  // (a) two contenders never race to rename a live replacement, and
-  // (b) if a reclaiming worker dies while holding the token, a survivor can reclaim it on
-  //     kernel-proven death, and any failed token unlink is tracked as a retryable obligation.
+  // Serialize concurrent reclaimers via an incarnation-bearing O_EXCL reclaim token so two
+  // contenders can never race to rename a live replacement. Never perform an unserialized
+  // rename on `reclaimLockPath` itself: if `reclaimLockPath` already exists (`EEXIST`),
+  // report it as the active blocker so the caller fails closed after the bounded 5s timeout
+  // naming both `mutexPath` and `reclaimLockPath` + holder for attended restart.
   const reclaimLockPath = `${mutexPath}.reclaim-lock`;
   const privateReclaimPath = `${reclaimLockPath}.attempt-${randomUUID()}`;
   let reclaimDev = 0n;
@@ -562,30 +525,14 @@ function tryReclaimDeadMutexHolder(
       fs.linkSync(privateReclaimPath, reclaimLockPath);
       acquiredToken = true;
     } catch (error) {
-      if (!hasErrnoCode(error, "EEXIST")) {
-        return { reclaimed: false };
-      }
-      if (tryReclaimDeadTokenFile(reclaimLockPath)) {
-        try {
-          fs.linkSync(privateReclaimPath, reclaimLockPath);
-          acquiredToken = true;
-        } catch (retryError) {
-          if (hasErrnoCode(retryError, "EEXIST")) {
-            const tokenHolder = readHolderDescriptionBestEffort(reclaimLockPath);
-            return {
-              reclaimed: false,
-              blockerDetail: `reclaim-lock ${reclaimLockPath} (${formatHolderDiagnostic(tokenHolder)})`,
-            };
-          }
-          return { reclaimed: false };
-        }
-      } else {
+      if (hasErrnoCode(error, "EEXIST")) {
         const tokenHolder = readHolderDescriptionBestEffort(reclaimLockPath);
         return {
           reclaimed: false,
           blockerDetail: `reclaim-lock ${reclaimLockPath} (${formatHolderDiagnostic(tokenHolder)})`,
         };
       }
+      return { reclaimed: false };
     }
   } finally {
     try {
@@ -948,10 +895,18 @@ export function acquireSqliteInodeExclusiveOpenGate(
   const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
   // Drain any retryable failed mutex or gate releases for the requested inodes before acquiring.
   for (const [key, entry] of ordered) {
-    retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
-    const retry = pendingReleases.get(key);
-    if (retry) {
-      retry();
+    try {
+      retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
+      const retry = pendingReleases.get(key);
+      if (retry) {
+        retry();
+      }
+    } catch (retryError) {
+      const holderDesc = readHolderDescriptionBestEffort(entry.lockPath);
+      throw new Error(
+        `SQLite exclusive open gate ${entry.lockPath} for inode ${key} has a retained pending release obligation that failed to retry (${formatHolderDiagnostic(holderDesc)}): ${retryError instanceof Error ? retryError.message : String(retryError)}`,
+        { cause: retryError },
+      );
     }
   }
   const acquired: OwnedGateLockEntry[] = [];
@@ -1157,10 +1112,15 @@ function assertSqliteInodeOpenGateAllowed(
     return;
   }
   const lockPath = resolveExclusiveOpenGateLockPath(stat.dev, stat.ino);
+  const hasPendingRelease =
+    getPendingGateReleases().has(key) || getPendingGateMutexReleases().has(`${lockPath}.mutex`);
+  const pendingSuffix = hasPendingRelease
+    ? `; retained pending gate release obligation is active for ${key} (retry required)`
+    : "";
   if (holder) {
     const holderDesc = readHolderDescriptionBestEffort(lockPath);
     throw new Error(
-      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed because holder liveness could not be ruled out.`,
+      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed because holder liveness could not be ruled out.`,
     );
   }
   if (fs.existsSync(lockPath)) {
@@ -1172,7 +1132,7 @@ function assertSqliteInodeOpenGateAllowed(
     }
     const holderDesc = readHolderDescriptionBestEffort(lockPath);
     throw new Error(
-      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}). Gate was NOT removed because holder liveness could not be ruled out.`,
+      `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed because holder liveness could not be ruled out.`,
     );
   }
 }

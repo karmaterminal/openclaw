@@ -55,11 +55,18 @@ During a non-trial paired schema upgrade, OpenClaw captures a WAL-aware backup o
 both the shared state database (`<state-dir>/state/openclaw.sqlite`) and the
 upgrading agent SQLite database(s) before committing the upgraded pair. If the
 process is hard-killed (`SIGKILL` or the Gateway shutdown watchdog) after commit
-publication begins (`committing` is present) and before the durable seal markers
-(`committed`, `commit-verified`, and `seal-verified`) finish, Gateway startup and
-default `openclaw doctor` (including piped and `--non-interactive` diagnostic
-runs) **HOLD** with a non-zero exit code, preserve both backup images, and name
-the affected database pair and attended recovery command.
+publication begins (`committing` is present) and before `committed` is written,
+Gateway startup and `openclaw doctor` (piped, `--non-interactive`, and
+interactive TTY) **HOLD** with a non-zero exit code, preserve both backup images,
+and name the affected database pair and attended recovery command.
+
+If `committed` is already present but `commit-verified` or `seal-verified` is
+missing, contradictory, or malformed, `openclaw doctor` also **HOLD**s and names
+both databases, but does **not** offer `--restore-ambiguous-pair-rollback`: that
+is a preserve-and-escalate state requiring manual inspection rather than
+automatic rollback. Likewise, a pre-commit capture (no `committing` marker) is
+settled by normal Gateway startup or `openclaw doctor --fix`, not by the
+ambiguity flag.
 
 1. **Ensure offline custody**: stop the Gateway and any other Doctor or CLI
    writer for the same state directory. The attended command acquires the same
@@ -75,21 +82,32 @@ openclaw doctor --restore-ambiguous-pair-rollback --yes
 ```
 
 Running `--restore-ambiguous-pair-rollback` without `--yes` fails closed
-without modifying any database. 4. **Distinguish restore from sealed cleanup**:
+without modifying any database.
 
-- **Pre-seal ambiguous commit (`committing` present, `committed` absent)**:
-  restores both pre-upgrade SQLite databases once from the verified backup
-  images and clears the pending manifest (`restored: true` in `--json`).
-- **Intact sealed commit (`committed`, `commit-verified`, and `seal-verified`
-  all valid)**: verifies both live databases, retains the migrated rows
-  without rolling back, and clears the backup manifest (`restored: false`).
-- **Damaged/inconsistent record (`committed` absent while `commit-verified` or
-  `seal-verified` is present)**: refuses to restore and preserves all files.
-- **Repeat invocation**: once settled, re-running the command is an idempotent
-  no-op (`restored: false`, no pending rollback manifest).
+4. **Distinguish restore from sealed cleanup and refusal states**:
+   - **Pre-seal ambiguous commit (`committing` present, `committed` absent)**:
+     restores both pre-upgrade SQLite databases once from the verified backup
+     images and clears the pending manifest (`restored: true` in `--json`).
+   - **Intact sealed commit (`committed`, `commit-verified`, and `seal-verified`
+     all valid and agreeing)**: verifies both live databases, retains the
+     migrated rows without rolling back, and clears the backup manifest
+     (`restored: false`).
+   - **Pre-commit capture (`committing` and `committed` both absent)**: refused
+     by `--restore-ambiguous-pair-rollback`; settle with normal Gateway startup
+     or `openclaw doctor --fix`.
+   - **Partial seal, contradictory payloads, or malformed marker**: preserve and
+     escalate; `--restore-ambiguous-pair-rollback` refuses without modifying
+     either live database or deleting backups.
+   - **Repeat invocation**: once settled, re-running the command is an idempotent
+     no-op (`restored: false`, no pending rollback manifest).
 
 5. **Resume normal admission**: run `openclaw doctor` to confirm clean health,
    then start the Gateway normally.
+
+Note: Process-scoped SQLite open-gate filenames in `os.tmpdir()` are keyed by
+Linux `<pid>-<startTicks>` and assume a single PID namespace and boot-cleared
+temporary directory. Cross-process exclusion for paired writes and attended
+recovery is enforced separately by the exclusive state-directory lock.
 
 ### Shared state SQLite compaction details
 
