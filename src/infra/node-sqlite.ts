@@ -1,4 +1,5 @@
 // Opens SQLite files through the native-runtime and database-admission owners.
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -132,16 +133,45 @@ function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
   );
 }
 
-function removeOwnedGateLockfile(entry: {
+type OwnedGateLockEntry = {
+  key: string;
   lockPath: string;
-  lockDev: bigint;
-  lockIno: bigint;
-}): void {
+  lockDev?: bigint;
+  lockIno?: bigint;
+};
+
+function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
+  // Atomically move `lockPath` to an attempt-unique `claimPath` BEFORE inspecting its
+  // (dev, ino), eliminating the lstatSync -> rmSync pathname TOCTOU window:
+  // - Any successor created at `lockPath` AFTER renameSync is untouched by rmSync(claimPath).
+  // - Any successor that replaced `lockPath` BEFORE renameSync has a different (dev, ino)
+  //   on `claimPath` and is restored to `lockPath` without being deleted.
+  const claimPath = `${entry.lockPath}.releasing-${randomUUID()}`;
   try {
-    const current = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
-    if (current && current.dev === entry.lockDev && current.ino === entry.lockIno) {
-      fs.rmSync(entry.lockPath, { force: true });
+    fs.renameSync(entry.lockPath, claimPath);
+  } catch (error) {
+    if (hasErrnoCode(error, "ENOENT")) {
+      return;
     }
+    return;
+  }
+  try {
+    if (entry.lockDev !== undefined && entry.lockIno !== undefined) {
+      const claimed = fs.lstatSync(claimPath, { bigint: true, throwIfNoEntry: false });
+      if (!claimed) {
+        return;
+      }
+      if (claimed.dev !== entry.lockDev || claimed.ino !== entry.lockIno) {
+        try {
+          fs.linkSync(claimPath, entry.lockPath);
+        } catch {
+          // If a newer file already occupies lockPath, do not overwrite it.
+        }
+        fs.rmSync(claimPath, { force: true });
+        return;
+      }
+    }
+    fs.rmSync(claimPath, { force: true });
   } catch {
     // Best-effort owned lockfile cleanup.
   }
@@ -164,7 +194,7 @@ export function acquireSqliteInodeExclusiveOpenGate(
     }
   }
   const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
-  const acquired: Array<{ key: string; lockPath: string; lockDev: bigint; lockIno: bigint }> = [];
+  const acquired: OwnedGateLockEntry[] = [];
   try {
     for (const [key, entry] of ordered) {
       if (exclusiveInodeOpenGates.has(key)) {
@@ -184,18 +214,16 @@ export function acquireSqliteInodeExclusiveOpenGate(
         }
         throw error;
       }
-      // Take cleanup ownership IMMEDIATELY after exclusive creation succeeds (before the
-      // fallible writeSync/closeSync), recording the exact lockfile (dev, ino) so cleanup
-      // removes ONLY the file this attempt created and never deletes a successor's gate.
-      const lockStat = fs.fstatSync(lockFd, { bigint: true });
+      // Register cleanup ownership and close-guarantee IMMEDIATELY after O_EXCL create
+      // succeeds — BEFORE fallible fstatSync, writeSync, or closeSync — so a failure at
+      // ANY step closes lockFd and removes the lockfile without stranding the gate.
+      const owned: OwnedGateLockEntry = { key, lockPath: entry.lockPath };
       exclusiveInodeOpenGates.set(key, token);
-      acquired.push({
-        key,
-        lockPath: entry.lockPath,
-        lockDev: lockStat.dev,
-        lockIno: lockStat.ino,
-      });
+      acquired.push(owned);
       try {
+        const lockStat = fs.fstatSync(lockFd, { bigint: true });
+        owned.lockDev = lockStat.dev;
+        owned.lockIno = lockStat.ino;
         fs.writeSync(lockFd, `${process.pid}\n`);
       } finally {
         fs.closeSync(lockFd);

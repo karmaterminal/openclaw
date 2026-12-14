@@ -452,7 +452,7 @@ function checkpointAndAcquireWriterLock(
   beginSqliteExclusiveTransaction(db);
   if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
     throw new Error(
-      `SQLite handle failed kernel /proc/locks ownership proof for ${physicalLive} (expected exclusive POSIX WRITE lock on dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
+      `SQLite handle failed kernel /proc/self/fdinfo ownership proof for ${physicalLive} (expected exclusive POSIX WRITE lock on dev=${expected.dev}, ino=${expected.ino}). Refusing commit with recovery images preserved.`,
     );
   }
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -473,7 +473,7 @@ function checkpointAndAcquireWriterLock(
     beginSqliteExclusiveTransaction(db);
     if (!hasSqliteExclusiveProcLock(expected, sqliteFdName)) {
       throw new Error(
-        `SQLite handle lost kernel /proc/locks exclusive lock on ${physicalLive} after checkpoint.`,
+        `SQLite handle lost kernel /proc/self/fdinfo exclusive lock on ${physicalLive} after checkpoint.`,
       );
     }
     const walAfterLock = fs.statSync(walPath, { throwIfNoEntry: false })?.size ?? 0;
