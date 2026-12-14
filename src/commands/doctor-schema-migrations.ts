@@ -194,8 +194,10 @@ export async function prepareDoctorDatabaseMigrations(
     if (!migrations?.length) {
       await prepareUpdateAgentAdditiveSchemas(params, result.changes);
       if (!params.deferPairRollbackCompletion) {
-        await closeOpenClawStateDatabaseAsync();
-        completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+        if (pairRollback) {
+          await closeOpenClawStateDatabaseAsync();
+          completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
+        }
         return result;
       }
       return { ...result, pairRollback };
@@ -311,7 +313,7 @@ export async function prepareDoctorDatabaseMigrations(
         },
       );
     }
-    if (!params.deferPairRollbackCompletion) {
+    if (pairRollback && !params.deferPairRollbackCompletion) {
       await closeOpenClawStateDatabaseAsync();
       completeNonTrialPairRollback(pairRollback, doctorMigrationLog);
     }

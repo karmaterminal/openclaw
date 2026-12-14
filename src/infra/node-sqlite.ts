@@ -93,8 +93,58 @@ function getExclusiveInodeOpenGates(): Map<string, symbol> {
   return resolveGlobalSingleton(EXCLUSIVE_INODE_OPEN_GATES_KEY, () => new Map<string, symbol>());
 }
 
+let cachedProcessInstanceId: string | undefined;
+
+function resolveProcessInstanceId(): string {
+  if (cachedProcessInstanceId) {
+    return cachedProcessInstanceId;
+  }
+  if (process.platform === "linux") {
+    try {
+      const statText = fs.readFileSync("/proc/self/stat", "utf8");
+      const closeParen = statText.lastIndexOf(")");
+      if (closeParen >= 0) {
+        // Field 22 in /proc/self/stat is process start time in clock ticks since boot
+        // (index 19 after ") "). Identical across all worker_threads in this process,
+        // and strictly distinct after any restart even if the OS/container reuses our PID.
+        const fields = statText
+          .slice(closeParen + 2)
+          .trim()
+          .split(/\s+/u);
+        const startTicks = fields[19];
+        if (startTicks && /^\d+$/u.test(startTicks)) {
+          cachedProcessInstanceId = `${process.pid}-${startTicks}`;
+          return cachedProcessInstanceId;
+        }
+      }
+    } catch {
+      // Fall back to PID-only key when /proc/self/stat is unavailable.
+    }
+  }
+  cachedProcessInstanceId = String(process.pid);
+  return cachedProcessInstanceId;
+}
+
 function resolveExclusiveOpenGateLockPath(dev: bigint, ino: bigint): string {
-  return path.join(os.tmpdir(), `.openclaw-sqlite-open-gate-${process.pid}-${dev}-${ino}.lock`);
+  return path.join(
+    os.tmpdir(),
+    `.openclaw-sqlite-open-gate-${resolveProcessInstanceId()}-${dev}-${ino}.lock`,
+  );
+}
+
+function removeOwnedGateLockfile(entry: {
+  lockPath: string;
+  lockDev: bigint;
+  lockIno: bigint;
+}): void {
+  try {
+    const current = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
+    if (current && current.dev === entry.lockDev && current.ino === entry.lockIno) {
+      fs.rmSync(entry.lockPath, { force: true });
+    }
+  } catch {
+    // Best-effort owned lockfile cleanup.
+  }
 }
 
 export function acquireSqliteInodeExclusiveOpenGate(
@@ -114,7 +164,7 @@ export function acquireSqliteInodeExclusiveOpenGate(
     }
   }
   const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
-  const acquired: Array<{ key: string; lockPath: string }> = [];
+  const acquired: Array<{ key: string; lockPath: string; lockDev: bigint; lockIno: bigint }> = [];
   try {
     for (const [key, entry] of ordered) {
       if (exclusiveInodeOpenGates.has(key)) {
@@ -134,24 +184,29 @@ export function acquireSqliteInodeExclusiveOpenGate(
         }
         throw error;
       }
+      // Take cleanup ownership IMMEDIATELY after exclusive creation succeeds (before the
+      // fallible writeSync/closeSync), recording the exact lockfile (dev, ino) so cleanup
+      // removes ONLY the file this attempt created and never deletes a successor's gate.
+      const lockStat = fs.fstatSync(lockFd, { bigint: true });
+      exclusiveInodeOpenGates.set(key, token);
+      acquired.push({
+        key,
+        lockPath: entry.lockPath,
+        lockDev: lockStat.dev,
+        lockIno: lockStat.ino,
+      });
       try {
         fs.writeSync(lockFd, `${process.pid}\n`);
       } finally {
         fs.closeSync(lockFd);
       }
-      exclusiveInodeOpenGates.set(key, token);
-      acquired.push({ key, lockPath: entry.lockPath });
     }
   } catch (error) {
     for (const entry of acquired) {
       if (exclusiveInodeOpenGates.get(entry.key) === token) {
         exclusiveInodeOpenGates.delete(entry.key);
       }
-      try {
-        fs.rmSync(entry.lockPath, { force: true });
-      } catch {
-        // Best-effort cleanup on partial gate acquisition failure.
-      }
+      removeOwnedGateLockfile(entry);
     }
     throw error;
   }
@@ -167,11 +222,7 @@ export function acquireSqliteInodeExclusiveOpenGate(
         if (exclusiveInodeOpenGates.get(entry.key) === token) {
           exclusiveInodeOpenGates.delete(entry.key);
         }
-        try {
-          fs.rmSync(entry.lockPath, { force: true });
-        } catch {
-          // Best-effort lockfile cleanup on release.
-        }
+        removeOwnedGateLockfile(entry);
       }
     },
   };

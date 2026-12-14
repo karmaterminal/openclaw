@@ -2117,6 +2117,127 @@ it("excludes external rollback-journal readers during commit verification via BE
   expect(readerAfter.stdout).toContain("delete-b");
 });
 
+it("cleans up the exclusive open-gate lockfile when writing or closing the receipt fails (ENOSPC/EIO) so subsequent opens succeed", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-enospc-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-enospc-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  // Variant 1: ENOSPC during receipt writeSync.
+  const realWrite = fs.writeSync;
+  vi.spyOn(fs, "writeSync").mockImplementationOnce(() => {
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  });
+  expect(() =>
+    nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+  ).toThrow(/ENOSPC/i);
+  vi.restoreAllMocks();
+  const afterWriteFailure = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(afterWriteFailure.prepare("SELECT label FROM marker").get()).toEqual({
+    label: "gate-enospc-b",
+  });
+  afterWriteFailure.close();
+
+  // Variant 2: EIO during receipt closeSync.
+  const realClose = fs.closeSync;
+  vi.spyOn(fs, "closeSync").mockImplementationOnce((fd) => {
+    realClose(fd);
+    throw Object.assign(new Error("EIO: close failed"), { code: "EIO" });
+  });
+  expect(() =>
+    nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+  ).toThrow(/EIO/i);
+  vi.restoreAllMocks();
+  const afterCloseFailure = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(afterCloseFailure.prepare("SELECT label FROM marker").get()).toEqual({
+    label: "gate-enospc-b",
+  });
+  afterCloseFailure.close();
+  expect(realWrite).toBeTypeOf("function");
+});
+
+it("never fences a restarted process even if a prior process died with SIGKILL while holding an open-gate lockfile", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-restart-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-restart-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+  const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+
+  // Child acquires the exclusive open gate and immediately dies with SIGKILL without releasing.
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "./scripts/tsx.mjs",
+      "-e",
+      `
+      const mod = await import(${JSON.stringify(nodeSqliteModuleUrl)});
+      mod.acquireSqliteInodeExclusiveOpenGate([
+        { dev: BigInt(${JSON.stringify(statB.dev.toString(10))}), ino: BigInt(${JSON.stringify(statB.ino.toString(10))}) },
+      ]);
+      process.kill(process.pid, "SIGKILL");
+      `,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  expect(child.signal).toBe("SIGKILL");
+
+  // Fresh process (this test process) must NOT be fenced by the dead process's stranded lockfile.
+  const reopened = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
+  expect(reopened.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-restart-b" });
+  reopened.close();
+  const freshGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+    { dev: statB.dev, ino: statB.ino },
+  ]);
+  freshGate.release();
+});
+
+it("does not delete a successor owner's gate lockfile when a failed acquisition cleans up", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-successor-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "gate-successor-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const realOpen = fs.openSync;
+  let capturedLockPath: string | undefined;
+  let successorIno: bigint | undefined;
+  vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
+    const targetStr = String(target);
+    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
+      capturedLockPath = targetStr;
+    }
+    return realOpen(target, ...(rest as [fs.OpenMode]));
+  });
+  vi.spyOn(fs, "writeSync").mockImplementationOnce(() => {
+    // Mid-write failure: simulate a successor replacing the lockfile with its own inode.
+    if (capturedLockPath) {
+      const successorTmp = `${capturedLockPath}.successor`;
+      fs.writeFileSync(successorTmp, "successor-owner\n", { mode: 0o600 });
+      fs.renameSync(successorTmp, capturedLockPath);
+      successorIno = fs.lstatSync(capturedLockPath, { bigint: true }).ino;
+    }
+    throw Object.assign(new Error("ENOSPC: mid-write failure"), { code: "ENOSPC" });
+  });
+
+  try {
+    expect(() =>
+      nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+    ).toThrow(/ENOSPC/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(capturedLockPath).toBeDefined();
+  expect(successorIno).toBeDefined();
+  // Our failed-acquisition cleanup MUST NOT have unlinked the successor's lockfile!
+  expect(fs.existsSync(capturedLockPath!)).toBe(true);
+  expect(fs.lstatSync(capturedLockPath!, { bigint: true }).ino).toBe(successorIno);
+  expect(fs.readFileSync(capturedLockPath!, "utf8")).toBe("successor-owner\n");
+  fs.rmSync(capturedLockPath!, { force: true });
+});
+
 it("refuses post-commit cleanup and retains recovery images when a live destination is missing or repointed", async () => {
   const stateDir = makeTempDir("pair-rollback-cleanup-missing-dest-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");

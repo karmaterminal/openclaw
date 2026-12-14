@@ -809,3 +809,25 @@ it.each([
     });
   },
 );
+
+it("keeps an existing cached shared-state handle open and usable when Doctor has no pair to commit", async () => {
+  await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    const cached = openOpenClawStateDatabase({ env: state.env });
+    try {
+      expect(cached.db.isOpen).toBe(true);
+      await withMaintenance(async () => {
+        await prepareDoctorDatabaseMigrations({
+          env: state.env,
+          databasePaths: [cached.path],
+          agentDatabaseTargets: [],
+        });
+      });
+      // With no pair captured (pairRollback === undefined), Doctor must NOT globally close
+      // unrelated cached/retained shared-state handles.
+      expect(cached.db.isOpen).toBe(true);
+      expect(cached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
+    } finally {
+      await closeOpenClawStateDatabaseAsync();
+    }
+  });
+});

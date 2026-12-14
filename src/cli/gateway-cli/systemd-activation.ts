@@ -196,8 +196,10 @@ export async function prepareSystemdGatewayActivation(params: {
               { cause: statePrep.failure },
             );
           }
-          await closeOpenClawStateDatabaseAsync();
-          completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
+          if (prepared.pairRollback) {
+            await closeOpenClawStateDatabaseAsync();
+            completeNonTrialPairRollback(prepared.pairRollback, rollbackLog);
+          }
         } catch (fallbackError) {
           if (prepared.pairRollback) {
             try {
