@@ -71,11 +71,6 @@ export function registerMaintenanceCommands(
     )
     .option("--deep", "Scan system services for extra gateway installs", false)
     .option("--full-integrity-check", "Run full database integrity checks during migrations", false)
-    .option(
-      "--restore-ambiguous-pair-rollback",
-      "Attended recovery: restore pre-upgrade paired SQLite backup after an ambiguous pre-seal commit (requires --yes)",
-      false,
-    )
     .option("--lint", "Run read-only health checks and report findings", false)
     .option(
       "--post-upgrade",
@@ -169,7 +164,6 @@ export function registerMaintenanceCommands(
         opts.json === true &&
         opts.lint !== true &&
         !opts.clientCredentials &&
-        opts.restoreAmbiguousPairRollback !== true &&
         opts.postUpgrade !== true &&
         typeof opts.stateSqlite !== "string" &&
         typeof opts.sessionSqlite !== "string";
@@ -181,25 +175,17 @@ export function registerMaintenanceCommands(
       const mutationOption =
         opts.repair === true || opts.fix === true || opts.force === true
           ? "--repair, --fix, or --force"
-          : opts.restoreAmbiguousPairRollback === true
-            ? "--restore-ambiguous-pair-rollback"
-            : opts.yes === true
-              ? "--yes"
-              : opts.generateGatewayToken === true
-                ? "--generate-gateway-token"
-                : typeof opts.sessionSqlite === "string"
-                  ? `--session-sqlite ${opts.sessionSqlite}`
-                  : undefined;
+          : opts.yes === true
+            ? "--yes"
+            : opts.generateGatewayToken === true
+              ? "--generate-gateway-token"
+              : typeof opts.sessionSqlite === "string"
+                ? `--session-sqlite ${opts.sessionSqlite}`
+                : undefined;
       if (lintMode && mutationOption) {
         return exitDoctorError(
           `doctor ${lintMode} runs read-only lint checks and cannot be combined with ${mutationOption}.`,
           opts.json === true || !process.stdout.isTTY,
-        );
-      }
-      if (opts.restoreAmbiguousPairRollback === true && opts.yes !== true) {
-        return exitDoctorError(
-          "doctor --restore-ambiguous-pair-rollback requires explicit --yes confirmation after inspecting the held paired upgrade state.",
-          opts.json === true,
         );
       }
       const stateSqlite = parseDoctorStateSqliteMode(opts.stateSqlite, opts.json === true);
@@ -215,7 +201,6 @@ export function registerMaintenanceCommands(
       const requestedOperationCount = [
         opts.lint === true,
         opts.postUpgrade === true,
-        opts.restoreAmbiguousPairRollback === true,
         stateSqlite !== undefined,
         sessionSqlite !== undefined,
         opts.repair === true ||
@@ -225,7 +210,7 @@ export function registerMaintenanceCommands(
       ].filter(Boolean).length;
       if (requestedOperationCount > 1) {
         return exitDoctorError(
-          "doctor operations are mutually exclusive: choose one of --lint, --fix/--repair, --post-upgrade, --restore-ambiguous-pair-rollback, --state-sqlite, or --session-sqlite.",
+          "doctor operations are mutually exclusive: choose one of --lint, --fix/--repair, --post-upgrade, --state-sqlite, or --session-sqlite.",
           opts.json === true || (opts.lint === true && !process.stdout.isTTY),
         );
       }
@@ -260,20 +245,6 @@ export function registerMaintenanceCommands(
           const { waitForServiceRepairState } =
             await import("../daemon-cli/service-start-maintenance.js");
           await waitForServiceRepairState();
-        }
-        if (opts.restoreAmbiguousPairRollback === true) {
-          const { restoreAmbiguousPairRollbackForDoctor } =
-            await import("../../commands/doctor-schema-migrations.js");
-          const result = await restoreAmbiguousPairRollbackForDoctor({
-            env: process.env,
-            confirmed: opts.yes === true,
-          });
-          if (opts.json === true) {
-            defaultRuntime.writeJson({ ok: true, ...result });
-          } else {
-            defaultRuntime.log(result.message);
-          }
-          exitCliAfterOutput(defaultRuntime, 0);
         }
         if (opts.clientCredentials) {
           const { prepareStartupClientCredentials, prepareLegacyMacIdentityCredentials } =

@@ -101,6 +101,7 @@ const PAIR_BOUNDARY_DB_NAME = ".openclaw-pair-boundary.sqlite";
 type StateDirBoundarySlot = {
   boundaryPath: string;
   db: import("node:sqlite").DatabaseSync | undefined;
+  identity: { dev: bigint; ino: bigint } | undefined;
   sharedCount: number;
   exclusiveToken: symbol | undefined;
 };
@@ -258,6 +259,7 @@ export function acquireStateDirPairBoundaryShared(
     slot = {
       boundaryPath,
       db: undefined,
+      identity: undefined,
       sharedCount: 0,
       exclusiveToken: undefined,
     };
@@ -322,7 +324,11 @@ export function acquireStateDirPairBoundaryShared(
       );
     }
     slot.db = db;
+    slot.identity = identity;
   } else {
+    if (slot.identity) {
+      assertBoundaryFileIdentityAndJournalMode(boundaryPath, slot.identity);
+    }
     assertStateDirNotRestoring(canonicalDir);
   }
   slot.sharedCount += 1;
@@ -337,6 +343,7 @@ export function acquireStateDirPairBoundaryShared(
       if (slot.sharedCount === 0 && slot.exclusiveToken === undefined && slot.db) {
         const dbToClose = slot.db;
         slot.db = undefined;
+        slot.identity = undefined;
         try {
           dbToClose.exec("COMMIT");
         } catch {
@@ -370,6 +377,7 @@ export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
     slot = {
       boundaryPath,
       db: undefined,
+      identity: undefined,
       sharedCount: 0,
       exclusiveToken: undefined,
     };
@@ -415,6 +423,7 @@ export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
   }
   const token = Symbol("state-dir-pair-boundary-exclusive");
   slot.db = db;
+  slot.identity = identity;
   slot.exclusiveToken = token;
   let released = false;
   return {
@@ -429,6 +438,7 @@ export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
       }
       const dbToClose = slot.db;
       slot.db = undefined;
+      slot.identity = undefined;
       if (dbToClose) {
         try {
           dbToClose.exec("COMMIT");

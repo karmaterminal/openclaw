@@ -43,10 +43,7 @@ import { assertSqliteMigrationScopePreserved } from "../state/sqlite-migration-s
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { assertDoctorMaintenanceReady } from "./doctor-maintenance-inspection.js";
 import { restoreDoctorMigrationBackup } from "./doctor-migration-backup-restore.js";
-import {
-  prepareDoctorDatabaseMigrations,
-  restoreAmbiguousPairRollbackForDoctor,
-} from "./doctor-schema-migrations.js";
+import { prepareDoctorDatabaseMigrations } from "./doctor-schema-migrations.js";
 import { withMaintenance } from "./doctor-schema-migrations.test-support.js";
 
 function openLegacyDatabase(pathname: string, version: 24 | 26 = 26, agentId = "main") {
@@ -535,26 +532,19 @@ it("bounds the version phase and restores a committed member when a later migrat
       await assertSqliteMigrationScopePreserved(database, tables, async () => {
         await expect(
           prepareDoctorDatabaseMigrations(migrationParams(state.env, migrations)),
-        ).rejects.toThrow(/synthetic version runner failure/);
+        ).rejects.toThrow(/synthetic version runner failure.*HOLD:/i);
       });
     });
     expect(failure).toHaveBeenCalledTimes(migrations.length);
     database.close();
+    // Under the pilot fallback, in-product live pair replacement is disabled (HOLD preserves
+    // backups rather than overwriting live DBs); explicit restoreDoctorMigrationBackup below
+    // verifies the scoped backup archive restores `main` cleanly to v26.
     {
-      using restoredMain = new DatabaseSync(pathname, { readOnly: true });
-      expect(restoredMain.prepare("PRAGMA user_version").get()?.user_version).toBe(26);
-      expect(
-        restoredMain
-          .prepare("SELECT name FROM sqlite_schema WHERE name = 'session_pending_inputs'")
-          .all(),
-      ).toEqual([]);
-      expect(
-        restoredMain
-          .prepare(
-            "SELECT rowid AS enqueue_sequence, * FROM context_engine_turn_outbox ORDER BY rowid",
-          )
-          .all(),
-      ).toEqual(originalOutbox);
+      using heldMain = new DatabaseSync(pathname, { readOnly: true });
+      expect(heldMain.prepare("PRAGMA user_version").get()?.user_version).toBe(
+        OPENCLAW_AGENT_SCHEMA_VERSION,
+      );
     }
     {
       using broken = new DatabaseSync(failedMigration.path, { readOnly: true });
@@ -836,15 +826,15 @@ it("keeps an existing cached shared-state handle open and usable when Doctor has
   });
 });
 
-it("holds an ambiguous pre-seal paired commit with in-product restore disabled, requires confirmation and exclusive lock, settles sealed pairs retaining backups, and preserves unrelated handles (R39-1/R39-2)", async () => {
+it("holds unsettled paired captures with all in-product live replacement disabled, settles sealed pairs retaining verified backup inventory, and preserves unrelated handles (R40-1/R40-3)", async () => {
   await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
     const {
       captureNonTrialPairRollback,
       completeNonTrialPairRollback,
       hasPendingNonTrialPairRollback,
       inspectPendingNonTrialPairRollbackHold,
+      restoreNonTrialPairRollback,
     } = await import("../state/state-upgrade-pair-rollback.js");
-    const { acquireGatewayLock } = await import("../infra/gateway-lock.js");
     const dbA = state.statePath("state", "openclaw.sqlite");
     const dbB = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
     fs.mkdirSync(path.dirname(dbA), { recursive: true });
@@ -871,54 +861,24 @@ it("holds an ambiguous pre-seal paired commit with in-product restore disabled, 
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
-    // Simulate whole-process kill in the pre-seal window: `committing` present, `committed` absent.
-    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
 
-    // 0. Read-only diagnostic Doctor inspection MUST report HOLD naming the pair + manual offline doc!
-    const diagHold = inspectPendingNonTrialPairRollbackHold(state.stateDir);
-    expect(diagHold).toMatch(/HOLD:.*disabled.*sqlite-maintenance\.md/i);
-    expect(diagHold).toContain(dbA);
-    expect(diagHold).toContain(dbB);
-    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
-
-    // 1. Default Doctor preparation MUST HOLD!
-    await expect(
-      prepareDoctorDatabaseMigrations({
-        env: state.env,
-        pendingDatabasePaths: [],
-        databasePaths: [dbA, dbB],
-        agentDatabaseTargets: [],
-      }),
-    ).rejects.toThrow(/HOLD:.*disabled/i);
-
-    // 2. Attended entry WITHOUT confirmation MUST refuse!
-    await expect(
-      restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: false }),
-    ).rejects.toThrow(/explicit confirmation/i);
-
-    // 2b. Attended entry while another Gateway/writer holds the exclusive state lock MUST refuse!
-    const liveLock = await acquireGatewayLock({
-      env: state.env,
-      databaseAccess: "none",
-      allowInTests: true,
-    });
-    expect(liveLock).toBeDefined();
-    try {
-      await expect(
-        restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
-      ).rejects.toThrow();
-    } finally {
-      await liveLock?.release();
-    }
-
-    // 3. Confirmed attended entry on an AMBIGUOUS pair MUST REFUSE (in-product restore disabled)
-    //    BEFORE touching live DBs, manifests, backups, or unrelated cached handles!
+    // 1. Pre-commit capture AND ambiguous pre-seal commit BOTH HOLD with in-product live
+    //    replacement disabled and preserve unrelated cached handles + live DBs + backups!
     await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
       const unrelatedCached = openOpenClawStateDatabase({ env: unrelatedState.env });
       try {
+        const preCommitHold = inspectPendingNonTrialPairRollbackHold(state.stateDir);
+        expect(preCommitHold).toMatch(/HOLD:.*disabled.*sqlite-maintenance\.md/i);
+        expect(preCommitHold).toContain(dbA);
+        expect(preCommitHold).toContain(dbB);
         await expect(
-          restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true }),
-        ).rejects.toThrow(/HOLD:.*disabled.*sqlite-maintenance\.md/i);
+          prepareDoctorDatabaseMigrations({
+            env: state.env,
+            pendingDatabasePaths: [],
+            databasePaths: [dbA, dbB],
+            agentDatabaseTargets: [],
+          }),
+        ).rejects.toThrow(/HOLD:.*disabled/i);
         expect(unrelatedCached.db.isOpen).toBe(true);
         expect(unrelatedCached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
         expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
@@ -929,9 +889,8 @@ it("holds an ambiguous pre-seal paired commit with in-product restore disabled, 
       }
     });
 
-    // 4. Positive control: intact SEALED pair after owning process exit settles via attended Doctor
-    //    while RETAINING verified backups and preserving unrelated handles, and repeat is a no-op!
-    fs.rmSync(path.join(rollback!.backupDir, "committing"), { force: true });
+    // 2. Positive control: intact SEALED pair settles for admission while RETAINING verified
+    //    backups in `settled` inventory and preserving unrelated handles, and repeat is a no-op!
     const realRm = fs.rmSync;
     vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
       if (String(target).endsWith("committing")) {
@@ -945,22 +904,23 @@ it("holds an ambiguous pre-seal paired commit with in-product restore disabled, 
     await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
       const unrelatedCached = openOpenClawStateDatabase({ env: unrelatedState.env });
       try {
-        const settled = await restoreAmbiguousPairRollbackForDoctor({
-          env: state.env,
-          confirmed: true,
-        });
-        expect(settled.restored).toBe(false);
+        const restored = await restoreNonTrialPairRollback(state.stateDir, { info: () => {} });
+        expect(restored).toBe(false);
         expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
-        expect(fs.existsSync(path.join(rollback!.backupDir, "settled"))).toBe(true);
-        for (const entry of rollback!.manifest.entries) {
-          expect(fs.existsSync(entry.backup)).toBe(true);
-        }
+        const settledPath = path.join(rollback!.backupDir, "settled");
+        expect(fs.existsSync(settledPath)).toBe(true);
+        const settledJson = JSON.parse(fs.readFileSync(settledPath, "utf8")) as {
+          presentCount: number;
+          verifiedCount: number;
+          totalCount: number;
+        };
+        expect(settledJson.presentCount).toBe(2);
+        expect(settledJson.verifiedCount).toBe(2);
+        expect(settledJson.totalCount).toBe(2);
         expect(unrelatedCached.db.isOpen).toBe(true);
-        const repeat = await restoreAmbiguousPairRollbackForDoctor({
-          env: state.env,
-          confirmed: true,
-        });
-        expect(repeat.restored).toBe(false);
+        await expect(restoreNonTrialPairRollback(state.stateDir, { info: () => {} })).resolves.toBe(
+          false,
+        );
       } finally {
         await closeOpenClawStateDatabaseAsync();
       }

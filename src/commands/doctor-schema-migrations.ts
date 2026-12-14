@@ -2,7 +2,6 @@ import nodePath from "node:path";
 import { resolveStateDir } from "../config/paths.js";
 import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { formatErrorMessage } from "../infra/errors.js";
-import { acquireGatewayLock } from "../infra/gateway-lock.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
 import { runSqliteIntegrityOperationSync } from "../infra/sqlite-integrity.js";
@@ -31,7 +30,6 @@ import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-maintenance-context.js";
 import {
   captureNonTrialPairRollback,
-  classifyNonTrialPairRollbackState,
   completeNonTrialPairRollback,
   formatPairRollbackFailure,
   hasPendingNonTrialPairRollback,
@@ -88,75 +86,6 @@ async function prepareUpdateAgentAdditiveSchemas(
       }
     },
   );
-}
-
-/**
- * Attended Doctor entry for paired upgrade settlement:
- * - In-product automated restore of ambiguous pre-seal pairs is DISABLED for this pilot
- *   (universal opener participation cannot be enforced across snapshot/handoff/native/CLI
- *   readers): refuses with a named HOLD pointing to the manual offline recovery procedure
- *   before closing handles or modifying any database.
- * - Intact sealed pairs (committed + commit-verified + seal-verified agreeing) are settled
- *   for admission only after proving the owning OS process exited, while retaining backup
- *   images on disk for offline retirement.
- */
-export async function restoreAmbiguousPairRollbackForDoctor(params: {
-  env?: NodeJS.ProcessEnv;
-  confirmed: boolean;
-}): Promise<{ restored: boolean; stateDir: string; message: string }> {
-  if (!params.confirmed) {
-    throw new Error(
-      "Refusing paired state upgrade recovery without explicit confirmation (--yes).",
-    );
-  }
-  const stateDir = nodePath.resolve(resolveStateDir(params.env));
-  const lock = await acquireGatewayLock({
-    env: params.env,
-    databaseAccess: "none",
-    allowInTests: true,
-  });
-  if (!lock) {
-    throw new Error(
-      `Could not acquire exclusive state-directory lock for ${stateDir}; stop any running Gateway or Doctor process before running attended recovery.`,
-    );
-  }
-  try {
-    return await lock.run(async () => {
-      lock.assertCurrent();
-      // Classify BEFORE closing any local database handles so any refusal or no-op
-      // leaves existing handles open and usable.
-      const classified = classifyNonTrialPairRollbackState(stateDir);
-      if (classified.kind === "none") {
-        return {
-          restored: false,
-          stateDir,
-          message: `No pending paired state upgrade rollback found in ${stateDir}.`,
-        };
-      }
-      if (classified.kind === "hold") {
-        throw new Error(classified.reason);
-      }
-      if (classified.kind === "ambiguous") {
-        throw new Error(
-          `HOLD: In-product automated restore for ambiguous paired upgrade ${classified.backupDir} (pair: ${classified.pairPaths}) is disabled for this pilot. Manifests, markers, and verified backup images are preserved; stop and inhibit relaunch of ALL state-directory users (Gateway, Doctor, CLI, worker hosts, native apps) and follow docs/cli/doctor/sqlite-maintenance.md#ambiguous-paired-upgrade-recovery.`,
-        );
-      }
-      if (classified.kind === "pre-commit") {
-        throw new Error(
-          `Pending paired state upgrade in ${classified.backupDir} (pair: ${classified.pairPaths}) never entered commit (no committing marker). --restore-ambiguous-pair-rollback does not restore pre-commit captures; run normal openclaw doctor --fix or Gateway startup to settle.`,
-        );
-      }
-      lock.assertCurrent();
-      await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
-      return {
-        restored: false,
-        stateDir,
-        message: `Settled sealed paired state upgrade in ${stateDir} for admission (verified backup images retained in ${classified.backupDir} for offline retirement).`,
-      };
-    });
-  } finally {
-    await lock.release();
-  }
 }
 
 /** Commit the declared version phase before ordinary Doctor maintenance begins. */

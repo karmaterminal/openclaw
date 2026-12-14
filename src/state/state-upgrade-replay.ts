@@ -145,23 +145,26 @@ export async function replayInterruptedStateUpgrade(
   const lock = await acquireGatewayLock({ env, databaseAccess: "none", allowInTests: true });
   try {
     await lock?.run(async () => {
-      await closeOpenClawStateDatabaseAsync();
-      await closeOpenClawAgentDatabasesAsync();
       if (hasPairRollback) {
         lock.assertCurrent();
+        // Check/settle paired rollback BEFORE closing any unrelated cached handles so a
+        // refused HOLD leaves all unrelated handles open and usable.
         await restoreNonTrialPairRollback(stateDir, log);
       }
-      for (const dir of workDirs) {
-        const plan = readPlan(dir);
-        if (!plan) {
-          continue;
+      const plans = workDirs
+        .map((dir) => ({ dir, plan: readPlan(dir) }))
+        .filter((item): item is { dir: string; plan: UpgradePlan } => item.plan !== undefined);
+      if (plans.length > 0) {
+        await closeOpenClawStateDatabaseAsync();
+        await closeOpenClawAgentDatabasesAsync();
+        for (const { dir, plan } of plans) {
+          lock.assertCurrent();
+          applyPlan(plan);
+          // Historical inference-account repair still uses the original shadow root.
+          retainAppliedPlan(stateDir, plan);
+          fs.rmSync(dir, { recursive: true, force: true });
+          log.info(`Finished an interrupted state upgrade to ${plan.appVersion}.`);
         }
-        lock.assertCurrent();
-        applyPlan(plan);
-        // Historical inference-account repair still uses the original shadow root.
-        retainAppliedPlan(stateDir, plan);
-        fs.rmSync(dir, { recursive: true, force: true });
-        log.info(`Finished an interrupted state upgrade to ${plan.appVersion}.`);
       }
     });
   } finally {

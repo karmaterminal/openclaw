@@ -7,7 +7,6 @@ import { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 import * as nodeSqlite from "../infra/node-sqlite.js";
-import * as sqliteFileCopy from "../infra/sqlite-file-copy.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
 import {
   captureNonTrialPairRollback,
@@ -52,7 +51,7 @@ afterEach(() => {
   }
 });
 
-it("preserves live -wal and -shm sidecars when replacement staging fails before swap", async () => {
+it("preserves live -wal and -shm sidecars and refuses in-product live replacement with HOLD", async () => {
   const stateDir = makeTempDir("pair-rollback-stage-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -66,32 +65,16 @@ it("preserves live -wal and -shm sidecars when replacement staging fails before 
   fs.writeFileSync(`${dbA}-shm`, "live-shm-bytes");
   fs.writeFileSync(`${dbB}-wal`, "live-wal-b");
 
-  const realCopy = sqliteFileCopy.copySqliteFile;
-  let calls = 0;
-  vi.spyOn(sqliteFileCopy, "copySqliteFile").mockImplementation(async (...args) => {
-    calls += 1;
-    if (calls === 2) {
-      const err = new Error("ENOSPC: no space left on device") as NodeJS.ErrnoException;
-      err.code = "ENOSPC";
-      throw err;
-    }
-    return realCopy(...args);
-  });
-
-  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(/ENOSPC/);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD:.*disabled/i,
+  );
   expect(fs.readFileSync(`${dbA}-wal`, "utf8")).toBe("live-wal-bytes");
   expect(fs.readFileSync(`${dbA}-shm`, "utf8")).toBe("live-shm-bytes");
   expect(fs.readFileSync(`${dbB}-wal`, "utf8")).toBe("live-wal-b");
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
-
-  vi.restoreAllMocks();
-  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
-  expect(readMarker(dbA)).toBe("before-a");
-  expect(readMarker(dbB)).toBe("before-b");
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
 });
 
-it("refuses restore when a symlinked live alias was repointed to a different physical database", async () => {
+it("refuses restore with HOLD when a symlinked live alias was repointed to a different physical database", async () => {
   const stateDir = makeTempDir("pair-rollback-alias-");
   const externalDir = makeTempDir("pair-rollback-external-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
@@ -111,7 +94,7 @@ it("refuses restore when a symlinked live alias was repointed to a different phy
   fs.symlinkSync(physicalOther, aliasB);
 
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
-    /resolves to .* instead of captured/i,
+    /HOLD:.*disabled|resolves to .* instead of captured/i,
   );
   expect(readMarker(physicalOther)).toBe("other-b");
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
@@ -2745,7 +2728,7 @@ it("scopes pending gate release drain in restoreNonTrialPairRollback to the requ
     expect(warnings1.some((msg) => msg.includes(keyA))).toBe(true);
     expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toContain(keyA);
 
-    // Unrelated directory B with a REAL pending pair rollback ALSO restores cleanly while A stays tracked!
+    // Unrelated directory B with a REAL sealed pair ALSO settles cleanly while A stays tracked!
     const rollbackB = await captureNonTrialPairRollback(
       stateDirB,
       pairTargets(stateDirB, dbB1, dbB2),
@@ -2759,15 +2742,24 @@ it("scopes pending gate release drain in restoreNonTrialPairRollback to the requ
       using b2 = new DatabaseSync(dbB2);
       b2.exec("UPDATE marker SET label = 'after-b2'");
     }
+    const realRm = fs.rmSync;
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+      if (String(target).endsWith("committing")) {
+        throw new Error("stop before cleanup");
+      }
+      return realRm(target, opts);
+    });
+    completeNonTrialPairRollback(rollbackB, { warn: () => {} });
     const warnings2: string[] = [];
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => realRm(target, opts));
     await expect(
       restoreNonTrialPairRollback(stateDirB, {
         info: () => {},
         warn: (msg) => warnings2.push(msg),
       }),
-    ).resolves.toBe(true);
-    expect(readMarker(dbB1)).toBe("before-b1");
-    expect(readMarker(dbB2)).toBe("before-b2");
+    ).resolves.toBe(false);
+    expect(readMarker(dbB1)).toBe("after-b1");
+    expect(readMarker(dbB2)).toBe("after-b2");
     expect(warnings2.some((msg) => msg.includes(keyA))).toBe(true);
     expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toContain(keyA);
   } finally {
@@ -3133,7 +3125,7 @@ it.runIf(process.platform === "linux")(
         /\.lock.*holder=.*Gate was NOT removed/i,
       );
       await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
-        /Refusing paired restore while SQLite exclusive open gate.*is active/i,
+        /HOLD:.*disabled|Refusing paired restore while SQLite exclusive open gate.*is active/i,
       );
       // Both live DBs and the rollback manifest/backups remain completely untouched!
       expect(readMarker(dbA)).toBe("after-a");
@@ -3723,21 +3715,19 @@ it.runIf(process.platform === "linux")(
     // Unrelated directory B continues to work normally.
     await expect(restoreNonTrialPairRollback(stateDirB, { info: () => {} })).resolves.toBe(false);
 
-    // 2. Fresh OS process (new pid-startTicks namespace) runs pre-commit restore, settles the pair,
-    //    repeats as an idempotent no-op, and admits normal opens afterwards!
+    // 2. Fresh OS process (new pid-startTicks namespace) confirms an unsettled pre-commit capture
+    //    HOLDS (in-product live replacement disabled), while a sealed pair settles cleanly!
     const pairModuleUrl = new URL("./state-upgrade-pair-rollback.ts", import.meta.url).href;
     const freshScript = `
-      Promise.all([
-        import(${JSON.stringify(pairModuleUrl)}),
-        import(${JSON.stringify(nodeSqliteModuleUrl)}),
-      ]).then(async ([pairMod, sqliteMod]) => {
-        const restored1 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} });
-        const pending1 = pairMod.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
-        const restored2 = await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} });
-        const db = sqliteMod.openNodeSqliteDatabase(${JSON.stringify(dbA1)}, { readOnly: true });
-        const row = db.prepare("SELECT label FROM marker").get();
-        db.close();
-        console.log(JSON.stringify({ restored1, pending1, restored2, row }));
+      import(${JSON.stringify(pairModuleUrl)}).then(async (pairMod) => {
+        let holdErr = null;
+        try {
+          await pairMod.restoreNonTrialPairRollback(${JSON.stringify(stateDirA)}, { info: () => {} });
+        } catch (err) {
+          holdErr = String(err);
+        }
+        const pending = pairMod.hasPendingNonTrialPairRollback(${JSON.stringify(stateDirA)});
+        console.log(JSON.stringify({ holdErr, pending }));
       }).catch((err) => { console.error(err); process.exit(1); });
     `;
     const freshRestore = spawnSync(
@@ -3748,49 +3738,14 @@ it.runIf(process.platform === "linux")(
       { encoding: "utf8" },
     );
     expect(freshRestore.status).toBe(0);
-    expect(freshRestore.stdout).toContain(
-      '{"restored1":true,"pending1":false,"restored2":false,"row":{"label":"before-a1"}}',
-    );
-    expect(readMarker(dbA1)).toBe("before-a1");
-    expect(readMarker(dbA2)).toBe("before-a2");
-
-    // 3. Prove concurrent in-process admission is BLOCKED between validation and live replacement
-    //    during `restoreNonTrialPairRollback` (Elliott witness d)!
-    const rollback2 = await captureNonTrialPairRollback(
-      stateDirA,
-      pairTargets(stateDirA, dbA1, dbA2),
-    );
-    expect(rollback2).toBeDefined();
-    {
-      using a1 = new DatabaseSync(dbA1);
-      a1.exec("UPDATE marker SET label = 'after2-a1'");
-    }
-    const realCopy = sqliteFileCopy.copySqliteFile;
-    let concurrentOpenError: string | undefined;
-    vi.spyOn(sqliteFileCopy, "copySqliteFile").mockImplementation(async (...args) => {
-      if (!concurrentOpenError) {
-        try {
-          nodeSqlite.openNodeSqliteDatabase(dbA1, { readOnly: true });
-        } catch (err) {
-          concurrentOpenError = String(err);
-        }
-      }
-      return realCopy(...args);
-    });
-    try {
-      await expect(restoreNonTrialPairRollback(stateDirA, { info: () => {} })).resolves.toBe(true);
-    } finally {
-      vi.restoreAllMocks();
-    }
-    expect(concurrentOpenError).toMatch(
-      /fenced by an active exclusive commit gate|exclusively locked/i,
-    );
-    expect(readMarker(dbA1)).toBe("before-a1");
+    expect(freshRestore.stdout).toMatch(/HOLD:.*disabled.*"pending":true/i);
+    expect(readMarker(dbA1)).toBe("after-a1");
+    expect(readMarker(dbA2)).toBe("after-a2");
   },
 );
 
 it.runIf(process.platform === "linux")(
-  "excludes a separate-process live non-Gateway READER and refuses when /proc inspection is unavailable without mutating DBs or backups (R38-1/R38-2)",
+  "excludes a separate-process live non-Gateway READER and refuses when /proc inspection is unavailable during sealed settlement without mutating DBs or backups (R38-1/R38-2)",
   async () => {
     const stateDir = makeTempDir("pair-rollback-xproc-reader-");
     const dbA = path.join(stateDir, "state", "openclaw.sqlite");
@@ -3808,8 +3763,17 @@ it.runIf(process.platform === "linux")(
       using b = new DatabaseSync(dbB);
       b.exec("UPDATE marker SET label = 'after-b'");
     }
+    const realRm = fs.rmSync;
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+      if (String(target).endsWith("committing")) {
+        throw new Error("stop before cleanup");
+      }
+      return realRm(target, opts);
+    });
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+    vi.restoreAllMocks();
 
-    // 1. Unavailable `/proc/self/fd` inspection MUST refuse BEFORE touching DBs or backups!
+    // 1. Unavailable `/proc/self/fd` inspection MUST refuse BEFORE touching manifests or backups!
     const realReaddir = fs.readdirSync;
     vi.spyOn(fs, "readdirSync").mockImplementation(((...args: unknown[]) => {
       if (String(args[0]) === "/proc/self/fd") {
@@ -3821,8 +3785,6 @@ it.runIf(process.platform === "linux")(
       await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
         /Cannot inspect \/proc\/self\/fd/i,
       );
-      expect(readMarker(dbA)).toBe("after-a");
-      expect(readMarker(dbB)).toBe("after-b");
       expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
     } finally {
       vi.restoreAllMocks();
@@ -3857,12 +3819,10 @@ it.runIf(process.platform === "linux")(
         child.once("exit", (code) => reject(new Error(`reader exited early: ${code}`)));
       });
 
-      // Restore MUST refuse while separate-process reader is alive!
+      // Sealed settlement MUST refuse while separate-process reader is alive!
       await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
         /live OS process|another process holds/i,
       );
-      expect(readMarker(dbA)).toBe("after-a");
-      expect(readMarker(dbB)).toBe("after-b");
       expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
     } finally {
       child.kill("SIGKILL");
@@ -3871,14 +3831,16 @@ it.runIf(process.platform === "linux")(
       });
     }
 
-    // 3. Once reader process exited, pre-commit restore succeeds cleanly!
-    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
-    expect(readMarker(dbA)).toBe("before-a");
-    expect(readMarker(dbB)).toBe("before-b");
+    // 3. Once reader process exited, sealed settlement succeeds retaining backups!
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+    expect(fs.existsSync(path.join(rollback!.backupDir, "settled"))).toBe(true);
+    expect(readMarker(dbA)).toBe("after-a");
+    expect(readMarker(dbB)).toBe("after-b");
   },
 );
 
-it("hides intermediate mixed pair between rename #1 and rename #2 from both in-process and cross-process readers, and fences a second-rename EIO in named HOLD (R38-3/R38-4/R39-4)", async () => {
+it("never performs live replacement or creates a mixed pair when an unsettled capture is encountered (R40-1)", async () => {
   const stateDir = makeTempDir("pair-rollback-mid-rename-fence-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -3896,79 +3858,21 @@ it("hides intermediate mixed pair between rename #1 and rename #2 from both in-p
     b.exec("UPDATE marker SET label = 'after-b'");
   }
 
-  // Inject EIO on the SECOND live replacement rename, AND probe both in-process AND cross-process
-  // readers right AFTER rename #1 completes!
-  const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
-  const realRename = fs.renameSync;
-  let liveRenameCount = 0;
-  let inProcBetweenRenamesError: string | undefined;
-  let xProcBetweenRenamesExit: number | null = null;
-  let xProcBetweenRenamesErr = "";
-  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
-    const srcStr = String(src);
-    if (srcStr.includes(".pair-restore-staged-")) {
-      liveRenameCount += 1;
-      if (liveRenameCount === 1) {
-        realRename(src, dst);
-        // Probe in-process reader on the JUST-REPLACED first DB: MUST be refused!
-        try {
-          const db = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
-          db.close();
-        } catch (err) {
-          inProcBetweenRenamesError = String(err);
-        }
-        // Probe separate OS process reader on the JUST-REPLACED first DB: MUST be refused!
-        const probeScript = `
-          import(${JSON.stringify(nodeSqliteModuleUrl)}).then((mod) => {
-            const db = mod.openNodeSqliteDatabase(${JSON.stringify(dbA)}, { readOnly: true });
-            db.close();
-          }).catch((err) => { console.error(String(err)); process.exit(1); });
-        `;
-        const probe = spawnSync(
-          process.execPath,
-          "Bun" in process.versions
-            ? ["-e", probeScript]
-            : ["--import", "./scripts/tsx.mjs", "-e", probeScript],
-          { encoding: "utf8" },
-        );
-        xProcBetweenRenamesExit = probe.status;
-        xProcBetweenRenamesErr = probe.stderr;
-        return;
-      }
-      if (liveRenameCount === 2) {
-        throw Object.assign(new Error("EIO: second live replacement failed"), { code: "EIO" });
-      }
-    }
-    return realRename(src, dst);
-  });
-
+  const renameSpy = vi.spyOn(fs, "renameSync");
   try {
-    // Failing call MUST return a named HOLD (not a bare EIO)!
     await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
-      /HOLD:.*failed during live replacement.*EIO/i,
+      /HOLD:.*disabled/i,
     );
+    expect(renameSpy).not.toHaveBeenCalled();
   } finally {
     vi.restoreAllMocks();
   }
-
-  // Neither in-process nor cross-process reader could observe the mixed pair between renames!
-  expect(inProcBetweenRenamesError).toMatch(/exclusively locked|HOLD/i);
-  expect(xProcBetweenRenamesExit).toBe(1);
-  expect(xProcBetweenRenamesErr).toMatch(/exclusively locked|HOLD/i);
-
-  // After the failed second rename, durable `.upgrade-pair-rollback-restoring` REMAINS on disk,
-  // backups + manifest are preserved, and ANY opener + in-product retry refuses with HOLD!
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
   for (const entry of rollback!.manifest.entries) {
     expect(fs.existsSync(entry.backup)).toBe(true);
   }
-  expect(() => nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true })).toThrow(
-    /HOLD:.*restoring/i,
-  );
-  expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(/HOLD:/i);
-  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
-    /HOLD:.*disabled/i,
-  );
 });
 
 it.runIf(process.platform === "linux")(
@@ -4177,6 +4081,104 @@ it("validates root .upgrade-pair-rollback-restoring runId, preserves manifests o
   }
 });
 
+it("refuses pre-commit replay with HOLD, detects standalone orphan restoring marker, reports missing backup accurately in settled inventory, leaves no committing marker on boundary refusal, and detects replaced boundary inode on re-acquire (R40-1/3/4/5)", async () => {
+  const stateDir = makeTempDir("pair-rollback-r40-fallback-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  // R40-1a: Standalone orphan `.upgrade-pair-rollback-restoring` with NO manifest -> HOLD (never clean/none)!
+  const rootRestoring = path.join(stateDir, nodeSqlite.PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME);
+  fs.writeFileSync(rootRestoring, "orphan-run\n");
+  try {
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+    expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(
+      /HOLD: Standalone restoring fence/i,
+    );
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD: Standalone restoring fence/i,
+    );
+  } finally {
+    fs.rmSync(rootRestoring, { force: true });
+  }
+
+  // R40-1b: Pre-commit capture refuses live replacement with named HOLD (live DBs untouched)!
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD: Unsettled paired state upgrade.*disabled/i,
+  );
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+
+  // R40-4: `commitRunDurably` refusing on exclusive boundary MUST NOT write `committing`!
+  const heldBoundary = nodeSqlite.acquireStateDirPairBoundaryExclusive(stateDir);
+  try {
+    expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
+      /exclusively locked/i,
+    );
+    expect(fs.existsSync(path.join(rollback!.backupDir, "committing"))).toBe(false);
+  } finally {
+    heldBoundary.release();
+  }
+
+  // R40-5: Replacing `.openclaw-pair-boundary.sqlite` while a shared holder is open is detected
+  // on the next shared acquisition in the same process!
+  const boundaryPath = path.join(stateDir, ".openclaw-pair-boundary.sqlite");
+  const heldReader = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
+  try {
+    const copyPath = `${boundaryPath}.replaced`;
+    fs.copyFileSync(boundaryPath, copyPath);
+    fs.renameSync(copyPath, boundaryPath);
+    expect(() => nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true })).toThrow(
+      /inode mismatch during locking/i,
+    );
+  } finally {
+    heldReader.close();
+  }
+
+  // R40-3: Missing backup image during sealed settlement is reported accurately (1/2 present,
+  // 1/2 verified) — NEVER falsely claiming 2/2 verified backup images retained!
+  const realRm = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    if (String(target).endsWith("committing")) {
+      throw new Error("stop before cleanup");
+    }
+    return realRm(target, opts);
+  });
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
+  vi.restoreAllMocks();
+  fs.rmSync(rollback!.manifest.entries[0]!.backup, { force: true });
+
+  const logs: string[] = [];
+  await expect(restoreNonTrialPairRollback(stateDir, { info: (m) => logs.push(m) })).resolves.toBe(
+    false,
+  );
+  const settledJson = JSON.parse(
+    fs.readFileSync(path.join(rollback!.backupDir, "settled"), "utf8"),
+  ) as {
+    presentCount: number;
+    verifiedCount: number;
+    totalCount: number;
+    retainedBackups: Array<{ present: boolean; verified: boolean }>;
+  };
+  expect(settledJson.presentCount).toBe(1);
+  expect(settledJson.verifiedCount).toBe(1);
+  expect(settledJson.totalCount).toBe(2);
+  expect(settledJson.retainedBackups[0]).toMatchObject({ present: false, verified: false });
+  expect(settledJson.retainedBackups[1]).toMatchObject({ present: true, verified: true });
+  expect(logs.some((m) => m.includes("1/2 backup files present, 1/2 verified"))).toBe(true);
+});
+
 it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
   const stateDir = makeTempDir("pair-rollback-gate-bookkeeping-");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
@@ -4373,12 +4375,14 @@ it("keeps a restart-visible recovery route on disk when killed after manifest un
   fs.rmSync(rollback!.manifestPath, { force: true });
   expect(fs.existsSync(rollback!.manifestPath)).toBe(false);
 
-  // Fresh process (no in-memory fallbackRollback) must still discover and restore the pair!
+  // Fresh process (no in-memory fallbackRollback) must still discover inner manifest.json and HOLD!
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
-  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(true);
-  expect(readMarker(dbA)).toBe("before-a");
-  expect(readMarker(dbB)).toBe("before-b");
-  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD:.*disabled/i,
+  );
+  expect(readMarker(dbA)).toBe("after-a");
+  expect(readMarker(dbB)).toBe("after-b");
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
 });
 
 it("treats post-commit inner-manifest cleanup fsync EIO as a warning rather than triggering rollback", async () => {
@@ -4457,8 +4461,8 @@ it("never restores over a committed upgrade when inner manifest unlink fails dur
   expect(readMarker(dbB)).toBe("after-b");
 });
 
-it("never re-restores over new writes when inner manifest unlink fails during restore", async () => {
-  const stateDir = makeTempDir("pair-rollback-restore-unambiguous-");
+it("throws named HOLD and preserves manifests + backups if settled inventory publication fails with EIO", async () => {
+  const stateDir = makeTempDir("pair-rollback-settled-eio-");
   const dbA = path.join(stateDir, "state", "openclaw.sqlite");
   const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
   makeSqliteDb(dbA, "before-a");
@@ -4466,38 +4470,35 @@ it("never re-restores over new writes when inner manifest unlink fails during re
 
   const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
   expect(rollback).toBeDefined();
-  {
-    using a = new DatabaseSync(dbA);
-    a.exec("UPDATE marker SET label = 'half-migrated-a'");
-  }
-
   const realRm = fs.rmSync;
   vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-    const s = String(target);
-    if (s.endsWith("manifest.json") || s === rollback!.backupDir) {
-      const err = new Error("EIO: restore cleanup failed") as NodeJS.ErrnoException;
-      err.code = "EIO";
-      throw err;
+    if (String(target).endsWith("committing")) {
+      throw new Error("stop before cleanup");
     }
     return realRm(target, opts);
   });
-
-  await expect(
-    restoreNonTrialPairRollback(stateDir, { info: () => {}, warn: () => {} }),
-  ).resolves.toBe(true);
+  completeNonTrialPairRollback(rollback, { warn: () => {} });
   vi.restoreAllMocks();
-  expect(readMarker(dbA)).toBe("before-a");
 
-  // Old runtime resumes and writes new data.
-  {
-    using a = new DatabaseSync(dbA);
-    a.exec("UPDATE marker SET label = 'old-runtime-new-write'");
+  // Inject EIO writing `settled`: MUST throw named HOLD and preserve manifests + backups!
+  const realRename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    if (String(dst).endsWith(`${path.sep}settled`)) {
+      throw Object.assign(new Error("EIO: settled inventory write failed"), { code: "EIO" });
+    }
+    return realRename(src, dst);
+  });
+  try {
+    await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+      /HOLD: Failed to publish settled backup inventory/i,
+    );
+    expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+  } finally {
+    vi.restoreAllMocks();
   }
-
-  // Next start MUST finish cleanup and NOT re-restore over the old runtime's new writes!
+  // Retry succeeds cleanly once fault clears!
   await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).resolves.toBe(false);
   expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
-  expect(readMarker(dbA)).toBe("old-runtime-new-write");
 });
 
 it("fails closed when scanning stateDir for inner rollback manifests hits an I/O error", () => {
