@@ -1398,7 +1398,7 @@ export async function restoreNonTrialPairRollback(
   }
   if (isAmbiguousCommitRun(manifest.backupDir) && !options?.allowAmbiguousCommit) {
     throw new Error(
-      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery to restore or settle.`,
+      `Ambiguous paired state upgrade commit detected in ${manifest.backupDir} (commit marker absent while committing is present). Activation stays stopped with manifests and pre-upgrade images preserved; run attended recovery: openclaw doctor --restore-ambiguous-pair-rollback --yes`,
     );
   }
   for (const entry of manifest.entries) {

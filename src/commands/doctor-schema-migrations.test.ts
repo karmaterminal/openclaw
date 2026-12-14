@@ -43,7 +43,10 @@ import { assertSqliteMigrationScopePreserved } from "../state/sqlite-migration-s
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { assertDoctorMaintenanceReady } from "./doctor-maintenance-inspection.js";
 import { restoreDoctorMigrationBackup } from "./doctor-migration-backup-restore.js";
-import { prepareDoctorDatabaseMigrations } from "./doctor-schema-migrations.js";
+import {
+  prepareDoctorDatabaseMigrations,
+  restoreAmbiguousPairRollbackForDoctor,
+} from "./doctor-schema-migrations.js";
 import { withMaintenance } from "./doctor-schema-migrations.test-support.js";
 
 function openLegacyDatabase(pathname: string, version: 24 | 26 = 26, agentId = "main") {
@@ -830,5 +833,72 @@ it("keeps an existing cached shared-state handle open and usable when Doctor has
     } finally {
       await closeOpenClawStateDatabaseAsync();
     }
+  });
+});
+
+it("holds an ambiguous pre-seal paired commit by default, requires explicit confirmation, restores once via attended Doctor entry, and is an idempotent no-op on repeat (1d)", async () => {
+  await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
+    const { captureNonTrialPairRollback, hasPendingNonTrialPairRollback } =
+      await import("../state/state-upgrade-pair-rollback.js");
+    const dbA = state.statePath("state", "openclaw.sqlite");
+    const dbB = state.statePath("agents", "main", "agent", "openclaw-agent.sqlite");
+    fs.mkdirSync(path.dirname(dbA), { recursive: true });
+    fs.mkdirSync(path.dirname(dbB), { recursive: true });
+    for (const [file, label] of [
+      [dbA, "before-a"],
+      [dbB, "before-b"],
+    ] as const) {
+      using db = new DatabaseSync(file);
+      db.exec("CREATE TABLE marker(label TEXT)");
+      db.prepare("INSERT INTO marker(label) VALUES (?)").run(label);
+    }
+
+    const rollback = await captureNonTrialPairRollback(state.stateDir, [
+      { path: dbA, engine: "sqlite" },
+      { path: dbB, engine: "sqlite" },
+    ]);
+    expect(rollback).toBeDefined();
+    {
+      using a = new DatabaseSync(dbA);
+      a.exec("UPDATE marker SET label = 'after-a'");
+    }
+    {
+      using b = new DatabaseSync(dbB);
+      b.exec("UPDATE marker SET label = 'after-b'");
+    }
+    // Simulate whole-process kill in the pre-seal window: `committing` present, `committed` absent.
+    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
+
+    // 1. Default Doctor preparation MUST HOLD and name the attended recovery command!
+    await expect(
+      prepareDoctorDatabaseMigrations({
+        env: state.env,
+        pendingDatabasePaths: [],
+        databasePaths: [dbA, dbB],
+        agentDatabaseTargets: [],
+      }),
+    ).rejects.toThrow(/openclaw doctor --restore-ambiguous-pair-rollback --yes/i);
+    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+
+    // 2. Attended entry WITHOUT confirmation MUST refuse!
+    await expect(
+      restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: false }),
+    ).rejects.toThrow(/explicit confirmation/i);
+    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(true);
+
+    // 3. Attended entry WITH confirmation restores BOTH predecessor rows ONCE!
+    const first = await restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true });
+    expect(first.restored).toBe(true);
+    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
+    {
+      using a = new DatabaseSync(dbA, { readOnly: true });
+      using b = new DatabaseSync(dbB, { readOnly: true });
+      expect(a.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-a" });
+      expect(b.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
+    }
+
+    // 4. Repeating the attended entry is an idempotent no-op!
+    const repeat = await restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true });
+    expect(repeat.restored).toBe(false);
   });
 });

@@ -88,6 +88,41 @@ async function prepareUpdateAgentAdditiveSchemas(
   );
 }
 
+/**
+ * Explicit attended operator entry to restore a pre-upgrade paired SQLite backup when a
+ * prior process was hard-killed in the ambiguous pre-seal commit window (`committing`
+ * present without `committed`). Requires explicit confirmation (`confirmed: true`) and is
+ * idempotent on repeat once the pair is settled.
+ */
+export async function restoreAmbiguousPairRollbackForDoctor(params: {
+  env?: NodeJS.ProcessEnv;
+  confirmed: boolean;
+}): Promise<{ restored: boolean; stateDir: string; message: string }> {
+  if (!params.confirmed) {
+    throw new Error(
+      "Refusing ambiguous paired state upgrade rollback restore without explicit confirmation (--yes).",
+    );
+  }
+  const stateDir = nodePath.resolve(resolveStateDir(params.env));
+  if (!hasPendingNonTrialPairRollback(stateDir)) {
+    return {
+      restored: false,
+      stateDir,
+      message: `No pending paired state upgrade rollback found in ${stateDir}.`,
+    };
+  }
+  const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
+    allowAmbiguousCommit: true,
+  });
+  return {
+    restored,
+    stateDir,
+    message: restored
+      ? `Restored pre-upgrade paired SQLite backup in ${stateDir}.`
+      : `Settled pending paired state upgrade rollback in ${stateDir} (already committed).`,
+  };
+}
+
 /** Commit the declared version phase before ordinary Doctor maintenance begins. */
 export async function prepareDoctorDatabaseMigrations(
   inputParams: Omit<
@@ -95,6 +130,7 @@ export async function prepareDoctorDatabaseMigrations(
     "versionMigrationsOnly"
   > & {
     deferPairRollbackCompletion?: boolean;
+    allowAmbiguousPairRollback?: boolean;
   },
 ): Promise<
   Awaited<ReturnType<typeof backupDoctorMigrationDatabases>> & {
@@ -104,7 +140,9 @@ export async function prepareDoctorDatabaseMigrations(
   const stateDir = nodePath.resolve(resolveStateDir(inputParams.env));
   let params = inputParams;
   if (hasPendingNonTrialPairRollback(stateDir)) {
-    const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog);
+    const restored = await restoreNonTrialPairRollback(stateDir, doctorMigrationLog, {
+      allowAmbiguousCommit: inputParams.allowAmbiguousPairRollback === true,
+    });
     if (restored) {
       const [{ prepareAgentDatabaseMigrationDiscovery }, { preflightOpenClawDatabaseSchemas }] =
         await Promise.all([
