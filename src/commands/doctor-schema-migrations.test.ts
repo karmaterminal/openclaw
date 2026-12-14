@@ -818,6 +818,7 @@ it("keeps an existing cached shared-state handle open and usable when Doctor has
       await withMaintenance(async () => {
         await prepareDoctorDatabaseMigrations({
           env: state.env,
+          pendingDatabasePaths: [],
           databasePaths: [cached.path],
           agentDatabaseTargets: [],
         });
