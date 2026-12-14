@@ -2252,7 +2252,11 @@ it("closes lockFd and does not unlink an unverified canonical lockfile when fsta
   vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
     const fd = realOpen(target, ...(rest as [fs.OpenMode]));
     const targetStr = String(target);
-    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
+    if (
+      !capturedLockPath &&
+      targetStr.includes(".openclaw-sqlite-open-gate-") &&
+      targetStr.endsWith(".lock")
+    ) {
       capturedLockPath = targetStr;
       capturedLockFd = fd;
     }
@@ -2297,25 +2301,28 @@ it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws
   const statB = fs.statSync(physB, { bigint: true });
 
   const realOpen = fs.openSync;
-  const realMapSet = Map.prototype.set;
+  const gatesMap = (globalThis as Record<PropertyKey, unknown>)[
+    Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates")
+  ] as Map<string, symbol>;
   let capturedLockPath: string | undefined;
   let capturedLockFd: number | undefined;
   let threwBookkeeping = false;
   vi.spyOn(fs, "openSync").mockImplementation((target, ...rest) => {
     const fd = realOpen(target, ...(rest as [fs.OpenMode]));
     const targetStr = String(target);
-    if (targetStr.includes(".openclaw-sqlite-open-gate-")) {
+    if (
+      !capturedLockPath &&
+      targetStr.includes(".openclaw-sqlite-open-gate-") &&
+      targetStr.endsWith(".lock")
+    ) {
       capturedLockPath = targetStr;
       capturedLockFd = fd;
     }
     return fd;
   });
-  vi.spyOn(Map.prototype, "set").mockImplementation(function (this: Map<unknown, unknown>, k, v) {
-    if (!threwBookkeeping && typeof v === "symbol" && String(k) === `${statB.dev}:${statB.ino}`) {
-      threwBookkeeping = true;
-      throw new Error("SIMULATED_BOOKKEEPING_THROW");
-    }
-    return realMapSet.call(this, k, v);
+  vi.spyOn(gatesMap, "set").mockImplementationOnce(() => {
+    threwBookkeeping = true;
+    throw new Error("SIMULATED_BOOKKEEPING_THROW");
   });
 
   try {

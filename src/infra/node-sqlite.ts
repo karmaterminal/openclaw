@@ -261,8 +261,8 @@ export function acquireSqliteInodeExclusiveOpenGate(
   return {
     token,
     release() {
-      let firstError: unknown;
-      for (const entry of [...remaining]) {
+      let firstError: Error | undefined;
+      for (const entry of Array.from(remaining)) {
         try {
           removeOwnedGateLockfile(entry);
           if (exclusiveInodeOpenGates.get(entry.key) === token) {
@@ -270,7 +270,7 @@ export function acquireSqliteInodeExclusiveOpenGate(
           }
           remaining.delete(entry);
         } catch (error) {
-          firstError ??= error;
+          firstError ??= error instanceof Error ? error : new Error(String(error));
         }
       }
       if (firstError !== undefined) {
