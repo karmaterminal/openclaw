@@ -1,5 +1,10 @@
+import type { DatabaseSync } from "node:sqlite";
+import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { extractSqliteTableSchema } from "../infra/sqlite-schema-sql.js";
-import { AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
+import {
+  AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
+  AGENT_TOOL_USAGE_SCHEMA_VERSION,
+} from "./openclaw-schema-versions.js";
 
 export { AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 
@@ -10,6 +15,53 @@ export const RECIPIENT_AUTHORITY_TABLE = "session_recipient_authority";
 
 export function sessionRecipientAuthoritySchemaSql(schema: string): string {
   return extractSqliteTableSchema(schema, "session_recipient_authority");
+}
+
+export function resolveAgentSchema42Lineage(
+  db: DatabaseSync,
+  pathname: string,
+  version: number,
+  schemaSql: string,
+): "fork-42" | "upstream-42" | "other" {
+  if (version !== AGENT_TOOL_USAGE_SCHEMA_VERSION) {
+    return "other";
+  }
+  const rows = db
+    .prepare(
+      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name IN ('agent_tool_usage', 'session_recipient_authority')",
+    )
+    .all() as Array<{ name: string; sql: string | null }>;
+  const hasToolUsage = rows.some((row) => row.name === "agent_tool_usage");
+  const authorityRow = rows.find((row) => row.name === RECIPIENT_AUTHORITY_TABLE);
+  const hasRecipientAuthority = authorityRow !== undefined;
+  if (hasToolUsage === hasRecipientAuthority) {
+    throw new SqliteSchemaMismatchError(
+      `OpenClaw agent database ${pathname} has an ambiguous schema 42 (expected exactly one of agent_tool_usage or ${RECIPIENT_AUTHORITY_TABLE}); preserve the database and inspect its writer lineage before upgrading.`,
+    );
+  }
+  if (hasRecipientAuthority) {
+    const expectedAuthoritySql = sessionRecipientAuthoritySchemaSql(schemaSql)
+      .trim()
+      .replace("CREATE TABLE IF NOT EXISTS", "CREATE TABLE")
+      .replace(/;$/u, "");
+    if (authorityRow.sql !== expectedAuthoritySql) {
+      throw new SqliteSchemaMismatchError(
+        `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table; preserve it before upgrading.`,
+      );
+    }
+    const extraAuthorityObjects = db
+      .prepare(
+        "SELECT type, name FROM sqlite_schema WHERE tbl_name = ? AND type != 'table' AND name NOT LIKE 'sqlite_autoindex_%'",
+      )
+      .all(RECIPIENT_AUTHORITY_TABLE) as Array<{ type: string; name: string }>;
+    if (extraAuthorityObjects.length > 0) {
+      throw new SqliteSchemaMismatchError(
+        `OpenClaw agent database ${pathname} has a noncanonical fork-42 recipient-authority table (unexpected ${extraAuthorityObjects.map((o) => `${o.type} ${o.name}`).join(", ")}); preserve it before upgrading.`,
+      );
+    }
+    return "fork-42";
+  }
+  return "upstream-42";
 }
 
 /** A crossing of the authority step leaves its table out of the historical step DDL. */

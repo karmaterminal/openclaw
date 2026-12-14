@@ -113,7 +113,10 @@ import {
   migrateAgentPendingInputEndingsInTransaction,
 } from "./openclaw-agent-pending-input-endings-schema.js";
 import { interruptHistoricalPendingInputs } from "./openclaw-agent-pending-inputs-schema.js";
-import { planRecipientAuthorityStep } from "./openclaw-agent-recipient-authority-schema.js";
+import {
+  planRecipientAuthorityStep,
+  resolveAgentSchema42Lineage,
+} from "./openclaw-agent-recipient-authority-schema.js";
 import { migrateSessionEntrySnapshotsInTransaction } from "./openclaw-agent-session-snapshots-migration.js";
 import {
   SESSION_ENTRY_SNAPSHOTS_SCHEMA_VERSION,
@@ -232,8 +235,13 @@ function ensureAgentSchema(
         created = true;
         return;
       }
+      // Frond fleet bridge (not presented): the deployed fork stamped recipient authority 42 on
+      // upstream's 41, so it still owes upstream's 42 (tool usage) and every later step.
+      const isFork42 =
+        resolveAgentSchema42Lineage(db, pathname, previousVersion, schemaSql) === "fork-42";
+      const fromVersion = isFork42 ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION : previousVersion;
       const crossesVersion = (version: number) =>
-        !isEmptyDatabase && previousVersion < version && targetVersion >= version;
+        !isEmptyDatabase && fromVersion < version && targetVersion >= version;
       const requiresCanonicalWriterMigration = crossesVersion(
         CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION,
       );
@@ -309,7 +317,7 @@ function ensureAgentSchema(
         }
         migrateSessionAccessVersionSteps(db, crossesVersion);
         // Continuation's recipient authority (49) follows every upstream step.
-        if (authorityStep.required) {
+        if (authorityStep.required && !isFork42) {
           migrateSessionRecipientAuthorityInTransaction(db);
         }
         // Historical rebuilds also converge indexes. Later version steps own
@@ -355,7 +363,7 @@ function ensureAgentSchema(
         assertAgentSchemaVersion(
           db,
           { agentId, pathname, version: previousVersion },
-          getOpenClawAgentMigrationSchema(previousVersion),
+          getOpenClawAgentMigrationSchema(fromVersion),
         );
         // Schema-25 writers predate later startup columns; read-only session
         // readers refuse a migrated database that still lacks them.
