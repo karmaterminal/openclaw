@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { threadId } from "node:worker_threads";
 import { resolveGlobalSingleton } from "../shared/global-singleton.js";
 import { getSqliteRuntimeCapabilities } from "./bun-sqlite-library.js";
 import { hasErrnoCode } from "./errno.js";
@@ -90,6 +91,7 @@ export function resolveImmutableSqliteFileUri(
 // (dev, ino) exclusive-open gate used during paired upgrade commit.
 const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
 const PENDING_GATE_RELEASES_KEY = Symbol.for("openclaw.sqlite.pendingGateReleases");
+const PENDING_GATE_MUTEX_RELEASES_KEY = Symbol.for("openclaw.sqlite.pendingGateMutexReleases");
 
 function getExclusiveInodeOpenGates(): Map<string, symbol> {
   return resolveGlobalSingleton(EXCLUSIVE_INODE_OPEN_GATES_KEY, () => new Map<string, symbol>());
@@ -99,20 +101,49 @@ function getPendingGateReleases(): Map<string, () => void> {
   return resolveGlobalSingleton(PENDING_GATE_RELEASES_KEY, () => new Map<string, () => void>());
 }
 
+function getPendingGateMutexReleases(): Map<string, { key: string; retry: () => void }> {
+  return resolveGlobalSingleton(
+    PENDING_GATE_MUTEX_RELEASES_KEY,
+    () => new Map<string, { key: string; retry: () => void }>(),
+  );
+}
+
+function retryPendingGateMutexRelease(mutexPath: string): void {
+  const pendingMutex = getPendingGateMutexReleases();
+  const record = pendingMutex.get(mutexPath);
+  if (!record) {
+    return;
+  }
+  record.retry();
+}
+
 /**
- * Retry previously failed gate releases in this process. When `identities` is supplied,
- * only retries pending releases for those specific `(dev, ino)` keys so a persistent fault
- * on one directory's inode does not block recovery of an unrelated directory.
+ * Retry previously failed gate and mutex releases in this process. When `identities` is
+ * supplied, only retries pending releases for those specific `(dev, ino)` keys so a
+ * persistent fault on one directory's inode does not block recovery of an unrelated directory.
  */
 export function retryPendingSqliteInodeOpenGateReleases(
   identities?: ReadonlyArray<{ dev: bigint; ino: bigint }>,
 ): void {
   const pending = getPendingGateReleases();
-  const keys = identities
-    ? Array.from(new Set(identities.map((id) => `${id.dev}:${id.ino}`)))
-    : Array.from(pending.keys());
+  const pendingMutex = getPendingGateMutexReleases();
+  const filterKeys = identities
+    ? new Set(identities.map((id) => `${id.dev}:${id.ino}`))
+    : undefined;
   let firstError: Error | undefined;
-  for (const key of keys) {
+  // Drain pending mutex releases FIRST so subsequent gate releases can acquire their mutex.
+  for (const [, record] of Array.from(pendingMutex.entries())) {
+    if (filterKeys && !filterKeys.has(record.key)) {
+      continue;
+    }
+    try {
+      record.retry();
+    } catch (error) {
+      firstError ??= error instanceof Error ? error : new Error(String(error));
+    }
+  }
+  const gateKeys = filterKeys ? Array.from(filterKeys) : Array.from(pending.keys());
+  for (const key of gateKeys) {
     const retry = pending.get(key);
     if (!retry) {
       continue;
@@ -129,7 +160,11 @@ export function retryPendingSqliteInodeOpenGateReleases(
 }
 
 export function listPendingSqliteInodeOpenGateReleaseKeys(): string[] {
-  return Array.from(getPendingGateReleases().keys());
+  const keys = new Set<string>(getPendingGateReleases().keys());
+  for (const record of getPendingGateMutexReleases().values()) {
+    keys.add(record.key);
+  }
+  return Array.from(keys);
 }
 
 let cachedProcessInstanceId: string | undefined;
@@ -192,55 +227,310 @@ function writeAllToFdSync(fd: number, payload: Buffer): void {
   }
 }
 
-function withGatePathMutex<T>(lockPath: string, fn: () => T): T {
-  const mutexPath = `${lockPath}.mutex`;
-  const deadline = Date.now() + 5_000;
-  let mutexFd: number | undefined;
-  for (;;) {
+type MutexHolderReceipt = {
+  processInstanceId: string;
+  workerThreadId: string;
+  tid: string;
+  tidStartTicks: string;
+};
+
+type OwnedMutexEntry = {
+  mutexPath: string;
+  mutexDev: bigint;
+  mutexIno: bigint;
+  claimPath?: string;
+};
+
+function readCurrentLinuxThreadIdentity(): { tid: string; tidStartTicks: string } | undefined {
+  if (process.platform !== "linux") {
+    return undefined;
+  }
+  try {
+    const statText = fs.readFileSync("/proc/thread-self/stat", "utf8");
+    const openParen = statText.indexOf(" (");
+    const closeParen = statText.lastIndexOf(")");
+    if (openParen <= 0 || closeParen < 0) {
+      return undefined;
+    }
+    const tid = statText.slice(0, openParen).trim();
+    const fields = statText
+      .slice(closeParen + 2)
+      .trim()
+      .split(/\s+/u);
+    const tidStartTicks = fields[19];
+    if (tid && /^\d+$/u.test(tid) && tidStartTicks && /^\d+$/u.test(tidStartTicks)) {
+      return { tid, tidStartTicks };
+    }
+  } catch {
+    // /proc/thread-self/stat unavailable.
+  }
+  return undefined;
+}
+
+function formatMutexHolderReceipt(): string {
+  const procId = resolveProcessInstanceId();
+  const linuxThread = readCurrentLinuxThreadIdentity();
+  return `${procId}:${threadId}:${linuxThread?.tid ?? ""}:${linuxThread?.tidStartTicks ?? ""}\n`;
+}
+
+function parseMutexHolderReceipt(raw: string): MutexHolderReceipt | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parts = trimmed.split(":");
+  if (parts.length < 4) {
+    return undefined;
+  }
+  const [processInstanceId, workerThreadId, tid, tidStartTicks] = parts;
+  if (!processInstanceId || !workerThreadId) {
+    return undefined;
+  }
+  return {
+    processInstanceId,
+    workerThreadId,
+    tid: tid ?? "",
+    tidStartTicks: tidStartTicks ?? "",
+  };
+}
+
+/**
+ * Returns true ONLY when the mutex holder's incarnation is provably dead (never on age/timeout):
+ * - Different `processInstanceId` (pid-startTicks mismatch), OR
+ * - On Linux: `/proc/self/task/<tid>/stat` is absent (`ENOENT`), or its start time in ticks
+ *   differs (TID reused by a newer thread incarnation), or its kernel state is `'Z'`/`'X'`.
+ */
+function isMutexHolderProvablyDead(holder: MutexHolderReceipt): boolean {
+  if (holder.processInstanceId !== resolveProcessInstanceId()) {
+    return true;
+  }
+  if (
+    process.platform === "linux" &&
+    holder.tid &&
+    /^\d+$/u.test(holder.tid) &&
+    holder.tidStartTicks &&
+    /^\d+$/u.test(holder.tidStartTicks)
+  ) {
     try {
-      mutexFd = fs.openSync(mutexPath, "wx", 0o600);
-      break;
+      const statText = fs.readFileSync(`/proc/self/task/${holder.tid}/stat`, "utf8");
+      const closeParen = statText.lastIndexOf(")");
+      if (closeParen < 0) {
+        return false;
+      }
+      const fields = statText
+        .slice(closeParen + 2)
+        .trim()
+        .split(/\s+/u);
+      const state = fields[0];
+      const startTicks = fields[19];
+      if (!startTicks || !/^\d+$/u.test(startTicks)) {
+        return false;
+      }
+      if (startTicks !== holder.tidStartTicks || state === "Z" || state === "X") {
+        return true;
+      }
+      return false;
     } catch (error) {
-      if (hasErrnoCode(error, "EEXIST")) {
-        if (Date.now() >= deadline) {
-          throw new Error(`Timed out waiting for SQLite open-gate mutex ${mutexPath}.`, {
-            cause: error,
-          });
-        }
-        try {
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
-        } catch {
-          // SharedArrayBuffer unavailable; fall back to immediate retry.
-        }
-        continue;
+      if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ESRCH")) {
+        return true;
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
+function removeOwnedMutexFile(entry: OwnedMutexEntry): void {
+  if (!entry.claimPath) {
+    const preCheck = fs.lstatSync(entry.mutexPath, { bigint: true, throwIfNoEntry: false });
+    if (!preCheck) {
+      return;
+    }
+    if (preCheck.dev !== entry.mutexDev || preCheck.ino !== entry.mutexIno) {
+      return;
+    }
+    const nextClaim = `${entry.mutexPath}.mutex-releasing-${randomUUID()}`;
+    try {
+      fs.renameSync(entry.mutexPath, nextClaim);
+    } catch (error) {
+      if (hasErrnoCode(error, "ENOENT")) {
+        return;
       }
       throw error;
     }
+    entry.claimPath = nextClaim;
   }
+  const claimPath = entry.claimPath;
+  const claimed = fs.lstatSync(claimPath, { bigint: true, throwIfNoEntry: false });
+  if (!claimed) {
+    entry.claimPath = undefined;
+    return;
+  }
+  if (claimed.dev !== entry.mutexDev || claimed.ino !== entry.mutexIno) {
+    try {
+      fs.linkSync(claimPath, entry.mutexPath);
+    } catch (error) {
+      if (!hasErrnoCode(error, "EEXIST")) {
+        throw error;
+      }
+      const existing = fs.lstatSync(entry.mutexPath, { bigint: true, throwIfNoEntry: false });
+      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
+        throw error;
+      }
+    }
+    fs.rmSync(claimPath, { force: true });
+    entry.claimPath = undefined;
+    return;
+  }
+  fs.rmSync(claimPath, { force: true });
+  entry.claimPath = undefined;
+}
+
+function tryReclaimDeadMutexHolder(mutexPath: string): boolean {
+  const preCheck = fs.lstatSync(mutexPath, { bigint: true, throwIfNoEntry: false });
+  if (!preCheck) {
+    return true;
+  }
+  let raw: string;
+  try {
+    raw = fs.readFileSync(mutexPath, "utf8");
+  } catch (error) {
+    if (hasErrnoCode(error, "ENOENT")) {
+      return true;
+    }
+    return false;
+  }
+  const parsed = parseMutexHolderReceipt(raw);
+  if (!parsed || !isMutexHolderProvablyDead(parsed)) {
+    return false;
+  }
+  const reclaimPath = `${mutexPath}.reclaim-${randomUUID()}`;
+  try {
+    fs.renameSync(mutexPath, reclaimPath);
+  } catch (error) {
+    if (hasErrnoCode(error, "ENOENT")) {
+      return true;
+    }
+    return false;
+  }
+  const claimed = fs.lstatSync(reclaimPath, { bigint: true, throwIfNoEntry: false });
+  if (!claimed) {
+    return true;
+  }
+  if (claimed.dev !== preCheck.dev || claimed.ino !== preCheck.ino) {
+    // A live contender replaced `mutexPath` between lstatSync and renameSync: restore it!
+    try {
+      fs.linkSync(reclaimPath, mutexPath);
+    } catch (error) {
+      if (!hasErrnoCode(error, "EEXIST")) {
+        throw error;
+      }
+      const existing = fs.lstatSync(mutexPath, { bigint: true, throwIfNoEntry: false });
+      if (!existing || existing.dev !== claimed.dev || existing.ino !== claimed.ino) {
+        throw error;
+      }
+    }
+    fs.rmSync(reclaimPath, { force: true });
+    return false;
+  }
+  fs.rmSync(reclaimPath, { force: true });
+  return true;
+}
+
+function withGatePathMutex<T>(lockPath: string, key: string, fn: () => T): T {
+  const mutexPath = `${lockPath}.mutex`;
+  const privateMutexPath = `${mutexPath}.mutex-attempt-${randomUUID()}`;
+  let mutexDev: bigint;
+  let mutexIno: bigint;
+  let privateFd: number | undefined;
+  try {
+    privateFd = fs.openSync(privateMutexPath, "wx", 0o600);
+    try {
+      const st = fs.fstatSync(privateFd, { bigint: true });
+      mutexDev = st.dev;
+      mutexIno = st.ino;
+      writeAllToFdSync(privateFd, Buffer.from(formatMutexHolderReceipt(), "utf8"));
+    } finally {
+      // Clear fd BEFORE calling closeSync so a delayed EIO never retries close on a
+      // descriptor number the OS may already have released/reused.
+      const fdToClose = privateFd;
+      privateFd = undefined;
+      if (fdToClose !== undefined) {
+        fs.closeSync(fdToClose);
+      }
+    }
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      retryPendingGateMutexRelease(mutexPath);
+      try {
+        fs.linkSync(privateMutexPath, mutexPath);
+        break;
+      } catch (error) {
+        if (hasErrnoCode(error, "EEXIST")) {
+          if (tryReclaimDeadMutexHolder(mutexPath)) {
+            continue;
+          }
+          if (Date.now() >= deadline) {
+            let holderDesc = "unknown";
+            try {
+              holderDesc = fs.readFileSync(mutexPath, "utf8").trim() || "empty";
+            } catch {
+              // Best-effort holder read for diagnostics.
+            }
+            throw new Error(
+              `Timed out waiting for SQLite open-gate mutex ${mutexPath} (holder=${holderDesc}). Mutex was NOT removed because holder liveness could not be ruled out; retry after holder finishes or perform an attended restart.`,
+              { cause: error },
+            );
+          }
+          try {
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
+          } catch {
+            // SharedArrayBuffer unavailable; fall back to immediate retry.
+          }
+          continue;
+        }
+        throw error;
+      }
+    }
+  } finally {
+    try {
+      fs.rmSync(privateMutexPath, { force: true });
+    } catch (cleanupError) {
+      console.warn(
+        `[openclaw] Failed to remove private SQLite open-gate mutex staging file ${privateMutexPath}; orphan staging file remains for cleanup: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+      );
+    }
+  }
+
+  const ownedMutex: OwnedMutexEntry = {
+    mutexPath,
+    mutexDev,
+    mutexIno,
+  };
+  const pendingMutex = getPendingGateMutexReleases();
   let fnThrew = false;
   let result!: T;
   let mutexRemoveError: Error | undefined;
   try {
-    fs.closeSync(mutexFd);
-    mutexFd = undefined;
     result = fn();
   } catch (error) {
     fnThrew = true;
     throw error;
   } finally {
-    if (mutexFd !== undefined) {
-      try {
-        fs.closeSync(mutexFd);
-      } catch {
-        // Best-effort close before releasing mutex.
-      }
-    }
     try {
-      fs.rmSync(mutexPath, { force: true });
+      removeOwnedMutexFile(ownedMutex);
+      pendingMutex.delete(mutexPath);
     } catch (rmError) {
+      pendingMutex.set(mutexPath, {
+        key,
+        retry: () => {
+          removeOwnedMutexFile(ownedMutex);
+          pendingMutex.delete(mutexPath);
+        },
+      });
       if (fnThrew) {
         console.warn(
-          `[openclaw] Failed to remove SQLite open-gate mutex ${mutexPath} after error; mutex file remains for cleanup: ${rmError instanceof Error ? rmError.message : String(rmError)}`,
+          `[openclaw] Failed to remove SQLite open-gate mutex ${mutexPath} after error; mutex cleanup retained as retryable obligation for ${key}: ${rmError instanceof Error ? rmError.message : String(rmError)}`,
         );
       } else {
         mutexRemoveError = rmError instanceof Error ? rmError : new Error(String(rmError));
@@ -261,7 +551,7 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
     // Serialize identity check + atomic move against every acquirer in this process
     // (including worker_threads isolates) via the process-scoped O_EXCL mutex file so
     // no successor can publish between `lstatSync` and `renameSync`.
-    withGatePathMutex(entry.lockPath, () => {
+    withGatePathMutex(entry.lockPath, entry.key, () => {
       const preCheck = fs.lstatSync(entry.lockPath, { bigint: true, throwIfNoEntry: false });
       if (!preCheck) {
         return;
@@ -281,6 +571,7 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
       entry.claimPath = nextClaim;
     });
     if (!entry.claimPath) {
+      retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
       return;
     }
   }
@@ -288,6 +579,7 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
   const claimed = fs.lstatSync(claimPath, { bigint: true, throwIfNoEntry: false });
   if (!claimed) {
     entry.claimPath = undefined;
+    retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
     return;
   }
   if (claimed.dev !== entry.lockDev || claimed.ino !== entry.lockIno) {
@@ -295,7 +587,7 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
     // `claimPath`. If a prior retry already restored it and then failed on `rmSync`,
     // `linkSync` returns `EEXIST` — accept that ONLY when `entry.lockPath` proves to be
     // the exact `(claimed.dev, claimed.ino)` inode, never a different successor.
-    withGatePathMutex(entry.lockPath, () => {
+    withGatePathMutex(entry.lockPath, entry.key, () => {
       try {
         fs.linkSync(claimPath, entry.lockPath);
       } catch (error) {
@@ -310,10 +602,12 @@ function removeOwnedGateLockfile(entry: OwnedGateLockEntry): void {
     });
     fs.rmSync(claimPath, { force: true });
     entry.claimPath = undefined;
+    retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
     return;
   }
   fs.rmSync(claimPath, { force: true });
   entry.claimPath = undefined;
+  retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
 }
 
 export function acquireSqliteInodeExclusiveOpenGate(
@@ -334,8 +628,9 @@ export function acquireSqliteInodeExclusiveOpenGate(
     }
   }
   const ordered = [...unique.entries()].toSorted(([a], [b]) => a.localeCompare(b));
-  // Drain any retryable failed releases for the requested inodes before acquiring.
-  for (const [key] of ordered) {
+  // Drain any retryable failed mutex or gate releases for the requested inodes before acquiring.
+  for (const [key, entry] of ordered) {
+    retryPendingGateMutexRelease(`${entry.lockPath}.mutex`);
     const retry = pendingReleases.get(key);
     if (retry) {
       retry();
@@ -353,9 +648,10 @@ export function acquireSqliteInodeExclusiveOpenGate(
       // writeSync -> closeSync). If ANY of those steps fails (EIO/ENOSPC), `entry.lockPath`
       // was never created, so it can neither strand our own fence nor touch a successor's!
       const privatePath = `${entry.lockPath}.attempt-${randomUUID()}`;
-      let lockDev: bigint;
-      let lockIno: bigint;
+      let lockDev = 0n;
+      let lockIno = 0n;
       let privateFd: number | undefined;
+      let publishedCanonical = false;
       try {
         privateFd = fs.openSync(privatePath, "wx", 0o600);
         try {
@@ -364,14 +660,18 @@ export function acquireSqliteInodeExclusiveOpenGate(
           lockIno = lockStat.ino;
           writeAllToFdSync(privateFd, Buffer.from(`${process.pid}\n`, "utf8"));
         } finally {
-          fs.closeSync(privateFd);
+          const fdToClose = privateFd;
           privateFd = undefined;
+          if (fdToClose !== undefined) {
+            fs.closeSync(fdToClose);
+          }
         }
         // Atomically publish to the canonical lockPath via POSIX link(2) under the
         // process-scoped mutex (serializes with any concurrent cleanup across isolates).
-        withGatePathMutex(entry.lockPath, () => {
+        withGatePathMutex(entry.lockPath, key, () => {
           try {
             fs.linkSync(privatePath, entry.lockPath);
+            publishedCanonical = true;
           } catch (error) {
             if (hasErrnoCode(error, "EEXIST")) {
               throw new Error(
@@ -382,6 +682,19 @@ export function acquireSqliteInodeExclusiveOpenGate(
             throw error;
           }
         });
+      } catch (pubError) {
+        // If `linkSync(privatePath, entry.lockPath)` succeeded BEFORE `withGatePathMutex`
+        // threw (e.g. one-shot EIO removing `<lockPath>.mutex`), record `owned` in `acquired`
+        // so the outer unwind removes or tracks BOTH the canonical gate and the mutex!
+        if (publishedCanonical) {
+          acquired.push({
+            key,
+            lockPath: entry.lockPath,
+            lockDev,
+            lockIno,
+          });
+        }
+        throw pubError;
       } finally {
         try {
           fs.rmSync(privatePath, { force: true });

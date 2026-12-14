@@ -2312,20 +2312,23 @@ it("never moves or deletes a foreign successor lockfile on release even when lin
   const foreignIno = fs.lstatSync(canonicalLockPath!, { bigint: true }).ino;
 
   const renameSpy = vi.spyOn(fs, "renameSync");
-  vi.spyOn(fs, "linkSync").mockImplementation(() => {
-    throw Object.assign(new Error("EIO: linkSync unavailable"), { code: "EIO" });
+  vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+    if (String(dst) === canonicalLockPath) {
+      throw Object.assign(new Error("EIO: linkSync unavailable"), { code: "EIO" });
+    }
+    return realLink(src, dst);
   });
   try {
     expect(() => gate.release()).not.toThrow();
+    // Identity was checked BEFORE renaming: renameSync was never called on canonicalLockPath and foreign canonical name stayed intact!
+    expect(renameSpy.mock.calls.some(([src]) => String(src) === canonicalLockPath)).toBe(false);
+    expect(fs.existsSync(canonicalLockPath!)).toBe(true);
+    expect(fs.lstatSync(canonicalLockPath!, { bigint: true }).ino).toBe(foreignIno);
+    expect(fs.readFileSync(canonicalLockPath!, "utf8")).toBe("foreign-owner\n");
   } finally {
     vi.restoreAllMocks();
+    fs.rmSync(canonicalLockPath!, { force: true });
   }
-  // Identity was checked BEFORE renaming: renameSync was never called and foreign canonical name stayed intact!
-  expect(renameSpy).not.toHaveBeenCalled();
-  expect(fs.existsSync(canonicalLockPath!)).toBe(true);
-  expect(fs.lstatSync(canonicalLockPath!, { bigint: true }).ino).toBe(foreignIno);
-  expect(fs.readFileSync(canonicalLockPath!, "utf8")).toBe("foreign-owner\n");
-  fs.rmSync(canonicalLockPath!, { force: true });
 });
 
 it("cleans up the original claim file on retry after rmSync EIO during gate release (c1)", () => {
@@ -2814,6 +2817,256 @@ it("logs an observable warning naming the retained cleanup obligation when priva
   const after = nodeSqlite.openNodeSqliteDatabase(physB, { readOnly: true });
   expect(after.prepare("SELECT label FROM marker").get()).toEqual({ label: "gate-staging-eio-b" });
   after.close();
+});
+
+it("reclaims <lockPath>.mutex after a real Worker is terminated inside the guarded body so main thread and surviving worker acquire cleanly", async () => {
+  const stateDir = makeTempDir("pair-rollback-gate-dead-worker-mutex-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "dead-worker-mutex-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+  const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+
+  const sab = new SharedArrayBuffer(16);
+  let capturedMutexPath: string | undefined;
+
+  const doomedWorker = new Worker(
+    `
+    const fs = require("node:fs");
+    const { parentPort, workerData } = require("node:worker_threads");
+    if (!("Bun" in process.versions)) {
+      const { register } = require("tsx/esm/api");
+      register();
+    }
+    (async () => {
+      const mod = await import(workerData.moduleUrl);
+      const signal = new Int32Array(workerData.sab);
+      const realLink = fs.linkSync;
+      let paused = false;
+      fs.linkSync = (src, dst) => {
+        const dstStr = String(dst);
+        // Pause INSIDE the guarded body of withGatePathMutex (right after <lockPath>.mutex
+        // is published, before canonical <lockPath> is linked) so parent can terminate() us!
+        if (!paused && dstStr.includes(".openclaw-sqlite-open-gate-") && dstStr.endsWith(".lock")) {
+          paused = true;
+          parentPort.postMessage({ mutexPath: dstStr + ".mutex" });
+          Atomics.store(signal, 0, 1);
+          Atomics.notify(signal, 0);
+          // Block indefinitely until parent calls doomedWorker.terminate()!
+          Atomics.wait(signal, 1, 0, 30000);
+        }
+        return realLink(src, dst);
+      };
+      mod.acquireSqliteInodeExclusiveOpenGate([
+        { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+      ]);
+    })();
+    `,
+    {
+      eval: true,
+      workerData: {
+        moduleUrl: nodeSqliteModuleUrl,
+        dev: statB.dev.toString(10),
+        ino: statB.ino.toString(10),
+        sab,
+      },
+    },
+  );
+
+  await new Promise<void>((resolve, reject) => {
+    doomedWorker.once("message", (msg: { mutexPath: string }) => {
+      capturedMutexPath = msg.mutexPath;
+      resolve();
+    });
+    doomedWorker.once("error", reject);
+  });
+
+  expect(capturedMutexPath).toBeDefined();
+  expect(fs.existsSync(capturedMutexPath!)).toBe(true);
+  // Hard-terminate the worker while it holds <lockPath>.mutex!
+  await doomedWorker.terminate();
+  // Brief yield for Linux kernel to reap the terminated OS thread from /proc/self/task.
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 50);
+  });
+
+  // Main thread MUST soundly reclaim the dead worker's mutex and acquire immediately (< 2s, no 5s timeout)!
+  const t0 = Date.now();
+  const mainGate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+    { dev: statB.dev, ino: statB.ino },
+  ]);
+  expect(Date.now() - t0).toBeLessThan(2_000);
+  mainGate.release();
+
+  // Surviving worker MUST also acquire and release cleanly!
+  const survivorResult = await new Promise<{ ok: boolean; error: string | null }>(
+    (resolve, reject) => {
+      const survivor = new Worker(
+        `
+        const { parentPort, workerData } = require("node:worker_threads");
+        if (!("Bun" in process.versions)) {
+          const { register } = require("tsx/esm/api");
+          register();
+        }
+        (async () => {
+          const mod = await import(workerData.moduleUrl);
+          try {
+            const g = mod.acquireSqliteInodeExclusiveOpenGate([
+              { dev: BigInt(workerData.dev), ino: BigInt(workerData.ino) },
+            ]);
+            g.release();
+            parentPort.postMessage({ ok: true, error: null });
+          } catch (err) {
+            parentPort.postMessage({ ok: false, error: String(err) });
+          }
+        })();
+        `,
+        {
+          eval: true,
+          workerData: {
+            moduleUrl: nodeSqliteModuleUrl,
+            dev: statB.dev.toString(10),
+            ino: statB.ino.toString(10),
+          },
+        },
+      );
+      survivor.once("message", resolve);
+      survivor.once("error", reject);
+    },
+  );
+  expect(survivorResult).toEqual({ ok: true, error: null });
+});
+
+it("tracks and retries a one-shot EIO removing <lockPath>.mutex at publication (after canonical link) and at release", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-mutex-eio-");
+  const db1 = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  const db2 = path.join(stateDir, "agents", "secondary", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(db1, "mutex-eio-1");
+  makeSqliteDb(db2, "mutex-eio-2");
+  const phys1 = fs.realpathSync.native(db1);
+  const phys2 = fs.realpathSync.native(db2);
+  const stat1 = fs.statSync(phys1, { bigint: true });
+  const stat2 = fs.statSync(phys2, { bigint: true });
+  const key1 = `${stat1.dev}:${stat1.ino}`;
+  const key2 = `${stat2.dev}:${stat2.ino}`;
+
+  // Case A: EIO removing <lockPath>.mutex during PUBLICATION (after canonical linkSync succeeded),
+  // persisting through unwind so both mutex and canonical unwind stay tracked until retry.
+  const realRm = fs.rmSync;
+  let failedPubMutex = false;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const targetStr = String(target);
+    if (targetStr.endsWith(".lock.mutex") || targetStr.includes(".mutex-releasing-")) {
+      failedPubMutex = true;
+      throw Object.assign(new Error("EIO: transient mutex unlink failure at publication"), {
+        code: "EIO",
+      });
+    }
+    return realRm(target, opts);
+  });
+  try {
+    expect(() =>
+      nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: stat1.dev, ino: stat1.ino }]),
+    ).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(failedPubMutex).toBe(true);
+  // Both mutex and canonical unwind were tracked (not silently stranded with an empty pending list!).
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toContain(key1);
+  // Same-process retry clears BOTH the mutex and canonical gate, allowing reads and re-acquisition!
+  expect(() =>
+    nodeSqlite.retryPendingSqliteInodeOpenGateReleases([{ dev: stat1.dev, ino: stat1.ino }]),
+  ).not.toThrow();
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).not.toContain(key1);
+  const read1 = nodeSqlite.openNodeSqliteDatabase(phys1, { readOnly: true });
+  expect(read1.prepare("SELECT label FROM marker").get()).toEqual({ label: "mutex-eio-1" });
+  read1.close();
+  const reacquire1 = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+    { dev: stat1.dev, ino: stat1.ino },
+  ]);
+  reacquire1.release();
+
+  // Case B: one-shot EIO removing <lockPath>.mutex during RELEASE.
+  const gate2 = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+    { dev: stat2.dev, ino: stat2.ino },
+  ]);
+  let failedRelMutex = false;
+  vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+    const targetStr = String(target);
+    if (
+      !failedRelMutex &&
+      (targetStr.endsWith(".lock.mutex") || targetStr.includes(".mutex-releasing-"))
+    ) {
+      failedRelMutex = true;
+      throw Object.assign(new Error("EIO: transient mutex unlink failure at release"), {
+        code: "EIO",
+      });
+    }
+    return realRm(target, opts);
+  });
+  try {
+    expect(() => gate2.release()).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(failedRelMutex).toBe(true);
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).toContain(key2);
+  // Retry removes BOTH the gate claim AND the mutex so the next acquisition succeeds immediately!
+  expect(() => gate2.release()).not.toThrow();
+  expect(nodeSqlite.listPendingSqliteInodeOpenGateReleaseKeys()).not.toContain(key2);
+  const reacquire2 = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([
+    { dev: stat2.dev, ino: stat2.ino },
+  ]);
+  reacquire2.release();
+});
+
+it("never double-closes a descriptor when fs.closeSync throws a delayed EIO on mutex or gate receipt", () => {
+  const stateDir = makeTempDir("pair-rollback-gate-no-double-close-");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbB, "no-double-close-b");
+  const physB = fs.realpathSync.native(dbB);
+  const statB = fs.statSync(physB, { bigint: true });
+
+  const realOpen = fs.openSync;
+  const realClose = fs.closeSync;
+  let mutexStagingFd: number | undefined;
+  let mutexFdCloseCount = 0;
+  vi.spyOn(fs, "openSync").mockImplementation((...args: Parameters<typeof fs.openSync>) => {
+    const fd = Reflect.apply(realOpen, fs, args);
+    const targetStr = String(args[0]);
+    if (mutexStagingFd === undefined && targetStr.includes(".mutex")) {
+      mutexStagingFd = fd;
+    }
+    return fd;
+  });
+  vi.spyOn(fs, "closeSync").mockImplementation((fd: number) => {
+    if (mutexStagingFd !== undefined && fd === mutexStagingFd) {
+      mutexFdCloseCount += 1;
+      if (mutexFdCloseCount === 1) {
+        realClose(fd);
+        throw Object.assign(new Error("EIO: delayed close error after fd released"), {
+          code: "EIO",
+        });
+      }
+      return;
+    }
+    realClose(fd);
+  });
+
+  try {
+    expect(() =>
+      nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]),
+    ).toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(mutexStagingFd).toBeDefined();
+  // MUST have closed that fd number EXACTLY ONCE (never retried in finally!).
+  expect(mutexFdCloseCount).toBe(1);
+  // Subsequent acquisition and read succeed cleanly.
+  const gate = nodeSqlite.acquireSqliteInodeExclusiveOpenGate([{ dev: statB.dev, ino: statB.ino }]);
+  gate.release();
 });
 
 it("closes lockFd and removes the owned lockfile when bookkeeping Map.set throws before acquisition finishes", () => {
