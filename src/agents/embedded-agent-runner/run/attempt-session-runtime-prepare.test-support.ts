@@ -3,10 +3,12 @@ import { memorySessionActorOwners } from "../../../config/sessions/session-actor
 import { acquireSessionActorStorage } from "../../../config/sessions/session-actor-storage-acquisition.js";
 import { resolveIncognitoOpenClawAgentSqlitePath } from "../../../state/openclaw-agent-db.paths.js";
 import { prepareSystemAgentRunAdmission } from "../../admitted-run-context.js";
+import { resolveConversationCapabilityProfile } from "../../conversation-capability-profile.js";
 import {
   sessionManagerReadToolResultProjectionEntries,
   sessionManagerReadTranscriptBranch,
 } from "../../sessions/session-manager-view-types.js";
+import { resolveToolSearchConfig } from "../../tool-search-config.js";
 import { prepareEmbeddedAttemptSessionRuntime } from "./attempt-session-runtime-prepare.js";
 
 /** One synthetic SQLite-backed incognito session and an admitted run; cleanup is per test. */
@@ -181,7 +183,14 @@ export function createRuntimePrepareFixture(
       sessionAgentId: "main",
       effectiveWorkspace: "/tmp/workspace",
     },
-    toolBase: { codeModeControlsEnabledForRun: false },
+    toolBase: {
+      codeModeControlsEnabledForRun: false,
+      toolSearchConfig: resolveToolSearchConfig({ tools: { toolSearch: false } }),
+      runtimeCapabilityProfile: resolveConversationCapabilityProfile({
+        config: {},
+        agentId: "main",
+      }),
+    },
     toolCatalog: {
       installToolListingPin: vi.fn(async () => false),
       effectiveTools: [],
