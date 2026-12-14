@@ -7,6 +7,7 @@ import { resolveGatewayService } from "../daemon/service.js";
 import { readInstallOwner } from "../infra/install-owner.js";
 import { resolveOpenClawPackageRoot } from "../infra/openclaw-root.js";
 import { readBuiltGatewayBuildId } from "../infra/update-git-runtime.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import { VERSION } from "../version.js";
 import { attachLauncher } from "./attach-launcher.js";
 import { PREPARE_DEADLINE_MS, runCheckRelease } from "./run.js";
@@ -25,6 +26,7 @@ export async function publishAppRelease(
   /** The app's stable service executable, which replaces an older per-build one. */
   serviceRuntime?: string,
 ) {
+  assertNoPendingHistoricalUpgradePlanHold(env);
   const root = await resolveOpenClawPackageRoot({ moduleUrl: import.meta.url });
   const owner = (await readInstallOwner(root))?.owner;
   const buildId = root ? await readBuiltGatewayBuildId(root) : null;

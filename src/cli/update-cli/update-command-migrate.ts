@@ -39,6 +39,7 @@ import { createUpdateRun, recordUpdateRunDiagnostic } from "../../infra/update-r
 import { hasCommandProcessCleanupError } from "../../process/exec-result.js";
 import { defaultRuntime, ExitError } from "../../runtime.js";
 import { withArtifactPreservingStateReads } from "../../state/artifact-preserving-state-reads.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../../state/state-upgrade-replay.js";
 import { VERSION } from "../../version.js";
 import { measureGatewayBootstrapStep } from "../startup-trace.js";
 import { automaticallyCleanUpdateRecovery } from "./automatic-cleanup.js";
@@ -158,6 +159,8 @@ export async function updateMigrateCommand(
   backupRoot: string,
   options: { fullIntegrityCheck?: boolean } = {},
 ): Promise<void> {
+  const env = process.env;
+  assertNoPendingHistoricalUpgradePlanHold(env);
   const startedAtMs = Date.now();
   const measure = <T>(phase: string, run: () => T | Promise<T>) =>
     withDoctorProgress(
@@ -171,7 +174,6 @@ export async function updateMigrateCommand(
       `Update migration receipt already exists: ${file}. Restore it or choose a new backup root.`,
     );
   }
-  const env = process.env;
   // Validate Doctor's projection without retiring config before its state is backed up.
   const source = await measure("config-admission", () =>
     withArtifactPreservingStateReads(() =>

@@ -1,9 +1,11 @@
 // `update.run`: admit the request, record the run, answer with its ID, then prepare the
 // release in the background. A pending trial ends with a cooperative restart; the launcher
 // switches and the Gateway that starts next finishes the run (src/update/gateway-trial.ts).
+import path from "node:path";
 import { prepareCommandOwnerAuthority } from "../../auto-reply/command-owner-facts.js";
 import { formatCommandOwnerHint } from "../../commands/doctor-command-owner.js";
 import { isRestartEnabled } from "../../config/commands.flags.js";
+import { resolveStateDir } from "../../config/paths.js";
 import { resolveGatewayUpdateRefusal } from "../../infra/process-respawn.js";
 import { normalizeGatewayRestartDelayMs, scheduleGatewayRestart } from "../../infra/restart.js";
 import {
@@ -20,6 +22,7 @@ import {
   recordUpdateRunPhaseAsync,
 } from "../../infra/update-run-write.async.js";
 import { resolveUnmanagedUpdateInstallReason } from "../../infra/update-runner-install-surface.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../../state/state-upgrade-replay.js";
 import { prepareUpdate } from "../../update/run.js";
 import {
   INTERNAL_MESSAGE_CHANNEL,
@@ -129,6 +132,19 @@ export const updateRunHandler: GatewayRequestHandler = async (request) => {
   const publishAppUpdate = fromChat
     ? undefined
     : appUpdateNoticePublisher(request, requester?.channel);
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
+    path.resolve(resolveStateDir(process.env)),
+  );
+  if (historicalHold) {
+    respond(true, {
+      runId: null,
+      ok: false,
+      code: "historical-upgrade-plan-hold",
+      message: historicalHold,
+      result: { status: "failed", reason: "historical-upgrade-plan-hold" },
+    });
+    return;
+  }
   const run = await createUpdateRunAsync({
     trigger: campaign ? "campaign" : trigger,
     origin: {

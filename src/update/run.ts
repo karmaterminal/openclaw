@@ -51,6 +51,7 @@ import {
 import { describeUnsupportedGit } from "../infra/update-runner-git-commands.js";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { parsePackageOpenClawSchemaVersions } from "../state/openclaw-schema-versions.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import { scheduleAbsoluteDeadline } from "../utils/absolute-deadline.js";
 import { attachLauncher, markForwarding } from "./attach-launcher.js";
 import type { checkRelease } from "./check-release.js";
@@ -134,6 +135,7 @@ export async function prepareUpdate(params: {
   const deadline = Date.now() + timeoutMs;
   const remainingMs = () => Math.max(1, deadline - Date.now());
   const env = params.env ?? process.env;
+  assertNoPendingHistoricalUpgradePlanHold(env);
   const prefix = resolvePrefix(env);
   const node = params.node ?? process.execPath;
   const recordStep = (step: UpdateRunStep) => recordUpdateRunStepAsync(params.runId, step, { env });
