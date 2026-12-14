@@ -913,11 +913,25 @@ it("holds an ambiguous pre-seal paired commit by default, requires explicit conf
       await liveLock?.release();
     }
 
-    // 3. Attended entry WITH confirmation and exclusive custody restores BOTH predecessor rows ONCE!
-    const first = await restoreAmbiguousPairRollbackForDoctor({ env: state.env, confirmed: true });
-    expect(first.restored).toBe(true);
-    expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
-    expect(inspectPendingNonTrialPairRollbackHold(state.stateDir)).toBeUndefined();
+    // 3. Attended entry WITH confirmation and exclusive custody restores BOTH predecessor rows ONCE
+    //    AND preserves an unrelated cached shared-state handle outside `state.stateDir`!
+    await withOpenClawTestState({ scenario: "minimal" }, async (unrelatedState) => {
+      const unrelatedCached = openOpenClawStateDatabase({ env: unrelatedState.env });
+      try {
+        expect(unrelatedCached.db.isOpen).toBe(true);
+        const first = await restoreAmbiguousPairRollbackForDoctor({
+          env: state.env,
+          confirmed: true,
+        });
+        expect(first.restored).toBe(true);
+        expect(hasPendingNonTrialPairRollback(state.stateDir)).toBe(false);
+        expect(inspectPendingNonTrialPairRollbackHold(state.stateDir)).toBeUndefined();
+        expect(unrelatedCached.db.isOpen).toBe(true);
+        expect(unrelatedCached.db.prepare("SELECT 1 AS ok").get()).toEqual({ ok: 1 });
+      } finally {
+        await closeOpenClawStateDatabaseAsync();
+      }
+    });
     {
       using a = new DatabaseSync(dbA, { readOnly: true });
       using b = new DatabaseSync(dbB, { readOnly: true });

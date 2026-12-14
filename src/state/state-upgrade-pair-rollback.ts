@@ -5,9 +5,12 @@ import { hasErrnoCode } from "../infra/errno.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import {
   acquireSqliteInodeExclusiveOpenGate,
+  acquireStateDirPairBoundaryExclusive,
+  acquireStateDirPairBoundaryShared,
   assertSqliteInodesNotFencedInProcess,
   listPendingSqliteInodeOpenGateReleaseKeys,
   openNodeSqliteDatabase,
+  PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME,
   resolveExistingSqliteFileUri,
   resolveImmutableSqliteFileUri,
   retryPendingSqliteInodeOpenGateReleases,
@@ -23,7 +26,7 @@ import { setSqliteExclusiveLockingMode } from "../infra/sqlite-snapshot.js";
 import { beginSqliteExclusiveTransaction } from "../infra/sqlite-staging-token.js";
 import { truncateSqliteWal } from "../infra/sqlite-wal-checkpoint.js";
 import { closeOpenClawAgentDatabasesAsync } from "./openclaw-agent-db-lifecycle.js";
-import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
+import { closeOpenClawStateDatabaseByPathAsync } from "./openclaw-state-db-cache.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
 
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
@@ -124,6 +127,124 @@ function resolveCommitRejectedPath(backupDir: string): string {
 
 function resolveRestoringPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_RESTORING_NAME);
+}
+
+function resolveStateDirRestoringPath(stateDir: string): string {
+  return path.join(stateDir, PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME);
+}
+
+/**
+ * Additional Linux refusal check (never proof of absence by itself — OS-kernel
+ * `acquireStateDirPairBoundaryExclusive` is the primary cross-process exclusion boundary).
+ * Refuses if `/proc` or `/proc/self/fd` or a same-UID process's `/proc/<pid>/fd` is
+ * unreadable (unknown custody) OR if any other live OS process holds an open descriptor to
+ * any target database or its `-wal`/`-shm`/`-journal` sidecars.
+ */
+function assertNoOtherProcessHoldsTargetInodes(entries: readonly PairRollbackEntry[]): void {
+  if (process.platform !== "linux") {
+    return;
+  }
+  try {
+    fs.readdirSync("/proc/self/fd");
+  } catch (error) {
+    throw new Error(
+      `Cannot inspect /proc/self/fd; process custody is unknown, refusing paired restore.`,
+      { cause: error },
+    );
+  }
+  let procEntries: string[];
+  try {
+    procEntries = fs.readdirSync("/proc");
+  } catch (error) {
+    throw new Error(`Cannot inspect /proc; process custody is unknown, refusing paired restore.`, {
+      cause: error,
+    });
+  }
+  const targetKeys = new Map<string, string>();
+  for (const entry of entries) {
+    for (const candidate of [
+      entry.physicalLive,
+      `${entry.physicalLive}-wal`,
+      `${entry.physicalLive}-shm`,
+      `${entry.physicalLive}-journal`,
+    ]) {
+      const st = fs.statSync(candidate, { bigint: true, throwIfNoEntry: false });
+      if (st) {
+        targetKeys.set(`${st.dev}:${st.ino}`, candidate);
+      }
+    }
+  }
+  if (targetKeys.size === 0) {
+    return;
+  }
+  const selfPid = String(process.pid);
+  const selfUid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  for (const pidStr of procEntries) {
+    if (pidStr === selfPid || !/^\d+$/u.test(pidStr)) {
+      continue;
+    }
+    const pidDir = path.join("/proc", pidStr);
+    const pidStat = fs.statSync(pidDir, { throwIfNoEntry: false });
+    if (!pidStat) {
+      continue;
+    }
+    if (selfUid !== undefined && pidStat.uid !== selfUid) {
+      continue;
+    }
+    const fdDir = path.join(pidDir, "fd");
+    const fdDirStat = fs.statSync(fdDir, { throwIfNoEntry: false });
+    if (!fdDirStat || (selfUid !== undefined && fdDirStat.uid !== selfUid)) {
+      continue;
+    }
+    let fdNames: string[];
+    try {
+      fdNames = fs.readdirSync(fdDir);
+    } catch (error) {
+      if (hasErrnoCode(error, "ENOENT") || hasErrnoCode(error, "ESRCH")) {
+        continue;
+      }
+      throw new Error(
+        `Cannot inspect ${fdDir} for same-UID process ${pidStr}; refusing paired restore while process custody is unknown.`,
+        { cause: error },
+      );
+    }
+    for (const fdName of fdNames) {
+      let fdStat: fs.BigIntStats | undefined;
+      try {
+        fdStat = fs.statSync(path.join(fdDir, fdName), {
+          bigint: true,
+          throwIfNoEntry: false,
+        });
+      } catch {
+        continue;
+      }
+      if (!fdStat) {
+        continue;
+      }
+      const matchedPath = targetKeys.get(`${fdStat.dev}:${fdStat.ino}`);
+      if (matchedPath) {
+        throw new Error(
+          `Refusing paired restore: live OS process pid=${pidStr} still holds an open descriptor to ${matchedPath}. Stop that process before running attended recovery.`,
+        );
+      }
+    }
+  }
+}
+
+async function closeStateDirScopedDatabaseHandlesAsync(
+  resolvedStateDir: string,
+  entries: readonly PairRollbackEntry[],
+): Promise<void> {
+  await closeOpenClawAgentDatabasesAsync(resolvedStateDir);
+  await closeOpenClawStateDatabaseByPathAsync(
+    path.join(resolvedStateDir, "state", "openclaw.sqlite"),
+  );
+  for (const entry of entries) {
+    await closeOpenClawStateDatabaseByPathAsync(entry.live);
+    if (entry.physicalLive !== entry.live) {
+      await closeOpenClawStateDatabaseByPathAsync(entry.physicalLive);
+    }
+  }
 }
 
 type MarkerKind = "absent" | "regular" | "malformed";
@@ -374,6 +495,7 @@ function hashLiveFileSync(pathname: string): { size: number; sha256: string } {
 function verifyCommittedLiveDatabasePair(
   entries: readonly CommittedRecordEntry[],
   options: { requireExactCommittedBytes: boolean },
+  exclusiveBoundaryToken?: symbol,
 ): void {
   for (const entry of entries) {
     const walBytes = fs.statSync(`${entry.physicalLive}-wal`, { throwIfNoEntry: false })?.size ?? 0;
@@ -392,7 +514,13 @@ function verifyCommittedLiveDatabasePair(
     }
     const readLocation =
       walBytes === 0 ? resolveImmutableSqliteFileUri(entry.physicalLive) : entry.physicalLive;
-    const db = openNodeSqliteDatabase(readLocation, { readOnly: true });
+    const db = openNodeSqliteDatabase(
+      readLocation,
+      { readOnly: true },
+      undefined,
+      undefined,
+      exclusiveBoundaryToken,
+    );
     try {
       assertSqliteIntegrity(db, entry.physicalLive, { check: "quick" });
     } finally {
@@ -572,6 +700,14 @@ function snapshotProcessRegularFds(): Map<string, OpenRegularFdEntry> {
       continue;
     }
     const procPath = `/proc/self/fd/${name}`;
+    try {
+      const target = fs.readlinkSync(procPath);
+      if (target.endsWith("/.openclaw-pair-boundary.sqlite")) {
+        continue;
+      }
+    } catch {
+      // Ignore readlink race on transiently closed descriptors.
+    }
     let stat: fs.BigIntStats;
     try {
       stat = fs.statSync(procPath, { bigint: true });
@@ -642,6 +778,7 @@ function openVerifiedSqliteHandle(
   expected: { dev: bigint; ino: bigint },
   retainedFds: number[],
   exclusiveOpenGateToken: symbol,
+  exclusiveBoundaryToken?: symbol,
 ): { db: ReturnType<typeof openNodeSqliteDatabase>; fd: number; sqliteFdName: string } {
   const fdsBefore = snapshotProcessRegularFds();
   const db = openNodeSqliteDatabase(
@@ -649,6 +786,7 @@ function openVerifiedSqliteHandle(
     undefined,
     undefined,
     exclusiveOpenGateToken,
+    exclusiveBoundaryToken,
   );
   // Zero-SQL handle check BEFORE any writable statement runs: if this DatabaseSync
   // resolved to a different path than physicalLive, close immediately so SQLite
@@ -850,6 +988,7 @@ function fsyncAndRetainFd(pathname: string, retainedFds: number[], directory = f
 function commitRunDurably(
   manifest: PairRollbackManifest,
   log?: { warn?: (message: string) => void },
+  exclusiveBoundaryToken?: symbol,
 ): Map<string, { dev: bigint; ino: bigint }> {
   const expectedIdentities = assertLiveDestinationsMatch(manifest.entries);
   const committingPath = resolveCommittingPath(manifest.backupDir);
@@ -859,6 +998,12 @@ function commitRunDurably(
     a.physicalLive.localeCompare(b.physicalLive),
   );
   const openGate = acquireSqliteInodeExclusiveOpenGate([...expectedIdentities.values()]);
+  // Hold the shared boundary once across all entries when not already under an exclusive
+  // restore boundary so `.openclaw-pair-boundary.sqlite` is opened before per-entry fd snapshots.
+  const sharedBoundary =
+    exclusiveBoundaryToken === undefined
+      ? acquireStateDirPairBoundaryShared(path.dirname(manifest.backupDir))
+      : undefined;
   const lockedHandles: Array<{
     physicalLive: string;
     fd: number;
@@ -880,6 +1025,7 @@ function commitRunDurably(
         expected,
         retainedFds,
         openGate.token,
+        exclusiveBoundaryToken,
       );
       lockedHandles.push({ physicalLive: entry.physicalLive, fd, sqliteFdName, db });
       const afterOpen = assertLiveDestinationsMatch([entry]).get(entry.physicalLive);
@@ -1064,7 +1210,11 @@ function commitRunDurably(
         }
       }
     } finally {
-      openGate.release();
+      try {
+        openGate.release();
+      } finally {
+        sharedBoundary?.release();
+      }
     }
   }
   if (doubleReleaseError) {
@@ -1095,6 +1245,8 @@ function cleanupCommittedRunBestEffort(
     fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
     fsyncPath(manifest.backupDir, true);
     fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
+    fs.rmSync(resolveStateDirRestoringPath(resolvedStateDir), { force: true });
+    fsyncPath(resolvedStateDir, true);
     for (const entry of manifest.entries) {
       fs.rmSync(entry.backup, { force: true });
     }
@@ -1435,7 +1587,11 @@ export function classifyNonTrialPairRollbackState(stateDir: string): NonTrialPai
       reason: `HOLD: Inconsistent paired state upgrade commit record in ${manifest.backupDir} (pair: ${pairPaths}): later seal evidence (commit-verified/seal-verified) is present while committed is missing. Refusing automatic restore with manifests and pre-upgrade images preserved.`,
     };
   }
-  if (isAmbiguousCommitRun(manifest.backupDir)) {
+  if (
+    isAmbiguousCommitRun(manifest.backupDir) ||
+    hasRegularFile(resolveRestoringPath(manifest.backupDir)) ||
+    hasRegularFile(resolveStateDirRestoringPath(resolvedStateDir))
+  ) {
     return { kind: "ambiguous", backupDir: manifest.backupDir, pairPaths };
   }
   return { kind: "pre-commit", backupDir: manifest.backupDir, pairPaths };
@@ -1547,26 +1703,45 @@ export async function restoreNonTrialPairRollback(
         { dev: BigInt(entry.liveDev), ino: BigInt(entry.liveIno) },
       ]),
     );
-    assertLiveDestinationsMatch(manifest.entries, committedIdentities);
-    // Re-establish durability and verify both live DBs independently before deleting any
-    // recovery image. When `committing` is still present, commitRunDurably did not finish
-    // (no post-commit runtime writes could have occurred), so enforce exact `liveSha256` +
-    // `liveSize` + 0-byte WAL alongside `PRAGMA quick_check(1)` and fresh fsyncs.
-    verifyCommittedLiveDatabasePair(sealVerified.entries, {
-      requireExactCommittedBytes: isAmbiguousCommitRun(manifest.backupDir),
-    });
-    for (const entry of manifest.entries) {
-      fsyncPath(entry.physicalLive);
-      fsyncPath(path.dirname(entry.physicalLive), true);
+    const liveIdentities = assertLiveDestinationsMatch(manifest.entries, committedIdentities);
+    // Refuse sealed cleanup while ANY in-process gate/mutex or other OS process holds the pair!
+    assertSqliteInodesNotFencedInProcess([...liveIdentities.values()]);
+    assertNoOtherProcessHoldsTargetInodes(manifest.entries);
+    await closeStateDirScopedDatabaseHandlesAsync(resolvedStateDir, manifest.entries);
+    const boundary = acquireStateDirPairBoundaryExclusive(resolvedStateDir);
+    try {
+      // Re-establish durability and verify both live DBs independently before deleting any
+      // recovery image. When `committing` is still present, commitRunDurably did not finish
+      // (no post-commit runtime writes could have occurred), so enforce exact `liveSha256` +
+      // `liveSize` + 0-byte WAL alongside `PRAGMA quick_check(1)` and fresh fsyncs.
+      verifyCommittedLiveDatabasePair(
+        sealVerified.entries,
+        {
+          requireExactCommittedBytes: isAmbiguousCommitRun(manifest.backupDir),
+        },
+        boundary.token,
+      );
+      for (const entry of manifest.entries) {
+        fsyncPath(entry.physicalLive);
+        fsyncPath(path.dirname(entry.physicalLive), true);
+      }
+      fsyncPath(manifest.backupDir, true);
+      // Pair-bound `committed` + `commit-verified` + `seal-verified` match the exact captured pair
+      // AND committed live (dev, ino), and fresh restart fsyncs just succeeded. Whether `committing`
+      // is present or absent, this is cleanup-only — never restore over the committed pair!
+      log.info(
+        `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
+      );
+      cleanupCommittedRunBestEffort(
+        resolvedStateDir,
+        manifest,
+        log,
+        undefined,
+        committedIdentities,
+      );
+    } finally {
+      boundary.release();
     }
-    fsyncPath(manifest.backupDir, true);
-    // Pair-bound `committed` + `commit-verified` + `seal-verified` match the exact captured pair
-    // AND committed live (dev, ino), and fresh restart fsyncs just succeeded. Whether `committing`
-    // is present or absent, this is cleanup-only — never restore over the committed pair!
-    log.info(
-      `Finishing post-commit cleanup for paired state upgrade ${manifest.runId} (pair-bound commit verified).`,
-    );
-    cleanupCommittedRunBestEffort(resolvedStateDir, manifest, log, undefined, committedIdentities);
     return false;
   }
   if (
@@ -1600,83 +1775,98 @@ export async function restoreNonTrialPairRollback(
     }
   }
   const liveIdentities = assertLiveDestinationsMatch(manifest.entries);
-  // Refuse BEFORE closing handles or mutating files if any pair member is fenced in this process.
+  // Refuse BEFORE closing handles or mutating files if any pair member is fenced in-process
+  // OR held open by another OS process (or if /proc custody inspection is unavailable).
   assertSqliteInodesNotFencedInProcess([...liveIdentities.values()]);
-  // Hold the process-wide open gate across handle close, staging, and live replacement so
-  // no concurrent in-process admission can slip in between validation and replacement.
-  const restoreGate = acquireSqliteInodeExclusiveOpenGate([...liveIdentities.values()]);
+  assertNoOtherProcessHoldsTargetInodes(manifest.entries);
+  // Close ONLY handles belonging to `resolvedStateDir` (never unrelated cached databases!).
+  await closeStateDirScopedDatabaseHandlesAsync(resolvedStateDir, manifest.entries);
+  // Hold the OS-kernel EXCLUSIVE cross-process boundary across staging, replacement,
+  // sidecar removal, final verification, and cleanup so NO reader in ANY process can
+  // observe an intermediate mixed pair.
+  const boundary = acquireStateDirPairBoundaryExclusive(resolvedStateDir);
   try {
-    await closeOpenClawAgentDatabasesAsync();
-    await closeOpenClawStateDatabaseAsync();
-    const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
+    const restoreGate = acquireSqliteInodeExclusiveOpenGate([...liveIdentities.values()]);
     try {
-      for (const entry of manifest.entries) {
-        const stagedPath = `${entry.physicalLive}.pair-restore-staged-${manifest.runId}`;
-        fs.rmSync(stagedPath, { force: true });
-        await copySqliteFile(
-          entry.backup,
-          stagedPath,
-          fs.lstatSync(entry.backup, { bigint: true }),
-          {
-            clone: "never",
-          },
-        );
-        fsyncPath(stagedPath);
-        const stagedStat = fs.lstatSync(stagedPath, { bigint: true });
-        if (
-          !stagedStat.isFile() ||
-          Number(stagedStat.size) !== entry.size ||
-          hashPublishedFileSync(stagedPath, stagedStat).sha256 !== entry.sha256
-        ) {
-          throw new Error(`Staged rollback replacement verification failed for ${entry.live}.`);
+      const staged: Array<{ entry: PairRollbackEntry; stagedPath: string }> = [];
+      try {
+        for (const entry of manifest.entries) {
+          const stagedPath = `${entry.physicalLive}.pair-restore-staged-${manifest.runId}`;
+          fs.rmSync(stagedPath, { force: true });
+          await copySqliteFile(
+            entry.backup,
+            stagedPath,
+            fs.lstatSync(entry.backup, { bigint: true }),
+            {
+              clone: "never",
+            },
+          );
+          fsyncPath(stagedPath);
+          const stagedStat = fs.lstatSync(stagedPath, { bigint: true });
+          if (
+            !stagedStat.isFile() ||
+            Number(stagedStat.size) !== entry.size ||
+            hashPublishedFileSync(stagedPath, stagedStat).sha256 !== entry.sha256
+          ) {
+            throw new Error(`Staged rollback replacement verification failed for ${entry.live}.`);
+          }
+          staged.push({ entry, stagedPath });
         }
-        staged.push({ entry, stagedPath });
+      } catch (error) {
+        for (const { stagedPath } of staged) {
+          fs.rmSync(stagedPath, { force: true });
+        }
+        throw error;
       }
-    } catch (error) {
-      for (const { stagedPath } of staged) {
-        fs.rmSync(stagedPath, { force: true });
+      // Durable restore-in-progress markers (both inside backupDir AND at stateDir root for
+      // O(1) opener checks under the shared boundary) BEFORE any destructive rename or sidecar
+      // removal. If rename #2 fails or the process dies mid-replacement, `.upgrade-pair-rollback-restoring`
+      // stays on disk and fences ALL openers until offline recovery completes!
+      writeDurableMarker(
+        manifest.backupDir,
+        resolveRestoringPath(manifest.backupDir),
+        `${manifest.runId}\n`,
+      );
+      writeDurableMarker(
+        resolvedStateDir,
+        resolveStateDirRestoringPath(resolvedStateDir),
+        `${manifest.runId}\n`,
+      );
+      if (options?.allowAmbiguousCommit) {
+        fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
+        fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
+        fsyncPath(manifest.backupDir, true);
       }
-      throw error;
+      for (const { entry, stagedPath } of staged) {
+        retireSqliteDatabaseAdmissionForPath(entry.live);
+        if (entry.physicalLive !== entry.live) {
+          retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+        }
+        fs.renameSync(stagedPath, entry.physicalLive);
+        fsyncPath(path.dirname(entry.physicalLive), true);
+        for (const suffix of COMPANIONS) {
+          fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
+        }
+        fsyncPath(path.dirname(entry.physicalLive), true);
+        retireSqliteDatabaseAdmissionForPath(entry.live);
+        if (entry.physicalLive !== entry.live) {
+          retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
+        }
+      }
+    } finally {
+      restoreGate.release();
     }
-    // Durable restore-in-progress marker BEFORE any destructive rename or companion removal.
-    // Clear any ambiguous commit markers only after explicit allowAmbiguousCommit opted into restore.
-    writeDurableMarker(
-      manifest.backupDir,
-      resolveRestoringPath(manifest.backupDir),
-      `${manifest.runId}\n`,
+    const verifiedIdentities = commitRunDurably(manifest, log, boundary.token);
+    cleanupCommittedRunBestEffort(
+      resolvedStateDir,
+      manifest,
+      log,
+      "Restored paired upgrade databases",
+      verifiedIdentities,
     );
-    if (options?.allowAmbiguousCommit) {
-      fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
-      fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
-      fsyncPath(manifest.backupDir, true);
-    }
-    for (const { entry, stagedPath } of staged) {
-      retireSqliteDatabaseAdmissionForPath(entry.live);
-      if (entry.physicalLive !== entry.live) {
-        retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
-      }
-      fs.renameSync(stagedPath, entry.physicalLive);
-      fsyncPath(path.dirname(entry.physicalLive), true);
-      for (const suffix of COMPANIONS) {
-        fs.rmSync(`${entry.physicalLive}${suffix}`, { force: true });
-      }
-      fsyncPath(path.dirname(entry.physicalLive), true);
-      retireSqliteDatabaseAdmissionForPath(entry.live);
-      if (entry.physicalLive !== entry.live) {
-        retireSqliteDatabaseAdmissionForPath(entry.physicalLive);
-      }
-    }
   } finally {
-    restoreGate.release();
+    boundary.release();
   }
-  const verifiedIdentities = commitRunDurably(manifest, log);
-  cleanupCommittedRunBestEffort(
-    resolvedStateDir,
-    manifest,
-    log,
-    "Restored paired upgrade databases",
-    verifiedIdentities,
-  );
   log.info(
     `Restored ${manifest.entries.length} pre-upgrade database(s) after an incomplete paired state upgrade.`,
   );

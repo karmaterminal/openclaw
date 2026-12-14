@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -3792,8 +3792,258 @@ it.runIf(process.platform === "linux")(
     } finally {
       vi.restoreAllMocks();
     }
-    expect(concurrentOpenError).toMatch(/fenced by an active exclusive commit gate/i);
+    expect(concurrentOpenError).toMatch(
+      /fenced by an active exclusive commit gate|exclusively locked/i,
+    );
     expect(readMarker(dbA1)).toBe("before-a1");
+  },
+);
+
+it.runIf(process.platform === "linux")(
+  "excludes a separate-process live non-Gateway READER and refuses when /proc inspection is unavailable without mutating DBs or backups (R38-1/R38-2)",
+  async () => {
+    const stateDir = makeTempDir("pair-rollback-xproc-reader-");
+    const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+    const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbA, "before-a");
+    makeSqliteDb(dbB, "before-b");
+
+    const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+    expect(rollback).toBeDefined();
+    {
+      using a = new DatabaseSync(dbA);
+      a.exec("UPDATE marker SET label = 'after-a'");
+    }
+    {
+      using b = new DatabaseSync(dbB);
+      b.exec("UPDATE marker SET label = 'after-b'");
+    }
+    fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
+
+    // 1. Unavailable `/proc/self/fd` inspection MUST refuse BEFORE touching DBs or backups!
+    const realReaddir = fs.readdirSync;
+    vi.spyOn(fs, "readdirSync").mockImplementation(((...args: unknown[]) => {
+      if (String(args[0]) === "/proc/self/fd") {
+        throw Object.assign(new Error("EACCES: /proc/self/fd denied"), { code: "EACCES" });
+      }
+      return Reflect.apply(realReaddir, fs, args);
+    }) as unknown as typeof fs.readdirSync);
+    try {
+      await expect(
+        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+      ).rejects.toThrow(/Cannot inspect \/proc\/self\/fd/i);
+      expect(readMarker(dbA)).toBe("after-a");
+      expect(readMarker(dbB)).toBe("after-b");
+      expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    // 2. Live non-Gateway READER in a separate OS process (holds shared boundary lock + open fd)!
+    const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+    const readerScript = `
+      import(${JSON.stringify(nodeSqliteModuleUrl)}).then((mod) => {
+        const db = mod.openNodeSqliteDatabase(${JSON.stringify(dbA)}, { readOnly: true });
+        db.prepare("SELECT label FROM marker").get();
+        console.log("READER_READY");
+        setInterval(() => {}, 1000);
+      }).catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const child = spawn(
+      process.execPath,
+      "Bun" in process.versions
+        ? ["-e", readerScript]
+        : ["--import", "./scripts/tsx.mjs", "-e", readerScript],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let out = "";
+        child.stdout.on("data", (chunk: Buffer) => {
+          out += chunk.toString("utf8");
+          if (out.includes("READER_READY")) {
+            resolve();
+          }
+        });
+        child.once("exit", (code) => reject(new Error(`reader exited early: ${code}`)));
+      });
+
+      // Restore MUST refuse while separate-process reader is alive!
+      await expect(
+        restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+      ).rejects.toThrow(/live OS process|another process holds/i);
+      expect(readMarker(dbA)).toBe("after-a");
+      expect(readMarker(dbB)).toBe("after-b");
+      expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+    } finally {
+      child.kill("SIGKILL");
+      await new Promise<void>((resolve) => {
+        child.once("exit", () => resolve());
+      });
+    }
+
+    // 3. Once reader process exited, restore succeeds cleanly!
+    await expect(
+      restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+    ).resolves.toBe(true);
+    expect(readMarker(dbA)).toBe("before-a");
+    expect(readMarker(dbB)).toBe("before-b");
+  },
+);
+
+it("hides intermediate mixed pair between rename #1 and rename #2 from both in-process and cross-process readers, and fences a second-rename EIO until recovery completes (R38-3/R38-4)", async () => {
+  const stateDir = makeTempDir("pair-rollback-mid-rename-fence-");
+  const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+  const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+  makeSqliteDb(dbA, "before-a");
+  makeSqliteDb(dbB, "before-b");
+
+  const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+  expect(rollback).toBeDefined();
+  {
+    using a = new DatabaseSync(dbA);
+    a.exec("UPDATE marker SET label = 'after-a'");
+  }
+  {
+    using b = new DatabaseSync(dbB);
+    b.exec("UPDATE marker SET label = 'after-b'");
+  }
+  fs.writeFileSync(path.join(rollback!.backupDir, "committing"), `${rollback!.manifest.runId}\n`);
+
+  // Inject EIO on the SECOND live replacement rename, AND probe both in-process AND cross-process
+  // readers right AFTER rename #1 completes!
+  const nodeSqliteModuleUrl = new URL("../infra/node-sqlite.ts", import.meta.url).href;
+  const realRename = fs.renameSync;
+  let liveRenameCount = 0;
+  let inProcBetweenRenamesError: string | undefined;
+  let xProcBetweenRenamesExit: number | null = null;
+  let xProcBetweenRenamesErr = "";
+  vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+    const srcStr = String(src);
+    if (srcStr.includes(".pair-restore-staged-")) {
+      liveRenameCount += 1;
+      if (liveRenameCount === 1) {
+        realRename(src, dst);
+        // Probe in-process reader on the JUST-REPLACED first DB: MUST be refused!
+        try {
+          const db = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
+          db.close();
+        } catch (err) {
+          inProcBetweenRenamesError = String(err);
+        }
+        // Probe separate OS process reader on the JUST-REPLACED first DB: MUST be refused!
+        const probeScript = `
+          import(${JSON.stringify(nodeSqliteModuleUrl)}).then((mod) => {
+            const db = mod.openNodeSqliteDatabase(${JSON.stringify(dbA)}, { readOnly: true });
+            db.close();
+          }).catch((err) => { console.error(String(err)); process.exit(1); });
+        `;
+        const probe = spawnSync(
+          process.execPath,
+          "Bun" in process.versions
+            ? ["-e", probeScript]
+            : ["--import", "./scripts/tsx.mjs", "-e", probeScript],
+          { encoding: "utf8" },
+        );
+        xProcBetweenRenamesExit = probe.status;
+        xProcBetweenRenamesErr = probe.stderr;
+        return;
+      }
+      if (liveRenameCount === 2) {
+        throw Object.assign(new Error("EIO: second live replacement failed"), { code: "EIO" });
+      }
+    }
+    return realRename(src, dst);
+  });
+
+  try {
+    await expect(
+      restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+    ).rejects.toThrow(/EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+
+  // Neither in-process nor cross-process reader could observe the mixed pair between renames!
+  expect(inProcBetweenRenamesError).toMatch(/exclusively locked|HOLD/i);
+  expect(xProcBetweenRenamesExit).toBe(1);
+  expect(xProcBetweenRenamesErr).toMatch(/exclusively locked|HOLD/i);
+
+  // After the failed second rename, durable `.upgrade-pair-rollback-restoring` REMAINS on disk,
+  // backups + manifest are preserved, and ANY opener is refused with HOLD (no half-pair admission)!
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+  for (const entry of rollback!.manifest.entries) {
+    expect(fs.existsSync(entry.backup)).toBe(true);
+  }
+  expect(() => nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true })).toThrow(
+    /HOLD:.*restoring/i,
+  );
+  expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(/HOLD:/i);
+
+  // Retry recovery completes cleanly, removes `.upgrade-pair-rollback-restoring`, and admits both DBs!
+  await expect(
+    restoreNonTrialPairRollback(stateDir, { info: () => {} }, { allowAmbiguousCommit: true }),
+  ).resolves.toBe(true);
+  expect(hasPendingNonTrialPairRollback(stateDir)).toBe(false);
+  const rA = nodeSqlite.openNodeSqliteDatabase(dbA, { readOnly: true });
+  const rB = nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true });
+  expect(rA.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-a" });
+  expect(rB.prepare("SELECT label FROM marker").get()).toEqual({ label: "before-b" });
+  rA.close();
+  rB.close();
+});
+
+it.runIf(process.platform === "linux")(
+  "refuses ordinary opens and sealed backup cleanup while an open-gate mutex is stranded in-process (R38-5)",
+  async () => {
+    const stateDir = makeTempDir("pair-rollback-sealed-mutex-fence-");
+    const dbA = path.join(stateDir, "state", "openclaw.sqlite");
+    const dbB = path.join(stateDir, "agents", "main", "agent", "openclaw-agent.sqlite");
+    makeSqliteDb(dbA, "before-a");
+    makeSqliteDb(dbB, "before-b");
+    const physB = fs.realpathSync.native(dbB);
+    const statB = fs.statSync(physB, { bigint: true });
+
+    const rollback = await captureNonTrialPairRollback(stateDir, pairTargets(stateDir, dbA, dbB));
+    expect(rollback).toBeDefined();
+    // Stop before cleanup so sealed records stay on disk, capturing dbB's canonical lockPath.
+    const realRm = fs.rmSync;
+    const realLink = fs.linkSync;
+    let lockPathB: string | undefined;
+    vi.spyOn(fs, "linkSync").mockImplementation((src, dst) => {
+      const s = String(dst);
+      if (!lockPathB && s.endsWith(`-${statB.dev}-${statB.ino}.lock`)) {
+        lockPathB = s;
+      }
+      return realLink(src, dst);
+    });
+    vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
+      if (String(target).endsWith("committing")) {
+        throw new Error("stop before cleanup");
+      }
+      return realRm(target, opts);
+    });
+    completeNonTrialPairRollback(rollback, { warn: () => {} });
+    vi.restoreAllMocks();
+    expect(lockPathB).toBeDefined();
+
+    // Plant a stranded mutex on dbB: BOTH ordinary open AND sealed cleanup MUST refuse!
+    const mutexPathB = `${lockPathB!}.mutex`;
+    fs.writeFileSync(mutexPathB, "stranded-mutex-holder\n", { mode: 0o600 });
+    try {
+      expect(() => nodeSqlite.openNodeSqliteDatabase(dbB, { readOnly: true })).toThrow(
+        /fenced by an active open-gate mutex/i,
+      );
+      await expect(restoreNonTrialPairRollback(stateDir, { info: () => {} })).rejects.toThrow(
+        /Refusing paired restore while SQLite open-gate mutex.*is active/i,
+      );
+      expect(hasPendingNonTrialPairRollback(stateDir)).toBe(true);
+      for (const entry of rollback!.manifest.entries) {
+        expect(fs.existsSync(entry.backup)).toBe(true);
+      }
+    } finally {
+      fs.rmSync(mutexPathB, { force: true });
+    }
   },
 );
 

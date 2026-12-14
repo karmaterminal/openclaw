@@ -17,6 +17,7 @@ import {
 import { requireNodeSqlite } from "./sqlite-native-runtime.js";
 import { registerSqliteReaderConnection } from "./sqlite-reader-lifecycle.js";
 import { trackSqliteSchema } from "./sqlite-schema-facts.js";
+import { beginSqliteExclusiveTransaction } from "./sqlite-staging-token.js";
 
 export {
   captureSqliteNativeRuntimeAdmission,
@@ -92,6 +93,294 @@ export function resolveImmutableSqliteFileUri(
 const EXCLUSIVE_INODE_OPEN_GATES_KEY = Symbol.for("openclaw.sqlite.exclusiveInodeOpenGates");
 const PENDING_GATE_RELEASES_KEY = Symbol.for("openclaw.sqlite.pendingGateReleases");
 const PENDING_GATE_MUTEX_RELEASES_KEY = Symbol.for("openclaw.sqlite.pendingGateMutexReleases");
+const STATE_DIR_PAIR_BOUNDARIES_KEY = Symbol.for("openclaw.sqlite.stateDirPairBoundaries");
+
+export const PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME = ".upgrade-pair-rollback-restoring";
+const PAIR_BOUNDARY_DB_NAME = ".openclaw-pair-boundary.sqlite";
+
+type StateDirBoundarySlot = {
+  boundaryPath: string;
+  db: import("node:sqlite").DatabaseSync | undefined;
+  sharedCount: number;
+  exclusiveToken: symbol | undefined;
+};
+
+function getStateDirPairBoundaries(): Map<string, StateDirBoundarySlot> {
+  return resolveGlobalSingleton(
+    STATE_DIR_PAIR_BOUNDARIES_KEY,
+    () => new Map<string, StateDirBoundarySlot>(),
+  );
+}
+
+function resolveCanonicalStateDirForBoundary(stateDir: string): string {
+  const resolved = path.resolve(stateDir);
+  try {
+    return fs.realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+/**
+ * Derive the owning OpenClaw `stateDir` for canonical shared-state (`<stateDir>/state/openclaw.sqlite`)
+ * and agent (`<stateDir>/agents/<agentId>/agent/openclaw-agent.sqlite`) databases.
+ * Returns `undefined` for backup snapshots, temp DBs, or unrelated SQLite files.
+ */
+function resolveOpenClawStateDirFromSqlitePath(fsPath: string): string | undefined {
+  const resolved = path.resolve(fsPath);
+  const base = path.basename(resolved);
+  if (base === "openclaw.sqlite") {
+    const parent = path.dirname(resolved);
+    if (path.basename(parent) === "state") {
+      return resolveCanonicalStateDirForBoundary(path.dirname(parent));
+    }
+    return undefined;
+  }
+  if (base === "openclaw-agent.sqlite") {
+    const agentDir = path.dirname(resolved);
+    if (path.basename(agentDir) !== "agent") {
+      return undefined;
+    }
+    const agentIdDir = path.dirname(agentDir);
+    const agentsDir = path.dirname(agentIdDir);
+    if (path.basename(agentsDir) === "agents") {
+      return resolveCanonicalStateDirForBoundary(path.dirname(agentsDir));
+    }
+    return undefined;
+  }
+  return undefined;
+}
+
+function ensureBoundaryDatabaseInitialized(boundaryPath: string): void {
+  if (fs.existsSync(boundaryPath)) {
+    return;
+  }
+  const sqlite = requireNodeSqlite();
+  const db = new sqlite.DatabaseSync(boundaryPath, { timeout: 2000 });
+  try {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS boundary (id INTEGER PRIMARY KEY); INSERT INTO boundary(id) VALUES (1) ON CONFLICT(id) DO NOTHING;",
+    );
+  } finally {
+    try {
+      db.close();
+    } catch {
+      // Best-effort close after one-time initialization.
+    }
+  }
+}
+
+function openBoundaryDatabaseForShared(boundaryPath: string): import("node:sqlite").DatabaseSync {
+  ensureBoundaryDatabaseInitialized(boundaryPath);
+  const sqlite = requireNodeSqlite();
+  return new sqlite.DatabaseSync(boundaryPath, { readOnly: true, timeout: 0 });
+}
+
+function openBoundaryDatabaseForExclusive(
+  boundaryPath: string,
+): import("node:sqlite").DatabaseSync {
+  ensureBoundaryDatabaseInitialized(boundaryPath);
+  const sqlite = requireNodeSqlite();
+  return new sqlite.DatabaseSync(boundaryPath, { timeout: 0 });
+}
+
+function assertStateDirNotRestoring(stateDir: string): void {
+  const restoringPath = path.join(stateDir, PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME);
+  const stat = fs.lstatSync(restoringPath, { throwIfNoEntry: false });
+  if (stat) {
+    throw new Error(
+      `HOLD: Paired state upgrade restore is in progress or was interrupted in ${stateDir} (${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME} present). Refusing database admission until attended offline recovery completes.`,
+    );
+  }
+}
+
+export function acquireStateDirPairBoundaryShared(
+  stateDir: string,
+  exclusiveBoundaryToken?: symbol,
+  readOnly?: boolean,
+): { release: () => void } {
+  const canonicalDir = resolveCanonicalStateDirForBoundary(stateDir);
+  const boundaries = getStateDirPairBoundaries();
+  const boundaryPath = path.join(canonicalDir, PAIR_BOUNDARY_DB_NAME);
+  let slot = boundaries.get(canonicalDir);
+  if (!slot) {
+    slot = {
+      boundaryPath,
+      db: undefined,
+      sharedCount: 0,
+      exclusiveToken: undefined,
+    };
+    boundaries.set(canonicalDir, slot);
+  }
+  if (slot.exclusiveToken !== undefined) {
+    if (exclusiveBoundaryToken !== undefined && slot.exclusiveToken === exclusiveBoundaryToken) {
+      return { release: () => {} };
+    }
+    throw new Error(
+      `SQLite state directory ${canonicalDir} is exclusively locked for paired upgrade restore. Refusing database admission until restore completes.`,
+    );
+  }
+  if (slot.sharedCount === 0) {
+    if (!fs.existsSync(canonicalDir)) {
+      return { release: () => {} };
+    }
+    let db: import("node:sqlite").DatabaseSync;
+    try {
+      db = openBoundaryDatabaseForShared(boundaryPath);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (readOnly && /readonly|read-only|EACCES|EROFS/iu.test(msg)) {
+        assertStateDirNotRestoring(canonicalDir);
+        return { release: () => {} };
+      }
+      throw new Error(
+        `SQLite state directory ${canonicalDir} is exclusively locked by an active paired upgrade restore in another process (${msg}).`,
+        { cause: error },
+      );
+    }
+    try {
+      // Acquire OS-kernel POSIX F_RDLCK (SHARED) lock for the lifetime of open handles.
+      db.exec("BEGIN");
+      db.prepare("SELECT id FROM boundary").get();
+      // Check durable restoring marker UNDER the held shared lock (zero TOCTOU window!).
+      assertStateDirNotRestoring(canonicalDir);
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // Ignore rollback failure when transaction never started.
+      }
+      try {
+        db.close();
+      } catch {
+        // Best-effort close.
+      }
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith("HOLD:")) {
+        throw error;
+      }
+      throw new Error(
+        `SQLite state directory ${canonicalDir} is exclusively locked by an active paired upgrade restore in another process (${msg}).`,
+        { cause: error },
+      );
+    }
+    slot.db = db;
+  } else {
+    assertStateDirNotRestoring(canonicalDir);
+  }
+  slot.sharedCount += 1;
+  let released = false;
+  return {
+    release: () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      slot.sharedCount = Math.max(0, slot.sharedCount - 1);
+      if (slot.sharedCount === 0 && slot.exclusiveToken === undefined && slot.db) {
+        const dbToClose = slot.db;
+        slot.db = undefined;
+        try {
+          dbToClose.exec("COMMIT");
+        } catch {
+          // Best-effort end of shared read transaction.
+        }
+        try {
+          dbToClose.close();
+        } catch {
+          // Best-effort close.
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Acquire OS-kernel EXCLUSIVE (POSIX F_WRLCK) ownership of the state directory's paired
+ * upgrade boundary. Fails immediately if ANY other OS process (Gateway, Doctor, CLI reader,
+ * worker pool, or non-Gateway writer) or any local handle in this process holds a shared or
+ * exclusive boundary lock.
+ */
+export function acquireStateDirPairBoundaryExclusive(stateDir: string): {
+  token: symbol;
+  release: () => void;
+} {
+  const canonicalDir = resolveCanonicalStateDirForBoundary(stateDir);
+  const boundaries = getStateDirPairBoundaries();
+  const boundaryPath = path.join(canonicalDir, PAIR_BOUNDARY_DB_NAME);
+  let slot = boundaries.get(canonicalDir);
+  if (!slot) {
+    slot = {
+      boundaryPath,
+      db: undefined,
+      sharedCount: 0,
+      exclusiveToken: undefined,
+    };
+    boundaries.set(canonicalDir, slot);
+  }
+  if (slot.exclusiveToken !== undefined) {
+    throw new Error(
+      `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: another restore already holds exclusive custody in this process.`,
+    );
+  }
+  if (slot.sharedCount > 0) {
+    throw new Error(
+      `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: ${slot.sharedCount} open SQLite handle(s) remain active in this process.`,
+    );
+  }
+  let db: import("node:sqlite").DatabaseSync;
+  try {
+    db = openBoundaryDatabaseForExclusive(boundaryPath);
+  } catch (error) {
+    throw new Error(
+      `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: another process holds an open database handle or exclusive boundary lock (${error instanceof Error ? error.message : String(error)}).`,
+      { cause: error },
+    );
+  }
+  try {
+    beginSqliteExclusiveTransaction(db);
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Best-effort close.
+    }
+    throw new Error(
+      `Cannot acquire exclusive paired-restore boundary for ${canonicalDir}: another process holds an open database handle or exclusive boundary lock (${error instanceof Error ? error.message : String(error)}).`,
+      { cause: error },
+    );
+  }
+  const token = Symbol("state-dir-pair-boundary-exclusive");
+  slot.db = db;
+  slot.exclusiveToken = token;
+  let released = false;
+  return {
+    token,
+    release: () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      if (slot.exclusiveToken === token) {
+        slot.exclusiveToken = undefined;
+      }
+      const dbToClose = slot.db;
+      slot.db = undefined;
+      if (dbToClose) {
+        try {
+          dbToClose.exec("COMMIT");
+        } catch {
+          // Best-effort commit.
+        }
+        try {
+          dbToClose.close();
+        } catch {
+          // Best-effort close.
+        }
+      }
+    },
+  };
+}
 
 function getExclusiveInodeOpenGates(): Map<string, symbol> {
   return resolveGlobalSingleton(EXCLUSIVE_INODE_OPEN_GATES_KEY, () => new Map<string, symbol>());
@@ -802,8 +1091,9 @@ function assertSqliteInodeOpenGateAllowed(
     return;
   }
   const lockPath = resolveExclusiveOpenGateLockPath(stat.dev, stat.ino);
+  const mutexPath = `${lockPath}.mutex`;
   const hasPendingRelease =
-    getPendingGateReleases().has(key) || getPendingGateMutexReleases().has(`${lockPath}.mutex`);
+    getPendingGateReleases().has(key) || getPendingGateMutexReleases().has(mutexPath);
   const pendingSuffix = hasPendingRelease
     ? `; retained pending gate release obligation is active for ${key} (retry required)`
     : "";
@@ -811,6 +1101,12 @@ function assertSqliteInodeOpenGateAllowed(
     const holderDesc = readHolderDescriptionBestEffort(lockPath);
     throw new Error(
       `SQLite database ${resolvedLocation} is fenced by an active exclusive commit gate ${lockPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Gate was NOT removed; stop and restart the owning OpenClaw process if its holder thread exited.`,
+    );
+  }
+  if (fs.existsSync(mutexPath)) {
+    const holderDesc = readHolderDescriptionBestEffort(mutexPath);
+    throw new Error(
+      `SQLite database ${resolvedLocation} is fenced by an active open-gate mutex ${mutexPath} (dev=${stat.dev}, ino=${stat.ino}, ${formatHolderDiagnostic(holderDesc)}${pendingSuffix}). Mutex was NOT removed; stop and restart the owning OpenClaw process if its holder thread exited.`,
     );
   }
 }
@@ -849,47 +1145,104 @@ export function openNodeSqliteDatabase(
   options?: NodeSqliteDatabaseOptions,
   expectedAdmissionIdentity?: string,
   exclusiveOpenGateToken?: symbol,
+  exclusiveBoundaryToken?: symbol,
 ): import("node:sqlite").DatabaseSync {
   const sqlite = requireNodeSqlite();
   // Callers may pass file: URIs or already-namespaced paths from specialized
   // resolvers; location normalization must remain idempotent for those forms.
   const resolvedLocation = resolveNodeSqliteLocation(location);
+  const fsPath = resolveFilesystemPathFromSqliteLocation(resolvedLocation);
+  const boundaryStateDir = fsPath ? resolveOpenClawStateDirFromSqlitePath(fsPath) : undefined;
+  let sharedBoundary: { release: () => void } | undefined;
   if (options?.open !== false) {
     assertSqliteInodeOpenGateAllowed(resolvedLocation, exclusiveOpenGateToken);
-  }
-  const identity =
-    options?.open === false
-      ? undefined
-      : prepareSqliteDatabaseAdmission(resolvedLocation, { create: options?.readOnly !== true });
-  if (
-    options?.open !== false &&
-    expectedAdmissionIdentity !== undefined &&
-    identity !== expectedAdmissionIdentity
-  ) {
-    throw new Error("SQLite staging database changed before native open");
-  }
-  const database = new sqlite.DatabaseSync(resolvedLocation, options ?? {});
-  if (database.isOpen) {
-    try {
-      bindSqliteDatabaseAdmission(database, identity);
-    } catch (error) {
-      database.close();
-      throw error;
+    if (boundaryStateDir) {
+      sharedBoundary = acquireStateDirPairBoundaryShared(
+        boundaryStateDir,
+        exclusiveBoundaryToken,
+        options?.readOnly === true,
+      );
     }
+  }
+  let database: import("node:sqlite").DatabaseSync;
+  try {
+    const identity =
+      options?.open === false
+        ? undefined
+        : prepareSqliteDatabaseAdmission(resolvedLocation, { create: options?.readOnly !== true });
+    if (
+      options?.open !== false &&
+      expectedAdmissionIdentity !== undefined &&
+      identity !== expectedAdmissionIdentity
+    ) {
+      throw new Error("SQLite staging database changed before native open");
+    }
+    database = new sqlite.DatabaseSync(resolvedLocation, options ?? {});
+    if (database.isOpen) {
+      try {
+        bindSqliteDatabaseAdmission(database, identity);
+      } catch (error) {
+        database.close();
+        throw error;
+      }
+    }
+  } catch (error) {
+    sharedBoundary?.release();
+    sharedBoundary = undefined;
+    throw error;
+  }
+  const releaseBoundary = () => {
+    sharedBoundary?.release();
+    sharedBoundary = undefined;
+  };
+  const origClose = database.close.bind(database);
+  database.close = () => {
+    try {
+      return origClose();
+    } finally {
+      releaseBoundary();
+    }
+  };
+  const origDispose: unknown = Reflect.get(database, Symbol.dispose);
+  if (typeof origDispose === "function") {
+    Reflect.set(database, Symbol.dispose, () => {
+      try {
+        Reflect.apply(origDispose, database, []);
+      } finally {
+        releaseBoundary();
+      }
+    });
   }
   database.open = () => {
     assertSqliteInodeOpenGateAllowed(resolvedLocation, exclusiveOpenGateToken);
-    const reopenedIdentity = prepareSqliteDatabaseAdmission(resolvedLocation, {
-      create: options?.readOnly !== true,
-    });
-    if (expectedAdmissionIdentity !== undefined && reopenedIdentity !== expectedAdmissionIdentity) {
-      throw new Error("SQLite staging database changed before native open");
-    }
-    sqlite.DatabaseSync.prototype.open.call(database);
+    const nextBoundary = boundaryStateDir
+      ? acquireStateDirPairBoundaryShared(
+          boundaryStateDir,
+          exclusiveBoundaryToken,
+          options?.readOnly === true,
+        )
+      : undefined;
     try {
-      bindSqliteDatabaseAdmission(database, reopenedIdentity);
+      const reopenedIdentity = prepareSqliteDatabaseAdmission(resolvedLocation, {
+        create: options?.readOnly !== true,
+      });
+      if (
+        expectedAdmissionIdentity !== undefined &&
+        reopenedIdentity !== expectedAdmissionIdentity
+      ) {
+        throw new Error("SQLite staging database changed before native open");
+      }
+      sqlite.DatabaseSync.prototype.open.call(database);
+      try {
+        bindSqliteDatabaseAdmission(database, reopenedIdentity);
+      } catch (error) {
+        origClose();
+        throw error;
+      }
+      sharedBoundary?.release();
+      sharedBoundary = nextBoundary;
     } catch (error) {
-      database.close();
+      nextBoundary?.release();
       throw error;
     }
   };
