@@ -893,18 +893,16 @@ it("holds unsettled paired captures with all in-product live replacement disable
     //    RETAINING verified backups in `settled` inventory and preserving unrelated handles!
     const realRm = fs.rmSync;
     vi.spyOn(fs, "rmSync").mockImplementation((target, opts) => {
-      if (String(target).endsWith("-openclaw.sqlite") || String(target).endsWith("committing")) {
+      if (String(target).endsWith(`${path.sep}manifest.json`)) {
         throw new Error("stop before cleanup");
       }
       return realRm(target, opts);
     });
     expect(() => completeNonTrialPairRollback(rollback, { warn: () => {} })).toThrow(
-      /HOLD: CLEANUP DEBT|stop before cleanup/i,
+      /HOLD:.*stop before cleanup/i,
     );
     vi.restoreAllMocks();
-    // Simulate clean pre-retirement crash after owning process exited: remove retiring/settled
-    // written by the injected cleanup fault and stamp a dead owner process incarnation.
-    fs.rmSync(path.join(rollback!.backupDir, "retiring"), { force: true });
+    // Simulate clean pre-settlement crash after owning process exited.
     fs.rmSync(path.join(rollback!.backupDir, "settled"), { force: true });
     for (const mf of [rollback!.manifestPath, path.join(rollback!.backupDir, "manifest.json")]) {
       const parsed = JSON.parse(fs.readFileSync(mf, "utf8")) as Record<string, unknown>;

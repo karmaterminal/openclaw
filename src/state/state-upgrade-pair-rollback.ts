@@ -27,6 +27,7 @@ import { truncateSqliteWal } from "../infra/sqlite-wal-checkpoint.js";
 import { closeOpenClawAgentDatabasesAsync } from "./openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseByPathAsync } from "./openclaw-state-db-cache.js";
 import type { DatabaseTarget } from "./state-upgrade-databases.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "./state-upgrade-replay.js";
 
 const PAIR_ROLLBACK_MANIFEST_NAME = ".upgrade-pair-rollback.json";
 const PAIR_ROLLBACK_INNER_MANIFEST_NAME = "manifest.json";
@@ -36,8 +37,8 @@ const PAIR_ROLLBACK_COMMIT_VERIFIED_NAME = "commit-verified";
 const PAIR_ROLLBACK_SEAL_VERIFIED_NAME = "seal-verified";
 const PAIR_ROLLBACK_COMMIT_REJECTED_NAME = "commit-rejected";
 const PAIR_ROLLBACK_RESTORING_NAME = "restoring";
-const PAIR_ROLLBACK_RETIRING_NAME = "retiring";
 const PAIR_ROLLBACK_DIR_PREFIX = ".upgrade-pair-rollback-";
+const PAIR_CAPTURE_FREE_SPACE_MARGIN_BYTES = 16n * 1024n * 1024n;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const BACKUP_FILE_RE = /^\d+-[^/\\]+$/u;
 
@@ -127,10 +128,6 @@ function resolveCommitRejectedPath(backupDir: string): string {
 
 function resolveRestoringPath(backupDir: string): string {
   return path.join(backupDir, PAIR_ROLLBACK_RESTORING_NAME);
-}
-
-function resolveRetiringPath(backupDir: string): string {
-  return path.join(backupDir, PAIR_ROLLBACK_RETIRING_NAME);
 }
 
 function resolveStateDirRestoringPath(stateDir: string): string {
@@ -386,7 +383,6 @@ function findDamagedMarkerReason(
     PAIR_ROLLBACK_SEAL_VERIFIED_NAME,
     PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
     PAIR_ROLLBACK_RESTORING_NAME,
-    PAIR_ROLLBACK_RETIRING_NAME,
   ] as const;
   for (const name of allNames) {
     if (classifyMarkerPath(path.join(backupDir, name)) === "malformed") {
@@ -397,7 +393,6 @@ function findDamagedMarkerReason(
     PAIR_ROLLBACK_COMMITTING_NAME,
     PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
     PAIR_ROLLBACK_RESTORING_NAME,
-    PAIR_ROLLBACK_RETIRING_NAME,
   ] as const;
   for (const name of manifestIdMarkers) {
     const markerPath = path.join(backupDir, name);
@@ -1132,19 +1127,47 @@ function assertOwnerMatchesCurrentProcess(
   return currentInstanceId;
 }
 
-function commitRunDurably(
+function assertCompletionEntryPreconditions(
   resolvedStateDir: string,
   manifest: PairRollbackManifest,
-  log?: { warn?: (message: string) => void },
-  held?: {
-    exclusiveBoundary: { token: symbol; assertHeld: () => void };
-    openGate: { token: symbol };
-    expectedIdentities: Map<string, { dev: bigint; ino: bigint }>;
-  },
-): Map<string, { dev: bigint; ino: bigint }> {
-  // Verify exact owning process incarnation and marker integrity BEFORE any filesystem
-  // write or lock acquisition so foreign/damaged calls fail closed with zero side effects.
-  assertOwnerMatchesCurrentProcess(manifest.ownerProcessInstanceId, manifest.backupDir);
+): string {
+  const currentInstanceId = assertOwnerMatchesCurrentProcess(
+    manifest.ownerProcessInstanceId,
+    manifest.backupDir,
+  );
+  // Verify BOTH durable on-disk manifests agree with the supplied handle's runId and owner
+  // incarnation BEFORE acquiring locks or mutating any marker (prevents forged/stale handles).
+  for (const durablePath of [
+    resolveManifestPath(resolvedStateDir),
+    resolveInnerManifestPath(manifest.backupDir),
+  ]) {
+    let durable: { runId?: unknown; ownerProcessInstanceId?: unknown };
+    try {
+      const stat = fs.lstatSync(durablePath);
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new Error("not a regular file");
+      }
+      durable = JSON.parse(fs.readFileSync(durablePath, "utf8")) as {
+        runId?: unknown;
+        ownerProcessInstanceId?: unknown;
+      };
+    } catch (error) {
+      throw new Error(
+        `HOLD: Durable paired upgrade manifest ${durablePath} is missing or invalid (${formatErrorMessage(error)}). Refusing completion with all files preserved; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
+        { cause: error },
+      );
+    }
+    const durableRunId = typeof durable.runId === "string" ? durable.runId : "invalid";
+    const durableOwner =
+      typeof durable.ownerProcessInstanceId === "string"
+        ? durable.ownerProcessInstanceId
+        : "unknown";
+    if (durableRunId !== manifest.runId || durableOwner !== currentInstanceId) {
+      throw new Error(
+        `HOLD: Durable manifest ${durablePath} disagrees with supplied completion handle (runId=${durableRunId}, owner=${durableOwner} vs current=${currentInstanceId}). Refusing completion with all files preserved; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
+      );
+    }
+  }
   const damagedMarkerReason = findDamagedMarkerReason(
     manifest.backupDir,
     manifest.runId,
@@ -1155,6 +1178,46 @@ function commitRunDurably(
       `HOLD: Damaged paired state upgrade record in ${manifest.backupDir}: ${damagedMarkerReason}. Refusing completion with manifests and pre-upgrade images preserved; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
     );
   }
+  // Refuse BEFORE any mutation if a `commit-rejected` tombstone or ANY existing commit/seal
+  // record (valid, malformed, or contradictory) is already present on disk. Never overwrite!
+  for (const preExistingName of [
+    PAIR_ROLLBACK_COMMIT_REJECTED_NAME,
+    PAIR_ROLLBACK_COMMITTED_NAME,
+    PAIR_ROLLBACK_COMMIT_VERIFIED_NAME,
+    PAIR_ROLLBACK_SEAL_VERIFIED_NAME,
+  ] as const) {
+    if (classifyMarkerPath(path.join(manifest.backupDir, preExistingName)) !== "absent") {
+      throw new Error(
+        `HOLD: Pre-existing ${preExistingName} record is present in ${manifest.backupDir}. Refusing completion before any mutation so existing evidence and backups are never overwritten; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
+      );
+    }
+  }
+  // Verify all backup images on disk before writing `committing` or publishing a seal.
+  const backupStatus = inspectBackupImagesStatus(manifest.entries);
+  if (
+    backupStatus.presentCount !== manifest.entries.length ||
+    backupStatus.verifiedCount !== manifest.entries.length
+  ) {
+    throw new Error(
+      `HOLD: Paired state upgrade backup verification failed before completion in ${manifest.backupDir} (${backupStatus.presentCount}/${manifest.entries.length} present, ${backupStatus.verifiedCount}/${manifest.entries.length} verified). Refusing completion with all remaining files preserved.`,
+    );
+  }
+  return currentInstanceId;
+}
+
+function commitRunDurably(
+  resolvedStateDir: string,
+  manifest: PairRollbackManifest,
+  log?: { warn?: (message: string) => void },
+  held?: {
+    exclusiveBoundary: { token: symbol; assertHeld: () => void };
+    openGate: { token: symbol };
+    expectedIdentities: Map<string, { dev: bigint; ino: bigint }>;
+  },
+): Map<string, { dev: bigint; ino: bigint }> {
+  // Verify exact owning process incarnation, durable manifests, markers, absence of
+  // pre-existing commit/rejection records, and backup integrity BEFORE any write.
+  assertCompletionEntryPreconditions(resolvedStateDir, manifest);
   const expectedIdentities =
     held?.expectedIdentities ?? assertLiveDestinationsMatch(manifest.entries);
   const committingPath = resolveCommittingPath(manifest.backupDir);
@@ -1458,14 +1521,14 @@ function writeSettledInventoryJson(
     presentCount: number;
     verifiedCount: number;
   },
-  options?: { cleanupDebt?: boolean; reason?: string },
+  completedBy: "owner" | "post-exit-settlement",
 ): void {
   const inventory = JSON.stringify({
     v: 1,
     runId: manifest.runId,
     settledAt: new Date().toISOString(),
-    cleanupDebt: options?.cleanupDebt === true,
-    ...(options?.reason ? { reason: options.reason } : {}),
+    completedBy,
+    backupsRetained: true,
     presentCount: status.presentCount,
     verifiedCount: status.verifiedCount,
     totalCount: status.items.length,
@@ -1475,176 +1538,35 @@ function writeSettledInventoryJson(
 }
 
 /**
- * Owner-bound post-commit backup retirement (under held exclusive boundary + open gates):
- * re-verifies owner incarnation, markers, all three agreeing seal records, live destinations,
- * and every backup image on disk BEFORE writing `retiring` or deleting anything. Any failure
- * after `retiring` writes a durable `settled` inventory marked `cleanupDebt: true` and throws
- * a named `HOLD: CLEANUP DEBT` error so half-retired archives are never reported clean.
- */
-function cleanupCommittedRunBestEffort(
-  resolvedStateDir: string,
-  manifest: PairRollbackManifest,
-  log?: { warn?: (message: string) => void },
-  label = "Paired state upgrade completed",
-  expectedIdentities?: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
-  assertBoundaryHeld?: () => void,
-): void {
-  assertBoundaryHeld?.();
-  assertOwnerMatchesCurrentProcess(manifest.ownerProcessInstanceId, manifest.backupDir);
-  const damagedMarkerReason = findDamagedMarkerReason(
-    manifest.backupDir,
-    manifest.runId,
-    resolvedStateDir,
-  );
-  if (damagedMarkerReason) {
-    throw new Error(
-      `HOLD: Damaged paired state upgrade record in ${manifest.backupDir}: ${damagedMarkerReason}. Refusing backup retirement with manifests and images preserved; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
-    );
-  }
-  const verified = readVerifiedCommittedRecord(
-    manifest.backupDir,
-    manifest.runId,
-    manifest.entries,
-  );
-  const postVerified =
-    verified &&
-    readVerifiedCommittedRecord(
-      manifest.backupDir,
-      manifest.runId,
-      manifest.entries,
-      resolveCommitVerifiedPath(manifest.backupDir),
-      { requireDirSynced: true },
-    );
-  const sealVerified =
-    postVerified &&
-    readVerifiedCommittedRecord(
-      manifest.backupDir,
-      manifest.runId,
-      manifest.entries,
-      resolveSealVerifiedPath(manifest.backupDir),
-      { requireDirSynced: true },
-    );
-  if (
-    !verified ||
-    !postVerified ||
-    !sealVerified ||
-    !committedRecordsAgree(verified, postVerified) ||
-    !committedRecordsAgree(verified, sealVerified)
-  ) {
-    throw new Error(
-      `HOLD: Paired state upgrade seal records in ${manifest.backupDir} are incomplete or disagree at retirement start. Refusing backup deletion with manifests and images preserved.`,
-    );
-  }
-  assertLiveDestinationsMatch(manifest.entries, expectedIdentities);
-  const preDeleteBackups = inspectBackupImagesStatus(manifest.entries);
-  if (
-    preDeleteBackups.presentCount !== manifest.entries.length ||
-    preDeleteBackups.verifiedCount !== manifest.entries.length
-  ) {
-    throw new Error(
-      `HOLD: Paired state upgrade backup verification failed before retirement in ${manifest.backupDir} (${preDeleteBackups.presentCount}/${manifest.entries.length} present, ${preDeleteBackups.verifiedCount}/${manifest.entries.length} verified). Refusing backup deletion with all remaining files preserved.`,
-    );
-  }
-  const rootRestoring = resolveStateDirRestoringPath(resolvedStateDir);
-  let retirementStarted = false;
-  try {
-    assertBoundaryHeld?.();
-    writeDurableMarker(
-      manifest.backupDir,
-      resolveRetiringPath(manifest.backupDir),
-      `${manifest.runId}\n`,
-    );
-    retirementStarted = true;
-    for (const entry of manifest.entries) {
-      assertBoundaryHeld?.();
-      fs.rmSync(entry.backup, { force: true });
-      fsyncPath(manifest.backupDir, true);
-    }
-    assertBoundaryHeld?.();
-    fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
-    assertBoundaryHeld?.();
-    fs.rmSync(rootRestoring, { force: true });
-    fsyncPath(resolvedStateDir, true);
-    assertBoundaryHeld?.();
-    fs.rmSync(resolveManifestPath(resolvedStateDir), { force: true });
-    fsyncPath(resolvedStateDir, true);
-    assertBoundaryHeld?.();
-    fs.rmSync(resolveInnerManifestPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
-    assertBoundaryHeld?.();
-    fs.rmSync(resolveCommittedPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveCommitVerifiedPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveSealVerifiedPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveRetiringPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
-    fs.rmdirSync(manifest.backupDir);
-    fsyncPath(resolvedStateDir, true);
-  } catch (error) {
-    const reason = formatErrorMessage(error);
-    if (retirementStarted && fs.existsSync(manifest.backupDir)) {
-      try {
-        const remainingStatus = inspectBackupImagesStatus(manifest.entries);
-        writeSettledInventoryJson(manifest, remainingStatus, {
-          cleanupDebt: true,
-          reason,
-        });
-      } catch {
-        // Best-effort inventory; the remaining archive directory without a clean settled
-        // file still surfaces as CLEANUP DEBT on subsequent Doctor inspection.
-      }
-    }
-    log?.warn?.(`${label}, but retirement of ${manifest.backupDir} failed: ${reason}`);
-    if (reason.startsWith("HOLD:")) {
-      throw error;
-    }
-    throw new Error(
-      `HOLD: CLEANUP DEBT: ${label}, but retirement of ${manifest.backupDir} did not finish (${reason}). Remaining archive files are preserved and inventoried for offline disposition; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
-      { cause: error },
-    );
-  }
-}
-
-/**
- * Pilot-safe sealed settlement: inspects actual on-disk backup presence AND verification
- * separately, writes the durable `settled` inventory BEFORE retiring inner manifest, root
- * restoring fence, or top manifest (wrapping every step in a named HOLD so any I/O failure
- * leaves a discoverable state), and retains remaining backup images on disk for attended
- * offline disposition.
+ * Unified RETAIN-ALL sealed settlement (used by BOTH normal owning-process completion and
+ * post-exit crash settlement): verifies live destinations, inspects actual on-disk backup
+ * presence AND SHA-256 verification separately, writes the durable `settled` inventory, and
+ * retires ONLY pending manifests/transient markers while RETAINING all backup images, seal
+ * records, and `backupDir` on disk. Re-checks `assertBoundaryHeld()` before EVERY single
+ * distinct filesystem effect and wraps every failure in a named `HOLD:`.
  */
 function settleSealedManifestRetainingBackups(
   resolvedStateDir: string,
   manifest: PairRollbackManifest,
-  log: { info: (message: string) => void; warn?: (message: string) => void },
+  log: { info?: (message: string) => void; warn?: (message: string) => void } | undefined,
   expectedIdentities: ReadonlyMap<string, { dev: bigint; ino: bigint }>,
   assertBoundaryHeld?: () => void,
+  completedBy: "owner" | "post-exit-settlement" = "post-exit-settlement",
 ): void {
   assertBoundaryHeld?.();
   assertLiveDestinationsMatch(manifest.entries, expectedIdentities);
   const backupStatus = inspectBackupImagesStatus(manifest.entries);
-  const hadRetiringMarker = hasRegularFile(resolveRetiringPath(manifest.backupDir));
-  const cleanupDebt = hadRetiringMarker || backupStatus.presentCount < manifest.entries.length;
   // Step 1: Write `settled` inventory BEFORE retiring any manifest or root fence.
   try {
     assertBoundaryHeld?.();
-    writeSettledInventoryJson(manifest, backupStatus, {
-      cleanupDebt,
-      ...(cleanupDebt
-        ? {
-            reason: hadRetiringMarker
-              ? "Interrupted during owner backup retirement"
-              : "One or more backup files missing at sealed settlement",
-          }
-        : {}),
-    });
+    writeSettledInventoryJson(manifest, backupStatus, completedBy);
   } catch (error) {
     const reason = formatErrorMessage(error);
     if (reason.startsWith("HOLD:")) {
       throw error;
     }
     throw new Error(
-      `HOLD: Failed to publish settled backup inventory in ${manifest.backupDir} (${reason}). Manifests, restoring fence, and remaining backup files are preserved.`,
+      `HOLD: Failed to publish settled backup inventory in ${manifest.backupDir} (${reason}). Manifests, restoring fence, and all backup files are preserved.`,
       { cause: error },
     );
   }
@@ -1661,7 +1583,7 @@ function settleSealedManifestRetainingBackups(
       throw error;
     }
     throw new Error(
-      `HOLD: Failed to remove inner manifest ${innerManifestPath} (${reason}). Root fence, top manifest, settled inventory, and remaining backups in ${manifest.backupDir} are preserved.`,
+      `HOLD: Failed to remove inner manifest ${innerManifestPath} (${reason}). Root fence, top manifest, settled inventory, and all backups in ${manifest.backupDir} are preserved.`,
       { cause: error },
     );
   }
@@ -1678,26 +1600,45 @@ function settleSealedManifestRetainingBackups(
       throw error;
     }
     throw new Error(
-      `HOLD: Failed to retire restoring fence ${rootRestoring} (${reason}). Top manifest and backups in ${manifest.backupDir} are preserved so recovery remains discoverable.`,
+      `HOLD: Failed to retire restoring fence ${rootRestoring} (${reason}). Top manifest and all backups in ${manifest.backupDir} are preserved so recovery remains discoverable.`,
       { cause: error },
     );
   }
-  // Step 4: Remove inner transient markers (restoring/committing/retiring).
-  try {
-    assertBoundaryHeld?.();
-    fs.rmSync(resolveRestoringPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveCommittingPath(manifest.backupDir), { force: true });
-    fs.rmSync(resolveRetiringPath(manifest.backupDir), { force: true });
-    fsyncPath(manifest.backupDir, true);
-  } catch (error) {
-    const reason = formatErrorMessage(error);
-    if (reason.startsWith("HOLD:")) {
-      throw error;
+  // Step 4a: Remove inner `restoring` marker (distinct effect with its own boundary check).
+  const innerRestoring = resolveRestoringPath(manifest.backupDir);
+  if (fs.existsSync(innerRestoring)) {
+    try {
+      assertBoundaryHeld?.();
+      fs.rmSync(innerRestoring, { force: true });
+      fsyncPath(manifest.backupDir, true);
+    } catch (error) {
+      const reason = formatErrorMessage(error);
+      if (reason.startsWith("HOLD:")) {
+        throw error;
+      }
+      throw new Error(
+        `HOLD: Failed to remove inner restoring marker ${innerRestoring} (${reason}). Top manifest and all backups are preserved so settlement remains retryable.`,
+        { cause: error },
+      );
     }
-    throw new Error(
-      `HOLD: Failed to remove transient markers in ${manifest.backupDir} (${reason}). Top manifest and backups are preserved so settlement remains retryable.`,
-      { cause: error },
-    );
+  }
+  // Step 4b: Remove inner `committing` marker (distinct effect with its own boundary check).
+  const innerCommitting = resolveCommittingPath(manifest.backupDir);
+  if (fs.existsSync(innerCommitting)) {
+    try {
+      assertBoundaryHeld?.();
+      fs.rmSync(innerCommitting, { force: true });
+      fsyncPath(manifest.backupDir, true);
+    } catch (error) {
+      const reason = formatErrorMessage(error);
+      if (reason.startsWith("HOLD:")) {
+        throw error;
+      }
+      throw new Error(
+        `HOLD: Failed to remove inner committing marker ${innerCommitting} (${reason}). Top manifest and all backups are preserved so settlement remains retryable.`,
+        { cause: error },
+      );
+    }
   }
   // Step 5: Remove top manifest LAST.
   const topManifestPath = resolveManifestPath(resolvedStateDir);
@@ -1711,12 +1652,12 @@ function settleSealedManifestRetainingBackups(
       throw error;
     }
     throw new Error(
-      `HOLD: Failed to remove top manifest ${topManifestPath} (${reason}). Settled inventory and backups in ${manifest.backupDir} are preserved so settlement remains retryable.`,
+      `HOLD: Failed to remove top manifest ${topManifestPath} (${reason}). Settled inventory and all backups in ${manifest.backupDir} are preserved so settlement remains retryable.`,
       { cause: error },
     );
   }
-  log.info(
-    `Settled sealed paired upgrade ${manifest.runId} for admission (${backupStatus.presentCount}/${backupStatus.items.length} backup files present, ${backupStatus.verifiedCount}/${backupStatus.items.length} verified in ${manifest.backupDir}${cleanupDebt ? "; CLEANUP DEBT recorded" : ""}; see settled inventory for offline disposition).`,
+  log?.info?.(
+    `Settled sealed paired upgrade ${manifest.runId} for admission (${backupStatus.presentCount}/${backupStatus.items.length} backup files present, ${backupStatus.verifiedCount}/${backupStatus.items.length} verified, retained in ${manifest.backupDir}; see settled inventory).`,
   );
 }
 
@@ -1868,6 +1809,37 @@ export function hasPendingNonTrialPairRollback(stateDir: string): boolean {
   return findInnerManifestPath(resolvedStateDir) !== undefined;
 }
 
+function assertSufficientFreeSpaceForPairCapture(
+  resolvedStateDir: string,
+  sqliteTargets: readonly PairRollbackTarget[],
+): void {
+  let totalPairBytes = 0n;
+  for (const target of sqliteTargets) {
+    for (const candidate of [target.path, `${target.path}-wal`, `${target.path}-journal`]) {
+      const st = fs.statSync(candidate, { bigint: true, throwIfNoEntry: false });
+      if (st?.isFile()) {
+        totalPairBytes += st.size;
+      }
+    }
+  }
+  const requiredBytes = totalPairBytes * 2n + PAIR_CAPTURE_FREE_SPACE_MARGIN_BYTES;
+  let availableBytes: bigint;
+  try {
+    const stats = fs.statfsSync(resolvedStateDir, { bigint: true });
+    availableBytes = stats.bavail * stats.bsize;
+  } catch (error) {
+    throw new Error(
+      `HOLD: Cannot verify free disk space in ${resolvedStateDir} before paired backup capture (${formatErrorMessage(error)}). Refusing capture without creating archive directory.`,
+      { cause: error },
+    );
+  }
+  if (availableBytes < requiredBytes) {
+    throw new Error(
+      `HOLD: Insufficient free disk space in ${resolvedStateDir} for RETAIN-ALL paired backup capture (available=${availableBytes.toString()} bytes, required=${requiredBytes.toString()} bytes for pair=${totalPairBytes.toString()} bytes + headroom). Free disk space before retrying; no backups were deleted or created.`,
+    );
+  }
+}
+
 export async function captureNonTrialPairRollback(
   stateDir: string,
   targets: readonly PairRollbackTarget[],
@@ -1886,9 +1858,10 @@ export async function captureNonTrialPairRollback(
   if (sqliteTargets.length < 2) {
     return undefined;
   }
-  // Prove Linux process incarnation BEFORE creating `backupDir` so non-Linux or
-  // unprovable-incarnation calls fail closed with zero filesystem side effects!
+  // Prove Linux process incarnation AND sufficient free space BEFORE creating `backupDir`
+  // so non-Linux, unprovable-incarnation, or low-headroom calls fail closed with zero side effects!
   const ownerProcessInstanceId = getCurrentSqliteOpenGateProcessInstanceId();
+  assertSufficientFreeSpaceForPairCapture(resolvedStateDir, sqliteTargets);
   const runId = randomUUID();
   const backupDir = path.join(resolvedStateDir, `${PAIR_ROLLBACK_DIR_PREFIX}${runId}`);
   const manifestPath = resolveManifestPath(resolvedStateDir);
@@ -2083,93 +2056,66 @@ function classifyNonTrialPairRollbackState(stateDir: string): NonTrialPairRollba
   return { kind: "pre-commit", backupDir: manifest.backupDir, pairPaths };
 }
 
-function inspectNonTrialPairRollbackCleanupDebt(stateDir: string): string | undefined {
-  const resolvedStateDir = path.resolve(stateDir);
-  let entries: string[];
+function findPendingReleaseIdentitiesForStateDir(resolvedStateDir: string): {
+  matchingKeys: string[];
+  matchingIdentities: Array<{ dev: bigint; ino: bigint }>;
+  unrelatedKeys: string[];
+} {
+  const allPending = listPendingSqliteInodeOpenGateReleaseKeys();
+  if (allPending.length === 0) {
+    return { matchingKeys: [], matchingIdentities: [], unrelatedKeys: [] };
+  }
+  const stateDirInodes = new Map<string, { dev: bigint; ino: bigint }>();
+  const addIfExists = (dbPath: string) => {
+    const st = fs.statSync(dbPath, { bigint: true, throwIfNoEntry: false });
+    if (st?.isFile()) {
+      stateDirInodes.set(`${st.dev}:${st.ino}`, { dev: st.dev, ino: st.ino });
+    }
+  };
+  addIfExists(path.join(resolvedStateDir, "state", "openclaw.sqlite"));
+  const agentsDir = path.join(resolvedStateDir, "agents");
   try {
-    entries = fs.readdirSync(resolvedStateDir);
-  } catch (error) {
-    if (hasErrnoCode(error, "ENOENT")) {
-      return undefined;
-    }
-    return `HOLD: CLEANUP DEBT: Cannot inspect ${resolvedStateDir} for half-retired paired upgrade archives (${formatErrorMessage(error)}).`;
-  }
-  const debtDetails: string[] = [];
-  for (const name of entries.toSorted()) {
-    if (!name.startsWith(PAIR_ROLLBACK_DIR_PREFIX)) {
-      continue;
-    }
-    const candidateRunId = name.slice(PAIR_ROLLBACK_DIR_PREFIX.length);
-    if (!UUID_RE.test(candidateRunId)) {
-      continue;
-    }
-    const candidateDir = path.join(resolvedStateDir, name);
-    const dirStat = fs.lstatSync(candidateDir, { throwIfNoEntry: false });
-    if (!dirStat?.isDirectory() || dirStat.isSymbolicLink()) {
-      continue;
-    }
-    const retiringPresent = classifyMarkerPath(resolveRetiringPath(candidateDir)) !== "absent";
-    const settledPath = resolveSettledPath(candidateDir);
-    const settledClass = classifyMarkerPath(settledPath);
-    if (retiringPresent) {
-      debtDetails.push(
-        `${candidateDir} (interrupted during backup retirement; retiring marker present)`,
-      );
-      continue;
-    }
-    if (settledClass === "malformed") {
-      debtDetails.push(`${candidateDir} (malformed settled inventory)`);
-      continue;
-    }
-    if (settledClass === "regular") {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(settledPath, "utf8")) as {
-          cleanupDebt?: boolean;
-          presentCount?: number;
-          verifiedCount?: number;
-          totalCount?: number;
-          reason?: string;
-        };
-        if (parsed.cleanupDebt === true) {
-          debtDetails.push(
-            `${candidateDir} (partial-retirement cleanup debt: ${parsed.presentCount ?? "?"}/${parsed.totalCount ?? "?"} present, ${parsed.verifiedCount ?? "?"}/${parsed.totalCount ?? "?"} verified${parsed.reason ? `; ${parsed.reason}` : ""})`,
-          );
-        }
-      } catch {
-        debtDetails.push(`${candidateDir} (unreadable settled inventory)`);
+    if (fs.existsSync(agentsDir)) {
+      for (const agentId of fs.readdirSync(agentsDir)) {
+        addIfExists(path.join(agentsDir, agentId, "agent", "openclaw-agent.sqlite"));
       }
-      continue;
     }
-    // No `settled` inventory: if the directory still contains any archive files (e.g. killed
-    // mid-retirement after manifests were removed), surface it as CLEANUP DEBT!
-    let innerFiles: string[];
-    try {
-      innerFiles = fs.readdirSync(candidateDir).toSorted();
-    } catch {
-      debtDetails.push(`${candidateDir} (unreadable archive directory)`);
-      continue;
-    }
-    if (innerFiles.length > 0) {
-      debtDetails.push(
-        `${candidateDir} (half-retired archive with no settled inventory; remaining files: ${innerFiles.join(", ")})`,
-      );
+  } catch {
+    // Best-effort agent DB scan; manifest entries cover explicit paths when present.
+  }
+  const matchingKeys: string[] = [];
+  const matchingIdentities: Array<{ dev: bigint; ino: bigint }> = [];
+  const unrelatedKeys: string[] = [];
+  for (const key of allPending) {
+    const id = stateDirInodes.get(key);
+    if (id) {
+      matchingKeys.push(key);
+      matchingIdentities.push(id);
+    } else {
+      unrelatedKeys.push(key);
     }
   }
-  if (debtDetails.length === 0) {
-    return undefined;
-  }
-  return `HOLD: CLEANUP DEBT: Half-retired paired state upgrade archive(s) detected: ${debtDetails.join("; ")}. The committed live database pair was not rolled back; reconcile and retire the remaining archive files offline per ${MANUAL_OFFLINE_RECOVERY_DOC}.`;
+  return { matchingKeys, matchingIdentities, unrelatedKeys };
 }
 
 export function inspectPendingNonTrialPairRollbackHold(stateDir: string): string | undefined {
-  const classified = classifyNonTrialPairRollbackState(stateDir);
+  const resolvedStateDir = path.resolve(stateDir);
+  const classified = classifyNonTrialPairRollbackState(resolvedStateDir);
   if (classified.kind === "hold") {
     return classified.reason;
   }
   if (classified.kind === "ambiguous" || classified.kind === "pre-commit") {
     return `HOLD: Unsettled paired state upgrade detected in ${classified.backupDir} (pair: ${classified.pairPaths}; state=${classified.kind}). In-product automated restore is disabled for this pilot; stop and inhibit relaunch of ALL state-directory users (Gateway, Doctor, CLI, worker hosts, native apps) and follow the manual offline recovery procedure in ${MANUAL_OFFLINE_RECOVERY_DOC}.`;
   }
-  return inspectNonTrialPairRollbackCleanupDebt(stateDir);
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(resolvedStateDir);
+  if (historicalHold) {
+    return historicalHold;
+  }
+  const { matchingKeys } = findPendingReleaseIdentitiesForStateDir(resolvedStateDir);
+  if (matchingKeys.length > 0) {
+    return `HOLD: Pending SQLite open-gate release obligation(s) (${matchingKeys.join(", ")}) still fence database(s) in ${resolvedStateDir}. Retry release or stop and restart the owning OpenClaw process.`;
+  }
+  return undefined;
 }
 
 export async function restoreNonTrialPairRollback(
@@ -2185,10 +2131,19 @@ export async function restoreNonTrialPairRollback(
         `HOLD: Standalone restoring fence ${PAIR_ROLLBACK_STATE_DIR_RESTORING_NAME} is present in ${resolvedStateDir} without a rollback manifest. Activation stays stopped; follow ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
       );
     }
-    const unrelatedPending = listPendingSqliteInodeOpenGateReleaseKeys();
-    if (unrelatedPending.length > 0) {
+    const pending = findPendingReleaseIdentitiesForStateDir(resolvedStateDir);
+    if (pending.matchingIdentities.length > 0) {
+      retryPendingSqliteInodeOpenGateReleases(pending.matchingIdentities);
+      const stillPending = findPendingReleaseIdentitiesForStateDir(resolvedStateDir);
+      if (stillPending.matchingKeys.length > 0) {
+        throw new Error(
+          `HOLD: Pending SQLite open-gate release obligation(s) (${stillPending.matchingKeys.join(", ")}) still fence database(s) in ${resolvedStateDir} after retry. Stop and restart the owning OpenClaw process.`,
+        );
+      }
+    }
+    if (pending.unrelatedKeys.length > 0) {
       log.warn?.(
-        `Unrelated pending SQLite open-gate releases remain tracked for retry (${unrelatedPending.join(", ")}); not blocking ${resolvedStateDir}.`,
+        `Unrelated pending SQLite open-gate releases remain tracked for retry (${pending.unrelatedKeys.join(", ")}); not blocking ${resolvedStateDir}.`,
       );
     }
     return false;
@@ -2282,7 +2237,9 @@ export async function restoreNonTrialPairRollback(
       verifyCommittedLiveDatabasePair(
         sealVerified.entries,
         {
-          requireExactCommittedBytes: isAmbiguousCommitRun(manifest.backupDir),
+          requireExactCommittedBytes:
+            isAmbiguousCommitRun(manifest.backupDir) &&
+            !hasRegularFile(resolveSettledPath(manifest.backupDir)),
         },
         boundary.token,
       );
@@ -2322,27 +2279,15 @@ export async function restoreNonTrialPairRollback(
 
 export function completeNonTrialPairRollback(
   rollback: NonTrialPairRollback | undefined,
-  log?: { warn?: (message: string) => void },
+  log?: { info?: (message: string) => void; warn?: (message: string) => void },
 ): void {
   if (!rollback) {
     return;
   }
   const resolvedStateDir = path.resolve(rollback.stateDir);
-  // Validate exact owning process incarnation and marker integrity BEFORE taking locks or writing.
-  assertOwnerMatchesCurrentProcess(
-    rollback.manifest.ownerProcessInstanceId,
-    rollback.manifest.backupDir,
-  );
-  const damagedMarkerReason = findDamagedMarkerReason(
-    rollback.manifest.backupDir,
-    rollback.manifest.runId,
-    resolvedStateDir,
-  );
-  if (damagedMarkerReason) {
-    throw new Error(
-      `HOLD: Damaged paired state upgrade record in ${rollback.manifest.backupDir}: ${damagedMarkerReason}. Refusing completion with manifests and pre-upgrade images preserved; see ${MANUAL_OFFLINE_RECOVERY_DOC}.`,
-    );
-  }
+  // Validate exact owning process incarnation, durable manifests, markers, absence of
+  // pre-existing commit/rejection records, and backup integrity BEFORE taking locks or writing.
+  assertCompletionEntryPreconditions(resolvedStateDir, rollback.manifest);
   const expectedIdentities = assertLiveDestinationsMatch(rollback.manifest.entries);
   const exclusiveBoundary = acquireStateDirPairBoundaryExclusive(resolvedStateDir);
   let openGate: { token: symbol; release: () => void };
@@ -2358,13 +2303,15 @@ export function completeNonTrialPairRollback(
       openGate,
       expectedIdentities,
     });
-    cleanupCommittedRunBestEffort(
+    // RETAIN-ALL: settle pending manifests while RETAINING all backup images, seal records,
+    // and backupDir on disk with a durable `settled` inventory.
+    settleSealedManifestRetainingBackups(
       resolvedStateDir,
       rollback.manifest,
       log,
-      "Paired state upgrade completed",
       verifiedIdentities,
       exclusiveBoundary.assertHeld,
+      "owner",
     );
   } finally {
     try {

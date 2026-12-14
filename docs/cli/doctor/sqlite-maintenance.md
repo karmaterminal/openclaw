@@ -97,14 +97,14 @@ authorization to overwrite either live database.
    - **Branch A — Valid, agreeing seal (`committed`, `commit-verified`, and
      `seal-verified` all present, valid, and agreeing on common fields)**:
      compare the common pair-binding fields (`v`, `runId`, and for each
-     `entries[]` item: `live`, `physicalLive`, `backup`, `size`, `sha256`,
-     `liveDev`, `liveIno`, `liveSize`, `liveSha256`) across all three files,
-     and verify `dirSynced === true` and `payloadSha256` on `commit-verified`
-     and `seal-verified` (note: `committed` intentionally omits `dirSynced`
-     and `payloadSha256`; do **not** compare whole-file JSON equality). **DO
-     NOT overwrite either live database.** Verify live destinations and
-     integrity, and let `openclaw doctor` / Gateway settle the manifest
-     (retaining backups).
+     `entries[]` item: `physicalLive`, `backupSha256`, `liveDev`, `liveIno`,
+     `liveSize`, `liveSha256`) across all three files, and verify
+     `dirSynced === true` and `payloadSha256` on `commit-verified` and
+     `seal-verified` (note: `committed` intentionally omits `dirSynced` and
+     `payloadSha256`; do **not** compare whole-file JSON equality). **DO NOT
+     overwrite either live database.** Verify live destinations and integrity,
+     and let `openclaw doctor` / Gateway settle the manifest (retaining both
+     backup images and seal records with a `settled` inventory).
    - **Branch B — Contradictory seal, partial seal (`committed` without both
      verified records or vice versa), `commit-rejected`, wrong-run marker, or
      any uncertainty**: **DO NOT overwrite either live database.** Keep all
@@ -113,17 +113,11 @@ authorization to overwrite either live database.
      contradiction)**: verify every backup file's byte size and SHA-256 checksum
      against `manifest.json`, and verify every destination `physicalLive` path
      (real regular file, not a symlink) before proceeding to step 3.
-   - **Branch D — Half-retired `CLEANUP DEBT` archive (`.upgrade-pair-rollback-<runId>/`
-     containing `retiring`, `settled` with `"cleanupDebt": true`, or leftover
-     archive files without a clean `settled` inventory)**: **DO NOT overwrite
-     either live database** (the live pair already committed). Verify live
-     database integrity (`PRAGMA integrity_check`), reconcile remaining files
-     in the archive directory, and remove the archive directory offline.
-   - **Branch E — Orphan `<state-dir>/.upgrade-pair-rollback-restoring` fence
-     (no manifest) or historical `.openclaw-upgrade-work-*/plan.json`**: stop
-     and escalate with all files preserved; inspect the live pair offline
-     (`PRAGMA integrity_check` and pair-level schema coherence) before removing
-     any fence or work directory.
+   - **Branch D — Orphan `<state-dir>/.upgrade-pair-rollback-restoring` fence
+     (no manifest) or historical `.upgrade-*/plan.json` (readable or
+     unreadable)**: stop and escalate with all files preserved; inspect the live
+     pair offline (`PRAGMA integrity_check` and pair-level schema coherence)
+     before removing any fence or work directory.
    - **Operator boundary-file constraint**: never unlink, replace, rename away,
      or restore over `<state-dir>/.openclaw-pair-boundary.sqlite` (created
      `0600`, never deleted by OpenClaw) while any cooperating participant is
@@ -153,20 +147,23 @@ authorization to overwrite either live database.
    - Run `openclaw doctor` to confirm clean health with no `HOLD`, then
      unmask/re-enable service management and start the Gateway.
 
-### Retiring retained sealed backups offline
+### Retained backups (RETAIN-ALL pilot policy)
 
-When a sealed pair is settled after owning-process exit, its backup directory
-remains under `<state-dir>/.upgrade-pair-rollback-<runId>/` alongside a
-`settled` JSON inventory (recording `present` and `verified` status separately
-for each image) and does not block admission or future migrations. During an
-offline maintenance window with all state-directory users stopped and relaunch
-inhibited:
+In this pilot, **every** paired upgrade completion and post-exit settlement
+**retains** both backup images and all three seal records under
+`<state-dir>/.upgrade-pair-rollback-<runId>/` alongside a durable `settled`
+JSON inventory (recording `present` and `verified` status separately for each
+image). OpenClaw performs **no** in-product backup deletion, automatic expiry,
+pressure purge, or fallback deletion, and settled archives do not block
+admission or future migrations. Before each new capture, OpenClaw checks free
+space (`>= 2x pair size + 16 MiB` headroom) and refuses with a named `HOLD`
+before creating the archive directory if headroom is insufficient.
 
-1. Reconcile the `settled` inventory against the actual files in
-   `.upgrade-pair-rollback-<runId>/` (checking presence, size, and SHA-256).
-2. Verify the live state and agent databases pass `PRAGMA integrity_check`.
-3. Archive or remove only the reconciled `.upgrade-pair-rollback-<runId>/`
-   directory (never touch live databases or their sidecars).
+> **Offline archive deletion status**: manual offline deletion of retained
+> `.upgrade-pair-rollback-<runId>/` archives is **not yet an approved deletion
+> route**; it is pending a separate reviewed offline archival/cleanup procedure.
+> Until that procedure is approved, retain all `settled` archive directories and
+> monitor disk headroom against the pilot Disk Card stop threshold.
 
 Note: Process-scoped SQLite open-gate filenames in the process-wide gate
 directory require Linux `/proc/self/stat` (`<pid>-<startTicks>`) and

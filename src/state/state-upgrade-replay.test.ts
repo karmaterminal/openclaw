@@ -55,26 +55,25 @@ it("replays a shipped plan replacing SQLite, adding a sidecar, and removing an o
   };
   fs.writeFileSync(path.join(workDir, "plan.json"), JSON.stringify(plan));
 
-  await expect(
-    replayInterruptedStateUpgrade(env, stateDir, { info: () => {} }),
-  ).resolves.toBeUndefined();
+  // Ruled fallback (R41/R42): historical copy-and-swap plans MUST HOLD before any rename,
+  // sidecar add, or obsolete removal, preserving the live DB, plan, and all shadow files.
+  await expect(replayInterruptedStateUpgrade(env, stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD:.*Historical interrupted copy-and-swap/i,
+  );
 
-  using recovered = new DatabaseSync(live, { readOnly: true });
-  expect(recovered.prepare("SELECT value FROM markers").all()).toEqual([{ value: "upgraded" }]);
-  expect(recovered.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
-  using preserved = new DatabaseSync(`${live}.pre-${appVersion}`, { readOnly: true });
-  expect(preserved.prepare("SELECT value FROM markers").all()).toEqual([{ value: "original" }]);
-  expect(fs.readFileSync(sidecar, "utf8")).toBe('{"upgraded":true}');
-  expect(fs.existsSync(removed)).toBe(false);
-  expect(fs.existsSync(workDir)).toBe(false);
-  expect(
-    JSON.parse(
-      fs.readFileSync(path.join(stateDir, `${APPLIED_UPGRADE_PREFIX}${appVersion}.json`), "utf8"),
-    ),
-  ).toEqual(plan);
+  using intact = new DatabaseSync(live, { readOnly: true });
+  expect(intact.prepare("SELECT value FROM markers").all()).toEqual([{ value: "original" }]);
+  expect(intact.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+  expect(fs.existsSync(`${live}.pre-${appVersion}`)).toBe(false);
+  expect(fs.existsSync(sidecar)).toBe(false);
+  expect(fs.existsSync(removed)).toBe(true);
+  expect(fs.existsSync(path.join(workDir, "plan.json"))).toBe(true);
+  expect(fs.existsSync(path.join(stateDir, `${APPLIED_UPGRADE_PREFIX}${appVersion}.json`))).toBe(
+    false,
+  );
 });
 
-it("retains the WAL commit from a shipped interrupted plan before the startup guard", async () => {
+it("refuses with named HOLD before the startup guard on a shipped interrupted WAL plan while preserving the staged commit", async () => {
   vi.spyOn(processRole, "getDatabaseProcessRole").mockReturnValue("gateway");
   const root = dirs.make("state-upgrade-replay-");
   const stateDir = path.join(root, "state");
@@ -127,60 +126,34 @@ it("retains the WAL commit from a shipped interrupted plan before the startup gu
     ],
   };
   fs.writeFileSync(path.join(workDir, "plan.json"), JSON.stringify(plan));
-  // Exact interruption point: applyPlan already preserved/removed the WAL and
-  // removed SHM, but has not renamed the coherent staged database into place.
   fs.linkSync(`${live}-wal`, `${live}-wal.pre-${appVersion}`);
   fs.rmSync(`${live}-wal`);
   fs.rmSync(`${live}-shm`);
-  {
-    using original = new DatabaseSync(live, { readOnly: true });
-    expect(
-      original
-        .prepare("SELECT value_json FROM config_machine_state WHERE state_key = 'replay.committed'")
-        .get(),
-    ).toBeUndefined();
-    using staged = new DatabaseSync(next, { readOnly: true });
-    expect(
-      staged
-        .prepare("SELECT value_json FROM config_machine_state WHERE state_key = 'replay.committed'")
-        .get(),
-    ).toEqual({ value_json: '"committed-before-crash"' });
-  }
 
-  await withLiveStateReads(async () => {
-    await upgradeStateOnGatewayStart(env, () => {
-      using settled = new DatabaseSync(live, { readOnly: true });
-      expect(
-        settled
-          .prepare(
-            "SELECT value_json FROM config_machine_state WHERE state_key = 'replay.committed'",
-          )
-          .get(),
-      ).toEqual({ value_json: '"committed-before-crash"' });
-      return false;
-    });
-  });
+  let guardCalled = false;
+  await expect(
+    withLiveStateReads(async () => {
+      await upgradeStateOnGatewayStart(env, () => {
+        guardCalled = true;
+        return false;
+      });
+    }),
+  ).rejects.toThrow(/HOLD:.*Historical interrupted copy-and-swap/i);
+  expect(guardCalled).toBe(false);
   await closeOpenClawStateDatabaseAsync();
-  using recovered = new DatabaseSync(live, { readOnly: true });
+  // Both the staged WAL commit and the preserved pre-upgrade WAL remain intact for offline recovery.
+  using staged = new DatabaseSync(next, { readOnly: true });
   expect(
-    recovered
+    staged
       .prepare("SELECT value_json FROM config_machine_state WHERE state_key = 'replay.committed'")
       .get(),
   ).toEqual({ value_json: '"committed-before-crash"' });
-  expect(recovered.prepare("PRAGMA user_version").get()).toEqual({
-    user_version: OPENCLAW_STATE_SCHEMA_VERSION,
-  });
-  expect(
-    recovered.prepare("SELECT schema_version FROM schema_meta WHERE meta_key = 'primary'").get(),
-  ).toEqual({ schema_version: OPENCLAW_STATE_SCHEMA_VERSION });
-  expect(recovered.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
-  expect(fs.readdirSync(stateDir).filter((name) => name.startsWith(".upgrade-"))).toEqual([]);
-  expect(
-    JSON.parse(fs.readFileSync(path.join(stateDir, `.upgraded-${appVersion}.json`), "utf8")),
-  ).toEqual(plan);
+  expect(fs.existsSync(`${live}-wal.pre-${appVersion}`)).toBe(true);
+  expect(fs.existsSync(path.join(workDir, "plan.json"))).toBe(true);
+  expect(fs.existsSync(path.join(stateDir, `.upgraded-${appVersion}.json`))).toBe(false);
 });
 
-it("settles prior durable config intent before asking a guard that refuses the new start", async () => {
+it("refuses with named HOLD before asking the startup guard when a historical config plan exists", async () => {
   const stateDir = dirs.make("state-upgrade-replay-guard-");
   const env = {
     OPENCLAW_STATE_DIR: stateDir,
@@ -201,14 +174,58 @@ it("settles prior durable config intent before asking a guard that refuses the n
   );
 
   let guarded = false;
-  await upgradeStateOnGatewayStart(env, (start) => {
-    guarded = true;
-    expect(start).toEqual({ configExists: true, mode: "local" });
-    return false;
-  });
-
-  expect(guarded).toBe(true);
-  expect(fs.readFileSync(env.OPENCLAW_CONFIG_PATH, "utf8")).toBe(settled);
-  expect(fs.existsSync(workDir)).toBe(false);
+  await expect(
+    upgradeStateOnGatewayStart(env, () => {
+      guarded = true;
+      return false;
+    }),
+  ).rejects.toThrow(/HOLD:.*Historical interrupted copy-and-swap/i);
+  expect(guarded).toBe(false);
+  expect(fs.readFileSync(env.OPENCLAW_CONFIG_PATH, "utf8")).toBe("{ interrupted config");
+  expect(fs.readFileSync(next, "utf8")).toBe(settled);
+  expect(fs.existsSync(path.join(workDir, "plan.json"))).toBe(true);
   expect(fs.existsSync(path.join(stateDir, "state", "openclaw.sqlite"))).toBe(false);
+});
+
+it("refuses with named HOLD (never silently proceeding) when reading a historical plan.json fails with EIO or invalid JSON (R42-3)", async () => {
+  const { inspectPendingNonTrialPairRollbackHold } =
+    await import("./state-upgrade-pair-rollback.js");
+  const stateDir = dirs.make("state-upgrade-replay-read-eio-");
+  const env = {
+    OPENCLAW_STATE_DIR: stateDir,
+    OPENCLAW_CONFIG_PATH: path.join(stateDir, "openclaw.json"),
+  };
+  const workDir = path.join(stateDir, `${UPGRADE_WORK_PREFIX}2026.11.10-123-456`);
+  fs.mkdirSync(workDir, { recursive: true });
+  const planPath = path.join(workDir, "plan.json");
+  fs.writeFileSync(planPath, JSON.stringify({ appVersion: "2026.11.10", ops: [] }));
+
+  // 1. EIO reading valid plan.json -> named HOLD before startup guard or admission!
+  const realRead = fs.readFileSync;
+  vi.spyOn(fs, "readFileSync").mockImplementation(((...args: unknown[]) => {
+    if (String(args[0]) === planPath) {
+      throw Object.assign(new Error("EIO: plan.json read failed"), { code: "EIO" });
+    }
+    return (realRead as (...a: unknown[]) => unknown)(...args);
+  }) as typeof fs.readFileSync);
+  try {
+    let guardCalled = false;
+    await expect(
+      upgradeStateOnGatewayStart(env, () => {
+        guardCalled = true;
+        return false;
+      }),
+    ).rejects.toThrow(/HOLD:.*unreadable.*EIO/i);
+    expect(guardCalled).toBe(false);
+    expect(inspectPendingNonTrialPairRollbackHold(stateDir)).toMatch(/HOLD:.*unreadable.*EIO/i);
+  } finally {
+    vi.restoreAllMocks();
+  }
+
+  // 2. Malformed JSON in plan.json -> named HOLD (preserved on disk)!
+  fs.writeFileSync(planPath, "{corrupt-plan-json");
+  await expect(replayInterruptedStateUpgrade(env, stateDir, { info: () => {} })).rejects.toThrow(
+    /HOLD:.*unreadable/i,
+  );
+  expect(fs.readFileSync(planPath, "utf8")).toBe("{corrupt-plan-json");
 });
