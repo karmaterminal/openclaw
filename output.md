@@ -273,3 +273,10 @@ All Round 2 design rulings (🩸 + 🌻) and Astra C7 Product findings 1–4 hav
   - `src/gateway/session-restart-resume.upgrade.test.ts`: 3/3 Bun, 3/3 Node
   - `src/agents/subagent-announce.continuation-bracket-quarantine.test.ts`: 52/52 Bun, 52/52 Node
   - `src/gateway/session-restart-resume-custody.refusal.test.ts`: 36/36 Bun, 36/36 Node
+
+### Upgrade-Cut Inspectability Closure (`pure=b64132fb06a2`, `cand11` merged)
+- **`src/gateway/session-restart-resume.upgrade.test.ts` (all 3/3 variants: `message`, `interrupted`, `shared-message`):**
+  - Added owner-visible `/continuations` inspection assertions proving `childRunId` is surfaced as `held: completion refused (unproven requester incarnation)` while omitting both `completion.resultText` (`"Saved result from the stable child"`) and `task` (`"Preserve the synthetic stable task"`).
+  - **Formal revert-proof (`oc-focused --revert-proof 22032c2e6f3a --revert src/auto-reply/reply/commands-continuations.ts`):** `VERDICT PROVEN GREEN=[Tests 3 passed (3)] RED=[Tests 3 failed (3)]` (all 3 variants fail RED without Round 2 `commands-continuations.ts`, pass GREEN on both Bun and Node).
+- **Zero-Held Drain Gate at the Cut (Ruling 3):**
+  - Every admitted pilot seat must pass an accepted, enforced drain gate proving **0** held fold cohorts (`continuation_fold_cohorts.state = 'held'`) AND **0** underlying legacy bare-scalar `continuation_records` rows (rows carrying `chainTokensFold > 0` without `chainTokensFoldOrigin` that would create held cohorts on recovery). A seeded legacy witness must make the gate refuse; deleting holds to qualify a seat is prohibited. Follow-up operator-drain issue text (owner TBD) is recorded in the section above.
