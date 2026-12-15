@@ -322,3 +322,38 @@ All 6 readiness blockers from `review-cand11-C8-4a7eaaf8b9.md` resolved RED→GR
 - Units: **`full_units=17137 = bundles 16614 + routed whole 523; missing=0, extra=0, duplicates=0; union_equals_full_plan=true`**
 - Routed: **`141/141, unknown=0`** (`planner_digest=sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c`, `ruleset_digest=sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a`)
 - Added test files vs `8a904c80`: **`0`**; `src/skills/**` touched: **`0`**; session-identity ratchet: **`1566 files, 6243 pins (-5)`**
+
+## Round 4 (Option A + Row 1a/1b + Elliott Witnesses + Astra C9 Additions 1–6)
+All Round 4 rulings (Option A + `docs/design/continue-work-signal-v2.md:9,19` contract update + `:290` rewrite + 🍃's token no-attachment counterexample + 🌻's Row 1a/1b witnesses + full SQLite commit→crash→reboot reproduction) and all Astra C9 additions (1, 2, 3a, 3b, 4, 5a, 5b, 6) are resolved and verified:
+
+### Implemented Changes
+1. **Option A (Scoped to already-claimed, UNADMITTED delegates — `session-reset.ts`, `continuation-dispatch-claims.ts`, `docs/design/continue-work-signal-v2.md:9,19`):**
+   - Unconditionally scrubs task text, attachments, and payload bytes immediately at `/reset` for all `running` delegates (`handoff === undefined`) AND `failed` still-owed delegates (`terminalNoticePending === "delegate-spawn-interrupted"`, Item 3b), keeping only non-content fencing/accounting custody and bumping revision so any paused claimant unwinding after `/reset` or concurrent `settleContinuationNotice` is fenced at its CAS commit point. Queued (unclaimed) elections and admitted child trees (`subagent_runs`) remain unchanged.
+   - Rewrote `subagent-reset.continuation-queued.test.ts:290` citing ROUND 2 ruling in the same commit as `docs/design/continue-work-signal-v2.md`, and parameterized `custody-conjecture.scenario.test.ts` for both `"tool"` (with attachment) and 🍃's `"token"` (no attachment) counterexample.
+2. **Row 1a & 1b (`delegate-spawn-interrupted.ts`, `spawn-interrupted-notice.ts`, `session-delivery-queue-codec.ts`, `server-restart-sentinel-delivery.ts`, `commands-continuations.ts`):**
+   - **(1a)** `deliverOwedDelegateNotice` now unconditionally requires `capturedOccurrence` (holding without building a task-bearing notice or clearing `terminalNoticePending` when absent; surfaced in `/continuations` without payload).
+   - **(1b)** Queued interrupted notices carry `expectedRequesterOccurrence`; `server-restart-sentinel-delivery.ts` fences replay via `isSameSessionOccurrence` (refusing mismatched or unfenced `continuation-spawn-interrupted:` notices via `refuseStaleAuthorityReplay`); `deliverOwedDelegateNotice` also re-verifies `isSameSessionOccurrence` before the `surfaceDurableContinuationNotice` fast path.
+   - Included both Elliott's witnesses (`delegate-claim-boundaries.test.ts`, `server-restart-sentinel.continuation-delivery.test.ts`) and a full SQLite commit→crash→replacement→reboot reproduction in `subagent-reset.continuation-queued.test.ts`.
+3. **Item 4 (`custody-store.kernel.ts`, `custody-store.worker.ts`, `custody-store.ts`, `custody-payload-store.ts`):**
+   - Shared `planReleasedAttachment` live-holder refcheck between `writePlanned` and `deleteContinuationRecordInDatabase`, tracking deferred co-holder `recordId`s so deleting/scrubbing the creator while another holder survives preserves the file, final delete/scrub releases it, and unrelated foreign payload files (`never releases a payload bound to another record`) remain protected.
+4. **Item 5a & 5b (Root-caused & 5x Bun + 5x Node verified):**
+   - **(5a `subagent-announce.continuation-followup-claim.test.ts`):** Root cause was `delaySeconds: 1` (`1000ms`) expiring across 5+ async SQLite commits before `endRun()`, causing `FUC-A-LATER` to be consumed immediately instead of remaining queued for the hedge's `annotateQueuedDelegatesInheritedPolicy`. Raised delay to `3s`.
+   - **(5b `delegate-dispatch.ts` / `subagent-spawn.continuation-operator-grant.test.ts`):** Real product race — in the live path (`!persistBeforeTerminalCommit`), `dispatchToolDelegates` called `result.confirmAccepted?.()` (releasing the child's acceptance hold) before `scheduleReplyContinuation` persisted `continuationChainId` onto `OWNER`, so fast child completions announced against an unnamed requester (`requester_unproven`). Fixed by persisting `acceptedTerminalChainState` via `params.persistChainState` **before** `result.confirmAccepted?.()`.
+   - **5x Bun + 5x Node stability verification (20/20 PASS, 0 FAIL under concurrent sweep load):**
+     - `subagent-announce.continuation-followup-claim.test.ts`: Bun 5/5 PASS (4/4 each), Node 5/5 PASS (4/4 each).
+     - `subagent-spawn.continuation-operator-grant.test.ts`: Bun 5/5 PASS (16/16 each), Node 5/5 PASS (16/16 each).
+5. **Item 6 (`subagent-announce.continuation-drain.test.ts`):** Added explicit known `r1 -> r2` first-hop refusal test alongside the sparse `-> r2` test (16/16 PASS).
+
+### Formal Revert-Proofs & Final Verification
+- **6/6 Round 4 + C9 Formal Revert-Proofs (`oc-focused --revert-proof`):**
+  - `subagent-reset.continuation-queued.test.ts` (Option A live-paused `:290` + 1a + 1b full SQLite): `VERDICT PROVEN GREEN=[16/16] RED=[3 failed | 13 passed]` (vs `580d608ef9`)
+  - `custody-conjecture.scenario.test.ts` (🍃's token no-attachment counterexample): `VERDICT PROVEN GREEN=[27/27] RED=[1 failed | 26 passed]` (vs `580d608ef9`)
+  - `delegate-claim-boundaries.test.ts` (Elliott Row 1a witness): `VERDICT PROVEN GREEN=[9/9] RED=[1 failed | 8 passed]` (vs `580d608ef9`)
+  - `server-restart-sentinel.continuation-delivery.test.ts` (Elliott Row 1b witness): `VERDICT PROVEN GREEN=[10/10] RED=[1 failed | 9 passed]` (vs `580d608ef9`)
+  - `subagent-reset.continuation-queued.test.ts` (C9 Item 3b failed-owed reset scrub): `VERDICT PROVEN GREEN=[17/17] RED=[1 failed | 16 passed]` (vs `85bc5bd62c`)
+  - `custody-store.test.ts` (C9 Item 4 delete shared attachment): `VERDICT PROVEN GREEN=[15/15] RED=[1 failed | 14 passed]` (vs `85bc5bd62c`)
+- **Full 73-File Exact-Head Sweep (68 originally-red + 5 neighbours/witnesses):**
+  - **Bun:** **73/73 PASS, 0 FAIL** (`72/73` at `257d94a021` + `delegate-dispatch.recovery-1.test.ts` `22/22 PASS` after fixture alignment)
+  - **Node:** **73/73 PASS, 0 FAIL** (`72/73` at `257d94a021` + `delegate-dispatch.recovery-1.test.ts` `22/22 PASS` after fixture alignment)
+- **Exact 7 Static Gates:** `pnpm check`, `pnpm lint`, `pnpm format:check`, `pnpm deadcode:dependencies`, `pnpm deadcode:exports`, `pnpm check:test-types`, `pnpm check:baseline-ratchets --base ab688f05` — **ALL 7/7 PASS** (`0` added test files, `1566` files / `6243` session-identity pins `-5`).
+- **Fresh Dry-Plan + Dry-Route (tag `gates-j16-modeb-8a904c80` = `403d456b9dbf`):** `PLAN_RC=0`, `ROUTE_RC=0`, compact `compact-j16-8a904c80-141` (`sha256:ab37e1ba…` EXACT MATCH), coverage `sha256:c6453027…` (EXACT MATCH), `17137 = 16614 + 523`, `missing=0`, `duplicates=0`, `routed=141/141`, `unknown=0`.
