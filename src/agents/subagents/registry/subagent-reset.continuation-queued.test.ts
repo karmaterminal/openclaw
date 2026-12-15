@@ -331,26 +331,74 @@ it("a delegate claimed before the reset spawns once after it, never twice", asyn
   expect(spawnsFor("claimed across the swap")).toHaveLength(1);
 });
 
-it("a claim the reset kept and a crash left unresolved ends in one interrupted notice, never a spawn", async () => {
+it("a claim the reset kept and a crash left unresolved never spawns, never redirects a notice to the successor, releases its content, and stays held", async () => {
   await writeSession(parentKey, "parent", "before-reset");
+  const canaryTask = "crash between claim and spawn secret-canary-4419";
   const delegate = await enqueuePendingDelegate(parentKey, {
-    task: "crash between claim and spawn",
+    task: canaryTask,
   });
   // Claimed, and the process that claimed it died before spawning.
   expect(await consumePendingDelegates(parentKey)).toHaveLength(1);
 
   await reset("chat");
 
-  expect(await readRecord(delegate.recordId)).toMatchObject({ status: "running" });
-  // Gateway boot resolves the unresolved claim from subagent_runs: no row, so no second child.
+  const afterReset = await readRecord(delegate.recordId);
+  expect(afterReset).toMatchObject({
+    status: "running",
+    phase: "Held after session reset: payload released",
+  });
+  expect(afterReset?.stateJson).not.toContain(canaryTask);
+  expect(afterReset?.stateJson).toContain('"lifecycleRevision":"before-reset"');
+
+  // Gateway boot resolves the unresolved claim from subagent_runs: no row, no second child,
+  // and no redirected interrupted notice to the post-reset successor.
   await recoverPendingContinuationDelegates({ includeRunningUpdatedAtOrBefore: Date.now() });
   await recoverPendingContinuationDelegates({ includeRunningUpdatedAtOrBefore: Date.now() });
-  expect(spawnsFor("crash between claim and spawn")).toHaveLength(0);
-  // A12 (b6773c975a): planless interrupted recovery claims lacking expectedRequesterOccurrence
-  // are held without requester writes or terminalization.
+  expect(spawnsFor(canaryTask)).toHaveLength(0);
+  expect(doubles.spawns).toHaveLength(0);
   expect(await readRecord(delegate.recordId)).toMatchObject({
     status: "running",
+    phase: "Held after session reset: payload released",
   });
+});
+
+it("reset adoption advances only children whose saved requester revision matches mark.fromRevision", async () => {
+  const { markContinuationRunsRetainedByReset, settleContinuationResetRetentions } =
+    await import("./subagent-continuation-reset-retention.js");
+  await writeSession(parentKey, "parent", "r1");
+  await addChild("older-r0", true);
+  await addChild("pred-r1", true);
+  const older = subagentRuns.get("older-r0")!;
+  const pred = subagentRuns.get("pred-r1")!;
+  subagentRuns.set("older-r0", {
+    ...older,
+    completionRequesterSessionId: "parent",
+    completionRequesterLifecycleRevision: "r0",
+  });
+  subagentRuns.set("pred-r1", {
+    ...pred,
+    completionRequesterSessionId: "parent",
+    completionRequesterLifecycleRevision: "r1",
+  });
+
+  const marked = await markContinuationRunsRetainedByReset({
+    cfg: getRuntimeConfig(),
+    reset: { resetId: "reset-r1-to-r2", sessionKey: parentKey, agentId: "main" },
+    fromRevision: "r1",
+    toRevision: "r2",
+  });
+  expect(marked).toEqual(expect.arrayContaining(["older-r0", "pred-r1"]));
+
+  await settleContinuationResetRetentions(
+    new Map([
+      ["older-r0", { expected: subagentRuns.get("older-r0")!, state: "adopted" }],
+      ["pred-r1", { expected: subagentRuns.get("pred-r1")!, state: "adopted" }],
+    ]),
+  );
+
+  // Only the proved immediate predecessor (r1) transfers to r2; older r0 stays at r0 so it holds.
+  expect(subagentRuns.get("pred-r1")?.completionRequesterLifecycleRevision).toBe("r2");
+  expect(subagentRuns.get("older-r0")?.completionRequesterLifecycleRevision).toBe("r0");
 });
 
 it.each(["chat", "rpc"] as const)(

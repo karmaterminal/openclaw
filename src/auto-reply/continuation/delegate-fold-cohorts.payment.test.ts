@@ -590,6 +590,14 @@ describe("fold payment across the state and agent databases", () => {
       expect(warnings("[continuation:fold-cohort-held]").length).toBeGreaterThanOrEqual(1);
       if (oldBuildFold === 0) {
         expect(warnings("[continuation:fold-unidentified]")).toHaveLength(0);
+      } else {
+        const heldScalars = (await listContinuationFoldCohorts({ states: ["held"] })).filter(
+          (cohort) =>
+            cohort.ownerSessionKey === sessionKey &&
+            cohort.amount === oldBuildFold &&
+            cohort.payer === "requester-incarnation-unproven",
+        );
+        expect(heldScalars).toHaveLength(1);
       }
     },
   );
@@ -644,6 +652,20 @@ describe("fold payment across the state and agent databases", () => {
     // A15/A17/A18 (994454c292/7552c17dad/e8b069c66b): the named cohort (500) is paid while
     // the unnamed bare scalar (300, lacking chainTokensFoldOrigin) is held instead of paid.
     expect(entry(sessionKey)?.continuationChainTokens).toBe(BASE_TOKENS + 500);
+    const heldCohorts = (
+      await listContinuationFoldCohorts({
+        states: ["held"],
+      })
+    ).filter((cohort) => cohort.ownerSessionKey === sessionKey);
+    expect(heldCohorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          amount: 300,
+          state: "held",
+          payer: "requester-incarnation-unproven",
+        }),
+      ]),
+    );
   });
 
   // --- r5b4 separate controls (replacement, eviction, restart, budget/exception) ---
