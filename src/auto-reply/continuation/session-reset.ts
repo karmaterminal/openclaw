@@ -4,10 +4,7 @@
 // the owner's explicit cancel ends exactly the records it names.
 import { loadSessionEntry } from "../../config/sessions/session-accessor.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
-import {
-  abortContinuationDispatchClaim,
-  hasActiveContinuationDispatchClaim,
-} from "./continuation-dispatch-claims.js";
+import { abortContinuationDispatchClaim } from "./continuation-dispatch-claims.js";
 import { listContinuationRecords, updateContinuationRecords } from "./custody/custody-store.js";
 import type { ContinuationRecord, ContinuationRecordPatch } from "./custody/custody-store.types.js";
 import { releaseWorkOperatorContinuation } from "./work-operator-continuation.js";
@@ -138,16 +135,16 @@ function resetPatch(
   boundary: SessionContinuationBoundary,
 ): ContinuationRecordPatch | undefined {
   if (boundary === "head" && survivesHeadSwap(record)) {
-    if (
+    const isUnadmittedClaim =
       record.kind === "delegate" &&
       record.status === "running" &&
-      record.cancelRequestedAt === undefined &&
-      (!hasActiveContinuationDispatchClaim({
-        sessionKey: record.ownerSessionKey,
-        flowId: record.recordId,
-      }) ||
-        record.attachmentId !== undefined)
-    ) {
+      record.handoff === undefined &&
+      record.cancelRequestedAt === undefined;
+    const isFailedOwedNotice =
+      record.kind === "delegate" &&
+      record.status === "failed" &&
+      record.terminalNoticePending === "delegate-spawn-interrupted";
+    if (isUnadmittedClaim || isFailedOwedNotice) {
       if (record.phase === RESET_RELEASED_CLAIM_PHASE && record.attachmentId === undefined) {
         return undefined;
       }

@@ -93,7 +93,13 @@ export async function deliverOwedDelegateNotice(
     planned?.sessionId && planned?.lifecycleRevision
       ? { sessionId: planned.sessionId, lifecycleRevision: planned.lifecycleRevision }
       : state?.claimedRequesterOccurrence;
-  if (capturedOccurrence) {
+  if (!capturedOccurrence) {
+    log.warn(
+      `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because no requester occurrence was captured`,
+    );
+    return undefined;
+  }
+  const loadOwnerOccurrenceMatches = (): boolean => {
     let currentEntry: { sessionId?: string; lifecycleRevision?: string } | undefined;
     try {
       const agentId = options.ownerAgentId ?? parseAgentSessionKey(record.ownerSessionKey)?.agentId;
@@ -110,9 +116,9 @@ export async function deliverOwedDelegateNotice(
     } catch {
       currentEntry = undefined;
     }
-    if (
-      !currentEntry?.sessionId ||
-      !isSameSessionOccurrence(
+    return Boolean(
+      currentEntry?.sessionId &&
+      isSameSessionOccurrence(
         {
           sessionId: currentEntry.sessionId,
           ...(currentEntry.lifecycleRevision
@@ -120,13 +126,14 @@ export async function deliverOwedDelegateNotice(
             : {}),
         },
         capturedOccurrence,
-      )
-    ) {
-      log.warn(
-        `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because requester occurrence changed or is unreadable`,
-      );
-      return undefined;
-    }
+      ),
+    );
+  };
+  if (!loadOwnerOccurrenceMatches()) {
+    log.warn(
+      `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because requester occurrence changed or is unreadable`,
+    );
+    return undefined;
   }
   const task = state?.task ?? "";
   const now = Date.now();
@@ -134,6 +141,7 @@ export async function deliverOwedDelegateNotice(
     sessionKey: record.ownerSessionKey,
     source: interruptedNoticeSource(record),
     task,
+    expectedRequesterOccurrence: capturedOccurrence,
   });
   const { bound } = prepareSessionDeliveryEnqueue(notice, now);
   const settled = await settleContinuationNotice({
@@ -149,7 +157,7 @@ export async function deliverOwedDelegateNotice(
   log.info(
     `[continuation:delegate-spawn-interrupted-notice] flowId=${record.recordId} session=${record.ownerSessionKey} deliveryId=${settled.entryId}`,
   );
-  if (notice.kind === "systemEvent") {
+  if (notice.kind === "systemEvent" && loadOwnerOccurrenceMatches()) {
     await surfaceDurableContinuationNotice({
       entryId: settled.entryId,
       entryStatus: settled.entryStatus,
