@@ -220,3 +220,56 @@ Source-verified audit of every hunk in `gloss-expectation-table.md` (pure `99c47
 ### (6) ARITHMETIC — Item #10 (`delegate-fold-cohorts.payment.test.ts:627`) — **RESOLVED WITH EXACT ARITHMETIC**
 - **Exact before -> after:** `expect(entry(sessionKey)?.continuationChainTokens).toBe(BASE_TOKENS + 800)` -> `BASE_TOKENS + 500`.
 - **Exact arithmetic:** `BASE_TOKENS = 1_000`. The test enqueues a row with an unnamed bare scalar `chainTokensFold: 300` (no `chainTokensFoldOrigin`, no cohort annotation) and then annotates named cohort `COHORT` (`500` tokens) onto the same row. Under A15/A17/A18 (`994454c2`, `7552c17d`, `e8b069c6`), the named `COHORT` (`+500`) is paid (`1_000 + 500 = 1_500`), while the unproven bare scalar (`300`, lacking `chainTokensFoldOrigin`) is held in `continuation_fold_cohorts` (`state='held'`) rather than charged onto the live session entry.
+
+## Round 2 + Astra C7 Readiness Resolution (`pure=b4370930df2f`, `cand11=5de3ef3a5abe`)
+
+All Round 2 design rulings (🩸 + 🌻) and Astra C7 Product findings 1–4 have been implemented RED→GREEN on `codeagent/j16-pure` (`b4370930df2f1a09838ea5055813a37b426135ed`) and merged into `codeagent/cand11-composite` (`5de3ef3a5abede20901cdb9a44dc47f9f9cf53f5`), with **0 added test files** (planner digest `sha256:ab37e1ba` preserved), **0 weakened assertions**, **0 new session-identity pins** (`6248` across `1567` files), and **0 `src/skills/**` changes**.
+
+### Round 2 Implementation Summary (🩸 + 🌻)
+1. **VISIBILITY (Claim-transition occurrence capture + payload-safe HOLD inspection):**
+   - `claimContinuationSpawnAttempt` / `claimContinuationSpawnAttemptInDatabase` (`custody-store.worker.ts`, `custody-store.ts`, `custody-store.worker-contract.ts`) now accept atomic `stateJson?: string`, and `consumePendingDelegates` (`delegate-store.ts`) persists authoritative `claimedRequesterOccurrence: { sessionId, lifecycleRevision }` **atomically with the `queued -> running` claim transition** before dispatch can escape.
+   - Recovery (`delegate-dispatch.ts`) uses `persistedChainState.expectedRequesterOccurrence ?? claimedRequesterOccurrence` and verifies `isSameSessionOccurrence(liveOwnerEntryForRecovery, occurrence)`:
+     - Same-occurrence current-build boundary 2/3 crashes settle **once** with **1 interrupted notice** and full payload release (`custody-conjecture.scenario.test.ts`: all 4 Q3 assertions restored to original, 26/26 PASS on Bun + Node).
+     - Replaced/reset requesters and legacy unproven claims NEVER redirect notices or write to the new occupant.
+     - No `continuation.enabled === false` / unnamed-chain bypass was taken (`session-restart-resume.upgrade.test.ts` keeps A1/A8 refusal).
+   - `/continuations` (`commands-continuations.ts`) now surfaces **held unproven/reset-released recovery claims**, **held fold cohorts** (`state = 'held'`), and **held refused `subagent_runs` completions** (`delivery.status = 'discarded' && suppressCompletionDelivery = true`) with non-content metadata only (**0 payload/task/result exposure**, proven in `commands-continuations.test.ts` 3/3 PASS on Bun + Node).
+2. **RESET (Payload forgetting + non-content fencing + shared-attachment safety):**
+   - `session-reset.ts` (`retireReplacedHeadContinuations`, `releaseHeldDelegateClaimPayload`) scrubs attachments (`scrubAttachment: true`) and inline content/task bytes from reset-covered `running` claims not backed by an active in-process dispatch claim (`hasActiveContinuationDispatchClaim`), while preserving `status = 'running'`, `spawnAttempts`, `claimedRequesterOccurrence`, `chainTokensFold`, `chainTokensFoldOrigin`, and `continuation_fold_cohorts` (debt is never erased or marked paid).
+   - `delegate-dispatch.ts` also calls `releaseHeldDelegateClaimPayload` during cold recovery when a known `claimedRequesterOccurrence` mismatches `liveOwnerEntryForRecovery`.
+   - `custody-store.kernel.ts` (`writePlanned`) checks `SELECT 1 FROM continuation_records WHERE attachment_id = ? AND record_id != ? LIMIT 1` before releasing any payload file so shared attachment ownership never deletes another live claim's payload (`custody-store.test.ts` 14/14 PASS on Bun + Node).
+   - Restored canary-absence assertion in `custody-conjecture.scenario.test.ts:907` (proving forgetting + cold-recovery non-resurrection + 0 redirected notices) and updated `subagent-reset.continuation-queued.test.ts:334` name + full obligation assertions (12/12 PASS on Bun + Node).
+3. **HELD SCALAR EXPLICIT ACCOUNTING:**
+   - `delegate-fold-cohorts.payment.test.ts` (`+800 -> +500` and `oldBuildFold === 500`) and `delegate-fold-cohorts.behaviour.test.ts` (two old 500-token hedges) now explicitly assert the held cohorts in `listContinuationFoldCohorts({ states: ["held"] })` (`amount: 300` / `amount: 500`, `payer: "requester-incarnation-unproven"`).
+
+### Astra C7 Findings 1–4 Resolution (`74c5d57a1b`)
+1. **Finding 1 (Pre-C7 child bracket custody while continuation is off):** Changed `continuationCustodyArmed` to explicit `boolean` (`subagent-registry.types.ts`), stamping `continuationCustodyArmed: enabled === true` at launch (`subagent-registry-run-launch-record.ts`) and gating all 4 readers (`subagent-announce-result.ts`, `subagent-announce.ts`, `subagent-registry-lifecycle-finalize-cleanup.ts`, `session-restart-resume-custody.ts`) on `continuationCustodyArmed !== false`. Pre-C7 legacy rows (`undefined`) retain full bracket custody (`election_unresolved` on unavailable transcript), while C7 never-enabled children (`false`) deliver normally. Verified with pre-C7 `continuationCustodyArmed: undefined` regression in `subagent-announce.continuation-bracket-quarantine.test.ts` (52/52 PASS on Bun + Node).
+2. **Finding 2 (Reset adoption proved revision only):** Restricted `settleContinuationResetRetentions` (`subagent-continuation-reset-retention.ts`) to transfer `completionRequesterLifecycleRevision` to `mark.toRevision` ONLY when `entry.completionRequesterLifecycleRevision` matches `mark.fromRevision` via `isSameSessionOccurrence`. Older `r0` children stay at `r0` and hold. Verified in `subagent-reset.continuation-queued.test.ts` (12/12 PASS on Bun + Node).
+3. **Finding 3 (`persistAdvancedChainState` occurrence check):** Added `isSameSessionOccurrence(entry, expectedOccurrence)` inside `drainChildContinuationQueue`'s `updateSessionEntry` updater (`subagent-announce.continuation.runtime.ts`) so revision-only changes are refused.
+4. **Finding 4 (Separate fresh recovery work from historical plans):** Removed `params.freshSpawnRequesterOccurrence` fallback in `delegate-dispatch.ts` when `delegate.persistedChainState !== undefined` (historical plan) or `justAcceptedRun !== undefined` (existing run record). Verified with Astra's exact over-budget old-plan replaced-requester counterexample in `delegate-dispatch.recovery-1.test.ts` (22/22 PASS on Bun + Node).
+
+### Follow-Up Issue Text: Operator Drain & Reconciliation for Legacy Held Folds (Owner: TBD)
+
+> **Title:** `continuation: operator drain and reconciliation workflow for legacy held fold cohorts and unproven scalar delegates`
+> **Owner:** TBD
+> **Context:** Commits `994454c292`, `7552c17dad`, and `e8b069c66b` (A13–A18) fail closed on legacy bare `chainTokensFold` rows lacking `chainTokensFoldOrigin`, persisting durable `state = 'held'` rows in `continuation_fold_cohorts` and holding unproven delegate rows without spawning or debiting a current occupant. Today these holds are inspectable read-only via `/continuations` (payload omitted) and `listContinuationFoldCohorts({ states: ["held"] })`, but no production drain/reconciliation command exists.
+> **Pilot Gate Constraint:** Residual ONLY behind an accepted, enforced seat-admission drain gate that proves **zero** affected legacy obligations on every admitted seat (including both `continuation_fold_cohorts` `state = 'held'` rows AND underlying legacy `continuation_records` scalar/delegate rows that would create holds during recovery). A seeded legacy witness MUST cause the admission gate to refuse; deleting holds to qualify a seat is prohibited.
+> **Acceptance Criteria:**
+> 1. Provide an owner/operator-authorized reconciliation surface (CLI / Doctor / `/continuations`) to inspect held fold cohorts and unproven legacy delegates (non-content metadata only, never exposing payload/task content) and explicitly settle or retire each named record with audit receipts.
+> 2. Preserve A13–A18 invariants: never auto-charge an unproven occurrence, never erase unpaid debt silently, and never auto-spawn an unproven legacy delegate without explicit operator disposition.
+> 3. Add end-to-end tests covering: (a) seeded legacy scalar/delegate witness fails seat admission gate, (b) operator inspection omits payloads, (c) explicit operator disposition settles/retires named holds idempotently across cold restarts.
+
+### Exact-Head Verification at `5de3ef3a5abede20901cdb9a44dc47f9f9cf53f5`
+- **Static Gates (ALL PASS):** `pnpm check` (30/30), `pnpm check:test-types`, `pnpm check:session-identity-ratchet` (`1567 files, 6248 grandfathered pins` — 0 new pins), `pnpm check:import-cycles` (`0` cycles), `pnpm check:assertion-safety` (`OK`), `pnpm db:postgres:check` (`up to date`), `git diff --diff-filter=A 8a904c80..HEAD` (empty — 0 added files), `src/skills/**` diff (empty).
+- **Exact-Head Tests (12/12 Bun PASS + 12/12 Node PASS):**
+  - `src/auto-reply/reply/commands-continuations.test.ts`: 3/3 Bun, 3/3 Node
+  - `src/auto-reply/continuation/custody/custody-store.test.ts`: 14/14 Bun, 14/14 Node
+  - `src/agents/subagents/announce/subagent-announce.test.ts`: 18/18 Bun, 18/18 Node
+  - `src/agents/subagents/announce/subagent-announce-result.test.ts`: 16/16 Bun, 16/16 Node
+  - `src/agents/subagents/registry/subagent-reset.continuation-queued.test.ts`: 12/12 Bun, 12/12 Node
+  - `src/auto-reply/continuation/delegate-dispatch.recovery-1.test.ts`: 22/22 Bun, 22/22 Node
+  - `src/auto-reply/continuation/delegate-fold-cohorts.behaviour.test.ts`: 10/10 Bun, 10/10 Node
+  - `src/auto-reply/continuation/custody-conjecture.scenario.test.ts`: 26/26 Bun, 26/26 Node
+  - `src/auto-reply/continuation/delegate-fold-cohorts.payment.test.ts`: 65/65 Bun, 65/65 Node
+  - `src/gateway/session-restart-resume.upgrade.test.ts`: 3/3 Bun, 3/3 Node
+  - `src/agents/subagent-announce.continuation-bracket-quarantine.test.ts`: 52/52 Bun, 52/52 Node
+  - `src/gateway/session-restart-resume-custody.refusal.test.ts`: 36/36 Bun, 36/36 Node
