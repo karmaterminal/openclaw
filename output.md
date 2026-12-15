@@ -289,3 +289,36 @@ All 6 readiness blockers from `review-cand11-C8-4a7eaaf8b9.md` resolved RED→GR
 4. **Row 4 (Unreadable current owner + unknown-amount formatting in `/continuations`):** `commands-continuations.ts` classifies `running` claims with a stored occurrence as `held: current session occurrence unreadable` (omitting task preview) whenever `currentOwnerEntry` is missing/unreadable, and formats `cohort.amountUnknown` as `"unknown amount"`. Verified in `commands-continuations.test.ts` (4/4 Bun + Node).
 5. **Row 5 (Strict live first-hop occurrence check):** Removed the `expectedSessionId` fallback in `drainChildContinuationQueue`'s `persistAdvancedChainState` (`subagent-announce.continuation.runtime.ts`), requiring full `isSameSessionOccurrence` (`-5` pins pruned from `config/session-identity-allowlist.txt`). Verified in `subagent-announce.continuation-drain.test.ts` (14/14 Bun + Node).
 6. **Row 6 (Fresh claim-time occurrence per attempt):** `requeuePendingDelegate` clears `claimedRequesterOccurrence` and `consumePendingDelegates` always overwrites (or clears) `claimedRequesterOccurrence` on every new claim transition. Verified in `subagent-reset.continuation-queued.test.ts` (14/14 Bun + Node).
+
+## Final Full Picture at `cand11` `b9f93f861f0cf70acdb3c74c3b922a32f463896b` (`pure` `580d608ef91b5fddd2b10b3730c486ff779f133c`)
+
+### (a) Full 71-File Exact-Head Verification (68 Originally-Red + 3 Distinct Neighbouring Continuation Suites)
+- **Bun:** **71/71 PASS, 0 FAIL** (`oc-focused --worktree .` at `b9f93f861f0c`, including `commands-continuations.test.ts`, `custody-store.test.ts`, `subagent-announce.continuation-bracket-quarantine.test.ts`, `session-restart-resume-custody.refusal.test.ts`).
+- **Node:** **71/71 PASS, 0 FAIL** (`70/71` on the first parallel sweep + `subagent-announce.continuation-followup-claim.test.ts` `4/4 PASS` on solo rerun at `b9f93f861f0c`).
+- **Round 3 Formal Revert-Proofs (all 6/6 rows vs pre-Round-3 `b64132fb06a2`):**
+  - Row 1 + Row 6 (`subagent-reset.continuation-queued.test.ts`): `VERDICT PROVEN GREEN=[14/14] RED=[2 failed | 12 passed]`
+  - Row 2 (`custody-conjecture.scenario.test.ts`): `VERDICT PROVEN GREEN=[26/26] RED=[1 failed | 25 passed]`
+  - Row 3 (`custody-store.test.ts`): `VERDICT PROVEN GREEN=[14/14] RED=[1 failed | 13 passed]`
+  - Row 4 (`commands-continuations.test.ts`): `VERDICT PROVEN GREEN=[4/4] RED=[1 failed | 3 passed]`
+  - Row 5 (`subagent-announce.continuation-drain.test.ts`): `VERDICT PROVEN GREEN=[15/15] RED=[1 failed | 14 passed]`
+
+### (b) Exact 6 Mode-B Static Gates + Full `pnpm check` at `b9f93f861f0c`
+| Gate | Result |
+| --- | --- |
+| `pnpm lint` | **PASS** |
+| `pnpm format:check` | **PASS** |
+| `pnpm deadcode:dependencies` | **PASS** |
+| `pnpm deadcode:exports` | **PASS** |
+| `pnpm check:test-types` | **PASS** |
+| `pnpm check:baseline-ratchets --base ab688f05b5fc4dd8f457966e5dfe76aa1a530df1` | **PASS** |
+| Full `pnpm check` (all 30 guards, typecheck prod/scripts/test-root, lint, format, policy guards, import cycles) | **PASS** |
+
+### (c) Fresh Bootstrap Dry-Plan + Dry-Route at `b9f93f861f0c` (Tag `gates-j16-modeb-8a904c80` = `403d456b9dbfad3a607604c3bb09f84e64c3b430`)
+- `openclaw-local-ci-build-matrix.mjs` exit code: **`0`**
+- `emit-shard-execution-routing.mjs` exit code: **`0`**
+- Compact contract: **`compact-j16-8a904c80-141`**
+- Compact digest: **`sha256:ab37e1bacc36c3b2ba344a2d9c20b113a807975ed40b3c33ff2d3ce37dc29199`** (EXACT MATCH)
+- Coverage digest: **`sha256:c645302786e811cc9aa91ec248f27455584228626f1e7567bf5cff34a526c79c`** (EXACT MATCH)
+- Units: **`full_units=17137 = bundles 16614 + routed whole 523; missing=0, extra=0, duplicates=0; union_equals_full_plan=true`**
+- Routed: **`141/141, unknown=0`** (`planner_digest=sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c`, `ruleset_digest=sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a`)
+- Added test files vs `8a904c80`: **`0`**; `src/skills/**` touched: **`0`**; session-identity ratchet: **`1566 files, 6243 pins (-5)`**
