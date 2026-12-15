@@ -144,6 +144,11 @@ function startRule(trial) {
 }
 
 if (!gatewayRun) {
+  const historicalHold = inspectPendingHistoricalUpgradePlanHoldLauncher(path.dirname(prefix));
+  if (historicalHold) {
+    console.error(historicalHold);
+    process.exit(1);
+  }
   finishSwitch();
   process.argv[1] = path.join(slot, "dist", "entry.js");
   // Before activation the slot can still select the entry currently awaiting this launcher.
@@ -196,6 +201,11 @@ if (!gatewayRun) {
   }
 
   async function start() {
+    const historicalHold = inspectPendingHistoricalUpgradePlanHoldLauncher(path.dirname(prefix));
+    if (historicalHold) {
+      console.error(historicalHold);
+      process.exit(1);
+    }
     finishSwitch();
     // Loaded lazily: only a Gateway run needs the embedded resolver.
     selection ??= await import(${JSON.stringify(LAUNCHER_CONFIG_URL)})
