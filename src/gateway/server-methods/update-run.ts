@@ -97,6 +97,19 @@ export const updateRunHandler: GatewayRequestHandler = async (request) => {
       return;
     }
   }
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
+    path.resolve(resolveStateDir(process.env)),
+  );
+  if (historicalHold) {
+    respond(true, {
+      runId: null,
+      ok: false,
+      code: "historical-upgrade-plan-hold",
+      message: historicalHold,
+      result: { status: "failed", reason: "historical-upgrade-plan-hold" },
+    });
+    return;
+  }
   // A scheduled campaign pins its commit; a manual request applies that commit, as package installs do.
   const adoption = currentUpdateCheckLifecycle().campaign?.adopt(
     params.target ? devUpdateTargetFromGitTarget(params.target) : undefined,
@@ -132,19 +145,6 @@ export const updateRunHandler: GatewayRequestHandler = async (request) => {
   const publishAppUpdate = fromChat
     ? undefined
     : appUpdateNoticePublisher(request, requester?.channel);
-  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
-    path.resolve(resolveStateDir(process.env)),
-  );
-  if (historicalHold) {
-    respond(true, {
-      runId: null,
-      ok: false,
-      code: "historical-upgrade-plan-hold",
-      message: historicalHold,
-      result: { status: "failed", reason: "historical-upgrade-plan-hold" },
-    });
-    return;
-  }
   const run = await createUpdateRunAsync({
     trigger: campaign ? "campaign" : trigger,
     origin: {

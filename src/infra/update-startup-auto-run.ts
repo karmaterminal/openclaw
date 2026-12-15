@@ -1,4 +1,7 @@
+import path from "node:path";
+import { resolveStateDir } from "../config/paths.js";
 import { classifyUpdateOutcome } from "../shared/update-outcome-classification.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import { VERSION } from "../version.js";
 import { extractErrorCode, formatErrorMessage } from "./errors.js";
 import { resolveGatewayRestartDeferralTimeoutMs } from "./restart-budget.js";
@@ -194,6 +197,16 @@ export async function runCampaignUpdate(params: {
   // The countdown may outlive its config. After this admission, the applying
   // owner retains its target until handoff or stop/drain settles it.
   if (campaignId === undefined || !isCurrent() || !params.canApply()) {
+    return "failed";
+  }
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
+    path.resolve(resolveStateDir(process.env)),
+  );
+  if (historicalHold) {
+    params.log.info(historicalHold, {
+      version: params.version,
+      reason: "historical-upgrade-plan-hold",
+    });
     return "failed";
   }
   const recent = await listUpdateRunsAsync({
