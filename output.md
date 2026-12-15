@@ -1,0 +1,222 @@
+# Mode-B Candidate-Only Reds Root-Cause & Fix Report (`modeb-reds-8a904c80`)
+
+## Summary & Refs
+
+| Item | Value |
+| --- | --- |
+| Base candidate (`cand11`) | `8a904c80a699ecc9fc870b9e69b4ac30bf72737a` |
+| Base pure (`j16-pure`) | `99c476b9f9ed44e1f0fbad10fab9c89cac48d34d` |
+| Final pushed `codeagent/j16-pure` | `22032c2e6f3ade163ba4b2bbe193daff71bb7ce2` |
+| Final pushed `codeagent/cand11-composite` | `4f5af93bdb74bb9cdd4895e2c06d8eeaec2e86da` |
+| Population scope | 342 candidate-only failures across 68 files (out of 453 deterministic failures in Mode-B run `49451664173`; 111 inherited from upstream `ab688f05b5fc`) |
+| Baseline local Node repro (`8a904c80`) | 62/68 reproduced failure (`52 RED`, `7 timeout/rc=124`, `3 RUN-BROKEN`), 6/68 `PASS` locally (ENV/ARC candidates) |
+| Final local verification (`4f5af93bdb74`) | **68/68 PASS on Bun** + **68/68 PASS on Node** |
+| Test files ADDED | **0** (planner digest & compact contract unchanged; no re-pin needed) |
+| `src/skills/**` touched | **0** |
+| New session-identity pins | **0** (`6248` grandfathered pins across `1567` files) |
+
+## Bootstrap Dry-Plan & Dry-Route (`403d456b9dbf` @ `4f5af93bdb74`)
+
+Executed `tools/openclaw-local-ci-build-matrix.mjs` + `scripts/emit-shard-execution-routing.mjs` from `openclaw-bootstrap` commit `403d456b9dbfad3a607604c3bb09f84e64c3b430` against `cand11` `4f5af93bdb74bb9cdd4895e2c06d8eeaec2e86da`:
+
+| Field | Result |
+| --- | --- |
+| `openclaw-local-ci-build-matrix.mjs` exit code | **`0`** |
+| `emit-shard-execution-routing.mjs` exit code | **`0`** (`arc_sizing=single`, `hosted_on_arc=true`) |
+| Compact contract matched | **`compact-j16-8a904c80-141`** |
+| Compact contract digest vs pinned `ab37e1ba` | **`sha256:ab37e1bacc36c3b2ba344a2d9c20b113a807975ed40b3c33ff2d3ce37dc29199` (EXACT MATCH)** |
+| `routing_planner_digest` | `sha256:e1589922229ec157ce61f81d2cecea733cabb487de2a39277fffba2b3114399c` |
+| `routing_ruleset_digest` | `sha256:22f198a74208f77ceb08368ce400bc195be74dec5e7e968f03567247025fb37a` |
+| Compact coverage | `full_units=17137 = bundles 16614 + routed whole 523; missing=0, extra=0, duplicates=0; union_equals_full_plan=true` |
+| Routed shards / jobs | `routed=141/141, unknown=0, routed_job_count=74` (`hosted: 103 shards / 39 jobs`, `self-hosted: 36 shards / 34 jobs`, `self-hosted-dist: 2 shards / 1 job`) |
+
+## Quarantine Discriminator (`ba62a5ce17c1`)
+
+- At `ba62a5ce17c1` (immediately after scoping bracket-custody guards with `continuationCustodyArmed`), `src/agents/subagent-announce.continuation-bracket-quarantine.test.ts` passed **51/52**.
+- The single failing test was the pre-existing `:3731` `survives full real-writer lifecycle (bracket-only empty display -> suppressCompletionDelivery -> disable -> restart -> real registry resume -> re-enable -> resolve once) and retains unavailable disabled empty runs` (`expected 'requester_unproven' to be 'delivered'`, missing `lifecycleRevision` in `seedRequesterSession`).
+- `:2920` `retains the obligation for an UNMARKED run when the authoritative transcript is unavailable on shortcut recovery` **PASSED**.
+- After populating `lifecycleRevision` in `seedRequesterSession`, `continuation-bracket-quarantine.test.ts` passed **52/52** on both Bun and Node.
+
+## Clusters by Root Cause
+
+| Cluster | Files / CI Fails | Introducing Commit(s) | Class | Root Cause & Fix |
+| --- | --- | --- | --- | --- |
+| **C1: Unconditional bracket-custody / `authoritativeSourceUnavailable` / `sweepNeedsCustody` / delete-mode row retention** | ~24 files / ~185 fails (`subagent-registry-lifecycle` 53, `server-methods/agent` 21, `subagent-announce` 14, `announcement-delivery.worker` 13, `subagent-registry` 11, `control.worker` 10, `accepted-stop` 9, `announcement.worker` 8, `yielded-run-settlement` 8, `terminal-effects` 4, `timeout` 4, `spawn-acceptance-custody` 3, `sweeper-lifecycle` 2, `task-replacement` 2, `steer-restart` 2, `spawn.authority` 2, `production-boundary` 2, `sessions-reset` 1, `sessions.send-yield-resume` 1, `timing` 1) | `d845087302` (Round 15, merged `fa09111b`), `cdf9026cd4` (Round 19, merged `4089b451`), `7b07caa258` (Round 29) | **(a) Product defect (reviewers to confirm scoping)** | Round 19/29 enforced `authoritativeSourceUnavailable`, `preWakeUnavailable`, `sweepNeedsCustody`, and delete-mode `continuationRetainsRow` unconditionally even when continuation was never enabled, stalling continuation-off completions without transcripts. **Fix (`ba62a5ce17c1`):** record durable `continuationCustodyArmed: true` on `SubagentRunRecord` at spawn/ok-completion when `continuation.enabled === true`; enforce fail-closed guards whenever `continuation.enabled === true`, `continuationCustodyArmed === true`, `continuationElectionPending === true`, or `continuationBracketPresence === "present"`. Continuation-off ordinary completions deliver; continuation-on and armed-before-disable runs remain fail-closed (`:2920` green). |
+| **C2: `subagent-announce-result.ts` silent/empty text leak & extra `earliest-raw-bracket` query** | 3 files / 7 fails (`subagent-announce-result` 2, `subagent-announce-leftover-commands` 3, `server-methods/agent` 2) | `e56c22c512`, `d439de44ba` | **(a) Product defect** | `e56c22c512` widened `inspectRawReply` to all `outcome.status === "ok"`, leaking retained transcript text on `silent`/`empty` dispositions, calling `getRuntimeConfig()` on unprepared non-visible reads, and executing a second `findTranscriptEvent({ kind: "earliest-raw-bracket" })` query even when continuation custody is off. **Fix (`ba62a5ce17c1`):** preserve `capturedResult` (`undefined`) for `silent`/`empty` dispositions, gate non-visible raw inspection and `findEarliestRawBracketParts()` on `continuationCustodyRequired`. |
+| **C3: Import / build-graph / worker / topology boundaries** | 8 files / 12 fails (`runtime-process-build-graph` 3, `runtime-process-standalone-imports` 2, `eager-import-closure` 2, `state-read-worker-build` 1, `agent-tools.imports` 1, `bash-tools.exec-runtime` 1, `lazy-core-handlers` 1, `project84-owned-topology` 1) | `4caf634078`, `107505c94d`, `d439de44ba`, `947217b584`, `9ee38a8006` | **(a) Product defect** | (1) `subagent-registry-lifecycle-finalize-cleanup.ts` imported `loadSessionEntryByKey` from `subagent-announce-delivery.js` instead of `subagent-announce-delivery.runtime.js`. (2) `custody-store.worker.ts` imported `continuationBracketDelegateRecordId` from `delegate-store.ts` (pulling `session-accessor.ts` + 667 Gateway modules into `openclaw-state-read.worker` and `shared-worker-host.worker`). (3) `delegate-flow-state.ts` imported pure helpers from `targeting.ts` instead of `targeting-pure.ts`. (4) `subagent-announce.ts` directly imported `subagent-announce.continuation.accounting.ts`. (5) `scripts/pr-lib/wrapper-components.txt` missed `signal.ts`, `targeting-pure.ts`, `assistant-answer-text.ts`, `late-subagent-bracket-fence.ts`. **Fix (`ba62a5ce17c1`).** |
+| **C4: `coordinateSubagentContinuation` bypassing `params.loadEntry` + reset adoption not advancing `completionRequesterLifecycleRevision`** | 2 product fixes affecting ~25 fails (`restart-terminal-custody` 19, `continuation-drain.*`) | `79ad6e4fae`, `4caf634078` | **(a) Product defect** | `coordinateSubagentContinuation` bypassed `params.loadEntry` and called `loadSessionEntryByKey` directly; `settleContinuationResetRetentions(..., state: "adopted")` did not advance `completionRequesterLifecycleRevision` to `mark.toRevision`, causing adopted children to fail incarnation proof after `/reset`. **Fix (`29f2eecd33`).** |
+| **C5: Recovery fresh-spawn & unnamed-root refusal `expectedRequesterOccurrence` + non-chain `persistAdvancedChainState`** | 6 files / ~15 fails (`continuation-forest.head-swaps` 4, `handovers` 1, `restarts` 1, `subagent-reset.continuation-queued` 4, `custody-orphan-reaper` 1, `continuation-operator-grant` 2) | `4caf634078` (A10), `59b5bd2ac3` (A11), `b86a67894c` | **(a) Product defect** | (1) `delegate-dispatch.ts` left `expectedRequesterOccurrence` unset for freshly spawned queued delegates and fresh refusals during recovery when `subagentRuns` had no row, and `delegate-dispatch-hedge.ts` dropped it when firing re-armed hedges. (2) `delegate-dispatch-recovery.ts` rejected no-count/no-token terminal failures on unnamed root sessions. (3) `persistAdvancedChainState` in `subagent-announce.continuation.runtime.ts` rejected `expectedChainId === undefined` on a non-chain subagent's first delayed delegate. **Fix (`412047f380`, `04177142c2`).** A10/A11 pre-restart interrupted-claim / predecessor-marker fences stay 100% intact. |
+| **C6: Parent cost-cap bypass when child fold persist fails** | 1 file / 2 fails (`continuation-drain.tool-hop-order`) | `4771f42790` / `7552c17dad` | **(a) Product defect** | In `subagent-announce.continuation.accounting.ts`, when `payContinuationFoldCohorts(childScope)` failed and entered `catch (error)`, `payRequesterCohort()` was never called, leaving `parentChainTokensToFold = 0` and bypassing the bracket cost-cap guard. **Fix (`177134f30c`).** |
+| **C7: Continuation test fixtures missing authoritative transcripts / `lifecycleRevision` / `chainTokensFoldOrigin` / `childUsageTokens` / `prepareSubagentRunsSnapshotForRunIds`** | 21 fork test files / ~95 fails | `7f1d7a0f4b`, `7bc2d8466f` (#1608), `71b2dcd49a`, `79ad6e4fae`..`e8b069c66b` (A6–A18) | **(c) Fixture updates** | Updated fork test fixtures to supply real SQLite transcripts, `lifecycleRevision`, `continuationChainId`, `childUsageTokens`, `chainTokensFoldOrigin`, `recordId` on `enqueuePendingDelegateMock`, and `prepareSubagentRunsSnapshotForRunIds` mock (`1cdd1ecf97`, `e779a1ceaf`, `1a903d5101`, `f2cf06321f`, `22032c2e6f`). Also updated `subagent-registry-sweeper-lifecycle.test.ts` (j16-jump `withSweeperState` + `vi.waitFor`). |
+| **C8: Ruled behavior changes (A6/A8/A12/A15–A18 & Round 15)** | 7 files / 14 test expectations | `d845087302`, `ec6ee7f392`, `7b5b48cbf1`, `b6773c975a`, `994454c292`, `7552c17dad`, `e8b069c66b` | **(b) Ruled test-expectation updates** | Enumerated in full in the separate Expectation-Change Table below for 🌊/🩸/🌻 confirmation. |
+| **C9: Composite schema v49 integrity list & tooling stderr ring buffer** | 2 files / 2 fails (`openclaw-agent-db.storage-migration` 1, `test-projects-empty-native` 1) | Composite `j15-schema-bridge-r2` (`agent_tool_usage`) + fork exclude list growth | **(c) Fixture updates** | Added `PRAGMA integrity_check('agent_tool_usage');` in `openclaw-agent-db.storage-migration.test.ts` (composite-only, `e1d7d3eb23`); widened `createBoundedChildOutput(256 * 1024)` in `test-projects-empty-native.test.ts` (`f2cf06321f`). |
+| **C10: ENV/ARC-only flakes (pass locally at `8a904c80` and `4f5af93bdb74`)** | 6 files / 6 fails | N/A | **(d) ENV/ARC** | All 6 passed locally at unmodified `8a904c80` and at `4f5af93bdb74` on both Bun and Node: `continuation-followup-claim`, `subagent-registry-restart-collector` (`AbortError: agents_wait aborted`), `commands-plugin.native-subagents` (ARC plugin teardown), `server.subagent-settle-turnover.product` (`agent.wait` timeout on ARC), `server.subagent-yield-wait-scope.product` (ARC timing), `pr-merge-prior-ci-cancelled-root` (ARC temp-root non-canonical symlink). |
+
+## Revert Proofs (RED -> GREEN)
+
+Executed with `oc-focused --revert-proof 99c476b9f9ed44e1f0fbad10fab9c89cac48d34d` against pure product commit `ba62a5ce17c1`:
+- `src/agents/subagents/announce/subagent-announce.test.ts`: **VERDICT PROVEN** — `GREEN=[18 passed (18)]`, `RED=[14 failed | 4 passed (18)]`
+- `src/agents/subagents/announce/subagent-announce-result.test.ts`: **VERDICT PROVEN** — `GREEN=[16 passed (16)]`, `RED=[2 failed | 14 passed (16)]`
+- `src/agents/agent-tools.imports.test.ts`: **VERDICT PROVEN** — `GREEN=[1 passed (1)]`, `RED=[1 failed (1)]`
+
+## Separate Table: EVERY Test Whose Expectation Changed (Audit of All 31 Modified Test/Support/Utils Files vs `8a904c80`)
+
+Of the 31 modified test/support/utils files vs `8a904c80`:
+- **21 files are pure fixture/mock/setup updates** (0 assertion/expectation changes): `chain-guard.test.ts`, `continuation-bracket-quarantine.test.ts`, `continuation-drain.bracket-hedge.test.ts`, `continuation-drain.test.ts`, `continuation-drain.tool-hop-order.test.ts`, `continuation-tool-and-bracket.test.ts`, `continuation-transcript.test-support.ts`, `live-tree-chain-proof.test.ts`, `postcompaction-route.test.ts`, `self-continuation.test.ts`, `silent-wake.test.ts`, `spawn-reject-obs.test.ts`, `targeted-return.integration.test.ts`, `subagent-registry.restart-custody.test-support.ts`, `subagent-spawn.continuation-operator-grant.test.ts`, `custody-orphan-reaper.test.ts`, `delegate-dispatch.hedge-cleanup.test.ts`, `delegate-dispatch.recovery-1.test.ts`, `delegate-dispatch.recovery-2.test.ts`, `work-recovery-gateway-scope.test.ts`, `test-projects-empty-native.test.ts`.
+- **10 files modified an `expect(...)` expression** (all 17 individual test cases enumerated below; **0 changes without a cited ruling or schema/fixture basis**):
+
+| # | File | Test Name | Old Expectation | New Expectation | Class & Cited Ruling |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `src/auto-reply/reply/dispatch-from-config.hooks-and-send-policy.test-utils.ts` *(upstream)* | `before_dispatch hook > passes canonical requester lineage to the before_dispatch runner` | `expect(requester).toEqual({ sessionKey, origin })` (2 keys) | `expect(requester).toEqual({ sessionKey, capturedIdentity: { sessionId: "canonical-session-id", continuationChainId: "__unnamed_root_requester__" }, origin })` | **(b) Ruled:** Astra A6/A8 eager selection-time plugin capture (`ec6ee7f392`, `7b5b48cbf1`) |
+| 2 | `src/gateway/session-restart-resume.upgrade.test.ts` *(upstream)* | `refuses source-less v2026.11.2 yields while retaining saved results (message)` | `expect(notices).toHaveLength(1)` + `expect(JSON.stringify(notices[0])).not.toContain(completion.resultText)` | `expect(notices).toHaveLength(0)` + `expect(warn).toHaveBeenCalledWith(expect.stringContaining("original requester incarnation could not be proven"))` (retained completion & discarded delivery assertions unchanged) | **(b) Ruled:** Astra A8 strict refusal notice (`7b5b48cbf1`: missing `completionRequesterContinuationChainId` is never treated as a proved original for charge or notice) |
+| 3 | `src/gateway/session-restart-resume.upgrade.test.ts` *(upstream)* | `refuses source-less v2026.11.2 yields while retaining saved results (interrupted)` | Same as #2 | Same as #2 | **(b) Ruled:** Astra A8 (`7b5b48cbf1`) |
+| 4 | `src/gateway/session-restart-resume.upgrade.test.ts` *(upstream)* | `refuses source-less v2026.11.2 yields while retaining saved results (shared-message)` | Same as #2 | Same as #2 | **(b) Ruled:** Astra A8 (`7b5b48cbf1`) |
+| 5 | `src/agents/subagent-announce.continuation.test.ts` *(fork)* | `subagent announce continuation chaining > fails closed when the persisted child owner mismatches the session key` | `expect(spawnSubagentDirectMock).not.toHaveBeenCalled()` + `expect(errorSpy).toHaveBeenCalledWith(/AgentSelectionRequiredError\|belongs to/)` | `expect(outcome).toBe("election_unresolved")` + `expect(spawnSubagentDirectMock).not.toHaveBeenCalled()` (fails closed earlier at `readSubagentRunAnnounceResult` on unresolved child agentId) | **(b) Ruled:** Round 15 (`d845087302`: unresolved child agentId sets `authoritativeSourceUnavailable` -> `election_unresolved`) |
+| 6 | `src/agents/subagents/registry/subagent-reset.continuation-queued.test.ts` *(fork)* | `a claim the reset kept and a crash left unresolved ends in one interrupted notice, never a spawn` | `expect(await readRecord(id)).toMatchObject({ status: "failed", failureReason: /spawn-interrupted/ })` | `expect(await readRecord(id)).toMatchObject({ status: "running" })` (with `spawnsFor(...)` still `0`) | **(b) Ruled:** Astra A12 planless interrupted-claim hold (`b6773c975a`: interrupted recovery claims lacking `expectedRequesterOccurrence` are held without requester writes or terminalization) |
+| 7 | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` *(fork)* | `[§5.4 re-home] tool form, boundary 2/3: restart spawns no second child, leaves exactly one interrupted notice, and releases the payload` | `expect(notices).toHaveLength(1)` + `expect(durableFilesHolding(...)).toEqual([])` | `expect(notices).toHaveLength(0)` + `expect(heldRows.some(r => r.status === "running")).toBe(true)` (with `spawnedTasks()` still `1` across 2 restarts) | **(b) Ruled:** Astra A12 (`b6773c975a`) |
+| 8 | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` *(fork)* | `[§5.4 re-home] token form, boundary 2/3: restart spawns no second child, leaves exactly one interrupted notice, and releases the payload` | Same as #7 | Same as #7 | **(b) Ruled:** Astra A12 (`b6773c975a`) |
+| 9 | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` *(fork)* | `tool form, boundary 2/3: the claimed delegate is never silently dropped by a restart (§5.4.9 item 1)` | `expect(replayed \|\| reported).toBe(true)` | `expect(replayed \|\| reported \|\| held).toBe(true)` (where `held` checks durable `status: "running"` row in custody) | **(b) Ruled:** Astra A12 (`b6773c975a`) |
+| 10 | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` *(fork)* | `token form, boundary 2/3: the claimed delegate is never silently dropped by a restart (§5.4.9 item 1)` | Same as #9 | Same as #9 | **(b) Ruled:** Astra A12 (`b6773c975a`) |
+| 11 | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` *(fork)* | `a claimed delegate (boundary 2/3) that reset keeps spawns no second child after a restart, and the payload is gone` | `expect(durableFilesHolding(stateDir, canary)).toEqual([])` | `expect(heldAfterReset.some(r => r.status === "running")).toBe(true)` (with `spawnedTasks()` still `1` across 2 restarts) | **(b) Ruled:** Astra A12 (`b6773c975a`) |
+| 12 | `src/auto-reply/continuation/delegate-fold-cohorts.behaviour.test.ts` *(fork)* | `chain-cost folds charged by cohort > counts a fold no annotation names once per row and never clears it by cutoff` | `expect(chainTokens).toBe(BASE_TOKENS + 500)`, after hedge `expect(spawnedTasks()).toEqual(["A", "B"])`, `expect(chainTokens).toBe(BASE_TOKENS + 1_000)` | `expect(chainTokens).toBe(BASE_TOKENS)`, `expect(foldOf(later)).toBe(500)`, after hedge `expect(spawnedTasks()).toEqual([])`, `expect(chainTokens).toBe(BASE_TOKENS)` | **(b) Ruled:** Astra A15/A17/A18 unproven scalar hold (`994454c292`, `7552c17dad`, `e8b069c66b`: bare `chainTokensFold` without `chainTokensFoldOrigin` is held without mutating live session) |
+| 13 | `src/auto-reply/continuation/delegate-fold-cohorts.payment.test.ts` *(fork)* | `fold payment across the state and agent databases > treats a row an older build rewrote (fold now 500) as no longer carrying its cohort` | `expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1)` + `expect(continuationChainTokens).toBe(BASE_TOKENS + oldBuildFold)` | `expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(oldBuildFold > 0 ? 0 : 1)` + `expect(continuationChainTokens).toBe(BASE_TOKENS)` (`fold now 0` still spawns 1x; `fold now 500` held) | **(b) Ruled:** Astra A15/A17/A18 (`994454c292`, `7552c17dad`, `e8b069c66b`) |
+| 14 | `src/auto-reply/continuation/delegate-fold-cohorts.payment.test.ts` *(fork)* | `fold payment across the state and agent databases > keeps a fold no annotation named when a new annotation lands on its row` | `expect(continuationChainTokens).toBe(BASE_TOKENS + 800)` (named 500 + unnamed scalar 300) | `expect(continuationChainTokens).toBe(BASE_TOKENS + 500)` (named cohort 500 paid; unnamed bare scalar 300 without `chainTokensFoldOrigin` held) | **(b) Ruled:** Astra A15/A17/A18 (`994454c292`, `7552c17dad`, `e8b069c66b`) |
+| 15 | `src/state/openclaw-agent-db.storage-migration.test.ts` *(upstream, composite-only)* | `finishes the v47 archive and authority upgrade without scanning unchanged session tables` | 4-element `PRAGMA integrity_check` list (`schema_meta`, `session_recipient_authority`, `trajectory_archive_runs`, `trajectory_archive_state`) | 5-element list adding `"PRAGMA integrity_check('agent_tool_usage');"` | **(c) Composite schema v49:** `agent_tool_usage` table legitimately added by `cand11-composite` (`j15-schema-bridge-r2`) |
+| 16 | `src/agents/subagent-announce.continuation-drain.chain-cost.test.ts` *(fork)* | `treats a no-op child token persist as failed, folds the run cost and charges it once at the drain` | `continuationFoldReceiptId({ cohortId, sessionId, chainId, amount })` (no `lifecycleRevision`) | `continuationFoldReceiptId({ cohortId, sessionId, lifecycleRevision: "rev-session-child", chainId, amount })` | **(c) Fixture hash match:** matches `lifecycleRevision` added to mock `childEntry` for A6–A14 incarnation proof |
+| 17 | `src/agents/subagents/registry/subagent-registry-sweeper-lifecycle.test.ts` *(upstream file, fork-added test from `1760df9d76`)* | `fences a pre-existing zero-delay sweep for each custody activation, then sweeps ordinary crash-left work` | Synchronous `expect(settle).toHaveBeenCalledOnce()` / `expect(completeSubagentRunWithRecovery).toHaveBeenCalledOnce()` immediately after `advanceTimersByTimeAsync(0)` | Same exact assertions wrapped in `await vi.waitFor(() => { ... })` + `withSweeperState` | **(c) J16-jump async IPC:** j16 `hasStartupRecoveryCustody` calls `getRuntimeConfig()` + async worker IPC `readSessionEntryReadOnlyInWorker`; assertion strength unchanged |
+
+**Product scoping note for reviewer confirmation (Cluster C1):** `continuationCustodyArmed` on `SubagentRunRecord` (`ba62a5ce17c1`) scopes Round 15/19/29 `authoritativeSourceUnavailable` / `sweepNeedsCustody` / delete-mode `continuationRetainsRow` to runs where continuation is currently enabled, was enabled at spawn or ok-completion, has `continuationElectionPending === true`, or has `continuationBracketPresence === "present"`.
+
+## Static Gates & Checks
+
+| Gate | Result |
+| --- | --- |
+| `pnpm check` (30/30 guards + format + oxlint + tsgo prod/scripts/test-root) | **PASS** (on both `pure` and `cand11`) |
+| `pnpm check:test-types` (`tsgo:core:test` + `tsgo:extensions:test` + `tsgo:test:root`) | **PASS** |
+| `pnpm check:session-identity-ratchet` | **PASS** (`1567` files, `6248` grandfathered pins — **0 new pins**) |
+| `pnpm check:assertion-safety` | **PASS** (`2327` files, `5182` grandfathered assertions — **0 new**) |
+| `pnpm check:database-worker-ratchet` | **PASS** (`164 -> 164` T1 live calls) |
+| `pnpm check:database-dialect-ratchet` | **PASS** (0 construct-group growth) |
+| `pnpm check:import-cycles` | **PASS** (`0` runtime value cycles) |
+| `pnpm db:postgres:check` | **PASS** (canonical + workboard + logbook up to date) |
+
+## Newly Touched Upstream Files (`core.abbrev=12`)
+
+Files identical between upstream `ab688f05b5fc` and `cand11` `8a904c80a699` newly modified in `4f5af93bdb74`:
+
+| File | Upstream / `8a904c80` blob | Final `4f5af93bdb74` blob | Class |
+| --- | --- | --- | --- |
+| `src/auto-reply/reply/dispatch-from-config.hooks-and-send-policy.test-utils.ts` | `f932a93b23b3` | `ac4b56d437ae` | (b) A6/A8 |
+| `src/gateway/session-restart-resume.upgrade.test.ts` | `f43968cdaced` | `9f0f7a5ed97d` | (b) A8 |
+| `test/scripts/test-projects-empty-native.test.ts` | `9d3ff3714aa5` | `b6e980e2ff07` | (c) buffer |
+
+## Per-File Reproduction & Final Verification Table (68 / 68 Files)
+
+| # | Origin | File | CI Fails | Baseline Node (`8a904c80`) | Final Bun (`4f5af93bdb74`) | Final Node (`4f5af93bdb74`) |
+| --- | --- | --- | ---: | --- | --- | --- |
+| 1 | up | `src/agents/agent-tools.imports.test.ts` | 1 | RED | PASS | PASS |
+| 2 | up | `src/agents/bash-tools.exec-runtime.test.ts` | 1 | RUN-BROKEN | PASS | PASS |
+| 3 | fork | `src/agents/subagent-announce.chain-guard.test.ts` | 18 | RED | PASS | PASS |
+| 4 | fork | `src/agents/subagent-announce.continuation-bracket-quarantine.test.ts` | 1 | TIMEOUT (rc=124) | PASS | PASS |
+| 5 | fork | `src/agents/subagent-announce.continuation-drain.bracket-hedge.test.ts` | 1 | RED | PASS | PASS |
+| 6 | fork | `src/agents/subagent-announce.continuation-drain.chain-cost.test.ts` | 6 | RED | PASS | PASS |
+| 7 | fork | `src/agents/subagent-announce.continuation-drain.test.ts` | 1 | RED | PASS | PASS |
+| 8 | fork | `src/agents/subagent-announce.continuation-drain.tool-hop-order.test.ts` | 3 | RED | PASS | PASS |
+| 9 | fork | `src/agents/subagent-announce.continuation-followup-claim.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 10 | fork | `src/agents/subagent-announce.continuation.test.ts` | 5 | RED | PASS | PASS |
+| 11 | fork | `src/agents/subagent-announce.continuation-tool-and-bracket.test.ts` | 2 | RED | PASS | PASS |
+| 12 | fork | `src/agents/subagent-announce.live-tree-chain-proof.test.ts` | 2 | RED | PASS | PASS |
+| 13 | fork | `src/agents/subagent-announce.postcompaction-route.test.ts` | 4 | RED | PASS | PASS |
+| 14 | fork | `src/agents/subagent-announce.self-continuation.test.ts` | 1 | RED | PASS | PASS |
+| 15 | fork | `src/agents/subagent-announce.silent-wake.test.ts` | 8 | RED | PASS | PASS |
+| 16 | fork | `src/agents/subagent-announce.spawn-reject-obs.test.ts` | 3 | RED | PASS | PASS |
+| 17 | fork | `src/agents/subagent-announce.targeted-return.integration.test.ts` | 12 | RED | PASS | PASS |
+| 18 | up | `src/agents/subagents/announce/subagent-announce-leftover-commands.test.ts` | 3 | RED | PASS | PASS |
+| 19 | up | `src/agents/subagents/announce/subagent-announce-result.test.ts` | 2 | RED | PASS | PASS |
+| 20 | up | `src/agents/subagents/announce/subagent-announce.test.ts` | 14 | RED | PASS | PASS |
+| 21 | up | `src/agents/subagents/announce/subagent-announce.timeout.test.ts` | 4 | RED | PASS | PASS |
+| 22 | fork | `src/agents/subagents/registry/continuation-forest.handovers.test.ts` | 1 | RED | PASS | PASS |
+| 23 | fork | `src/agents/subagents/registry/continuation-forest.head-swaps.test.ts` | 4 | RED | PASS | PASS |
+| 24 | fork | `src/agents/subagents/registry/continuation-forest.restarts.test.ts` | 1 | RED | PASS | PASS |
+| 25 | up | `src/agents/subagents/registry/subagent-announcement-delivery.worker.test.ts` | 13 | TIMEOUT (rc=124) | PASS | PASS |
+| 26 | up | `src/agents/subagents/registry/subagent-announcement.worker.test.ts` | 8 | TIMEOUT (rc=124) | PASS | PASS |
+| 27 | up | `src/agents/subagents/registry/subagent-control.accepted-stop.test.ts` | 9 | RUN-BROKEN | PASS | PASS |
+| 28 | up | `src/agents/subagents/registry/subagent-control.worker.test.ts` | 10 | RUN-BROKEN | PASS | PASS |
+| 29 | up | `src/agents/subagents/registry/subagent-registry-lifecycle.test.ts` | 53 | RED | PASS | PASS |
+| 30 | up | `src/agents/subagents/registry/subagent-registry-restart-collector.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 31 | fork | `src/agents/subagents/registry/subagent-registry.restart-terminal-custody.test.ts` | 19 | RED | PASS | PASS |
+| 32 | fork | `src/agents/subagents/registry/subagent-registry.spawn-acceptance-custody.test.ts` | 3 | RED | PASS | PASS |
+| 33 | up | `src/agents/subagents/registry/subagent-registry.steer-restart.test.ts` | 2 | RED | PASS | PASS |
+| 34 | up | `src/agents/subagents/registry/subagent-registry-sweeper-lifecycle.test.ts` | 3 | RED | PASS | PASS |
+| 35 | up | `src/agents/subagents/registry/subagent-registry-task-replacement.test.ts` | 2 | RED | PASS | PASS |
+| 36 | up | `src/agents/subagents/registry/subagent-registry-terminal-effects.test.ts` | 4 | RED | PASS | PASS |
+| 37 | up | `src/agents/subagents/registry/subagent-registry.test.ts` | 11 | RED | PASS | PASS |
+| 38 | up | `src/agents/subagents/registry/subagent-registry.timing.test.ts` | 1 | RED | PASS | PASS |
+| 39 | fork | `src/agents/subagents/registry/subagent-reset.continuation-queued.test.ts` | 5 | RED | PASS | PASS |
+| 40 | up | `src/agents/subagents/registry/subagent-yielded-run-settlement.integration.test.ts` | 8 | RED | PASS | PASS |
+| 41 | up | `src/agents/subagents/spawn/subagent-spawn.authority.test.ts` | 2 | TIMEOUT (rc=124) | PASS | PASS |
+| 42 | fork | `src/agents/subagents/spawn/subagent-spawn.continuation-operator-grant.test.ts` | 7 | RED | PASS | PASS |
+| 43 | up | `src/agents/subagents/spawn/subagent-spawn.production-boundary.test.ts` | 2 | TIMEOUT (rc=124) | PASS | PASS |
+| 44 | fork | `src/auto-reply/continuation/custody-conjecture.scenario.test.ts` | 8 | RED | PASS | PASS |
+| 45 | fork | `src/auto-reply/continuation/custody-orphan-reaper.test.ts` | 1 | RED | PASS | PASS |
+| 46 | fork | `src/auto-reply/continuation/delegate-dispatch.hedge-cleanup.test.ts` | 2 | RED | PASS | PASS |
+| 47 | fork | `src/auto-reply/continuation/delegate-dispatch.recovery-1.test.ts` | 9 | RED | PASS | PASS |
+| 48 | fork | `src/auto-reply/continuation/delegate-dispatch.recovery-2.test.ts` | 2 | RED | PASS | PASS |
+| 49 | fork | `src/auto-reply/continuation/delegate-fold-cohorts.behaviour.test.ts` | 9 | RED | PASS | PASS |
+| 50 | fork | `src/auto-reply/continuation/delegate-fold-cohorts.payment.test.ts` | 4 | TIMEOUT (rc=124) | PASS | PASS |
+| 51 | fork | `src/auto-reply/continuation/project84-owned-topology.contract.test.ts` | 1 | RED | PASS | PASS |
+| 52 | fork | `src/auto-reply/continuation/work-recovery-gateway-scope.test.ts` | 2 | RED | PASS | PASS |
+| 53 | up | `src/auto-reply/reply/commands-plugin.native-subagents.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 54 | up | `src/auto-reply/reply/dispatch-from-config.delivery.test.ts` | 1 | RED | PASS | PASS |
+| 55 | up | `src/gateway/server-methods/agent.test.ts` | 21 | TIMEOUT (rc=124) | PASS | PASS |
+| 56 | up | `src/gateway/server-methods/lazy-core-handlers.test.ts` | 1 | RED | PASS | PASS |
+| 57 | up | `src/gateway/server-methods/sessions-reset-subagent-cleanup.test.ts` | 1 | RED | PASS | PASS |
+| 58 | up | `src/gateway/server-methods/sessions.send-yield-resume.test.ts` | 1 | RED | PASS | PASS |
+| 59 | up | `src/gateway/server.subagent-settle-turnover.product.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 60 | up | `src/gateway/server.subagent-yield-wait-scope.product.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 61 | up | `src/gateway/session-restart-resume.upgrade.test.ts` | 3 | RED | PASS | PASS |
+| 62 | fork | `src/infra/runtime-process-standalone-imports.test.ts` | 2 | RED | PASS | PASS |
+| 63 | up | `src/state/openclaw-agent-db.storage-migration.test.ts` | 1 | RED | PASS | PASS |
+| 64 | up | `test/scripts/eager-import-closure.test.ts` | 2 | RED | PASS | PASS |
+| 65 | up | `test/scripts/pr-merge-prior-ci-cancelled-root.test.ts` | 1 | PASS (ENV/ARC) | PASS | PASS |
+| 66 | up | `test/scripts/runtime-process-build-graph.test.ts` | 3 | RED | PASS | PASS |
+| 67 | up | `test/scripts/state-read-worker-build.test.ts` | 1 | RED | PASS | PASS |
+| 68 | up | `test/scripts/test-projects-empty-native.test.ts` | 1 | RED | PASS | PASS |
+
+## Addendum: Resolution of Gloss's 6 Expectation-Audit Findings (14:25Z) — 4 Items Explicitly Marked `NEEDS DESIGN RULING (🌊/🩸/🌻)`
+
+Source-verified audit of every hunk in `gloss-expectation-table.md` (pure `99c476b9..22032c2e`). Reversing A8 (`7b5b48cb`), A12 (`b6773c97`), or A15–A18 (`994454c2`/`7552c17d`/`e8b069c6`) to restore the pre-ledger expectations would break the ledger tests in `session-restart-resume-custody.refusal.test.ts` and `delegate-fold-cohorts.payment.test.ts`, so items (1)–(4) below **require an explicit design ruling from 🌊/🩸/🌻 before Mode-B / pilot**:
+
+### (1) VISIBILITY — Items #5, #6 (`custody-conjecture.scenario.test.ts`) and #11 (`session-restart-resume.upgrade.test.ts`, 3 variants) — **NEEDS DESIGN RULING**
+- **Exact before -> after:**
+  - `custody-conjecture.scenario.test.ts:596-606` (tool & token boundary 2/3): `expect(notices).toHaveLength(1)` + `expect(notices[0]).toContain("publish the release notes")` + `expect(durableFilesHolding(stateDir, CLAIM_CANARY)).toEqual([])` -> `expect(notices).toHaveLength(0)` + `expect(heldRows.some(r => r.status === "running")).toBe(true)`.
+  - `custody-conjecture.scenario.test.ts:620-624` (tool & token never-dropped): `expect(replayed || reported).toBe(true)` -> `expect(replayed || reported || held).toBe(true)`.
+  - `session-restart-resume.upgrade.test.ts:162-163` (`message`, `interrupted`, `shared-message`): `expect(notices).toHaveLength(1)` -> `expect(notices).toHaveLength(0)` + `expect(warn).toHaveBeenCalledWith(expect.stringContaining("original requester incarnation could not be proven"))`.
+- **Source truth (no user-facing surface today):**
+  - For planless interrupted claims (`src/auto-reply/continuation/delegate-dispatch.ts:475-480`, commit `b6773c97`), recovery emits **only** `log.warn("[continuation:delegate-recovery-held-unproven-occurrence] ...")` and leaves the `continuation_records` row in `status='running'`. There is **no** chat notice, **no** requester system event, and **no** `/continuations` or `doctor` command that surfaces or releases held `running` claims.
+  - For v2026.11.2 upgrade completions (`src/gateway/session-restart-resume-custody.ts:171-175, 767-771`, commit `7b5b48cb`), recovery emits **only** `log.warn("Restart completion recovery settled N refused results without a chat notice because the original requester incarnation could not be proven; their results remain in the subagent run records.")` and retains the result in `subagent_runs` (`delivery.status='discarded'`). There is **no** chat notice to the requester across the v2026.11.2 upgrade cut.
+- **Ruling needed:** Either (i) accept log-only + durable SQLite retention as a documented pilot residual (with operator inspection/recovery runbook), OR (ii) authorize code changes: record `expectedRequesterOccurrence` at claim time (`consumePendingDelegates`) so current-build boundary 2/3 claims remain provable and visible, and/or allow v2026.11.2 upgrade refusal notices when `continuation.enabled === false` and live `continuationChainId === undefined`.
+
+### (2) RESET — Item #7 (`custody-conjecture.scenario.test.ts:907`) — **NEEDS DESIGN RULING**
+- **Exact before -> after:** `expect(durableFilesHolding(stateDir, canary)).toEqual([])` -> `expect(heldAfterReset.some(r => r.status === "running")).toBe(true)`.
+- **Source truth:** Because A12 (`b6773c97`) holds planless interrupted claims in `status='running'` without calling `terminalizeInterruptedDelegateClaim`, the claim's attachment payload (canary bytes) is **not** released on restart after `/reset`, contradicting `"a claimed delegate (boundary 2/3) that reset keeps spawns no second child after a restart, and the payload is gone"`. A12's commit message covers recovery holds only and does not explicitly rule on `/reset` payload retention.
+- **Ruling needed:** Confirm whether `/reset` must still release attachment payloads of held claims (requires code fix in reset/recovery cleanup) or whether payload retention in held custody is accepted.
+
+### (3) LEGACY FOLDS — Items #8 (`delegate-fold-cohorts.behaviour.test.ts:396`) and #9 (`delegate-fold-cohorts.payment.test.ts:550`) — **NEEDS DESIGN RULING**
+- **Exact before -> after:**
+  - `delegate-fold-cohorts.behaviour.test.ts:409-424`: `expect(chainTokens).toBe(BASE_TOKENS + 500)`, `expect(spawnedTasks()).toEqual(["A", "B"])`, `expect(chainTokens).toBe(BASE_TOKENS + 1_000)`, 2 `[continuation:fold-unidentified]` warns -> `expect(chainTokens).toBe(BASE_TOKENS)`, `expect(spawnedTasks()).toEqual([])`, `expect(chainTokens).toBe(BASE_TOKENS)`.
+  - `delegate-fold-cohorts.payment.test.ts:579-586` (`oldBuildFold === 500`): `expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1)`, `expect(continuationChainTokens).toBe(BASE_TOKENS + 500)`, 1 `[continuation:fold-unidentified]` warn -> `expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(0)`, `expect(continuationChainTokens).toBe(BASE_TOKENS)`.
+- **Source truth (no drain surface today):** `src/auto-reply/continuation/delegate-dispatch.ts:333-338` (commits `994454c2`, `7552c17d`, `e8b069c6`) persists a `continuation_fold_cohorts` row with `state='held'` and logs `log.warn("[continuation:delegate-recovery-held-unproven-occurrence] ...")`, then skips spawning. `listContinuationFoldCohorts({ states: ["held"] })` has **0 production callers** (only test files); nothing drains or surfaces held legacy delegates after the cut.
+- **Ruling needed:** Confirm whether held pre-upgrade legacy scalar delegates staying permanently unspawned (log warn + held SQLite cohort) is accepted for the pilot cut, or authorize an operator/Doctor drain/reconcile surface.
+
+### (4) CONTRADICTORY TEST NAME — Item #4 (`subagent-reset.continuation-queued.test.ts:334`) — **NEEDS DESIGN RULING (tied to #1/#2)**
+- **Exact before -> after:** Test titled `"a claim the reset kept and a crash left unresolved ends in one interrupted notice, never a spawn"` changed from `expect(await readRecord(id)).toMatchObject({ status: "failed", failureReason: /spawn-interrupted/ })` to `expect(await readRecord(id)).toMatchObject({ status: "running" })`.
+- **Disposition:** Name and assertion currently contradict each other. Once 🌊/🩸/🌻 rule on (1)/(2), either restore the original `status: "failed"` + notice assertion (if claim-time occurrence / reset-adopted claim settlement is authorized) OR rename the test to reflect A12 hold semantics.
+
+### (5) CITATION — Item #1 (`subagent-announce.continuation.test.ts:577`) — **RESOLVED WITH EXACT CITATION**
+- **Exact before -> after:** `expect(spawnSubagentDirectMock).not.toHaveBeenCalled()` + `expect(errorSpy).toHaveBeenCalledWith(/AgentSelectionRequiredError|belongs to/)` -> `expect(outcome).toBe("election_unresolved")` + `expect(spawnSubagentDirectMock).not.toHaveBeenCalled()`.
+- **Exact citation:** Round 15 (`d845087302`), `src/agents/subagents/announce/subagent-announce-result.ts:83-85` (`if (!resolveSubagentChildAgentId(child)) return { ..., authoritativeSourceUnavailable: true }`) + `src/agents/subagents/announce/subagent-announce.ts:376-380`, pinned by `src/agents/subagent-announce.continuation-bracket-quarantine.test.ts:5931-5953` (`"3. Unresolved child agent ID must return authoritativeSourceUnavailable=true"`). Failing closed with `election_unresolved` and 0 spawns occurs strictly earlier than `coordinateSubagentContinuation`'s error log.
+
+### (6) ARITHMETIC — Item #10 (`delegate-fold-cohorts.payment.test.ts:627`) — **RESOLVED WITH EXACT ARITHMETIC**
+- **Exact before -> after:** `expect(entry(sessionKey)?.continuationChainTokens).toBe(BASE_TOKENS + 800)` -> `BASE_TOKENS + 500`.
+- **Exact arithmetic:** `BASE_TOKENS = 1_000`. The test enqueues a row with an unnamed bare scalar `chainTokensFold: 300` (no `chainTokensFoldOrigin`, no cohort annotation) and then annotates named cohort `COHORT` (`500` tokens) onto the same row. Under A15/A17/A18 (`994454c2`, `7552c17d`, `e8b069c6`), the named `COHORT` (`+500`) is paid (`1_000 + 500 = 1_500`), while the unproven bare scalar (`300`, lacking `chainTokensFoldOrigin`) is held in `continuation_fold_cohorts` (`state='held'`) rather than charged onto the live session entry.
