@@ -38,6 +38,49 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", () => ({
   spawnSubagentDirect: (...args: unknown[]) => spawnSubagentDirectMock(...args),
 }));
 
+vi.mock("../../agents/subagents/registry/subagent-registry-state.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../agents/subagents/registry/subagent-registry-state.js")
+  >()),
+  prepareSubagentRunsSnapshotForRunIds: async (_runs: unknown, runIds: readonly string[]) => ({
+    consume: <T>(consume: (runs: Map<string, unknown>) => T) => ({
+      ready: true as const,
+      value: consume(
+        new Map(
+          runIds.flatMap((runId) => {
+            const run = subagentRunsByRunId.get(runId) as Record<string, unknown> | undefined;
+            if (!run) {
+              return [];
+            }
+            const reqKey =
+              typeof run.requesterSessionKey === "string" ? run.requesterSessionKey : "";
+            const reqEntry = reqKey
+              ? (loadSessionStoreForRecoveryMock("")[reqKey] as Record<string, unknown> | undefined)
+              : undefined;
+            const reqSid =
+              typeof reqEntry?.sessionId === "string" ? reqEntry.sessionId : "session-child";
+            const reqRev =
+              typeof reqEntry?.lifecycleRevision === "string"
+                ? reqEntry.lifecycleRevision
+                : `rev-${reqSid}`;
+            return [
+              [
+                runId,
+                {
+                  runId,
+                  completionRequesterSessionId: reqSid,
+                  completionRequesterLifecycleRevision: reqRev,
+                  ...run,
+                },
+              ] as const,
+            ];
+          }),
+        ),
+      ),
+    }),
+  }),
+}));
+
 vi.mock("../../agents/subagents/registry/subagent-registry.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../agents/subagents/registry/subagent-registry.js")
@@ -86,7 +129,10 @@ vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => (
   ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
   loadSessionEntry: ({ sessionKey, storePath }: { sessionKey: string; storePath: string }) => {
     const store = loadSessionStoreForRecoveryMock(storePath);
-    return store[sessionKey];
+    const entry = store[sessionKey] as Record<string, unknown> | undefined;
+    return entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+      ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+      : entry;
   },
   updateSessionEntry: async (
     { sessionKey, storePath }: { sessionKey: string; storePath: string },
@@ -112,6 +158,9 @@ vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => (
       return null;
     }
     const entry = { ...(sourceEntry as Record<string, unknown>) };
+    if (typeof entry.sessionId === "string" && !entry.lifecycleRevision) {
+      entry.lifecycleRevision = `rev-${entry.sessionId}`;
+    }
     const patch = await update(entry);
     if (!patch) {
       return entry;
@@ -643,6 +692,11 @@ describe("recoverPendingContinuationDelegates", () => {
     const record = await enqueuePendingDelegate(sessionKey, {
       task: "delayed hop",
       chainTokensFold: 250_000,
+      chainTokensFoldOrigin: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        chainId: "chain-child",
+      },
     });
     // The persisted child entry is stale: UNDER the cap without the fold.
     loadSessionStoreForRecoveryMock.mockReturnValue({
@@ -789,6 +843,11 @@ describe("recoverPendingContinuationDelegates", () => {
       task: "delayed hop after restart",
       delayMs: 60_000,
       chainTokensFold: 50_000,
+      chainTokensFoldOrigin: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        chainId: "chain-child",
+      },
     });
     // Persisted child entry is UNDER the cap without the fold.
     loadSessionStoreForRecoveryMock.mockReturnValue({
@@ -824,6 +883,11 @@ describe("recoverPendingContinuationDelegates", () => {
       task: "delayed hop with transient persist failure",
       delayMs: 60_000,
       chainTokensFold: 50_000,
+      chainTokensFoldOrigin: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        chainId: "chain-child",
+      },
     });
     loadSessionStoreForRecoveryMock.mockReturnValue({
       [sessionKey]: {

@@ -92,6 +92,9 @@ function hedgeParamsFor(params: DelegateDispatchParams) {
       : {}),
     persistChainState: params.persistChainState,
     ...(params.persistBeforeTerminalCommit ? { persistBeforeTerminalCommit: true } : {}),
+    ...(params.freshSpawnRequesterOccurrence
+      ? { freshSpawnRequesterOccurrence: params.freshSpawnRequesterOccurrence }
+      : {}),
   };
 }
 
@@ -452,11 +455,19 @@ export async function dispatchToolDelegates(
     }
     return updatedDelegate;
   };
-  const persistTerminalFailure = (delegate: PendingContinuationDelegate) =>
-    persistTerminalChainState(delegate, terminalChainStateForDelegate(delegate), {
-      markPlannedChainState: appliedChainTokensFold > 0,
-      markerKind: "terminal",
-    });
+  const persistTerminalFailure = (delegate: PendingContinuationDelegate) => {
+    const baseState = terminalChainStateForDelegate(delegate);
+    return persistTerminalChainState(
+      delegate,
+      params.freshSpawnRequesterOccurrence && !baseState.expectedRequesterOccurrence
+        ? { ...baseState, expectedRequesterOccurrence: params.freshSpawnRequesterOccurrence }
+        : baseState,
+      {
+        markPlannedChainState: appliedChainTokensFold > 0,
+        markerKind: "terminal",
+      },
+    );
+  };
   const notifyOwner = (text: string): void => {
     enqueueSystemEvent(text, ownerEventOptions({ sessionKey, trusted: true }));
   };
@@ -764,17 +775,22 @@ export async function dispatchToolDelegates(
         const justAcceptedRun = justAcceptedRunId
           ? await readSubagentRunDurableWithRetry(justAcceptedRunId)
           : undefined;
-        const acceptedTerminalChainState: ChainState = justAcceptedRun
-          ? {
-              ...plannedTerminalChainState,
-              expectedRequesterOccurrence: {
+        const freshOccurrence =
+          justAcceptedRun?.completionRequesterSessionId ||
+          justAcceptedRun?.completionRequesterLifecycleRevision
+            ? {
                 ...(justAcceptedRun.completionRequesterSessionId
                   ? { sessionId: justAcceptedRun.completionRequesterSessionId }
                   : {}),
                 ...(justAcceptedRun.completionRequesterLifecycleRevision
                   ? { lifecycleRevision: justAcceptedRun.completionRequesterLifecycleRevision }
                   : {}),
-              },
+              }
+            : params.freshSpawnRequesterOccurrence;
+        const acceptedTerminalChainState: ChainState = freshOccurrence
+          ? {
+              ...plannedTerminalChainState,
+              expectedRequesterOccurrence: freshOccurrence,
             }
           : plannedTerminalChainState;
         const acceptedDelegate = await persistTerminalChainState(

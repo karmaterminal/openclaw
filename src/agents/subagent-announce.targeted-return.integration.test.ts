@@ -58,6 +58,12 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
     ...actual,
     listSessionEntriesCore: () =>
       allSessionKeysMock().map((sessionKey: string) => ({ sessionKey, entry: {} })),
+    findTranscriptEvent: (
+      scope: unknown,
+      match:
+        | { kind?: string; runId?: string; excludeMirrors?: boolean }
+        | ((event: unknown) => boolean),
+    ) => findSeededContinuationTranscriptEvent(scope, match),
   };
 });
 
@@ -101,11 +107,13 @@ vi.mock("./subagents/announce/subagent-announce-delivery.js", () => ({
   loadRequesterSessionEntry: (sessionKey: string) => ({
     entry: {
       sessionId: `session-${sessionKey}`,
+      lifecycleRevision: `rev-${sessionKey}`,
       updatedAt: Date.now(),
     },
   }),
   loadSessionEntryByKey: (sessionKey: string) => ({
     sessionId: `session-${sessionKey}`,
+    lifecycleRevision: `rev-${sessionKey}`,
     updatedAt: Date.now(),
   }),
   resolveAnnounceOrigin: (
@@ -133,7 +141,12 @@ vi.mock("./subagents/spawn/subagent-depth.js", () => ({
   getSubagentDepthFromSessionStoreInWorker: async () => requesterDepthMock(),
 }));
 
-const { runSubagentAnnounceFlow } = await import("./subagents/announce/subagent-announce.js");
+const { findSeededContinuationTranscriptEvent, runSubagentAnnounceWithAuthoritativeTranscript } =
+  await import("./subagent-announce.continuation-transcript.test-support.js");
+const { runSubagentAnnounceFlow: runSubagentAnnounceFlowRaw } =
+  await import("./subagents/announce/subagent-announce.js");
+const runSubagentAnnounceFlow = (params: Parameters<typeof runSubagentAnnounceFlowRaw>[0]) =>
+  runSubagentAnnounceWithAuthoritativeTranscript(runSubagentAnnounceFlowRaw, params);
 
 async function readQueuedSystemEventDeliveries(stateDir: string): Promise<QueuedSessionDelivery[]> {
   return loadPendingSessionDeliveries(captureContinuationQueueContext(stateDir));

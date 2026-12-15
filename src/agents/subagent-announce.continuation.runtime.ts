@@ -128,15 +128,16 @@ async function drainChildContinuationQueue(params: {
         const persisted = await updateSessionEntry(
           { agentId, sessionKey: params.childSessionKey, storePath },
           (entry) => {
-            if (
-              !expectedSessionId ||
-              entry.sessionId !== expectedSessionId ||
-              !expectedChainId ||
-              !entry.continuationChainId ||
-              entry.continuationChainId !== expectedChainId ||
+            const chainMismatch =
               !advanced.chainId ||
-              advanced.chainId !== expectedChainId
-            ) {
+              (expectedChainId
+                ? !entry.continuationChainId ||
+                  entry.continuationChainId !== expectedChainId ||
+                  advanced.chainId !== expectedChainId
+                : Boolean(
+                    entry.continuationChainId && entry.continuationChainId !== advanced.chainId,
+                  ));
+            if (!expectedSessionId || entry.sessionId !== expectedSessionId || chainMismatch) {
               targetMismatch = true;
               return null;
             }
@@ -262,7 +263,13 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
     sessionKey: string,
     options?: { refresh?: boolean },
   ) => MaybePromise<
-    (ContinuationChainSource & { inputTokens?: number; outputTokens?: number }) | undefined
+    | (ContinuationChainSource & {
+        sessionId?: string;
+        lifecycleRevision?: string;
+        inputTokens?: number;
+        outputTokens?: number;
+      })
+    | undefined
   >;
   invalidateSessionEntry: (sessionKey: string) => void;
   onBracketElectionUnresolved?: () => MaybePromise<void>;
@@ -341,11 +348,19 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
         }
       : undefined;
   const liveRequesterEntry = provedOriginTarget
-    ? await loadSessionEntryByKey(params.targetRequesterSessionKey, params.targetRequesterAgentId)
+    ? await params.loadEntry(params.targetRequesterSessionKey)
     : undefined;
   const liveRequesterMatchesOrigin = Boolean(
     provedOriginTarget &&
-    matchesContinuationRequesterIncarnation(liveRequesterEntry, provedOriginTarget),
+    typeof liveRequesterEntry?.sessionId === "string" &&
+    matchesContinuationRequesterIncarnation(
+      {
+        sessionId: liveRequesterEntry.sessionId,
+        lifecycleRevision: liveRequesterEntry.lifecycleRevision,
+        continuationChainId: liveRequesterEntry.continuationChainId,
+      },
+      provedOriginTarget,
+    ),
   );
   const originPartialTarget =
     originRun &&

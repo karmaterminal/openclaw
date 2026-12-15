@@ -88,7 +88,10 @@ vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => (
   ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
   loadSessionEntry: ({ sessionKey, storePath }: { sessionKey: string; storePath: string }) => {
     const store = loadSessionStoreForRecoveryMock(storePath);
-    return store[sessionKey];
+    const entry = store[sessionKey] as Record<string, unknown> | undefined;
+    return entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+      ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+      : entry;
   },
   updateSessionEntry: async (
     { sessionKey, storePath }: { sessionKey: string; storePath: string },
@@ -114,6 +117,9 @@ vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => (
       return null;
     }
     const entry = { ...(sourceEntry as Record<string, unknown>) };
+    if (typeof entry.sessionId === "string" && !entry.lifecycleRevision) {
+      entry.lifecycleRevision = `rev-${entry.sessionId}`;
+    }
     const patch = await update(entry);
     if (!patch) {
       return entry;
@@ -301,6 +307,11 @@ describe("recoverPendingContinuationDelegates", () => {
     const delegate = await enqueuePendingDelegate(sessionKey, {
       task: "folded rejection retry",
       chainTokensFold: 250_000,
+      chainTokensFoldOrigin: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        chainId: "chain-child",
+      },
     });
     loadSessionStoreForRecoveryMock.mockReturnValue({
       [sessionKey]: {

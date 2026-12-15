@@ -60,6 +60,7 @@ const dispatchToolDelegatesMock = vi.fn(
       currentChainCount: number;
       chainStartedAt: number;
       accumulatedChainTokens: number;
+      chainId?: string;
     };
   }> => ({
     dispatched: 0,
@@ -81,6 +82,7 @@ const markPendingDelegateFailedMock = vi.fn();
 // capture durable delayed-bracket delegate enqueues (replaces the old
 // volatile setTimeout path).
 const enqueuePendingDelegateMock = vi.fn((_sessionKey: string, _delegate: unknown) => ({
+  recordId: "mock-bracket-record",
   status: "queued",
 }));
 const clearQueuedDelegatesChainTokensFoldMock = vi.fn((_sessionKey: string) => 0);
@@ -211,11 +213,20 @@ vi.mock("./subagents/announce/subagent-announce-delivery.js", () => ({
   deliverSubagentAnnouncement: deliverSubagentAnnouncementMock,
   loadRequesterSessionEntry: (sessionKey: string) => {
     const store = loadSessionStoreMock("/tmp/sessions.json");
-    return { entry: store?.[sessionKey] };
+    const entry = store?.[sessionKey] as Record<string, unknown> | undefined;
+    return {
+      entry:
+        entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+          ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+          : entry,
+    };
   },
   loadSessionEntryByKey: (sessionKey: string) => {
     const store = loadSessionStoreMock("/tmp/sessions.json");
-    return store?.[sessionKey];
+    const entry = store?.[sessionKey] as Record<string, unknown> | undefined;
+    return entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+      ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+      : entry;
   },
   resolveAnnounceOrigin: (
     _entry: unknown,
@@ -295,6 +306,15 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => ({
     scope: unknown,
     match: Parameters<typeof findSeededContinuationTranscriptEvent>[1],
   ) => findSeededContinuationTranscriptEvent(scope, match),
+  loadSessionEntry: (scope: { sessionKey: string; storePath?: string }) => {
+    const entry = (loadSessionStoreMock(scope.storePath ?? "") as Record<string, unknown>)[
+      scope.sessionKey
+    ] as Record<string, unknown> | undefined;
+    if (entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision) {
+      entry.lifecycleRevision = `rev-${entry.sessionId}`;
+    }
+    return entry;
+  },
   updateSessionEntry: (
     scope: { sessionKey: string; storePath?: string },
     update: (entry: Record<string, unknown>) => Partial<Record<string, unknown>> | null,
@@ -397,7 +417,10 @@ describe("subagent-announce continuation drain (F7)", () => {
       .mockResolvedValue({ delivered: true, path: "direct" });
     consumePendingDelegatesMock.mockReset().mockReturnValue([]);
     markPendingDelegateFailedMock.mockReset();
-    enqueuePendingDelegateMock.mockReset().mockReturnValue({ status: "queued" });
+    enqueuePendingDelegateMock.mockReset().mockReturnValue({
+      recordId: "mock-bracket-record",
+      status: "queued",
+    });
     clearQueuedDelegatesChainTokensFoldMock.mockReset().mockReturnValue(0);
     stagePostCompactionDelegateMock.mockReset().mockReturnValue({ status: "queued" });
     spawnSubagentDirectMock.mockReset().mockResolvedValue({
@@ -433,6 +456,7 @@ describe("subagent-announce continuation drain (F7)", () => {
     await runSubagentAnnounceFlow({
       childSessionKey: "agent:main:subagent:bracket-fail",
       childRunId: "run-bracket-fail",
+      childUsageTokens: 30_000,
       requesterSessionKey: "agent:main:main",
       task: "[continuation:chain-hop:1] Delegated from sub-agent: keep working",
       timeoutMs: 100,
@@ -461,6 +485,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       "agent:main:subagent:bracket-guard": {
         sessionId: "session-child",
         updatedAt: Date.now(),
+        continuationChainId: "chain-bracket-guard",
         continuationChainCount: 1,
         continuationChainStartedAt: 1_700_000_000_000,
         continuationChainTokens: 1_000,
@@ -471,6 +496,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       "agent:main:main": {
         sessionId: "session-main",
         updatedAt: Date.now(),
+        continuationChainId: "chain-bracket-guard",
         continuationChainTokens: 300_000,
       },
     };
@@ -481,6 +507,12 @@ describe("subagent-announce continuation drain (F7)", () => {
     await runSubagentAnnounceFlow({
       childSessionKey: "agent:main:subagent:bracket-guard",
       childRunId: "run-bracket-guard",
+      childSessionIdentity: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        continuationChainId: "chain-bracket-guard",
+      },
+      childUsageTokens: 250_000,
       requesterSessionKey: "agent:main:main",
       task: "[continuation:chain-hop:1] Delegated from sub-agent: keep working",
       timeoutMs: 100,
@@ -506,6 +538,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       "agent:main:subagent:bracket-parent-missing": {
         sessionId: "session-child",
         updatedAt: Date.now(),
+        continuationChainId: "chain-bracket-parent-missing",
         continuationChainCount: 1,
         continuationChainStartedAt: 1_700_000_000_000,
         continuationChainTokens: 1_000,
@@ -515,6 +548,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       "agent:main:main": {
         sessionId: "session-main",
         updatedAt: Date.now(),
+        continuationChainId: "chain-bracket-parent-missing",
         continuationChainTokens: 300_000,
       },
     };
@@ -522,11 +556,21 @@ describe("subagent-announce continuation drain (F7)", () => {
     // The requester entry is readable for budget checks, but the write mutator
     // touches no entry (legacy/normalized-key mismatch shape). It returns
     // normally, so production must detect "no row mutated" and fold the run cost.
-    updateSessionEntryMock.mockResolvedValueOnce(null);
+    updateSessionEntryMock.mockImplementation((scope, update, options) =>
+      scope.sessionKey === "agent:main:main"
+        ? Promise.resolve(null)
+        : updateSessionEntryInStore(scope, update, options),
+    );
 
     await runSubagentAnnounceFlow({
       childSessionKey: "agent:main:subagent:bracket-parent-missing",
       childRunId: "run-bracket-parent-missing",
+      childSessionIdentity: {
+        sessionId: "session-child",
+        lifecycleRevision: "rev-session-child",
+        continuationChainId: "chain-bracket-parent-missing",
+      },
+      childUsageTokens: 250_000,
       requesterSessionKey: "agent:main:main",
       task: "[continuation:chain-hop:1] Delegated from sub-agent: keep working",
       timeoutMs: 100,
@@ -632,6 +676,7 @@ describe("subagent-announce continuation drain (F7)", () => {
           "agent:main:subagent:mixed": {
             sessionId: "session-child",
             updatedAt: Date.now(),
+            continuationChainId: "chain-mixed",
             continuationChainCount: 1,
             continuationChainStartedAt: 1_700_000_000_000,
             continuationChainTokens: 7_000,
@@ -649,6 +694,7 @@ describe("subagent-announce continuation drain (F7)", () => {
         currentChainCount: 2,
         chainStartedAt: 1_700_000_000_000,
         accumulatedChainTokens: 7_000,
+        chainId: "chain-mixed",
       },
     });
 
@@ -698,6 +744,7 @@ describe("subagent-announce continuation drain (F7)", () => {
           "agent:main:subagent:mixed-cap": {
             sessionId: "session-child",
             updatedAt: Date.now(),
+            continuationChainId: "chain-mixed-cap",
             continuationChainCount: 1,
             continuationChainStartedAt: 1_700_000_000_000,
             continuationChainTokens: 7_000,
@@ -718,6 +765,7 @@ describe("subagent-announce continuation drain (F7)", () => {
         currentChainCount: 2,
         chainStartedAt: 1_700_000_000_000,
         accumulatedChainTokens: 7_000,
+        chainId: "chain-mixed-cap",
       },
     });
 

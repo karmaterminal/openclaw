@@ -212,11 +212,20 @@ vi.mock("./subagents/announce/subagent-announce-delivery.js", () => ({
   deliverSubagentAnnouncement: deliverSubagentAnnouncementMock,
   loadRequesterSessionEntry: (sessionKey: string) => {
     const store = loadSessionStoreMock("/tmp/sessions.json");
-    return { entry: store?.[sessionKey] };
+    const entry = store?.[sessionKey] as Record<string, unknown> | undefined;
+    return {
+      entry:
+        entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+          ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+          : entry,
+    };
   },
   loadSessionEntryByKey: (sessionKey: string) => {
     const store = loadSessionStoreMock("/tmp/sessions.json");
-    return store?.[sessionKey];
+    const entry = store?.[sessionKey] as Record<string, unknown> | undefined;
+    return entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision
+      ? { ...entry, lifecycleRevision: `rev-${entry.sessionId}` }
+      : entry;
   },
   resolveAnnounceOrigin: (
     _entry: unknown,
@@ -297,8 +306,15 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => ({
     scope: unknown,
     match: Parameters<typeof findSeededContinuationTranscriptEvent>[1],
   ) => findSeededContinuationTranscriptEvent(scope, match),
-  loadSessionEntry: (scope: { sessionKey: string; storePath?: string }) =>
-    (loadSessionStoreMock(scope.storePath ?? "") as Record<string, unknown>)[scope.sessionKey],
+  loadSessionEntry: (scope: { sessionKey: string; storePath?: string }) => {
+    const entry = (loadSessionStoreMock(scope.storePath ?? "") as Record<string, unknown>)[
+      scope.sessionKey
+    ] as Record<string, unknown> | undefined;
+    if (entry && typeof entry.sessionId === "string" && !entry.lifecycleRevision) {
+      entry.lifecycleRevision = `rev-${entry.sessionId}`;
+    }
+    return entry;
+  },
   listSessionEntriesCore: (scope: { agentId?: string; storePath?: string }) =>
     listSessionEntriesMock(scope),
   updateSessionEntry: (
@@ -742,6 +758,7 @@ describe("subagent-announce continuation drain (F7)", () => {
         childRunId: "run-cost",
         childSessionIdentity: {
           sessionId: childEntry.sessionId,
+          lifecycleRevision: "rev-session-child",
           continuationChainId: childEntry.continuationChainId,
         },
         childUsageTokens: childEntry.inputTokens + childEntry.outputTokens,
@@ -813,6 +830,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       childRunId: "run-cost-fail",
       childSessionIdentity: {
         sessionId: childEntry.sessionId,
+        lifecycleRevision: "rev-session-child",
         continuationChainId: childEntry.continuationChainId,
       },
       childUsageTokens: childEntry.inputTokens + childEntry.outputTokens,
@@ -873,6 +891,7 @@ describe("subagent-announce continuation drain (F7)", () => {
       childRunId: "run-cost-child-noop",
       childSessionIdentity: {
         sessionId: childEntry.sessionId,
+        lifecycleRevision: "rev-session-child",
         continuationChainId: childEntry.continuationChainId,
       },
       childUsageTokens: childEntry.inputTokens + childEntry.outputTokens,
@@ -896,6 +915,7 @@ describe("subagent-announce continuation drain (F7)", () => {
             "run-cost-child-noop",
           ),
           sessionId: childEntry.sessionId,
+          lifecycleRevision: "rev-session-child",
           chainId: childEntry.continuationChainId,
           amount: 550_000,
         }),
