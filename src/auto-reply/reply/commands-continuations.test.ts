@@ -38,20 +38,18 @@ it("requires an admitted admin and records one item- and destination-specific de
   const owner = { type: "human" as const, id: "receiver" };
   assignSessionOwner({ agentId: "main", sessionKey: destination }, { owner, assignedBy: owner });
   const content = "private interruption";
-  const [first, second] = await Promise.all(
-    ["first", "second"].map((label) =>
-      enqueueSessionDelivery(
-        {
-          kind: "systemEvent",
-          sessionKey,
-          text: content,
-          awaitPromptAdoption: true,
-          idempotencyKey: `continuation-spawn-interrupted:queue-entry:${label}`,
-        },
-        queueContext,
-      ),
-    ),
-  );
+  const enqueue = (label: string) =>
+    enqueueSessionDelivery(
+      {
+        kind: "systemEvent",
+        sessionKey,
+        text: content,
+        awaitPromptAdoption: true,
+        idempotencyKey: `continuation-spawn-interrupted:queue-entry:${label}`,
+      },
+      queueContext,
+    );
+  const [first, second] = await Promise.all([enqueue("first"), enqueue("second")]);
   const recover = () =>
     recoverPendingProducedSessionDeliveries({
       deps: {} as never,
@@ -100,7 +98,7 @@ it("requires an admitted admin and records one item- and destination-specific de
   for (const [id, action] of [
     [first, "release"],
     [second, "drop"],
-  ]) {
+  ] as const) {
     const row = db
       .prepare(
         "SELECT entry_json FROM delivery_queue_entries WHERE queue_name='session' AND id=? AND status='notice_disposed'",

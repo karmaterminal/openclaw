@@ -211,7 +211,7 @@ export async function deliverQueuedSessionDeliveryCore(params: {
       (params.entry.expectedRequesterOccurrence &&
         target.lifecycleRevision !== params.entry.expectedRequesterOccurrence.lifecycleRevision)
     ) {
-      return await holdNotice();
+      await holdNotice();
     }
   }
   // A continuation return settles only on prompt adoption, whether or not it
@@ -309,7 +309,7 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     !(await isSessionRecipientAuthorityCurrentInWorker(authorityScope, recipientAuthority))
   ) {
     if (isInterruptedNotice) {
-      return await holdNotice();
+      await holdNotice();
     }
     refuseStaleAuthorityReplay({
       sessionKey: canonicalKey,
@@ -360,7 +360,7 @@ export async function deliverQueuedSessionDeliveryCore(params: {
   }
   if (replayed === "stale-authority") {
     if (isInterruptedNotice) {
-      return await holdNotice();
+      await holdNotice();
     }
     refuseStaleAuthorityReplay({
       sessionKey: canonicalKey,
