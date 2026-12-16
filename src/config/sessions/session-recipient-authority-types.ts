@@ -14,12 +14,11 @@ const NoticeTargetSchema = z
     ownerId: z.string().min(1),
   })
   .strict();
-export type InterruptedNoticeTarget = z.infer<typeof NoticeTargetSchema>;
 const NoticeOccurrenceSchema = z
   .object({ sessionId: z.string().min(1), lifecycleRevision: z.string().min(1) })
   .strict();
 type NoticeEvidence = {
-  noticeTarget?: InterruptedNoticeTarget;
+  noticeTarget?: z.infer<typeof NoticeTargetSchema>;
   noticeOccurrence?: z.infer<typeof NoticeOccurrenceSchema>;
 };
 export type SessionRecipientAuthority = NoticeEvidence & { state: "bound"; epoch: string };
