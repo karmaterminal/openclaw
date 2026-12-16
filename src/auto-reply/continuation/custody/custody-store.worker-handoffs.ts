@@ -2,8 +2,12 @@
 // docs/design/continue-work-signal-v2.md §5.4.2): both tables live in the
 // shared state database, so a notice's queue insert commits with its
 // obligation clear, and a post-compaction release commits with its handoff.
-import { upsertBoundDeliveryQueueEntryInDatabase } from "../../../infra/delivery-queue-sqlite-bound.js";
+import {
+  upsertBoundDeliveryQueueEntryInDatabase,
+  type DeliveryQueueDatabase,
+} from "../../../infra/delivery-queue-sqlite-bound.js";
 import { getDeliveryQueueEntryOwnersInDatabase } from "../../../infra/delivery-queue-sqlite.kernel.js";
+import { executeSqliteQuerySync, getNodeSqliteKysely } from "../../../infra/kysely-sync.js";
 import { SESSION_DELIVERY_QUEUE_NAME } from "../../../infra/session-delivery-queue.records.js";
 import type { OpenClawStateDatabase } from "../../../state/openclaw-state-db-contract.js";
 import {
@@ -41,7 +45,9 @@ function readQueueEntryStatus(
     [SESSION_DELIVERY_QUEUE_NAME],
     entryId,
   ).get(SESSION_DELIVERY_QUEUE_NAME)?.status;
-  return status === "pending" || status === "completed" || status === "failed" ? status : "unknown";
+  return status === "pending" || status === "completed" || status === "failed" || status === "held"
+    ? status
+    : "unknown";
 }
 
 function assertSessionQueueEntry(entry: ContinuationNoticeSettlementInput["notice"]): void {
@@ -78,13 +84,25 @@ export function settleContinuationNoticeInDatabase(
   }
   const inserted = upsertBoundDeliveryQueueEntryInDatabase(input.notice, database);
   const entryId = input.notice.row.id;
+  const held = input.notice.row.status === "held";
+  if (!inserted && held) {
+    executeSqliteQuerySync(
+      database.db,
+      getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+        .updateTable("delivery_queue_entries")
+        .set({ status: "held", updated_at: input.now })
+        .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
+        .where("id", "=", entryId)
+        .where("status", "=", "pending"),
+    );
+  }
   const facts = writePlanned(database.db, [plan]);
   return {
     outcome: "settled",
     record: plan.next,
     entryId,
     inserted,
-    entryStatus: inserted ? "pending" : readQueueEntryStatus(database, entryId),
+    entryStatus: inserted ? (held ? "held" : "pending") : readQueueEntryStatus(database, entryId),
     ...facts,
   };
 }

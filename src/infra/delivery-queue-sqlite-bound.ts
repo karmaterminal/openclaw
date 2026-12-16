@@ -93,7 +93,7 @@ export type UpsertDeliveryQueueEntryParams = {
   queueName: string;
   entry: DeliveryQueueEntryState;
   metadata?: DeliveryQueueRowMetadata;
-  status?: QueueStatus;
+  status?: QueueStatus | "held";
   stateDir?: string;
   insertOnly?: boolean;
   updatePendingOnly?: boolean;

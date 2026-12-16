@@ -589,6 +589,72 @@ it.for([
   },
 );
 
+it("a mixed protected notice preserves ordinary return budget and consumption", async ({
+  signal,
+}) => {
+  await withWakeFixture("mixed-notice-return", async ({ sessionKey, prompts }) => {
+    const scope = { agentId: AGENT_ID, sessionKey };
+    const actor = { type: "human" as const, id: "original" };
+    assignSessionOwner(scope, { owner: actor, assignedBy: actor });
+    const { enqueuePendingDelegate, consumePendingDelegates } = await import("./delegate-store.js");
+    const { terminalizeInterruptedDelegateClaim } = await import("./delegate-spawn-interrupted.js");
+    runEmbeddedAgentMock.mockImplementation(async (params) => {
+      prompts.push([params.prompt, params.currentInboundContext?.text].filter(Boolean).join("\n"));
+      await admitWokenTurn(params);
+      return silentTerminal();
+    });
+    await enqueuePendingDelegate(sessionKey, { task: "mixed-notice-payload" });
+    const [claim] = await consumePendingDelegates(sessionKey);
+    expect(await terminalizeInterruptedDelegateClaim(expectDefined(claim, "claim"))).toBe(true);
+    resetContinuationWakesForTest();
+    const ctx = captureOpenClawStateWorkerContext();
+    const notice = expectDefined(
+      (await loadPendingSessionDeliveries(ctx)).find(
+        (r) => r.kind === "systemEvent" && r.text.includes("mixed-notice-payload"),
+      ),
+      "notice",
+    );
+    const row = await produceReturn(sessionKey, "mixed-return-payload");
+    resetContinuationWakesForTest();
+    requestContinuationWake({
+      ...scope,
+      reason: "continuation-delegate-spawn-interrupted",
+      deliveryIds: [notice.id],
+    });
+    requestContinuationWake({
+      ...scope,
+      reason: "delegate-return",
+      parentRunId: "child-run:mixed-return-payload",
+      deliveryIds: [row],
+    });
+    await withinTest(settleContinuationWakesForTest(), signal);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("mixed-notice-payload");
+    expect(prompts[0]).toContain("mixed-return-payload");
+    expect.soft(await rowPending(row)).toBe(false);
+    expect(await rowPending(notice.id)).toBe(false);
+    const entry = await readSessionEntryInWorker(scope);
+    const rows = await readStoredUserRows(sessionKey);
+    expect
+      .soft(entry)
+      .toMatchObject({ continuationChainCount: 2, continuationChainId: "chain-before-wake" });
+    expect
+      .soft(consumptionOf(rows, row))
+      .toEqual({ state: "consumed", runIds: [expectDefined(consumingRunIds()[0], "run")] });
+    expect(rows.find((input) => input.provenance?.sourceTool === "continuation")).toMatchObject({
+      provenance: { runId: "child-run:mixed-return-payload" },
+      __openclaw: {
+        inputDeliveries: [{ deliveryId: row, sourceRunId: "child-run:mixed-return-payload" }],
+      },
+    });
+    resetContinuationWakesForTest();
+    resetSystemEventsForTest();
+    await recoverPendingProducedSessionDeliveries({ deps: {}, queueContext: ctx });
+    await withinTest(settleContinuationWakesForTest(), signal);
+    expect.soft(prompts).toHaveLength(1);
+  });
+});
+
 /** The session's user rows as sessions.get returns them: its unprojected stored-transcript read. */
 async function readStoredUserRows(sessionKey: string): Promise<StoredUserRow[]> {
   const entry = await readSessionEntryInWorker({ agentId: AGENT_ID, sessionKey });

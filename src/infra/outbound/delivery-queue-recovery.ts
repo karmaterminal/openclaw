@@ -252,6 +252,9 @@ function confirmedFanoutPayloadIds(
   entry: QueuedDelivery,
   outcomes: readonly OutboundPayloadDeliveryOutcome[],
 ) {
+  if (entry.preparedBatch.sourcePayloadCount < 2) {
+    return undefined;
+  }
   const confirmed: Record<number, string[]> = {};
   const indexed = new Map<number, OutboundPayloadDeliveryOutcome | undefined>();
   for (const outcome of outcomes) {
@@ -719,14 +722,14 @@ async function drainQueuedEntry(
   const observedOutcomes = new Set<OutboundPayloadDeliveryOutcome>();
   const collectPayloadOutcome = (outcome: OutboundPayloadDeliveryOutcome): void => {
     if (!observedOutcomes.has(outcome)) {
+      const captured = entry.cronRunReceipt
+        ? outcome.status === "sent"
+          ? { ...outcome, results: [...outcome.results] }
+          : { ...outcome }
+        : outcome;
       observedOutcomes.add(outcome);
-      payloadOutcomes.push(
-        entry.cronRunReceipt
-          ? outcome.status === "sent"
-            ? { ...outcome, results: [...outcome.results] }
-            : { ...outcome }
-          : outcome,
-      );
+      observedOutcomes.add(captured);
+      payloadOutcomes.push(captured);
     }
   };
   const recordAttemptError = (error: unknown): void => {
@@ -770,21 +773,24 @@ async function drainQueuedEntry(
   owner.claimId = recoveryPlatformAttemptId(entry, producerClaimId);
   // Recovery keeps its media lease until the adapter settles, even if the
   // canonical post-send marker has to finalize the queue with a direct ack.
-  const persistPostSendState = () =>
-    persistQueuedPostSendState(
+  const persistPostSendState = (confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"]) => {
+    const preserveBatch = Boolean(producerClaimId || confirmedPayloadIds);
+    return persistQueuedPostSendState(
       {
         owner,
         queuePolicy: entry.queuePolicy ?? "best_effort",
-        preserveBatch: Boolean(producerClaimId),
+        preserveBatch,
+        confirmedPayloadIds,
         retainSpoolArtifacts: true,
         onPostSendMarkerError: (error) => {
           opts.log.warn(
-            `Delivery entry ${entry.id} failed to persist post-send state${producerClaimId ? "" : "; falling back to direct ack"}: ${formatErrorMessage(error)}`,
+            `Delivery entry ${entry.id} failed to persist post-send state${preserveBatch ? "" : "; falling back to direct ack"}: ${formatErrorMessage(error)}`,
           );
         },
       },
       stateContext,
     );
+  };
   const reservation = await reserveDeliveryAttempt(
     entry.id,
     maxRetries,
@@ -893,9 +899,7 @@ async function drainQueuedEntry(
         failDeliveryAfterPlatformSend,
         error,
         undefined,
-        entry.preparedBatch.sourcePayloadCount > 1
-          ? confirmedFanoutPayloadIds(entry, payloadOutcomes)
-          : undefined,
+        confirmedFanoutPayloadIds(entry, payloadOutcomes),
       );
       if (entry.deliveryCompletion) {
         await settleDurableDelivery(
@@ -1008,7 +1012,9 @@ async function drainQueuedEntry(
       }
     }
     recordAttemptError(err);
+    const confirmedPayloadIds = confirmedFanoutPayloadIds(entry, payloadOutcomes);
     const hasSendEvidence =
+      confirmedPayloadIds !== undefined ||
       deliveredResults.length > 0 ||
       postSendState !== undefined ||
       (isOutboundDeliveryError(err) && err.sentBeforeError);
@@ -1016,7 +1022,9 @@ async function drainQueuedEntry(
       // A rejected batch can still contain successful earlier sends. Preserve
       // that concrete evidence so reconnect recovery never replays the batch.
       try {
-        postSendState ??= await persistPostSendState();
+        if (postSendState !== "acked" && (!postSendState || confirmedPayloadIds)) {
+          postSendState = await persistPostSendState(confirmedPayloadIds);
+        }
         if (postSendState === "marked" && entry.retryAmbiguousFinalText === true) {
           await owner.fail(
             failDeliveryAfterPlatformSend,

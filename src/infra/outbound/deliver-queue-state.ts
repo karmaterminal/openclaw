@@ -307,6 +307,7 @@ export async function persistQueuedPostSendState(
     owner: QueuedDeliveryOwner;
     queuePolicy: OutboundDeliveryQueuePolicy;
     preserveBatch?: boolean;
+    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
     retainSpoolArtifacts?: boolean;
     onPostSendMarkerError?: (error: unknown) => void;
   },
@@ -315,7 +316,13 @@ export async function persistQueuedPostSendState(
   const { owner } = params;
   owner.signal?.throwIfAborted();
   try {
-    await markDeliveryPlatformOutcomeUnknown(owner.queueId, owner.stateDir, owner.claimId, context);
+    await markDeliveryPlatformOutcomeUnknown(
+      owner.queueId,
+      owner.stateDir,
+      owner.claimId,
+      context,
+      params.confirmedPayloadIds,
+    );
     return "marked";
   } catch (markErr: unknown) {
     params.onPostSendMarkerError?.(markErr);
@@ -325,6 +332,8 @@ export async function persistQueuedPostSendState(
       await owner.fail(
         failDeliveryAfterPlatformSend,
         `post-send state persistence failed: ${formatErrorMessage(markErr)}`,
+        undefined,
+        params.confirmedPayloadIds,
       );
       return "failed";
     }

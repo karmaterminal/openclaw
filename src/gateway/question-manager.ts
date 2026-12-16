@@ -25,6 +25,7 @@ import type {
   QuestionClientAuthorization,
   QuestionSessionAccess,
 } from "./question-session-access.types.js";
+import type { GatewayClient } from "./server-methods/client-types.js";
 
 /** Grace period for late question.waitAnswer and question.get calls. */
 const QUESTION_RESOLVED_ENTRY_GRACE_MS = 15_000;
@@ -63,6 +64,7 @@ type QuestionManagerRequest = {
     | ((event: QuestionResolvedEvent, observation: QuestionObservation) => Promise<void>);
   /** Host-owned human decision boundary; never accepted from wire data. */
   authorizeClient?: QuestionClientAuthorization;
+  bindAnswerer?: (client: GatewayClient | null) => void;
   sessionAccess?: QuestionSessionAccess;
   isRequesterActive?: () => boolean;
   /** Producer authority is independent of optional ordinary-session disclosure access. */
@@ -83,6 +85,7 @@ type QuestionEntry = {
   onResolved?: QuestionManagerRequest["onResolved"];
   /** Host-owned human decision boundary; never accepted from wire data. */
   authorizeClient?: QuestionClientAuthorization;
+  bindAnswerer?: QuestionManagerRequest["bindAnswerer"];
   sessionAccess?: QuestionSessionAccess;
   isRequesterActive?: () => boolean;
   requesterLifetime?: QuestionManagerRequest["requesterLifetime"];
@@ -208,6 +211,7 @@ export class QuestionManager {
       onResolved: params.onResolved,
       sessionAccess: params.sessionAccess,
       authorizeClient: params.authorizeClient,
+      bindAnswerer: params.bindAnswerer,
       isRequesterActive: params.isRequesterActive,
       requesterLifetime: params.requesterLifetime,
       requesterRun: params.requesterRun,
@@ -376,10 +380,11 @@ export class QuestionManager {
     id: string,
     answers: QuestionAnswers,
     resolvedBy?: string,
-    options?: { commit?: () => void; resolutionId?: string },
+    options?: { commit?: () => void; resolutionId?: string; client?: GatewayClient | null },
   ): QuestionResolveResult {
     const entry = this.requirePendingEntry(id);
     const canonical = this.validateAnswers(entry.record.questions, answers);
+    entry.bindAnswerer?.(options?.client ?? null);
     // The commit, receipt, and answered transition are synchronous. Failed
     // validation/writes must not publish a receipt; lost ACKs must not erase it.
     options?.commit?.();
@@ -399,10 +404,15 @@ export class QuestionManager {
     id: string,
     answers: QuestionAnswers,
     resolvedBy: string | undefined,
-    options: { commit: (assertCurrent: () => void) => Promise<void>; resolutionId?: string },
+    options: {
+      commit: (assertCurrent: () => void) => Promise<void>;
+      resolutionId?: string;
+      client?: GatewayClient | null;
+    },
   ): Promise<QuestionResolveResult> {
     const entry = this.requirePendingEntry(id);
     const canonical = this.validateAnswers(entry.record.questions, answers);
+    entry.bindAnswerer?.(options.client ?? null);
     entry.committing = true;
     const assertCurrent = () => {
       const active = entry.isRequesterActive?.();

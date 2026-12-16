@@ -59,10 +59,9 @@ type PendingWake = {
   sessionKey: string;
   agentId: string;
   silent: boolean;
-  continuationTrigger?: ContinuationTrigger;
   parentRunId?: string;
   /** Each row with its producing run; a coalesced wake's parentRunId names only the last (#1504). */
-  deliveries: Map<string, string | undefined>;
+  deliveries: Map<string, { sourceRunId?: string; trigger?: ContinuationTrigger }>;
   timer: ReturnType<typeof setTimeout>;
 };
 
@@ -90,9 +89,12 @@ export function requestContinuationWake(request: ContinuationWakeRequest): void 
   const existing = pendingWakes.get(key);
   if (existing) {
     for (const id of request.deliveryIds) {
-      existing.deliveries.set(id, request.parentRunId ?? existing.deliveries.get(id));
+      const previous = existing.deliveries.get(id);
+      existing.deliveries.set(id, {
+        sourceRunId: request.parentRunId ?? previous?.sourceRunId,
+        trigger: trigger ?? previous?.trigger,
+      });
     }
-    existing.continuationTrigger ??= trigger;
     existing.parentRunId = request.parentRunId ?? existing.parentRunId;
     return;
   }
@@ -100,9 +102,10 @@ export function requestContinuationWake(request: ContinuationWakeRequest): void 
     sessionKey: request.sessionKey,
     agentId,
     silent,
-    ...(trigger ? { continuationTrigger: trigger } : {}),
     ...(request.parentRunId ? { parentRunId: request.parentRunId } : {}),
-    deliveries: new Map(request.deliveryIds.map((id) => [id, request.parentRunId])),
+    deliveries: new Map(
+      request.deliveryIds.map((id) => [id, { sourceRunId: request.parentRunId, trigger }]),
+    ),
     timer: setTimeout(() => runPendingWake(key), CONTINUATION_WAKE_COALESCE_MS),
   };
   wake.timer.unref?.();
@@ -179,12 +182,33 @@ async function handOffContinuationWake(wake: PendingWake): Promise<void> {
         if (occurrences.length === 0) {
           return;
         }
-        if (occurrences.some((event) => event.recipientAuthority?.noticeTarget)) {
+        const ordinary = occurrences.filter((event) => !event.recipientAuthority?.noticeTarget);
+        const selected = ordinary.flatMap(({ sessionDeliveryAckId: id }) =>
+          id ? [{ id, ...wake.deliveries.get(id) }] : [],
+        );
+        const parentRunId = selected.some((item) => item.sourceRunId === wake.parentRunId)
+          ? wake.parentRunId
+          : selected.findLast((item) => item.sourceRunId)?.sourceRunId;
+        const continuationTrigger = selected.find((item) => item.trigger)?.trigger;
+        const continuationOptions = ordinary.length
+          ? {
+              ...(parentRunId ? { sourceRunId: parentRunId } : {}),
+              continuation: {
+                ...(continuationTrigger ? { continuationTrigger } : {}),
+                ...(parentRunId ? { parentRunId } : {}),
+                continuationInputDeliveries: selected.map(({ id, sourceRunId }) =>
+                  sourceRunId ? { deliveryId: id, sourceRunId } : { deliveryId: id },
+                ),
+              },
+            }
+          : {};
+        if (ordinary.length !== occurrences.length) {
           receipt = enqueueSessionEventForHost("A continuation notice is waiting.", {
             agentId: wake.agentId,
             sessionKey: wake.sessionKey,
             source: "continuation",
             guardedNoticeSelection: occurrences,
+            ...continuationOptions,
             ...(wake.silent ? { deliver: false, replyExpectation: "optional" as const } : {}),
             onAdopted: () => {
               adopted = true;
@@ -205,22 +229,11 @@ async function handOffContinuationWake(wake: PendingWake): Promise<void> {
             source: "continuation",
             occurrences,
             preserveOccurrenceOnRejection: true,
-            ...(wake.parentRunId ? { sourceRunId: wake.parentRunId } : {}),
+            ...continuationOptions,
             ...(wake.silent ? { deliver: false } : {}),
             ...(wake.silent && !isSubagentSessionKey(wake.sessionKey)
               ? { replyExpectation: "optional" as const }
               : {}),
-            continuation: {
-              ...(wake.continuationTrigger
-                ? { continuationTrigger: wake.continuationTrigger }
-                : {}),
-              ...(wake.parentRunId ? { parentRunId: wake.parentRunId } : {}),
-              // The turn's input row names every row it consumes and the run that produced it.
-              continuationInputDeliveries: occurrences.flatMap(({ sessionDeliveryAckId: id }) => {
-                const sourceRunId = id ? wake.deliveries.get(id) : undefined;
-                return id ? [{ deliveryId: id, ...(sourceRunId ? { sourceRunId } : {}) }] : [];
-              }),
-            },
             onAdopted: async () => {
               adopted = true;
               // Handed-off occurrences skip the passive queue drain; their adoption is the drain.

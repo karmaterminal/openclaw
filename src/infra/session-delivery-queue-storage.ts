@@ -184,11 +184,13 @@ function executeSessionDelivery<Key extends keyof SessionDeliveryWorkerOperation
 function prepareEntry(
   entry: QueuedSessionDelivery,
   mode: "insert" | "update",
+  status?: "held",
 ): ReturnType<typeof bindDeliveryQueueEntry> {
   // Preserve the JSON persistence boundary before the transport serializes its input.
   return bindDeliveryQueueEntry({
     queueName: SESSION_DELIVERY_QUEUE_NAME,
     entry,
+    status,
     ...(mode === "insert" ? { insertOnly: true } : { updatePendingOnly: true }),
   });
 }
@@ -414,9 +416,10 @@ type SessionDeliveryEnqueueResult = {
 export function prepareSessionDeliveryEnqueue(
   params: QueuedSessionDeliveryPayload,
   now = Date.now(),
+  status?: "held",
 ): { id: string; bound: ReturnType<typeof bindDeliveryQueueEntry> } {
   const entry = prepareSessionDeliveryEntry(params, now);
-  return { id: entry.id, bound: prepareEntry(entry, "insert") };
+  return { id: entry.id, bound: prepareEntry(entry, "insert", status) };
 }
 
 /** Upstream's prepareSessionDelivery plus continuation traceparent and storage normalization. */

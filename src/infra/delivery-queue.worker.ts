@@ -86,7 +86,7 @@ type OutboundDeliveryMutation = {
       confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
     }
   | { kind: "start" | "dispatch"; route?: { replyToId?: string | null } }
-  | { kind: "unknown" }
+  | { kind: "unknown"; confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"] }
 );
 
 function claimPreparation(
@@ -154,7 +154,14 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
     }
     return;
   }
-  const update = (entry: QueuedDelivery): QueuedDelivery => {
+  const update = (stored: QueuedDelivery): QueuedDelivery => {
+    const entry =
+      (input.kind === "unknown" || input.kind === "fail-after-send") && input.confirmedPayloadIds
+        ? {
+            ...stored,
+            confirmedPayloadIds: { ...input.confirmedPayloadIds, ...stored.confirmedPayloadIds },
+          }
+        : stored;
     const now = Date.now();
     switch (input.kind) {
       case "fail":
@@ -166,11 +173,6 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
           lastAttemptAt: now,
           lastError: input.error,
           ambiguousTransportError: input.ambiguousTransportError,
-          ...(input.kind === "fail-after-send" && input.confirmedPayloadIds
-            ? {
-                confirmedPayloadIds: { ...input.confirmedPayloadIds, ...entry.confirmedPayloadIds },
-              }
-            : {}),
           maxRetries:
             entry.retryAmbiguousFinalText === true && input.ambiguousTransportError === true
               ? FINAL_TEXT_RECOVERY_MAX_ATTEMPTS

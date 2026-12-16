@@ -6,7 +6,7 @@ import { resolveCommandSourceSessionKey } from "./command-source-session-key.js"
 import type { CommandHandler } from "./commands-types.js";
 
 const USAGE =
-  "Usage: /continuations [list] | cancel <id> [id...] | reconcile <id> [id...] | held | inspect <id> | release <id> <destination> | drop <id>";
+  "Usage: /continuations [list] | cancel <id> [id...] | reconcile <id> [id...] | drain | held | inspect <id> | audit <id> | release <id> <destination> | drop <id>";
 const SUMMARY_PREVIEW_CHARS = 80;
 
 function preview(text: string | undefined): string {
@@ -289,7 +289,7 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
     if (!sessionKey) {
       return commandReply("⚠️ Missing session key.");
     }
-    if (["held", "inspect", "release", "drop"].includes(action)) {
+    if (["drain", "held", "inspect", "audit", "release", "drop"].includes(action)) {
       const { handleHeldNoticeCommand } = await import("./commands-continuations-held.js");
       return commandReply(await handleHeldNoticeCommand(params, sessionKey, action, recordIds));
     }

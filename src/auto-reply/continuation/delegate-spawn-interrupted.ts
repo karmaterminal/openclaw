@@ -2,13 +2,8 @@
 // docs/design/continue-work-signal-v2.md §5.4.4): the record fails with its
 // attempts kept and owes exactly one `[continuation:delegate-spawn-interrupted]`
 // notice, whose queue insert and obligation clear commit together (§5.4.2).
-import { getRuntimeConfig } from "../../config/config.js";
-import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
-import { loadSessionEntry } from "../../config/sessions/session-accessor.js";
-import { isSameSessionOccurrence } from "../../config/sessions/session-archive-undo.js";
 import { prepareSessionDeliveryEnqueue } from "../../infra/session-delivery-queue-storage.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
-import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
 import { surfaceDurableContinuationNotice } from "./continuation-notice-surface.js";
 import { settleContinuationNotice } from "./custody/custody-store.js";
 import {
@@ -75,13 +70,6 @@ function interruptedNoticeSource(
   };
 }
 
-class StaleRequesterOccurrenceError extends Error {
-  constructor() {
-    super("requester occurrence mismatch at settlement commit");
-    this.name = "StaleRequesterOccurrenceError";
-  }
-}
-
 export const REFUSED_INTERRUPTED_NOTICE_PHASE =
   "Held: interrupted notice refused (requester replaced)";
 
@@ -103,85 +91,27 @@ export async function deliverOwedDelegateNotice(
     planned?.sessionId && planned?.lifecycleRevision
       ? { sessionId: planned.sessionId, lifecycleRevision: planned.lifecycleRevision }
       : state?.claimedRequesterOccurrence;
-  if (!capturedOccurrence) {
-    log.warn(
-      `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because no requester occurrence was captured`,
-    );
-    return undefined;
-  }
   const notice = buildContinuationSpawnInterruptedNotice({
     sessionKey: record.ownerSessionKey,
     source: interruptedNoticeSource(record),
     task: state?.task ?? "",
-    recipientAuthority: state?.recipientAuthorityBinding?.interruptionRequester,
+    recipientAuthority: capturedOccurrence
+      ? state?.recipientAuthorityBinding?.interruptionRequester
+      : undefined,
   });
-  const legacyOccurrenceMatches = (): boolean => {
-    let currentEntry: { sessionId?: string; lifecycleRevision?: string } | undefined;
-    try {
-      const agentId = options.ownerAgentId ?? parseAgentSessionKey(record.ownerSessionKey)?.agentId;
-      const storePath = resolveSessionStorePathCore(
-        getRuntimeConfig().session?.store,
-        agentId ? { agentId } : {},
-      );
-      currentEntry = loadSessionEntry({
-        hydrateSkillPromptRefs: false,
-        readConsistency: "latest",
-        sessionKey: record.ownerSessionKey,
-        storePath,
-      });
-    } catch {
-      currentEntry = undefined;
-    }
-    return Boolean(
-      currentEntry?.sessionId &&
-      isSameSessionOccurrence(
-        {
-          sessionId: currentEntry.sessionId,
-          ...(currentEntry.lifecycleRevision
-            ? { lifecycleRevision: currentEntry.lifecycleRevision }
-            : {}),
-        },
-        capturedOccurrence,
-      ),
-    );
-  };
-  if (!notice.recipientAuthority && !legacyOccurrenceMatches()) {
-    log.warn(
-      `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because requester occurrence changed or is unreadable`,
-    );
-    return undefined;
-  }
   const now = Date.now();
-  const { bound } = prepareSessionDeliveryEnqueue(notice, now);
-  let settled: Awaited<ReturnType<typeof settleContinuationNotice>>;
-  try {
-    settled = await settleContinuationNotice(
-      {
-        recordId: record.recordId,
-        ownerSessionKey: record.ownerSessionKey,
-        expectedRevision: record.revision,
-        notice: bound,
-        now,
-      },
-      notice.recipientAuthority
-        ? undefined
-        : {
-            assertBeforeCommit: () => {
-              if (!legacyOccurrenceMatches()) {
-                throw new StaleRequesterOccurrenceError();
-              }
-            },
-          },
-    );
-  } catch (err) {
-    if (err instanceof StaleRequesterOccurrenceError) {
-      log.warn(
-        `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} rolled back settlement due to requester occurrence mismatch at commit`,
-      );
-      return undefined;
-    }
-    throw err;
-  }
+  const { bound } = prepareSessionDeliveryEnqueue(
+    notice,
+    now,
+    notice.recipientAuthority ? undefined : "held",
+  );
+  const settled = await settleContinuationNotice({
+    recordId: record.recordId,
+    ownerSessionKey: record.ownerSessionKey,
+    expectedRevision: record.revision,
+    notice: bound,
+    now,
+  });
   if (settled.outcome !== "settled") {
     return undefined;
   }
