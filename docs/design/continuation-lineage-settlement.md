@@ -1,8 +1,8 @@
 # Continuation Same-Owner Lineage and Atomic Settlement
 
-**Status:** Proposed — Revision 8 (Round 6 design-first gate; incorporates the confirmed operation-level write-ahead ledger direction + Astra DZ7 + all conditions from 🍃, 🌊, 🩸, 🌻, and 🌫 — **no Class A product code until approved; Class B fixture-only commit `3dec6e6729` / `08203105ed` APPROVED by DZ4**)
+**Status:** Proposed — Revision 9 (Round 6 design-first gate; folds in Astra DZ8 + all five reviewers' rev-8 re-reads — **no Class A product code until approved; Class B fixture-only commit `3dec6e6729` / `08203105ed` APPROVED by DZ4**)
 **Scope:** Resolves Class A recurring findings from Astra C9 (F1–F6), C10 (F1–F6), and C11 (F1, F2, F3, F5, F6) under the Round 4 Rule A, Round 5 Design Constraint, and the Round 6 GATES scope ruling:
-- **GATES Contract:** Exact-once **durable prompt adoption** + automatic same-owner carry ONLY for positively never-dispatched (`not_sent`) staged inputs + an **operation-level write-ahead effect ledger** (`agent_turn_effect_inventory` + `agent_effect_operations` keyed by `(root_entry_id, effect_target_key)`) inherited across re-election so unknown operations block conflicting re-issue at effect admission + a **durable, OPEN, owner-inspectable interrupted obligation per entry** (including batched wake members) whenever dispatch, turn progress, tool effect, child spawn, or channel egress is unproven. **No automatic resume/resend of uncertain execution in this release** (scoped to the §10 follow-up issue).
+- **GATES Contract:** Exact-once **durable prompt adoption** + automatic same-owner carry ONLY for positively never-dispatched (`not_sent`) staged inputs + an **operation-level write-ahead effect ledger** (`agent_turn_effect_inventory` + `agent_effect_operations` + `agent_effect_operation_entries`, with orthogonal immutable `effect_outcome` and `owner_disposition`) inherited transitively across re-election so inherited unknown operations block replacement side effects at every real issue boundary + a **durable, OPEN, owner-inspectable interrupted obligation per entry** whenever dispatch, turn progress, tool effect, child spawn, or channel egress is unproven. **No automatic resume/resend of uncertain execution in this release** (scoped to the §10 follow-up issue).
 
 ---
 
@@ -215,9 +215,9 @@ CREATE INDEX IF NOT EXISTS idx_agent_delivery_adoptions_recovery
 -- Sealed write-ahead effect inventory per turn in openclaw-agent.sqlite.
 -- Every side-effecting route enforces registration before issue (bypasses refuse);
 -- sealing (sealed = 1) refuses any further additions for that turn.
+-- Batched turns map each op to its exact affected entries via agent_effect_operation_entries.
 CREATE TABLE IF NOT EXISTS agent_turn_effect_inventory (
   turn_run_id TEXT PRIMARY KEY,
-  root_entry_id TEXT NOT NULL,
   sealed INTEGER NOT NULL DEFAULT 0 CHECK (sealed IN (0, 1)),
   expected_op_count INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
@@ -225,37 +225,47 @@ CREATE TABLE IF NOT EXISTS agent_turn_effect_inventory (
 
 -- Operation-level write-ahead ledger in openclaw-agent.sqlite covering ALL external
 -- side effects (non-allowlisted tool calls, child spawns, and each channel egress post/segment).
--- Each post/edit/spawn keeps its own unique op_id and outcome; conflict_scope_key records the
--- effect target as metadata (NOT op identity). Preserves root_entry_id across re-election.
--- RELEASE RULE: ANY inherited status='registered_unknown' row for root_entry_id blocks ALL
--- replacement side effects (read-only allowlisted inspection/reconciliation stays open; zero
--- semantic classifier; per-scope matching deferred to §10 follow-up).
--- Registration + fence check COMMIT atomically in their OWN BEGIN IMMEDIATE transaction BEFORE issue.
+-- Separates the IMMUTABLE uncertainty axis (effect_outcome: only downstream evidence moves
+-- 'registered_unknown' to 'confirmed_succeeded'|'confirmed_failed') from owner_disposition
+-- ('none'|'accepted_risk'|'abandoned'). owner_disposition='abandoned' KEEPS BLOCKING;
+-- 'accepted_risk' never erases 'registered_unknown' and is recorded as audited authorization
+-- (accepted_risk_from_op_ids_json) on replacement ops!
 CREATE TABLE IF NOT EXISTS agent_effect_operations (
   op_id TEXT PRIMARY KEY,
-  root_entry_id TEXT NOT NULL,
   turn_run_id TEXT NOT NULL,
-  entry_id TEXT NOT NULL,
   effect_kind TEXT NOT NULL CHECK (effect_kind IN ('tool', 'child_spawn', 'channel_egress')),
   conflict_scope_key TEXT NOT NULL,  -- effect-target metadata (e.g. 'channel:<dest>:<replyTarget>', 'child:<slot>', 'resource:<id>')
   egress_idempotency_key TEXT,
-  status TEXT NOT NULL CHECK (
-    status IN (
+  effect_outcome TEXT NOT NULL CHECK (
+    effect_outcome IN (
       'not_required',
       'registered_unknown',          -- write-ahead committed before issue; crash here = POSSIBLY ISSUED!
       'confirmed_succeeded',
-      'confirmed_failed',            -- ONLY proven downstream failure (never local timeout!)
-      'owner_accepted_risk',         -- owner accepted risk + remaining uncertainty; NEVER certifies non-execution!
-      'owner_abandoned'
+      'confirmed_failed'             -- ONLY proven downstream failure (never local timeout!)
     )
   ),
+  owner_disposition TEXT NOT NULL DEFAULT 'none' CHECK (
+    owner_disposition IN ('none', 'accepted_risk', 'abandoned')
+  ),
+  owner_disposition_by_principal_id TEXT,
+  owner_disposition_at INTEGER,
+  accepted_risk_from_op_ids_json TEXT, -- audited list of prior unknown op_ids whose risk the owner explicitly accepted for this replacement op
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   FOREIGN KEY (turn_run_id) REFERENCES agent_turn_effect_inventory (turn_run_id) ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS idx_agent_effect_operations_root_status
-  ON agent_effect_operations (root_entry_id, status, conflict_scope_key);
+-- Explicit op -> affected-entry mapping for singletons and batched turns.
+CREATE TABLE IF NOT EXISTS agent_effect_operation_entries (
+  op_id TEXT NOT NULL,
+  root_entry_id TEXT NOT NULL,
+  entry_id TEXT NOT NULL,
+  PRIMARY KEY (op_id, entry_id),
+  FOREIGN KEY (op_id) REFERENCES agent_effect_operations (op_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_effect_op_entries_root
+  ON agent_effect_operation_entries (root_entry_id, op_id);
 
 -- Durable, OPEN, owner-inspectable interrupted obligations PER ENTRY (including every member
 -- of a batched wake) in openclaw-agent.sqlite. Survives restart + compaction, is discoverable
@@ -365,6 +375,9 @@ CREATE TABLE IF NOT EXISTS continuation_payload_transfers (
 
 ### 2.2 Columns on Existing Tables & `obligation_state` Discriminator
 
+- `transcript_events` (`openclaw-agent.sqlite`, added via paired agent-DB migration):
+  - `owner_lineage_id TEXT` (nullable for pre-migration legacy rows; populated on all newly promoted continuation turns; legacy untagged rows are NEVER assigned to a post-handover occupant).
+  - Note: `lifecycleRevision` is read inside the agent-DB transaction from the canonical stored session entry on `session_nodes` (not assumed to be a separate promoted column on `session_nodes`).
 - `continuation_records`:
   - `owner_lineage_id TEXT` (nullable only for pre-migration legacy rows; populated on all new creates/claims — **never** synthesized from today's occupant at upgrade)
   - `origin_authority_epoch INTEGER`
@@ -423,7 +436,7 @@ Runs at startup (`runContinuationCustodyBoot`) AND lazily when a consumer encoun
 | Restart recovery | `runContinuationCustodyBoot` (`src/auto-reply/continuation/custody-boot.ts`) | `'restart'` | `1` | Runs `reconcileTransitionIntents` first; confirms unchanged head (no-op); runs automatic provable legacy rebinding (§2.5); never manufactures edges from names. |
 | Model / runtime swap | Model/runtime patches that do NOT mutate `session_nodes.(sessionId, lifecycleRevision)` are lineage no-ops; any future head-rotating swap MUST use the 3-phase `'runtime_swap'` intent protocol. | `'runtime_swap'` | `1` | Distinguishes unchanged head from proved successor. |
 | `/reset` and `/new` | **Pre-commit owner:** `session-reset-service.ts:981-999` (NOT post-commit `session-init-reset-cleanup.ts:15-22,40`), finalizing via `retireReplacedHeadContinuations` (`session-reset.ts:196`) | `'reset_head'` | `1` *(queued/admitted)* / `reset_generation + 1` *(revokes unadmitted claims of `from_owner_lineage_id`)* | Phase 3 atomically scrubs unadmitted delegate claims, failed owed delegates, AND queued unadopted delegate interrupted notices scoped to `from_owner_lineage_id` only. |
-| Authority handover / owner reassignment / member removal / visibility narrowing | `session-accessor.sqlite-owner.ts:142-186`, `session-sharing-store.native.ts:303-305`, `session-accessor.sqlite-entry-mutation.ts:118-135`, `session-recipient-authority*.ts` | `'handover'` | `0` | 3-phase intent protocol; mints **new** `owner_lineage_id` & increments `authority_epoch` + binds new `agent_recipient_epoch` UUID (even when `(sessionId, lifecycleRevision)` stays unchanged!). |
+| Authority handover / owner reassignment / member removal / visibility narrowing | `session-accessor.sqlite-owner.ts:142-186`, `session-sharing-store.native.ts:303-305`, `session-accessor.sqlite-entry-mutation.ts:118-135`, `session-recipient-authority*.ts` | `'handover'` | `0` | 3-phase intent protocol; mints **new** `owner_lineage_id`, increments `authority_epoch`, binds new `agent_recipient_epoch` UUID, AND **rotates `session_nodes.current_session_id`** to a fresh `session_id` so the new occupant never reads promoted old-owner transcript rows (with archive metadata recording `owner_lineage_id` for `session-transcript-archive-reader.ts`). |
 | Session delete | `session-accessor.sqlite-entry-store.ts:91` -> `cancelSessionContinuations` (`session-reset.ts:185`) | `'delete'` | `0` | 3-phase intent protocol (`to_* = NULL`, journal row survives delete); Phase 3 deletes `session_owner_heads` row and cancels non-handed-off records of `from_owner_lineage_id`. |
 
 ### 2.5 Schema Version, Upgrade Admission, Backfill, and Automatic Provable Legacy Rebinding
@@ -537,7 +550,7 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
      - `revoked_handover` -> `deliveryHoldReason = 'handover_held'` (keeps `status = 'pending'` & payload for original owner).
      - `revoked_reset` (unadmitted delegate notice only) -> scrubs notice body to non-content reset-released receipt.
      - `revoked_deleted` -> dead-letters cleanly (`session deleted`).
-     - `match_current` / `match_successor` -> clears `deliveryHoldReason` and enqueues a **wake handle (`entryId`, `expectedAgentHead = { sessionId, lifecycleRevision, agentRecipientEpoch }`)** — NOT an unfenced raw payload — into the continuing head's turn queue.
+     - `match_current` / `match_successor` -> clears `deliveryHoldReason` and enqueues a **wake handle (`{ entryId, rootEntryId, sourceRecordId, originSummaryJson, expectedOwnerLineage, recoveryPrincipalId, expectedAgentHead: { sessionId, lifecycleRevision, agentRecipientEpoch } }`)** carrying the obligation's immutable provenance directly from creation (never derived from the current occupant!) — NOT an unfenced raw payload — into the continuing head's turn queue.
 2. **Agent-DB Lease Acquisition & Takeover (`acquireAgentDeliveryLeaseInDatabase`, in `openclaw-agent.sqlite` `BEGIN IMMEDIATE`):**
    - Before reading payload bytes for a turn `turnRunId`, the turn acquires or takes over `agent_delivery_leases(entry_id)` **as a WRITE in `openclaw-agent.sqlite`**:
      - If `agent_delivery_adoptions(entry_id)` already exists -> **reconcile existing adoption row** (never insert a second row!) and return `{ outcome: "already_adopted" }`.
@@ -556,7 +569,7 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
    - After `commitDeliveryAdoptionInAgentDatabase` commits (and idempotently on restart/sweep from `agent_delivery_adoptions` + `agent_interrupted_obligations` alone), `openclaw-state.sqlite` projects the **immutable adopted-at identity** `(owner_lineage_id, authority_epoch, adopted_session_id, adopted_lifecycle_revision, turn_run_id)` into `delivery_adoption_receipts` (NEVER reading from `dispatch_target_*` or a later `session_owner_heads`!) and projects `delivery_queue_entries` + `continuation_records.obligation_state` **accounting for explicit owner dispositions**:
      - `sent_completed` / `sent_failed` / `released_to_owner` / `cancelled_by_owner` (or `agent_interrupted_obligations.disposition IN ('resolved_by_owner', 'cancelled_by_owner')`) -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'settled'` (never reintroducing a resolved obligation!).
      - `not_sent` / `uncertain` -> `delivery_queue_entries.status = 'completed'` (tombstoning the queue row so no second adoption can occur), `continuation_records.obligation_state = 'enqueued_for_adoption'` (until terminal).
-     - `interrupted_open` (with `disposition = 'open_interrupted'`) -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'interrupted_open'` (OPEN obligation surfaced in `/continuations`!).
+     - `interrupted_open` (with `disposition IN ('open_interrupted', 're_elected_new_entry')`) -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'interrupted_open'` (repeatable across either cross-store commit; keeps unresolved evidence visible without resurrecting a resolved source!).
      - `held_handover_unsent` -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'held_handover'` (recoverable old-owner custody in `agent_staged_delivery_inputs`, listed in `/continuations` until released/cancelled!).
      - `fenced_reset_rule_a` -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'held_reset_released'` (Rule A non-content custody!).
      - `fenced_session_deleted` -> `delivery_queue_entries.status = 'completed'`, `continuation_records.obligation_state = 'refused'` (session deleted; distinct from Rule A!).
@@ -566,16 +579,32 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
      - Re-verify `session_nodes`, `session_recipient_authority`, `NOT EXISTS session_transition_journal(status = 'pending')`, and `NOT EXISTS agent_fenced_turns(turn_run_id = ?)`:
        - If a `pending` transition is in flight: **defer** (do NOT discard a valid staged input before the transition resolves!).
        - If Phase 2 already committed a handover/reset/delete for all entries in `turn_run_id`: the transition owner ALREADY updated `dispatch_state`, so the CAS below matches `0` rows and aborts cleanly with **0 bytes promoted or sent**.
-       - If head & authority match: assemble the promoted prompt strictly from the **surviving `dispatch_state = 'not_sent'` member contributions** of `turn_run_id` in `agent_staged_delivery_inputs`, insert into readable `transcript_events` (tagged with `owner_lineage_id`), delete those promoted staging rows, insert `agent_turn_effect_inventory(turn_run_id, root_entry_id, sealed = 0, expected_op_count = 0, now)`, and CAS `UPDATE agent_delivery_adoptions SET transcript_event_seq = ?, dispatch_state = 'uncertain', dispatch_attempt_seq = dispatch_attempt_seq + 1, updated_at = ? WHERE turn_run_id = ? AND dispatch_state = 'not_sent'` (leaving `adoption_fencing_generation` IMMUTABLE!). **This CAS is the explicit boundary after which the request is potentially in flight.**
-   - **Operation-Level Write-Ahead Ledger Rules (enforced at EVERY side-effecting boundary — bypasses refuse!):**
-     1. **Unclassified tools fail closed:** ONLY an explicit allowlist of proven read-only tools skips the ledger; every other tool (including any new/unclassified tool), every child spawn, and every dynamic channel egress post/segment (`deliver-channel.ts:224-248`, `delivery-queue-recovery.ts:784-816`, `deliver-queue.ts:410-415`, `deliver-queue-execute.ts:215-229`) MUST register in `agent_effect_operations` before invocation!
-     2. **Distinct `op_id` per operation + `conflict_scope_key` metadata + inherited `root_entry_id`:** Every post, edit, tool call, or child spawn gets its **own** unique `op_id` and outcome, records `conflict_scope_key` (`channel:<dest>:<replyTarget>`, `child:<slot>`, `resource:<id>`) as effect-target metadata (NOT op identity), and carries the ORIGINAL **`root_entry_id`** (preserved across re-election!).
-     3. **Atomic fence check + write-ahead claim BEFORE invocation in its OWN `BEGIN IMMEDIATE` transaction (RELEASE RULE — zero classifier, zero semantic matching!):** Before issuing ANY side-effecting operation, the execution owner executes ONE `openclaw-agent.sqlite` `BEGIN IMMEDIATE` transaction that:
+       - If head & authority match: assemble the promoted prompt strictly from the **surviving `dispatch_state = 'not_sent'` member contributions** of `turn_run_id` in `agent_staged_delivery_inputs`, insert into readable `transcript_events` (tagged with `owner_lineage_id`), delete those promoted staging rows, insert `agent_turn_effect_inventory(turn_run_id, sealed = 0, expected_op_count = 0, now)`, and CAS `UPDATE agent_delivery_adoptions SET transcript_event_seq = ?, dispatch_state = 'uncertain', dispatch_attempt_seq = dispatch_attempt_seq + 1, updated_at = ? WHERE turn_run_id = ? AND dispatch_state = 'not_sent'` (leaving `adoption_fencing_generation` IMMUTABLE!). **This CAS is the explicit boundary after which the request is potentially in flight.**
+   - **Operation-Level Write-Ahead Ledger Rules (ENFORCED at EVERY real issue boundary — bypasses refuse!):**
+     1. **Enforced registration at every actual route (missing ledger context on a continuation turn = hard refusal!):**
+        - **Callable tools (`src/agents/agent-tools.before-tool-call.wrapper.ts:641-680`):** ONLY an explicit allowlist of proven read-only tools skips the ledger; EVERY other prepared/direct callable tool (including previously prepared callables resumed after fencing and any new/unclassified tool) MUST bind a write-ahead `op_id` before invocation (NOT `gateAgentToolExecution` alone, which only builds denied wrappers!).
+        - **Child spawn (`src/agents/subagents/spawn/subagent-spawn-child-launch.ts:34-67`):** Bind `op_id` BEFORE gateway `agent` dispatch (preceding `onAccepted`).
+        - **Live & recovered channel sends (`src/infra/outbound/deliver-channel.ts:216-248`, `delivery-queue-recovery.ts:785-816`, `extensions/discord/src/send.outbound.ts:204-209,235-262`):** Require a write-ahead `op_id` registration & outcome for **every actual outbound post/segment** (forum starter, media, text chunks) on BOTH live and recovered paths — or **refuse** a continuation send on any adapter that cannot supply that per-post boundary!
+        - **Async transcript append (`src/agents/sessions/session-manager-append.ts:630-657`):** Order the `agent_fenced_turns` check inside the durable SQLite writer commit transaction, not merely at async wrapper entry.
+        - **Non-transcript (`adoptedWithoutReceipt`) path:** Explicitly create the parent `agent_turn_effect_inventory(turn_run_id, sealed = 0, expected_op_count = 0, now)` row FIRST (satisfying the foreign key!) before inserting `agent_effect_operations` + `agent_effect_operation_entries`, then seal!
+     2. **Distinct `op_id` per operation + `conflict_scope_key` metadata + explicit `op -> affected-entry` mapping (transitive across replacement-of-replacement and later rebatching):** Every post, edit, tool call, or child spawn gets its **own** unique `op_id` and `effect_outcome`, records `conflict_scope_key` as metadata (NOT op identity), and records every affected `(root_entry_id, entry_id)` member in `agent_effect_operation_entries` (conservatively all contributing members if an effect is inseparable — ONE evidence row per actual operation, never copied into independently settleable rows!). `root_entry_id` is inherited **transitively** across any chain of re-elections (`root -> repl1 -> repl2`), and when a replacement is later rebatched with other entries in a new turn, `<affected_root_entry_ids>` is the **union** of every member's `root_entry_id`.
+     3. **Atomic fence check + write-ahead claim BEFORE invocation in its OWN `BEGIN IMMEDIATE` transaction (RELEASE RULE — scoped strictly to INHERITED ops via `o.turn_run_id != current_turn_run_id`!):** Before issuing ANY side-effecting operation, the execution owner executes ONE `openclaw-agent.sqlite` `BEGIN IMMEDIATE` transaction that:
         - Checks `NOT EXISTS agent_fenced_turns(turn_run_id = ?)` AND `agent_turn_effect_inventory.sealed = 0` (sealing refuses further additions!).
-        - **RELEASE RULE (block ALL replacement side effects on ANY inherited unknown/in-flight effect):** Checks `NOT EXISTS (SELECT 1 FROM agent_effect_operations WHERE root_entry_id = ? AND status = 'registered_unknown')`. If ANY inherited `registered_unknown` row exists for `root_entry_id`, **ALL side-effecting operations on the replacement are blocked at effect admission** (only explicit read-only allowlisted inspection/reconciliation remains open — zero semantic matching or target classifier required for GATES; per-scope matching is deferred to §10!).
-        - Commits `INSERT INTO agent_effect_operations(..., status = 'registered_unknown', ...)` **BEFORE** invoking the tool, child spawn, or channel send.
-     4. **Honest outcome & quiescence boundary:** After a crash, any `status = 'registered_unknown'` row is **POSSIBLY ISSUED** (never presumed unsent!). Local timeout/error ≠ `confirmed_failed` (only proven downstream failure sets `confirmed_failed`). Late results from an already-admitted old operation update that original `op_id` row (we do **NOT** claim quiescence is moot: the old turn may still have an admitted call in flight, and the ledger keeps the replacement from issuing a conflicting effect while uncertainty remains!).
-     5. **Sealed inventory completion proof:** Silent returns register an explicit `status = 'not_required'` row and seal `agent_turn_effect_inventory(sealed = 1, expected_op_count = 1)`. `sent_completed` requires BOTH `__openclaw.runTerminal === true` AND `agent_turn_effect_inventory.sealed = 1` AND every registered op (`COUNT === expected_op_count`) in `('not_required', 'confirmed_succeeded')` (never using `sourceReplyDelivered`!). **`sent_failed` requires BOTH a proven terminal error AND zero `registered_unknown` ops** — a terminal error with an unresolved tool effect, child, or unknown egress stays **`interrupted_open`**! Promised-no-duplicate continuation deliveries are excluded from `delivery-queue-recovery-policy.ts:37-67`'s blind retry fallback.
+        - **RELEASE RULE (immutable `effect_outcome` + `owner_disposition`, scoped to INHERITED prior-turn ops so the original turn's own outer tool does NOT block its own inner child launch or post!):**
+          ```sql
+          SELECT 1
+          FROM agent_effect_operations o
+          JOIN agent_effect_operation_entries e ON e.op_id = o.op_id
+          WHERE e.root_entry_id IN (<affected_root_entry_ids>)
+            AND o.turn_run_id != ?
+            AND o.effect_outcome = 'registered_unknown'
+            AND o.owner_disposition != 'accepted_risk'
+          ```
+          - ANY inherited (`o.turn_run_id != current_turn_run_id`) `effect_outcome = 'registered_unknown'` row with `owner_disposition IN ('none', 'abandoned')` blocks **ALL** replacement side effects (`abandoned` **KEEPS BLOCKING**!). Only explicit read-only allowlisted inspection/reconciliation remains open.
+          - If the owner explicitly recorded `owner_disposition = 'accepted_risk'`, the prior row's `effect_outcome` **REMAINS `'registered_unknown'`** (never erased!), AND the replacement's newly registered `agent_effect_operations` row durably records `accepted_risk_from_op_ids_json` citing the exact prior unknown `op_id`(s) whose risk the owner accepted!
+        - Commits `INSERT INTO agent_effect_operations(op_id, turn_run_id, effect_kind, conflict_scope_key, egress_idempotency_key, effect_outcome, owner_disposition, owner_disposition_by_principal_id, owner_disposition_at, accepted_risk_from_op_ids_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'registered_unknown', 'none', NULL, NULL, ?, ?, ?)` + `INSERT INTO agent_effect_operation_entries(op_id, root_entry_id, entry_id) VALUES (?, ?, ?)` **BEFORE** invoking the tool, child spawn, or channel send.
+     4. **Honest outcome & quiescence boundary:** After a crash, any `effect_outcome = 'registered_unknown'` row is **POSSIBLY ISSUED** (never presumed unsent!). Local timeout/error ≠ `confirmed_failed` (only proven downstream failure sets `confirmed_failed`). Late results from an already-admitted old operation update that original `op_id`'s `effect_outcome` independently without overwriting `owner_disposition`. We do **NOT** claim quiescence is moot or guarantee "0 duplicate side effects" after an `accepted_risk` override — the guarantee is that no replacement can silently repeat an unaccepted unknown effect.
+     5. **Explicit inventory sealing owner & completion proof (required for BOTH `sent_completed` and `sent_failed`):** The turn finalizer seals `agent_turn_effect_inventory(sealed = 1, expected_op_count = <registered_op_count>)` inside `openclaw-agent.sqlite` `BEGIN IMMEDIATE` ONLY after all tool, child, and outbound producers for `turn_run_id` have finished admitting work (serialized against `INSERT INTO agent_effect_operations`). Silent members register an explicit `effect_outcome = 'not_required'` row per silent member (never hardcoding `expected_op_count = 1` for a whole turn that also ran tools!). `sent_completed` requires BOTH `__openclaw.runTerminal === true` AND `agent_turn_effect_inventory.sealed = 1` AND `COUNT(ops) = expected_op_count` AND every op mapped to that entry in `('not_required', 'confirmed_succeeded')`. **`sent_failed` requires a proven terminal error AND `agent_turn_effect_inventory.sealed = 1` AND `COUNT(ops) = expected_op_count` AND zero `effect_outcome = 'registered_unknown'` ops** — an unsealed inventory (`sealed = 0`) or any unresolved tool/child/egress op stays **`interrupted_open`**! Promised-no-duplicate continuation deliveries are excluded from `delivery-queue-recovery-policy.ts:37-67`'s blind retry fallback.
    - **Scoped GATES Recovery Contract (boot & recovery scan `agent_delivery_adoptions WHERE dispatch_state IN ('not_sent', 'uncertain')`, reconstructible WITHOUT state-DB projection!):**
      - **Carry eligibility:** **`not_sent`** is **positive proof of never dispatched** for the staged turn (eligible for automatic same-owner compaction/restart carry on the verified `dispatch_target_*` head). **`sent_completed`** is terminal (never re-sent). **`uncertain` / `interrupted_open`** are NEVER auto-carried!
      - **`dispatch_state = 'uncertain'` (possibly dispatched — NO automatic resume/resend/re-post in this release!):**
@@ -593,7 +622,7 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
         - **Branch B (`disposition = 're_elected_new_entry'` -> same-election retry):** Idempotently proceed to Step 2 with the **existing** `replacement_entry_id`.
         - **Branch C (`disposition IN ('resolved_by_owner', 'cancelled_by_owner')` -> already-resolved refusal):** **Refuse cleanly — NO fence, NO replacement entry created!**
      2. **Step 2 (`openclaw-state.sqlite` `BEGIN IMMEDIATE`, idempotent by `replacement_entry_id`):** `INSERT OR IGNORE` the new provenance-linked entry (`id = replacement_entry_id`, `root_entry_id = parent.root_entry_id`, `parent_interrupted_entry_id = entry_id`) into `delivery_queue_entries`. Because the replacement inherits `root_entry_id`, **ANY `status = 'registered_unknown'` operation in `agent_effect_operations` for `root_entry_id` blocks ALL replacement side effects at effect admission** (read-only allowlisted inspection/reconciliation stays open) until reconciled with downstream evidence or explicitly disposed per operation!
-   - `/continuations dispose-op <op_id> accept-risk|abandon` (authorized per single principal rule): Records `status = 'owner_accepted_risk' | 'owner_abandoned'` + remaining uncertainty on that specific operation — **NEVER silently converting `unknown` into `safe-to-repeat` or certifying non-execution/quiescence**; genuinely new intent requires an explicit owner decision.
+   - `/continuations dispose-op <op_id> accept-risk|abandon` (authorized per single principal rule): Sets **`owner_disposition = 'accepted_risk' | 'abandoned'`** + `owner_disposition_by_principal_id` + `owner_disposition_at` while **leaving `effect_outcome = 'registered_unknown'` IMMUTABLE**! `abandoned` **keeps blocking** replacement side effects; `accepted_risk` records an audited authorization carried in `accepted_risk_from_op_ids_json` on any replacement op (NEVER certifying non-execution or quiescence!).
    - `/continuations release <entry_id>` / `cancel <entry_id>` (for `held_handover_unsent`, authorized per single principal rule): Releases/cancels staged payload to the authenticated original owner, deletes the private staging row, and updates `agent_delivery_adoptions.dispatch_state = 'released_to_owner' | 'cancelled_by_owner'` (terminal exit so projection & listing stop showing it as held!).
    - `/continuations resolve <entry_id>` / `/continuations cancel <entry_id>` (for `interrupted_open`, authorized per single principal rule): Updates `agent_interrupted_obligations.disposition = 'resolved_by_owner' | 'cancelled_by_owner'` AND `agent_delivery_adoptions.dispatch_state = 'cancelled_by_owner'` (or `'sent_completed'` only if proven) so projection agrees with the owner's disposition (never converting unknown effects into confirmed success/non-send).
 
@@ -608,7 +637,7 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
 | Crash AFTER state-DB marks `completed`, BEFORE HTTP send (`dispatch_state = 'not_sent'`) | Boot discovers `agent_delivery_adoptions(dispatch_state = 'not_sent')` **even when no pending queue row remains** -> promotes and drives original staged turn once. |
 | Crash AFTER pre-send CAS (`dispatch_state = 'uncertain'`), BEFORE terminal marker / confirmed egress | Queue stays `completed`; boot finds `dispatch_state = 'uncertain'` -> **NO automatic resume/resend/re-post**; creates durable OPEN `agent_interrupted_obligations` row **per batched entry** (surfaced in `/continuations`, reconstructible without state projection, never reopens `delivery_queue_entries`). |
 | `T` promotes & commits pre-send `'uncertain'`, pauses -> cross-process `B` does `/reset` or handover -> `T` resumes HTTP | Pre-socket `AbortSignal` / authority check aborts before socket write; Phase 2 isolates promoted `transcript_events` rows by `owner_lineage_id` / session rotation AND Stop-on-Access-Loss fences any late reply at transcript commit (**0 old-owner input or reply bytes readable by new occupant**). |
-| `T` uncertain + paused -> owner `/continuations re-elect` -> `T` resumes under the **SAME head** OR replacement attempts side effects (🌫 + DZ7 schedule) | Old-entry PK alone cannot fence `T` or its replacement. `/continuations re-elect` inserts `T`'s `turn_run_id` into **`agent_fenced_turns`** (blocking any NEW admission by `T` at callable-tool wrapper, `session-manager-append.ts:630-657`, `deliver-channel.ts:224-248`, `delivery-queue-recovery.ts:784-816`), AND the replacement inherits `root_entry_id`'s **`agent_effect_operations`** ledger: **ANY `status = 'registered_unknown'` row for `root_entry_id` blocks ALL replacement side effects at effect admission** (read-only allowlisted inspection stays open) until reconciled or explicitly disposed! Late results from an already-admitted old op update that original `op_id` (we do NOT claim 0 late external completions for already-admitted calls — we guarantee 0 new admissions by `T` and 0 duplicate side effects by the replacement). |
+| `T` uncertain + paused -> owner `/continuations re-elect` -> `T` resumes under the **SAME head** OR replacement attempts side effects (🌫 + DZ7/DZ8 schedule) | Old-entry PK alone cannot fence `T` or its replacement. `/continuations re-elect` inserts `T`'s `turn_run_id` into **`agent_fenced_turns`** (blocking any NEW admission by `T` at `agent-tools.before-tool-call.wrapper.ts:641-680`, `subagent-spawn-child-launch.ts:34-67`, `session-manager-append.ts:630-657`, `deliver-channel.ts:216-248`, `delivery-queue-recovery.ts:785-816`), AND the replacement inherits `root_entry_id`'s **`agent_effect_operations`** + **`agent_effect_operation_entries`** ledger: **ANY inherited (`o.turn_run_id != current_turn_run_id`) `effect_outcome = 'registered_unknown'` row with `owner_disposition != 'accepted_risk'` blocks ALL replacement side effects** (read-only allowlisted inspection stays open). Late results from an already-admitted old op update that original `op_id`'s `effect_outcome` without overwriting `owner_disposition`. |
 | Unavailable / pruned transcript | NEVER treated as proof a turn did not execute -> fails closed (`interrupted_open` for an already-adopted turn; `held_unproved` for an unadopted row). |
 
 ---
@@ -730,7 +759,7 @@ Once approved, implementation will ship with RED->GREEN tests + `--revert-proof`
     - Possibly-dispatched (`uncertain`, **including crash after pre-send CAS / before socket write** — never treated as unsent!), mid-tool-loop (`tool_use` persisted -> tool effect commits -> crash before tool result persisted), **terminal error + unknown egress** (must stay `interrupted_open`, never `sent_failed`!), and unknown-egress (`runTerminal` recorded, egress unproven) -> **NO auto-resume/resend/re-post**; durable OPEN `agent_interrupted_obligations` row created **per batched member** (survives restart + compaction, discoverable even if notification fails, reconstructible without state projection).
     - Confirmed-returned (`runTerminal` + sealed `agent_turn_effect_inventory` with all registered ops in `('not_required', 'confirmed_succeeded')`) -> `sent_completed` (terminal no-op).
     - **Operation-level write-ahead ledger & decisive re-election schedules (🍃 + 🌊 + 🩸 + 🌻 + 🌫 + DZ7):**
-      - **RELEASE RULE (any inherited `registered_unknown` blocks ALL replacement side effects; read-only allowlist stays open):** Effect -> lost ack -> owner re-elects -> replacement writes a DIFFERENTLY WORDED post OR invokes a DIFFERENTLY NAMED write tool -> BLOCKED at effect admission by `agent_effect_operations(root_entry_id, status = 'registered_unknown')`; read-only inspection/reconciliation still succeeds! **Explicit two-post schedule (🌊):** two posts to one target (`op_1` confirmed, `op_2` `registered_unknown`), then a reworded replacement post -> **both `op_1` and `op_2` rows kept, replacement blocked**.
+      - **RELEASE RULE (immutable `effect_outcome` vs `owner_disposition`, transitive `root_entry_id`, and batched attribution):** Effect -> lost ack -> owner re-elects -> replacement writes a DIFFERENTLY WORDED post OR invokes a DIFFERENTLY NAMED write tool -> BLOCKED at effect admission by `agent_effect_operations` + `agent_effect_operation_entries` (`effect_outcome = 'registered_unknown' AND owner_disposition != 'accepted_risk'`); `abandoned` keeps blocking; `accepted_risk` leaves `effect_outcome = 'registered_unknown'` immutable and records `accepted_risk_from_op_ids_json` on replacement ops; read-only inspection/reconciliation stays open! **Explicit schedules:** (1) two posts to one target (`op_1` confirmed, `op_2` `registered_unknown`) -> reworded replacement post -> both rows kept, replacement blocked (🌊); (2) batched turn + replacement-of-replacement (`root -> repl1 -> repl2`) + later rebatching -> union of `root_entry_id`s preserves op<->member dependency across generations (🌫 + 🩸).
       - **Unclassified tool fails closed** (only explicit read-only allowlist skips the ledger); **fence check + registration commit atomically in their own txn BEFORE invocation** (`registered_unknown` after crash = POSSIBLY ISSUED, never presumed unsent!).
       - **Ack lost -> re-elect -> admitted old effect lands -> late result updates original `op_id`** (0 new admissions by fenced `T`, 0 duplicate side effects by replacement); **terminal error + unknown effect** stays `interrupted_open` (never `sent_failed`); **sealed inventory** refuses additions after `sealed = 1` and silent returns register explicit `'not_required'`.
       - **Authorized-owner `/continuations` inspection & disposition (3-branch `re-elect` CAS, `dispose-op accept-risk|abandon`, `release`, `resolve`/`cancel` with disposition-aware projection, `agent_interrupted_obligation_dimensions` CHECK with `'[]'` & typo `'egres'`, and 🌫's same-head live-turn fence)**.
