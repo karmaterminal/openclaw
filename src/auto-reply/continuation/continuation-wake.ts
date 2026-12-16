@@ -59,8 +59,6 @@ type PendingWake = {
   sessionKey: string;
   agentId: string;
   silent: boolean;
-  parentRunId?: string;
-  /** Each row with its producing run; a coalesced wake's parentRunId names only the last (#1504). */
   deliveries: Map<string, { sourceRunId?: string; trigger?: ContinuationTrigger }>;
   timer: ReturnType<typeof setTimeout>;
 };
@@ -90,19 +88,20 @@ export function requestContinuationWake(request: ContinuationWakeRequest): void 
   if (existing) {
     for (const id of request.deliveryIds) {
       const previous = existing.deliveries.get(id);
+      if (previous && request.parentRunId) {
+        existing.deliveries.delete(id);
+      }
       existing.deliveries.set(id, {
         sourceRunId: request.parentRunId ?? previous?.sourceRunId,
         trigger: trigger ?? previous?.trigger,
       });
     }
-    existing.parentRunId = request.parentRunId ?? existing.parentRunId;
     return;
   }
   const wake: PendingWake = {
     sessionKey: request.sessionKey,
     agentId,
     silent,
-    ...(request.parentRunId ? { parentRunId: request.parentRunId } : {}),
     deliveries: new Map(
       request.deliveryIds.map((id) => [id, { sourceRunId: request.parentRunId, trigger }]),
     ),
@@ -183,21 +182,27 @@ async function handOffContinuationWake(wake: PendingWake): Promise<void> {
           return;
         }
         const ordinary = occurrences.filter((event) => !event.recipientAuthority?.noticeTarget);
-        const selected = ordinary.flatMap(({ sessionDeliveryAckId: id }) =>
-          id ? [{ id, ...wake.deliveries.get(id) }] : [],
+        const selected = new Map(
+          ordinary.flatMap(({ sessionDeliveryAckId: id }) =>
+            id ? [[id, wake.deliveries.get(id)] as const] : [],
+          ),
         );
-        const parentRunId = selected.some((item) => item.sourceRunId === wake.parentRunId)
-          ? wake.parentRunId
-          : selected.findLast((item) => item.sourceRunId)?.sourceRunId;
-        const continuationTrigger = selected.find((item) => item.trigger)?.trigger;
+        let parentRunId: string | undefined;
+        let continuationTrigger: ContinuationTrigger | undefined;
+        for (const [id, row] of wake.deliveries) {
+          if (selected.has(id)) {
+            parentRunId = row.sourceRunId ?? parentRunId;
+            continuationTrigger ??= row.trigger;
+          }
+        }
         const continuationOptions = ordinary.length
           ? {
               ...(parentRunId ? { sourceRunId: parentRunId } : {}),
               continuation: {
                 ...(continuationTrigger ? { continuationTrigger } : {}),
                 ...(parentRunId ? { parentRunId } : {}),
-                continuationInputDeliveries: selected.map(({ id, sourceRunId }) =>
-                  sourceRunId ? { deliveryId: id, sourceRunId } : { deliveryId: id },
+                continuationInputDeliveries: Array.from(selected, ([deliveryId, row]) =>
+                  row?.sourceRunId ? { deliveryId, sourceRunId: row.sourceRunId } : { deliveryId },
                 ),
               },
             }

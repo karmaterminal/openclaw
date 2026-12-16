@@ -812,6 +812,13 @@ it("coalesces several pending returns into one turn without merging their rows",
     const second = await produceReturn(sessionKey, "delegate two finished");
     const queued = peekSystemEventEntries(resolveSystemEventQueueKey(sessionKey, AGENT_ID));
     expect(queued.map((event) => event.sessionDeliveryAckId)).toEqual([first, second]);
+    requestContinuationWake({
+      sessionKey,
+      agentId: AGENT_ID,
+      reason: "delegate-return",
+      parentRunId: "child-run:delegate one finished",
+      deliveryIds: [first],
+    });
 
     await withinTest(settleContinuationWakesForTest(), signal);
 
@@ -823,6 +830,7 @@ it("coalesces several pending returns into one turn without merging their rows",
     // openclaw#1504: the wake's provenance names only the last delegate; each row names its own.
     const rows = await readStoredUserRows(sessionKey);
     expect(rows).toHaveLength(1);
+    expect(rows[0]?.provenance?.runId).toBe("child-run:delegate one finished");
     expect(rows[0]?.["__openclaw"]).toMatchObject({
       inputDeliveries: [
         { deliveryId: first, sourceRunId: "child-run:delegate one finished" },
