@@ -423,4 +423,5 @@ Neither the instrumented cold run above (`wait_elapsed_ms = 8,428 ms`) nor DZ1's
   - **Node 10/10 PASS (`160/160` cases):** Test 1 (`spawns a timed delegate`) steady at **`4,452–4,866 ms`** (`4550, 4452, 4777, 4774, 4586, 4665, 4661, 4866, 4688, 4725 ms`).
   - **Bun 10/10 PASS (`160/160` cases):** Test 1 steady at **`3,747–4,411 ms`** (`4411, 4146, 4126, 3808, 3962, 3975, 3764, 3861, 3747, 3908 ms`).
 - **Revert-Comparison Proof (Node Test 1, same worker config):** Reverted to `9d36e7c5c1` = **`11,120 ms`** / **`10,994 ms`** (hitting the cold 6.7–7.6 s synchronous `loadBundledPluginPublicSurfaceModuleSync` stall); patched `08203105ed` = **`4,634 ms`** (-6.5 s).
+- **Astra DZ4 Verdict on Class B:** **APPROVED** (`5/5` Node + `5/5` Bun independent runs = `80/80` cases each, cold Node spent `0.830 s` inside the `10 s` owner-return wait leaving `9.170 s` margin).
 - **Separate upstream production follow-up:** Profile a packaged cold Gateway completion with browser active to measure `loadBundledPluginPublicSurfaceModuleSync("browser", "browser-maintenance.js")` (`src/plugin-sdk/facade-runtime.ts` is byte-identical to upstream `ab688f05`).

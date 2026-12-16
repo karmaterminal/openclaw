@@ -1,6 +1,6 @@
 # Continuation Same-Owner Lineage and Atomic Settlement
 
-**Status:** Proposed — Revision 4 (Round 6 design-first gate; folds in 🍃, 🩸, 🌊, Astra DZ1, DZ2, and DZ3 — **no Class A product code until approved; Class B fixture-only cleanup substitution APPROVED by DZ2/DZ3 and implemented in its own separate commit**)
+**Status:** Proposed — Revision 5 (Round 6 design-first gate; folds in 🍃, 🩸, 🌊, and Astra DZ1–DZ4 — **no Class A product code until approved; Class B fixture-only commit `3dec6e6729` / `08203105ed` APPROVED by DZ4**)
 **Scope:** Resolves Class A recurring findings from Astra C9 (F1–F6), C10 (F1–F6), and C11 (F1, F2, F3, F5, F6) under the Round 4 Rule A and Round 5 Design Constraint.
 
 ---
@@ -97,14 +97,13 @@ CREATE TABLE IF NOT EXISTS session_owner_transition_intents (
 );
 
 -- Agent-DB commit/abort marker in openclaw-agent.sqlite (survives session_nodes delete!).
--- Provides exact, shared-exclusion proof of whether intent_id committed or was aborted
--- by reconcileTransitionIntents, including the actual committed lifecycle_revision and
--- agent_recipient_epoch UUID.
+-- Provides cross-process Phase-1 visibility (status='pending') AND exact shared-exclusion
+-- proof of whether intent_id committed or was aborted by reconcileTransitionIntents.
 CREATE TABLE IF NOT EXISTS session_transition_journal (
   intent_id TEXT PRIMARY KEY,
   agent_id TEXT NOT NULL,
   session_key TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('committed', 'aborted')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'committed', 'aborted')),
   committed_session_id TEXT,
   committed_lifecycle_revision TEXT,
   committed_recipient_epoch TEXT,
@@ -112,7 +111,45 @@ CREATE TABLE IF NOT EXISTS session_transition_journal (
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_transition_journal_session
-  ON session_transition_journal (agent_id, session_key, created_at);
+  ON session_transition_journal (agent_id, session_key, status, created_at);
+
+-- Single-adopter lease living in the EXACT SAME openclaw-agent.sqlite DB as
+-- transcript_events and agent_delivery_adoptions (no cross-DB lease!).
+-- Takeover is a WRITE here (fencing_generation = fencing_generation + 1), and
+-- commitDeliveryAdoptionInAgentDatabase executes the lease CAS as the VERY FIRST
+-- statement inside BEGIN IMMEDIATE.
+CREATE TABLE IF NOT EXISTS agent_delivery_leases (
+  entry_id TEXT PRIMARY KEY,
+  turn_run_id TEXT NOT NULL,
+  fencing_generation INTEGER NOT NULL DEFAULT 1,
+  expected_recipient_epoch TEXT,
+  leased_until INTEGER NOT NULL
+);
+
+-- SOLE AUTHORITATIVE adoption receipt + send-state contract inside openclaw-agent.sqlite.
+-- Enforces ONE canonical adoption per delivery identity: UNIQUE(entry_id) (PRIMARY KEY)
+-- scoped to its owning agent store, with (turn_run_id, recipient_epoch, fencing_generation)
+-- recorded as receipt attributes. Takeover reconciles the existing row, never inserts a second.
+-- State-DB delivery_queue_entries.status='completed' is purely a projection of this table.
+CREATE TABLE IF NOT EXISTS agent_delivery_adoptions (
+  entry_id TEXT PRIMARY KEY,
+  turn_run_id TEXT NOT NULL,
+  fencing_generation INTEGER NOT NULL DEFAULT 1,
+  agent_id TEXT NOT NULL,
+  session_key TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  lifecycle_revision TEXT NOT NULL,
+  recipient_epoch TEXT,
+  transcript_event_seq INTEGER NOT NULL,
+  dispatch_state TEXT NOT NULL CHECK (
+    dispatch_state IN ('not_sent', 'uncertain', 'sent_completed', 'sent_failed', 'fenced_before_send')
+  ),
+  adopted_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_delivery_adoptions_recovery
+  ON agent_delivery_adoptions (dispatch_state, agent_id, session_key);
 
 -- Append-only durable transition audit log in openclaw-state.sqlite.
 CREATE TABLE IF NOT EXISTS session_owner_lineage_edges (
@@ -144,20 +181,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_session_owner_lineage_edges_from_tuple
     from_lifecycle_revision
   );
 
--- Short-lived single-adopter lease preventing two concurrent turns from both
--- adopting the same entry_id (distinct from delivery_adoption_receipts, which
--- is written ONLY after durable Step 2 user-turn persistence).
-CREATE TABLE IF NOT EXISTS delivery_adoption_leases (
-  entry_id TEXT PRIMARY KEY,
-  turn_run_id TEXT NOT NULL,
-  expected_agent_recipient_epoch TEXT,
-  leased_until INTEGER NOT NULL
-);
-
--- Durable post-adoption consumption receipts in openclaw-state.sqlite.
--- Written ONLY after durable prompt adoption (persisted user turn with exact
--- sessionDeliveryAckIds, or pre-send on adoptedWithoutReceipt paths) — NEVER
--- as a pre-use reservation that could cause another run to skip an unconsumed row.
+-- State-DB mirror of settled adoption receipts (populated idempotently from
+-- openclaw-agent.sqlite's authoritative agent_delivery_adoptions table when
+-- settling delivery_queue_entries.status = 'completed').
 CREATE TABLE IF NOT EXISTS delivery_adoption_receipts (
   entry_id TEXT PRIMARY KEY,
   agent_id TEXT NOT NULL,
@@ -201,13 +227,13 @@ CREATE TABLE IF NOT EXISTS continuation_payload_transfers (
 
 Every head- or authority-mutating writer installs Phase 1 **at the pre-commit owner** (e.g. `session-reset-service.ts:981-999` BEFORE the lifecycle commit, NOT in post-commit `session-init-reset-cleanup.ts:15-22,40`):
 
-1. **Phase 1 — Write durable transition-intent fence in `openclaw-state.sqlite` (`BEGIN IMMEDIATE`), BEFORE mutating `openclaw-agent.sqlite`:**
-   - Verify `session_owner_heads` matches `(from_owner_lineage_id, from_authority_epoch, from_session_id, from_lifecycle_revision)` and no conflicting intent exists. (For first-use seed with no pre-existing head, mint `owner_lineage_id` inside `BEGIN IMMEDIATE` after confirming no intent exists and reading current `session_nodes` + `session_recipient_authority`.)
-   - Insert into `session_owner_transition_intents` (`intent_id`, `from_*`, `to_*`, `transition_kind`, `preserves_same_owner`).
-   - **Fence guarantee:** While an intent exists for `(agent_id, session_key)`, `resolveSameOwnerHeadInDatabase` returns `{ kind: "transition_in_flight", intent }`. **Every consumer** observes this fence and defers retryably — **zero consumers can certify the old head during the cross-DB gap**.
+1. **Phase 1 — Advance `session_transition_journal` (`status = 'pending'`) in `openclaw-agent.sqlite` FIRST (`BEGIN IMMEDIATE`), then write the mirror intent into `openclaw-state.sqlite`'s `session_owner_transition_intents`:**
+   - **Agent-DB-first revocation fence:** Every revoking/transitioning writer (`/reset`, handover, compaction, delete) writes `(intent_id, agent_id, session_key, 'pending', NULL, NULL, NULL, now)` into `openclaw-agent.sqlite`'s `session_transition_journal` **FIRST**, so no adopter in `openclaw-agent.sqlite` can ever append after a revoking writer starts (a state-only intent would be invisible to the agent-DB adoption transaction).
+   - Then verify `session_owner_heads` matches `(from_owner_lineage_id, from_authority_epoch, from_session_id, from_lifecycle_revision)` and insert into `session_owner_transition_intents` (`openclaw-state.sqlite` `BEGIN IMMEDIATE`).
+   - **Cross-process fence guarantee:** Both DBs visibly fence the session (`session_transition_journal.status = 'pending'` in agent DB AND `session_owner_transition_intents` in state DB) before `session_nodes` mutates. Every consumer in any process observes the fence and refuses cleanly.
 2. **Phase 2 — Commit `openclaw-agent.sqlite` (`BEGIN IMMEDIATE`) with `session_transition_journal` exclusion (written INSIDE the agent mutation transaction, NOT in the caller's `onCommitted` observer at `compaction-successor.ts:243-269`):**
    - Inside `openclaw-agent.sqlite`'s `BEGIN IMMEDIATE` transaction, check `session_transition_journal` for `intent_id`: if `status = 'aborted'` (because `reconcileTransitionIntents` already aborted it), **fail atomically without mutating `session_nodes`**.
-   - Otherwise, mutate/delete `session_nodes` / `session_recipient_authority` AND insert `(intent_id, agent_id, session_key, 'committed', actual_session_id, actual_lifecycle_revision, actual_recipient_epoch_uuid, now)` into `session_transition_journal` in the **same agent-DB transaction** (capturing the **actual** committed `lifecycleRevision` and surviving `delete`!).
+   - Otherwise, mutate/delete `session_nodes` / `session_recipient_authority` AND update/insert `(intent_id, agent_id, session_key, 'committed', actual_session_id, actual_lifecycle_revision, actual_recipient_epoch_uuid, now)` in `session_transition_journal` in the **same agent-DB transaction** (capturing the **actual** committed `lifecycleRevision` and surviving `delete`!).
 3. **Phase 3 — Conditional finalization in `openclaw-state.sqlite` (`BEGIN IMMEDIATE`):**
    - Execute `DELETE FROM session_owner_transition_intents WHERE agent_id = ? AND session_key = ? AND intent_id = ? AND from_owner_lineage_id = ? AND from_authority_epoch = ?` (**conditional on exact `intent_id` AND predecessor**). If `changes === 0`, return idempotently without mutating `session_owner_heads`.
    - Insert the audit row into `session_owner_lineage_edges`.
@@ -220,9 +246,9 @@ Runs at startup (`runContinuationCustodyBoot`) AND lazily when a consumer encoun
 1. Acquire `BEGIN IMMEDIATE` on `openclaw-agent.sqlite` (exclusive serialization with any paused Phase 2 writer) and read `session_transition_journal` by **exact `intent_id`**:
    - **Branch A — Row exists with `status = 'committed'`:** Phase 2 committed before crash -> release agent DB and execute **Phase 3 conditionally on `(intent_id, from_owner_lineage_id, from_authority_epoch)`** using the exact `(committed_session_id, committed_lifecycle_revision, committed_recipient_epoch)` from `session_transition_journal`. Routine proved compaction/rotation finishes **automatically with zero operator intervention**.
    - **Branch B — Row exists with `status = 'aborted'` (crash after prior recovery committed `'aborted'`, before deleting state intent):** Release agent DB and execute **ONLY the conditional state-DB cleanup** (`DELETE FROM session_owner_transition_intents WHERE agent_id = ? AND session_key = ? AND intent_id = ? AND from_owner_lineage_id = ? AND from_authority_epoch = ?`) — **never** infer or publish a successor!
-   - **Branch C — No journal row exists for `intent_id`:** Check `session_nodes` against `(intent.from_session_id, intent.from_lifecycle_revision)` **FIRST**:
-     - **Unexpected third incarnation (`session_nodes` no longer matches predecessor):** Takes precedence! Do NOT abort-and-clear back to the stale predecessor; keep obligations fenced as `held_unproved` (fail-closed; never synthesize an edge by key matching).
-     - **Predecessor intact (`session_nodes` still matches `(from_session_id, from_lifecycle_revision)`):** Inside this same `openclaw-agent.sqlite` `BEGIN IMMEDIATE` transaction, insert `(intent_id, ..., 'aborted', NULL, NULL, NULL, now)` into `session_transition_journal` and commit! Any paused Phase 2 writer waking up later sees `'aborted'` and fails atomically. Only AFTER that abort commits, execute the conditional state-DB delete (`WHERE intent_id = ? AND from_owner_lineage_id = ? AND from_authority_epoch = ?`).
+   - **Branch C — No journal row exists OR row has `status = 'pending'` for `intent_id`:** Check BOTH `session_nodes.(current_session_id, lifecycle_revision)` AND `session_recipient_authority.epoch` against `(intent.from_session_id, intent.from_lifecycle_revision, expected_from_recipient_epoch)` **FIRST** (covering same-occurrence authority changes!):
+     - **Unexpected third incarnation (session tuple OR bound recipient epoch no longer matches predecessor):** Takes precedence! Do NOT abort-and-clear back to the stale predecessor; keep obligations fenced as `held_unproved` (fail-closed; never synthesize an edge by key matching).
+     - **Predecessor intact (both session tuple AND bound recipient epoch still match):** Inside this same `openclaw-agent.sqlite` `BEGIN IMMEDIATE` transaction, upsert `(intent_id, ..., 'aborted', NULL, NULL, NULL, now)` into `session_transition_journal` and commit! Any paused Phase 2 writer waking up later sees `'aborted'` and fails atomically. Only AFTER that abort commits, execute the conditional state-DB delete (`WHERE intent_id = ? AND from_owner_lineage_id = ? AND from_authority_epoch = ?`).
 
 ### 2.4 Summary of Lineage Writers
 
@@ -262,7 +288,7 @@ Runs at startup (`runContinuationCustodyBoot`) AND lazily when a consumer encoun
 - **Automatic route out of a provable legacy hold (exact checked authority, zero TOCTOU):**
   - Pre-lineage rows retain `owner_lineage_id = NULL` at migration.
   - **What `{ state: "bound", epoch }` proves (and does NOT prove):** The deployed credential (`session-recipient-authority.test.ts:60-116,144-175`, `recipient-authority-binding.ts:36-54,64-76`) is a **recipient-key permission credential** (rotates on A->B reassignment/deletion; preserved across first materialization and `/reset`). It proves continuing recipient permission for **that exact recipient session key** — NOT a historical requester identity or an unadmitted delegate's reset generation. NEVER use a return target's credential to stamp a requester's record.
-  - **Eligible automatic rebind (zero-TOCTOU conditional state write):** During `runContinuationCustodyBoot` (and before replay), ONLY pre-lineage rows that carry a bound `recipientAuthority` for **that exact recipient key** AND are **not** reset-sensitive unadmitted delegate claims are eligible. Inside **ONE `BEGIN IMMEDIATE` transaction in `openclaw-state.sqlite`**:
+  - **Eligible automatic rebind (zero-TOCTOU conditional state write):** During `runContinuationCustodyBoot` (and before replay), ONLY pre-lineage rows that carry a bound `recipientAuthority` for **that exact recipient key** AND are **not** reset-sensitive debts (excluding **every** reset-sensitive debt: running unadmitted delegate claims, failed still-owed delegate notices, and queued delegate interrupted notices derived from unadmitted claims!) are eligible. Inside **ONE `BEGIN IMMEDIATE` transaction in `openclaw-state.sqlite`**:
     1. Require NO `session_owner_transition_intents` row for `(agent_id, session_key)`.
     2. Require `session_owner_heads` for `(agent_id, session_key)` to have **`head.agent_recipient_epoch === row.recipientAuthority.epoch`** (eliminating the cross-DB TOCTOU where a handover finishes between reading agent DB and writing state DB!).
     3. Write the full proved membership tuple `(head.owner_lineage_id, head.authority_epoch, head.current_session_id, head.current_lifecycle_revision)` onto the row, restore `obligation_state = 'owed'` / clear `deliveryHoldReason = NULL`, and retain the exact same `entryId`. The proved legacy obligation then **automatically resumes and delivers once** (including across restart).
@@ -333,52 +359,62 @@ Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
    - **`unproved`:** Do NOT insert a queue row; keep `terminal_notice_pending` and payload intact; set `obligation_state = 'held_unproved'`, `phase = 'Held: owner lineage unproved'`.
    - **`revoked_deleted`:** Set `status = 'cancelled'`, `terminal_notice_pending = NULL`, `obligation_state = 'refused'`, scrub attachment.
 
-### 5.2 Queue Replay, Pre-Exposure Adoption Fence, and Durable Adoption Receipts
+### 5.2 Single-Agent-DB Consumption Decision, State-DB Settlement, and Send-State Contract
 
-Queue completion alone is **not** prompt adoption. In OpenClaw's real turn lifecycle (`managed-delivery-turn-lifecycle.ts:59-70`, `session-system-event-adoption.ts:85-114`, `session-system-events.ts:166-196`), the real adoption/dispatch boundary is **transcript-before-send**:
-1. Prompt assembly stages the user turn carrying `__openclaw.sessionDeliveryAckIds: [...deliveries.keys()]`.
-2. The staged user turn is **persisted to `transcript_events` (`openclaw-agent.sqlite`) BEFORE any provider HTTP request is sent**.
-3. Immediately after user-message persistence, `TurnAdoptionLifecycle.onAdopted()` fires `settleManagedSystemEventsAfterTurnAdoption`, which acknowledges the delivery rows.
-
-To couple prompt USE to the durable queue row, block every unauthorized exposure (including same-turn retries), and survive compaction + all crash orders:
+**Core architectural simplification (eliminating the cross-DB adoption handoff):** Do **not** split the consumption decision across `openclaw-state.sqlite` and `openclaw-agent.sqlite`, and do **not** rely on an in-process coordinator mutex. Instead:
+- **`openclaw-agent.sqlite`** (where `transcript_events`, `session_nodes`, `session_recipient_authority`, `session_transition_journal`, `agent_delivery_leases`, and `agent_delivery_adoptions` all live) is the **SOLE authority** for the adoption decision, committed inside **ONE `BEGIN IMMEDIATE` transaction**. SQLite's single-writer lock on `openclaw-agent.sqlite` provides **cross-process exclusion** with zero in-process coordinator and zero lock-inversion risk against existing agent-DB writers (`assignSessionOwner`, `preparedLifecycle.withCommit`, `readUnderAdmission`).
+- **`openclaw-state.sqlite`** keeps only the obligation (`continuation_records`, `delivery_queue_entries`) and its lineage; `delivery_queue_entries.status = 'completed'` is strictly a **projection** of `agent_delivery_adoptions` (nothing else moves it to adopted/completed, and a crash between the agent commit and the state projection is 100% reconcilable from `agent_delivery_adoptions` alone).
+- **Cross-agent boundary (explicit):** Every `delivery_queue_entries` row targets ONE explicit `(agent_id, session_key)` whose transcript lives in that receiving agent's single `openclaw-agent.sqlite`. Cross-agent flows (e.g. `agent-A` spawning or receiving returns from `agent-B`) each use their own recipient-scoped queue row addressed to the receiving agent's DB, so adoption never spans two agent DBs; any malformed/legacy attempt to redirect adoption across two different agents' DBs in one transaction is **refused and stays `held_unproved`**.
 
 1. **Replay wake (`deliverPendingSessionDelivery` in `server-restart-sentinel-delivery.ts` + `continuation-wake.ts:237`):**
-   - Calls `prepareDeliveryReplayInDatabase(db, { entryId })` inside `BEGIN IMMEDIATE` in `openclaw-state.sqlite`:
+   - Calls `prepareDeliveryReplayInDatabase(db, { entryId })` inside `BEGIN IMMEDIATE` in `openclaw-state.sqlite` (and checks `agent_delivery_adoptions` first: if a receipt already exists, reconciles `delivery_queue_entries.status = 'completed'` without re-waking!):
      - `transition_in_flight` -> `deliveryHoldReason = 'transition_in_flight'`, returns `deferred_held` (triggers `reconcileTransitionIntents`).
      - `unproved` -> `deliveryHoldReason = 'lineage_unproved'` (keeps `status = 'pending'` & payload; **never** dead-letters to `failed_receipt`).
      - `revoked_handover` -> `deliveryHoldReason = 'handover_held'` (keeps `status = 'pending'` & payload for original owner).
      - `revoked_reset` (unadmitted delegate notice only) -> scrubs notice body to non-content reset-released receipt.
      - `revoked_deleted` -> dead-letters cleanly (`session deleted`).
-     - `match_current` / `match_successor` -> clears `deliveryHoldReason` and enqueues a **wake handle (`entryId`)** — NOT an unfenced raw payload — into the continuing head's turn queue.
-2. **Pre-Exposure Adoption Fence + New Common Commit Owner (`SessionHeadTransitionCoordinator`, fixed lock ordering vs Phase 1):**
-   - **Why a new common commit owner is required:** `resolveFinalSystemEventAdoption` (`session-system-event-adoption.ts:243-269,277-309`) guards only a **synchronous** append callback and `withCurrentSessionRecipientAuthority` rejects Promise-like decisions, so async state-DB SQLite cannot run inside its callback. We introduce a per-`(agentId, sessionKey)` async commit owner (`SessionHeadTransitionCoordinator` in `src/auto-reply/continuation/custody/session-head-commit-owner.ts`) shared by **both** Phase 1–3 head transitions AND prompt adoption, with a **fixed deadlock-free lock ordering**:
-     1. Per-`(agentId, sessionKey)` `SessionHeadTransitionCoordinator` async lock (serializes in-process transitions vs prompt adoptions).
-     2. **State DB (`openclaw-state.sqlite` `BEGIN IMMEDIATE`)** -> release.
-     3. **Agent DB (`openclaw-agent.sqlite` `BEGIN IMMEDIATE`, synchronous)** -> release.
-     *(Never holds both SQLite write locks simultaneously; `reconcileTransitionIntents` also holds only one DB lock at a time — zero deadlock possible.)*
-   - **Step 1 — State-DB `BEGIN IMMEDIATE` fence + single-adopter lease (`reserveDeliveryAdoptionForTurnInDatabase`):**
-     - Runs **FIRST** (gating EVERY return of payload bytes, on first attempt AND on any retry): calls `resolveSameOwnerHeadInDatabase(db, ...)` AND verifies `(turnOwnerLineageId, turnSessionId, turnLifecycleRevision, turnAuthorityEpoch)` matches `head`. On `transition_in_flight`, `revoked_*`, `unproved`, or head mismatch -> returns `{ outcome: "refused_before_exposure" }` (**0 bytes**).
-     - Checks committed `delivery_adoption_receipts` (written ONLY after durable Step 2 user-turn persistence): if present -> marks `delivery_queue_entries.status = 'completed'` if still pending and returns `{ outcome: "already_adopted" }` (**0 bytes**, even if `adopted_by_run_id === turnRunId`).
-     - Claims `delivery_adoption_leases(entry_id PRIMARY KEY, turn_run_id, expected_agent_recipient_epoch, leased_until)` atomically (`INSERT` / expired-lease takeover): if another active turn already holds the lease for `entryId`, returns `{ outcome: "already_leased" }` (**proving two concurrent turns can NEVER both adopt `entryId`**).
-     - Returns `{ outcome: "admitted_for_turn", payload, expectedAgentHead: { sessionId, lifecycleRevision, agentRecipientEpoch } }`.
-   - **Step 2 — Agent-DB `BEGIN IMMEDIATE` synchronous user-turn persist commit gate (`transcript_events`):**
-     - Inside `openclaw-agent.sqlite`'s synchronous `BEGIN IMMEDIATE` transaction that persists the staged user turn carrying `__openclaw.sessionDeliveryAckIds = [entryId]` + `turnRunId` + durable pending-dispatch marker (`execution_status = 'pending_dispatch'`), atomically asserts: `session_nodes.(session_id, lifecycle_revision) === expectedAgentHead.(sessionId, lifecycleRevision)` AND `session_recipient_authority.authority_epoch === expectedAgentHead.agentRecipientEpoch` AND no `session_transition_journal` row with `status = 'committed'` superseded this head. If a cross-process `/reset` or handover committed Phase 2 between Step 1 and Step 2, Step 2 **rejects atomically (0 stale bytes persisted, 0 provider send)** and releases `delivery_adoption_leases`.
-   - **Step 3 — Pre-send `onAdopted` durable consumption commit (`settleManagedSystemEventsAfterTurnAdoption`):**
-     - Immediately after Step 2 commits and **BEFORE** any provider HTTP request is sent, runs `BEGIN IMMEDIATE` in `openclaw-state.sqlite`: re-verifies no `transition_in_flight` / revocation, inserts `delivery_adoption_receipts(entry_id, ..., adopted_by_run_id = turnRunId, ...)`, deletes `delivery_adoption_leases`, and transitions `delivery_queue_entries.status = 'completed'`. If Step 3 is refused because a cross-process transition installed Phase 1 before send, the provider HTTP call is **aborted (0 bytes sent to model)** and the persisted turn's `execution_status` is marked `'fenced_before_send'`.
-     - During compaction Phase 3, any unacked `sessionDeliveryAckIds` found in the retiring session's transcript are copied into `delivery_adoption_receipts` before the retiring transcript becomes inaccessible.
-     - **Forward recovery of persisted-before-send user turn:** On startup/recovery, if a persisted user turn in `transcript_events` has `execution_status = 'pending_dispatch'` (persisted before send, crashed before provider dispatch / `onAdopted`), recovery verifies current lineage/authority, settles `delivery_queue_entries` to `completed` via `sessionDeliveryAckIds` (0 duplicate user input), and **dispatches that exact persisted user turn once** (transitioning `execution_status -> 'dispatched'`) so an elected promise is never marked delivered while stranded unsent.
+     - `match_current` / `match_successor` -> clears `deliveryHoldReason` and enqueues a **wake handle (`entryId`, `expectedAgentHead = { sessionId, lifecycleRevision, agentRecipientEpoch }`)** — NOT an unfenced raw payload — into the continuing head's turn queue.
+2. **Agent-DB Lease Acquisition & Takeover (`acquireAgentDeliveryLeaseInDatabase`, in `openclaw-agent.sqlite` `BEGIN IMMEDIATE`):**
+   - Before reading payload bytes for a turn `turnRunId`, the turn acquires or takes over `agent_delivery_leases(entry_id)` **as a WRITE in `openclaw-agent.sqlite`**:
+     - If `agent_delivery_adoptions(entry_id)` already exists -> **reconcile existing adoption row** (never insert a second row!) and return `{ outcome: "already_adopted" }`.
+     - If no active lease exists -> `INSERT` (`fencing_generation = 1`).
+     - If an expired lease exists -> `UPDATE agent_delivery_leases SET turn_run_id = ?, fencing_generation = fencing_generation + 1, leased_until = ? WHERE entry_id = ? AND leased_until <= ?` (bump `fencing_generation` durably in `openclaw-agent.sqlite`!).
+3. **THE ONE Atomic Consumption Transaction (`commitDeliveryAdoptionInAgentDatabase`, ONE `BEGIN IMMEDIATE` in `openclaw-agent.sqlite`):**
+   - **FIRST statement after `BEGIN IMMEDIATE` (no deferred read-then-write retried on stale reads after `SQLITE_BUSY`!):**
+     1. **Lease & fencing-token CAS:** `DELETE FROM agent_delivery_leases WHERE entry_id = ? AND turn_run_id = ? AND fencing_generation = ?`. If `changes !== 1` (stale generation / taken over by another process!) -> **ROLLBACK & REFUSE — 0 bytes persisted!**
+     2. **Cross-process transition fence:** Verify `NOT EXISTS (SELECT 1 FROM session_transition_journal WHERE agent_id = ? AND session_key = ? AND status = 'pending')` AND no `status = 'committed'` superseded `expectedAgentHead`. If a revoking writer started Phase 1 or committed Phase 2 -> **ROLLBACK & REFUSE — 0 bytes persisted!**
+     3. **Authoritative head & recipient-epoch check (in `openclaw-agent.sqlite`):** Verify `session_nodes.(current_session_id, lifecycle_revision) === expectedAgentHead.(sessionId, lifecycleRevision)` AND `session_recipient_authority.epoch === expectedAgentHead.agentRecipientEpoch`. If mismatch -> **ROLLBACK & REFUSE — 0 bytes persisted!**
+     4. **Append user turn to `transcript_events`** (carrying `__openclaw.sessionDeliveryAckIds = [entryId]`, `turnRunId`, and the full runnable prompt input) -> yields `transcript_event_seq`.
+     5. **Insert canonical receipt (`UNIQUE(entry_id)` PRIMARY KEY, with `turn_run_id`, `recipient_epoch`, `fencing_generation` as receipt attributes):** `INSERT INTO agent_delivery_adoptions(entry_id, turn_run_id, fencing_generation, agent_id, session_key, session_id, lifecycle_revision, recipient_epoch, transcript_event_seq, dispatch_state, adopted_at, updated_at) VALUES (..., 'not_sent', now, now)`. If `entry_id` already exists -> `SQLITE_CONSTRAINT_PRIMARYKEY` rolls back atomically (**one canonical adoption per delivery identity, ever!**).
+     6. **COMMIT.**
+4. **Idempotent State-DB Projection (`settleAdoptedDeliveryInStateDatabase`):**
+   - After `commitDeliveryAdoptionInAgentDatabase` commits (and idempotently on restart/sweep from `agent_delivery_adoptions` alone), `openclaw-state.sqlite` mirrors the receipt into `delivery_adoption_receipts` and sets `delivery_queue_entries.status = 'completed'`. Nothing else moves `delivery_queue_entries` to completed.
+5. **External Dispatch Outside Txn, Channel Egress Idempotency Key, and Concrete `uncertain` Recovery Protocol:**
+   - External provider HTTP dispatch ALWAYS runs **outside** the SQLite write transaction, tied to the original persisted turn (`turn_run_id`, `transcript_event_seq`).
+   - **Pre-send atomic transition (in `openclaw-agent.sqlite` `BEGIN IMMEDIATE`, immediately BEFORE initiating provider HTTP send):**
+     - Re-verify `session_nodes`, `session_recipient_authority`, and `NOT EXISTS session_transition_journal(status = 'pending')`:
+       - If a `/reset` or handover landed **after** adoption and **before** HTTP send: mark `dispatch_state = 'fenced_before_send'`, **quarantine/remove the unsent `transcript_events` row** so zero old-owner bytes remain visible in the session transcript, and abort before HTTP send.
+       - Otherwise: CAS `UPDATE agent_delivery_adoptions SET dispatch_state = 'uncertain', fencing_generation = fencing_generation + 1, updated_at = ? WHERE entry_id = ? AND turn_run_id = ? AND dispatch_state = 'not_sent'` (`changes === 1` proves exclusive send ownership!).
+   - **Channel egress idempotency key:** Any outbound channel egress emitted by the turn (e.g., Discord/Slack/Telegram post) MUST carry its own deterministic egress idempotency key derived from `(entry_id, turn_run_id, segment_index)` so an `uncertain` turn resume never posts a duplicate user-visible message.
+   - **Concrete Send-State Recovery Protocol (boot & recovery scan `agent_delivery_adoptions WHERE dispatch_state IN ('not_sent', 'uncertain')`, independent of `delivery_queue_entries`!):**
+     - **Guarantee:** Exact-once **durable prompt adoption** (`agent_delivery_adoptions` + `transcript_events` in ONE `openclaw-agent.sqlite` `BEGIN IMMEDIATE` transaction). No claim of once-only provider execution without downstream dedup.
+     - **`dispatch_state = 'not_sent'`:** HTTP send definitely never started. Recovery verifies current head/authority, ensures state projection `delivery_queue_entries.status = 'completed'` (0 duplicate user input), CASes `'not_sent' -> 'uncertain'` (`fencing_generation + 1`), and **drives the original persisted user turn** from `transcript_events(transcript_event_seq)`.
+     - **`dispatch_state = 'uncertain'`:** First check if an assistant reply for `turn_run_id` already exists in `transcript_events`: if yes -> finalize `dispatch_state = 'sent_completed'` (0 resend!). If no -> recover the **same persisted turn** using its original `turn_run_id` + downstream provider idempotency key where supported (and deterministic channel egress idempotency key), OR if downstream provider has no idempotent dedup, record an explicit visible interrupted-turn outcome — **never** blindly resending without dedup and **never** reopening `delivery_queue_entries`.
+     - **`dispatch_state IN ('sent_completed', 'sent_failed', 'fenced_before_send')`:** Terminal no-op.
+     - **Non-transcript (`adoptedWithoutReceipt`) paths:** Explicitly narrowed **at-most-once** guarantee (pre-send receipt recorded visibly; never labelled a confirmed send on pre-send crash).
 
-**Explicit Schedule, Crash Orders, and Honest Scope of Guarantee:**
-- **Guarantee boundary:** Exact-once **durable prompt adoption** on transcript-backed turns (coupling `delivery_queue_entries` to durable user-turn persistence in `transcript_events` + `delivery_adoption_receipts`, paired with **forward recovery of the original persisted turn** on pre-send crashes).
-- **Schedule `admit(entry) -> Phase-1 reset/handover -> transcript persist / provider send`:** Blocked in-process by `SessionHeadTransitionCoordinator` (fixed lock ordering), and cross-process by Step 2's synchronous agent-DB commit gate + Step 3's pre-send `onAdopted` fence -> **0 stale old-owner bytes persisted or sent**.
-- **Schedule `two concurrent turns race to adopt entryId`:** Serialized by `delivery_adoption_leases` (`entry_id PRIMARY KEY`) in Step 1 -> at most one turn acquires the lease; the loser gets `already_leased` (**0 bytes**) -> **two turns can NEVER both adopt `entryId`**.
-- **Crash Order 1 (crash BEFORE Step 2 user-turn transcript persistence):** Neither transcript nor `delivery_adoption_receipts` nor `completed` was written; provider was NEVER called. Recovery fences the dead `turnRunId` against late re-entry, clears the expired `delivery_adoption_leases` row, and the `pending` queue row replays once (**0 loss, 0 duplicate**).
-- **Crash Order 2 (crash AFTER Step 2 user-turn transcript persistence and BEFORE provider send / BEFORE Step 3 `onAdopted` ack, possibly followed by compaction):**
-  - **Delivery queue side:** Recovery reads exact `sessionDeliveryAckIds` for `(entryId, turnRunId, recipient)` from the persisted user turn (copied into `delivery_adoption_receipts` across compaction), deletes `delivery_adoption_leases`, and marks `delivery_queue_entries.status = 'completed'` idempotently (**NEVER reopens the delivery queue row -> 0 duplicate queue delivery**).
-  - **Turn execution side (forward recovery of original turn):** Because the user turn was durably persisted in `transcript_events` before send, **turn recovery** drives/resumes that original persisted user turn from `transcript_events` to the model (or surfaces a visible interrupted-turn notice if turn authority was revoked) so the elected promise reaches a model rather than vanishing.
-  - **Unavailable/pruned transcript:** NEVER treated as proof a turn did not execute — fails closed (`held_unproved`) rather than auto-reopening.
-- **Crash Order 3 (crash AFTER provider HTTP send and BEFORE assistant transcript persistence):** Because Step 2 AND Step 3 (`delivery_adoption_receipts` + `status = 'completed'`) **already committed before provider send**, restarting does NOT re-deliver the notice a second time; normal turn interruption/recovery handles the interrupted assistant turn.
-- **Explicit narrowed guarantee for non-transcript (`adoptedWithoutReceipt`) paths:** Paths that send without a persisted user-message transcript write `delivery_adoption_receipts` **before** send, giving **at-most-once** delivery across a crash between receipt commit and network send (never silently re-sending twice; visibly recorded as an interrupted turn).
+**Complete Schedule Walkthrough (All 🩸 / 🌊 / DZ4 Schedules):**
+
+| Schedule | Outcome under Single-Agent-DB Consumption Protocol |
+|---|---|
+| `prepare(T)` -> cross-process Phase 1 (`/reset` or handover) -> `T` attempts consumption | Phase 1 wrote `session_transition_journal(status = 'pending')` in `openclaw-agent.sqlite`; `commitDeliveryAdoptionInAgentDatabase` checks `status = 'pending'` inside its ONE `BEGIN IMMEDIATE` and **refuses (0 stale bytes persisted, 0 send)**. |
+| Slow-but-LIVE adopter `T` pauses -> `U` adopts `entryId` -> `T` resumes under unchanged head | `U` committed `agent_delivery_adoptions(entry_id PRIMARY KEY)` in `openclaw-agent.sqlite`; `T`'s `INSERT` fails atomically with `SQLITE_CONSTRAINT_PRIMARYKEY` -> **0 duplicate user turn, 0 duplicate adoption**. |
+| `T` commits adoption (`not_sent`) -> cross-process Phase 1 (`/reset` or handover) -> `T` reaches pre-send | Pre-send `openclaw-agent.sqlite` `BEGIN IMMEDIATE` sees `status = 'pending'` / changed head -> marks `fenced_before_send`, **quarantines/removes unsent `transcript_events` row** (0 old-owner bytes visible across restart), aborts before HTTP send; queue custody stays recoverable (`handover_held` / Rule-A scrubbed). |
+| Crash AFTER `commitDeliveryAdoptionInAgentDatabase` commits (`not_sent`), BEFORE state-DB marks `completed` and BEFORE HTTP send | Boot discovers `agent_delivery_adoptions(dispatch_state = 'not_sent')` even with `delivery_queue_entries` still `pending` -> settles `delivery_queue_entries = 'completed'` idempotently AND resumes the **original persisted turn** once (0 duplicate input, 0 stranded promise). |
+| Crash AFTER state-DB marks `completed`, BEFORE HTTP send (`dispatch_state = 'not_sent'`) | Boot discovers `agent_delivery_adoptions(dispatch_state = 'not_sent')` **even when no pending queue row remains** -> resumes original persisted turn once. |
+| Crash AFTER pre-send CAS (`dispatch_state = 'uncertain'`), BEFORE assistant reply | Queue stays `completed`; boot finds `dispatch_state = 'uncertain'` -> resumes original turn idempotently / surfaces visible uncertain outcome; **never reopens `delivery_queue_entries`**. |
+| `T` commits pre-send `'uncertain'`, pauses -> cross-process `B` does `/reset` or handover -> `T` resumes HTTP | Pre-socket `AbortSignal` / authority check aborts before socket write; if already on the wire, Stop-on-Access-Loss fences the reply at transcript commit (0 bytes written to new occupant). |
+| Unavailable / pruned transcript | NEVER treated as proof a turn did not execute -> fails closed (`held_unproved`). |
 
 ---
 
@@ -447,7 +483,7 @@ Every continuation record, fold cohort, subagent run, and delivery-queue state i
 | 12a | **Work `running` (active wake turn)** | `kind='work'`, `status='running'` | Continues / recovers if `match_successor` | `status='cancelled'` (`survivesHeadSwap=false` for running work) | `status='cancelled'` / fenced | `status='cancelled'` | Listed live; `cancel`: `cancelled` |
 | 12b | **Work `succeeded` (no handoff)** | `kind='work'`, `status='succeeded'`, `handoff=NULL` | Terminal no-op | Terminal no-op | Terminal no-op | Terminal no-op | Terminal; eligible for normal pruning |
 | 13 | **Terminal `cancelled` / `cancel_requested` / settled `failed`** | `status IN ('cancelled','failed')` AND `terminal_notice_pending IS NULL` AND **`(obligation_state IS NULL OR obligation_state NOT IN ('held_reset_released','held_unproved','held_handover'))`** (or `cancel_requested_at IS NOT NULL` fencing terminalization) | Terminal no-op | Terminal no-op | Terminal no-op | Terminal no-op | Not listed as live/held; eligible for normal pruning (**all `held_*` excluded!**) |
-| 14 | **`delivery_queue_entries`: `pending` / `leased` (`delivery_adoption_leases`) / `completed` tombstone (`delivery_adoption_receipts`) / `failed` receipt** | `delivery_queue_entries.status` + `deliveryHoldReason` + `delivery_adoption_leases` + post-adoption `delivery_adoption_receipts` | `pending`: `match_current`/`match_successor` -> wake handle -> `SessionHeadTransitionCoordinator` Step 1 (`delivery_adoption_leases`) -> Step 2 synchronous agent-DB `transcript_events` persist (`execution_status='pending_dispatch'`) -> Step 3 `onAdopted` (`delivery_adoption_receipts` + `completed`) before send; `transition_in_flight` -> defers & reconciles; `unproved` -> `pending` + `lineage_unproved` (**never expires into payload loss**). Pre-send crash after Step 2 -> deduplicates queue row to `completed` AND forward-recovers original persisted user turn (§5.2). `completed` tombstone / `failed` receipt: terminal no-op. | `reset_hold` expires after `CONTINUATION_RESET_HOLD_MAX_MS`; Rule A unadmitted delegate notice of `from_owner_lineage_id` scrubbed immediately at `/reset` Phase 3 into non-content receipt; in-flight wake refused **before exposure** by Step 1/2/3. | `pending` + `handover_held` (**never expires into payload loss**; refused **before exposure** to new occupant; recoverable by authenticated old owner). | `pending` of `from_owner_lineage_id` dead-lettered (`session deleted`); tombstones/receipts preserved for dedup. | Held queue-only rows listed in `/continuations` (non-content); `completed` rows never listed as suppressed. |
+| 14 | **`delivery_queue_entries`: `pending` / `completed` tombstone / `failed` receipt (settled against `openclaw-agent.sqlite`'s `agent_delivery_adoptions`)** | `delivery_queue_entries.status` + `deliveryHoldReason` + authoritative `agent_delivery_adoptions` (`dispatch_state`) | `pending`: `match_current`/`match_successor` -> wake handle -> ONE `openclaw-agent.sqlite` `BEGIN IMMEDIATE` (`commitDeliveryAdoptionInAgentDatabase`: checks `session_transition_journal`, `session_nodes`, `session_recipient_authority`, `entry_id PRIMARY KEY`, appends `transcript_events`, writes `agent_delivery_adoptions(dispatch_state='not_sent')`) -> state DB settles `completed` against that receipt. Pre-send CAS `'not_sent' -> 'uncertain'` (`fencing_generation + 1`); boot recovers `'not_sent'` / `'uncertain'` by resuming the original persisted turn (never reopening `delivery_queue_entries`). `transition_in_flight` -> defers; `unproved` -> `pending` + `lineage_unproved` (**never expires into payload loss**). | `reset_hold` expires after `CONTINUATION_RESET_HOLD_MAX_MS`; Rule A unadmitted delegate notice of `from_owner_lineage_id` scrubbed immediately at `/reset` Phase 3; pre-send fence quarantines/removes unsent `transcript_events` row if transition landed after adoption & before send. | `pending` + `handover_held` (**never expires into payload loss**; refused **before exposure** to new occupant; recoverable by authenticated old owner). | `pending` of `from_owner_lineage_id` dead-lettered (`session deleted`); tombstones/receipts preserved for dedup. | Held queue-only rows listed in `/continuations` (non-content); `completed` rows never listed as suppressed. |
 
 ---
 
@@ -490,13 +526,13 @@ Once approved, implementation will ship with RED->GREEN tests + `--revert-proof`
 - **(b) Restart & runtime swap:** clean restart (incl. Row 2 attempt recovery) and runtime swap deliver once; distinct tests for sparse->known and known `r1`->different known `r2` without proved edge (refusal) vs with proved edge (delivery) (C9 F6).
 - **(c) Multi-branch tree fanout & lost child:** per-recipient authority for parent/sibling/grandchild (incl. silent direct return); one lost child records outcome only; **1 adopted outcome per surviving authorized recipient**, 0 to replacement owners, including second replay after restart.
 - **(d) Cross-DB transition-intent fence, interposed settlement, already-aborted intent recovery, and reconcile vs paused Phase 2 writer:** interpose settlement between Phase 1 (`session_owner_transition_intents` written in `openclaw-state.sqlite`) and Phase 2/3 (`openclaw-agent.sqlite` commit / finalize) -> settlement is fenced (`transition_in_flight`), never certifies old head; simulated crash between Phase 2 and Phase 3 auto-recovers via `reconcileTransitionIntents` and settles once to new head; **reconcile racing a resumed paused Phase 2 writer** (both orders via `session_transition_journal`: reconcile commits `'aborted'` -> resumed writer's Phase 2 is atomically rejected by `openclaw-agent.sqlite`; crash AFTER `'aborted'` before deleting state intent -> next recovery finishes conditional state cleanup without publishing a successor; writer commits Phase 2 first -> reconcile finalizes Phase 3 conditionally on `(intent_id, from_owner_lineage_id, from_authority_epoch)` and writer's late Phase 3 sees `changes === 0` and no-ops) (C11 F2 + 🩸 A + 🌊 1 + DZ1–DZ3).
-- **(e) Pre-exposure adoption fence, `SessionHeadTransitionCoordinator`, single-adopter lease, all 3 crash orders, and late old run:**
-  - Interposed `admit(entry) -> Phase-1 reset/handover -> transcript persist / provider send` (first attempt or retry) -> blocked by `SessionHeadTransitionCoordinator` (fixed State-DB -> Agent-DB lock ordering) + Step 2 synchronous agent-DB commit gate + Step 3 pre-send `onAdopted` fence (0 stale bytes persisted or sent).
-  - Two concurrent turns racing to adopt `entryId` -> serialized by `delivery_adoption_leases`; at most one turn acquires the lease (`already_leased` -> 0 bytes for the loser).
-  - Crash Order 1 (before user-turn transcript persist) -> fences dead `turnRunId`, clears lease, queue row stays `pending`, replays once.
-  - Crash Order 2 (after user-turn transcript persist, before provider send / `onAdopted` ack, incl. compaction before replay) -> queue row deduplicates to `completed` (0 duplicate queue delivery) AND **forward recovery of the original persisted user turn drives it to a model**.
-  - Crash Order 3 (after provider send, before assistant transcript persist) -> `delivery_adoption_receipts` already committed before send, 0 duplicate exposure.
-  - Late old run resuming after recovery fenced it -> `refused_before_exposure` (0 bytes, 0 duplicate) (🩸 B + 🌊 2 + DZ1/DZ2).
+- **(e) Decisive independent-process single-agent-DB adoption fixtures, send-state contract, and channel egress dedup (two independent OS processes sharing the same disposable stores!):**
+  - **Two independent processes racing lease takeover (`fencing_generation = 1` vs `2`) and transcript append on the same `entry_id`:** Process B takes over the lease (`fencing_generation = 2`) and commits `agent_delivery_adoptions(entry_id PRIMARY KEY)`; slow-but-LIVE Process A (`fencing_generation = 1`) fails atomically at the first-statement lease CAS AND is blocked by `UNIQUE(entry_id)` (0 duplicate user turn, 1 canonical adoption row).
+  - **Interposed `prepare(T)` -> cross-process revoking writer writes `session_transition_journal(status='pending')` in `openclaw-agent.sqlite` first -> `T` attempts commit:** Blocked inside ONE agent-DB `BEGIN IMMEDIATE` (0 stale bytes persisted or sent).
+  - **Crash after `openclaw-agent.sqlite` commit / before `openclaw-state.sqlite` settle (including 🌻's `gen N commits -> state settle crashes -> gen N+1 attempts adopt`):** `gen N+1` reconciles the existing `agent_delivery_adoptions(entry_id)` row (never inserts a second row!), `delivery_queue_entries` projects to `completed`, and there is **exact 1 receipt and 1 transcript append** while the original persisted turn executes once (0 duplicate input, 0 stranded promise).
+  - **Crash after provider dispatch / before recording its outcome (`dispatch_state = 'uncertain'`):** Reconciled via concrete `uncertain` protocol (checks transcript for assistant reply -> `sent_completed`, else resumes original turn with provider/channel-egress idempotency key or surfaces visible interrupted outcome; never blindly resends, never reopens `delivery_queue_entries`).
+  - **Phase 1 landing after adoption (`not_sent`) and before pre-send:** Pre-send agent-DB check marks `fenced_before_send`, quarantines/removes unsent `transcript_events` row (0 old-owner bytes visible across restart), preserves recoverable queue custody (`handover_held` / Rule-A scrubbed).
+  - **Cross-agent redirect attempt:** Refused and stays `held_unproved` (never split across two agent DBs). (🍃 + 🩸 + 🌻 + 🌊 + DZ1–DZ4).
 - **(f) `/reset` Rule A (running claim + failed owed delegate + already-queued unadopted notice) & work-notice isolation & genuine handover:** Rule A scrubs all three delegate copies and keeps `obligation_state = 'held_reset_released'` visible in `/continuations` (excluded from pruning); `work` `retry-exhausted` is never scrubbed by delegate Rule A; handover (including same-occurrence actor handover and repeated handovers!) fences new occupant before exposure while keeping recoverable payload for authenticated old owner (🍃 1 + DZ1).
 - **(g) Legacy unproved row & unexpected third-incarnation crash:** legacy row lacking `ownerLineageId` is held (`held_unproved`, payload intact, never auto-bound to today's occupant, never `failed_receipt`).
 - **(h) Row 2b compensation & forward-only repair (`refused`, `uncertain`, post-confirm CAS failure):** refused `persistChainState`/`confirmAccepted` compensates persisted plan (`dispatched = 0`, no `succeeded` handoff); `"confirmed"`/`"uncertain"` converges forward-only by `childRunId` without requeuing a running child (C11 F3 + 🌊 3 + DZ1).
