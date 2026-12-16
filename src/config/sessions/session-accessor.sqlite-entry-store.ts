@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { uniqueStrings } from "@openclaw/normalization-core/string-normalization";
 import {
   executeSqliteQuerySync,
@@ -10,7 +11,12 @@ import {
   withSqliteDatabaseWriteScope,
 } from "../../infra/sqlite-database-admission.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
+import {
+  beginSessionTransitionJournal,
+  commitSessionTransitionJournal,
+} from "../../state/continuation-lineage-adoption.js";
 import type { OpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
+import { tableExists } from "../../state/openclaw-state-db-schema-helpers.js";
 import { isInternalSessionEffectsKey } from "./internal-session-key.js";
 import { conversationPublication } from "./session-accessor.sqlite-conversation-publication.js";
 import { commitSqliteSessionDeletion } from "./session-accessor.sqlite-deletion.js";
@@ -88,7 +94,43 @@ export function deleteSessionEntryRows(
   // advances it here, in its own transaction, so a binding captured before the deletion stays
   // stale when the key is recreated (the authority row deliberately outlives the session).
   // Any write retires the prepared owners above, so the advance waits until they are read.
-  advanceSessionRecipientAuthorityInTransaction(database, sessionKey);
+  const nextResetEpoch = advanceSessionRecipientAuthorityInTransaction(database, sessionKey);
+  if (tableExists(database.db, "session_transition_journal")) {
+    const resetNow = Date.now();
+    const resetIntentId = `reset:${crypto.randomUUID()}`;
+    // SAFETY: SQLite session-entry store executes only on SQLite agent databases.
+    const sqliteDb = database.db as import("node:sqlite").DatabaseSync;
+    beginSessionTransitionJournal(sqliteDb, {
+      intentId: resetIntentId,
+      agentId: database.agentId,
+      sessionKey,
+      kind: "reset",
+      predecessorSessionId: options.validatedEntry?.sessionId ?? "",
+      predecessorLifecycleRevision: options.validatedEntry?.lifecycleRevision ?? "v0",
+      predecessorRecipientEpoch: null,
+      now: resetNow,
+    });
+    if (tableExists(database.db, "agent_staged_delivery_inputs")) {
+      database.db
+        .prepare(`DELETE FROM agent_staged_delivery_inputs WHERE session_key = ?`)
+        .run(sessionKey);
+    }
+    if (tableExists(database.db, "agent_delivery_adoptions")) {
+      database.db
+        .prepare(
+          `UPDATE agent_delivery_adoptions
+           SET dispatch_state = 'fenced_reset_rule_a', updated_at = ?
+           WHERE session_key = ? AND dispatch_state = 'not_sent'`,
+        )
+        .run(resetNow, sessionKey);
+    }
+    commitSessionTransitionJournal(sqliteDb, {
+      intentId: resetIntentId,
+      committedSessionId: options.validatedEntry?.sessionId ?? "",
+      committedLifecycleRevision: options.validatedEntry?.lifecycleRevision ?? "v0",
+      committedRecipientEpoch: nextResetEpoch,
+    });
+  }
   const survivingNodes = new Map(
     [...new Set(survivingOwners.values())].map((key) => [
       key,

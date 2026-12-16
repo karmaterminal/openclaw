@@ -18,7 +18,9 @@ import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
 import {
   allocateGatewayContinuationBootEpoch,
   completeContinuationBootFenceGate,
+  enqueueTransferredNotSentEntries,
   failContinuationBootFenceGate,
+  reconcilePendingReelectedReplacements,
   runAgentContinuationCustodyBoot,
 } from "../../state/continuation-settlement-boot.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
@@ -125,13 +127,18 @@ export async function runContinuationCustodyBoot(params: {
   admit?: <T>(step: () => Promise<T>) => Promise<T>;
 }): Promise<ContinuationCustodyBootSummary> {
   const admit = params.admit ?? (<T>(step: () => Promise<T>) => step());
-  // 1. Phase A: hydrate the projection from one committed read, unless a
-  //    custody mutation already ran it.
-  await admit(() => whenContinuationCustodyReady());
-  // 1b. Allocate ONE durable shared boot epoch for this Gateway start and fence/transfer
-  //     pre-restart custody across EVERY agent store BEFORE releasing recovered outbound handoff.
-  //     Fail CLOSED on any boot error or missing state DB when agent adoptions exist!
-  runGatewayAgentContinuationCustodyBoot(process.env);
+  try {
+    // 1. Phase A: hydrate the projection from one committed read, unless a
+    //    custody mutation already ran it.
+    await admit(() => whenContinuationCustodyReady());
+    // 1b. Allocate ONE durable shared boot epoch for this Gateway start and fence/transfer
+    //     pre-restart custody across EVERY agent store BEFORE releasing recovered outbound handoff.
+    //     Fail CLOSED on any boot error or missing state DB when agent adoptions exist!
+    runGatewayAgentContinuationCustodyBoot(process.env);
+  } catch (err) {
+    failContinuationBootFenceGate(err);
+    throw err;
+  }
   // 2. Registry activation settles delegates an earlier lifecycle left running first.
   await params.whenSubagentRegistryActivated();
   // 3. Phase B: custody recovery. It never re-hydrates: phase A's projection
@@ -168,6 +175,7 @@ function discoverAgentStoresForContinuationBoot(
   const stateDir = resolveStateDir(env);
   if (stateDb) {
     try {
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
       const rows = stateDb.prepare(`SELECT agent_id, path FROM agent_databases`).all() as Array<{
         agent_id: string;
         path?: string | null;
@@ -194,6 +202,7 @@ function discoverAgentStoresForContinuationBoot(
   return [...byPath.values()].toSorted((a, b) => a.dbPath.localeCompare(b.dbPath));
 }
 
+/** @internal Directly tested; production calls via bootGatewayContinuationCustody. */
 export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = process.env): {
   bootEpoch: number | null;
   processedAgentIds: string[];
@@ -208,6 +217,7 @@ export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = 
           agentId: store.agentId,
           path: store.dbPath,
           env,
+          // SAFETY: SQLite continuation custody operates only on SQLite database connections.
         }).db as DatabaseSync;
         const hasAdoptions = agentDb
           .prepare(`SELECT 1 FROM agent_delivery_adoptions LIMIT 1`)
@@ -222,6 +232,7 @@ export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = 
       return { bootEpoch: null, processedAgentIds: [], processedStorePaths: [] };
     }
 
+    // SAFETY: SQLite continuation custody operates only on SQLite database connections.
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     const currentBootEpoch = allocateGatewayContinuationBootEpoch(stateDb);
     const stores = discoverAgentStoresForContinuationBoot(env, stateDb);
@@ -230,8 +241,11 @@ export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = 
         agentId: store.agentId,
         path: store.dbPath,
         env,
+        // SAFETY: SQLite continuation custody operates only on SQLite database connections.
       }).db as DatabaseSync;
-      runAgentContinuationCustodyBoot(agentDb, { currentBootEpoch });
+      const bootResult = runAgentContinuationCustodyBoot(agentDb, { currentBootEpoch });
+      enqueueTransferredNotSentEntries(agentDb, stateDb, bootResult.transferredEntries);
+      reconcilePendingReelectedReplacements(agentDb, stateDb);
     }
     completeContinuationBootFenceGate();
     return {

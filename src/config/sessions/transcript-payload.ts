@@ -17,6 +17,7 @@ import {
 import { isPostgresSqlConnection, type EngineConnection } from "../../infra/sql-connection.js";
 import { getAdmittedSqliteSchemaFacts } from "../../infra/sqlite-schema-facts.js";
 import { resolveZstdCodec } from "../../infra/zstd-codec.js";
+import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context.js";
 import type { DB } from "../../state/openclaw-agent-db.generated.js";
 import { AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION } from "../../state/openclaw-schema-versions.js";
 import { findSessionTranscriptHeader } from "./session-entry-codec.js";
@@ -102,10 +103,68 @@ export const TRANSCRIPT_PAYLOAD_COLUMNS = [
   "created_at",
 ] as const;
 
+const TRANSCRIPT_INSERT_COLUMNS = [...TRANSCRIPT_PAYLOAD_COLUMNS, "owner_lineage_id"] as const;
+
+function eventBelongsToContinuationTurnRun(
+  eventJson: string,
+  parsedEvent: unknown,
+  turnRunId: string,
+): boolean {
+  if (!eventJson.includes(turnRunId)) {
+    return false;
+  }
+  try {
+    // SAFETY: JSON payload is written by the canonical SQLite owner and validated before use.
+    const parsed = (parsedEvent ?? JSON.parse(eventJson)) as {
+      runId?: unknown;
+      __openclaw?: { runId?: unknown; inputRunId?: unknown };
+      message?: {
+        runId?: unknown;
+        __openclaw?: { runId?: unknown; inputRunId?: unknown };
+      };
+    };
+    const topMeta = parsed["__openclaw"];
+    const msgMeta = parsed.message?.["__openclaw"];
+    return (
+      parsed.runId === turnRunId ||
+      topMeta?.runId === turnRunId ||
+      topMeta?.inputRunId === turnRunId ||
+      parsed.message?.runId === turnRunId ||
+      msgMeta?.runId === turnRunId ||
+      msgMeta?.inputRunId === turnRunId
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readActiveContinuationTurnLineageContext(
+  database: EngineConnection,
+  sessionId: string,
+): { turnRunId: string; ownerLineageId: string } | null {
+  const activeCtx = getActiveContinuationTurnContext();
+  if (!activeCtx) {
+    return null;
+  }
+  try {
+    const row = database
+      .prepare(`SELECT owner_lineage_id FROM session_nodes WHERE current_session_id = ? LIMIT 1`)
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(sessionId) as { owner_lineage_id?: string | null } | undefined;
+    if (typeof row?.owner_lineage_id === "string" && row.owner_lineage_id.length > 0) {
+      return { turnRunId: activeCtx.turnRunId, ownerLineageId: row.owner_lineage_id };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Physical payload writes participate in the transcript owner's admitted transaction. */
 export function createTranscriptEventInserter(database: EngineConnection, sessionId: string) {
   const kysely =
     getNodeSqliteKysely<Pick<DB, "transcript_events" | "transcript_event_identities">>(database);
+  const continuationTurn = readActiveContinuationTurnLineageContext(database, sessionId);
   const prepare = (row: TranscriptEventInsertRow): PreparedTranscriptPayload => {
     const prepared = row.preparedPayload;
     return prepared?.eventJson === row.eventJson &&
@@ -118,6 +177,11 @@ export function createTranscriptEventInserter(database: EngineConnection, sessio
     session_id: sessionId,
     seq: row.seq,
     ...prepare(row).payload,
+    owner_lineage_id:
+      continuationTurn &&
+      eventBelongsToContinuationTurnRun(row.eventJson, row.parsedEvent, continuationTurn.turnRunId)
+        ? continuationTurn.ownerLineageId
+        : null,
     created_at: row.createdAt,
   });
   type StoredRow = ReturnType<typeof prepareRow>;
@@ -134,6 +198,8 @@ export function createTranscriptEventInserter(database: EngineConnection, sessio
     created_at: number;
   };
   // Each executor is used only with the chunk lengths that define its bound indexes.
+  const insertColumns =
+    continuationTurn !== null ? TRANSCRIPT_INSERT_COLUMNS : TRANSCRIPT_PAYLOAD_COLUMNS;
   const createBatchInsert = (count: number, identityCount = 0) =>
     prepareSqliteQuerySync<BatchRows>(database, (parameter) => {
       const events = kysely.insertInto("transcript_events").values(
@@ -153,6 +219,9 @@ export function createTranscriptEventInserter(database: EngineConnection, sessio
             (chunk) => chunk.events[index]!.navigation_last_custom_type,
           ),
           navigation_valid: parameter((chunk) => chunk.events[index]!.navigation_valid),
+          ...(continuationTurn !== null
+            ? { owner_lineage_id: parameter((chunk) => chunk.events[index]!.owner_lineage_id) }
+            : {}),
           created_at: parameter((chunk) => chunk.events[index]!.created_at),
         })),
       );
@@ -244,14 +313,10 @@ export function createTranscriptEventInserter(database: EngineConnection, sessio
     prepareSqliteQueryTakeFirstSync<SingleRow, { seq: number }>(database, (parameter) => {
       const event = kysely
         .insertInto("transcript_events")
-        .columns(TRANSCRIPT_PAYLOAD_COLUMNS)
+        .columns(insertColumns)
         .expression(
           kysely
-            .selectNoFrom(
-              TRANSCRIPT_PAYLOAD_COLUMNS.map((column) =>
-                parameter((row) => row[column]).as(column),
-              ),
-            )
+            .selectNoFrom(insertColumns.map((column) => parameter((row) => row[column]).as(column)))
             .$if(checkEventId, (query) =>
               query.where((eb) =>
                 eb.not(

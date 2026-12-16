@@ -30,6 +30,7 @@ import type { UserTurnTranscriptRecorder } from "../../sessions/user-turn-transc
 import { createDeferredCore } from "../../shared/deferred.js";
 import { createLazyRuntimeNamedExport } from "../../shared/lazy-runtime.js";
 import { readAgentDeletionJournalStatusInWorker } from "../../state/agent-deletion-journal.read.js";
+import { runWithAdoptedContinuationTurnContext } from "../../state/continuation-turn-context.js";
 import type { NormalizeReplySkipReason } from "./normalize-reply-skip-reason.js";
 import {
   prepareCronRunContinuationCleanup,
@@ -513,11 +514,16 @@ export function enqueueSessionEventForHost(
       target,
       assertCurrent,
     });
+    const receivingRunId = crypto.randomUUID();
     const result = await dispatchInboundMessageWithRoutedChannelDispatcher({
       cfg: { ...cfg, session: { ...cfg.session, store: storePath } },
       ctx,
       dispatcherOptions: {
-        deliver: (payload, info) => deliver(payload, info.kind),
+        deliver: (payload, info) =>
+          runWithAdoptedContinuationTurnContext(
+            { agentId, sessionKey, turnRunId: receivingRunId },
+            () => deliver(payload, info.kind),
+          ),
         onError: (error) => {
           failure ??= error instanceof Error ? error : String(error);
         },
@@ -528,6 +534,7 @@ export function enqueueSessionEventForHost(
         },
       },
       replyOptions: {
+        runId: receivingRunId,
         onModelSelected: options.scheduledAutomation
           ? (selection) => {
               input.configPolicy.selectModel(selection);
@@ -752,7 +759,11 @@ export function enqueueSessionEventForHost(
               generationLease = await prepareChatLease(chatRef({ agentId, storePath, sessionKey }));
             }
             await prepareCurrent();
-            await options.onAdopted?.();
+            await options.onAdopted?.({
+              runId: receivingRunId,
+              sessionId: operation.sessionId,
+              lifecycleRevision: preparedBinding?.lifecycleRevision ?? target?.lifecycleRevision,
+            });
             assertCurrent();
             accept();
           },

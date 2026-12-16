@@ -18,6 +18,7 @@ import {
   withSqliteDatabaseWriteScope,
 } from "../../infra/sqlite-database-admission.js";
 import { readSessionTranscriptTerminalModel } from "../../sessions/transcript-terminal-model.js";
+import { assertActiveContinuationTurnNotFenced } from "../../state/continuation-turn-context.js";
 import {
   extractLateSubagentBracketRunId,
   stageLateSubagentBracketRunIdsForAgentDb,
@@ -238,6 +239,7 @@ export function appendTranscriptEventInTransaction(
           touchWindow(deferWindowTouch);
           return false;
         }
+        assertActiveContinuationTurnNotFenced();
         cursor.insertEvent ??= createTranscriptEventInserter(database.db, scope.sessionId);
         const insertEvent = cursor.insertEvent;
         if (identity && idempotencyKeyOwner && options.idempotencyKeyMode !== "relocate-owner") {

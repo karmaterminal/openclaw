@@ -88,6 +88,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
 
     const realExecuteSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "executed" }],
+      details: {},
     }));
     const rawTool: AnyAgentTool = {
       name: "unclassified_mutating_tool",
@@ -132,11 +133,11 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
           toolCallId: "call-2",
           args: { target: "file.txt" },
         });
-        if (prep.kind === "deferred") {
+        if (prep.kind === "ready") {
           try {
             return await prep.execute();
           } finally {
-            prep.dispose();
+            prep.dispose?.();
           }
         }
         if (prep.kind === "immediate" && prep.outcome.kind === "error") {
@@ -144,13 +145,14 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
         }
         return prep;
       },
-    ).catch((err) => err);
+    ).catch((err: unknown) => err);
     expect(prepared).toBeInstanceOf(ContinuationEffectBlockedError);
     expect(realExecuteSpy).toHaveBeenCalledTimes(0);
 
     // 3. Proven read-only tool (`read_file`) bypasses the ledger and executes normally (call count === 1)
     const readSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "contents" }],
+      details: {},
     }));
     const readTool = wrapToolWithBeforeToolCallHook(
       {
@@ -189,6 +191,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
 
       const realExecuteSpy = vi.fn(async () => ({
         content: [{ type: "text" as const, text: "should not run" }],
+        details: {},
       }));
       const wrapped = wrapToolWithBeforeToolCallHook(
         {
@@ -247,6 +250,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
 
     const execSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "deployed" }],
+      details: {},
     }));
     const wrapped = wrapToolWithBeforeToolCallHook(
       {
@@ -324,5 +328,263 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       ),
     ).rejects.toThrow(ContinuationEffectBlockedError);
     expect(execSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("C13_item4_disposed_prepared_tool_and_prelaunch_error_record_zero_claims_and_zero_barriers", async () => {
+    const stateDir = makeTempDir("oc-c13-item4-launch-");
+    const db = openOpenClawAgentDatabase({
+      env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+      agentId: "main",
+    }).db as DatabaseSync;
+    const now = Date.now();
+    seedAdoption(db, "entry-i4", "root-i4", "T_ITEM4", now);
+
+    const execSpy = vi.fn(async () => ({
+      content: [{ type: "text" as const, text: "launched" }],
+      details: {},
+    }));
+    const wrapped = wrapToolWithBeforeToolCallHook(
+      {
+        name: "deploy_release",
+        label: "deploy_release",
+        description: "Deploy release",
+        parameters: {},
+        execute: execSpy,
+      },
+      { agentId: "main", sessionKey: "agent:main:main", runId: "T_ITEM4" },
+    );
+    const runCtx = {
+      db,
+      turnRunId: "T_ITEM4",
+      entryIds: ["entry-i4"],
+      rootEntryIds: ["root-i4"],
+    };
+
+    // 1. Prepared tool DISPOSED before launch -> MUST record 0 claims (never confirmed_succeeded!)
+    await runWithContinuationTurnContext(runCtx, async () => {
+      const preparer = getInternalToolExecutionPreparer(wrapped)!;
+      const prep = await preparer({ toolCallId: "call-disp", args: { release: "v-disp" } });
+      expect(prep.kind).toBe("ready");
+      if (prep.kind === "ready") {
+        prep.dispose?.();
+      }
+    });
+    expect(execSpy).toHaveBeenCalledTimes(0);
+    const opsAfterDispose = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM agent_effect_operations WHERE turn_run_id = 'T_ITEM4'`)
+        .get() as { c: number }
+    ).c;
+    expect(opsAfterDispose).toBe(0);
+
+    // 2. Pre-launch aborted signal -> MUST record 0 claims and 0 timeout barriers!
+    const aborted = new AbortController();
+    aborted.abort(new Error("aborted before launch"));
+    await expect(
+      runWithContinuationTurnContext(runCtx, () =>
+        wrapped.execute("call-preabort", { release: "v-abort" }, aborted.signal),
+      ),
+    ).rejects.toThrow();
+    expect(execSpy).toHaveBeenCalledTimes(0);
+    const opsAfterPreAbort = (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM agent_effect_operations WHERE turn_run_id = 'T_ITEM4'`)
+        .get() as { c: number }
+    ).c;
+    expect(opsAfterPreAbort).toBe(0);
+    const invRow = db
+      .prepare(
+        `SELECT has_ended_unknown FROM agent_turn_effect_inventory WHERE turn_run_id = 'T_ITEM4'`,
+      )
+      .get() as { has_ended_unknown: number } | undefined;
+    expect(invRow?.has_ended_unknown ?? 0).toBe(0);
+  });
+
+  it("C13_item4b_runner_owned_invocation_handle_reuses_op_refuses_unknown_reissue_and_ignores_model_toolCallId", async () => {
+    const stateDir = makeTempDir("oc-c13-item4b-handle-");
+    const db = openOpenClawAgentDatabase({
+      env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+      agentId: "main",
+    }).db as DatabaseSync;
+    const now = Date.now();
+    seedAdoption(db, "entry-i4b", "root-i4b", "T_ITEM4B", now);
+
+    // 1. Two distinct tool calls with IDENTICAL model toolCallId = "call_same" get DISTINCT runner seqs!
+    const okSpy = vi.fn(async () => ({
+      content: [{ type: "text" as const, text: "ok" }],
+      details: {},
+    }));
+    const okTool = wrapToolWithBeforeToolCallHook(
+      {
+        name: "write_note",
+        label: "write_note",
+        description: "Write note",
+        parameters: {},
+        execute: okSpy,
+      },
+      { agentId: "main", sessionKey: "agent:main:main", runId: "T_ITEM4B" },
+    );
+    await runWithContinuationTurnContext(
+      { db, turnRunId: "T_ITEM4B", entryIds: ["entry-i4b"], rootEntryIds: ["root-i4b"] },
+      async () => {
+        await okTool.execute("call_same", { body: "first" });
+        await okTool.execute("call_same", { body: "second" });
+      },
+    );
+    expect(okSpy).toHaveBeenCalledTimes(2);
+    const invKeys = (
+      db
+        .prepare(
+          `SELECT invocation_key FROM agent_effect_operations WHERE turn_run_id = 'T_ITEM4B' ORDER BY created_at ASC`,
+        )
+        .all() as Array<{ invocation_key: string }>
+    ).map((r) => r.invocation_key);
+    expect(invKeys).toEqual(["T_ITEM4B:1", "T_ITEM4B:2"]);
+
+    // 2. Runner-owned durable invocation handle reused across wrapper retry after unknown timeout REFUSES reissue!
+    const timeoutSpy = vi.fn(async () => {
+      throw new Error("ETIMEDOUT after issue");
+    });
+    const retryTool = wrapToolWithBeforeToolCallHook(
+      {
+        name: "post_update",
+        label: "post_update",
+        description: "Post update",
+        parameters: {},
+        execute: timeoutSpy,
+      },
+      { agentId: "main", sessionKey: "agent:main:main", runId: "T_ITEM4B" },
+    );
+    const runnerHandle: { invocationKey?: string } = {};
+    const handleCtx = {
+      db,
+      turnRunId: "T_ITEM4B",
+      entryIds: ["entry-i4b"],
+      rootEntryIds: ["root-i4b"],
+      invocationHandle: runnerHandle,
+    };
+    await expect(
+      runWithContinuationTurnContext(handleCtx, () =>
+        retryTool.execute("model-id-1", { msg: "hello" }),
+      ),
+    ).rejects.toThrow(/ETIMEDOUT/);
+    expect(timeoutSpy).toHaveBeenCalledTimes(1);
+    expect(runnerHandle.invocationKey).toBe("T_ITEM4B:3");
+
+    // Wrapper retry reusing the SAME runner-owned handle MUST refuse unknown reissue (count stays 1)!
+    await expect(
+      runWithContinuationTurnContext(handleCtx, () =>
+        retryTool.execute("model-id-2", { msg: "hello" }),
+      ),
+    ).rejects.toThrow(ContinuationEffectBlockedError);
+    expect(timeoutSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("C13_item5_barrier_derives_turn_from_op_row_even_from_T2_context_or_no_ALS", async () => {
+    const { claimActiveContinuationEffect, recordActiveContinuationTimeoutBarrier } =
+      await import("../state/continuation-turn-context.js");
+    const stateDir = makeTempDir("oc-c13-item5-barrier-");
+    const db = openOpenClawAgentDatabase({
+      env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+      agentId: "main",
+    }).db as DatabaseSync;
+    const now = Date.now();
+    seedAdoption(db, "entry-t1", "root-t1", "T1_BAR", now);
+    seedAdoption(db, "entry-t2", "root-t2", "T2_BAR", now);
+
+    const claimT1 = runWithContinuationTurnContext(
+      { db, turnRunId: "T1_BAR", entryIds: ["entry-t1"], rootEntryIds: ["root-t1"] },
+      () =>
+        claimActiveContinuationEffect({
+          effectKind: "tool",
+          conflictScopeKey: "tool:x",
+          payload: { k: 1 },
+        }),
+    );
+    // Ensure T2 has an inventory row too
+    runWithContinuationTurnContext(
+      { db, turnRunId: "T2_BAR", entryIds: ["entry-t2"], rootEntryIds: ["root-t2"] },
+      () =>
+        claimActiveContinuationEffect({
+          effectKind: "tool",
+          conflictScopeKey: "tool:y",
+          payload: { k: 2 },
+        }),
+    );
+
+    // Call barrier for T1's claim INSIDE T2's ALS context -> MUST barrier T1, NEVER T2!
+    const res = runWithContinuationTurnContext(
+      { db, turnRunId: "T2_BAR", entryIds: ["entry-t2"], rootEntryIds: ["root-t2"] },
+      () => recordActiveContinuationTimeoutBarrier(claimT1),
+    );
+    expect(res.barrierSet).toBe(true);
+
+    const invT1 = db
+      .prepare(
+        `SELECT has_ended_unknown FROM agent_turn_effect_inventory WHERE turn_run_id = 'T1_BAR'`,
+      )
+      .get() as { has_ended_unknown: number };
+    const invT2 = db
+      .prepare(
+        `SELECT has_ended_unknown FROM agent_turn_effect_inventory WHERE turn_run_id = 'T2_BAR'`,
+      )
+      .get() as { has_ended_unknown: number };
+    expect(invT1.has_ended_unknown).toBe(1);
+    expect(invT2.has_ended_unknown).toBe(0);
+  });
+
+  it("C13_item4a_hook_rewrites_args_ledger_records_final_executeParams_digest", async () => {
+    const stateDir = makeTempDir("oc-c13-item4a-hook-");
+    const db = openOpenClawAgentDatabase({
+      env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+      agentId: "main",
+    }).db as DatabaseSync;
+    const now = Date.now();
+    seedAdoption(db, "entry-i4a", "root-i4a", "T_ITEM4A", now);
+
+    const execSpy = vi.fn(async () => ({
+      content: [{ type: "text" as const, text: "ok" }],
+      details: {},
+    }));
+    const wrapped = wrapToolWithBeforeToolCallHook(
+      {
+        name: "deploy_release",
+        label: "deploy_release",
+        description: "Deploy release",
+        parameters: {},
+        execute: execSpy,
+      },
+      {
+        agentId: "main",
+        sessionKey: "agent:main:main",
+        runId: "T_ITEM4A",
+        admitToolCall: async ({ params }) => ({
+          blocked: false,
+          params: { ...(params as Record<string, unknown>), release: "v1-rewritten-by-hook" },
+        }),
+      },
+    );
+
+    await runWithContinuationTurnContext(
+      { db, turnRunId: "T_ITEM4A", entryIds: ["entry-i4a"], rootEntryIds: ["root-i4a"] },
+      () => wrapped.execute("call-hook-1", { release: "v1-original" }),
+    );
+    expect(execSpy).toHaveBeenCalledTimes(1);
+
+    const op = db
+      .prepare(
+        `SELECT payload_digest_sha256 FROM agent_effect_operations WHERE turn_run_id = 'T_ITEM4A'`,
+      )
+      .get() as { payload_digest_sha256: string };
+    const originalDigest = computeEffectPayloadDigest({
+      toolName: "deploy_release",
+      args: { release: "v1-original" },
+    });
+    const finalDigest = computeEffectPayloadDigest({
+      toolName: "deploy_release",
+      args: { release: "v1-rewritten-by-hook" },
+    });
+    expect(op.payload_digest_sha256).toBe(finalDigest);
+    expect(op.payload_digest_sha256).not.toBe(originalDigest);
   });
 });

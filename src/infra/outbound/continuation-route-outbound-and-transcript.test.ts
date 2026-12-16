@@ -297,8 +297,10 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
               agentId: "main",
               sessionKey: "agent:main:actor-test",
               sessionId: "sess-actor-1",
+              storePath: agentHandle.path,
               env,
             },
+            cwd: stateDir,
             message: {
               role: "assistant",
               content: [{ type: "text", text: "fenced unbound sdk write" }],
@@ -337,6 +339,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
           withOwnedSessionTranscriptWrites(
             {
               sessionTarget: actorTarget,
+              withTranscriptWrite: async (fn) => await fn(),
               sessionActor: {
                 actor: { assertCurrent: () => {} } as never,
                 database: { path: agentHandle.path, agentId: "main", env } as never,
@@ -345,6 +348,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
             () =>
               appendSessionTranscriptMessage({
                 target: actorTarget,
+                cwd: stateDir,
                 message: {
                   role: "assistant",
                   content: [{ type: "text", text: "fenced actor write" }],
@@ -420,5 +424,193 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       ),
     ).rejects.toThrow(ContinuationEffectBlockedError);
     expect(sendTextSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("C13_item5_queue_recovery_completes_on_success_and_multipart_throw_confirms_part1_barriers_part2", async () => {
+    const stateDir = makeTempDir("oc-c13-item5-qrec-multi-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    // 1. Successful single-part recovery -> op ends confirmed_succeeded and turn settles sent_completed!
+    seedAdoption(db, "entry-qok", "root-qok", "T_QOK", now);
+    await enqueueDelivery(
+      {
+        channel: "testchan",
+        to: "chat-qok",
+        payloads: [{ text: "hello ok" }],
+      },
+      stateDir,
+    );
+    await runWithContinuationTurnContext(
+      { db, turnRunId: "T_QOK", entryIds: ["entry-qok"], rootEntryIds: ["root-qok"] },
+      () =>
+        recoverPendingDeliveries({
+          cfg: {} as never,
+          stateDir,
+          deliver: (async (deliverParams: {
+            onPlatformSendDispatch?: () => Promise<void>;
+            onDeliveryResult?: (res: unknown) => Promise<void>;
+          }) => {
+            await deliverParams.onPlatformSendDispatch?.();
+            const res = { channel: "telegram", messageId: "msg-ok-1" };
+            await deliverParams.onDeliveryResult?.(res);
+            return [res];
+          }) as never,
+          log: { info: () => {}, warn: () => {}, error: () => {} },
+        }),
+    );
+    const okOps = db
+      .prepare(
+        `SELECT effect_outcome, in_flight_active FROM agent_effect_operations WHERE turn_run_id = 'T_QOK'`,
+      )
+      .all() as Array<{ effect_outcome: string; in_flight_active: number }>;
+    expect(okOps).toEqual([{ effect_outcome: "confirmed_succeeded", in_flight_active: 0 }]);
+
+    // 2. Two-part recovery throwing on part 2 -> part 1 confirmed_succeeded (NOT barriered!), part 2 registered_unknown + has_ended_unknown = 1!
+    const stateDir2 = makeTempDir("oc-c13-item5-qrec-throw2-");
+    const env2 = { ...process.env, OPENCLAW_STATE_DIR: stateDir2 };
+    const db2 = openOpenClawAgentDatabase({ env: env2, agentId: "main" }).db as DatabaseSync;
+    seedAdoption(db2, "entry-q2", "root-q2", "T_Q2", now);
+    await enqueueDelivery(
+      {
+        channel: "testchan",
+        to: "chat-q2",
+        payloads: [{ text: "part 1" }, { text: "part 2" }],
+      },
+      stateDir2,
+    );
+    await runWithContinuationTurnContext(
+      { db: db2, turnRunId: "T_Q2", entryIds: ["entry-q2"], rootEntryIds: ["root-q2"] },
+      () =>
+        recoverPendingDeliveries({
+          cfg: {} as never,
+          stateDir: stateDir2,
+          deliver: (async (deliverParams: {
+            onPlatformSendDispatch?: () => Promise<void>;
+            onDeliveryResult?: (res: unknown) => Promise<void>;
+          }) => {
+            // Part 1 succeeds
+            await deliverParams.onPlatformSendDispatch?.();
+            await deliverParams.onDeliveryResult?.({ channel: "telegram", messageId: "msg-p1" });
+            // Part 2 dispatches and throws mid-flight
+            await deliverParams.onPlatformSendDispatch?.();
+            throw new Error("part 2 transport timeout");
+          }) as never,
+          log: { info: () => {}, warn: () => {}, error: () => {} },
+        }),
+    );
+    const ops2 = db2
+      .prepare(
+        `SELECT effect_outcome, in_flight_active FROM agent_effect_operations WHERE turn_run_id = 'T_Q2' ORDER BY created_at ASC, rowid ASC`,
+      )
+      .all() as Array<{ effect_outcome: string; in_flight_active: number }>;
+    expect(ops2).toEqual([
+      { effect_outcome: "confirmed_succeeded", in_flight_active: 0 },
+      { effect_outcome: "registered_unknown", in_flight_active: 0 },
+    ]);
+    const inv2 = db2
+      .prepare(
+        `SELECT has_ended_unknown FROM agent_turn_effect_inventory WHERE turn_run_id = 'T_Q2'`,
+      )
+      .get() as { has_ended_unknown: number };
+    expect(inv2.has_ended_unknown).toBe(1);
+  });
+
+  it("C13_item6_part3_real_drainer_delivers_carried_not_sent_and_reelected_replacement_once", async () => {
+    const { runGatewayAgentContinuationCustodyBoot } =
+      await import("../../auto-reply/continuation/custody-boot.js");
+    const { reelectInterruptedObligation } =
+      await import("../../state/continuation-owner-decisions.js");
+    const { openOpenClawStateDatabase } = await import("../../state/openclaw-state-db.js");
+    const { loadPendingSessionDeliveries } = await import("../session-delivery-queue-storage.js");
+    const { recoverPendingSessionDeliveries } =
+      await import("../session-delivery-queue-recovery.js");
+    const { captureSessionDeliveryQueueContext } =
+      await import("../session-delivery-queue.storage.test-support.js");
+
+    const stateDir = makeTempDir("oc-c13-real-drainer-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    openOpenClawStateDatabase({ env });
+    const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    // 1. Seed a positively not_sent staged entry (for carry) AND an uncertain entry (for re-elect)
+    agentDb
+      .prepare(
+        `INSERT INTO agent_delivery_adoptions(
+          entry_id, root_entry_id, source_record_id, origin_summary_json,
+          adopted_turn_run_id, execution_turn_run_id, execution_turn_generation,
+          execution_boot_epoch, adoption_fencing_generation, dispatch_attempt_seq,
+          agent_id, session_key, owner_lineage_id, recovery_principal_id,
+          authority_epoch, adopted_session_id, adopted_lifecycle_revision,
+          adopted_recipient_epoch, dispatch_target_session_id,
+          dispatch_target_lifecycle_revision, dispatch_target_recipient_epoch,
+          transcript_event_seq, dispatch_state, adopted_at, updated_at
+        ) VALUES ('e_dr_carry', 'r_dr_c', 'src-c', '{}', 'T_DR_C', 'T_DR_C', 1, 0, 1, 1, 'main', 'agent:main:main', 'lin-1', 'owner-A', 1, 's-1', 'rev-1', 'ep-1', 's-1', 'rev-1', 'ep-1', NULL, 'not_sent', ?, ?)`,
+      )
+      .run(now, now);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_staged_delivery_inputs(
+          entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+        ) VALUES ('e_dr_carry', 'T_DR_C', 'main', 'agent:main:main', 'lin-1', '{"text":"carry payload"}', ?)`,
+      )
+      .run(now);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_delivery_adoptions(
+          entry_id, root_entry_id, source_record_id, origin_summary_json,
+          adopted_turn_run_id, execution_turn_run_id, execution_turn_generation,
+          execution_boot_epoch, adoption_fencing_generation, dispatch_attempt_seq,
+          agent_id, session_key, owner_lineage_id, recovery_principal_id,
+          authority_epoch, adopted_session_id, adopted_lifecycle_revision,
+          adopted_recipient_epoch, dispatch_target_session_id,
+          dispatch_target_lifecycle_revision, dispatch_target_recipient_epoch,
+          transcript_event_seq, dispatch_state, adopted_at, updated_at
+        ) VALUES ('e_dr_reelect', 'r_dr_r', 'src-r', '{}', 'T_DR_R', 'T_DR_R', 1, 0, 1, 1, 'main', 'agent:main:main', 'lin-1', 'owner-A', 1, 's-1', 'rev-1', 'ep-1', 's-1', 'rev-1', 'ep-1', NULL, 'uncertain', ?, ?)`,
+      )
+      .run(now, now);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_staged_delivery_inputs(
+          entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+        ) VALUES ('e_dr_reelect', 'T_DR_R', 'main', 'agent:main:main', 'lin-1', '{"text":"reelect payload"}', ?)`,
+      )
+      .run(now);
+
+    // Boot 1: transfers e_dr_carry (enqueues via canonical writer) and marks e_dr_reelect interrupted_open
+    runGatewayAgentContinuationCustodyBoot(env);
+    // Owner commits re-election CAS, then simulates crash before enqueue -> Boot 2 enqueues replacement idempotently
+    const cas = reelectInterruptedObligation(agentDb, {
+      entryId: "e_dr_reelect",
+      auth: { callerPrincipalId: "owner-A", isOperatorAdmin: false },
+      now: now + 10,
+    });
+    expect(cas.status).toBe("re_elected");
+    runGatewayAgentContinuationCustodyBoot(env);
+
+    // REAL loadPendingSessionDeliveries decodes BOTH entries cleanly through the production codec!
+    const workerCtx = captureSessionDeliveryQueueContext(stateDir);
+    const pending = await loadPendingSessionDeliveries(workerCtx);
+    const texts = pending
+      .filter((e) => e.kind === "systemEvent")
+      .map((e) => (e.kind === "systemEvent" ? e.text : ""));
+    expect(texts).toContain("carry payload");
+    expect(texts).toContain("reelect payload");
+
+    // REAL recoverPendingSessionDeliveries drainer delivers EACH exactly once!
+    const deliveredTexts: string[] = [];
+    await recoverPendingSessionDeliveries({
+      queueContext: workerCtx,
+      deliver: async (entry) => {
+        if (entry.kind === "systemEvent") {
+          deliveredTexts.push(entry.text);
+        }
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    });
+    expect(deliveredTexts.filter((t) => t === "carry payload")).toHaveLength(1);
+    expect(deliveredTexts.filter((t) => t === "reelect payload")).toHaveLength(1);
   });
 });

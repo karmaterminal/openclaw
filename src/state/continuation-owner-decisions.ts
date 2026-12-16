@@ -13,7 +13,7 @@ export type OwnerAuthContext = {
   isOperatorAdmin?: boolean;
 };
 
-export function assertContinuationOwnerAuthorized(
+function assertContinuationOwnerAuthorized(
   recoveryPrincipalId: string | null,
   auth: OwnerAuthContext,
 ): void {
@@ -47,6 +47,7 @@ export function reelectInterruptedObligation(
          FROM agent_interrupted_obligations
          WHERE entry_id = ?`,
       )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
       .get(params.entryId) as
       | {
           entry_id: string;
@@ -90,6 +91,11 @@ export function reelectInterruptedObligation(
     if (updated.changes !== 1) {
       return { status: "terminal_refused" };
     }
+    db.prepare(
+      `UPDATE agent_delivery_adoptions
+       SET dispatch_state = 'resolved_by_owner', updated_at = ?
+       WHERE entry_id = ?`,
+    ).run(params.now, row.entry_id);
     return { status: "re_elected", replacementEntryId };
   });
 }
@@ -114,6 +120,7 @@ export function disposeContinuationOperation(
          WHERE o.op_id = ?
          LIMIT 1`,
       )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
       .get(params.opId) as
       | { op_id: string; turn_run_id: string; recovery_principal_id: string | null }
       | undefined;
@@ -135,6 +142,7 @@ export function disposeContinuationOperation(
            FROM agent_pending_blocked_actions
            WHERE pending_action_id = ?`,
         )
+        // SAFETY: SQLite prepared statement projection matches the declared column list.
         .get(params.forPendingActionId) as
         | { pending_action_id: string; payload_digest_sha256: string; turn_run_id: string }
         | undefined;
@@ -195,6 +203,7 @@ export function reenterApprovedPendingAction(
        FROM agent_pending_blocked_actions
        WHERE pending_action_id = ?`,
     )
+    // SAFETY: SQLite prepared statement projection matches the declared column list.
     .get(params.pendingActionId) as
     | {
         pending_action_id: string;
@@ -210,13 +219,22 @@ export function reenterApprovedPendingAction(
   if (!frozen) {
     throw new Error(`Pending blocked action ${params.pendingActionId} not found`);
   }
-  if (params.expectedTurnRunId && params.expectedTurnRunId !== frozen.turn_run_id) {
-    return { admitted: false, reason: "turn_fenced" };
+  if (params.expectedTurnRunId) {
+    const turnMatch = db
+      .prepare(
+        `SELECT 1 FROM agent_pending_blocked_actions
+         WHERE pending_action_id = ? AND turn_run_id = ?`,
+      )
+      .get(params.pendingActionId, params.expectedTurnRunId);
+    if (!turnMatch) {
+      return { admitted: false, reason: "turn_fenced" };
+    }
   }
   // Recompute and assert SHA-256 equality with frozen payload_digest_sha256 (W11)!
   if (computeEffectPayloadDigest(frozen.private_payload_json) !== frozen.payload_digest_sha256) {
     return { admitted: false, reason: "pending_action_digest_mismatch" };
   }
+  // SAFETY: JSON payload is written by the canonical SQLite owner and validated before use.
   const entryIds = JSON.parse(frozen.affected_entries_json) as string[];
   // BOTH ordinary and direct_non_transcript routes enter the ONE canonical claim owner!
   return claimContinuationEffectOperation(db, {

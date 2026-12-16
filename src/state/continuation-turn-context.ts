@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import {
   claimContinuationEffectOperation,
@@ -21,6 +22,7 @@ export type ContinuationTurnExecutionContext = {
   frozenContextEntryIds?: readonly string[];
   pendingActionId?: string | null;
   existingInvocationKey?: string | null;
+  invocationHandle?: { invocationKey?: string };
 };
 
 export type ContinuationRouteHint = {
@@ -30,10 +32,12 @@ export type ContinuationRouteHint = {
   env?: NodeJS.ProcessEnv;
 };
 
+/** @internal Directly tested error reason union for ContinuationEffectBlockedError. */
 export type ContinuationEffectBlockedReason =
   | Extract<ClaimContinuationEffectResult, { admitted: false }>["reason"]
   | "missing_continuation_context";
 
+/** @internal Directly tested error thrown by claimActiveContinuationEffect / assertActiveContinuationTurnNotFenced. */
 export class ContinuationEffectBlockedError extends Error {
   readonly reason: ContinuationEffectBlockedReason;
   readonly existingOpId?: string;
@@ -54,6 +58,7 @@ export class ContinuationEffectBlockedError extends Error {
 
 const continuationTurnContextStorage = new AsyncLocalStorage<ContinuationTurnExecutionContext>();
 
+/** @internal Directly tested; production calls via runWithAdoptedContinuationTurnContext. */
 export function runWithContinuationTurnContext<T>(
   ctx: ContinuationTurnExecutionContext,
   fn: () => T,
@@ -77,10 +82,11 @@ function tryOpenExistingAgentDb(
   if (!fs.existsSync(dbPath)) {
     return undefined;
   }
+  // SAFETY: SQLite continuation custody operates only on SQLite database connections.
   return openOpenClawAgentDatabase({ agentId, env: effectiveEnv }).db as DatabaseSync;
 }
 
-export function resolveAdoptedContinuationTurnContext(
+function resolveAdoptedContinuationTurnContext(
   hint: ContinuationRouteHint,
 ): ContinuationTurnExecutionContext | undefined {
   const db = tryOpenExistingAgentDb(hint.agentId, hint.env);
@@ -94,6 +100,7 @@ export function resolveAdoptedContinuationTurnContext(
          FROM agent_delivery_adoptions
          WHERE execution_turn_run_id = ?`,
       )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
       .all(hint.turnRunId) as Array<{ entry_id: string; root_entry_id: string }>;
     if (rows.length > 0) {
       const entryIds = rows.map((r) => r.entry_id);
@@ -116,37 +123,57 @@ function hasAdoptedEntryOrLiveInventoryWithoutContext(
   if (!hint) {
     return false;
   }
-  const db = tryOpenExistingAgentDb(hint.agentId, hint.env);
-  if (!db) {
-    return false;
-  }
-  if (hint.turnRunId) {
-    const byTurn = db
-      .prepare(`SELECT 1 FROM agent_delivery_adoptions WHERE execution_turn_run_id = ? LIMIT 1`)
-      .get(hint.turnRunId);
-    if (byTurn) {
-      return true;
+  const candidateAgentIds: string[] = [];
+  if (hint.agentId) {
+    candidateAgentIds.push(hint.agentId);
+  } else {
+    const effectiveEnv = hint.env ?? process.env;
+    const samplePath = resolveOpenClawAgentSqlitePath({ agentId: "main", env: effectiveEnv });
+    const agentsDir = path.dirname(path.dirname(path.dirname(samplePath)));
+    if (fs.existsSync(agentsDir)) {
+      for (const entry of fs.readdirSync(agentsDir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          candidateAgentIds.push(entry.name);
+        }
+      }
     }
-    const inv = db
-      .prepare(
-        `SELECT 1 FROM agent_turn_effect_inventory WHERE turn_run_id = ? AND sealed = 0 LIMIT 1`,
-      )
-      .get(hint.turnRunId);
-    if (inv) {
-      return true;
+    if (candidateAgentIds.length === 0) {
+      candidateAgentIds.push("main");
     }
   }
-  if (hint.agentId && hint.sessionKey) {
-    const bySession = db
-      .prepare(
-        `SELECT 1 FROM agent_delivery_adoptions
-         WHERE agent_id = ? AND session_key = ?
-           AND dispatch_state IN ('not_sent', 'uncertain')
-         LIMIT 1`,
-      )
-      .get(hint.agentId, hint.sessionKey);
-    if (bySession) {
-      return true;
+  for (const agentId of candidateAgentIds) {
+    const db = tryOpenExistingAgentDb(agentId, hint.env);
+    if (!db) {
+      continue;
+    }
+    if (hint.turnRunId) {
+      const byTurn = db
+        .prepare(`SELECT 1 FROM agent_delivery_adoptions WHERE execution_turn_run_id = ? LIMIT 1`)
+        .get(hint.turnRunId);
+      if (byTurn) {
+        return true;
+      }
+      const inv = db
+        .prepare(
+          `SELECT 1 FROM agent_turn_effect_inventory WHERE turn_run_id = ? AND sealed = 0 LIMIT 1`,
+        )
+        .get(hint.turnRunId);
+      if (inv) {
+        return true;
+      }
+    }
+    if (hint.sessionKey) {
+      const bySession = db
+        .prepare(
+          `SELECT 1 FROM agent_delivery_adoptions
+           WHERE agent_id = ? AND session_key = ?
+             AND dispatch_state IN ('not_sent', 'uncertain')
+           LIMIT 1`,
+        )
+        .get(agentId, hint.sessionKey);
+      if (bySession) {
+        return true;
+      }
     }
   }
   return false;
@@ -172,6 +199,7 @@ export function claimActiveContinuationEffect(params: {
   conflictScopeKey: string;
   payload: unknown;
   egressIdempotencyKey?: string | null;
+  invocationHandle?: { invocationKey?: string };
   routeHint?: ContinuationRouteHint;
   now?: number;
 }): { opId: string; invocationKey: string; db: DatabaseSync } | undefined {
@@ -203,6 +231,7 @@ export function claimActiveContinuationEffect(params: {
          ORDER BY created_at ASC
          LIMIT 1`,
       )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
       .get(ctx.turnRunId, params.effectKind, params.conflictScopeKey, payloadDigestSha256) as
       | { pending_action_id: string }
       | undefined;
@@ -228,12 +257,20 @@ export function claimActiveContinuationEffect(params: {
         payloadDigestSha256,
         payloadJson,
         egressIdempotencyKey: params.egressIdempotencyKey ?? null,
-        existingInvocationKey: ctx.existingInvocationKey ?? null,
+        existingInvocationKey:
+          ctx.invocationHandle?.invocationKey ??
+          params.invocationHandle?.invocationKey ??
+          ctx.existingInvocationKey ??
+          null,
         pendingActionId: null,
         now,
       });
   if (!result.admitted) {
     throw new ContinuationEffectBlockedError(result);
+  }
+  const activeHandle = ctx.invocationHandle ?? params.invocationHandle;
+  if (activeHandle && !activeHandle.invocationKey) {
+    activeHandle.invocationKey = result.invocationKey;
   }
   return { opId: result.opId, invocationKey: result.invocationKey, db: ctx.db };
 }
@@ -255,13 +292,11 @@ export function completeActiveContinuationEffect(
 export function recordActiveContinuationTimeoutBarrier(
   claim: { opId: string; db: DatabaseSync } | undefined,
 ): { barrierSet: boolean } {
-  const ctx = continuationTurnContextStorage.getStore();
-  if (!claim || !ctx) {
+  if (!claim) {
     return { barrierSet: false };
   }
   return recordContinuationEffectTimeoutBarrier(claim.db, {
     opId: claim.opId,
-    turnRunId: ctx.turnRunId,
     now: Date.now(),
   });
 }

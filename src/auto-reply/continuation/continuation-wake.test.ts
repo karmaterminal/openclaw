@@ -1018,16 +1018,234 @@ it("T2e_continuation_wake_commits_canonical_adoption_receipt_and_refuses_second_
       ownerLineageId: "lin-2",
       recoveryPrincipalId: null,
       authorityEpoch: 1,
-      expectedSessionId: (
+      adoptedSessionId: (
         db
           .prepare(`SELECT current_session_id FROM session_nodes WHERE session_key = ?`)
           .get(sessionKey) as { current_session_id: string }
       ).current_session_id,
-      expectedLifecycleRevision: "v0",
+      adoptedLifecycleRevision: "v0",
       expectedRecipientEpoch: null,
       payloadJson: '{"text":"dup"}',
       now: now + 5,
     });
     expect(secondAttempt.adopted).toBe(false);
+  });
+});
+
+it("C13_item1_binds_receiving_run_id_real_boot_epoch_and_historical_principal_and_refuses_ack_on_failed_adoption", async ({
+  signal,
+}) => {
+  await withWakeFixture("c13-item1-receiving-run", async ({ sessionKey, prompts }) => {
+    answerTurns(prompts, "Handled by receiving run.");
+    const scope = { agentId: AGENT_ID, sessionKey };
+    assignSessionOwner(scope, {
+      owner: { type: "human", id: "owner-A" },
+      assignedBy: { type: "human", id: "owner-A" },
+      assignedAt: Date.now(),
+    });
+    const recipientAuthority = await captureSessionRecipientAuthority(scope);
+
+    const row = await produceReturn(sessionKey, "receiving run proof", {
+      recipientAuthorities: new Map([[sessionKey, recipientAuthority]]),
+    });
+    await withinTest(settleContinuationWakesForTest(), signal);
+
+    expect(prompts.length).toBeGreaterThanOrEqual(1);
+    expect(ackedRows.has(row)).toBe(true);
+
+    const db = openOpenClawAgentDatabase({ agentId: AGENT_ID, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    const adoption = db
+      .prepare(
+        `SELECT adopted_turn_run_id, recovery_principal_id
+         FROM agent_delivery_adoptions
+         WHERE entry_id = ?`,
+      )
+      .get(row) as
+      | { adopted_turn_run_id: string; recovery_principal_id: string | null }
+      | undefined;
+    expect(adoption).toBeDefined();
+    expect(adoption?.adopted_turn_run_id).toBeTruthy();
+    expect(adoption?.adopted_turn_run_id).not.toBe("producing-parent-run-1");
+    expect(adoption?.adopted_turn_run_id.startsWith("wake:")).toBe(false);
+    expect(adoption?.recovery_principal_id).toBe("owner-A");
+  });
+});
+
+it("C13_item1_handover_A_to_B_deferred_wake_never_borrows_B_preserves_A_and_leaves_wake_unacknowledged", async ({
+  signal,
+}) => {
+  await withWakeFixture("c13-item1-handover-ab", async ({ sessionKey, prompts }) => {
+    answerTurns(prompts, "Should not deliver A's wake to B.");
+    const scope = { agentId: AGENT_ID, sessionKey };
+    assignSessionOwner(scope, {
+      owner: { type: "human", id: "owner-A" },
+      assignedBy: { type: "human", id: "owner-A" },
+      assignedAt: Date.now(),
+    });
+    const authorityA = await captureSessionRecipientAuthority(scope);
+    const row = await produceReturn(sessionKey, "owner-A deferred wake", {
+      recipientAuthorities: new Map([[sessionKey, authorityA]]),
+    });
+
+    // Handover session from owner-A to owner-B AFTER election/enqueue, BEFORE wake runs!
+    assignSessionOwner(scope, {
+      owner: { type: "human", id: "owner-B" },
+      assignedBy: { type: "human", id: "owner-A" },
+      assignedAt: Date.now() + 10,
+    });
+
+    await withinTest(settleContinuationWakesForTest(), signal);
+
+    expect(prompts).toEqual([]);
+    expect(ackedRows.has(row)).toBe(false);
+    const db = openOpenClawAgentDatabase({ agentId: AGENT_ID, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    const rowsForB = db
+      .prepare(
+        `SELECT entry_id, recovery_principal_id FROM agent_delivery_adoptions WHERE entry_id = ?`,
+      )
+      .all(row) as Array<{ entry_id: string; recovery_principal_id: string | null }>;
+    expect(rowsForB).toHaveLength(0);
+    expect(authorityA.recoveryPrincipalId).toBe("owner-A");
+  });
+});
+
+it("C13_item1_legacy_f9fcd3a5_entry_without_recoveryPrincipalId_parses_and_stays_HELD_unacknowledged", async ({
+  signal,
+}) => {
+  await withWakeFixture("c13-item1-legacy-held", async ({ sessionKey, prompts }) => {
+    answerTurns(prompts, "Should stay HELD while legacy equal-epoch fast path is OFF.");
+    const scope = { agentId: AGENT_ID, sessionKey };
+    assignSessionOwner(scope, {
+      owner: { type: "human", id: "owner-A" },
+      assignedBy: { type: "human", id: "owner-A" },
+      assignedAt: Date.now(),
+    });
+    const current = await captureSessionRecipientAuthority(scope);
+    // Legacy f9fcd3a5 shape: strictly { state: "bound", epoch } with NO recoveryPrincipalId
+    const legacyAuthority = { state: "bound" as const, epoch: current.epoch };
+
+    const row = await produceReturn(sessionKey, "legacy f9fcd3a5 wake", {
+      recipientAuthorities: new Map([[sessionKey, legacyAuthority]]),
+    });
+    await withinTest(settleContinuationWakesForTest(), signal);
+
+    // Legacy equal-epoch fast path is OFF: MUST NOT adopt under current owner, MUST NOT acknowledge,
+    // AND MUST durably park the row out of pending so subsequent drain ticks do NOT retry it!
+    const db = openOpenClawAgentDatabase({ agentId: AGENT_ID, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    const adoptions = db
+      .prepare(`SELECT entry_id FROM agent_delivery_adoptions WHERE entry_id = ?`)
+      .all(row);
+    expect(adoptions).toHaveLength(0);
+    expect(ackedRows.has(row)).toBe(false);
+    expect(prompts).toEqual([]);
+    // Pending queue is empty and durable pending row was parked out of pending via settleStaleSystemEventAuthority
+    expect(await rowPending(row)).toBe(false);
+    const queueKey = resolveSystemEventQueueKey(AGENT_ID, sessionKey);
+    expect(peekSystemEventEntries(queueKey)).toHaveLength(0);
+    // Second drain/recovery tick does not retry or deliver
+    await recoverPendingProducedSessionDeliveries({
+      deps: {},
+      queueContext: captureOpenClawStateWorkerContext(),
+    });
+    await withinTest(settleContinuationWakesForTest(), signal);
+    expect(prompts).toEqual([]);
+    expect(peekSystemEventEntries(queueKey)).toHaveLength(0);
+  });
+});
+
+it("C13_item1_ownerless_session_with_creator_C_does_not_confer_recoveryPrincipalId", async () => {
+  await withWakeFixture("c13-item1-ownerless-creator", async ({ sessionKey }) => {
+    const scope = { agentId: AGENT_ID, sessionKey };
+    const db = openOpenClawAgentDatabase({ agentId: AGENT_ID, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    // Session has created_actor_id = 'creator-C' but NO owner_actor_id (ownerless at election)
+    db.prepare(
+      `UPDATE session_nodes
+       SET created_actor_type = 'human', created_actor_id = 'creator-C',
+           owner_actor_type = NULL, owner_actor_id = NULL
+       WHERE session_key = ?`,
+    ).run(sessionKey);
+
+    const captured = await captureSessionRecipientAuthority(scope);
+    expect(captured.recoveryPrincipalId).toBeUndefined();
+  });
+});
+
+it("C13_item1_admin_scoped_recovery_succeeds_and_never_rewrites_recorded_recovery_principal", async () => {
+  await withWakeFixture("c13-item1-admin-recovery", async ({ sessionKey }) => {
+    const { recordInterruptedObligationWithDimensions } =
+      await import("../../state/continuation-lineage-adoption.js");
+    const { reelectInterruptedObligation } =
+      await import("../../state/continuation-owner-decisions.js");
+    const db = openOpenClawAgentDatabase({ agentId: AGENT_ID, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    const now = Date.now();
+
+    // 1. Ownerless obligation (recovery_principal_id = NULL)
+    recordInterruptedObligationWithDimensions(db, {
+      entryId: "e-ownerless",
+      sourceRecordId: null,
+      originSummaryJson: "{}",
+      turnRunId: "T_OWNERLESS",
+      agentId: AGENT_ID,
+      sessionKey,
+      ownerLineageId: "lin-ownerless",
+      recoveryPrincipalId: null,
+      authorityEpoch: 1,
+      lastProvenStage: "dispatch_initiated",
+      knownEffectsJson: "{}",
+      dimensions: ["model_dispatch"],
+      now,
+    });
+    // Non-admin caller MUST be refused
+    expect(() =>
+      reelectInterruptedObligation(db, {
+        entryId: "e-ownerless",
+        auth: { callerPrincipalId: "creator-C", isOperatorAdmin: false },
+        now: now + 1,
+      }),
+    ).toThrow(/unauthorized/i);
+
+    // Admitted admin recovery succeeds AND leaves recovery_principal_id = NULL (never manufactures ownership)
+    const adminOwnerless = reelectInterruptedObligation(db, {
+      entryId: "e-ownerless",
+      auth: { callerPrincipalId: "admin-1", isOperatorAdmin: true },
+      now: now + 2,
+    });
+    expect(adminOwnerless.status).toBe("re_elected");
+    const ownerlessRow = db
+      .prepare(`SELECT recovery_principal_id FROM agent_interrupted_obligations WHERE entry_id = ?`)
+      .get("e-ownerless") as { recovery_principal_id: string | null };
+    expect(ownerlessRow.recovery_principal_id).toBeNull();
+
+    // 2. Owned obligation (recovery_principal_id = 'owner-A') recovered by admin -> 'owner-A' NEVER rewritten
+    recordInterruptedObligationWithDimensions(db, {
+      entryId: "e-owned-A",
+      sourceRecordId: null,
+      originSummaryJson: "{}",
+      turnRunId: "T_OWNED_A",
+      agentId: AGENT_ID,
+      sessionKey,
+      ownerLineageId: "lin-A",
+      recoveryPrincipalId: "owner-A",
+      authorityEpoch: 1,
+      lastProvenStage: "dispatch_initiated",
+      knownEffectsJson: "{}",
+      dimensions: ["model_dispatch"],
+      now,
+    });
+    const adminOwned = reelectInterruptedObligation(db, {
+      entryId: "e-owned-A",
+      auth: { callerPrincipalId: "admin-1", isOperatorAdmin: true },
+      now: now + 3,
+    });
+    expect(adminOwned.status).toBe("re_elected");
+    const ownedRow = db
+      .prepare(`SELECT recovery_principal_id FROM agent_interrupted_obligations WHERE entry_id = ?`)
+      .get("e-owned-A") as { recovery_principal_id: string | null };
+    expect(ownedRow.recovery_principal_id).toBe("owner-A");
   });
 });

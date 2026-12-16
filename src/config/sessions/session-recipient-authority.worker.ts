@@ -33,6 +33,25 @@ export function readSessionRecipientAuthorityEpochInDatabase(
     : epoch;
 }
 
+function readElectingRecoveryPrincipalInDatabase(
+  database: Pick<OpenClawAgentDatabase, "db">,
+  sessionKey: string,
+): string | undefined {
+  try {
+    const row = database.db
+      .prepare(`SELECT owner_actor_id FROM session_nodes WHERE session_key = ?`)
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(sessionKey) as { owner_actor_id?: string | null } | undefined;
+    const candidate =
+      typeof row?.owner_actor_id === "string" && row.owner_actor_id.trim()
+        ? row.owner_actor_id.trim()
+        : undefined;
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Insert-if-absent inside the caller's immediate write transaction. A missing row
  * cannot appear between the read and the upsert, so initializing through the
@@ -46,11 +65,17 @@ export function captureSessionRecipientAuthorityInTransaction(
   if (current.state === "malformed") {
     throw new Error(`Invalid recipient authority epoch for session ${sessionKey}`);
   }
+  const recoveryPrincipalId = readElectingRecoveryPrincipalInDatabase(database, sessionKey);
   if (current.state === "present") {
-    return { state: "bound", epoch: current.epoch };
+    return {
+      state: "bound",
+      epoch: current.epoch,
+      ...(recoveryPrincipalId ? { recoveryPrincipalId } : {}),
+    };
   }
   return {
     state: "bound",
     epoch: advanceSessionRecipientAuthorityInTransaction(database, sessionKey),
+    ...(recoveryPrincipalId ? { recoveryPrincipalId } : {}),
   };
 }

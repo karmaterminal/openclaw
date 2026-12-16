@@ -570,4 +570,503 @@ describe("Class A Tier 4: settlement and boot", () => {
     expect(afterEnv.execution_boot_epoch).toBe(1);
     expect(afterEnv.execution_turn_generation).toBe(2);
   });
+
+  it("C13_item2_boot_uses_durable_runTerminal_marker_matching_normal_settlement", () => {
+    const stateDir = makeTempDir("oc-c13-item2-terminal-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    // Seed session_nodes + session_windows so transcript_events FK is satisfied
+    db.prepare(
+      `INSERT OR IGNORE INTO session_nodes(session_key, current_session_id, entry_json, updated_at)
+       VALUES ('agent:main:main', 's-1', '{}', ?)`,
+    ).run(now);
+    db.prepare(
+      `INSERT OR IGNORE INTO session_windows(session_id, session_key, created_at, updated_at)
+       VALUES ('s-1', 'agent:main:main', ?, ?)`,
+    ).run(now, now);
+
+    // 1. Sealed silent turn WITH durable __openclaw.runTerminal = true in transcript_events
+    seedAdoption(db, "e_term_ok", "r_term_ok", "T_TERM_OK", now, "uncertain", 0);
+    sealContinuationTurnInventory(db, {
+      turnRunId: "T_TERM_OK",
+      silentMembers: [{ entryId: "e_term_ok", rootEntryId: "r_term_ok" }],
+      now,
+    });
+    db.prepare(
+      `INSERT INTO transcript_events(session_id, seq, event_json, created_at)
+       VALUES ('s-1', 1, ?, ?)`,
+    ).run(
+      JSON.stringify({
+        type: "message",
+        message: {
+          role: "assistant",
+          stopReason: "stop",
+          __openclaw: { runId: "T_TERM_OK", runTerminal: true },
+        },
+      }),
+      now,
+    );
+
+    // 2. No-marker control turn (sealed silent, NO __openclaw.runTerminal marker)
+    seedAdoption(db, "e_term_none", "r_term_none", "T_TERM_NONE", now, "uncertain", 0);
+    sealContinuationTurnInventory(db, {
+      turnRunId: "T_TERM_NONE",
+      silentMembers: [{ entryId: "e_term_none", rootEntryId: "r_term_none" }],
+      now,
+    });
+
+    // Run real boot WITHOUT any test hasRunTerminalMarker callback!
+    runAgentContinuationCustodyBoot(db, { currentBootEpoch: 1, now: now + 10 });
+
+    const okState = (
+      db
+        .prepare(`SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e_term_ok'`)
+        .get() as { dispatch_state: string }
+    ).dispatch_state;
+    const noneState = (
+      db
+        .prepare(
+          `SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e_term_none'`,
+        )
+        .get() as { dispatch_state: string }
+    ).dispatch_state;
+    expect(okState).toBe("sent_completed");
+    expect(noneState).toBe("interrupted_open");
+  });
+
+  it("C13_item2_boot_preserves_committed_owner_reelection_and_crash_safe_idempotent_enqueue", async () => {
+    const { reelectInterruptedObligation } =
+      await import("../../state/continuation-owner-decisions.js");
+    const stateDir = makeTempDir("oc-c13-item2-reelect-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
+    const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    seedAdoption(agentDb, "e_reelect_1", "r_reelect_1", "T_REELECT_1", now, "uncertain", 0);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_staged_delivery_inputs(
+          entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+        ) VALUES ('e_reelect_1', 'T_REELECT_1', 'main', 'agent:main:main', 'lin-1', '{"text":"retry me"}', ?)`,
+      )
+      .run(now);
+    // First boot marks it interrupted_open
+    runGatewayAgentContinuationCustodyBoot(env);
+
+    // Owner commits re-election CAS, then process crashes BEFORE enqueuing replacement!
+    const cas = reelectInterruptedObligation(agentDb, {
+      entryId: "e_reelect_1",
+      auth: { callerPrincipalId: "p-1", isOperatorAdmin: false },
+      now: now + 20,
+    });
+    expect(cas.status).toBe("re_elected");
+    const replacementId = cas.replacementEntryId!;
+
+    // Next real boot MUST:
+    // (a) preserve disposition = 're_elected_new_entry' and replacement_entry_id (NEVER overwrite!)
+    // (b) keep old adoption resolved_by_owner (NEVER reopen!)
+    // (c) idempotently enqueue exact 1 replacement row in delivery_queue_entries!
+    runGatewayAgentContinuationCustodyBoot(env);
+
+    const oblig = agentDb
+      .prepare(
+        `SELECT disposition, replacement_entry_id FROM agent_interrupted_obligations WHERE entry_id = 'e_reelect_1'`,
+      )
+      .get() as { disposition: string; replacement_entry_id: string | null };
+    expect(oblig.disposition).toBe("re_elected_new_entry");
+    expect(oblig.replacement_entry_id).toBe(replacementId);
+
+    const oldAdoption = agentDb
+      .prepare(`SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e_reelect_1'`)
+      .get() as { dispatch_state: string };
+    expect(oldAdoption.dispatch_state).toBe("resolved_by_owner");
+
+    const rawRows1 = stateDb
+      .prepare(`SELECT entry_json FROM delivery_queue_entries WHERE status = 'pending'`)
+      .all() as Array<{ entry_json: string }>;
+    const decoded1 = rawRows1.map(
+      (r) => JSON.parse(r.entry_json) as { kind?: string; idempotencyKey?: string; text?: string },
+    );
+    const matched1 = decoded1.filter(
+      (e) => e.kind === "systemEvent" && e.idempotencyKey === replacementId,
+    );
+    expect(matched1).toHaveLength(1);
+    expect(matched1[0]?.text).toBe("retry me");
+
+    // Duplicate re-elect + another boot MUST still have exact 1 queued row!
+    const dup = reelectInterruptedObligation(agentDb, {
+      entryId: "e_reelect_1",
+      auth: { callerPrincipalId: "p-1", isOperatorAdmin: false },
+      now: now + 30,
+    });
+    expect(dup.status).toBe("already_re_elected");
+    runGatewayAgentContinuationCustodyBoot(env);
+    const rawRows2 = stateDb
+      .prepare(`SELECT entry_json FROM delivery_queue_entries WHERE status = 'pending'`)
+      .all() as Array<{ entry_json: string }>;
+    const matched2 = rawRows2
+      .map(
+        (r) =>
+          JSON.parse(r.entry_json) as { kind?: string; idempotencyKey?: string; text?: string },
+      )
+      .filter((e) => e.kind === "systemEvent" && e.idempotencyKey === replacementId);
+    expect(matched2).toHaveLength(1);
+  });
+
+  it("C13_item3_persistent_startup_failure_gate_blocks_every_later_pass_phase_a_error_and_second_boot_epoch", async () => {
+    const { failContinuationBootFenceGate } =
+      await import("../../state/continuation-settlement-boot.js");
+    const { runContinuationCustodyBoot } = await import("./custody-boot.js");
+
+    // 1. Failed startup fence MUST keep rejecting on Pass 1, Pass 2, and Pass 3 (never only the first!)
+    beginContinuationBootFenceGate();
+    failContinuationBootFenceGate(new Error("injected boot classification failure"));
+    await expect(waitForContinuationBootFenceReady()).rejects.toThrow(
+      /injected boot classification failure/,
+    );
+    await expect(waitForContinuationBootFenceReady()).rejects.toThrow(
+      /injected boot classification failure/,
+    );
+    await expect(waitForContinuationBootFenceReady()).rejects.toThrow(
+      /injected boot classification failure/,
+    );
+
+    // 2. Real second Gateway start resets the gate cleanly and allocates boot_epoch 1 -> 2
+    const stateDir = makeTempDir("oc-c13-item3-second-boot-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    openOpenClawStateDatabase({ env });
+    const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+    seedAdoption(agentDb, "e_boot_twice", "r_boot_twice", "T0", now, "not_sent", 0);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_staged_delivery_inputs(
+          entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+        ) VALUES ('e_boot_twice', 'T0', 'main', 'agent:main:main', 'lin-1', '{}', ?)`,
+      )
+      .run(now);
+
+    beginContinuationBootFenceGate();
+    const boot1 = runGatewayAgentContinuationCustodyBoot(env);
+    expect(boot1.bootEpoch).toBe(1);
+    await expect(waitForContinuationBootFenceReady()).resolves.toBeUndefined();
+
+    // 3. Phase-A failure inside runContinuationCustodyBoot MUST fail the gate (never strand waiters!)
+    beginContinuationBootFenceGate();
+    await expect(
+      runContinuationCustodyBoot({
+        armedAt: now,
+        whenSubagentRegistryActivated: async () => {},
+        admit: async () => {
+          throw new Error("phase-A hydration failure");
+        },
+      }),
+    ).rejects.toThrow(/phase-A hydration failure/);
+    await expect(waitForContinuationBootFenceReady()).rejects.toThrow(/phase-A hydration failure/);
+
+    // 4. Real next Gateway start advances boot_epoch 1 -> 2 and transfers T0:boot-1 -> T0:boot-1:boot-2
+    beginContinuationBootFenceGate();
+    const boot2 = runGatewayAgentContinuationCustodyBoot(env);
+    expect(boot2.bootEpoch).toBe(2);
+    await expect(waitForContinuationBootFenceReady()).resolves.toBeUndefined();
+    const afterBoot2 = agentDb
+      .prepare(
+        `SELECT execution_boot_epoch, execution_turn_generation FROM agent_delivery_adoptions WHERE entry_id = 'e_boot_twice'`,
+      )
+      .get() as { execution_boot_epoch: number; execution_turn_generation: number };
+    expect(afterBoot2.execution_boot_epoch).toBe(2);
+    expect(afterBoot2.execution_turn_generation).toBe(3);
+  });
+
+  it("C13_item2_large_session_streaming_scan_from_turn_seq_and_cap_fail_closed", async () => {
+    const { readDurableRunTerminalEvidence } =
+      await import("../../state/continuation-settlement-boot.js");
+    const stateDir = makeTempDir("oc-c13-item2-large-session-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    db.prepare(
+      `INSERT OR IGNORE INTO session_nodes(session_key, current_session_id, entry_json, updated_at)
+       VALUES ('agent:main:main', 's-1', '{}', ?)`,
+    ).run(now);
+    db.prepare(
+      `INSERT OR IGNORE INTO session_windows(session_id, session_key, created_at, updated_at)
+       VALUES ('s-1', 'agent:main:main', ?, ?)`,
+    ).run(now, now);
+
+    // Seed 800 prior transcript rows BEFORE this turn starts (seq 1..800)
+    const insertEvent = db.prepare(
+      `INSERT INTO transcript_events(session_id, seq, event_json, created_at) VALUES ('s-1', ?, ?, ?)`,
+    );
+    db.exec("BEGIN");
+    for (let i = 1; i <= 800; i++) {
+      insertEvent.run(
+        i,
+        JSON.stringify({ type: "message", message: { role: "assistant", text: `old-${i}` } }),
+        now + i,
+      );
+    }
+    // Turn starts at seq 801 and emits its terminal marker at seq 803
+    insertEvent.run(
+      803,
+      JSON.stringify({
+        type: "message",
+        message: {
+          role: "assistant",
+          stopReason: "stop",
+          __openclaw: { runId: "T_LARGE_OK", runTerminal: true },
+        },
+      }),
+      now + 803,
+    );
+    db.exec("COMMIT");
+
+    seedAdoption(db, "e_large_ok", "r_large_ok", "T_LARGE_OK", now, "uncertain", 0);
+    db.prepare(
+      `UPDATE agent_delivery_adoptions SET transcript_event_seq = 801 WHERE entry_id = 'e_large_ok'`,
+    ).run();
+
+    // Streaming scan from seq >= 801 finds the marker in 1 row (never loads the 800 prior rows!)
+    const found = readDurableRunTerminalEvidence(db, "T_LARGE_OK");
+    expect(found.runTerminal).toBe(true);
+    expect(found.capHit).toBe(false);
+    expect(found.scannedRows).toBe(1);
+
+    // Cap-hit control: turn without marker scanning with maxScanRows=5 hits cap -> unproved -> interrupted_open!
+    seedAdoption(db, "e_large_cap", "r_large_cap", "T_LARGE_CAP", now, "uncertain", 0);
+    const capped = readDurableRunTerminalEvidence(db, "T_LARGE_CAP", { maxScanRows: 5 });
+    expect(capped.runTerminal).toBe(false);
+    expect(capped.capHit).toBe(true);
+    expect(capped.scannedRows).toBe(5);
+  });
+
+  it("C13_item6_split_not_sent_carry_vs_promoted_uncertain_open_interruption", async () => {
+    const { promoteAdoptedTurnStagedInputsToUncertain } =
+      await import("../../state/continuation-settlement-boot.js");
+    const stateDir = makeTempDir("oc-c13-item6-split-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    openOpenClawStateDatabase({ env });
+    const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    // Case 6(b-i): Crash while positively not_sent (before promotion) -> boot transfers T0 -> T1 once!
+    seedAdoption(db, "e_not_sent", "r_ns", "T_NS_0", now, "not_sent", 0);
+    db.prepare(
+      `INSERT INTO agent_staged_delivery_inputs(
+        entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+      ) VALUES ('e_not_sent', 'T_NS_0', 'main', 'agent:main:main', 'lin-1', '{"text":"carry me"}', ?)`,
+    ).run(now);
+
+    // Case 6(b-ii): Promote not_sent -> uncertain BEFORE provider dispatch, then crash -> boot keeps open interruption, 0 transfers!
+    seedAdoption(db, "e_promoted", "r_pr", "T_PR_0", now, "not_sent", 0);
+    db.prepare(
+      `INSERT INTO agent_staged_delivery_inputs(
+        entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+      ) VALUES ('e_promoted', 'T_PR_0', 'main', 'agent:main:main', 'lin-1', '{"text":"possibly issued"}', ?)`,
+    ).run(now);
+    expect(promoteAdoptedTurnStagedInputsToUncertain(db, { turnRunId: "T_PR_0", now })).toBe(1);
+
+    const boot = runAgentContinuationCustodyBoot(db, { currentBootEpoch: 1, now: now + 10 });
+    expect(boot.transferredEntries.map((t) => t.entryId)).toEqual(["e_not_sent"]);
+    expect(boot.reconciledEntries).toContainEqual({
+      entryId: "e_promoted",
+      nextState: "interrupted_open",
+    });
+
+    const prRow = db
+      .prepare(
+        `SELECT dispatch_state, execution_turn_run_id FROM agent_delivery_adoptions WHERE entry_id = 'e_promoted'`,
+      )
+      .get() as { dispatch_state: string; execution_turn_run_id: string };
+    expect(prRow.dispatch_state).toBe("interrupted_open");
+    expect(prRow.execution_turn_run_id).toBe("T_PR_0");
+  });
+
+  it("C13_item6_part3_custody_boot_enqueues_transferred_not_sent_entries_never_uncertain", async () => {
+    const stateDir = makeTempDir("oc-c13-item6-part3-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
+    const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    const now = Date.now();
+
+    seedAdoption(agentDb, "e_carry_1", "r_c1", "T_C1_0", now, "not_sent", 0);
+    agentDb
+      .prepare(
+        `INSERT INTO agent_staged_delivery_inputs(
+          entry_id, turn_run_id, agent_id, session_key, owner_lineage_id, payload_json, staged_at
+        ) VALUES ('e_carry_1', 'T_C1_0', 'main', 'agent:main:main', 'lin-1', '{"text":"forward carry"}', ?)`,
+      )
+      .run(now);
+    seedAdoption(agentDb, "e_unc_1", "r_u1", "T_U1_0", now, "uncertain", 0);
+
+    runGatewayAgentContinuationCustodyBoot(env);
+
+    const raw1 = stateDb
+      .prepare(`SELECT entry_json FROM delivery_queue_entries WHERE status = 'pending'`)
+      .all() as Array<{ entry_json: string }>;
+    const decoded1 = raw1.map(
+      (r) => JSON.parse(r.entry_json) as { kind?: string; idempotencyKey?: string; text?: string },
+    );
+    const carried = decoded1.filter(
+      (e) => e.kind === "systemEvent" && e.idempotencyKey === "carry:e_carry_1",
+    );
+    expect(carried).toHaveLength(1);
+    expect(carried[0]?.text).toBe("forward carry");
+    expect(
+      decoded1.some((e) => e.kind === "systemEvent" && e.idempotencyKey?.includes("e_unc_1")),
+    ).toBe(false);
+
+    // Second boot MUST NOT duplicate the carry entry!
+    runGatewayAgentContinuationCustodyBoot(env);
+    const raw2 = stateDb
+      .prepare(`SELECT entry_json FROM delivery_queue_entries WHERE status = 'pending'`)
+      .all() as Array<{ entry_json: string }>;
+    expect(
+      raw2
+        .map(
+          (r) =>
+            JSON.parse(r.entry_json) as { kind?: string; idempotencyKey?: string; text?: string },
+        )
+        .filter((e) => e.kind === "systemEvent" && e.idempotencyKey === "carry:e_carry_1"),
+    ).toHaveLength(1);
+  });
+
+  it("C13_item6_part1_reset_scrubs_staged_inputs_and_pending_compaction_fences_interposed_adoption", async () => {
+    const {
+      abortSessionTransitionJournal,
+      acquireAgentDeliveryLease,
+      beginSessionTransitionJournal,
+      commitDeliveryAdoptionInAgentDatabase,
+      commitSessionTransitionJournal,
+    } = await import("../../state/continuation-lineage-adoption.js");
+    const { deleteSessionEntryRows } =
+      await import("../../config/sessions/session-accessor.sqlite-entry-store.js");
+    const stateDir = makeTempDir("oc-c13-item6-part1-reset-");
+    const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
+    const agentHandle = openOpenClawAgentDatabase({ env, agentId: "main" });
+    const db = agentHandle.db as DatabaseSync;
+    const now = Date.now();
+
+    db.prepare(
+      `INSERT OR IGNORE INTO session_nodes(session_key, current_session_id, entry_json, entry_valid, updated_at, owner_lineage_id)
+       VALUES ('agent:main:reset-test', 's-reset-1', '{"sessionId":"s-reset-1","updatedAt":1000,"lifecycleRevision":"rev-1"}', 1, ?, 'lin-r1')`,
+    ).run(now);
+    db.prepare(
+      `INSERT OR IGNORE INTO session_recipient_authority(session_key, epoch, created_at, updated_at)
+       VALUES ('agent:main:reset-test', 'ep-r1', ?, ?)`,
+    ).run(now, now);
+
+    // 1. Interposed adoption during pending compaction transition MUST be fenced ('pending_transition')
+    beginSessionTransitionJournal(db, {
+      intentId: "compact-1",
+      agentId: "main",
+      sessionKey: "agent:main:reset-test",
+      kind: "compaction",
+      predecessorSessionId: "s-reset-1",
+      predecessorLifecycleRevision: "rev-1",
+      predecessorRecipientEpoch: "ep-r1",
+      now,
+    });
+    const lease1 = acquireAgentDeliveryLease(db, {
+      entryId: "e_interposed",
+      turnRunId: "T_INT",
+      leaseTtlMs: 30_000,
+      now,
+    });
+    const blocked = commitDeliveryAdoptionInAgentDatabase(db, {
+      entryId: "e_interposed",
+      rootEntryId: "e_interposed",
+      sourceRecordId: null,
+      originSummaryJson: "{}",
+      turnRunId: "T_INT",
+      fencingGeneration: lease1.fencingGeneration,
+      bootEpoch: 1,
+      agentId: "main",
+      sessionKey: "agent:main:reset-test",
+      ownerLineageId: "lin-r1",
+      recoveryPrincipalId: "owner-A",
+      authorityEpoch: 1,
+      adoptedSessionId: "s-reset-1",
+      adoptedLifecycleRevision: "rev-1",
+      expectedRecipientEpoch: "ep-r1",
+      payloadJson: '{"text":"interposed"}',
+      now,
+    });
+    expect(blocked).toEqual({ adopted: false, reason: "pending_transition" });
+
+    // 2. Abort leaves no rotation; after abort, adoption succeeds cleanly on s-reset-1
+    expect(abortSessionTransitionJournal(db, "compact-1")).toBe(true);
+    expect(
+      commitSessionTransitionJournal(db, {
+        intentId: "compact-1",
+        committedSessionId: "s-reset-2",
+        committedLifecycleRevision: "rev-2",
+        committedRecipientEpoch: "ep-r1",
+      }),
+    ).toBe(false);
+
+    const lease2 = acquireAgentDeliveryLease(db, {
+      entryId: "e_after_abort",
+      turnRunId: "T_AFTER_ABORT",
+      leaseTtlMs: 30_000,
+      now: now + 10,
+    });
+    const ok = commitDeliveryAdoptionInAgentDatabase(db, {
+      entryId: "e_after_abort",
+      rootEntryId: "e_after_abort",
+      sourceRecordId: null,
+      originSummaryJson: "{}",
+      turnRunId: "T_AFTER_ABORT",
+      fencingGeneration: lease2.fencingGeneration,
+      bootEpoch: 1,
+      agentId: "main",
+      sessionKey: "agent:main:reset-test",
+      ownerLineageId: "lin-r1",
+      recoveryPrincipalId: "owner-A",
+      authorityEpoch: 1,
+      adoptedSessionId: "s-reset-1",
+      adoptedLifecycleRevision: "rev-1",
+      expectedRecipientEpoch: "ep-r1",
+      payloadJson: '{"text":"staged before reset"}',
+      now: now + 10,
+    });
+    expect(ok).toEqual({ adopted: true });
+
+    // 3. Real deleteSessionEntryRows (reset Rule A) scrubs agent_staged_delivery_inputs,
+    //    marks not_sent adoption fenced_reset_rule_a, and commits a reset_rule_a journal row!
+    deleteSessionEntryRows(agentHandle, "agent:main:reset-test", {
+      deleteOwnedWindows: true,
+      validatedEntry: {
+        sessionId: "s-reset-1",
+        updatedAt: now,
+        lifecycleRevision: "rev-1",
+      },
+    });
+    const stagedCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM agent_staged_delivery_inputs WHERE session_key = 'agent:main:reset-test'`,
+        )
+        .get() as { c: number }
+    ).c;
+    expect(stagedCount).toBe(0);
+    const adoptionState = (
+      db
+        .prepare(
+          `SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e_after_abort'`,
+        )
+        .get() as { dispatch_state: string }
+    ).dispatch_state;
+    expect(adoptionState).toBe("fenced_reset_rule_a");
+    const resetJournal = db
+      .prepare(
+        `SELECT status FROM session_transition_journal WHERE session_key = 'agent:main:reset-test' AND kind = 'reset'`,
+      )
+      .get() as { status: string } | undefined;
+    expect(resetJournal?.status).toBe("committed");
+  });
 });
