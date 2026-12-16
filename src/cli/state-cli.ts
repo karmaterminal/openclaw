@@ -65,15 +65,18 @@ function parseCapturedEffectiveEnvFile(envFilePath: string): ParsedEnvResult {
       !parsed ||
       typeof parsed !== "object" ||
       Array.isArray(parsed) ||
+      // SAFETY: Guarded above as a non-null, non-array object before reading the format field.
       (parsed as Record<string, unknown>).format !== "effective_unit_env_v1"
     ) {
       return { ok: false, error: "unsupported_service_env_format" };
     }
+    // SAFETY: Guarded above as a non-null, non-array object with format === "effective_unit_env_v1".
     const rawEnv = (parsed as Record<string, unknown>).env;
     if (!rawEnv || typeof rawEnv !== "object" || Array.isArray(rawEnv)) {
       return { ok: false, error: "unsupported_service_env_format" };
     }
     const out: NodeJS.ProcessEnv = {};
+    // SAFETY: Guarded immediately above as a non-null, non-array object.
     for (const [k, v] of Object.entries(rawEnv as Record<string, unknown>)) {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(k) || typeof v !== "string") {
         return { ok: false, error: "unsupported_service_env_format" };
@@ -108,6 +111,7 @@ function readBuildInfoCommit(): string | null {
   }
   const buildInfoPath = path.join(packageRoot, "dist", "build-info.json");
   try {
+    // SAFETY: dist/build-info.json is a JSON object whose optional commit field is type-checked below.
     const parsed = JSON.parse(fs.readFileSync(buildInfoPath, "utf8")) as { commit?: unknown };
     return typeof parsed?.commit === "string" && parsed.commit.trim().length > 0
       ? parsed.commit.trim().toLowerCase()

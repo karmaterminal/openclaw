@@ -145,9 +145,9 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     expect(paths.has(path.join(sessDir, "openclaw-agent.sqlite"))).toBe(true);
     expect(paths.has(path.join(sessDir, "openclaw-agent.main.sqlite"))).toBe(true);
     // ACP extra shares the explicit session.store rather than inventing agents/extra/agent/openclaw-agent.sqlite.
-    expect(paths.has(path.join(stateDir, "agents", "extra", "agent", "openclaw-agent.sqlite"))).toBe(
-      false,
-    );
+    expect(
+      paths.has(path.join(stateDir, "agents", "extra", "agent", "openclaw-agent.sqlite")),
+    ).toBe(false);
 
     // Read-only guarantee: NO database or state/agents directory created.
     expect(fs.existsSync(path.join(stateDir, "state"))).toBe(false);
@@ -176,10 +176,10 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     });
 
     const privOut = path.join(root, "priv.json");
-    const unresolved = runBuiltCli(
-      ["state", "store-paths", "--json", "--private-out", privOut],
-      { OPENCLAW_STATE_DIR: stateDir, HOME: root },
-    );
+    const unresolved = runBuiltCli(["state", "store-paths", "--json", "--private-out", privOut], {
+      OPENCLAW_STATE_DIR: stateDir,
+      HOME: root,
+    });
     expect(unresolved.status).toBe(1);
     expect(unresolved.stdout).not.toContain(stateDir);
     expect(unresolved.stdout).not.toContain("MISSING_STORE_VAR_D32");
