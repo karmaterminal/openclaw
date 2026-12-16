@@ -129,6 +129,7 @@ export function createQueuedDeliveryOwner(
       record: QueuedDeliveryFailureRecorder,
       error: string,
       ambiguousTransportError?: true,
+      confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"],
     ): Promise<void> {
       owner.signal?.throwIfAborted();
       // Internal transitions retain captured state; caller-supplied recorders keep their public arguments.
@@ -145,6 +146,7 @@ export function createQueuedDeliveryOwner(
             owner.claimId,
             context,
             ambiguousTransportError,
+            confirmedPayloadIds,
           )
         : record(owner.queueId, error, owner.stateDir, owner.claimId);
     },

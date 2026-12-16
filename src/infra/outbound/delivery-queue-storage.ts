@@ -277,10 +277,18 @@ function deliveryFailureRecorder(kind: "fail" | "fail-before-send" | "fail-after
     expectedPlatformSendAttemptId?: string | null,
     context?: DeliveryQueueStateContext,
     ambiguousTransportError?: true,
+    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"],
   ): Promise<void> => {
     await executeDeliveryQueueOperation(context, stateDir, {
       type: "deliveryQueue.mutateOutbound",
-      input: { kind, id, error, expectedPlatformSendAttemptId, ambiguousTransportError },
+      input: {
+        kind,
+        id,
+        error,
+        expectedPlatformSendAttemptId,
+        ambiguousTransportError,
+        ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
+      },
     });
   };
 }
