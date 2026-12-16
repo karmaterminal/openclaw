@@ -23,6 +23,7 @@ import {
 import type { AgentDatabaseAdmissionRestriction } from "../../state/openclaw-agent-execution-domain.js";
 import { OPENCLAW_SQLITE_BUSY_TIMEOUT_MS } from "../../state/openclaw-state-db-contract.js";
 import type { SessionAccessScope } from "./session-accessor.sqlite-contract.js";
+import { readExactSessionEntryRow } from "./session-accessor.sqlite-entry-read.js";
 import { updatePreparedSessionProfileInvolvement } from "./session-accessor.sqlite-involvement.worker.js";
 import { assignSessionOwner } from "./session-accessor.sqlite-owner.js";
 import { readSqliteSessionParticipantProjection } from "./session-accessor.sqlite-participant-projection.js";
@@ -93,12 +94,31 @@ export function bindSqliteWorkerBackend(
         throw new Error("Session collaboration target changed its database owner");
       }
       scope.storePath = context.databasePath;
+      const noticeTarget = () => {
+        const database = workerDatabase(scope);
+        const entry = readExactSessionEntryRow(database, scope.sessionKey, "list")?.entry;
+        const actor = entry?.owner?.actor;
+        if (!actor?.id || !entry?.lifecycleRevision) {
+          return undefined;
+        }
+        return {
+          agentId: scope.agentId ?? database.agentId,
+          sessionKey: scope.sessionKey,
+          storePath: context.databasePath,
+          lifecycleRevision: entry.lifecycleRevision,
+          ownerType: actor.type,
+          ownerId: actor.id,
+        };
+      };
       if (command.type === "authority.read") {
         // Continuation: the caller holds writer admission, so no accepted write is in flight.
-        return readSessionRecipientAuthorityEpochInDatabase(
+        const record = readSessionRecipientAuthorityEpochInDatabase(
           workerDatabase(scope),
           scope.sessionKey,
         );
+        return command.input.noticeTarget && record.state === "present"
+          ? { ...record, noticeTarget: noticeTarget() }
+          : record;
       }
       if (command.type === "category.prepare") {
         const database = workerDatabase(scope);
@@ -173,10 +193,13 @@ export function bindSqliteWorkerBackend(
           () => {
             const captured = captureSessionRowChanges(db, () => {
               if (command.type === "authority.capture") {
-                return captureSessionRecipientAuthorityInTransaction(
+                const authority = captureSessionRecipientAuthorityInTransaction(
                   workerDatabase(scope),
                   scope.sessionKey,
                 );
+                return command.input.noticeTarget
+                  ? { ...authority, noticeTarget: noticeTarget() }
+                  : authority;
               }
               if (command.type === "involvement") {
                 involvementResult = updatePreparedSessionProfileInvolvement(

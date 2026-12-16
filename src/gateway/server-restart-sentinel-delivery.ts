@@ -15,6 +15,7 @@ import {
 import type { SessionRecipientAuthority } from "../config/sessions/session-recipient-authority-types.js";
 import {
   type ContinuationReturnWake,
+  holdSessionDeliveryNotice,
   SessionDeliveryDeadLetteredError,
   SessionDeliveryDeferredError,
   type QueuedSessionDelivery,
@@ -192,6 +193,27 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     return;
   }
   const isContinuationReturn = params.entry.idempotencyKey?.startsWith("continuation-return:");
+  const isInterruptedNotice =
+    params.entry.idempotencyKey?.startsWith("continuation-spawn-interrupted:") === true;
+  const holdNotice = async (): Promise<never> => {
+    await holdSessionDeliveryNotice(params.entry.id, params.queueContext);
+    throw new SessionDeliveryDeferredError("Interruption notice held for authorized review", {
+      heldByOwner: true,
+    });
+  };
+  if (isInterruptedNotice) {
+    const target = params.entry.recipientAuthority?.noticeTarget;
+    if (
+      !target ||
+      target.sessionKey !== params.entry.sessionKey ||
+      target.agentId !== params.entry.agentId ||
+      !params.entry.awaitPromptAdoption ||
+      (params.entry.expectedRequesterOccurrence &&
+        target.lifecycleRevision !== params.entry.expectedRequesterOccurrence.lifecycleRevision)
+    ) {
+      return await holdNotice();
+    }
+  }
   // A continuation return settles only on prompt adoption, whether or not it
   // carries recipient authority; rows written before that rule replay the same way.
   const awaitsTurnAdoption = params.entry.awaitPromptAdoption === true || isContinuationReturn;
@@ -262,44 +284,11 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     });
   }
   const expectedRequesterOccurrence = params.entry.expectedRequesterOccurrence;
-  const isInterruptedNotice =
-    params.entry.idempotencyKey?.startsWith("continuation-spawn-interrupted:") === true;
   if (
-    expectedRequesterOccurrence
-      ? !entry || !isSameSessionOccurrence(entry, expectedRequesterOccurrence)
-      : isInterruptedNotice
+    !isInterruptedNotice &&
+    expectedRequesterOccurrence &&
+    (!entry || !isSameSessionOccurrence(entry, expectedRequesterOccurrence))
   ) {
-    const recordPrefix = "continuation-spawn-interrupted:record:";
-    if (params.entry.idempotencyKey?.startsWith(recordPrefix)) {
-      const recordId = params.entry.idempotencyKey.slice(recordPrefix.length);
-      if (recordId) {
-        try {
-          const [
-            { listContinuationRecords, updateContinuationRecords },
-            { REFUSED_INTERRUPTED_NOTICE_PHASE },
-          ] = await Promise.all([
-            import("../auto-reply/continuation/custody/custody-store.js"),
-            import("../auto-reply/continuation/delegate-spawn-interrupted.js"),
-          ]);
-          const [custodyRecord] = await listContinuationRecords({ recordIds: [recordId] });
-          if (custodyRecord && custodyRecord.phase !== REFUSED_INTERRUPTED_NOTICE_PHASE) {
-            await updateContinuationRecords(
-              [
-                {
-                  recordId: custodyRecord.recordId,
-                  ownerSessionKey: custodyRecord.ownerSessionKey,
-                  expectedRevision: custodyRecord.revision,
-                  patch: { phase: REFUSED_INTERRUPTED_NOTICE_PHASE },
-                },
-              ],
-              { now: Date.now() },
-            );
-          }
-        } catch {
-          // Best-effort hold marker; dead-lettering below still prevents delivery.
-        }
-      }
-    }
     refuseStaleAuthorityReplay({
       sessionKey: canonicalKey,
       agentId: params.entry.agentId ?? agentId,
@@ -319,6 +308,9 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     recipientAuthority &&
     !(await isSessionRecipientAuthorityCurrentInWorker(authorityScope, recipientAuthority))
   ) {
+    if (isInterruptedNotice) {
+      return await holdNotice();
+    }
     refuseStaleAuthorityReplay({
       sessionKey: canonicalKey,
       agentId: params.entry.agentId ?? agentId,
@@ -367,6 +359,9 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     });
   }
   if (replayed === "stale-authority") {
+    if (isInterruptedNotice) {
+      return await holdNotice();
+    }
     refuseStaleAuthorityReplay({
       sessionKey: canonicalKey,
       agentId: wake.agentId,

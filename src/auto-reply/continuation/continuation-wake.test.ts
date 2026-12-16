@@ -34,7 +34,12 @@ import {
   setContinuationTracer,
   type StartSpanOptions,
 } from "../../infra/continuation-tracer.js";
-import { loadPendingSessionDelivery } from "../../infra/session-delivery-queue-storage.js";
+import { pruneDeliveryQueueTombstoneAges } from "../../infra/delivery-queue-sqlite-bound.js";
+import {
+  enqueueSessionDelivery,
+  loadPendingSessionDeliveries,
+  loadPendingSessionDelivery,
+} from "../../infra/session-delivery-queue-storage.js";
 import { isDeliveryAdoptionClaimed } from "../../infra/system-event-delivery-claims.js";
 import { resolveSystemEventQueueKey } from "../../infra/system-event-ownership.js";
 import {
@@ -141,6 +146,43 @@ await Promise.all([
 
 const AGENT_ID = "main";
 const ROUTE = { channel: "telegram", to: "-100001", accountId: "default" };
+
+it("keeps an unbound interruption open with its payload through recovery and receipt expiry", async () => {
+  await withWakeFixture("held-interruption", async ({ sessionKey, prompts }) => {
+    answerTurns(prompts, "NO_REPLY");
+    const queueContext = captureOpenClawStateWorkerContext();
+    const text = "unfinished work";
+    const id = await enqueueSessionDelivery(
+      {
+        kind: "systemEvent",
+        sessionKey,
+        text,
+        awaitPromptAdoption: true,
+        idempotencyKey: "continuation-spawn-interrupted:queue-entry:older",
+      },
+      queueContext,
+    );
+    const recover = () =>
+      recoverPendingProducedSessionDeliveries({
+        deps: {} as never,
+        queueContext,
+        log: { info() {}, warn() {}, error() {} },
+      });
+    await recover();
+    const { db } = openOpenClawStateDatabase();
+    pruneDeliveryQueueTombstoneAges(db, Date.now() + 31 * 86400000);
+    const retained = db
+      .prepare(
+        "SELECT status, session_key, entry_json FROM delivery_queue_entries WHERE queue_name = 'session' AND id = ?",
+      )
+      .get(id);
+    expect(retained).toMatchObject({ status: "held", session_key: sessionKey });
+    expect(JSON.parse(String(retained?.entry_json))).toMatchObject({ text, id });
+    await expect(recover()).resolves.toMatchObject({ recovered: 0, failed: 0, held: 1 });
+    await settleContinuationWakesForTest();
+    expect(prompts).toEqual([]);
+  });
+});
 
 afterEach(() => {
   failingAcks.clear();
@@ -328,6 +370,136 @@ function operatorMessage(sessionKey: string): MsgContext {
     CommandAuthorized: true,
   };
 }
+
+it.for(["compact", "reset", "handover", "delete-recreate", "revoke-before-adopt"] as const)(
+  "admits an elected interruption only to its bound recipient across %s",
+  async (schedule, { signal }) => {
+    await withWakeFixture(`interruption-${schedule}`, async ({ sessionKey, sendText }) => {
+      const { getRuntimeConfig } = await import("../../config/config.js");
+      const { enqueuePendingDelegate, consumePendingDelegates } =
+        await import("./delegate-store.js");
+      const { terminalizeInterruptedDelegateClaim } =
+        await import("./delegate-spawn-interrupted.js");
+      const { acceptCompactionSuccessor } =
+        await import("../../agents/embedded-agent-runner/compaction-successor.js");
+      const { prepareFormattedSystemEvents } = await import("../reply/session-system-events.js");
+      const { resolveFinalSystemEventAdoption } =
+        await import("../reply/session-system-event-adoption.js");
+      const ctx = captureOpenClawStateWorkerContext();
+      const cfg = getRuntimeConfig();
+      const scope = {
+        agentId: AGENT_ID,
+        sessionKey,
+        storePath: resolveSessionStorePathCore(cfg.session?.store, { agentId: AGENT_ID }),
+      };
+      const setOwner = (id: string) =>
+        assignSessionOwner(scope, {
+          owner: { type: "human", id },
+          assignedBy: { type: "human", id: "operator" },
+        });
+      setOwner("original");
+      const task = `interrupted-${schedule}-payload`;
+      const inputs: boolean[] = [];
+      runEmbeddedAgentMock.mockImplementation(async (p) => {
+        await admitWokenTurn(p);
+        inputs.push([p.prompt, p.currentInboundContext?.text].some((v) => v?.includes(task)));
+        return silentTerminal();
+      });
+      await enqueuePendingDelegate(sessionKey, { task });
+      const [claim] = await consumePendingDelegates(sessionKey);
+      expect(await terminalizeInterruptedDelegateClaim(expectDefined(claim, "elected claim"))).toBe(
+        true,
+      );
+      resetContinuationWakesForTest();
+      const notice = (await loadPendingSessionDeliveries(ctx)).find(
+        (r) => r.kind === "systemEvent" && r.text.includes(task),
+      );
+      expect(notice).toMatchObject({
+        recipientAuthority: { noticeTarget: { ownerId: "original", sessionKey } },
+      });
+      const old = expectDefined(await readSessionEntryInWorker(scope), "original occurrence");
+      if (schedule === "revoke-before-adopt") {
+        const prepared = await prepareFormattedSystemEvents({
+          ...scope,
+          cfg,
+          isMainSession: false,
+          isNewSession: false,
+        });
+        expect(prepared.managedDeliveries.map((d) => d.id)).toContain(notice?.id);
+        setOwner("replacement");
+        const verdict = await resolveFinalSystemEventAdoption({ prepared: [prepared] });
+        expect(verdict.kind).toBe("settle-stale");
+        if (verdict.kind !== "settle-stale") {
+          throw new Error("Missing refusal");
+        }
+        await verdict.settle();
+        const refused = await resolveFinalSystemEventAdoption({ prepared: [prepared] });
+        expect(refused).toMatchObject({ kind: "adopted", blocks: [] });
+      } else {
+        resetSystemEventsForTest();
+        if (schedule === "compact") {
+          await acceptCompactionSuccessor({
+            currentTarget: { ...scope, sessionId: old.sessionId },
+            expectedEntry: {
+              sessionId: old.sessionId,
+              lifecycleRevision: old.lifecycleRevision,
+              activeWriterRunId: undefined,
+            },
+            assertActive() {},
+            config: cfg,
+            result: {
+              ok: true,
+              compacted: true,
+              result: { sessionId: "compacted", tokensBefore: 100, tokensAfter: 40 },
+            },
+          });
+        } else if (schedule === "delete-recreate") {
+          await deleteSessionEntryLifecycle({
+            ...scope,
+            archiveTranscript: false,
+            target: { canonicalKey: sessionKey, storeKeys: [sessionKey] },
+          });
+          await replaceSessionEntry(scope, {
+            sessionId: old.sessionId,
+            lifecycleRevision: old.lifecycleRevision,
+            updatedAt: Date.now(),
+          });
+          setOwner("replacement");
+        } else if (schedule === "reset") {
+          const { resetSessionEntryLifecycle } =
+            await import("../../config/sessions/session-accessor.js");
+          await resetSessionEntryLifecycle({
+            ...scope,
+            target: { canonicalKey: sessionKey, storeKeys: [sessionKey] },
+            resetBoundary: { context: "clear", reason: "reset", cwd: scope.storePath },
+            buildNextEntry: () => ({
+              ...old,
+              lifecycleRevision: "after-reset",
+              updatedAt: Date.now(),
+            }),
+          });
+        } else {
+          setOwner("replacement");
+        }
+      }
+      const recover = () =>
+        recoverPendingProducedSessionDeliveries({ deps: {}, queueContext: ctx });
+      await recover();
+      await withinTest(settleContinuationWakesForTest(), signal);
+      await recover();
+      await withinTest(settleContinuationWakesForTest(), signal);
+      const final = await recover();
+      expect(inputs, `remaining held notices: ${final.held}`).toEqual(
+        schedule === "compact" ? [true] : [],
+      );
+      if (schedule !== "compact") {
+        expect(final).toMatchObject({ held: 1, recovered: 0 });
+        expect(JSON.stringify(await readStoredUserRows(sessionKey))).not.toContain(task);
+        expect(sendText).not.toHaveBeenCalled();
+      }
+    });
+  },
+);
 
 /** The session's user rows as sessions.get returns them: its unprojected stored-transcript read. */
 async function readStoredUserRows(sessionKey: string): Promise<StoredUserRow[]> {

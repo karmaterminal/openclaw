@@ -109,7 +109,14 @@ export async function deliverOwedDelegateNotice(
     );
     return undefined;
   }
-  const loadOwnerOccurrenceMatches = (): boolean => {
+  const notice = buildContinuationSpawnInterruptedNotice({
+    sessionKey: record.ownerSessionKey,
+    source: interruptedNoticeSource(record),
+    task: state?.task ?? "",
+    expectedRequesterOccurrence: capturedOccurrence,
+    recipientAuthority: state?.recipientAuthorityBinding?.interruptionRequester,
+  });
+  const legacyOccurrenceMatches = (): boolean => {
     let currentEntry: { sessionId?: string; lifecycleRevision?: string } | undefined;
     try {
       const agentId = options.ownerAgentId ?? parseAgentSessionKey(record.ownerSessionKey)?.agentId;
@@ -139,20 +146,13 @@ export async function deliverOwedDelegateNotice(
       ),
     );
   };
-  if (!loadOwnerOccurrenceMatches()) {
+  if (!notice.recipientAuthority && !legacyOccurrenceMatches()) {
     log.warn(
       `[continuation:delegate-spawn-interrupted-notice-held] flowId=${record.recordId} session=${record.ownerSessionKey} holding owed notice because requester occurrence changed or is unreadable`,
     );
     return undefined;
   }
-  const task = state?.task ?? "";
   const now = Date.now();
-  const notice = buildContinuationSpawnInterruptedNotice({
-    sessionKey: record.ownerSessionKey,
-    source: interruptedNoticeSource(record),
-    task,
-    expectedRequesterOccurrence: capturedOccurrence,
-  });
   const { bound } = prepareSessionDeliveryEnqueue(notice, now);
   let settled: Awaited<ReturnType<typeof settleContinuationNotice>>;
   try {
@@ -164,13 +164,15 @@ export async function deliverOwedDelegateNotice(
         notice: bound,
         now,
       },
-      {
-        assertBeforeCommit: () => {
-          if (!loadOwnerOccurrenceMatches()) {
-            throw new StaleRequesterOccurrenceError();
-          }
-        },
-      },
+      notice.recipientAuthority
+        ? undefined
+        : {
+            assertBeforeCommit: () => {
+              if (!legacyOccurrenceMatches()) {
+                throw new StaleRequesterOccurrenceError();
+              }
+            },
+          },
     );
   } catch (err) {
     if (err instanceof StaleRequesterOccurrenceError) {
@@ -187,16 +189,15 @@ export async function deliverOwedDelegateNotice(
   log.info(
     `[continuation:delegate-spawn-interrupted-notice] flowId=${record.recordId} session=${record.ownerSessionKey} deliveryId=${settled.entryId}`,
   );
-  if (notice.kind === "systemEvent" && loadOwnerOccurrenceMatches()) {
-    await surfaceDurableContinuationNotice({
-      entryId: settled.entryId,
-      entryStatus: settled.entryStatus,
-      sessionKey: record.ownerSessionKey,
-      ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
-      text: notice.text,
-      reason: "continuation-delegate-spawn-interrupted",
-    });
-  }
+  await surfaceDurableContinuationNotice({
+    entryId: settled.entryId,
+    entryStatus: settled.entryStatus,
+    sessionKey: record.ownerSessionKey,
+    ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
+    text: notice.text,
+    reason: "continuation-delegate-spawn-interrupted",
+    interruption: { authority: notice.recipientAuthority },
+  });
   return { entryId: settled.entryId, entryStatus: settled.entryStatus };
 }
 

@@ -147,10 +147,11 @@ async function handOffContinuationWake(wake: PendingWake): Promise<void> {
   const bound = pending.filter((event) => event.recipientAuthority);
   const stale: SystemEvent[] = [];
   const occurrences: SystemEvent[] = [];
+  const claimed: SystemEvent[] = [];
   let adopted = false;
   const releaseUnadopted = () => {
     if (!adopted) {
-      for (const event of occurrences) {
+      for (const event of claimed) {
         releaseSystemEventDeliveryAdoption(event, { settled: false });
       }
     }
@@ -178,10 +179,24 @@ async function handOffContinuationWake(wake: PendingWake): Promise<void> {
         if (occurrences.length === 0) {
           return;
         }
+        if (occurrences.some((event) => event.recipientAuthority?.noticeTarget)) {
+          receipt = enqueueSessionEventForHost("A continuation notice is waiting.", {
+            agentId: wake.agentId,
+            sessionKey: wake.sessionKey,
+            source: "continuation",
+            guardedNoticeSelection: occurrences,
+            ...(wake.silent ? { deliver: false, replyExpectation: "optional" as const } : {}),
+            onAdopted: () => {
+              adopted = true;
+            },
+          });
+          return;
+        }
         // While the handed-off turn owns these rows, a scheduler retry or replay must not queue
         // them again; an adopted row keeps a lease-long tombstone, a refused one becomes free.
         for (const event of occurrences) {
           claimSystemEventDeliveryAdoption(event);
+          claimed.push(event);
         }
         try {
           receipt = enqueueSessionEventForHost(occurrences.map((event) => event.text).join("\n"), {

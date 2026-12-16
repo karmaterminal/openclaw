@@ -11,6 +11,8 @@ import {
 import { formatErrorMessage } from "./errors.js";
 import {
   completeSessionDelivery,
+  countHeldSessionNotices,
+  holdSessionDeliveryNotice,
   failSessionDelivery,
   loadPendingSessionDelivery,
   loadPendingSessionDeliveries,
@@ -112,6 +114,17 @@ async function processPendingSessionDelivery(opts: {
   onFailed?: (entry: QueuedSessionDelivery, errMsg: string) => void;
 }) {
   const { entry, context } = opts;
+  const maxRetries = entry.maxRetries ?? MAX_SESSION_DELIVERY_RETRIES;
+  if (
+    entry.kind === "systemEvent" &&
+    entry.idempotencyKey?.startsWith("continuation-spawn-interrupted:") &&
+    (!entry.recipientAuthority?.noticeTarget ||
+      entry.settlementOutcome === "moved-to-failed" ||
+      (entry.retryCount >= maxRetries && !entry.acknowledgedAt))
+  ) {
+    await holdSessionDeliveryNotice(entry.id, context.queueContext);
+    return { status: "deferred" };
+  }
   const pendingSettlementOutcome = resolvePendingSettlementOutcome(entry);
   if (pendingSettlementOutcome) {
     const finalized = await finalizeSessionDeliverySettlement({
@@ -121,7 +134,6 @@ async function processPendingSessionDelivery(opts: {
     });
     return { status: pendingSettlementOutcome, finalized };
   }
-  const maxRetries = entry.maxRetries ?? MAX_SESSION_DELIVERY_RETRIES;
   const canReconcileStartedAgentAttempt =
     entry.kind === "agentTurn" &&
     entry.deliveryStartedAt !== undefined &&
@@ -312,7 +324,7 @@ export async function recoverPendingSessionDeliveries(opts: {
   queueContext: OpenClawStateWorkerContext;
   maxRecoveryMs?: number;
   maxEnqueuedAt?: number;
-}): Promise<DeliveryRecoverySummary> {
+}): Promise<DeliveryRecoverySummary & { held: number }> {
   // Turns prepared before this recovery belong to an earlier gateway lifetime;
   // their adoption claims must not keep replay from re-queueing those rows.
   releaseSystemEventDeliveryAdoptionClaims(opts.queueContext.environment.OPENCLAW_STATE_DIR);
@@ -322,7 +334,10 @@ export async function recoverPendingSessionDeliveries(opts: {
       (opts.maxEnqueuedAt == null || entry.enqueuedAt <= opts.maxEnqueuedAt),
   );
   if (pending.length === 0) {
-    return createEmptyDeliveryRecoverySummary();
+    return {
+      ...createEmptyDeliveryRecoverySummary(),
+      held: await countHeldSessionNotices(opts.queueContext),
+    };
   }
 
   const summary = createEmptyDeliveryRecoverySummary();
@@ -382,5 +397,5 @@ export async function recoverPendingSessionDeliveries(opts: {
     },
   });
 
-  return summary;
+  return { ...summary, held: await countHeldSessionNotices(opts.queueContext) };
 }

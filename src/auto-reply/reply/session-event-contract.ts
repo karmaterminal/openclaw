@@ -144,6 +144,7 @@ export type SessionEventOptions = {
   onAdopted?: () => void | Promise<void>;
   /** Transfer exact queued occurrences into one ordinary turn without duplicating them. */
   occurrences?: readonly SystemEvent[];
+  guardedNoticeSelection?: readonly SystemEvent[];
   scheduledAutomation?: ScheduledSessionAutomation;
   /** Failed promotion retains an existing passive occurrence until ordinary adoption begins. */
   preserveOccurrenceOnRejection?: true;

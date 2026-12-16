@@ -427,6 +427,20 @@ describe("restart recovery of queued continuation deliveries", () => {
   });
 
   it("post-compaction queue-entry interrupted notice carries sourceSessionId+sourceLifecycleRevision and replays to unchanged original requester", async () => {
+    const { createContinuationRecipientAuthorityBinding } =
+      await import("../auto-reply/continuation/recipient-authority-binding.js");
+    const sessionKey = "agent:main:main";
+    const scope = { agentId: "main", sessionKey };
+    await upsertSessionEntryCore(scope, {
+      sessionId: "orig-s1",
+      lifecycleRevision: "orig-r1",
+      updatedAt: 1,
+    });
+    const owner = { type: "human" as const, id: "original" };
+    assignSessionOwner(scope, { owner, assignedBy: owner });
+    const recipientAuthorityBinding = await createContinuationRecipientAuthorityBinding({
+      requesterSessionKey: sessionKey,
+    });
     const { enqueueQueueEntryInterruptedNotice } =
       await import("../auto-reply/reply/post-compaction-delegate-acceptance.js");
     const { loadPendingSessionDeliveries } =
@@ -437,7 +451,8 @@ describe("restart recovery of queued continuation deliveries", () => {
       entry: {
         id: "pc-entry-unchanged-1",
         kind: "postCompactionDelegate",
-        sessionKey: "agent:main:main",
+        sessionKey,
+        recipientAuthorityBinding,
         sourceSessionId: "orig-s1",
         sourceLifecycleRevision: "orig-r1",
         task: "post-compaction unchanged owner task",
@@ -463,11 +478,16 @@ describe("restart recovery of queued continuation deliveries", () => {
       storeKeys: ["agent:main:main"],
       legacyKey: undefined,
     });
-    await deliverQueuedSessionDelivery({
-      deps: {} as never,
-      stateDir: testState.stateDir,
-      entry: noticeRow!,
-    }).catch(() => undefined);
+    await expect(
+      deliverQueuedSessionDelivery({
+        deps: {} as never,
+        stateDir: testState.stateDir,
+        entry: noticeRow!,
+      }),
+    ).rejects.toMatchObject({
+      name: "SessionDeliveryDeferredError",
+      awaitingAdoptionInMemory: true,
+    });
     expect(mocks.enqueueSystemEvent).toHaveBeenCalledTimes(1);
   });
 

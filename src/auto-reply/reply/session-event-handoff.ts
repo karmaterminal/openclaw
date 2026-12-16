@@ -69,6 +69,7 @@ import {
   settleSessionEventAttempt,
   type SessionEventReadmission,
 } from "./session-event-terminal.js";
+import { withReplySystemEventContext } from "./system-event-session-key.js";
 
 export { assertSessionEventTargetCurrent, captureSessionEventTargetForHost };
 export { combineSessionEventTargetsForHost } from "./session-event-target.js";
@@ -548,6 +549,16 @@ export function enqueueSessionEventForHost(
           },
         ),
         ...resolveSessionEventReplyOptions(options),
+        ...(options.guardedNoticeSelection
+          ? withReplySystemEventContext(
+              {},
+              {
+                sessionKey,
+                events: options.guardedNoticeSelection,
+                requireDelivery: true,
+              },
+            )
+          : {}),
         operatorAuthority: options.scheduledAutomation?.operatorAuthority ?? operatorAuthority,
         admittedSessionSettings: settings,
         toolsAllow,

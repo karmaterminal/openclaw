@@ -37,14 +37,12 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
           lifecycleRevision: params.entry.sourceLifecycleRevision,
         }
       : undefined;
-  if (!expectedRequesterOccurrence) {
-    return;
-  }
   const notice = buildContinuationSpawnInterruptedNotice({
     sessionKey: params.entry.sessionKey,
     source: { kind: "queue-entry", entryId: params.entry.id },
     task: params.entry.task,
     expectedRequesterOccurrence,
+    recipientAuthority: params.entry.recipientAuthorityBinding?.interruptionRequester,
   });
   // Insert-if-absent under the entry-derived key: a redelivery after a crash
   // between this insert and the entry's settlement resolves to the same row.
@@ -52,13 +50,14 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
     notice,
     params.queueContext ?? captureContinuationQueueContext(),
   );
-  if (notice.kind === "systemEvent" && enqueued.status !== "unknown") {
+  if (enqueued.status !== "unknown") {
     await surfaceDurableContinuationNotice({
       entryId: enqueued.id,
       entryStatus: enqueued.status,
       sessionKey: params.entry.sessionKey,
       text: notice.text,
       reason: "continuation-delegate-spawn-interrupted",
+      interruption: { authority: notice.recipientAuthority },
       ...(params.queueContext ? { queueContext: params.queueContext } : {}),
     });
   }

@@ -1,15 +1,32 @@
 import crypto from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { SessionVisibility } from "../../../packages/gateway-protocol/src/index.js";
 
 const SessionRecipientAuthorityEpochSchema = z.string().uuid();
 
-export type SessionRecipientAuthority = { state: "bound"; epoch: string };
+const NoticeTargetSchema = z
+  .object({
+    agentId: z.string().min(1),
+    sessionKey: z.string().min(1),
+    storePath: z.string().min(1),
+    lifecycleRevision: z.string().min(1),
+    ownerType: z.string().min(1),
+    ownerId: z.string().min(1),
+  })
+  .strict();
+export type InterruptedNoticeTarget = z.infer<typeof NoticeTargetSchema>;
+export type SessionRecipientAuthority = {
+  state: "bound";
+  epoch: string;
+  noticeTarget?: InterruptedNoticeTarget;
+};
 
 export const SessionRecipientAuthoritySchema = z
   .object({
     state: z.literal("bound"),
     epoch: SessionRecipientAuthorityEpochSchema,
+    noticeTarget: NoticeTargetSchema.optional(),
   })
   .strict();
 
@@ -20,13 +37,14 @@ const ContinuationRecipientAuthorityRecipientSchema = z
   })
   .strict();
 
-export type ContinuationRecipientAuthorityBinding =
+export type ContinuationRecipientAuthorityBinding = (
   | { version: 1; selection: "pending"; fanoutMode: "tree" | "all" }
   | {
       version: 1;
       selection: "selected";
       recipients: { sessionKey: string; authority: SessionRecipientAuthority }[];
-    };
+    }
+) & { interruptionRequester?: SessionRecipientAuthority };
 
 export const ContinuationRecipientAuthorityBindingSchema: z.ZodType<ContinuationRecipientAuthorityBinding> =
   z
@@ -36,6 +54,7 @@ export const ContinuationRecipientAuthorityBindingSchema: z.ZodType<Continuation
           version: z.literal(1),
           selection: z.literal("pending"),
           fanoutMode: z.enum(["tree", "all"]),
+          interruptionRequester: SessionRecipientAuthoritySchema.optional(),
         })
         .strict(),
       z
@@ -43,6 +62,7 @@ export const ContinuationRecipientAuthorityBindingSchema: z.ZodType<Continuation
           version: z.literal(1),
           selection: z.literal("selected"),
           recipients: z.array(ContinuationRecipientAuthorityRecipientSchema).max(10_000),
+          interruptionRequester: SessionRecipientAuthoritySchema.optional(),
         })
         .strict(),
     ])
@@ -73,7 +93,13 @@ export type SessionRecipientAuthorityEpochState =
  * creates the row), `createdAt` that first insert, so `updatedAt > createdAt` proves an advance.
  */
 export type SessionRecipientAuthorityRecordState =
-  | { state: "present"; epoch: string; createdAt: number; updatedAt: number }
+  | {
+      state: "present";
+      epoch: string;
+      createdAt: number;
+      updatedAt: number;
+      noticeTarget?: InterruptedNoticeTarget;
+    }
   | { state: "missing" }
   | { state: "malformed" };
 
@@ -100,9 +126,13 @@ export function readSessionRecipientAuthorityEpoch(
 
 export function sessionRecipientAuthorityMatches(
   authority: SessionRecipientAuthority,
-  current: SessionRecipientAuthorityEpochState,
+  current: SessionRecipientAuthorityEpochState & { noticeTarget?: InterruptedNoticeTarget },
 ): boolean {
-  return current.state === "present" && current.epoch === authority.epoch;
+  return (
+    current.state === "present" &&
+    current.epoch === authority.epoch &&
+    (!authority.noticeTarget || isDeepStrictEqual(authority.noticeTarget, current.noticeTarget))
+  );
 }
 
 export function doesSessionVisibilityRestrictRecipientAuthority(

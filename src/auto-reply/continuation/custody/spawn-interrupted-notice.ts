@@ -5,6 +5,7 @@
 // custody record or queue entry that owed the notice, so every writer (the
 // Doctor import, recovery, the post-compaction drain) collapses onto one
 // session-delivery row for the same source.
+import type { SessionRecipientAuthority } from "../../../config/sessions/session-recipient-authority-types.js";
 import type { QueuedSessionDeliveryPayload } from "../../../infra/session-delivery-queue-storage.js";
 import { formatDelegateTaskForSystemEvent } from "../delegate-system-event.js";
 
@@ -40,7 +41,10 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   source: ContinuationSpawnInterruptedSource;
   task: string;
   expectedRequesterOccurrence?: { sessionId: string; lifecycleRevision: string };
-}): QueuedSessionDeliveryPayload {
+  recipientAuthority?: SessionRecipientAuthority;
+}): Extract<QueuedSessionDeliveryPayload, { kind: "systemEvent" }> {
+  const authority = params.recipientAuthority;
+  const target = authority?.noticeTarget;
   return {
     kind: "systemEvent",
     sessionKey: params.sessionKey,
@@ -54,6 +58,11 @@ export function buildContinuationSpawnInterruptedNotice(params: {
     idempotencyKey: sourceIdempotencyKey(params.source),
     // The row must outlive the in-memory event until the prompt adopts it.
     awaitPromptAdoption: true,
+    ...(target &&
+    target.sessionKey === params.sessionKey &&
+    target.lifecycleRevision === params.expectedRequesterOccurrence?.lifecycleRevision
+      ? { agentId: target.agentId, recipientAuthority: authority }
+      : {}),
     ...(params.expectedRequesterOccurrence
       ? { expectedRequesterOccurrence: params.expectedRequesterOccurrence }
       : {}),

@@ -8,6 +8,7 @@ import type {
 } from "../state/worker-operation-registry.js";
 import {
   type bindDeliveryQueueEntry,
+  type DeliveryQueueDatabase,
   deliveryQueueEntriesQuery,
   upsertBoundDeliveryQueueEntryInDatabase,
 } from "./delivery-queue-sqlite-bound.js";
@@ -25,7 +26,11 @@ import {
   updateDeliveryQueueEntryInDatabase,
 } from "./delivery-queue-sqlite.kernel.js";
 import type { DeliveryQueueStoredStatus } from "./delivery-queue-sqlite.kernel.js";
-import { executeSqliteQuerySync, executeSqliteQueryTakeFirstSync } from "./kysely-sync.js";
+import {
+  executeSqliteQuerySync,
+  executeSqliteQueryTakeFirstSync,
+  getNodeSqliteKysely,
+} from "./kysely-sync.js";
 import {
   hasOnlyGenericAttachmentRefs,
   scrubTerminalQueuedAttachments,
@@ -325,6 +330,43 @@ export const sessionDeliveryOperations = {
   },
   "sessionDelivery.load": (input: { id: string }, { open }) =>
     readSessionDeliveryResult(open(), input.id),
+  "sessionDelivery.holdNotice": ({ id }: { id: string }, { writeAdmitted }) =>
+    writeAdmitted(
+      (database) => {
+        const notice = readSessionDelivery(database, id);
+        if (!notice) {
+          return;
+        }
+        if (
+          notice.kind !== "systemEvent" ||
+          !notice.idempotencyKey?.startsWith("continuation-spawn-interrupted:")
+        ) {
+          throw new Error("Only an interruption notice can be held.");
+        }
+        executeSqliteQuerySync(
+          database.db,
+          getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+            .updateTable("delivery_queue_entries")
+            .set({ status: "held", updated_at: Date.now() })
+            .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
+            .where("id", "=", id)
+            .where("status", "=", "pending"),
+        );
+      },
+      { operationLabel: "sessionDelivery.holdNotice" },
+    ),
+  "sessionDelivery.countHeldNotices": (_input: undefined, { open }) => {
+    const { db } = open();
+    const row = executeSqliteQueryTakeFirstSync(
+      db,
+      getNodeSqliteKysely<DeliveryQueueDatabase>(db)
+        .selectFrom("delivery_queue_entries")
+        .select((eb) => eb.fn.countAll().as("count"))
+        .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
+        .where("status", "=", "held"),
+    );
+    return Number(row?.count ?? 0);
+  },
   "sessionDelivery.list": (_input: undefined, { open }): DeliveryQueueEntryLoadResult[] => {
     const database = open();
     return executeSqliteQuerySync(

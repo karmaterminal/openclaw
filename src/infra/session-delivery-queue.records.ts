@@ -45,7 +45,8 @@ export function isContinuationSessionDelivery(entry: QueuedSessionDelivery): boo
     entry.kind === "postCompactionDelegate" ||
     (entry.kind === "systemEvent" &&
       (entry.awaitPromptAdoption === true ||
-        entry.idempotencyKey?.startsWith("continuation-return:") === true))
+        entry.idempotencyKey?.startsWith("continuation-return:") === true ||
+        entry.idempotencyKey?.startsWith("continuation-spawn-interrupted:") === true))
   );
 }
 

@@ -671,6 +671,34 @@ export async function failSessionDelivery(
   });
 }
 
+export function holdSessionDeliveryNotice(
+  id: string,
+  context: OpenClawStateWorkerContext,
+): Promise<void> {
+  const assertCurrent = () => context.admission.assertCurrent();
+  return runOpenClawStateWorkerOperation(
+    context,
+    (scope) =>
+      scope.execute({
+        type: "sessionDelivery.holdNotice",
+        input: { id },
+      }),
+    {
+      assertCurrent,
+      createAdmission: createSqliteWorkerWriteAdmission(assertCurrent, [
+        context.admission.databasePath,
+      ]),
+    },
+  );
+}
+
+export function countHeldSessionNotices(context: OpenClawStateWorkerContext): Promise<number> {
+  return executeSessionDelivery(context, {
+    type: "sessionDelivery.countHeldNotices",
+    input: undefined,
+  });
+}
+
 /** Load one pending session delivery by durable id. */
 export async function loadPendingSessionDelivery(
   id: string,
