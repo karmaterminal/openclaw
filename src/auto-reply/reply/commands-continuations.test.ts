@@ -50,6 +50,14 @@ it("requires an admitted admin and records one item- and destination-specific de
       queueContext,
     );
   const [first, second] = await Promise.all([enqueue("first"), enqueue("second")]);
+  const db = openOpenClawStateDatabase().db;
+  const unrecognized = db
+    .prepare(
+      `UPDATE delivery_queue_entries SET entry_json = json_set(entry_json, '$.recipientAuthority', json(?))
+     WHERE queue_name = 'session' AND id = ? RETURNING entry_json`,
+    )
+    .get(JSON.stringify({ state: "unrecognized" }), second);
+  expect(typeof unrecognized?.entry_json).toBe("string");
   const recover = () =>
     recoverPendingProducedSessionDeliveries({
       deps: {} as never,
@@ -94,7 +102,6 @@ it("requires an admitted admin and records one item- and destination-specific de
       recipientAuthority: { noticeTarget: { ownerId: owner.id, sessionKey: destination } },
     },
   ]);
-  const db = openOpenClawStateDatabase().db;
   for (const [id, action] of [
     [first, "release"],
     [second, "drop"],
@@ -112,6 +119,9 @@ it("requires an admitted admin and records one item- and destination-specific de
       actor: "reviewer",
     });
     expect(JSON.parse(audited.originalEntryJson)).toMatchObject({ id, sessionKey, text: content });
+    if (id === second) {
+      expect(audited.originalEntryJson).toBe(unrecognized?.entry_json);
+    }
     expect(await command(`inspect ${id}`, admin)).not.toContain(content);
   }
 });

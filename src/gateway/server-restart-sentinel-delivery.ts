@@ -203,13 +203,15 @@ export async function deliverQueuedSessionDeliveryCore(params: {
   };
   if (isInterruptedNotice) {
     const target = params.entry.recipientAuthority?.noticeTarget;
+    const occurrence = params.entry.recipientAuthority?.noticeOccurrence;
     if (
       !target ||
+      !occurrence ||
       target.sessionKey !== params.entry.sessionKey ||
       target.agentId !== params.entry.agentId ||
       !params.entry.awaitPromptAdoption ||
       (params.entry.expectedRequesterOccurrence &&
-        target.lifecycleRevision !== params.entry.expectedRequesterOccurrence.lifecycleRevision)
+        occurrence.lifecycleRevision !== params.entry.expectedRequesterOccurrence.lifecycleRevision)
     ) {
       await holdNotice();
     }

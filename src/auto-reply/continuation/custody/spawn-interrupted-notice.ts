@@ -59,8 +59,10 @@ export function buildContinuationSpawnInterruptedNotice(params: {
     // The row must outlive the in-memory event until the prompt adopts it.
     awaitPromptAdoption: true,
     ...(target &&
+    authority.noticeOccurrence &&
     target.sessionKey === params.sessionKey &&
-    target.lifecycleRevision === params.expectedRequesterOccurrence?.lifecycleRevision
+    authority.noticeOccurrence.lifecycleRevision ===
+      params.expectedRequesterOccurrence?.lifecycleRevision
       ? { agentId: target.agentId, recipientAuthority: authority }
       : {}),
     ...(params.expectedRequesterOccurrence

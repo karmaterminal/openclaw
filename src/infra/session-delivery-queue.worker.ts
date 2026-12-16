@@ -332,7 +332,10 @@ export const sessionDeliveryOperations = {
   },
   "sessionDelivery.load": (input: { id: string }, { open }) =>
     readSessionDeliveryResult(open(), input.id),
-  "sessionDelivery.holdNotice": ({ id }: { id: string }, { writeAdmitted }) =>
+  "sessionDelivery.holdNotice": (
+    { id, expectedEntryJson }: { id: string; expectedEntryJson?: string },
+    { writeAdmitted },
+  ) =>
     writeAdmitted(
       (database) => {
         const notice = readSessionDelivery(database, id);
@@ -345,14 +348,15 @@ export const sessionDeliveryOperations = {
         ) {
           throw new Error("Only an interruption notice can be held.");
         }
+        const hold = getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+          .updateTable("delivery_queue_entries")
+          .set({ status: "held", updated_at: Date.now() })
+          .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
+          .where("id", "=", id)
+          .where("status", "=", "pending");
         executeSqliteQuerySync(
           database.db,
-          getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
-            .updateTable("delivery_queue_entries")
-            .set({ status: "held", updated_at: Date.now() })
-            .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
-            .where("id", "=", id)
-            .where("status", "=", "pending"),
+          expectedEntryJson === undefined ? hold : hold.where("entry_json", "=", expectedEntryJson),
         );
       },
       { operationLabel: "sessionDelivery.holdNotice" },

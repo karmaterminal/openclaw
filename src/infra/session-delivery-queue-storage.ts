@@ -193,17 +193,20 @@ function prepareEntry(
   });
 }
 
-async function failInvalidSessionDelivery(
-  params: SessionDeliveryWorkerOperations["sessionDelivery.failInvalid"]["input"] & {
-    context: OpenClawStateWorkerContext;
-  },
+async function settleUnreadableSessionDelivery(
+  decoded: Exclude<ReturnType<typeof decodeStoredSessionDeliveryResult>, { status: "loaded" }>,
+  context: OpenClawStateWorkerContext,
 ): Promise<void> {
-  await executeSessionDelivery(params.context, {
+  if (decoded.status === "unproved-notice") {
+    await holdSessionDeliveryNotice(decoded.entry.id, context, decoded.entryJson);
+    return;
+  }
+  await executeSessionDelivery(context, {
     type: "sessionDelivery.failInvalid",
     input: {
-      entry: params.entry,
-      error: params.error,
-      entryJson: params.entryJson,
+      entry: decoded.entry,
+      error: decoded.error,
+      entryJson: decoded.entryJson,
     },
   });
 }
@@ -674,6 +677,7 @@ export async function failSessionDelivery(
 export function holdSessionDeliveryNotice(
   id: string,
   context: OpenClawStateWorkerContext,
+  expectedEntryJson?: string,
 ): Promise<void> {
   const assertCurrent = () => context.admission.assertCurrent();
   return runOpenClawStateWorkerOperation(
@@ -681,7 +685,7 @@ export function holdSessionDeliveryNotice(
     (scope) =>
       scope.execute({
         type: "sessionDelivery.holdNotice",
-        input: { id },
+        input: { id, expectedEntryJson },
       }),
     {
       assertCurrent,
@@ -713,8 +717,8 @@ export async function loadPendingSessionDelivery(
     return null;
   }
   const decoded = decodeStoredSessionDeliveryResult(result);
-  if (decoded.status === "invalid") {
-    await failInvalidSessionDelivery({ ...decoded, context });
+  if (decoded.status !== "loaded") {
+    await settleUnreadableSessionDelivery(decoded, context);
     context.admission.assertCurrent();
     return null;
   }
@@ -733,8 +737,8 @@ export async function loadPendingSessionDeliveries(
   const entries: QueuedSessionDelivery[] = [];
   for (const result of results) {
     const decoded = decodeStoredSessionDeliveryResult(result);
-    if (decoded.status === "invalid") {
-      await failInvalidSessionDelivery({ ...decoded, context });
+    if (decoded.status !== "loaded") {
+      await settleUnreadableSessionDelivery(decoded, context);
       continue;
     }
     entries.push(decoded.entry);

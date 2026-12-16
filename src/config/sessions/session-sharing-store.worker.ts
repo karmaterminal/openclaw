@@ -94,20 +94,25 @@ export function bindSqliteWorkerBackend(
         throw new Error("Session collaboration target changed its database owner");
       }
       scope.storePath = context.databasePath;
-      const noticeTarget = () => {
+      const readNoticeEvidence = () => {
         const database = workerDatabase(scope);
         const entry = readExactSessionEntryRow(database, scope.sessionKey, "list")?.entry;
         const actor = entry?.owner?.actor;
-        if (!actor?.id || !entry?.lifecycleRevision) {
+        if (!actor?.id || !entry?.sessionId || !entry.lifecycleRevision) {
           return undefined;
         }
         return {
-          agentId: scope.agentId ?? database.agentId,
-          sessionKey: scope.sessionKey,
-          storePath: context.databasePath,
-          lifecycleRevision: entry.lifecycleRevision,
-          ownerType: actor.type,
-          ownerId: actor.id,
+          noticeTarget: {
+            agentId: scope.agentId ?? database.agentId,
+            sessionKey: scope.sessionKey,
+            storePath: context.databasePath,
+            ownerType: actor.type,
+            ownerId: actor.id,
+          },
+          noticeOccurrence: {
+            sessionId: entry.sessionId,
+            lifecycleRevision: entry.lifecycleRevision,
+          },
         };
       };
       if (command.type === "authority.read") {
@@ -117,7 +122,7 @@ export function bindSqliteWorkerBackend(
           scope.sessionKey,
         );
         return command.input.noticeTarget && record.state === "present"
-          ? { ...record, noticeTarget: noticeTarget() }
+          ? { ...record, ...readNoticeEvidence() }
           : record;
       }
       if (command.type === "category.prepare") {
@@ -198,7 +203,7 @@ export function bindSqliteWorkerBackend(
                   scope.sessionKey,
                 );
                 return command.input.noticeTarget
-                  ? { ...authority, noticeTarget: noticeTarget() }
+                  ? { ...authority, ...readNoticeEvidence() }
                   : authority;
               }
               if (command.type === "involvement") {

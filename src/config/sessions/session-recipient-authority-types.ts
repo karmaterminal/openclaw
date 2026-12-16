@@ -10,25 +10,31 @@ const NoticeTargetSchema = z
     agentId: z.string().min(1),
     sessionKey: z.string().min(1),
     storePath: z.string().min(1),
-    lifecycleRevision: z.string().min(1),
     ownerType: z.string().min(1),
     ownerId: z.string().min(1),
   })
   .strict();
 export type InterruptedNoticeTarget = z.infer<typeof NoticeTargetSchema>;
-export type SessionRecipientAuthority = {
-  state: "bound";
-  epoch: string;
+const NoticeOccurrenceSchema = z
+  .object({ sessionId: z.string().min(1), lifecycleRevision: z.string().min(1) })
+  .strict();
+type NoticeEvidence = {
   noticeTarget?: InterruptedNoticeTarget;
+  noticeOccurrence?: z.infer<typeof NoticeOccurrenceSchema>;
 };
+export type SessionRecipientAuthority = NoticeEvidence & { state: "bound"; epoch: string };
 
 export const SessionRecipientAuthoritySchema = z
   .object({
     state: z.literal("bound"),
     epoch: SessionRecipientAuthorityEpochSchema,
     noticeTarget: NoticeTargetSchema.optional(),
+    noticeOccurrence: NoticeOccurrenceSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ noticeTarget, noticeOccurrence }) => Boolean(noticeTarget) === Boolean(noticeOccurrence),
+  );
 
 const ContinuationRecipientAuthorityRecipientSchema = z
   .object({
@@ -93,13 +99,12 @@ export type SessionRecipientAuthorityEpochState =
  * creates the row), `createdAt` that first insert, so `updatedAt > createdAt` proves an advance.
  */
 export type SessionRecipientAuthorityRecordState =
-  | {
+  | (NoticeEvidence & {
       state: "present";
       epoch: string;
       createdAt: number;
       updatedAt: number;
-      noticeTarget?: InterruptedNoticeTarget;
-    }
+    })
   | { state: "missing" }
   | { state: "malformed" };
 
@@ -126,12 +131,18 @@ export function readSessionRecipientAuthorityEpoch(
 
 export function sessionRecipientAuthorityMatches(
   authority: SessionRecipientAuthority,
-  current: SessionRecipientAuthorityEpochState & { noticeTarget?: InterruptedNoticeTarget },
+  current: SessionRecipientAuthorityEpochState & NoticeEvidence,
 ): boolean {
+  if (current.state !== "present" || current.epoch !== authority.epoch) {
+    return false;
+  }
+  if (!authority.noticeTarget) {
+    return !authority.noticeOccurrence;
+  }
   return (
-    current.state === "present" &&
-    current.epoch === authority.epoch &&
-    (!authority.noticeTarget || isDeepStrictEqual(authority.noticeTarget, current.noticeTarget))
+    isDeepStrictEqual(authority.noticeTarget, current.noticeTarget) &&
+    authority.noticeOccurrence !== undefined &&
+    authority.noticeOccurrence.lifecycleRevision === current.noticeOccurrence?.lifecycleRevision
   );
 }
 

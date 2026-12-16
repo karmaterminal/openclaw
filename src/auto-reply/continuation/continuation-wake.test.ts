@@ -371,7 +371,15 @@ function operatorMessage(sessionKey: string): MsgContext {
   };
 }
 
-it.for(["compact", "reset", "handover", "delete-recreate", "revoke-before-adopt"] as const)(
+it.for([
+  "compact",
+  "reset",
+  "handover",
+  "delete-recreate",
+  "revoke-before-adopt",
+  "reset-before-adopt",
+  "delete-before-adopt",
+] as const)(
   "admits an elected interruption only to its bound recipient across %s",
   async (schedule, { signal }) => {
     await withWakeFixture(`interruption-${schedule}`, async ({ sessionKey, sendText }) => {
@@ -398,6 +406,9 @@ it.for(["compact", "reset", "handover", "delete-recreate", "revoke-before-adopt"
           assignedBy: { type: "human", id: "operator" },
         });
       setOwner("original");
+      const readRecipient = () =>
+        captureSessionRecipientAuthority(scope, { includeNoticeTarget: true });
+      const originalRecipient = await readRecipient();
       const task = `interrupted-${schedule}-payload`;
       const inputs: boolean[] = [];
       runEmbeddedAgentMock.mockImplementation(async (p) => {
@@ -418,16 +429,75 @@ it.for(["compact", "reset", "handover", "delete-recreate", "revoke-before-adopt"
         recipientAuthority: { noticeTarget: { ownerId: "original", sessionKey } },
       });
       const old = expectDefined(await readSessionEntryInWorker(scope), "original occurrence");
-      if (schedule === "revoke-before-adopt") {
-        const prepared = await prepareFormattedSystemEvents({
-          ...scope,
-          cfg,
-          isMainSession: false,
-          isNewSession: false,
-        });
+      const prepared = schedule.endsWith("-before-adopt")
+        ? await prepareFormattedSystemEvents({
+            ...scope,
+            cfg,
+            isMainSession: false,
+            isNewSession: false,
+          })
+        : undefined;
+      if (prepared) {
         expect(prepared.managedDeliveries.map((d) => d.id)).toContain(notice?.id);
+      } else {
+        resetSystemEventsForTest();
+      }
+      if (schedule === "compact") {
+        const successor = await acceptCompactionSuccessor({
+          currentTarget: { ...scope, sessionId: old.sessionId },
+          expectedEntry: {
+            sessionId: old.sessionId,
+            lifecycleRevision: old.lifecycleRevision,
+            activeWriterRunId: undefined,
+          },
+          assertActive() {},
+          config: cfg,
+          result: {
+            ok: true,
+            compacted: true,
+            result: { sessionId: "compacted", tokensBefore: 100, tokensAfter: 40 },
+          },
+        });
+        expect(successor.entry.sessionId).not.toBe(old.sessionId);
+        expect(successor.entry.lifecycleRevision).toBe(old.lifecycleRevision);
+      } else if (schedule === "delete-recreate" || schedule === "delete-before-adopt") {
+        await deleteSessionEntryLifecycle({
+          ...scope,
+          archiveTranscript: false,
+          target: { canonicalKey: sessionKey, storeKeys: [sessionKey] },
+        });
+        await replaceSessionEntry(scope, {
+          sessionId: old.sessionId,
+          lifecycleRevision: old.lifecycleRevision,
+          updatedAt: Date.now(),
+        });
+        setOwner(schedule === "delete-before-adopt" ? "original" : "replacement");
+      } else if (schedule === "reset" || schedule === "reset-before-adopt") {
+        const { performGatewaySessionReset } =
+          await import("../../gateway/session-reset-service.js");
+        const reset = await performGatewaySessionReset({
+          key: sessionKey,
+          agentId: AGENT_ID,
+          reason: "reset",
+          commandSource: "gateway:sessions.reset",
+          operatorRoleActor: { kind: "system" },
+          workerPlacementContext: {},
+        });
+        expect(reset).toMatchObject({ ok: true, entry: { sessionId: old.sessionId } });
+        const next = expectDefined(await readSessionEntryInWorker(scope), "reset occurrence");
+        expect(next.lifecycleRevision).not.toBe(old.lifecycleRevision);
+      } else {
         setOwner("replacement");
-        const verdict = await resolveFinalSystemEventAdoption({ prepared: [prepared] });
+      }
+      if (schedule === "compact" || schedule === "reset" || schedule === "reset-before-adopt") {
+        const currentRecipient = await readRecipient();
+        expect(currentRecipient.noticeTarget).toEqual(originalRecipient.noticeTarget);
+        expect(currentRecipient.epoch).toBe(originalRecipient.epoch);
+      }
+      if (prepared) {
+        const onAdopted = vi.fn();
+        const verdict = await resolveFinalSystemEventAdoption({ prepared: [prepared], onAdopted });
+        expect(onAdopted).not.toHaveBeenCalled();
         expect(verdict.kind).toBe("settle-stale");
         if (verdict.kind !== "settle-stale") {
           throw new Error("Missing refusal");
@@ -435,52 +505,6 @@ it.for(["compact", "reset", "handover", "delete-recreate", "revoke-before-adopt"
         await verdict.settle();
         const refused = await resolveFinalSystemEventAdoption({ prepared: [prepared] });
         expect(refused).toMatchObject({ kind: "adopted", blocks: [] });
-      } else {
-        resetSystemEventsForTest();
-        if (schedule === "compact") {
-          await acceptCompactionSuccessor({
-            currentTarget: { ...scope, sessionId: old.sessionId },
-            expectedEntry: {
-              sessionId: old.sessionId,
-              lifecycleRevision: old.lifecycleRevision,
-              activeWriterRunId: undefined,
-            },
-            assertActive() {},
-            config: cfg,
-            result: {
-              ok: true,
-              compacted: true,
-              result: { sessionId: "compacted", tokensBefore: 100, tokensAfter: 40 },
-            },
-          });
-        } else if (schedule === "delete-recreate") {
-          await deleteSessionEntryLifecycle({
-            ...scope,
-            archiveTranscript: false,
-            target: { canonicalKey: sessionKey, storeKeys: [sessionKey] },
-          });
-          await replaceSessionEntry(scope, {
-            sessionId: old.sessionId,
-            lifecycleRevision: old.lifecycleRevision,
-            updatedAt: Date.now(),
-          });
-          setOwner("replacement");
-        } else if (schedule === "reset") {
-          const { resetSessionEntryLifecycle } =
-            await import("../../config/sessions/session-accessor.js");
-          await resetSessionEntryLifecycle({
-            ...scope,
-            target: { canonicalKey: sessionKey, storeKeys: [sessionKey] },
-            resetBoundary: { context: "clear", reason: "reset", cwd: scope.storePath },
-            buildNextEntry: () => ({
-              ...old,
-              lifecycleRevision: "after-reset",
-              updatedAt: Date.now(),
-            }),
-          });
-        } else {
-          setOwner("replacement");
-        }
       }
       const recover = () =>
         recoverPendingProducedSessionDeliveries({ deps: {}, queueContext: ctx });
