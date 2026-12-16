@@ -161,8 +161,12 @@ function gatewayInstance(config: OpenClawConfig) {
         const { loadSessionEntry } = await import("../../../config/sessions/session-accessor.js");
         const storePath = resolveSessionStorePathCore(undefined, { agentId: "main" });
         const sessionId =
-          loadSessionEntry({ agentId: "main", storePath, sessionKey: childSessionKey })
-            ?.sessionId ?? `session-${childRunId}`;
+          loadSessionEntry({
+            agentId: "main",
+            storePath,
+            sessionKey: childSessionKey,
+            readConsistency: "latest",
+          })?.sessionId ?? `session-${childRunId}`;
         const manager = await SessionManager.openAsync({
           agentId: "main",
           sessionKey: childSessionKey,
@@ -395,7 +399,8 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
   it("spawns a timed delegate after its operator's connection closes", async () => {
     const gateway = gatewayInstance(runtimeConfig());
     const operator = await operatorConnection(gateway, ["operator.write"]);
-    const recordId = await operator.elect(0.05);
+    const recordId = await operator.elect(0.3);
+    expect(gateway.launches).toHaveLength(0);
     operator.disconnect();
 
     const record = await settledDelegate(recordId);
