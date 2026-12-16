@@ -6,7 +6,7 @@ import { resolveCommandSourceSessionKey } from "./command-source-session-key.js"
 import type { CommandHandler } from "./commands-types.js";
 
 const USAGE =
-  "Usage: /continuations [list] | /continuations cancel <id> [id...] | /continuations reconcile <id> [id...]";
+  "Usage: /continuations [list] | /continuations cancel <id> [id...] | /continuations reconcile <id> [id...] | /continuations re-elect <entry_id> | /continuations dispose-op <op_id> <accept-risk --for-action <pending_action_id> | abandon>";
 const SUMMARY_PREVIEW_CHARS = 80;
 
 function preview(text: string | undefined): string {
@@ -193,7 +193,48 @@ async function listLiveElections(sessionKey: string, agentId: string): Promise<s
           "Reconcile with /continuations reconcile <id> [id...]; that cancels it without dispatch.",
         ]
       : []),
+    ...(await listPendingBlockedActionsLines(agentId)),
   ].join("\n");
+}
+
+async function listPendingBlockedActionsLines(agentId: string): Promise<string[]> {
+  try {
+    const [fs, { openOpenClawAgentDatabase }, { resolveOpenClawAgentSqlitePath }] =
+      await Promise.all([
+        import("node:fs"),
+        import("../../state/openclaw-agent-db.js"),
+        import("../../state/openclaw-agent-db.paths.js"),
+      ]);
+    const dbPath = resolveOpenClawAgentSqlitePath({ agentId, env: process.env });
+    if (!fs.existsSync(dbPath)) {
+      return [];
+    }
+    const db = openOpenClawAgentDatabase({ agentId, env: process.env })
+      .db as import("node:sqlite").DatabaseSync;
+    const rows = db
+      .prepare(
+        `SELECT pending_action_id, effect_kind, conflict_scope_key
+         FROM agent_pending_blocked_actions
+         WHERE pending_action_id NOT IN (
+           SELECT pending_action_id FROM agent_effect_operations WHERE pending_action_id IS NOT NULL
+         )
+         ORDER BY created_at ASC`,
+      )
+      .all() as Array<{
+      pending_action_id: string;
+      effect_kind: string;
+      conflict_scope_key: string;
+    }>;
+    if (rows.length === 0) {
+      return [];
+    }
+    return [
+      `Pending blocked actions (${rows.length}, payload omitted):`,
+      ...rows.map((r) => `• ${r.pending_action_id} · ${r.effect_kind} · ${r.conflict_scope_key}`),
+    ];
+  } catch {
+    return [];
+  }
 }
 
 async function reconcileNamedElections(
@@ -253,8 +294,12 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
       const [action = "list", ...recordIds] = rest.split(/\s+/).filter(Boolean);
       return { action: action.toLowerCase(), recordIds };
     },
-    // Listing only reads; ending an election the session's agent made is the owner's call.
-    ownerOnly: (_params, match) => match.action === "cancel" || match.action === "reconcile",
+    // Listing only reads; ending an election or disposing an effect is the owner's call.
+    ownerOnly: (_params, match) =>
+      match.action === "cancel" ||
+      match.action === "reconcile" ||
+      match.action === "re-elect" ||
+      match.action === "dispose-op",
   },
   async (params, { action, recordIds }) => {
     const sessionKey = resolveCommandSourceSessionKey(params);
@@ -270,6 +315,58 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
     if (action === "reconcile" && recordIds.length > 0) {
       return commandReply(
         await reconcileNamedElections({ sessionKey, agentId: params.agentId }, recordIds),
+      );
+    }
+    if (action === "re-elect" && recordIds.length === 1) {
+      const [{ reelectInterruptedObligation }, { openOpenClawAgentDatabase }] = await Promise.all([
+        import("../../state/continuation-owner-decisions.js"),
+        import("../../state/openclaw-agent-db.js"),
+      ]);
+      const db = openOpenClawAgentDatabase({ agentId: params.agentId, env: process.env })
+        .db as import("node:sqlite").DatabaseSync;
+      const result = reelectInterruptedObligation(db, {
+        entryId: recordIds[0]!,
+        auth: {
+          callerPrincipalId: params.command.senderId ?? null,
+          isOperatorAdmin: Boolean(params.command.senderIsOwner),
+        },
+        now: Date.now(),
+      });
+      return commandReply(
+        `Continuation re-elect receipt: ${recordIds[0]} → ${result.status}${result.replacementEntryId ? ` (${result.replacementEntryId})` : ""}`,
+      );
+    }
+    if (action === "dispose-op" && recordIds.length >= 2) {
+      const [opId, decisionArg, ...restArgs] = recordIds;
+      const decision =
+        decisionArg === "accept-risk"
+          ? "accepted_risk"
+          : decisionArg === "abandon"
+            ? "abandoned"
+            : undefined;
+      if (!opId || !decision) {
+        return commandReply(USAGE);
+      }
+      const forActionIdx = restArgs.indexOf("--for-action");
+      const forPendingActionId = forActionIdx >= 0 ? restArgs[forActionIdx + 1] : undefined;
+      const [{ disposeContinuationOperation }, { openOpenClawAgentDatabase }] = await Promise.all([
+        import("../../state/continuation-owner-decisions.js"),
+        import("../../state/openclaw-agent-db.js"),
+      ]);
+      const db = openOpenClawAgentDatabase({ agentId: params.agentId, env: process.env })
+        .db as import("node:sqlite").DatabaseSync;
+      const result = disposeContinuationOperation(db, {
+        opId,
+        decision,
+        forPendingActionId,
+        auth: {
+          callerPrincipalId: params.command.senderId ?? null,
+          isOperatorAdmin: Boolean(params.command.senderIsOwner),
+        },
+        now: Date.now(),
+      });
+      return commandReply(
+        `Continuation dispose-op receipt: ${opId} → ${decision} (decision=${result.decisionId}, revoked=${result.revokedCount})`,
       );
     }
     return commandReply(USAGE);

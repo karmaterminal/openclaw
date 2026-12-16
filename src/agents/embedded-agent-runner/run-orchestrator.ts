@@ -35,6 +35,14 @@ import {
 } from "../../shared/async-work-scope.js";
 import { createDeferredCore } from "../../shared/deferred.js";
 import { createStageTimingTracker } from "../../shared/stage-timing.js";
+import {
+  deriveEmbeddedRunTerminalOutcome,
+  settleAdoptedContinuationTurnOnFinish,
+} from "../../state/continuation-settlement-boot.js";
+import {
+  getActiveContinuationTurnContext,
+  runWithAdoptedContinuationTurnContext,
+} from "../../state/continuation-turn-context.js";
 import { resolveUserPath } from "../../utils.js";
 import { isMarkdownCapableMessageChannel } from "../../utils/message-channel.js";
 import { sanitizeAgentRunTerminalReply } from "../agent-run-terminal-reply.js";
@@ -142,9 +150,38 @@ export function runEmbeddedAgent(
             signal: prepared.params.abortSignal,
           },
           () =>
-            runEmbeddedAgentForSession(
-              prepared,
-              internalParamsInput.pluginGeneration ? undefined : pluginGeneration,
+            runWithAdoptedContinuationTurnContext(
+              {
+                agentId: prepared.contextEngineAgentId,
+                sessionKey: prepared.params.sessionKey,
+                turnRunId: prepared.params.runId,
+              },
+              async () => {
+                const activeCtx = getActiveContinuationTurnContext();
+                try {
+                  const res = await runEmbeddedAgentForSession(
+                    prepared,
+                    internalParamsInput.pluginGeneration ? undefined : pluginGeneration,
+                  );
+                  if (activeCtx) {
+                    const outcome = deriveEmbeddedRunTerminalOutcome(res);
+                    settleAdoptedContinuationTurnOnFinish(activeCtx.db, {
+                      turnRunId: activeCtx.turnRunId,
+                      runTerminal: outcome.runTerminal,
+                      terminalError: outcome.terminalError,
+                    });
+                  }
+                  return res;
+                } catch (err) {
+                  if (activeCtx) {
+                    settleAdoptedContinuationTurnOnFinish(activeCtx.db, {
+                      turnRunId: activeCtx.turnRunId,
+                      runTerminal: false,
+                    });
+                  }
+                  throw err;
+                }
+              },
             ),
         );
       }),
