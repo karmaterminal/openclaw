@@ -190,4 +190,50 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     });
     expect(fs.existsSync(privOut)).toBe(false);
   });
+
+  it("refuses with missing_build_info_commit and writes no private file when build identity is absent", () => {
+    const root = makeTempDir("openclaw-state-enum-nobuild-");
+    const fakePkg = path.join(root, "pkg");
+    const fakeDist = path.join(fakePkg, "dist");
+    const stateDir = path.join(root, "state-root");
+    fs.mkdirSync(fakeDist, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+    for (const entry of fs.readdirSync(REPO_ROOT)) {
+      if (entry === "dist" || entry === ".git") {
+        continue;
+      }
+      fs.symlinkSync(path.join(REPO_ROOT, entry), path.join(fakePkg, entry));
+    }
+    // Copy dist/ without build-info.json so import.meta.url resolves inside fakePkg (no symlink back to REPO_ROOT/dist).
+    fs.cpSync(path.join(REPO_ROOT, "dist"), fakeDist, {
+      recursive: true,
+      filter: (src) => path.basename(src) !== "build-info.json",
+    });
+    fs.writeFileSync(
+      path.join(stateDir, "openclaw.json"),
+      JSON.stringify({ agents: { entries: { main: {} } } }),
+      "utf8",
+    );
+
+    const privOut = path.join(root, "should-not-exist.json");
+    const res = spawnSync(
+      process.execPath,
+      [path.join(fakeDist, "entry.js"), "state", "store-paths", "--json", "--private-out", privOut],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          HOME: root,
+          OPENCLAW_STATE_DIR: stateDir,
+        },
+      },
+    );
+    expect(res.status).toBe(1);
+    expect(JSON.parse(res.stdout)).toEqual({
+      format: "openclaw_state_store_paths_public_v1",
+      ok: false,
+      error: "missing_build_info_commit",
+    });
+    expect(fs.existsSync(privOut)).toBe(false);
+  });
 });
