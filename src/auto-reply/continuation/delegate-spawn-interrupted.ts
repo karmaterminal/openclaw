@@ -113,7 +113,6 @@ export async function deliverOwedDelegateNotice(
     sessionKey: record.ownerSessionKey,
     source: interruptedNoticeSource(record),
     task: state?.task ?? "",
-    expectedRequesterOccurrence: capturedOccurrence,
     recipientAuthority: state?.recipientAuthorityBinding?.interruptionRequester,
   });
   const legacyOccurrenceMatches = (): boolean => {
@@ -196,7 +195,7 @@ export async function deliverOwedDelegateNotice(
     ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
     text: notice.text,
     reason: "continuation-delegate-spawn-interrupted",
-    interruption: { authority: notice.recipientAuthority },
+    interruption: { authority: notice.recipientAuthority, inserted: settled.inserted },
   });
   return { entryId: settled.entryId, entryStatus: settled.entryStatus };
 }

@@ -119,6 +119,7 @@ async function processPendingSessionDelivery(opts: {
     entry.kind === "systemEvent" &&
     entry.idempotencyKey?.startsWith("continuation-spawn-interrupted:") &&
     (!entry.recipientAuthority?.noticeTarget ||
+      entry.expectedRequesterOccurrence !== undefined ||
       entry.settlementOutcome === "moved-to-failed" ||
       (entry.retryCount >= maxRetries && !entry.acknowledgedAt))
   ) {

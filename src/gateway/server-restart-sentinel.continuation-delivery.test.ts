@@ -426,7 +426,7 @@ describe("restart recovery of queued continuation deliveries", () => {
     expect(mocks.requestContinuationWake).not.toHaveBeenCalled();
   });
 
-  it("post-compaction queue-entry interrupted notice carries sourceSessionId+sourceLifecycleRevision and replays to unchanged original requester", async () => {
+  it("post-compaction queue-entry interrupted notice carries only the bound occurrence and replays to the unchanged requester", async () => {
     const { createContinuationRecipientAuthorityBinding } =
       await import("../auto-reply/continuation/recipient-authority-binding.js");
     const sessionKey = "agent:main:main";
@@ -467,6 +467,12 @@ describe("restart recovery of queued continuation deliveries", () => {
         row.idempotencyKey === "continuation-spawn-interrupted:queue-entry:pc-entry-unchanged-1",
     );
     expect(noticeRow).toBeDefined();
+    expect(noticeRow).not.toHaveProperty("expectedRequesterOccurrence");
+    expect(noticeRow).toMatchObject({
+      recipientAuthority: {
+        noticeOccurrence: { sessionId: "orig-s1", lifecycleRevision: "orig-r1" },
+      },
+    });
     mocks.enqueueSystemEvent.mockClear();
     mocks.loadSessionEntry.mockReturnValue({
       cfg: {},

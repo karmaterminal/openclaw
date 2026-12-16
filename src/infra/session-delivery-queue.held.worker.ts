@@ -128,19 +128,21 @@ export const heldNoticeOperations = {
           action: command.action,
         };
         if (command.action === "release") {
-          const target = command.destination.noticeTarget;
-          if (!target) {
+          const parsed = SessionRecipientAuthoritySchema.safeParse(command.destination);
+          const destination = parsed.success ? parsed.data : undefined;
+          const target = destination?.noticeTarget;
+          if (!target || !destination.noticeOccurrence) {
             throw new Error("A release requires a bound destination.");
           }
           const idempotencyKey = `continuation-spawn-interrupted:admin:${command.id}`;
           decision.releaseId = sha256Hex(idempotencyKey);
-          decision.destination = command.destination;
+          decision.destination = destination;
           const entry = {
             kind: "systemEvent",
             text: notice.text,
             sessionKey: target.sessionKey,
             agentId: target.agentId,
-            recipientAuthority: command.destination,
+            recipientAuthority: destination,
             awaitPromptAdoption: true,
             id: decision.releaseId,
             idempotencyKey,
@@ -178,7 +180,7 @@ export const heldNoticeOperations = {
             .where("status", "=", "held"),
         );
         if (result.numAffectedRows !== 1n) {
-          throw new Error("Held notice changed before disposition.");
+          throw new Error("Held notice was no longer eligible for disposition.");
         }
         return { status: "decided", decision } as const;
       },

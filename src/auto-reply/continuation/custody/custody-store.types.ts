@@ -229,6 +229,7 @@ export type ContinuationNoticeSettlementResult =
       outcome: "settled";
       record: ContinuationRecord;
       entryId: string;
+      inserted: boolean;
       /** `completed` means an earlier pass already delivered and adopted this notice. */
       entryStatus: ContinuationQueueEntryStatus;
     } & ContinuationCommitFacts)

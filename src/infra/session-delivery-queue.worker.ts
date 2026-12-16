@@ -112,11 +112,13 @@ export const sessionDeliveryOperations = {
   "sessionDelivery.enqueue": (
     input: PreparedEntry,
     { writeAdmitted },
-  ): { status: DeliveryQueueStoredStatus } =>
+  ): { status: DeliveryQueueStoredStatus; inserted: boolean } =>
     writeAdmitted(
       (database) => {
         const id = input.row.id;
-        upsertBoundDeliveryQueueEntryInDatabase(input, database);
+        if (upsertBoundDeliveryQueueEntryInDatabase(input, database)) {
+          return { status: "pending", inserted: true };
+        }
         // Read the settled status here so enqueue callers never touch SQLite on the main thread.
         let enqueuedStatus: DeliveryQueueStoredStatus;
         try {
@@ -124,7 +126,7 @@ export const sessionDeliveryOperations = {
         } catch {
           enqueuedStatus = "unknown";
         }
-        return { status: enqueuedStatus };
+        return { status: enqueuedStatus, inserted: false };
       },
       { operationLabel: "sessionDelivery.enqueue" },
     ),

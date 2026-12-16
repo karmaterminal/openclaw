@@ -76,14 +76,15 @@ export function settleContinuationNoticeInDatabase(
   if ("invalid" in plan) {
     return { outcome: "not_owed", recordId: input.recordId };
   }
-  upsertBoundDeliveryQueueEntryInDatabase(input.notice, database);
+  const inserted = upsertBoundDeliveryQueueEntryInDatabase(input.notice, database);
   const entryId = input.notice.row.id;
   const facts = writePlanned(database.db, [plan]);
   return {
     outcome: "settled",
     record: plan.next,
     entryId,
-    entryStatus: readQueueEntryStatus(database, entryId),
+    inserted,
+    entryStatus: inserted ? "pending" : readQueueEntryStatus(database, entryId),
     ...facts,
   };
 }

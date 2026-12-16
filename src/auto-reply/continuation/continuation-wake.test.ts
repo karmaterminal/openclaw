@@ -28,7 +28,10 @@ import { readSessionEntryInWorker } from "../../config/sessions/session-entry-re
 import { readSessionHistoryPageInWorker } from "../../config/sessions/session-history-worker-runtime.js";
 import { captureSessionRecipientAuthority } from "../../config/sessions/session-sharing-store.async.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
-import { recoverPendingProducedSessionDeliveries } from "../../gateway/server-restart-sentinel.js";
+import {
+  deliverQueuedSessionDelivery,
+  recoverPendingProducedSessionDeliveries,
+} from "../../gateway/server-restart-sentinel.js";
 import {
   resetContinuationTracer,
   setContinuationTracer,
@@ -147,42 +150,103 @@ await Promise.all([
 const AGENT_ID = "main";
 const ROUTE = { channel: "telegram", to: "-100001", accountId: "default" };
 
-it("keeps an unbound interruption open with its payload through recovery and receipt expiry", async () => {
-  await withWakeFixture("held-interruption", async ({ sessionKey, prompts }) => {
-    answerTurns(prompts, "NO_REPLY");
-    const queueContext = captureOpenClawStateWorkerContext();
-    const text = "unfinished work";
-    const id = await enqueueSessionDelivery(
-      {
-        kind: "systemEvent",
-        sessionKey,
-        text,
-        awaitPromptAdoption: true,
-        idempotencyKey: "continuation-spawn-interrupted:queue-entry:older",
-      },
-      queueContext,
-    );
-    const recover = () =>
-      recoverPendingProducedSessionDeliveries({
-        deps: {} as never,
-        queueContext,
-        log: { info() {}, warn() {}, error() {} },
+it.each(["unbound", "matching legacy field", "mismatching legacy field"])(
+  "keeps the original interruption open through recovery and receipt expiry (%s)",
+  async (kind) => {
+    await withWakeFixture("held-interruption", async ({ sessionKey, prompts }) => {
+      answerTurns(prompts, "NO_REPLY");
+      const queueContext = captureOpenClawStateWorkerContext();
+      const text = "unfinished work";
+      const owner = { type: "human" as const, id: "original" };
+      assignSessionOwner({ agentId: AGENT_ID, sessionKey }, { owner, assignedBy: owner });
+      const { createContinuationRecipientAuthorityBinding } =
+        await import("./recipient-authority-binding.js");
+      const binding = await createContinuationRecipientAuthorityBinding({
+        requesterSessionKey: sessionKey,
       });
-    await recover();
-    const { db } = openOpenClawStateDatabase();
-    pruneDeliveryQueueTombstoneAges(db, Date.now() + 31 * 86400000);
-    const retained = db
-      .prepare(
-        "SELECT status, session_key, entry_json FROM delivery_queue_entries WHERE queue_name = 'session' AND id = ?",
-      )
-      .get(id);
-    expect(retained).toMatchObject({ status: "held", session_key: sessionKey });
-    expect(JSON.parse(String(retained?.entry_json))).toMatchObject({ text, id });
-    await expect(recover()).resolves.toMatchObject({ recovered: 0, failed: 0, held: 1 });
-    await settleContinuationWakesForTest();
-    expect(prompts).toEqual([]);
-  });
-});
+      const authority = expectDefined(binding.interruptionRequester, "bound requester");
+      const occurrence = expectDefined(authority.noticeOccurrence, "elected occurrence");
+      const id = await enqueueSessionDelivery(
+        {
+          kind: "systemEvent",
+          sessionKey,
+          text,
+          awaitPromptAdoption: true,
+          idempotencyKey: "continuation-spawn-interrupted:queue-entry:older",
+          ...(kind === "unbound"
+            ? {}
+            : {
+                agentId: AGENT_ID,
+                recipientAuthority: authority,
+                expectedRequesterOccurrence:
+                  kind === "matching legacy field"
+                    ? occurrence
+                    : {
+                        ...occurrence,
+                        lifecycleRevision: "different",
+                      },
+              }),
+        },
+        queueContext,
+      );
+      const recover = () =>
+        recoverPendingProducedSessionDeliveries({
+          deps: {} as never,
+          queueContext,
+          log: { info() {}, warn() {}, error() {} },
+        });
+      const { db } = openOpenClawStateDatabase();
+      const row = () =>
+        db
+          .prepare(
+            "SELECT status, session_key, entry_json FROM delivery_queue_entries WHERE queue_name = 'session' AND id = ?",
+          )
+          .get(id);
+      const original = row()?.entry_json;
+      if (kind === "matching legacy field") {
+        const entry = expectDefined(
+          await loadPendingSessionDelivery(id, queueContext),
+          "legacy notice",
+        );
+        const { enqueueQueueEntryInterruptedNotice } =
+          await import("../reply/post-compaction-delegate-acceptance.js");
+        await enqueueQueueEntryInterruptedNotice({
+          queueContext,
+          entry: {
+            kind: "postCompactionDelegate",
+            id: "older",
+            sessionKey,
+            task: text,
+            sourceSessionId: occurrence.sessionId,
+            sourceLifecycleRevision: occurrence.lifecycleRevision,
+            recipientAuthorityBinding: binding,
+            createdAt: 1,
+            enqueuedAt: 1,
+            retryCount: 0,
+          },
+        });
+        expect(peekSystemEventEntries(resolveSystemEventQueueKey(sessionKey, AGENT_ID))).toEqual(
+          [],
+        );
+        await expect(
+          deliverQueuedSessionDelivery({ deps: {}, queueContext, entry }),
+        ).rejects.toMatchObject({
+          name: "SessionDeliveryDeferredError",
+          heldByOwner: true,
+        });
+      }
+      await recover();
+      pruneDeliveryQueueTombstoneAges(db, Date.now() + 31 * 86400000);
+      const retained = row();
+      expect(retained).toMatchObject({ status: "held", session_key: sessionKey });
+      expect(retained?.entry_json).toBe(original);
+      expect(JSON.parse(String(retained?.entry_json))).toMatchObject({ text, id });
+      await expect(recover()).resolves.toMatchObject({ recovered: 0, failed: 0, held: 1 });
+      await settleContinuationWakesForTest();
+      expect(prompts).toEqual([]);
+    });
+  },
+);
 
 afterEach(() => {
   failingAcks.clear();

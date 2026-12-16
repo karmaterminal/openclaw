@@ -210,8 +210,7 @@ export async function deliverQueuedSessionDeliveryCore(params: {
       target.sessionKey !== params.entry.sessionKey ||
       target.agentId !== params.entry.agentId ||
       !params.entry.awaitPromptAdoption ||
-      (params.entry.expectedRequesterOccurrence &&
-        occurrence.lifecycleRevision !== params.entry.expectedRequesterOccurrence.lifecycleRevision)
+      params.entry.expectedRequesterOccurrence !== undefined
     ) {
       await holdNotice();
     }

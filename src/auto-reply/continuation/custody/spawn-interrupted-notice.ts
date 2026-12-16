@@ -5,7 +5,10 @@
 // custody record or queue entry that owed the notice, so every writer (the
 // Doctor import, recovery, the post-compaction drain) collapses onto one
 // session-delivery row for the same source.
-import type { SessionRecipientAuthority } from "../../../config/sessions/session-recipient-authority-types.js";
+import {
+  SessionRecipientAuthoritySchema,
+  type SessionRecipientAuthority,
+} from "../../../config/sessions/session-recipient-authority-types.js";
 import type { QueuedSessionDeliveryPayload } from "../../../infra/session-delivery-queue-storage.js";
 import { formatDelegateTaskForSystemEvent } from "../delegate-system-event.js";
 
@@ -40,10 +43,10 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   sessionKey: string;
   source: ContinuationSpawnInterruptedSource;
   task: string;
-  expectedRequesterOccurrence?: { sessionId: string; lifecycleRevision: string };
   recipientAuthority?: SessionRecipientAuthority;
 }): Extract<QueuedSessionDeliveryPayload, { kind: "systemEvent" }> {
-  const authority = params.recipientAuthority;
+  const parsed = SessionRecipientAuthoritySchema.safeParse(params.recipientAuthority);
+  const authority = parsed.success ? parsed.data : undefined;
   const target = authority?.noticeTarget;
   return {
     kind: "systemEvent",
@@ -58,15 +61,8 @@ export function buildContinuationSpawnInterruptedNotice(params: {
     idempotencyKey: sourceIdempotencyKey(params.source),
     // The row must outlive the in-memory event until the prompt adopts it.
     awaitPromptAdoption: true,
-    ...(target &&
-    authority.noticeOccurrence &&
-    target.sessionKey === params.sessionKey &&
-    authority.noticeOccurrence.lifecycleRevision ===
-      params.expectedRequesterOccurrence?.lifecycleRevision
+    ...(target && authority.noticeOccurrence && target.sessionKey === params.sessionKey
       ? { agentId: target.agentId, recipientAuthority: authority }
-      : {}),
-    ...(params.expectedRequesterOccurrence
-      ? { expectedRequesterOccurrence: params.expectedRequesterOccurrence }
       : {}),
   };
 }

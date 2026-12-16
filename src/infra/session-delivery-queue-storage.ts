@@ -401,6 +401,7 @@ export async function enqueueSessionDelivery(
  */
 type SessionDeliveryEnqueueResult = {
   id: string;
+  inserted: boolean;
   /** `completed` means a tombstone settled this key; no new work was created. */
   status: "pending" | "completed" | "unknown";
 };
@@ -438,13 +439,13 @@ export async function enqueueSessionDeliveryWithStatus(
   context: OpenClawStateWorkerContext,
 ): Promise<SessionDeliveryEnqueueResult> {
   const entry = prepareSessionDeliveryEntry(params);
-  const { status: current } = await publishSessionDelivery(
+  const { status: current, inserted } = await publishSessionDelivery(
     entry,
     "sessionDelivery.enqueue",
     context,
   );
   const status = current === "completed" || current === "pending" ? current : "unknown";
-  return { id: entry.id, status };
+  return { id: entry.id, status, inserted };
 }
 
 /**

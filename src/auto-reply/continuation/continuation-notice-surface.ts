@@ -53,7 +53,7 @@ export async function surfaceDurableContinuationNotice(
     reason: string;
     queueContext?: OpenClawStateWorkerContext;
     stateDir?: string;
-    interruption?: { authority?: SessionRecipientAuthority };
+    interruption?: { authority?: SessionRecipientAuthority; inserted: boolean };
   },
   deps: ContinuationNoticeSurfaceDeps = defaultContinuationNoticeSurfaceDeps,
 ): Promise<boolean> {
@@ -61,6 +61,10 @@ export async function surfaceDurableContinuationNotice(
     params.entryStatus === "completed" ||
     (params.interruption && params.entryStatus !== "pending")
   ) {
+    return false;
+  }
+  if (params.interruption && !params.interruption.inserted) {
+    await scheduleCommittedContinuationNotice(params.entryId, params, deps);
     return false;
   }
   const authority = params.interruption?.authority;

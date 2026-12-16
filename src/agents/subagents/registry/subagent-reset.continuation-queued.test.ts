@@ -851,7 +851,6 @@ it("a requester occurrence swap racing notice settlement rolls back the transact
     sessionKey: parentKey,
     source: { kind: "record", recordId: delegate.recordId, childRunIds: [] },
     task: "racing-settlement-task",
-    expectedRequesterOccurrence: { sessionId: "parent-race-r1", lifecycleRevision: "rev-race-1" },
   });
   const { bound } = prepareSessionDeliveryEnqueue(notice, Date.now());
 
