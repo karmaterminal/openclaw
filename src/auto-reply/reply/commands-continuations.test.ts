@@ -1,6 +1,16 @@
 // Continuation (karmaterminal): /continuations cancel is the explicit "stop the search"
 // (karmaterminal/openclaw#1271). Real command handler and real custody.
 import { expect, it } from "vitest";
+import { createTestOperatorAuthority } from "../../agents/admitted-run-context.test-support.js";
+import { assignSessionOwner, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
+import { recoverPendingProducedSessionDeliveries } from "../../gateway/server-restart-sentinel.js";
+import {
+  enqueueSessionDelivery,
+  loadPendingSessionDeliveries,
+} from "../../infra/session-delivery-queue-storage.js";
+import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
+import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
+import { bindCommandOwnerAuthority } from "../command-owner-authority.js";
 import {
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
@@ -17,6 +27,96 @@ import { baseCommandTestConfig, buildCommandTestParams } from "./commands.test-h
 useContinuationCustodyTestState();
 
 const sessionKey = "agent:main:main";
+
+it("requires an admitted admin and records one item- and destination-specific decision per held notice", async () => {
+  const queueContext = captureOpenClawStateWorkerContext();
+  const destination = "agent:main:reviewed";
+  await replaceSessionEntry(
+    { agentId: "main", sessionKey: destination },
+    { sessionId: "reviewed", lifecycleRevision: "r1", updatedAt: 1 },
+  );
+  const owner = { type: "human" as const, id: "receiver" };
+  assignSessionOwner({ agentId: "main", sessionKey: destination }, { owner, assignedBy: owner });
+  const content = "private interruption";
+  const [first, second] = await Promise.all(
+    ["first", "second"].map((label) =>
+      enqueueSessionDelivery(
+        {
+          kind: "systemEvent",
+          sessionKey,
+          text: content,
+          awaitPromptAdoption: true,
+          idempotencyKey: `continuation-spawn-interrupted:queue-entry:${label}`,
+        },
+        queueContext,
+      ),
+    ),
+  );
+  const recover = () =>
+    recoverPendingProducedSessionDeliveries({
+      deps: {} as never,
+      queueContext,
+      log: { info() {}, warn() {}, error() {} },
+    });
+  await expect(recover()).resolves.toMatchObject({ held: 2, recovered: 0 });
+  async function command(body: string, scopes: string[]) {
+    const params = buildCommandTestParams(`/continuations ${body}`, baseCommandTestConfig);
+    params.command.senderIsOwner = true;
+    bindCommandOwnerAuthority(params.ctx, {
+      isCurrent: () => true,
+      operatorAuthority: createTestOperatorAuthority({ profileId: "reviewer", scopes }),
+    });
+    return (await handleContinuationsCommand(params, true))?.reply?.text ?? "";
+  }
+  for (const body of [
+    "held",
+    `inspect ${first}`,
+    `release ${first} ${destination}`,
+    `drop ${first}`,
+  ]) {
+    expect(await command(body, ["operator.write"])).toContain("administrator is required");
+  }
+  const admin = ["operator.admin"];
+  const list = await command("held", admin);
+  expect(list).toContain(first);
+  expect(list).toContain(second);
+  expect(list).not.toContain(content);
+  expect(await command(`inspect ${first}`, admin)).not.toContain(content);
+  expect(await command(`release ${first}`, admin)).toContain("destination");
+  expect(await command(`release ${first} ${destination}`, admin)).toContain("decision recorded");
+  expect(await command(`release ${first} ${destination}`, admin)).toContain("already has");
+  expect(await command(`drop ${first}`, admin)).toContain("already has");
+  expect(await command(`drop ${second}`, admin)).toContain("decision recorded");
+  expect(await command(`drop ${second}`, admin)).toContain("already has");
+  expect(await command(`release ${second} ${destination}`, admin)).toContain("already has");
+  expect(await loadPendingSessionDeliveries(queueContext)).toMatchObject([
+    {
+      sessionKey: destination,
+      text: content,
+      recipientAuthority: { noticeTarget: { ownerId: owner.id, sessionKey: destination } },
+    },
+  ]);
+  const db = openOpenClawStateDatabase().db;
+  for (const [id, action] of [
+    [first, "release"],
+    [second, "drop"],
+  ]) {
+    const row = db
+      .prepare(
+        "SELECT entry_json FROM delivery_queue_entries WHERE queue_name='session' AND id=? AND status='notice_disposed'",
+      )
+      .get(id);
+    const audited = JSON.parse(String(row?.entry_json));
+    expect(audited.decision).toMatchObject({
+      entryId: id,
+      action,
+      role: "operator.admin",
+      actor: "reviewer",
+    });
+    expect(JSON.parse(audited.originalEntryJson)).toMatchObject({ id, sessionKey, text: content });
+    expect(await command(`inspect ${id}`, admin)).not.toContain(content);
+  }
+});
 
 async function electWork(reason: string): Promise<string> {
   const now = Date.now();

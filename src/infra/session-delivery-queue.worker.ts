@@ -35,6 +35,7 @@ import {
   hasOnlyGenericAttachmentRefs,
   scrubTerminalQueuedAttachments,
 } from "./session-delivery-queue-attachment-metadata.js";
+import { heldNoticeOperations } from "./session-delivery-queue.held.worker.js";
 import {
   SESSION_DELIVERY_QUEUE_NAME,
   type QueuedSessionDelivery,
@@ -106,6 +107,7 @@ type PreparedMediaResult =
   | { source: "stored"; blocks: Array<Record<string, unknown>> };
 
 export const sessionDeliveryOperations = {
+  ...heldNoticeOperations,
   // Stored status is a string column; "unknown" means the row could not be read back.
   "sessionDelivery.enqueue": (
     input: PreparedEntry,

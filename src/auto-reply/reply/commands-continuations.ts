@@ -6,7 +6,7 @@ import { resolveCommandSourceSessionKey } from "./command-source-session-key.js"
 import type { CommandHandler } from "./commands-types.js";
 
 const USAGE =
-  "Usage: /continuations [list] | /continuations cancel <id> [id...] | /continuations reconcile <id> [id...]";
+  "Usage: /continuations [list] | cancel <id> [id...] | reconcile <id> [id...] | held | inspect <id> | release <id> <destination> | drop <id>";
 const SUMMARY_PREVIEW_CHARS = 80;
 
 function preview(text: string | undefined): string {
@@ -95,18 +95,46 @@ async function listLiveElections(sessionKey: string, agentId: string): Promise<s
     }
     live.push(record);
   }
-  const owedFailed = (
-    await listContinuationRecords({
-      ownerSessionKey: sessionKey,
-      kinds: ["delegate"],
-      statuses: ["failed"],
-    })
-  ).filter(
-    (record) =>
-      record.terminalNoticePending === "delegate-spawn-interrupted" ||
-      record.phase === REFUSED_INTERRUPTED_NOTICE_PHASE,
-  );
+  const owedFailed = await listContinuationRecords({
+    ownerSessionKey: sessionKey,
+    kinds: ["delegate"],
+    statuses: ["failed"],
+  });
+  const heldRecordIds = new Set<string>();
+  if (
+    owedFailed.some(
+      (record) => record.failureReason === "spawn-interrupted" && !record.terminalNoticePending,
+    )
+  ) {
+    const { captureContinuationQueueContext } = await import("../continuation/queue-context.js");
+    const { runOpenClawStateWorkerOperation } =
+      await import("../../state/openclaw-state-worker-store.js");
+    const held = await runOpenClawStateWorkerOperation(captureContinuationQueueContext(), (scope) =>
+      scope.execute({
+        type: "sessionDelivery.listHeld",
+        input: { sourceSessionKey: sessionKey },
+      }),
+    );
+    for (const item of held) {
+      if (item.sourceRecordId) {
+        heldRecordIds.add(item.sourceRecordId);
+      }
+    }
+  }
   for (const record of owedFailed) {
+    if (heldRecordIds.has(record.recordId)) {
+      heldClaims.push({
+        record,
+        reason: "held: interrupted notice suppressed (recipient not verified)",
+      });
+      continue;
+    }
+    if (
+      record.terminalNoticePending !== "delegate-spawn-interrupted" &&
+      record.phase !== REFUSED_INTERRUPTED_NOTICE_PHASE
+    ) {
+      continue;
+    }
     const state = decodeDelegateState(record);
     const planned = state?.persistedChainState?.expectedRequesterOccurrence;
     const occurrence =
@@ -260,6 +288,10 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
     const sessionKey = resolveCommandSourceSessionKey(params);
     if (!sessionKey) {
       return commandReply("⚠️ Missing session key.");
+    }
+    if (["held", "inspect", "release", "drop"].includes(action)) {
+      const { handleHeldNoticeCommand } = await import("./commands-continuations-held.js");
+      return commandReply(await handleHeldNoticeCommand(params, sessionKey, action, recordIds));
     }
     if (action === "list" && recordIds.length === 0) {
       return commandReply(await listLiveElections(sessionKey, params.agentId));
