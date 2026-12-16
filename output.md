@@ -377,63 +377,45 @@ All 6 Astra C10 findings (4 HIGH + 2 MEDIUM) and the ROUND 5 DESIGN CONSTRAINT (
 - **7/7 Exact Static Gates:** `pnpm check`, `pnpm lint`, `pnpm format:check`, `pnpm deadcode:dependencies`, `pnpm deadcode:exports`, `pnpm check:test-types`, `pnpm check:baseline-ratchets --base ab688f05` — **ALL 7/7 PASS** (`0` added test files, `1566` files / `6243` session-identity pins `-5`).
 - **Fresh Dry-Plan + Dry-Route (`gates-j16-modeb-8a904c80` = `403d456b9dbf`):** `PLAN_RC=0`, `ROUTE_RC=0`, compact `compact-j16-8a904c80-141` (`sha256:ab37e1ba…` EXACT MATCH), coverage `sha256:c6453027…` (EXACT MATCH), `17137 = 16614 + 523`, `missing=0`, `duplicates=0`, `routed=141/141`, `unknown=0`.
 
-## Round 6: Design-First Gate (Astra C11 at `9d36e7c5c1` = HOLD — NO PRODUCT CODE)
+## Round 6: Design-First Gate (Astra C11 at `9d36e7c5c1` = HOLD — Revision 2, NO PRODUCT CODE)
 
-Per the stop rule triggered after Astra C11, **zero product code** has been modified in this round (`origin/codeagent/j16-pure` remains at `e5b79c2176`, `origin/codeagent/cand11-composite` remains at `9d36e7c5c1`). Both required Round 6 design deliverables are complete and pushed on `codeagent/modeb-reds-8a904c80` for review and approval before implementation:
+Per the stop rule triggered after Astra C11, **zero product code** has been modified in this round (`origin/codeagent/j16-pure` remains at `e5b79c2176`, `origin/codeagent/cand11-composite` remains at `9d36e7c5c1`). Revision 2 folds in all review feedback from **🍃 (gaps 1–3)**, **🩸 (A, B, C)**, **🌊 (1, 2, 3)**, and **Astra DZ1** (both Class A rework and Class B re-attribution):
 
-### Deliverable 1 — Class A Design Note (`docs/design/continuation-lineage-settlement.md`)
-- **Single-DB durable same-owner lineage (`openclaw-state.sqlite`):** Adds `session_owner_heads`, `session_owner_lineage_edges`, and `continuation_payload_transfers` in the **same SQLite database** (`src/state/openclaw-state-schema.sql`) as `continuation_records` and `delivery_queue_entries`, eliminating the cross-DB `openclaw-agent.sqlite` vs `openclaw-state.sqlite` split (closes C11 F2).
-- **Writers & Producers:** `acceptCompactionSuccessor`, restart boot reconciliation, runtime/model swap, `/reset` (`retireReplacedHeadContinuations`), handover, and session `delete` all record explicit typed edges (`preserves_same_owner` + `authority_epoch` + `reset_revoked_epoch`). Every producer (record-backed, post-compaction queue-entry, work notice, child return) carries `{ ownerLineageId, sessionId, lifecycleRevision, authorityEpoch }`.
-- **ONE atomic `BEGIN IMMEDIATE` transaction:** `resolveSameOwnerHeadInDatabase` evaluates lineage + authority inside the same `BEGIN IMMEDIATE` transaction that settles `continuation_records` / `delivery_queue_entries`, removing `assertBeforeCommit` completely.
-- **All C11 findings & failure modes covered:** Compaction delivers once to continuing head (F1); atomic single-DB settlement (F2); reorder `persistChainState` + `confirmAccepted` before `status = 'succeeded'` / `handoff = subagent_runs` (F3); durable `continuation_payload_transfers` table for crash-safe last-holder unlink (F5); explicit `obligation_state` / `deliveryHoldReason` replacing best-effort `REFUSED_INTERRUPTED_NOTICE_PHASE` and retaining unproved links recoverably instead of payload-less `failed_receipt` or silent drops (F6).
-- **Complete 14-row State & Transition Table (🍃 requirement):** Explicitly places every existing state, including `"Held after session reset: payload released"`, restart while held, and the cold-crash held row (`openclaw#1615`, marked `owned by openclaw#1615, after GATES`), plus a complete 20-file source-verified call-site inventory.
+### Deliverable 1 — Class A Design Note Revision 2 (`docs/design/continuation-lineage-settlement.md`)
+- **Cross-DB 3-phase transition-intent fence (`session_owner_transition_intents`):** Written in `openclaw-state.sqlite` **before** any writer mutates `session_nodes`/`session_recipient_authority` in `openclaw-agent.sqlite` (compaction, `/reset`, handover/owner reassignment/member removal/visibility narrowing, runtime swap, delete). Fences all consumers (`transition_in_flight`) during the gap; `reconcileTransitionIntents` automatically finalizes or aborts interrupted transitions using the committed agent-DB `transition_intent_id` (zero operator rescue for routine compaction).
+- **O(1) hop-unlimited lineage (`session_owner_lineage_members`) & collision-free edges (`session_owner_lineage_edges`):** PKs include `(owner_lineage_id, authority_epoch)` so same-occurrence actor handovers never collide and >64-hop lineages stay deliverable in O(1). Legacy rows without `owner_lineage_id` fail closed as `held_unproved` (never bound to today's occupant).
+- **Pre-exposure adoption fence + durable adoption receipts (`delivery_adoption_receipts`):** `adoptDeliveryEntryForTurnInDatabase` runs inside `BEGIN IMMEDIATE` **before** injecting payload bytes into the prompt (`prepare(r1) -> reset/handover -> adopt` exposes `0` bytes), survives compaction (keyed by `entry_id` in `openclaw-state.sqlite`), and recovers across both adopt/ack crash orders.
+- **`obligation_state` as THE authoritative discriminator + schema upgrade contract (§2.5):** Row 3 covers `status ∈ {'running','failed'}` with `obligation_state = 'held_reset_released'`, Row 13 & pruning exclude all `held_*` states; Rule A is strictly scoped to `delegate_unadmitted_claim` (plus already-queued unadopted delegate notices at `/reset` Phase 3, never `work` notices). Specifies additive state-v42 fork era, collision discriminator, `withLegacyContinuationLineage` reverse transform / `state-before-continuation-lineage` catalog era, `phase -> obligation_state` backfill, and synthetic v39 + fork-v42 upgrade gates.
+- **Row 2b persisted-plan compensation & forward repair (C11 F3), multi-hop convergent payload transfer (C11 F5), per-recipient tree authority, authenticated old-owner recovery, and complete 18-row transition table** (including `post_compaction` pre-handoff, `work` `succeeded`, all 4 `continuation_fold_cohorts` states, all `delivery_queue_entries` states, Row 2 clean restart, Row 3/4 restart while held, and `openclaw#1615`).
 
-### Deliverable 2 — Class B Empirical Causal Trace (`subagent-spawn.continuation-operator-grant.test.ts` Test 1 on Node)
+### Deliverable 2 — Class B Empirical Causal Trace (Re-Traced to Exact Function per Astra DZ1)
 
 **Failure signature (C9 F5, C10 F4, C11 F4):**
-On Node (`OPENCLAW_VITEST_RUNTIME=node`), Test 1 (`"spawns a timed delegate after its operator's connection closes"`, `src/agents/subagents/spawn/subagent-spawn.continuation-operator-grant.test.ts:399`) intermittently fails at line `416` (`await expectReturnsToOwner(1)`) with:
-`AssertionError: expected [] to have a length of 1 but got +0` after the child already launched and `settledDelegate(recordId)` succeeded (`status: "succeeded", handoff: { target: "subagent_runs" }`).
+On Node (`OPENCLAW_VITEST_RUNTIME=node`), Test 1 (`"spawns a timed delegate after its operator's connection closes"`, `src/agents/subagents/spawn/subagent-spawn.continuation-operator-grant.test.ts:399`) intermittently fails at line `416` (`await expectReturnsToOwner(1)`, `vi.waitFor` timeout `10,000 ms`) with `AssertionError: expected [] to have a length of 1 but got +0` after the child launched and `settledDelegate(recordId)` succeeded.
 
-**Step 1 — 8-Run Full-File Latency Profile on Node (`9d36e7c5c1`, trap-reverted timestamp probe):**
-Measuring `t(returns_matched) - t(dispatch_enter)` across 8 consecutive Node runs revealed a deterministic **~9–10x latency cliff** exclusively on Test 1 (first subagent completion in the worker process) vs Tests 2–4:
+**Re-traced exact call chain & function attribution (correcting Rev 1):**
+- `completeTerminalEffects` (`src/agents/subagents/registry/subagent-registry-terminal-effects.ts:127-136`) runs `browser` serially **before** `announce`.
+- In this fixture, `params.cleanupBrowserSessionsForLifecycleEnd` is already wired at `subagent-registry.ts:161-162` via `subagent-registry-deps.ts:15-17` (NOT the fallback `browserCleanupLoader` at `subagent-registry-lifecycle-completion.ts:229-231`; the outer `import()` is only `8–10 ms`).
+- Inside `cleanupBrowserSessionsForLifecycleEnd` -> `closeTrackedBrowserTabsForSessions` (`src/plugin-sdk/browser-maintenance.ts:33`) -> `tryLoadActivatedBundledPluginPublicSurfaceModule` -> `tryLoadActivatedBundledPluginPublicSurfaceModuleSync` (`src/plugin-sdk/facade-runtime.ts:199-206`), the multi-second stall is **`loadBundledPluginPublicSurfaceModuleSync<T>({ dirName: "browser", artifactBasename: "browser-maintenance.js" })`** (`facade-runtime.ts:206`), which **synchronously** compiles/loads the browser-maintenance public surface on the worker's event loop before `case "announce"` can run.
 
-| Node Run | Test 1 (`spawns a timed delegate`) | Test 2 (`bracket delegate`) | Test 3 (`scopes narrow`) | Test 4 (`another session`) |
-|---|---|---|---|---|
-| run 1 | **8,803 ms** | 769 ms | 804 ms | 832 ms |
-| run 2 | **10,030 ms** *(exceeds 10s waitFor budget!)* | 801 ms | 855 ms | 999 ms |
-| run 3 | **9,146 ms** | 867 ms | 735 ms | 748 ms |
-| run 4 | **9,018 ms** | 683 ms | 895 ms | 926 ms |
-| run 5 | **9,628 ms** | 713 ms | 764 ms | 779 ms |
-| run 6 | **8,740 ms** | 680 ms | 826 ms | 758 ms |
-| run 7 | **9,070 ms** | 674 ms | 885 ms | 851 ms |
-| run 8 | **9,968 ms** *(32 ms from timeout!)* | 767 ms | 859 ms | 870 ms |
+**Paired Node vs Bun Stage Timings (Exact Candidate `9d36e7c5c1`, Same `childRunId` per Case, Trap-Reverted Probe; 2/2 Selected Cases Passed per Run, 14/16 Not Selected):**
 
-*(Denominator: 8/8 full-file Node runs; `expectReturnsToOwner`'s `vi.waitFor` timeout at `subagent-spawn.continuation-operator-grant.test.ts:320` is `10,000 ms`.)*
+| Runtime & Case | `childRunId` | `resolveBundledPluginPublicSurfaceAccess` | `loadBundledPluginPublicSurfaceModuleSync` | `expectReturnsToOwner` `wait_elapsed_ms` (vs 10,000 ms deadline) | `dispatch_enter` -> `wait_matched` |
+|---|---|---:|---:|---:|---:|
+| **Node — Test 1 (cold)** | `continuation:01a27c8c-1b81-7edc-9b4b-6f5c2af279e0-continuation-tool:1` | `13.0 ms` | **`7,586.0 ms`** | **`8,428 ms`** *(1,572 ms under 10s deadline)* | `8,861 ms` |
+| **Node — Test 2 (warm)** | `continuation:01a27c8c-4b87-7a95-90a2-825d9c122ef3:1` | `2.7 ms` | `3.6 ms` | `224 ms` | `633 ms` |
+| **Bun — Test 1 (cold)** | `continuation:01a27c8c-9c30-796a-952c-9e45542673a7-continuation-tool:1` | `6.9 ms` | **`843.1 ms`** *(9.0x faster than Node)* | **`1,635 ms`** *(8,365 ms headroom)* | `2,040 ms` |
+| **Bun — Test 2 (warm)** | `continuation:01a27c8c-af4b-7c3d-b2e9-98fc1ddec4b7:1` | `6.0 ms` | `4.6 ms` | `250 ms` | `582 ms` |
 
-**Step 2 — Millisecond Event Timeline Inside Child Completion (`dispatch -> waitForAgent -> completeTerminalEffects -> runSubagentAnnounceFlow`):**
-Instrumenting `dispatch`, `waitForAgent`, `completeSubagentRunAttempt`, each of the 8 serial phases in `completeTerminalEffects` (`src/agents/subagents/registry/subagent-registry-terminal-effects.ts:127-136`), and `runSubagentAnnounceFlow` (`src/agents/subagents/announce/subagent-announce.ts`) produced the exact breakdown:
+**Exact Node Test 1 event timeline (`childRunId = continuation:01a27c8c-1b81-7edc-9b4b-6f5c2af279e0-continuation-tool:1`):**
+- `t = +0 ms` (`1797385888384`): `dispatch_enter`
+- `t = +433 ms` (`1797385888817`): `expectReturnsToOwner(1)` `wait_start` (`deadline = 1797385898817`)
+- `t = +476..+8,075 ms`: `tryLoadActivatedBundledPluginPublicSurfaceModuleSync("browser", "browser-maintenance.js")`: `access_ms = 13.0 ms`, **`load_sync_ms = 7,586.0 ms`** (synchronous event-loop stall on Node)
+- `t = +8,553 ms` (`1797385896937`): `announce_enter`
+- `t = +8,861 ms` (`1797385897245`): `wait_matched` (`wait_elapsed_ms = 8,428 ms`)
 
-- **Test 1 (cold worker — sits on the 10,000 ms cliff; fails whenever cold import exceeds ~9.3s):**
-  - `t = +0 ms`: `dispatch_enter` (child turn accepted)
-  - `t = +392 ms`: `dispatch_return`
-  - `t = +417 ms`: `waitForAgent` resolves (`status: "ok"`)
-  - `t = +420 ms`: `completeSubagentRunAttempt` enters -> `completeTerminalEffects` starts (`+4 ms`)
-  - `t = +420..+496 ms`: phases `release` (`1 ms`), `timing` (`74 ms`), `status` (`0 ms`), `ended-hook` (`1 ms`), `cleanup` (`0 ms`)
-  - **`t = +496..+7,962 ms` (`+7,466 ms` — 7.47 seconds!):** phase `browser` (`subagent-registry-terminal-effects.ts:227-240`) awaits `args.loadCleanupBrowserSessionsForLifecycleEnd()`, which calls `browserCleanupLoader = createLazyImportLoader(() => import("../../../browser-lifecycle-cleanup.js"))` (`src/agents/subagents/registry/subagent-registry-lifecycle-completion.ts:32-34`). `src/browser-lifecycle-cleanup.ts:5` imports `./plugin-sdk/browser-maintenance.js`, triggering on-demand Vite SSR/Node transformation of the browser plugin-sdk module graph **before** `case "announce"` can run.
-  - `t = +7,962 ms`: phase `mcp` (`0 ms`), phase `announce` starts -> `runSubagentAnnounceFlow` enters
-  - `t = +8,257 ms`: `returns_matched` (`announce` itself takes only **`295 ms`**!)
-- **Test 2 (warm worker — passes in <1s every time):**
-  - `t = +0 ms`: `dispatch_enter` -> `t = +386 ms`: `waitForAgent` resolves -> `t = +390 ms`: `completeTerminalEffects` starts
-  - **`phase browser`: `9 ms`** (`browserCleanupLoader` promise already cached!)
-  - `t = +486 ms`: `runSubagentAnnounceFlow` enters -> `t = +734 ms`: `returns_matched` (**`734 ms` total**, vs **`8,740–10,030 ms`** in Test 1).
+**What remains unproved (explicitly bounded per DZ1):**
+Neither the instrumented cold run above (`wait_elapsed_ms = 8,428 ms`) nor DZ1's instrumented runs timed out locally; the historical C11 repeat 4/5 failure occurred without inner timestamps, so there is no paired *failing* trace with inner timestamps proving that every prior timeout fired inside `loadBundledPluginPublicSurfaceModuleSync`. What IS empirically proved is that cold Node `loadBundledPluginPublicSurfaceModuleSync` consumes **~6.7–7.6 s** of synchronous event-loop time inside `expectReturnsToOwner`'s 10,000 ms window (9.0x slower than Bun's `843.1 ms`), leaving only ~1.5 s of headroom on an idle host.
 
-**Causal Root Cause (No Guesswork):**
-1. `completeTerminalEffects` runs its 8 phases serially with `browser` **before** `announce`, and `browser` unconditionally invokes `await browserCleanupLoader.load()` (`import("../../../browser-lifecycle-cleanup.js")`) even when browser is not used or disabled (`isBrowserCleanupDisabled(cfg)` is checked *inside* `browser-lifecycle-cleanup.ts:23`, *after* the dynamic import!).
-2. On Node Vitest, the first subagent completion in the worker process pays **7.5–9.5 seconds** of cold Vite on-demand module transformation inside `case "browser"` before `case "announce"` even starts.
-3. `expectReturnsToOwner(1)` (`timeout: 10_000`) begins polling immediately after `settledDelegate(recordId)`. Whenever host CPU/I/O variance pushes the cold `browser-lifecycle-cleanup.js` transform past ~9.3s (as observed on Run 2 = `10,030 ms` and C11 repeat 4/5), `expectReturnsToOwner` times out with `expected [] to have a length of 1 but got +0` while `completeTerminalEffects` is still blocked inside `case "browser"`.
-4. **Why Bun passed 10/10:** Bun's native ESM loader transforms/loads `browser-lifecycle-cleanup.js` much faster than Vite's Node transform pipeline.
-5. **Why Round 4/5 fixes did not eliminate the failure:** Fixing the 50ms `delaySeconds` timer race and pre-confirm `persistChainState` removed real ~300–500 ms races, shifting Test 1's median from ~9.7s down to ~9.3s (just under 10s on an idle box), leaving the 7.5–9.5s `browserCleanupLoader.load()` cliff untouched.
-
-**Proposed Fix Options (Awaiting Approval — NOT Implemented Yet):**
-- **Option B1 (Production + Test — recommended):** Check `cfg?.browser?.enabled === false || cfg?.plugins?.entries?.browser?.enabled === false` *before* calling `browserCleanupLoader.load()` in `subagent-registry-lifecycle-completion.ts` / `subagent-registry-terminal-effects.ts` (avoiding cold-loading the browser plugin-sdk graph whenever browser cleanup is disabled), and set `browser: { enabled: false }` in `operator-grant`'s `runtimeConfig()`.
-- **Option B2 (Test-only, matching `subagent-spawn.authority.test.ts:7`):** Statically import or pre-warm `browser-lifecycle-cleanup.js` in `beforeAll` (or inject a no-op `cleanupBrowserSessionsForLifecycleEnd` in `operator-grant`), eliminating the cold Vite transform from Test 1's `expectReturnsToOwner` 10s budget.
+**Chosen Fix (Aligned with Astra DZ1 — Awaiting Approval, NOT Implemented Yet):**
+- **Test-only cleanup substitution in `subagent-spawn.continuation-operator-grant.test.ts`:** Substitute a no-op `cleanupBrowserSessionsForLifecycleEnd` in the `operator-grant` fixture (NOT outer-import prewarm and NOT B1 as written). The fixture tests retained operator authority and return delivery after disconnect and creates zero browser tabs; isolating the unrelated browser-maintenance surface lookup at the existing cleanup boundary removes the 7.6 s synchronous Node stall while preserving every real spawn, disconnect, registry, announce, and return assertion (and keeping the separate Bun `followup-claim` regression untouched).

@@ -1,7 +1,7 @@
 # Continuation Same-Owner Lineage and Atomic Settlement
 
-**Status:** Proposed (Round 6 design-first gate — no product code changes until approved by Astra + reviewers)
-**Scope:** Resolves Class A recurring findings from Astra C9 (F2), C10 (F1, F2, F3, F5, F6), and C11 (F1, F2, F3, F5, F6) under the Round 5 Design Constraint and Round 4 Rule A.
+**Status:** Proposed — Revision 2 (Round 6 design-first gate; folds in 🍃, 🩸, 🌊, and Astra DZ1 — **no product code changes until approved**)
+**Scope:** Resolves Class A recurring findings from Astra C9 (F1–F6), C10 (F1–F6), and C11 (F1, F2, F3, F5, F6) under the Round 4 Rule A and Round 5 Design Constraint.
 
 ---
 
@@ -9,32 +9,28 @@
 
 Continuation obligations (queued elections, claimed delegates, post-compaction handoffs, owed terminal notices, and child return deliveries) currently rely on **session-occurrence equality** (`isSameSessionOccurrence(entry, expectedRequesterOccurrence)`) checked via a **cross-database pre-check** (`assertBeforeCommit` reading `session_nodes` in `openclaw-agent.sqlite` before opening `openclaw-state.sqlite`).
 
-That design has failed across three review rounds for five structural reasons:
-
-1. **C11 F1 — Routine same-owner compaction breaks delivery:** `acceptCompactionSuccessor` (`src/agents/embedded-agent-runner/compaction-successor.ts:196`) rotates `(sessionId, lifecycleRevision)` for the *same* owner. Because `server-restart-sentinel-delivery.ts:264-308` checks exact occurrence equality with no durable lineage graph, a real compaction turns an unadopted interrupted notice into a dead-lettered, payload-less `failed_receipt` (`0/1` events, `0/1` pending).
-2. **C11 F2 — `assertBeforeCommit` is not atomic:** `continuation_records` and `delivery_queue_entries` live in `openclaw-state.sqlite` (`src/state/openclaw-state-db.paths.ts:35-43`), whereas `session_nodes` lives in `openclaw-agent.sqlite` (`src/state/openclaw-agent-db.paths.ts:22-36`). `assertBeforeCommit` runs before the state DB transaction opens and reads a different database; a `/reset`, compaction, or handover racing settlement still has a TOCTOU window.
-3. **C11 F3 — Rolled-back child with durable `succeeded` handoff:** `delegate-dispatch.ts:856-885` commits `status = 'succeeded'` and `handoff.target = 'subagent_runs'` *before* `params.persistChainState` and `result.confirmAccepted()`. If `persistChainState` throws, rollback runs and `confirmAccepted` is skipped, yet SQLite retains `status = 'succeeded'` and `dispatched: 1`.
-4. **C11 F5 — Post-commit payload transfer failure:** `transferContinuationCustodyPayloadOwnership` (`src/auto-reply/continuation/custody/custody-payload-store.ts:179`) runs *after* the SQLite delete/scrub commits. If the file rewrite fails or the process crashes in between, the payload file retains the departed record's `recordId` and the surviving final holder cannot unlink it on restart.
-5. **C11 F6 — Best-effort refusal label is not a recoverable obligation:** `REFUSED_INTERRUPTED_NOTICE_PHASE` is stamped best-effort on record-backed rows only (preceding `refuseStaleAuthorityReplay`, absent on queue-entry notices), and `enqueueQueueEntryInterruptedNotice` (`src/auto-reply/reply/post-compaction-delegate-acceptance.ts:33-42`) silently drops notices lacking `sourceSessionId`/`sourceLifecycleRevision`.
+That design failed across three review rounds for five structural reasons:
+1. **C11 F1 — Routine same-owner compaction breaks delivery:** `acceptCompactionSuccessor` (`src/agents/embedded-agent-runner/compaction-successor.ts:196`) rotates `(sessionId, lifecycleRevision)` for the *same* owner. Checking exact occurrence equality without a durable lineage graph turns an unadopted interrupted notice into a dead-lettered, payload-less `failed_receipt` (`0/1` events, `0/1` pending).
+2. **C11 F2 — Cross-DB TOCTOU (`openclaw-agent.sqlite` vs `openclaw-state.sqlite`):** `session_nodes`, `session_recipient_authority`, and `transcript_events` live in `openclaw-agent.sqlite` (`openclaw-agent-schema.sql:16,191,467`), whereas `delivery_queue_entries`, `subagent_runs`, and `continuation_records` live in `openclaw-state.sqlite` (`openclaw-state-schema.sql:1585,1671,1764`). Neither `assertBeforeCommit` nor a state-DB-only check after an agent-DB head commit serializes the two stores.
+3. **C11 F3 — Rolled-back child with durable `succeeded` handoff:** `delegate-dispatch.ts:856-885` commits `status = 'succeeded'` and `handoff.target = 'subagent_runs'` before `params.persistChainState` and `result.confirmAccepted()`. Reordering without explicit compensation/forward-repair also opens the inverse cut (persisted plan with refused/uncertain confirmation).
+4. **C11 F5 — Post-commit payload transfer failure:** `transferContinuationCustodyPayloadOwnership` (`custody-payload-store.ts:179-207`) runs after SQLite commits, has no durable convergence state, and treats an already-rewritten file as `foreign`.
+5. **C11 F6 — Best-effort refusal label is not a recoverable obligation:** `REFUSED_INTERRUPTED_NOTICE_PHASE` is stamped best-effort on record-backed rows only, and `enqueueQueueEntryInterruptedNotice` (`post-compaction-delegate-acceptance.ts:33-42`) silently drops entries lacking occurrence metadata.
 
 **North Star (Round 5 Design Constraint):**
 - Routine same-owner swaps (**compaction rotation, Gateway restart, model/runtime swap**) preserve the prince's intent: the promise follows the continuing head via a **durably recorded same-owner lineage**, delivers **exactly once**, keeps the tree intact, and never lets one lost child cascade to surviving branches.
-- Delivery authority **never** falls back to session-key matching.
+- Delivery authority **never** falls back to session-key matching, and never binds an unproved legacy row to whichever owner happens to occupy the key at upgrade.
 - **Unproved links** retain the obligation recoverably (never a payload-less `failed_receipt` or silent drop).
-- **`/reset` Rule A** remains scoped strictly to already-claimed, **unadmitted** delegate records and failed still-owed delegates (scrub payload immediately, retain non-content custody, fence paused claimants); queued elections and admitted children remain intact.
-- **Genuine authority handover** refuses delivery to the new occupant while keeping recoverable custody for the original authorized owner (never erases).
-- **Lineage/authority evaluation and settlement execute in ONE atomic `BEGIN IMMEDIATE` transaction in `openclaw-state.sqlite`.**
+- **`/reset` Rule A** remains scoped strictly to already-claimed, **unadmitted** delegate records, failed still-owed delegates, and already-queued unadopted delegate interrupted notices (scrub payload immediately, retain non-content custody, fence paused claimants); queued elections, `work` notices, and admitted children remain intact.
+- **Genuine authority handover** refuses delivery to the new occupant **before payload exposure** while keeping recoverable custody for the original authorized owner (never erases).
 
 ---
 
-## 2. Durable Same-Owner Lineage Schema (`openclaw-state.sqlite`)
+## 2. Durable Same-Owner Lineage Schema & Cross-DB Protocol (`openclaw-state.sqlite`)
 
-To make lineage evaluation and obligation settlement a **single SQLite `BEGIN IMMEDIATE` transaction** with zero cross-DB TOCTOU, the durable lineage state lives in `openclaw-state.sqlite` (`src/state/openclaw-state-schema.sql`), alongside `continuation_records` and `delivery_queue_entries`.
-
-### 2.1 Tables
+### 2.1 Tables (`src/state/openclaw-state-schema.sql`)
 
 ```sql
--- Authoritative current head for each session key inside openclaw-state.sqlite.
+-- Authoritative current head projection inside openclaw-state.sqlite.
 CREATE TABLE IF NOT EXISTS session_owner_heads (
   agent_id TEXT NOT NULL,
   session_key TEXT NOT NULL,
@@ -42,279 +38,394 @@ CREATE TABLE IF NOT EXISTS session_owner_heads (
   current_session_id TEXT NOT NULL,
   current_lifecycle_revision TEXT NOT NULL,
   authority_epoch INTEGER NOT NULL DEFAULT 1,
-  reset_revoked_epoch INTEGER NOT NULL DEFAULT 0,
+  reset_generation INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (agent_id, session_key)
 );
 
--- Append-only durable transition edges proving same-owner continuity or revocation.
-CREATE TABLE IF NOT EXISTS session_owner_lineage_edges (
+-- O(1) materialized lineage membership table (zero hop cap: works identically at
+-- hop 1, hop 65, or hop 10,000 without chain traversal or operator rescue).
+-- PK includes (owner_lineage_id, authority_epoch) so an actor handover that leaves
+-- (session_id, lifecycle_revision) unchanged never collides with or aliases the old owner.
+CREATE TABLE IF NOT EXISTS session_owner_lineage_members (
   agent_id TEXT NOT NULL,
   session_key TEXT NOT NULL,
+  owner_lineage_id TEXT NOT NULL,
+  authority_epoch INTEGER NOT NULL,
+  session_id TEXT NOT NULL,
+  lifecycle_revision TEXT NOT NULL,
+  reset_generation INTEGER NOT NULL DEFAULT 0,
+  admitted_at INTEGER NOT NULL,
+  PRIMARY KEY (
+    agent_id,
+    session_key,
+    owner_lineage_id,
+    authority_epoch,
+    session_id,
+    lifecycle_revision
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_owner_lineage_members_lookup
+  ON session_owner_lineage_members (agent_id, session_key, owner_lineage_id, session_id, lifecycle_revision);
+
+-- Durable transition-intent fence written in openclaw-state.sqlite BEFORE any
+-- writer mutates session_nodes / session_recipient_authority in openclaw-agent.sqlite.
+CREATE TABLE IF NOT EXISTS session_owner_transition_intents (
+  agent_id TEXT NOT NULL,
+  session_key TEXT NOT NULL,
+  intent_id TEXT NOT NULL,
+  from_owner_lineage_id TEXT NOT NULL,
+  from_authority_epoch INTEGER NOT NULL,
   from_session_id TEXT NOT NULL,
   from_lifecycle_revision TEXT NOT NULL,
-  to_session_id TEXT NOT NULL,
-  to_lifecycle_revision TEXT NOT NULL,
-  owner_lineage_id TEXT NOT NULL,
+  to_owner_lineage_id TEXT,
+  to_authority_epoch INTEGER NOT NULL,
+  to_session_id TEXT,
+  to_lifecycle_revision TEXT,
   transition_kind TEXT NOT NULL CHECK (
     transition_kind IN ('compaction', 'restart', 'runtime_swap', 'reset_head', 'handover', 'delete')
   ),
   preserves_same_owner INTEGER NOT NULL CHECK (preserves_same_owner IN (0, 1)),
-  resulting_authority_epoch INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
-  PRIMARY KEY (agent_id, session_key, from_session_id, from_lifecycle_revision)
+  PRIMARY KEY (agent_id, session_key)
 );
 
-CREATE INDEX IF NOT EXISTS idx_session_owner_lineage_edges_lineage
-  ON session_owner_lineage_edges (agent_id, session_key, owner_lineage_id, created_at);
+-- Append-only durable transition audit log.
+-- Uses edge_id PK + full-tuple unique index so repeated handovers that keep
+-- (session_id, lifecycle_revision) never collide, and delete without a successor
+-- stores NULL for to_* columns.
+CREATE TABLE IF NOT EXISTS session_owner_lineage_edges (
+  edge_id TEXT PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  session_key TEXT NOT NULL,
+  from_owner_lineage_id TEXT NOT NULL,
+  from_authority_epoch INTEGER NOT NULL,
+  from_session_id TEXT NOT NULL,
+  from_lifecycle_revision TEXT NOT NULL,
+  to_owner_lineage_id TEXT,
+  to_authority_epoch INTEGER,
+  to_session_id TEXT,
+  to_lifecycle_revision TEXT,
+  transition_kind TEXT NOT NULL CHECK (
+    transition_kind IN ('compaction', 'restart', 'runtime_swap', 'reset_head', 'handover', 'delete')
+  ),
+  preserves_same_owner INTEGER NOT NULL CHECK (preserves_same_owner IN (0, 1)),
+  created_at INTEGER NOT NULL
+);
 
--- Durable pending payload-ownership transfers (closes C11 F5).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_session_owner_lineage_edges_from_tuple
+  ON session_owner_lineage_edges (
+    agent_id,
+    session_key,
+    from_owner_lineage_id,
+    from_authority_epoch,
+    from_session_id,
+    from_lifecycle_revision
+  );
+
+-- Durable pre-exposure adoption / idempotency receipts coupling prompt USE to
+-- delivery_queue_entries across the adopt/ack crash window and across compactions.
+CREATE TABLE IF NOT EXISTS delivery_adoption_receipts (
+  entry_id TEXT PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  session_key TEXT NOT NULL,
+  adopted_by_run_id TEXT NOT NULL,
+  adopted_owner_lineage_id TEXT NOT NULL,
+  adopted_session_id TEXT NOT NULL,
+  adopted_lifecycle_revision TEXT NOT NULL,
+  adopted_authority_epoch INTEGER NOT NULL,
+  adopted_at INTEGER NOT NULL
+);
+
+-- Durable convergent payload-ownership intents (closes C11 F5 across multi-hop A->B->C).
+-- target_record_id is NULL iff surviving holder count reached 0 (pending unlink).
 CREATE TABLE IF NOT EXISTS continuation_payload_transfers (
   attachment_id TEXT PRIMARY KEY,
-  from_record_id TEXT NOT NULL,
-  to_record_id TEXT NOT NULL,
+  owner_key TEXT NOT NULL,
+  target_record_id TEXT,
   updated_at INTEGER NOT NULL
 );
 ```
 
-### 2.2 New / Updated Columns on Existing Tables
+### 2.2 Columns on Existing Tables & `obligation_state` Discriminator
 
 - `continuation_records`:
-  - `owner_lineage_id TEXT` (nullable only for pre-migration legacy rows; populated on all new creates/claims)
-  - `origin_authority_epoch INTEGER` (epoch at claim/election; compared against `reset_revoked_epoch` for Rule A)
-  - `obligation_state TEXT` (`'owed' | 'held_unproved' | 'held_handover' | 'held_reset_released' | 'settled' | 'refused'`, replacing the overloaded best-effort `REFUSED_INTERRUPTED_NOTICE_PHASE` string for state decisions while keeping human-readable `phase` text in sync)
-- `delivery_queue_entries` (encoded in the existing JSON payload / typed envelope in `src/infra/session-delivery-queue-codec.ts`):
-  - `expectedOwnerLineage?: { ownerLineageId: string; sessionId: string; lifecycleRevision: string; authorityEpoch: number }` (replaces bare `expectedRequesterOccurrence` for new rows; legacy rows with only `expectedRequesterOccurrence` are handled explicitly as unproved unless an exact `(sessionId, lifecycleRevision)` match holds)
-  - `deliveryHoldReason?: 'reset_hold' | 'lineage_unproved' | 'handover_held'` (row remains `status = 'pending'`, recoverable, never dead-lettered into a payload-less `failed_receipt`).
+  - `owner_lineage_id TEXT` (nullable only for pre-migration legacy rows; populated on all new creates/claims — **never** synthesized from today's occupant at upgrade)
+  - `origin_authority_epoch INTEGER`
+  - `origin_reset_generation INTEGER`
+  - `obligation_state TEXT` (`'owed' | 'held_unproved' | 'held_handover' | 'held_reset_released' | 'settled' | 'refused'`).
+  - **Invariant:** `obligation_state` is **THE authoritative discriminator** for held vs terminal visibility AND pruning (`custody-store.worker.ts:527-535` MUST exclude all `obligation_state IN ('held_reset_released', 'held_unproved', 'held_handover')` rows from terminal pruning, regardless of whether `status` is `'running'` or `'failed'`).
+- `delivery_queue_entries` (typed envelope in `src/infra/session-delivery-queue-codec.ts`):
+  - `expectedOwnerLineage?: { ownerLineageId: string; sessionId: string; lifecycleRevision: string; authorityEpoch: number; resetGeneration: number }`
+  - `deliveryHoldReason?: 'reset_hold' | 'lineage_unproved' | 'handover_held' | 'transition_in_flight'` (row remains `status = 'pending'`, recoverable; `lineage_unproved` and `handover_held` **never expire into payload loss**).
 
-### 2.3 Writers of `session_owner_heads` and `session_owner_lineage_edges`
+### 2.3 Cross-DB Head Transition Protocol (Durable Transition-Intent Fence + Automatic Recovery)
 
-Every lifecycle transition that mutates a session's `(sessionId, lifecycleRevision)` or authority writes to `openclaw-state.sqlite`:
+Because `session_nodes` and `session_recipient_authority` live in `openclaw-agent.sqlite` while `session_owner_heads` and obligations live in `openclaw-state.sqlite`, writing the agent DB before the state DB leaves a live window where `openclaw-state.sqlite` still certifies the OLD head as `match_current`. Every head- or authority-mutating writer therefore executes a **3-phase durable transition-intent protocol**:
 
-| Writer | Location | `transition_kind` | `preserves_same_owner` | Effect on `session_owner_heads` |
+1. **Phase 1 — Write durable transition-intent fence in `openclaw-state.sqlite` (`BEGIN IMMEDIATE`), BEFORE mutating `openclaw-agent.sqlite`:**
+   - Verify `session_owner_heads` matches `(from_owner_lineage_id, from_authority_epoch, from_session_id, from_lifecycle_revision)` and no conflicting intent exists.
+   - Insert into `session_owner_transition_intents` (with `intent_id`, `from_*`, `to_*`, `transition_kind`, `preserves_same_owner`).
+   - **Fence guarantee:** While an intent exists for `(agent_id, session_key)`, `resolveSameOwnerHeadInDatabase` returns `{ kind: "transition_in_flight", intent }`. **Every consumer** (first-use seed, boot recovery, claim, spawn, notice settlement, queue replay, and pre-exposure prompt adoption) observes this fence and defers retryably — **zero consumers can certify the old head during the cross-DB gap**.
+2. **Phase 2 — Commit `session_nodes` / `session_recipient_authority` in `openclaw-agent.sqlite`:**
+   - Commit the successor tuple (`to_session_id`, `to_lifecycle_revision`, and/or bumped recipient-authority epoch) in `openclaw-agent.sqlite`, recording `transition_intent_id = intent_id` on the committed session metadata/journal so automatic recovery can prove *which* transition committed even if `(sessionId, lifecycleRevision)` did not change (e.g. actor handover!).
+3. **Phase 3 — Finalize atomically in `openclaw-state.sqlite` (`BEGIN IMMEDIATE`):**
+   - Delete `session_owner_transition_intents`.
+   - Insert the audit row into `session_owner_lineage_edges`.
+   - For non-delete transitions, insert `(to_owner_lineage_id, to_authority_epoch, to_session_id, to_lifecycle_revision, next_reset_generation)` into `session_owner_lineage_members` and update `session_owner_heads`.
+   - For `/reset` (`reset_head`): in the **same `BEGIN IMMEDIATE` transaction**, scrub all unadmitted `running` delegate claims, all `failed` still-owed delegate notices (`obligation_state = 'held_reset_released'`), AND any already-queued unadopted `delivery_queue_entries` rows matching `continuation-spawn-interrupted:` for that session (Rule A).
+   - For `delete`: in the **same `BEGIN IMMEDIATE` transaction**, terminalize non-handed-off `continuation_records` to `cancelled` (leaving permanent `succeeded` `subagent_runs` handoffs immutable; children are stopped/reconciled at `subagent_runs`) and dead-letter pending queue entries.
+   - *(If Phase 2 fails without mutating `openclaw-agent.sqlite`, Phase 3 deletes the intent row and leaves `session_owner_heads` unchanged.)*
+
+**Automatic Crash Recovery (`reconcileTransitionIntents`):**
+Runs at startup (`runContinuationCustodyBoot`) AND lazily whenever any consumer encounters `{ kind: "transition_in_flight" }` after the writer is no longer active in-process:
+1. Read `session_nodes` + `session_recipient_authority` in `openclaw-agent.sqlite` for `(agent_id, session_key)`.
+2. Branch deterministically:
+   - **Agent DB committed `transition_intent_id === intent.intent_id` (or matches `(to_session_id, to_lifecycle_revision)` + expected authority epoch):** Phase 2 committed before crash -> **automatically execute Phase 3** inside `BEGIN IMMEDIATE` in `openclaw-state.sqlite`. Routine proved compaction/rotation finishes **automatically with zero operator rescue**.
+   - **Agent DB still matches `(from_session_id, from_lifecycle_revision)` and prior authority epoch without `intent.intent_id`:** Crashed before Phase 2 -> **automatically abort the intent** (delete intent row, keep old head).
+   - **Agent DB matches neither (unexpected third incarnation):** Keep obligations fenced as `held_unproved` (fail-closed; never synthesize an edge by key matching).
+
+### 2.4 Summary of Lineage Writers
+
+| Writer | Exact Source Location | `transition_kind` | `preserves_same_owner` | Notes |
 |---|---|---|---|---|
-| Initial session creation / first continuation bind | `src/auto-reply/continuation/custody/custody-store.worker.ts` (lazy seed when row absent & verified against current `session_nodes`) | *(seed)* | — | Mints `owner_lineage_id` (UUIDv7), sets `(current_session_id, current_lifecycle_revision)`, `authority_epoch = 1`, `reset_revoked_epoch = 0`. |
-| Compaction rotation | `acceptCompactionSuccessor` (`src/agents/embedded-agent-runner/compaction-successor.ts:196`) | `'compaction'` | `1` | Keeps `owner_lineage_id` & `authority_epoch`; records `previous -> current` from `admissionTransition`; updates `(current_session_id, current_lifecycle_revision)`. |
-| Restart recovery | `runContinuationCustodyBoot` (`src/auto-reply/continuation/custody-boot.ts`) | `'restart'` | `1` | If `session_nodes` matches `session_owner_heads.(current_session_id, current_lifecycle_revision)`, confirms head (no-op). If `session_owner_heads` is absent (upgrade from pre-lineage DB), seeds head from `session_nodes`. **If `session_nodes` rotated without an edge (crash between DBs), does NOT synthesize an edge** — obligations resolve as `unproved` and hold recoverably. |
-| Model / runtime swap | Runtime/model swap commit path (same owner, new `lifecycleRevision` or `sessionId`) | `'runtime_swap'` | `1` | Keeps `owner_lineage_id` & `authority_epoch`; appends `from -> to` edge; updates head. |
-| `/reset` and `/new` | `retireReplacedHeadContinuations` (`src/auto-reply/continuation/session-reset.ts:196`, called from `src/auto-reply/reply/session-reset-cleanup.ts:218`) | `'reset_head'` | `1` *(for queued/admitted)* / revokes unadmitted via `reset_revoked_epoch` | In **ONE `BEGIN IMMEDIATE` transaction**: increments `authority_epoch`, sets `reset_revoked_epoch = authority_epoch`, records `reset_head` edge to new `(sessionId, lifecycleRevision)`, and applies Rule A scrub to all unadmitted `running` claims & failed still-owed delegates with `origin_authority_epoch < authority_epoch`. |
-| Genuine authority handover | Recipient-authority handover writer (`src/config/sessions/session-recipient-authority*.ts` / gateway handover) | `'handover'` | `0` | Mints **new** `owner_lineage_id`, increments `authority_epoch`, records `handover` edge (`preserves_same_owner = 0`), updates head. Existing obligations keep their old `owner_lineage_id` and transition to `held_handover` (never delivered to new occupant, never erased). |
-| Session delete | `cancelSessionContinuations` (`src/auto-reply/continuation/session-reset.ts:185`) | `'delete'` | `0` | Increments `authority_epoch`, records `delete` edge (`preserves_same_owner = 0`), terminalizes all `continuation_records` to `cancelled` in the same `BEGIN IMMEDIATE` transaction. |
+| Initial session bind (first use) | `custody-store.worker.ts` (under `session_owner_transition_intents` check; verified against `session_nodes` + `session_recipient_authority`) | *(seed)* | — | Mints `owner_lineage_id` (UUIDv7), `authority_epoch = 1`, `reset_generation = 0`, inserts initial member row. Never binds pre-existing legacy rows. |
+| Compaction rotation | `acceptCompactionSuccessor` (`src/agents/embedded-agent-runner/compaction-successor.ts:196`) | `'compaction'` | `1` | Runs 3-phase intent protocol across all 3 callers (`cli-compaction.ts:526`, `compaction-runtime.ts:600`, `compact.queued-execution.ts:420`). |
+| Restart recovery | `runContinuationCustodyBoot` (`src/auto-reply/continuation/custody-boot.ts`) | `'restart'` | `1` | Runs `reconcileTransitionIntents` first; confirms unchanged head against `session_nodes` (no-op); never manufactures a same-owner edge from a name. |
+| Model / runtime swap | Verified model/runtime patch paths (`session-accessor.sqlite-entry-mutation.ts:118-135`): **if** head `(sessionId, lifecycleRevision)` does not change, it is a no-op on lineage; **if** a runtime swap rotates `(sessionId, lifecycleRevision)` for the same owner, it MUST go through the 3-phase `'runtime_swap'` intent protocol. | `'runtime_swap'` | `1` | Distinguishes unchanged head from proved successor; never manufactures edges. |
+| `/reset` and `/new` | `session-reset-cleanup.ts:196-221` -> `retireReplacedHeadContinuations` (`session-reset.ts:196`), passing the committed successor `(toSessionId, toLifecycleRevision)` from the reset writer | `'reset_head'` | `1` *(queued/admitted)* / `reset_generation + 1` *(revokes unadmitted)* | Runs 3-phase intent protocol; Phase 3 atomically scrubs unadmitted delegate claims, failed owed delegate notices, AND already-queued unadopted delegate interrupted notices. |
+| Authority handover / owner reassignment / member removal / visibility narrowing | `session-accessor.sqlite-owner.ts:142-186`, `session-sharing-store.native.ts:303-305`, `session-recipient-authority*.ts` | `'handover'` | `0` | Runs 3-phase intent protocol; mints **new** `owner_lineage_id` & increments `authority_epoch` (even when `(sessionId, lifecycleRevision)` stays unchanged!). Never flattens member removal or visibility narrowing into same-owner continuity. |
+| Session delete | `session-accessor.sqlite-entry-store.ts:91` -> `cancelSessionContinuations` (`session-reset.ts:185`) | `'delete'` | `0` | Runs 3-phase intent protocol (`to_* = NULL`); Phase 3 cancels non-handed-off records and leaves permanent `succeeded` `subagent_runs` handoffs immutable while stopping children. |
 
-**Crash between `openclaw-agent.sqlite` and `openclaw-state.sqlite` during compaction:**
-`acceptCompactionSuccessor` writes `session_nodes` first and then commits the `compaction` edge into `openclaw-state.sqlite` (retrying synchronously on transient SQLITE_BUSY). If the process crashes after `session_nodes` commits and before `session_owner_lineage_edges` commits:
-- On restart, `session_owner_heads` still points at `(s1, r1)` while `session_nodes` points at `(s2, r2)`.
-- Because the edge `(s1, r1) -> (s2, r2)` is absent, **no delivery occurs by key-matching**; obligations stay `held_unproved` (recoverable, payload intact) until either the compaction journal replay commits the edge or the operator reconciles via `/continuations`. No payload is lost and no wrong occupant receives it.
+### 2.5 Schema Version, Catalog Era, and Upgrade Contract
+
+- **Deployed baseline vs review heads:** Named deployed commit `f9fcd3a5dd9c1c0eb6ad55c5b8e09fe62b0de306` is **state/global v39, agent v42**. Both current review heads are **state v42, agent v49** (neither branch tip proves a fleet deployment).
+- **Destination version policy:** Additive fork era **within state v42** (do NOT pick a number by adding `+1` to either fleet value). Add a deterministic state-v42 collision discriminator (mirroring `resolveAgentSchema42Lineage`) that distinguishes:
+  - deployed **state v39** preimage -> runs standard v39->v42 migrations + additive continuation-lineage migration;
+  - fork **state v42 without continuation-lineage tables** -> runs additive continuation-lineage migration + backfill;
+  - fork **state v42 with continuation-lineage tables** -> verified current;
+  - **ambiguous or undeployed shapes** (e.g. partial lineage tables missing `obligation_state` or mismatched columns) -> **refuses cleanly** instead of silently mutating.
+- **Catalog era & reverse transform (`scripts/lib/sqlite-schema-inputs.mts:66-85,160-184`):**
+  - Define `withLegacyContinuationLineage` reverse transform and `state-before-continuation-lineage` full/runtime catalog era so all prior SQL hashes, fingerprints, and variants for already-loaded updaters remain bit-for-bit identical.
+- **Upgrade backfill (`phase` -> `obligation_state`, idempotent, run before boot can dispatch):**
+  ```sql
+  UPDATE continuation_records
+  SET obligation_state = CASE
+    WHEN phase = 'Held after session reset: payload released' THEN 'held_reset_released'
+    WHEN phase = 'Held: interrupted notice refused (requester replaced)' THEN 'held_unproved'
+    WHEN terminal_notice_pending IS NOT NULL THEN 'owed'
+    ELSE obligation_state
+  END
+  WHERE obligation_state IS NULL;
+  ```
+  - **Never mint historical authority from today's key:** Pre-lineage `continuation_records` and `delivery_queue_entries` retain `owner_lineage_id = NULL`. Unless independently proved via existing `recipientAuthority`, they resolve as `unproved` (`held_unproved`, payload intact, visible non-content hold) rather than binding to whichever owner occupies the session at upgrade.
+- **Required post-approval upgrade verification:** Populated synthetic **v39 -> current** and **fork-v42 -> current** upgrade + restart + refusal-control tests, PLUS both Vitest and generated-output halves of `pnpm db:postgres:check`, including `test/scripts/sqlite-schema-catalog-equivalence.test.ts` with pinned predecessor hashes.
 
 ---
 
-## 3. Producer Owner-Identity Contract
+## 3. Producer Owner-Identity Contract (Creation Through All Paths)
 
-Every producer captures `{ ownerLineageId, sessionId, lifecycleRevision, authorityEpoch }` from `session_owner_heads` (seeded from `session_nodes` if first use) at the moment the obligation is created or claimed:
+Every obligation binds its owner identity **at creation** (never minted from whoever occupies the key at claim or recovery):
 
-1. **Delegate claim (`claimContinuationSpawnAttempt` / `consumePendingDelegates` in `src/auto-reply/continuation/delegate-store.ts`):**
-   - Reads `session_owner_heads` inside the claim transaction in `openclaw-state.sqlite` and writes `owner_lineage_id`, `origin_authority_epoch`, and `claimedRequesterOccurrence` onto the `continuation_records` row atomically with the `queued -> running` claim.
-2. **Record-backed interrupted notice (`deliverOwedDelegateNotice` in `src/auto-reply/continuation/delegate-spawn-interrupted.ts:89`):**
-   - Reads `owner_lineage_id`, `origin_authority_epoch`, and `claimedRequesterOccurrence` from the `continuation_records` row and passes them into `settleContinuationNotice` (which re-reads and validates inside the `BEGIN IMMEDIATE` transaction).
-3. **Queue-entry post-compaction interrupted notice (`enqueueQueueEntryInterruptedNotice` in `src/auto-reply/reply/post-compaction-delegate-acceptance.ts:29`):**
-   - Carries `expectedOwnerLineage` from the post-compaction queue entry (`sourceOwnerLineageId`, `sourceSessionId`, `sourceLifecycleRevision`, `sourceAuthorityEpoch`).
-   - **Never silently returns** when lineage fields are absent (fixes C11 F6): if a legacy queue entry lacks lineage metadata, it enqueues the notice with `deliveryHoldReason = 'lineage_unproved'` so the obligation is durably retained and visible for recovery rather than dropped.
-4. **Work terminal notice (`src/auto-reply/continuation/work-terminal-notice.ts:114`):**
-   - Uses the exact same `settleContinuationNotice` atomic path with `expectedOwnerLineage` captured at work election/claim.
-5. **Child return deliveries (`enqueueContinuationReturnDeliveries` / `subagent-announce`):**
-   - Admitted children carry `requesterOwnerLineageId` + `requesterOriginOccurrence` + `requesterAuthorityEpoch` from spawn acceptance; return settlement resolves the continuing head of `requesterOwnerLineageId` so ordinary compaction/restart/runtime swap delivers child returns **once** to the continuing head, while genuine handover holds them recoverably.
+1. **Queued elections (delegate & work creation):** Capture `{ ownerLineageId, sessionId, lifecycleRevision, authorityEpoch, resetGeneration }` at election creation; `claimContinuationSpawnAttempt` / `consumePendingDelegates` (`delegate-store.ts`) **compares** the live head against the election's original grant via `resolveSameOwnerHeadInDatabase` rather than minting a new grant by key.
+2. **Record-backed notices:** `deliverOwedDelegateNotice` (`delegate-spawn-interrupted.ts:89`), `work-store.ts` / `work-dispatch-execution.ts` (`retry-exhausted`), and `bracket-election-quarantine.ts:93,260` carry the record's bound `expectedOwnerLineage` into `settleContinuationNotice`.
+3. **Post-compaction queue entries (all paths):** `post-compaction-delegate-dispatch.ts:466-489` (both no-`flowId` enqueue and staged release), `delegate-store-post-compaction.ts:251-296`, `delegate-dispatch-recovery.ts:463`, and `enqueueQueueEntryInterruptedNotice` (`post-compaction-delegate-acceptance.ts:29`) carry `expectedOwnerLineage` from creation. Legacy entries lacking lineage metadata are **never silently dropped** — they enqueue with `deliveryHoldReason = 'lineage_unproved'`.
+4. **Tree / fanout child returns (`subagent-announce.continuation-return.ts:154-187,245-263` -> `targeting.ts:179-205,280-330`):** Each selected recipient (parent, sibling, grandchild, including silent direct returns) carries its **own** `(recipientSessionKey, recipientOwnerLineageId, recipientOriginOccurrence, recipientAuthorityEpoch)` and deterministic delivery ID — never a single shared `requesterOwnerLineageId` for the whole fanout. Immediate enqueues are fenced by the same `resolveSameOwnerHeadInDatabase` check.
 
 ---
 
 ## 4. Consumer Resolution Algorithm (`resolveSameOwnerHeadInDatabase`)
 
-All consumers (notice settlement, queue replay, post-compaction dispatch, `/continuations` listing) call one shared, pure SQLite function inside `openclaw-state.sqlite`:
+All consumers call one shared, pure synchronous SQLite function inside `BEGIN IMMEDIATE` on `openclaw-state.sqlite`:
 
 ```ts
+type ResolutionScope = "delegate_unadmitted_claim" | "work_notice" | "admitted_return";
+
 type LineageResolution =
   | { kind: "match_current"; head: SessionOwnerHead }
-  | { kind: "match_successor"; head: SessionOwnerHead; hops: number }
+  | { kind: "match_successor"; head: SessionOwnerHead }
+  | { kind: "transition_in_flight"; intent: SessionOwnerTransitionIntent }
   | { kind: "revoked_reset"; head: SessionOwnerHead }
   | { kind: "revoked_handover"; head: SessionOwnerHead }
   | { kind: "revoked_deleted" }
-  | { kind: "unproved"; reason: "head_missing" | "lineage_missing" | "edge_chain_broken" };
+  | { kind: "unproved"; reason: "head_missing" | "lineage_missing" | "member_unrecorded" };
 ```
 
-**Algorithm (executed inside `BEGIN IMMEDIATE` on `openclaw-state.sqlite`, bounded to `MAX_LINEAGE_HOPS = 64`):**
+**Algorithm (O(1) indexed lookup inside `BEGIN IMMEDIATE` — ZERO hop cap):**
 
-1. Load `head` from `session_owner_heads` for `(agentId, sessionKey)`. If absent -> `{ kind: "unproved", reason: "head_missing" }`.
-2. If `expected` lacks `ownerLineageId` (pre-migration legacy row):
-   - If `expected.sessionId === head.current_session_id && expected.lifecycleRevision === head.current_lifecycle_revision` and not reset-revoked -> `{ kind: "match_current", head }`.
-   - Otherwise -> `{ kind: "unproved", reason: "lineage_missing" }` (never infer continuity from `sessionKey`!).
-3. If `expected.ownerLineageId !== head.owner_lineage_id`:
-   - Check latest edge from `expected.ownerLineageId`: if `transition_kind === 'delete'` -> `{ kind: "revoked_deleted" }`; if `transition_kind === 'handover'` -> `{ kind: "revoked_handover", head }`; otherwise -> `{ kind: "unproved", reason: "edge_chain_broken" }`.
-4. Same `owner_lineage_id`:
-   - For **unadmitted** claims / interrupted notices (`scope === "unadmitted_claim"`): if `expected.authorityEpoch < head.reset_revoked_epoch` -> `{ kind: "revoked_reset", head }` (Rule A applies).
-   - If `(expected.sessionId, expected.lifecycleRevision) === (head.current_session_id, head.current_lifecycle_revision)` -> `{ kind: "match_current", head }`.
-   - Walk forward in `session_owner_lineage_edges` starting from `(expected.sessionId, expected.lifecycleRevision)` following edges where `owner_lineage_id = head.owner_lineage_id`:
-     - If an edge has `preserves_same_owner = 0` -> return `revoked_handover` / `revoked_deleted`.
-     - If `scope === "unadmitted_claim"` and an edge has `transition_kind === 'reset_head'` -> return `revoked_reset`.
-     - If the walk reaches `(head.current_session_id, head.current_lifecycle_revision)` -> `{ kind: "match_successor", head, hops }`.
-   - If the chain breaks before reaching `head` -> `{ kind: "unproved", reason: "edge_chain_broken" }`.
+1. Check `session_owner_transition_intents` for `(agentId, sessionKey)`. If present -> `{ kind: "transition_in_flight", intent }` (fences all consumers during the cross-DB gap).
+2. Load `head` from `session_owner_heads` for `(agentId, sessionKey)`. If absent -> `{ kind: "unproved", reason: "head_missing" }`.
+3. If `expected` lacks `ownerLineageId` (pre-migration legacy row):
+   - **Fail closed (`{ kind: "unproved", reason: "lineage_missing" }`)** — do NOT accept bare `(sessionId, lifecycleRevision)` equality without independently proved authority, because an actor reassignment can leave both unchanged. Keep payload and a visible non-content hold (`held_unproved`).
+4. If `expected.ownerLineageId !== head.owner_lineage_id`:
+   - Check latest edge for `expected.ownerLineageId`: if `transition_kind === 'delete'` -> `{ kind: "revoked_deleted" }`; if `transition_kind === 'handover'` -> `{ kind: "revoked_handover", head }`; otherwise -> `{ kind: "unproved", reason: "member_unrecorded" }`.
+5. Same `owner_lineage_id` (O(1) lookup via `session_owner_lineage_members` — works identically at hop 1, hop 65, or hop 10,000):
+   - Look up `member` in `session_owner_lineage_members` for `(agentId, sessionKey, expected.ownerLineageId, expected.authorityEpoch, expected.sessionId, expected.lifecycleRevision)`.
+   - If absent -> `{ kind: "unproved", reason: "member_unrecorded" }`.
+   - If `scope === "delegate_unadmitted_claim"` and `member.reset_generation !== head.reset_generation` -> `{ kind: "revoked_reset", head }` (Rule A applies **only** to `delegate_unadmitted_claim`, NEVER to `work_notice` or `admitted_return`!).
+   - If `(expected.sessionId, expected.lifecycleRevision, expected.authorityEpoch) === (head.current_session_id, head.current_lifecycle_revision, head.authority_epoch)` -> `{ kind: "match_current", head }`.
+   - Otherwise -> `{ kind: "match_successor", head }`.
 
 ---
 
-## 5. The ONE Atomic Settlement Transaction (`BEGIN IMMEDIATE`)
-
-All notice settlements, queue-replay adoptions, `/reset` scrubs, and handover holds run inside `openclaw-state.sqlite` using `database.db.exec("BEGIN IMMEDIATE")` (via the existing single-writer SQLite state worker in `src/state/openclaw-state-db.ts` / `custody-store.worker.ts`):
+## 5. Atomic Settlement and Pre-Exposure Prompt Adoption (`BEGIN IMMEDIATE`)
 
 ### 5.1 Record-Backed Notice Settlement (`settleContinuationNoticeInDatabase`)
 
-Inside **one `BEGIN IMMEDIATE` transaction**:
-1. Read `continuation_records` row by `recordId`; enforce CAS `expectedRevision` and `terminalNoticePending != null`.
-2. Call `resolveSameOwnerHeadInDatabase(db, { agentId, sessionKey, expected, scope: "unadmitted_claim" })`.
+Inside **one `BEGIN IMMEDIATE` transaction** in `openclaw-state.sqlite`:
+1. Read `continuation_records` by `recordId`; enforce CAS `expectedRevision` and `terminal_notice_pending IS NOT NULL`.
+2. Call `resolveSameOwnerHeadInDatabase(db, { agentId, sessionKey, expected, scope })` where `scope = record.kind === "delegate" ? "delegate_unadmitted_claim" : "work_notice"`.
 3. Branch atomically:
-   - **`match_current` or `match_successor`:**
-     - Insert into `delivery_queue_entries` (insert-if-absent by deterministic `idempotencyKey`) stamped with `head`'s current `(ownerLineageId, current_session_id, current_lifecycle_revision, authority_epoch)` so replay targets the continuing head.
-     - Patch `continuation_records`: `terminal_notice_pending = NULL`, `obligation_state = 'settled'`, `revision = revision + 1`.
-     - Commit.
-   - **`revoked_reset` (Rule A):**
-     - Do **not** insert a delivery queue row.
-     - Patch `continuation_records`: `phase = 'Held after session reset: payload released'`, `obligation_state = 'held_reset_released'`, `state_json = scrubResetClaimStateJson(state_json)`, `attachment_id = NULL`, `terminal_notice_pending = NULL`, `revision = revision + 1` (and record durable payload transfer if co-holders exist; see §6.6).
-     - Commit.
-   - **`revoked_handover`:**
-     - Do **not** insert a delivery queue row for the new occupant.
-     - Patch `continuation_records`: keep `terminal_notice_pending` and payload intact, set `obligation_state = 'held_handover'`, `phase = 'Held: authority handed over'`, `revision = revision + 1`.
-     - Commit.
-   - **`unproved`:**
-     - Do **not** insert a delivery queue row and do **not** clear `terminal_notice_pending` or scrub payload.
-     - Patch `continuation_records`: `obligation_state = 'held_unproved'`, `phase = 'Held: owner lineage unproved'`, `revision = revision + 1`.
-     - Commit.
-   - **`revoked_deleted`:**
-     - Patch `continuation_records`: `status = 'cancelled'`, `terminal_notice_pending = NULL`, `obligation_state = 'refused'`, scrub attachment.
-     - Commit.
+   - **`transition_in_flight`:** Return `{ outcome: "deferred_transition_in_flight" }` without mutating; caller triggers `reconcileTransitionIntents` and retries.
+   - **`match_current` or `match_successor`:** Insert into `delivery_queue_entries` (insert-if-absent by deterministic `idempotencyKey`) stamped with `head`'s current `expectedOwnerLineage`; patch `continuation_records`: `terminal_notice_pending = NULL`, `obligation_state = 'settled'`, `revision = revision + 1`.
+   - **`revoked_reset` (ONLY when `scope === "delegate_unadmitted_claim"`):** Do NOT insert a queue row; patch `continuation_records` (preserving `status ∈ {'running', 'failed'}` so Row 3 covers both!): `phase = 'Held after session reset: payload released'`, `obligation_state = 'held_reset_released'`, `state_json = scrubResetClaimStateJson(state_json)`, `attachment_id = NULL`, `terminal_notice_pending = NULL`, `revision = revision + 1`, plus convergent `continuation_payload_transfers` row if co-holders exist (§6.7).
+   - **`revoked_handover`:** Do NOT insert a queue row; keep `terminal_notice_pending` and payload intact; set `obligation_state = 'held_handover'`, `phase = 'Held: authority handed over'`.
+   - **`unproved`:** Do NOT insert a queue row; keep `terminal_notice_pending` and payload intact; set `obligation_state = 'held_unproved'`, `phase = 'Held: owner lineage unproved'`.
+   - **`revoked_deleted`:** Set `status = 'cancelled'`, `terminal_notice_pending = NULL`, `obligation_state = 'refused'`, scrub attachment.
 
-### 5.2 Queue Replay & Prompt Adoption (`deliverPendingSessionDelivery` / `completeSessionDeliveryEntry`)
+### 5.2 Queue Replay, Pre-Exposure Adoption Fence, and Durable Adoption Receipts
 
-When `server-restart-sentinel-delivery.ts` replays a pending `delivery_queue_entries` row (including post-compaction queue-entry notices and child returns):
-1. Calls a single state-worker command `resolveAndPrepareDeliveryReplayInDatabase(db, { entryId })` inside `BEGIN IMMEDIATE`:
-   - Evaluates `resolveSameOwnerHeadInDatabase(db, ...)` against `session_owner_heads` + `session_owner_lineage_edges`.
-   - **`match_current` or `match_successor`:** clears any prior `delivery_hold_reason`, returns the resolved target `(head.current_session_id, head.current_lifecycle_revision, head.authority_epoch)` to enqueue into the continuing head's prompt wake.
-   - **`unproved`:** sets `delivery_hold_reason = 'lineage_unproved'` on the `pending` row (keeps payload intact!), returns `{ outcome: "deferred_held" }`. **Never throws `SessionDeliveryDeadLetteredError`.**
-   - **`revoked_handover`:** sets `delivery_hold_reason = 'handover_held'` on the `pending` row (keeps payload intact for original owner!), returns `{ outcome: "deferred_held" }`.
-   - **`revoked_reset` (Rule A, unadmitted notice only):** transitions the row to `held_reset_released` (scrubs notice body, keeps non-content receipt) or dead-letters with explicit reset-scrubbed reason if already represented on `continuation_records`.
-   - **`revoked_deleted`:** dead-letters the row cleanly (`session deleted`).
-2. At **prompt adoption** (`completeSessionDeliveryEntry`), the completion transaction re-verifies `resolveSameOwnerHeadInDatabase` inside `BEGIN IMMEDIATE` before marking `delivery_queue_entries.status = 'completed'`, guaranteeing **exact once-only delivery** even if a swap races between replay enqueue and prompt adoption.
+Queue completion alone is **not** prompt adoption. Today `session-system-events.ts:166-196` reads `sessionDeliveryAckIds` from the *current session's* transcript, and `managed-delivery-turn-lifecycle.ts:59-70` / `session-system-event-adoption.ts:85-114` acknowledge *after* persistence. To couple prompt USE to the durable queue row and survive compaction + both crash orders:
 
-Because `acceptCompactionSuccessor`, `retireReplacedHeadContinuations`, `cancelSessionContinuations`, handover, `settleContinuationNoticeInDatabase`, and `completeSessionDeliveryEntry` all serialize on `openclaw-state.sqlite`'s `BEGIN IMMEDIATE` write lock, **`assertBeforeCommit` is completely removed** (closing C11 F2).
+1. **Replay wake (`deliverPendingSessionDelivery` in `server-restart-sentinel-delivery.ts` + `continuation-wake.ts:237`):**
+   - Calls `prepareDeliveryReplayInDatabase(db, { entryId })` inside `BEGIN IMMEDIATE` in `openclaw-state.sqlite`:
+     - `transition_in_flight` -> `deliveryHoldReason = 'transition_in_flight'`, returns `deferred_held` (triggers `reconcileTransitionIntents`).
+     - `unproved` -> `deliveryHoldReason = 'lineage_unproved'` (keeps `status = 'pending'` & payload; **never** dead-letters to `failed_receipt`).
+     - `revoked_handover` -> `deliveryHoldReason = 'handover_held'` (keeps `status = 'pending'` & payload for original owner).
+     - `revoked_reset` (unadmitted delegate notice only) -> scrubs notice body to non-content reset-released receipt.
+     - `revoked_deleted` -> dead-letters cleanly (`session deleted`).
+     - `match_current` / `match_successor` -> clears `deliveryHoldReason` and enqueues a **wake handle (`entryId`)** — NOT an unfenced raw payload — into the continuing head's turn queue.
+2. **Pre-Exposure Adoption Fence (`adoptDeliveryEntryForTurnInDatabase`, invoked inside prompt assembly BEFORE injecting payload bytes into the prompt or exposing them to the model/user):**
+   - Executes inside **ONE `BEGIN IMMEDIATE` transaction in `openclaw-state.sqlite`** with `(entryId, turnRunId, turnOwnerLineageId, turnSessionId, turnLifecycleRevision, turnAuthorityEpoch)`:
+     - **Idempotent receipt check (`delivery_adoption_receipts`, survives compaction because it is keyed by `entry_id` in `openclaw-state.sqlite`, NOT just the current session's transcript!):**
+       - If a receipt exists for `entryId` with `adopted_by_run_id !== turnRunId`: mark `delivery_queue_entries.status = 'completed'` if still pending and return `{ outcome: "already_adopted" }` (**0 second exposure**, even after compaction!).
+       - If a receipt exists for `entryId` with `adopted_by_run_id === turnRunId` (same-turn pre-dispatch retry): return `{ outcome: "adopted", payload }`.
+     - **Lineage & head fence:** Calls `resolveSameOwnerHeadInDatabase(db, ...)` AND verifies the consuming turn's `(turnOwnerLineageId, turnSessionId, turnLifecycleRevision, turnAuthorityEpoch)` matches `head`:
+       - On `transition_in_flight`, `revoked_reset`, `revoked_handover`, `revoked_deleted`, `unproved`, or head mismatch -> **REFUSE BEFORE PAYLOAD EXPOSURE** (`{ outcome: "refused_before_exposure" }`), apply hold/scrub atomically, return **0 bytes**.
+     - **Atomic receipt + adoption state:** On `match_current` / `match_successor` matching this turn:
+       - Insert `delivery_adoption_receipts(entry_id, ..., adopted_by_run_id = turnRunId, ...)`.
+       - Transition `delivery_queue_entries` to `status = 'adopted'` (`ack-outstanding`, coupled to `turnRunId`); once the prompt turn persists its transcript entry (`session-system-event-adoption.ts:85-114` / `managed-delivery-turn-lifecycle.ts:59-70`), finalize `delivery_queue_entries.status = 'completed'`.
+
+**Explicit Schedule & Both Crash Orders:**
+- **Schedule `prepare(r1) -> /reset or handover -> turn attempts adopt(entryId)`:** `adoptDeliveryEntryForTurnInDatabase` hits `transition_in_flight` / `revoked_reset` / `revoked_handover` **before** returning payload bytes -> returns `refused_before_exposure` -> **0 bytes exposed** to the wrong occupant.
+- **Crash Order A (crash AFTER `adoptDeliveryEntryForTurnInDatabase` commits, BEFORE `status = 'completed'` ack):**
+  - If `turnRunId` persisted in the transcript (model/user saw payload, even if compaction later rotated the session!) -> `delivery_adoption_receipts` + `turnRunId` proves prior consumption -> finalize `status = 'completed'` with **0 duplicate replay** on the successor.
+  - If `turnRunId` never started/persisted in the transcript -> recovery re-opens `delivery_queue_entries` to `pending` (deleting the unexecuted receipt inside `BEGIN IMMEDIATE` if lineage still holds) -> **0 loss**.
+- **Crash Order B (crash BEFORE `adoptDeliveryEntryForTurnInDatabase` commits):** Neither receipt nor `adopted`/`completed` was written -> row stays `pending` and replays cleanly on restart -> **0 loss**.
 
 ---
 
 ## 6. Failure-Mode Handling (All Required Cases + C11 F3/F5/F6)
 
-### 6.1 Failed or Unproved Lineage Link (C11 F1, C11 F6)
-- Never dead-letter to a payload-less `failed_receipt` and never silently drop (`return` without writing).
-- Record-backed rows keep `terminal_notice_pending` + payload and set `obligation_state = 'held_unproved'`.
-- Queue-entry rows stay `status = 'pending'` with `delivery_hold_reason = 'lineage_unproved'` and full payload.
-- Visible in `/continuations` as held (no content leaked to an unproven occupant); recoverable once lineage is proved or via explicit `/continuations reconcile`.
+### 6.1 Failed/Unproved Link & Authenticated Old-Owner Recovery (C11 F1, C11 F6)
+- Never dead-letter to a payload-less `failed_receipt` and never silently drop.
+- Unproved and handover-held obligations stay recoverable (`obligation_state IN ('held_unproved', 'held_handover')`, `deliveryHoldReason IN ('lineage_unproved', 'handover_held')`) with payloads intact and **no expiry into payload loss**.
+- `/continuations` lists both record-backed AND queue-only held obligations (non-content metadata only, omitting completed/adopted rows).
+- **Authenticated recovery disposition:** Today's `/continuations reconcile <id>` (`commands-continuations.ts:199-222`) cancels quarantined brackets. For `held_handover` / `held_unproved` obligations, add explicit authenticated disposition (`release` / `cancel`): releasing or redelivering to the original owner requires verifying the caller's authenticated principal matches the obligation's original `owner_lineage_id` / operator grant, with idempotent retry — never exposing or releasing the old owner's payload to the new occupant.
 
-### 6.2 `/reset` Rule A (Unadmitted Claims & Failed Owed Notices)
-- Scoped strictly to `kind = 'delegate'` where (`status = 'running' && handoff IS NULL`) OR (`status = 'failed' && terminal_notice_pending = 'delegate-spawn-interrupted'`).
-- Inside the `/reset` `BEGIN IMMEDIATE` transaction: bumps `reset_revoked_epoch`, scrubs `state_json` (`task -> "[released on session reset]"`, deletes attachment fields), sets `attachment_id = NULL`, `phase = "Held after session reset: payload released"`, `obligation_state = 'held_reset_released'`.
-- Queued elections (`status = 'queued'`) and admitted children (`handoff.target = 'subagent_runs'`) are untouched and follow the continuing owner.
-- A paused claimant resuming after `/reset` hits the CAS revision mismatch / `revoked_reset` verdict inside its commit transaction -> unwinds cleanly without spawning a successor child, without emitting a successor notice, and without resurrecting scrubbed bytes.
+### 6.2 `/reset` Rule A (Scoped Strictly to Unadmitted Delegate Work)
+- Covers: (1) unadmitted `running` delegate claims (`handoff IS NULL`), (2) `failed` still-owed delegate notices (`terminal_notice_pending = 'delegate-spawn-interrupted'`), and (3) already-queued unadopted `delivery_queue_entries` rows matching `continuation-spawn-interrupted:`.
+- Executed atomically in `/reset` Phase 3 `BEGIN IMMEDIATE`: scrubs task/attachment bytes, stamps `obligation_state = 'held_reset_released'` + `phase = 'Held after session reset: payload released'` (preserving `status ∈ {'running', 'failed'}`), fences paused claimants **before spawn or prompt use** (not only at a late accounting CAS).
+- Never applied to queued elections, `work` notices (`retry-exhausted`), or admitted children (`handoff = subagent_runs`).
 
-### 6.3 Genuine Authority Handover
-- Writes `transition_kind = 'handover'`, `preserves_same_owner = 0`, new `owner_lineage_id`, incremented `authority_epoch`.
-- New occupant never receives old owner's notices, delegates, or child returns.
-- Old owner's obligations are **not erased**: held with `obligation_state = 'held_handover'` / `delivery_hold_reason = 'handover_held'`, visible in `/continuations` as non-content held custody.
+### 6.3 Genuine Authority Handover & Late Old Claimant
+- Handover mints a new `owner_lineage_id` and bumps `authority_epoch` (even when `(sessionId, lifecycleRevision)` is unchanged).
+- A late old claimant from `(s1, r1)` is fenced **before spawn** (at claim/dispatch admission) and **before prompt exposure** (`adoptDeliveryEntryForTurnInDatabase`), as well as by CAS on `continuation_records`:
+  - After proved compaction: may finish a still-current claim (CAS matches) targeting the continuing head once; never a superseded revision.
+  - After `/reset` or handover: fenced before launching a child or exposing bytes.
 
-### 6.4 Late Old Claimant
-- An in-flight worker from `(s1, r1)` waking up after compaction `(s2, r2)`, `/reset`, or handover tries to commit its spawn acceptance or notice settlement in `openclaw-state.sqlite`:
-  - After `/reset` or handover: `resolveSameOwnerHeadInDatabase` returns `revoked_reset` / `revoked_handover` (and CAS `expectedRevision` fails if `/reset` already updated the row) -> fenced cleanly, no duplicate child, no resurrected payload.
-  - After same-owner compaction: if the record is still owned by this claim (CAS matches) and `resolveSameOwnerHeadInDatabase` returns `match_successor`, the settlement targets `(s2, r2)` once; if a newer claimant already superseded the revision, CAS rejects the stale claimant.
-
-### 6.5 Swap Racing Settlement
-- Because both the swap writer (`acceptCompactionSuccessor`, `retireReplacedHeadContinuations`, handover) and settlement (`settleContinuationNoticeInDatabase`, `completeSessionDeliveryEntry`) acquire `BEGIN IMMEDIATE` on `openclaw-state.sqlite`, SQLite strictly serializes them:
-  - Swap commits first -> settlement reads the post-swap `session_owner_heads` + edge inside its transaction (delivers to new head on compaction, scrubs/holds on `/reset` or handover).
-  - Settlement commits first -> swap reads the settled state (and if the swap is `/reset` or handover, the already-enqueued row is re-checked at replay/adoption inside `BEGIN IMMEDIATE`, so it still cannot leak to a revoked occupant).
-
-### 6.6 Rejected Write / Rolled-Back Child (C11 F3)
+### 6.4 Rejected Write / Persisted-Plan-Without-Admitted-Child Compensation & Forward Repair (C11 F3)
 In `src/auto-reply/continuation/delegate-dispatch.ts:856-885`:
-- **Current bug:** `commitPendingDelegateSpawnAcceptance` (`status = 'succeeded'`, `handoff = subagent_runs`) and `commitPlannedChainState` run *before* `params.persistChainState` and `result.confirmAccepted()`. A rejected `persistChainState` rolls back the child but leaves SQLite at `status = 'succeeded'` and `dispatched: 1`.
-- **Fix:**
-  1. Persist the planned chain state to the requester session (`params.persistChainState(acceptedTerminalChainState)`) **before** marking `continuation_records.status = 'succeeded'`.
-  2. Call `result.confirmAccepted()` **before** committing `status = 'succeeded'` (while the custody row is still `running` with `spawnAttempt.childRunId` recorded durably, so crash recovery can still reconcile an admitted child via `subagent_runs`).
-  3. Only after both `persistChainState` and `confirmAccepted` succeed (or `confirmAccepted` returns `"uncertain"`), commit `commitPendingDelegateSpawnAcceptance` (`status = 'succeeded'`, `handoff = subagent_runs`) and `commitPlannedChainState(dispatchChainId)`.
-  4. If `persistChainState` throws or `confirmAccepted` returns `"refused"`, run `result.rollbackAccepted()` and transition the `running` record to `failed` / `requeued` — SQLite never records `status = 'succeeded'` or `handoff.target = 'subagent_runs'` for a rolled-back child, and `dispatched` stays `0`.
+1. Keep `continuation_records` in `status = 'running'` with `spawnAttempt.childRunId` durably recorded (never `status = 'succeeded'` yet).
+2. Persist planned chain state (`params.persistChainState`) stamped with `plannedChildRunId = childRunId`.
+3. Call `result.confirmAccepted()` (`subagent-spawn-contract.ts:153-161`):
+   - **`"confirmed"`:** Commit `commitPendingDelegateSpawnAcceptance` (`status = 'succeeded'`, `handoff = { target: 'subagent_runs', childRunId }`) and `commitPlannedChainState`. If the final custody CAS fails after `"confirmed"`, **NEVER requeue or roll back a running child** — converge **forward-only** by exact `(recordId, spawnAttempt.childRunId)` against `subagent_runs` (Row 2b).
+   - **`"refused"` (or `persistChainState` throws):** Run `result.rollbackAccepted()`, **compensate** the requester's persisted chain plan (`rollbackPlannedChainState` reverting the pre-hop chain count when `plannedChildRunId === childRunId` and `subagent_runs` has no admitted child), and transition the `running` record to `failed` / `requeued` (`dispatched = 0`, no `succeeded` handoff).
+   - **`"uncertain"` (or crash between `persistChainState` and final custody commit):** **Never requeue a possibly running child.** Leave in **Row 2b** (`status = 'running'`, `handoff IS NULL`, `spawnAttempt.childRunId` set, `planPersisted = true`). Boot / next recovery inspects `subagent_runs` by exact `childRunId`:
+     - Child **exists** -> forward-only repair to Row 6 (`status = 'succeeded'`, `handoff = subagent_runs`) with **0 duplicate spawn** and **0 double chain charge** (idempotent via `plannedChildRunId`).
+     - Child **absent** -> compensate requester's persisted chain plan and settle once to Row 8 (`failed` + `delegate-spawn-interrupted`).
 
-### 6.7 Post-Commit Payload Transfer Failure (C11 F5)
-- Inside the same `BEGIN IMMEDIATE` transaction that deletes or scrubs a `continuation_records` row referencing `attachment_id`:
-  - Query surviving `continuation_records` rows still referencing `attachment_id`.
-  - If `count > 0` and the releasing row was the current on-disk owner, `INSERT OR REPLACE INTO continuation_payload_transfers(attachment_id, from_record_id, to_record_id, updated_at)` in the **same transaction**.
-  - After commit, execute `transferContinuationCustodyPayloadOwnership` and delete the `continuation_payload_transfers` row on success.
-  - If the filesystem write fails or the process crashes after SQLite commit, the `continuation_payload_transfers` row remains durable. On the next release of `attachment_id` OR during `reconcileContinuationCustodyPayloads` at startup, pending rows in `continuation_payload_transfers` are replayed idempotently (and `releaseContinuationCustodyPayload` permits unlink whenever `continuation_records` has `0` surviving holders for `attachment_id` and `recordId` matches either the file's `recordId` or a recorded transfer chain).
+### 6.5 Multi-Hop Convergent Payload Transfer (C11 F5)
+Inside the same `BEGIN IMMEDIATE` transaction that deletes or scrubs a `continuation_records` row referencing `attachment_id`:
+1. Query surviving `continuation_records` rows referencing `attachment_id`:
+   - **If `count > 0`:** Pick a currently surviving `nextRecordId` and execute `INSERT OR REPLACE INTO continuation_payload_transfers(attachment_id, owner_key, target_record_id, updated_at) VALUES (?, ?, nextRecordId, now)`. (Even if `A -> B -> C` happens before disk replay, `target_record_id` converges directly to the currently surviving holder `C` — no lost chain!)
+   - **If `count === 0`:** Execute `INSERT OR REPLACE INTO continuation_payload_transfers(attachment_id, owner_key, target_record_id, updated_at) VALUES (?, ?, NULL, now)` (pending zero-holder unlink).
+2. Post-commit (and on startup `reconcileContinuationCustodyPayloads`):
+   - **When `target_record_id IS NOT NULL`:** Read payload file; if `parsed.ownerKey !== intent.owner_key` -> refuse (`foreign`); if `parsed.recordId === intent.target_record_id` -> **already converged (idempotent success!)**; else if `parsed.recordId` is no longer a live holder in `continuation_records` -> rewrite `recordId = intent.target_record_id`. Conditionally delete the intent row `WHERE attachment_id = ? AND updated_at = ?` (never clobbering a newer concurrent intent).
+   - **When `target_record_id IS NULL`:** Re-check SQLite surviving count === 0; if `parsed.ownerKey === intent.owner_key`, unlink file (still refusing foreign `ownerKey`), then conditionally delete the intent row `WHERE attachment_id = ? AND updated_at = ?`.
 
 ---
 
 ## 7. Complete State and Transition Table
 
-Every existing continuation and delivery-queue state is placed below, including `"Held after session reset: payload released"`, restart while held, and the cold-crash held row (`openclaw#1615`).
+Every continuation record, fold cohort, subagent run, and delivery-queue state is placed below, including `"Held after session reset: payload released"`, restart while held, persisted-plan-without-admitted-child (`Row 2b`), and `openclaw#1615`. **`obligation_state` is THE authoritative discriminator** for held vs terminal visibility and pruning.
 
-| # | Entity & State | Durable Representation | Same-Owner Swap (Compaction / Restart / Runtime Swap) | `/reset` or `/new` (Head Swap) | Genuine Authority Handover | Session `delete` | Explicit `/continuations` Command |
+| # | Entity & State | Durable Representation | Same-Owner Swap (Compaction / Restart / Runtime Swap) | `/reset` or `/new` (Head Swap) | Genuine Authority Handover | Session `delete` | `/continuations` & Pruning |
 |---|---|---|---|---|---|---|---|
-| 1 | **Delegate / Work `queued`** | `continuation_records`: `status='queued'`, payload intact | Survives; rebinds to continuing head via `match_successor` | Survives (`survivesHeadSwap=true`); queued elections kept | Held (`obligation_state='held_handover'`); not dispatched to new owner | `status='cancelled'`, payload released | `cancel`: `cancelled` + payload released |
-| 2 | **Delegate `running` (active unadmitted claim)** | `status='running'`, `handoff=NULL`, payload intact | Continues if `match_successor`; stale claimant fenced by CAS | **Rule A:** transitions to Row 3 (`"Held after session reset: payload released"`), payload scrubbed atomically | Transitions to `held_handover` (payload retained for original owner; claimant fenced) | `status='cancelled'`, payload released | `cancel`: `cancelled` + payload released |
-| 3 | **Delegate `running` — `"Held after session reset: payload released"`** (Row 2 / Rule A) | `status='running'`, `handoff=NULL`, `phase='Held after session reset: payload released'`, `obligation_state='held_reset_released'`, `attachment_id=NULL`, `task='[released on session reset]'` | Stays in Row 3 (no spawn, no notice, payload remains absent) | Idempotent no-op (remains Row 3) | Remains Row 3 (non-content custody only) | `status='cancelled'` | Listed as held (non-content); `cancel`: `cancelled` |
-| 4 | **Restart while held** (Row 3 across Gateway restart) | Same durable row as Row 3 on reboot (`runContinuationCustodyBoot`) | **Stays held in Row 3**; boot recovery does NOT re-claim, re-spawn, or emit a notice; paused pre-crash claimant is gone/fenced | Idempotent no-op | Remains Row 3 | `status='cancelled'` | Listed as held (non-content); `cancel`: `cancelled` |
-| 5 | **Cold-crash held row (`openclaw#1615`)** | Process crashes cold mid-claim / mid-boundary leaving a held/ambiguous row before normal transition commits | **Owned by `openclaw#1615`, after GATES.** This design preserves its fail-closed invariant: an unverified cold-crash row never auto-dispatches or leaks payload; `resolveSameOwnerHeadInDatabase` yields `unproved` -> remains held recoverably until `#1615` recovery/reconcile rules run. | **Owned by `openclaw#1615`, after GATES** (Rule A scrub applies if row is an unadmitted `running` delegate claim) | **Owned by `openclaw#1615`, after GATES** (remains held, never delivered to new owner) | `status='cancelled'` | Listed as held; `cancel`/`reconcile` per `#1615` |
-| 6 | **Delegate `succeeded` + `handoff = subagent_runs`** (admitted child) | `status='succeeded'`, `handoff={target:'subagent_runs', childRunId}` | Survives; child completion return resolves continuing head via `match_successor` and delivers once | Survives (admitted child keeps accounting & reconciles; never scrubbed by Rule A) | Child completes; return delivery held (`handover_held`) for original owner | Child cancelled/reconciled; record `cancelled` | Listed if child live; `cancel` stops child |
-| 7 | **Post-compaction `succeeded` + `handoff = session_delivery_queue`** | `status='succeeded'`, `handoff={target:'session_delivery_queue', entryId}` | Queue entry follows `match_successor` to continuing head | Sets `cancel_requested_at = now` if child unaccepted (fences drain) | Held (`handover_held`), not spawned under new owner | Sets `cancel_requested_at = now`; queue entry dead-lettered | `cancel`: sets `cancel_requested_at` |
-| 8 | **Failed with owed terminal notice** (`terminal_notice_pending IS NOT NULL`) | `status='failed'`, `terminal_notice_pending IN ('delegate-spawn-interrupted','retry-exhausted','turn-interrupted')` | Settles atomically via `BEGIN IMMEDIATE` to continuing head (`match_successor`) once; if link unproved -> `obligation_state='held_unproved'` (payload retained) | **Rule A** (for `delegate-spawn-interrupted`): scrubbed to Row 3 (`held_reset_released`, `terminal_notice_pending=NULL`) | Kept recoverable: `obligation_state='held_handover'`, payload & `terminal_notice_pending` preserved | `status='cancelled'`, `terminal_notice_pending=NULL`, payload released | Listed as held when `held_*`; `cancel` clears |
+| 1 | **Delegate / Work `queued`** | `continuation_records`: `status='queued'`, bound `owner_lineage_id` at creation | Survives; rebinds to continuing head via O(1) `match_successor` (any hop count) | Survives (`survivesHeadSwap=true`); queued elections kept | Held (`obligation_state='held_handover'`); not dispatched to new owner | `status='cancelled'`, payload released | Listed live; `cancel`: `cancelled` + release |
+| 2 | **Delegate `running` (active unadmitted claim)** | `status='running'`, `handoff=NULL`, `obligation_state IS NULL`, payload intact | **In-process compaction / runtime swap:** active claimant continues if `match_successor`; stale claimant fenced before spawn & by CAS. **Clean Gateway restart (kills in-process claim):** `runContinuationCustodyBoot` / `delegate-dispatch` recovery checks `spawnAttempts` & `subagent_runs`: child admitted -> Row 6; no child & `match_current`/`match_successor` -> boundary-1 requeue (Row 1) or boundary-2/3 `failed` + `delegate-spawn-interrupted` (Row 8); ambiguous cold boundary -> **Row 5 (`openclaw#1615`)**. | **Rule A:** transitions to Row 3 (`obligation_state='held_reset_released'`), payload scrubbed atomically; claimant fenced before spawn | Transitions to `held_handover` (payload retained for original owner; claimant fenced before spawn) | `status='cancelled'`, payload released | Listed live; `cancel`: `cancelled` + release |
+| 2b | **Delegate `running` — Plan Persisted, Acceptance Pending / Refused / `uncertain`** (C11 F3) | `status='running'`, `handoff=NULL`, `spawnAttempt.childRunId` set, `planPersisted=true`, requester `plannedChildRunId=childRunId` | `"confirmed"` -> Row 6 (CAS failure after confirm converges forward-only, never requeues). `"refused"` -> `rollbackAccepted()` + compensate persisted plan + `failed`/`requeued` (`dispatched=0`). `"uncertain"` or crash/restart -> boot checks `subagent_runs`: child present -> forward repair to Row 6 (0 double charge); child absent -> compensate plan + settle once to Row 8. | If child absent in `subagent_runs` -> compensate plan + Rule A scrub to Row 3; if child admitted -> forward repair to Row 6 (survives `/reset`) | If child absent -> compensate plan + `held_handover`; if child admitted -> Row 6 (return held under `handover_held`) | Compensate plan; stop child if present; `status='cancelled'` (if unadmitted) | Listed live/recovering; excluded from pruning |
+| 3 | **Held after session reset: payload released** (Row 2 / Rule A — covers BOTH `running` claims AND Rule-A-scrubbed `failed` owed delegates) | `status IN ('running','failed')`, `handoff=NULL`, `terminal_notice_pending=NULL`, **`obligation_state='held_reset_released'`**, `phase='Held after session reset: payload released'`, `attachment_id=NULL`, `task='[released on session reset]'` | Stays in Row 3 (no spawn, no notice, payload remains absent; keyed on `obligation_state='held_reset_released'`, never drops into Row 13) | Idempotent no-op (remains Row 3) | Remains Row 3 (non-content custody only) | `status='cancelled'`, `obligation_state='refused'` | Listed as held via `obligation_state` (non-content); **excluded from pruning**; `cancel`: `cancelled` |
+| 4 | **Restart while held** (Row 3 across Gateway restart, incl. upgraded pre-migration DB backfilled per §2.5) | Same durable row as Row 3 on reboot (`custody-boot.ts` keys exclusively on `obligation_state`) | **Stays held in Row 3**; boot recovery does NOT re-claim, re-spawn, or emit a notice; paused pre-crash claimant is dead/fenced | Idempotent no-op | Remains Row 3 | `status='cancelled'`, `obligation_state='refused'` | Listed as held via `obligation_state` (non-content); **excluded from pruning** |
+| 5 | **Cold-crash held row (`openclaw#1615`)** | Ambiguous cold-crash row (separate hold predicate — can have a matching head, not merely `unproved` lineage) | **Owned by `openclaw#1615`, after GATES.** Preserves fail-closed invariant: never auto-dispatches or leaks payload; held recoverably (`obligation_state='held_unproved'` or `#1615` hold predicate) until `#1615` rules run. | **Owned by `openclaw#1615`, after GATES** (Rule A scrub if unadmitted `running` delegate claim) | **Owned by `openclaw#1615`, after GATES** (remains held, never delivered to new owner) | `status='cancelled'` | Listed as held via `obligation_state`; **excluded from pruning**; `cancel`/`reconcile` per `#1615` |
+| 6 | **Delegate `succeeded` + `handoff = subagent_runs`** (admitted child — permanent handoff) | `status='succeeded'`, `handoff={target:'subagent_runs', childRunId}` | Survives; child return resolves each recipient's continuing head via O(1) `match_successor` and adopts once via `delivery_adoption_receipts` | Survives (admitted child keeps accounting & reconciles; never scrubbed by Rule A) | Child completes; return held (`handover_held`) for original owner | **Permanent handoff stays `succeeded`** (`custody-store.kernel.ts:219-235`); child is stopped/reconciled at `subagent_runs` without reopening source | Listed if child live; `cancel` stops child |
+| 7a | **`post_compaction` staged / claimed (before handoff)** | `kind='post_compaction'`, `status IN ('queued','running')`, `handoff=NULL` | Follows `match_successor` to continuing head | `status='cancelled'` (`survivesHeadSwap=false` for post-compaction shards), payload released | Held (`held_handover`), not dispatched to new owner | `status='cancelled'`, payload released | Listed live; `cancel`: `cancelled` |
+| 7b | **`post_compaction` `succeeded` + `handoff = session_delivery_queue`** | `kind='post_compaction'`, `status='succeeded'`, `handoff={target:'session_delivery_queue', entryId}` | Queue entry follows `match_successor` to continuing head | Sets `cancel_requested_at = now` if child unaccepted (fences drain; permanent handoff stays `succeeded`) | Held (`handover_held`), not spawned under new owner | Sets `cancel_requested_at = now`; queue entry dead-lettered | `cancel`: sets `cancel_requested_at` |
+| 8a | **Failed delegate with owed notice** (`delegate-spawn-interrupted`) | `kind='delegate'`, `status='failed'`, `terminal_notice_pending='delegate-spawn-interrupted'`, `obligation_state='owed'` | Settles atomically (`BEGIN IMMEDIATE`) to continuing head once; if `transition_in_flight` -> defers; if `unproved` -> `held_unproved` (payload retained) | **Rule A:** scrubbed to **Row 3** (`status='failed'`, `terminal_notice_pending=NULL`, `obligation_state='held_reset_released'`) — stays visible in `/continuations`! | Kept recoverable: `obligation_state='held_handover'`, payload & `terminal_notice_pending` preserved | `status='cancelled'`, `terminal_notice_pending=NULL`, `obligation_state='refused'`, payload released | Listed as held when `obligation_state LIKE 'held_%'`; **excluded from pruning** |
+| 8b | **Failed work with owed notice** (`retry-exhausted`) | `kind='work'`, `status='failed'`, `terminal_notice_pending='retry-exhausted'`, `obligation_state='owed'` | Settles atomically (`BEGIN IMMEDIATE`, `scope='work_notice'`) to continuing head once; if `unproved` -> `held_unproved` | **Not subject to delegate Rule A** — follows work-reset contract (retires/cancels work notice cleanly on head swap without invoking delegate task-placeholder scrub) | Kept recoverable: `obligation_state='held_handover'` | `status='cancelled'`, `terminal_notice_pending=NULL`, `obligation_state='refused'` | Listed as held when `held_*`; **excluded from pruning** |
 | 9 | **Bracket-election quarantine** | `status='failed'`, `ended_at=MAX_SAFE_INTEGER`, `phase='Bracket election quarantined'` | Remains quarantined across swaps/restarts | Remains quarantined (excluded from Rule A & auto-cancel) | Remains quarantined | Remains quarantined unless explicit delete-cleanup | `reconcile`: `status='cancelled'`, `ended_at=now` |
-| 10 | **Fold cohort `held`** (incl. R20/R21 cold-restart refusal holds) | `continuation_fold_cohorts`: `state='held'` | Remains held across cold restarts | Remains held | Remains held (no unauthorized payment) | Cleaned on session delete | Listed in `/continuations` as held (no content) |
-| 11 | **Refused `subagent_runs` completion** | `subagent_runs`: `delivery.status='discarded'`, `suppressCompletionDelivery=true`, `completion!=NULL` | Remains held | Remains held | Remains held (no leak to new occupant) | Purged on session delete | Listed in `/continuations` as held (no content) |
-| 12 | **Work `running` (active wake turn)** | `kind='work'`, `status='running'` | Continues / recovers if `match_successor` | `status='cancelled'` (`survivesHeadSwap=false` for running work) | `status='cancelled'` / fenced | `status='cancelled'` | `cancel`: `cancelled` |
-| 13 | **Terminal `cancelled` / settled `failed`** | `status IN ('cancelled','failed')`, `terminal_notice_pending=NULL` | Terminal no-op | Terminal no-op | Terminal no-op | Terminal no-op | Not listed as live |
-| 14 | **`delivery_queue_entries`: `pending` (live / `reset_hold` / `lineage_unproved` / `handover_held`)** | `delivery_queue_entries`: `status='pending'`, `delivery_hold_reason` | `match_current`/`match_successor` -> replay & adopt once (`completed`); `unproved` -> `pending` + `lineage_unproved` (never dead-lettered!) | `reset_hold` up to `CONTINUATION_RESET_HOLD_MAX_MS`; Rule A unadmitted notice scrubbed | `pending` + `handover_held` (payload retained, never delivered to new owner) | `status='failed'` (dead-lettered: session deleted) | Reconcilable when held; `completed` after adoption |
+| 10 | **`continuation_fold_cohorts`: `unpaid` / `paying` / `paid` / `held`** | `continuation_fold_cohorts.state IN ('unpaid','paying','paid','held')` | `unpaid`/`paying` continue payment against proved continuing head; `paid` terminal no-op; `held` (incl. R20/R21) remains held across cold restarts | `unpaid`/`paying`/`held` preserved (never erased or marked paid); `paid` no-op | `unpaid`/`paying` transition to `held` (no unauthorized payment to new occupant); `held` stays held; `paid` no-op | Cleaned on session delete | `held` listed in `/continuations` (non-content) |
+| 11 | **Refused `subagent_runs` completion** | `subagent_runs`: `delivery.status='discarded'`, `suppressCompletionDelivery=true`, `completion!=NULL` | Remains held | Remains held | Remains held (no leak to new occupant) | Purged on session delete | Listed in `/continuations` (non-content) |
+| 12a | **Work `running` (active wake turn)** | `kind='work'`, `status='running'` | Continues / recovers if `match_successor` | `status='cancelled'` (`survivesHeadSwap=false` for running work) | `status='cancelled'` / fenced | `status='cancelled'` | Listed live; `cancel`: `cancelled` |
+| 12b | **Work `succeeded` (no handoff)** | `kind='work'`, `status='succeeded'`, `handoff=NULL` | Terminal no-op | Terminal no-op | Terminal no-op | Terminal no-op | Terminal; eligible for normal pruning |
+| 13 | **Terminal `cancelled` / `cancel_requested` / settled `failed`** | `status IN ('cancelled','failed')` AND `terminal_notice_pending IS NULL` AND **`(obligation_state IS NULL OR obligation_state NOT IN ('held_reset_released','held_unproved','held_handover'))`** (or `cancel_requested_at IS NOT NULL` fencing terminalization) | Terminal no-op | Terminal no-op | Terminal no-op | Terminal no-op | Not listed as live/held; eligible for normal pruning (**all `held_*` excluded!**) |
+| 14 | **`delivery_queue_entries`: `pending` / `adopted` (ack-outstanding) / `settlement_pending` / `completed` tombstone / `failed` receipt** | `delivery_queue_entries.status` + `deliveryHoldReason` + `delivery_adoption_receipts` | `pending`: `match_current`/`match_successor` -> wake handle -> pre-exposure `adoptDeliveryEntryForTurnInDatabase` -> `adopted` + receipt -> `completed` after transcript persistence; `transition_in_flight` -> defers & reconciles; `unproved` -> `pending` + `lineage_unproved` (**never expires into payload loss**). `adopted` / `settlement_pending`: recovers across both crash orders (§5.2). `completed` tombstone / `failed` receipt: terminal no-op. | `reset_hold` expires after `CONTINUATION_RESET_HOLD_MAX_MS`; Rule A unadmitted delegate notice scrubbed immediately at `/reset` Phase 3 into non-content receipt; in-flight wake refused **before exposure**. | `pending` + `handover_held` (**never expires into payload loss**; refused **before exposure** to new occupant; recoverable by authenticated old owner). | `pending` dead-lettered (`session deleted`); tombstones/receipts preserved for dedup. | Held queue-only rows listed in `/continuations` (non-content); `completed` rows never listed as suppressed. |
 
 ---
 
-## 8. Call-Site Inventory (Source-Verified)
+## 8. Call-Site Inventory (Complete Cutover, Source-Verified)
 
-*(Note: `openclaw-modeb-reds` is not indexed in the local GitNexus server — indexed `openclaw` repos predate Round 2–5 symbols — so every call site below was verified directly via repository-wide ripgrep across `src/`.)*
+*(Note: `openclaw-modeb-reds` is not indexed in the local GitNexus server — indexed `openclaw` repos predate Round 2–5 symbols — so every call site below was verified via repository-wide ripgrep and direct source reads.)*
 
-### 8.1 Schema & State DB (`openclaw-state.sqlite`)
-1. `src/state/openclaw-state-schema.sql` — Add `session_owner_heads`, `session_owner_lineage_edges`, `continuation_payload_transfers`, and `owner_lineage_id` / `origin_authority_epoch` / `obligation_state` columns on `continuation_records` (+ migration statements).
-2. `src/auto-reply/continuation/custody/session-owner-lineage.kernel.ts` *(new focused kernel module)* — Pure synchronous SQLite helpers: `ensureSessionOwnerHeadInDatabase`, `recordSessionOwnerTransitionInDatabase`, `resolveSameOwnerHeadInDatabase`.
-3. `src/auto-reply/continuation/custody/custody-record-codec.ts` — Encode/decode `ownerLineageId`, `originAuthorityEpoch`, `obligationState`.
-4. `src/auto-reply/continuation/custody/custody-store.types.ts` & `custody-store.worker-contract.ts` — Add lineage transition commands and `expectedOwnerLineage` on settlement inputs; remove cross-DB `assertBeforeCommit` hook from `settleContinuationNotice`.
-5. `src/auto-reply/continuation/custody/custody-store.worker-handoffs.ts` — Update `settleContinuationNoticeInDatabase` (`:58`) to call `resolveSameOwnerHeadInDatabase` inside the `BEGIN IMMEDIATE` transaction and handle all 5 verdicts atomically.
-6. `src/auto-reply/continuation/custody/custody-store.worker.ts` — Wire `BEGIN IMMEDIATE` lineage writes, `/reset` atomic head-bump + Rule A scrub, and `continuation_payload_transfers` writes on delete/scrub.
-7. `src/auto-reply/continuation/custody/custody-store.ts` — Remove `assertBeforeCommit` pre-check on `settleContinuationNotice` (`:496`); replay pending `continuation_payload_transfers` after commit and on reconcile.
-8. `src/auto-reply/continuation/custody/custody-payload-store.ts` — Make `transferContinuationCustodyPayloadOwnership` (`:179`) and `releaseContinuationCustodyPayload` (`:211`) idempotent with `continuation_payload_transfers` + SQLite co-holder count.
+### 8.1 Schema, Upgrade Catalog & State DB (`openclaw-state.sqlite`)
+1. `src/state/openclaw-state-schema.sql` & `scripts/lib/sqlite-schema-inputs.mts` (`:66-85, :160-184`) — Add `session_owner_heads`, `session_owner_lineage_members`, `session_owner_transition_intents`, `session_owner_lineage_edges`, `delivery_adoption_receipts`, `continuation_payload_transfers`, `continuation_records` columns + §2.5 state-v42 additive fork era, collision discriminator, `withLegacyContinuationLineage` reverse transform, `state-before-continuation-lineage` catalog era, and `phase -> obligation_state` backfill.
+2. `src/auto-reply/continuation/custody/session-owner-lineage.kernel.ts` *(new focused kernel module)* — `ensureSessionOwnerHeadInDatabase`, `beginSessionOwnerTransitionIntentInDatabase`, `finalizeSessionOwnerTransitionInDatabase`, `abortSessionOwnerTransitionIntentInDatabase`, `resolveSameOwnerHeadInDatabase` (O(1) membership + `transition_in_flight` fence + explicit `ResolutionScope`).
+3. `src/auto-reply/continuation/custody/custody-record-codec.ts` — Encode/decode `ownerLineageId`, `originAuthorityEpoch`, `originResetGeneration`, `obligationState`.
+4. `src/auto-reply/continuation/custody/custody-store.types.ts` & `custody-store.worker-contract.ts` — Add transition-intent, lineage, and pre-exposure adoption commands; remove cross-DB `assertBeforeCommit`.
+5. `src/auto-reply/continuation/custody/custody-store.worker-handoffs.ts` (`:58`) — Update `settleContinuationNoticeInDatabase` with scoped `resolveSameOwnerHeadInDatabase` inside `BEGIN IMMEDIATE`.
+6. `src/auto-reply/continuation/custody/custody-store.worker.ts` (`:527-535` pruning + commands) — Exclude all `obligation_state IN ('held_reset_released','held_unproved','held_handover')` from terminal pruning; wire transition-intent, Rule A scrub (incl. queued delegate notices), adoption receipts, and convergent `continuation_payload_transfers`.
+7. `src/auto-reply/continuation/custody/custody-store.ts` (`:496`) — Remove `assertBeforeCommit`; run convergent payload transfer replay after commit and on reconcile.
+8. `src/auto-reply/continuation/custody/custody-payload-store.ts` (`:179-240`) — Convergent, idempotent `transferContinuationCustodyPayloadOwnership` and zero-holder `releaseContinuationCustodyPayload` with conditional intent deletion (`WHERE attachment_id = ? AND updated_at = ?`).
 
-### 8.2 Lineage Writers
-9. `src/agents/embedded-agent-runner/compaction-successor.ts` — In `acceptCompactionSuccessor` (`:196`), record `transition_kind = 'compaction'`, `preserves_same_owner = 1` in `openclaw-state.sqlite` using `admissionTransition` (covers all 3 production callers: `cli-compaction.ts:526`, `compaction-runtime.ts:600`, `compact.queued-execution.ts:420`).
-10. `src/auto-reply/continuation/custody-boot.ts` — Reconcile `session_owner_heads` on restart (`transition_kind = 'restart'` when matching; never synthesize edges on unexplained rotation) and drain pending `continuation_payload_transfers`.
-11. `src/auto-reply/continuation/session-reset.ts` — In `retireReplacedHeadContinuations` (`:196`) and `cancelSessionContinuations` (`:185`), atomically record `reset_head` / `delete` in `session_owner_heads` + `session_owner_lineage_edges` inside the same `BEGIN IMMEDIATE` transaction as the Rule A scrub / cancellation.
-12. `src/config/sessions/session-recipient-authority*.ts` (handover writer) — Record `transition_kind = 'handover'`, `preserves_same_owner = 0` in `openclaw-state.sqlite`.
+### 8.2 Identity-at-Source & Lineage Writers (Cross-DB 3-Phase Protocol)
+9. `src/agents/embedded-agent-runner/compaction-successor.ts` (`:196`) — 3-phase `'compaction'` intent protocol (covers `cli-compaction.ts:526`, `compaction-runtime.ts:600`, `compact.queued-execution.ts:420`).
+10. `src/config/sessions/session-accessor.sqlite-owner.ts` (`:142-186`), `session-sharing-store.native.ts` (`:303-305`), `session-accessor.sqlite-entry-mutation.ts` (`:118-135`), `session-accessor.sqlite-entry-store.ts` (`:91`) — 3-phase `'handover'` / `'delete'` / `'runtime_swap'` intent protocol for owner reassignment, visibility narrowing, member removal, deletion, and any head-rotating runtime swap (recording `transition_intent_id` at the agent-DB commit).
+11. `src/auto-reply/reply/session-reset-cleanup.ts` (`:196-221`) & `src/auto-reply/continuation/session-reset.ts` (`:185, :196`) — Pass committed successor `(toSessionId, toLifecycleRevision)` into `retireReplacedHeadContinuations` / `cancelSessionContinuations`; run 3-phase `'reset_head'` / `'delete'` intent protocol with Phase 3 atomically scrubbing unadmitted delegate claims, failed owed delegates, AND already-queued unadopted delegate interrupted notices.
+12. `src/auto-reply/continuation/custody-boot.ts` — Run `reconcileTransitionIntents` on startup; key held-claim / Row 3 / Row 4 recovery exclusively on `obligation_state`; reconcile Row 2b persisted-plan-without-admitted-child rows against `subagent_runs`; reconcile unexecuted `delivery_adoption_receipts`; drain `continuation_payload_transfers`.
 
-### 8.3 Producers & Consumers
-13. `src/auto-reply/continuation/delegate-store.ts` — Capture `ownerLineageId` + `originAuthorityEpoch` inside `claimContinuationSpawnAttempt` / `consumePendingDelegates`.
-14. `src/auto-reply/continuation/delegate-dispatch.ts` (`:856-885`) — Reorder `params.persistChainState` and `result.confirmAccepted()` **before** `commitPendingDelegateSpawnAcceptance` and `commitPlannedChainState` (closes C11 F3).
-15. `src/auto-reply/continuation/delegate-spawn-interrupted.ts` (`:85-175`) — Pass `expectedOwnerLineage` into atomic `settleContinuationNotice`; remove cross-DB pre-check.
-16. `src/auto-reply/continuation/work-terminal-notice.ts` (`:114-140`) — Pass `expectedOwnerLineage` into atomic `settleContinuationNotice`.
-17. `src/auto-reply/reply/post-compaction-delegate-acceptance.ts` (`:29-65`) — Carry `expectedOwnerLineage` in `enqueueQueueEntryInterruptedNotice`; never silently drop when lineage metadata is absent (enqueue as `delivery_hold_reason = 'lineage_unproved'`).
-18. `src/infra/session-delivery-queue-codec.ts` (`:116, :341`) & `src/infra/session-delivery-queue-storage.ts` — Add `expectedOwnerLineage` and `deliveryHoldReason` to the queue row schema; add atomic `BEGIN IMMEDIATE` replay-check and adoption-check worker operations.
-19. `src/gateway/server-restart-sentinel-delivery.ts` (`:264-375`) — Replace exact `isSameSessionOccurrence` + best-effort `REFUSED_INTERRUPTED_NOTICE_PHASE` + `refuseStaleAuthorityReplay` with the atomic `resolveAndPrepareDeliveryReplayInDatabase` verdict (delivers once on `match_current` / `match_successor`, holds recoverably on `unproved` / `handover_held`, never dead-letters compaction rotation).
-20. `src/auto-reply/reply/commands-continuations.ts` (`:65-135`) — Surface `obligation_state` (`held_reset_released`, `held_unproved`, `held_handover`) and `delivery_hold_reason` consistently without leaking payloads.
+### 8.3 Producers, Post-Compaction, Notices, Delivery & Prompt Adoption
+13. `src/auto-reply/continuation/delegate-store.ts` & work creation (`work-store.ts`, `work-dispatch-execution.ts`) — Bind `ownerLineageId` / `authorityEpoch` / `resetGeneration` at election creation; compare on claim (never mint by key); carry identity on `retry-exhausted` work debt.
+14. `src/auto-reply/continuation/delegate-dispatch.ts` (`:856-885`) & `delegate-spawn-acceptance.ts` (`:19-30`) — §6.4 / Row 2b ordering: `persistChainState` (`plannedChildRunId`) + `confirmAccepted` before `commitPendingDelegateSpawnAcceptance`, with compensation on `"refused"` and forward-only repair on `"confirmed"`/`"uncertain"` (never requeue a possibly running child).
+15. `src/auto-reply/continuation/delegate-spawn-interrupted.ts` (`:85-175`), `work-terminal-notice.ts` (`:114-140`), `bracket-election-quarantine.ts` (`:93, :260`) — Pass bound `expectedOwnerLineage` and explicit `ResolutionScope` into atomic `settleContinuationNotice`.
+16. `src/auto-reply/reply/post-compaction-delegate-dispatch.ts` (`:466-489`), `src/auto-reply/continuation/delegate-store-post-compaction.ts` (`:251-296`), `delegate-dispatch-recovery.ts` (`:463`), `src/auto-reply/reply/post-compaction-delegate-acceptance.ts` (`:29-65`) — Carry `expectedOwnerLineage` across both no-`flowId` enqueues and staged releases; never silently drop legacy entries lacking metadata (enqueue as `deliveryHoldReason = 'lineage_unproved'`).
+17. `src/agents/subagents/announce/subagent-announce.continuation-return.ts` (`:154-187, :245-263`) & `targeting.ts` (`:179-205, :280-330`) — Bind per-recipient `(recipientSessionKey, recipientOwnerLineageId, recipientOriginOccurrence, recipientAuthorityEpoch)` and deterministic delivery ID for every fanout/tree target (including silent direct returns) and fence immediate enqueues.
+18. `src/infra/session-delivery-queue-codec.ts` (`:116, :341`), `session-delivery-queue-storage.ts`, `session-delivery-queue.worker.ts` (`:252-270`) — Add `expectedOwnerLineage`, `deliveryHoldReason`, `prepareDeliveryReplayInDatabase`, and `adoptDeliveryEntryForTurnInDatabase` + `delivery_adoption_receipts`.
+19. `src/gateway/server-restart-sentinel-delivery.ts` (`:264-375`), `continuation-wake.ts` (`:237`), `session-system-events.ts` (`:166-196`), `session-system-event-adoption.ts` (`:85-141`), `managed-delivery-turn-lifecycle.ts` (`:59-70`) — Retire unconditional stale-refusal dead-lettering for held debts; wake by `entryId` handle; enforce pre-exposure `adoptDeliveryEntryForTurnInDatabase` before injecting payload bytes into the prompt; preserve/lookup adoption receipts across compaction.
+20. `src/auto-reply/reply/commands-continuations.ts` (`:65-135, :199-222`) — List held record-backed AND queue-only obligations exclusively via `obligation_state` / `deliveryHoldReason` (never showing completed rows as suppressed, never leaking content); add authenticated old-owner release/disposition distinct from bracket-quarantine cancel.
 
 ---
 
 ## 9. Planned Verification Matrix (Post-Approval)
 
-Once approved, implementation will ship with RED->GREEN tests + `--revert-proof` for every new/fixed invariant:
-- **(a) Compaction rotation:** unadopted interrupted notice (record-backed AND queue-entry) + child return deliver **exact once** to `(s2, r2)` after real `acceptCompactionSuccessor` (fixes C11 F1).
-- **(b) Restart & runtime swap:** same-owner restart / runtime swap delivers once to continuing head.
-- **(c) Lost child in multi-branch tree:** one child fails/dies -> recorded child outcome only; surviving sibling branches complete and deliver to continuing head.
-- **(d) Swap racing settlement:** concurrent compaction, `/reset` Rule A, and handover racing `settleContinuationNotice` / `completeSessionDeliveryEntry` serialized by `BEGIN IMMEDIATE` in `openclaw-state.sqlite` (fixes C11 F2).
-- **(e) `/reset` Rule A & genuine handover:** Rule A scrubs unadmitted claim + fences paused claimant + survives restart while held; handover refuses new occupant while preserving recoverable payload for original owner.
-- **(f) Unproved link & crash-mid-rotation:** missing edge retains obligation recoverably (`held_unproved`, payload intact, never `failed_receipt`).
-- **(g) Rejected `persistChainState`:** rolled-back child never leaves `status = 'succeeded'`, `handoff.target = 'subagent_runs'`, or `dispatched: 1` (fixes C11 F3).
-- **(h) Post-commit payload transfer failure:** failed file rewrite leaves durable `continuation_payload_transfers` row; restart/next-release replays transfer and unlinks cleanly on final holder release (fixes C11 F5).
+Once approved, implementation will ship with RED->GREEN tests + `--revert-proof` for every invariant:
+- **(a) Compaction rotation (1 hop and >64 hops, e.g. 70 compactions):** unadopted interrupted notice (record-backed AND queue-entry) + child return deliver **exact once** to continuing head via O(1) `session_owner_lineage_members` (C11 F1 + 🩸 C).
+- **(b) Restart & runtime swap:** clean restart (incl. Row 2 attempt recovery) and runtime swap deliver once; distinct tests for sparse->known and known `r1`->different known `r2` without proved edge (refusal) vs with proved edge (delivery) (C9 F6).
+- **(c) Multi-branch tree fanout & lost child:** per-recipient authority for parent/sibling/grandchild (incl. silent direct return); one lost child records outcome only; **1 adopted outcome per surviving authorized recipient**, 0 to replacement owners, including second replay after restart.
+- **(d) Cross-DB transition-intent fence & interposed settlement:** interpose settlement between Phase 1 (`session_owner_transition_intents` written in `openclaw-state.sqlite`) and Phase 2/3 (`openclaw-agent.sqlite` commit / finalize) -> settlement is fenced (`transition_in_flight`), never certifies old head; simulated crash between Phase 2 and Phase 3 auto-recovers via `reconcileTransitionIntents` and settles once to new head (C11 F2 + 🩸 A + 🌊 1 + DZ1).
+- **(e) Pre-exposure adoption fence & both adopt/ack crash orders:** `prepare(r1) -> reset/handover -> adopt` refuses **before payload exposure** (0 bytes injected); Crash Order A (after adopt commit, before vs after transcript persistence, incl. compaction before replay) -> 0 loss if unexecuted, 0 duplicate if executed; Crash Order B (before adopt commit) -> replays once (🩸 B + 🌊 2 + DZ1).
+- **(f) `/reset` Rule A (running claim + failed owed delegate + already-queued unadopted notice) & work-notice isolation & genuine handover:** Rule A scrubs all three delegate copies and keeps `obligation_state = 'held_reset_released'` visible in `/continuations` (excluded from pruning); `work` `retry-exhausted` is never scrubbed by delegate Rule A; handover (including same-occurrence actor handover and repeated handovers!) fences new occupant before exposure while keeping recoverable payload for authenticated old owner (🍃 1 + DZ1).
+- **(g) Legacy unproved row & unexpected third-incarnation crash:** legacy row lacking `ownerLineageId` is held (`held_unproved`, payload intact, never auto-bound to today's occupant, never `failed_receipt`).
+- **(h) Row 2b compensation & forward-only repair (`refused`, `uncertain`, post-confirm CAS failure):** refused `persistChainState`/`confirmAccepted` compensates persisted plan (`dispatched = 0`, no `succeeded` handoff); `"confirmed"`/`"uncertain"` converges forward-only by `childRunId` without requeuing a running child (C11 F3 + 🌊 3 + DZ1).
+- **(i) Schema upgrade & catalog gates:** populated synthetic **state v39 -> current** and **fork-v42 -> current** upgrade (incl. pre-migration Row 3 `phase -> obligation_state` backfill + restart -> 0 respawn, 0 notice, visible in `/continuations`) + ambiguous-shape refusal control + `pnpm db:postgres:check` (Vitest + generated outputs + `test/scripts/sqlite-schema-catalog-equivalence.test.ts`) (🍃 2 + DZ1).
+- **(j) Multi-hop convergent payload transfer (`A -> B -> C`, failed rewrite, post-rewrite crash, restart):** idempotent convergence to current holder, zero-holder last unlink, foreign-owner refusal (C11 F5 + DZ1).
