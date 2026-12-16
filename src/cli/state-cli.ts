@@ -192,10 +192,15 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
       return;
     }
 
+    const buildInfoCommit = readBuildInfoCommit();
+    if (!buildInfoCommit) {
+      failPublic("missing_build_info_commit");
+      return;
+    }
+
     const agentStorePaths = [
       ...new Set(rawAgentStorePaths.map((entry) => path.resolve(entry))),
     ].toSorted();
-    const buildInfoCommit = readBuildInfoCommit();
 
     const privatePayload = `${JSON.stringify(
       {
