@@ -150,16 +150,16 @@ export function readAgentStorePathsFromConfig(
       );
     }),
   );
-  const store = config.session?.store;
-  inspection?.checkPath?.(store);
+  const configuredStore = config.session?.store;
+  inspection?.checkPath?.(configuredStore);
   const stores = new Set(
-    inspection && resolveConcreteSessionStorePath(store)
-      ? [resolveSessionStorePathCore(store, { env: readEnv })]
+    inspection && resolveConcreteSessionStorePath(configuredStore)
+      ? [resolveSessionStorePathCore(configuredStore, { env: readEnv })]
       : listConfiguredSessionStoreAgentIds(config).map((agentId) =>
-          resolveSessionStorePathCore(store, { agentId, env: readEnv }),
+          resolveSessionStorePathCore(configuredStore, { agentId, env: readEnv }),
         ),
   );
-  if (inspection && store && stores.size === 0) {
+  if (inspection && configuredStore && stores.size === 0) {
     throw new Error("The configured session store requires an agent.");
   }
   for (const store of stores) {
