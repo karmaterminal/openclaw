@@ -105,6 +105,10 @@ Gateway startup reports a blocked session delivery drain when recovery returns a
 
 ### R1 whole-file manifest
 
+The first frozen run (`21264ad2eafa60dfc96ef48a0fdc69dcd41bf1ef`) passed 37/38 files and 645/646 individual tests, not the whole gate. Both cold fanout cases and the mixed wake passed, but the explicit-failure fixture flag had been changed in the neighboring identityless control. The original identityless case must supply `sentBeforeError: true` and no IDs; the reviewer's explicit-failure case supplies `sentBeforeError: false` for part 2 and a confirmed part-1 ID. Neither expectation changes. The upstream `database-worker` ratchet also caught a duplicate pending-to-held SQL update. Record settlement and ordinary queue recovery now invoke the same worker transition under their own admitted transaction; ordinary recovery retains its optional exact-byte condition.
+
+The fresh `f9` upgrade proof must prepare the Gateway's resident profile catalog and use a registered administrator. Without that catalog, `question.resolve` refused before disposition: 4/4 notices were still held and zero release rows existed. Do not waive that refusal, grant source membership, or drop the question's access check to make the fixture pass. Preparing the catalog allowed the real command to record one release and three drops. A decision alone is not receipt of the released payload; the cold destination and second cold pass are separate proof steps.
+
 The local denominator is the following changed-behavior owners and gate- or reviewer-named suites. Every path is a **whole file**, without a test-name selector. The separate direct-import and CI changed-owner candidate lists are discovery populations, not local passes. The checkpoint records the frozen SHA, command, per-file results and the two residual lists (candidates minus this manifest). Broader acceptance remains with Mode-B after admission.
 
 | Behavior or control                                           | Whole-file owner                                                                    |

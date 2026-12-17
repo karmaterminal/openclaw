@@ -4,6 +4,7 @@ import {
   SessionRecipientAuthoritySchema,
   type SessionRecipientAuthority,
 } from "../config/sessions/session-recipient-authority-types.js";
+import type { OpenClawStateDatabase } from "../state/openclaw-state-db-contract.js";
 import { tableExists } from "../state/openclaw-state-db-schema-helpers.js";
 import type { DB as StateTables } from "../state/openclaw-state-db.generated.js";
 import type {
@@ -57,6 +58,25 @@ type Decide = Item & { actor: string } & (
     | { action: "release"; destination: SessionRecipientAuthority }
   );
 export type HeldNoticeApprovalCommand = Decide | (Item & { actor: string; action: "audit" });
+
+export function holdPendingSessionNoticeInDatabase(
+  { db }: OpenClawStateDatabase,
+  id: string,
+  now: number,
+  expectedEntryJson?: string,
+) {
+  const hold = getNodeSqliteKysely<DeliveryQueueDatabase>(db)
+    .updateTable("delivery_queue_entries")
+    .set({ status: "held", updated_at: now })
+    .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
+    .where("id", "=", id)
+    .where("status", "=", "pending");
+  executeSqliteQuerySync(
+    db,
+    expectedEntryJson === undefined ? hold : hold.where("entry_json", "=", expectedEntryJson),
+  );
+}
+
 const grantSchema = z
   .object({
     kind: z.literal("held-notice-disposition"),

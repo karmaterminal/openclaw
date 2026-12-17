@@ -2,12 +2,9 @@
 // docs/design/continue-work-signal-v2.md §5.4.2): both tables live in the
 // shared state database, so a notice's queue insert commits with its
 // obligation clear, and a post-compaction release commits with its handoff.
-import {
-  upsertBoundDeliveryQueueEntryInDatabase,
-  type DeliveryQueueDatabase,
-} from "../../../infra/delivery-queue-sqlite-bound.js";
+import { upsertBoundDeliveryQueueEntryInDatabase } from "../../../infra/delivery-queue-sqlite-bound.js";
 import { getDeliveryQueueEntryOwnersInDatabase } from "../../../infra/delivery-queue-sqlite.kernel.js";
-import { executeSqliteQuerySync, getNodeSqliteKysely } from "../../../infra/kysely-sync.js";
+import { holdPendingSessionNoticeInDatabase } from "../../../infra/session-delivery-queue.held.worker.js";
 import { SESSION_DELIVERY_QUEUE_NAME } from "../../../infra/session-delivery-queue.records.js";
 import type { OpenClawStateDatabase } from "../../../state/openclaw-state-db-contract.js";
 import {
@@ -86,15 +83,7 @@ export function settleContinuationNoticeInDatabase(
   const entryId = input.notice.row.id;
   const held = input.notice.row.status === "held";
   if (!inserted && held) {
-    executeSqliteQuerySync(
-      database.db,
-      getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
-        .updateTable("delivery_queue_entries")
-        .set({ status: "held", updated_at: input.now })
-        .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
-        .where("id", "=", entryId)
-        .where("status", "=", "pending"),
-    );
+    holdPendingSessionNoticeInDatabase(database, entryId, input.now);
   }
   const facts = writePlanned(database.db, [plan]);
   return {

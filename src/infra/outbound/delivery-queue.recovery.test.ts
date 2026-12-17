@@ -724,9 +724,9 @@ describe("delivery-queue recovery", () => {
     const id = await enqueueBatch(["first", "second"], { bestEffort: true });
     deliver = vi.fn(async (params: Parameters<DeliverFn>[0]) => {
       await startSend(id, params);
-      reportPayloadFailure(params, new Error("second part explicitly failed"), {
+      reportPayloadFailure(params, new Error("second send failed"), {
         index: 1,
-        sentBeforeError: false,
+        sentBeforeError: true,
       });
       return [];
     });
@@ -752,9 +752,9 @@ describe("delivery-queue recovery", () => {
           params.onPayloadDeliveryOutcome?.({ index: 0, status: "sent", results: [first] });
           await params.onPlatformSendDispatch?.();
           if (second === "an explicit failure") {
-            reportPayloadFailure(params, new Error("second send failed"), {
+            reportPayloadFailure(params, new Error("second part explicitly failed"), {
               index: 1,
-              sentBeforeError: true,
+              sentBeforeError: false,
             });
           }
           return [first];

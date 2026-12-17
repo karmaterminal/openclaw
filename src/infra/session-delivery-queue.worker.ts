@@ -35,7 +35,10 @@ import {
   hasOnlyGenericAttachmentRefs,
   scrubTerminalQueuedAttachments,
 } from "./session-delivery-queue-attachment-metadata.js";
-import { heldNoticeOperations } from "./session-delivery-queue.held.worker.js";
+import {
+  heldNoticeOperations,
+  holdPendingSessionNoticeInDatabase,
+} from "./session-delivery-queue.held.worker.js";
 import {
   SESSION_DELIVERY_QUEUE_NAME,
   type QueuedSessionDelivery,
@@ -350,16 +353,7 @@ export const sessionDeliveryOperations = {
         ) {
           throw new Error("Only an interruption notice can be held.");
         }
-        const hold = getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
-          .updateTable("delivery_queue_entries")
-          .set({ status: "held", updated_at: Date.now() })
-          .where("queue_name", "=", SESSION_DELIVERY_QUEUE_NAME)
-          .where("id", "=", id)
-          .where("status", "=", "pending");
-        executeSqliteQuerySync(
-          database.db,
-          expectedEntryJson === undefined ? hold : hold.where("entry_json", "=", expectedEntryJson),
-        );
+        holdPendingSessionNoticeInDatabase(database, id, Date.now(), expectedEntryJson);
       },
       { operationLabel: "sessionDelivery.holdNotice" },
     ),
