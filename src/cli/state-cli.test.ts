@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -269,6 +270,44 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
       });
     },
   );
+
+  it("counts a concrete session store without inventing an owner for an empty roster", () => {
+    const root = makeTempDir("openclaw-state-enum-empty-");
+    const store = path.join(root, "declared.sqlite");
+    const db = new DatabaseSync(store);
+    db.exec("CREATE TABLE fixture (id INTEGER PRIMARY KEY)");
+    db.close();
+    const cfg = path.join(root, "openclaw.json");
+    fs.writeFileSync(cfg, JSON.stringify({ agents: { entries: {} }, session: { store } }));
+    const out = path.join(root, "private.json");
+    const result = runBuiltCli(["state", "store-paths", "--json", "--private-out", out], {
+      HOME: root,
+      OPENCLAW_STATE_DIR: root,
+    });
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      ok: true,
+      agent_store_count: 1,
+      total_store_count: 2,
+    });
+    expect(JSON.parse(fs.readFileSync(out, "utf8")).agent_store_paths).toEqual([store]);
+
+    fs.unlinkSync(out);
+    fs.writeFileSync(
+      cfg,
+      JSON.stringify({ agents: { entries: {} }, session: { store: "{agentId}.sqlite" } }),
+    );
+    const unresolved = runBuiltCli(["state", "store-paths", "--json", "--private-out", out], {
+      HOME: root,
+      OPENCLAW_STATE_DIR: root,
+    });
+    expect(unresolved.status).toBe(1);
+    expect(JSON.parse(unresolved.stdout)).toMatchObject({
+      ok: false,
+      error: "store_path_enumeration_failed",
+    });
+    expect(fs.existsSync(out)).toBe(false);
+  });
 
   it("leaves the selected config unchanged when it already occupies the private output path", () => {
     const root = makeTempDir("openclaw-state-enum-existing-");

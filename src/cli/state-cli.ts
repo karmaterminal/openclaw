@@ -5,7 +5,7 @@ import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { Command } from "commander";
 import {
   readAgentStorePathsFromConfig,
-  resolveAgentStoreHome,
+  prepareAgentStoreInspection,
   UnresolvedServiceHomeError,
 } from "../config/agent-store-source.js";
 import { resolveConfigPath } from "../config/paths.js";
@@ -169,7 +169,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
   }
 
   try {
-    const home = resolveAgentStoreHome(effectiveEnv, envFile !== undefined);
+    const inspection = prepareAgentStoreInspection(effectiveEnv, envFile !== undefined);
     const stateDir = resolveStateDir(effectiveEnv);
     const configPath = resolveConfigPath(effectiveEnv, stateDir);
     const stateDbPath = path.resolve(resolveOpenClawStateSqlitePath(effectiveEnv));
@@ -187,7 +187,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
       configSha256 = null;
     }
 
-    const rawAgentStorePaths = readAgentStorePathsFromConfig(effectiveEnv, stateDir, home);
+    const rawAgentStorePaths = readAgentStorePathsFromConfig(effectiveEnv, stateDir, inspection);
 
     const buildInfoCommit = readBuildInfoCommit();
     if (!buildInfoCommit) {
@@ -206,7 +206,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
         config_exists: configExists,
         config_sha256: configSha256,
         ...envEvidence,
-        home_source: home.source,
+        home_source: inspection.homeSource,
         cwd: effectiveCwd,
         state_dir: stateDir,
         config_path: configPath,
