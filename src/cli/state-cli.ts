@@ -6,7 +6,7 @@ import type { Command } from "commander";
 import {
   readAgentStorePathsFromConfig,
   prepareAgentStoreInspection,
-  UnresolvedServiceHomeError,
+  UnresolvedServicePathError,
 } from "../config/agent-store-source.js";
 import { resolveConfigPath } from "../config/paths.js";
 import { resolveStateDir } from "../config/state-dir.js";
@@ -157,8 +157,9 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
 
   const originalCwd = process.cwd();
   let effectiveCwd = originalCwd;
-  if (typeof opts.cwd === "string" && opts.cwd.trim().length > 0) {
-    const requestedCwd = path.resolve(opts.cwd.trim());
+  const serviceCwd = opts.cwd?.trim();
+  if (serviceCwd) {
+    const requestedCwd = path.resolve(serviceCwd);
     try {
       process.chdir(requestedCwd);
       effectiveCwd = process.cwd();
@@ -169,7 +170,10 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
   }
 
   try {
-    const inspection = prepareAgentStoreInspection(effectiveEnv, envFile !== undefined);
+    const inspection = prepareAgentStoreInspection(effectiveEnv, {
+      captured: envFile !== undefined,
+      hasServiceCwd: Boolean(serviceCwd),
+    });
     const stateDir = resolveStateDir(effectiveEnv);
     const configPath = resolveConfigPath(effectiveEnv, stateDir);
     const stateDbPath = path.resolve(resolveOpenClawStateSqlitePath(effectiveEnv));
@@ -207,6 +211,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
         config_sha256: configSha256,
         ...envEvidence,
         home_source: inspection.homeSource,
+        cwd_source: serviceCwd ? "cwd_argument" : "process_cwd",
         cwd: effectiveCwd,
         state_dir: stateDir,
         config_path: configPath,
@@ -243,7 +248,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
     });
   } catch (error) {
     failPublic(
-      error instanceof UnresolvedServiceHomeError ? error.code : "store_path_enumeration_failed",
+      error instanceof UnresolvedServicePathError ? error.code : "store_path_enumeration_failed",
     );
   } finally {
     if (process.cwd() !== originalCwd) {
@@ -275,7 +280,10 @@ export function registerStateCli(program: Command): void {
       "--env-file <path>",
       "Captured service environment (NUL-delimited env -0 or effective_unit_env_v1 JSON). Supply OPENCLAW_STATE_DIR, OPENCLAW_HOME, or HOME; home-relative paths need a captured home",
     )
-    .option("--cwd <path>", "Service working directory used to resolve relative agentDir entries")
+    .option(
+      "--cwd <path>",
+      "Service working directory. Required for relative locators in a captured environment",
+    )
     .action((opts: StateStorePathsOptions) => {
       runStateStorePathsCommand(opts);
     });

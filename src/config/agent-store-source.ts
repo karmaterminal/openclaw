@@ -29,40 +29,66 @@ import {
 } from "./sessions/session-sqlite-target-paths.js";
 import { listConfiguredSessionStoreAgentIds } from "./sessions/targets-configured-agents.js";
 
-export class UnresolvedServiceHomeError extends Error {
-  readonly code = "unresolved_service_home";
-}
-
-function requireHomeIndependentPath(locator?: string): void {
-  if (/^~(?:[/\\]|$)/u.test(locator?.trim() ?? "")) {
-    throw new UnresolvedServiceHomeError();
+export class UnresolvedServicePathError extends Error {
+  constructor(readonly code: "unresolved_service_home" | "unresolved_service_cwd") {
+    super(code);
   }
 }
 
-export function prepareAgentStoreInspection(env: NodeJS.ProcessEnv, captured: boolean) {
+const HOME_PREFIX = /^~(?:[/\\]|$)/u;
+
+function isCwdIndependentPath(value: string): boolean {
+  return (
+    path.isAbsolute(value) && (process.platform !== "win32" || path.parse(value).root.length > 1)
+  );
+}
+
+export function prepareAgentStoreInspection(
+  env: NodeJS.ProcessEnv,
+  { captured, hasServiceCwd }: { captured: boolean; hasServiceCwd: boolean },
+) {
   const stateDir = env.OPENCLAW_STATE_DIR?.trim();
-  const homeKey = normalizeHomeDirValue(env.OPENCLAW_HOME)
-    ? "OPENCLAW_HOME"
-    : normalizeHomeDirValue(env.HOME)
-      ? "HOME"
-      : undefined;
+  const overrideHome = normalizeHomeDirValue(env.OPENCLAW_HOME);
+  const osHome = normalizeHomeDirValue(env.HOME);
+  const profileHome = normalizeHomeDirValue(env.USERPROFILE);
+  const homeKey = overrideHome ? "OPENCLAW_HOME" : osHome ? "HOME" : undefined;
   const directory = captured ? resolveEffectiveHomeDir(env, () => "") : undefined;
-  if (captured && !stateDir && (!homeKey || !directory)) {
-    throw new UnresolvedServiceHomeError();
+  if (captured && !stateDir && !homeKey) {
+    throw new UnresolvedServicePathError("unresolved_service_home");
   }
-  const checkPath = captured && !directory ? requireHomeIndependentPath : undefined;
-  checkPath?.(stateDir);
+  const homeBase =
+    overrideHome && !HOME_PREFIX.test(overrideHome)
+      ? overrideHome
+      : (osHome ?? profileHome ?? normalizeHomeDirValue(env.PREFIX));
+  const homeNeedsCwd = !hasServiceCwd && homeBase !== undefined && !isCwdIndependentPath(homeBase);
+  const checkPath =
+    captured && (!hasServiceCwd || !directory)
+      ? (locator?: string) => {
+          const value = locator?.trim();
+          if (!value) {
+            return;
+          }
+          const fromHome = HOME_PREFIX.test(value);
+          if (fromHome && !directory) {
+            throw new UnresolvedServicePathError("unresolved_service_home");
+          }
+          if (fromHome ? homeNeedsCwd : !hasServiceCwd && !isCwdIndependentPath(value)) {
+            throw new UnresolvedServicePathError("unresolved_service_cwd");
+          }
+        }
+      : undefined;
+  checkPath?.(stateDir || "~");
   checkPath?.(env.OPENCLAW_CONFIG_PATH);
   const source =
     homeKey ??
-    (normalizeHomeDirValue(env.USERPROFILE)
+    (profileHome
       ? "USERPROFILE"
       : directory
         ? "captured_platform_home"
         : stateDir
           ? "OPENCLAW_STATE_DIR"
           : "process_default");
-  return { homeSource: source, homeDir: directory, checkPath };
+  return { homeSource: source, homeDir: homeNeedsCwd ? undefined : directory, checkPath };
 }
 
 /** Inspect authored SQLite locators without runtime config, plugin loading, or state access. */
