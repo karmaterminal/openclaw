@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  normalizeHomeDirValue,
+  resolveEffectiveHomeDir,
+} from "@openclaw/normalization-core/home-dir";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import {
   listAgentIds,
+  readAgentConfigEntry,
   readAgentRosterProperty,
   resolveEffectiveAgentDir,
 } from "../agents/agent-scope-config.js";
@@ -18,13 +23,61 @@ import {
 } from "./io.read-helpers.js";
 import { resolveConfigPath } from "./paths.js";
 import { resolveSessionStorePathCore } from "./sessions/paths.js";
-import { listSqliteTargetCandidatePathsForSessionStorePath } from "./sessions/session-sqlite-target-paths.js";
+import {
+  listSqliteTargetCandidatePathsForSessionStorePath,
+  resolveConcreteSessionStorePath,
+} from "./sessions/session-sqlite-target-paths.js";
 import { listConfiguredSessionStoreAgentIds } from "./sessions/targets-configured-agents.js";
 
+export class UnresolvedServiceHomeError extends Error {
+  readonly code = "unresolved_service_home";
+}
+
+function requireHomeIndependentPath(locator?: string): void {
+  if (/^~(?:[/\\]|$)/u.test(locator?.trim() ?? "")) {
+    throw new UnresolvedServiceHomeError();
+  }
+}
+
+export function prepareAgentStoreInspection(env: NodeJS.ProcessEnv, captured: boolean) {
+  const stateDir = env.OPENCLAW_STATE_DIR?.trim();
+  const homeKey = normalizeHomeDirValue(env.OPENCLAW_HOME)
+    ? "OPENCLAW_HOME"
+    : normalizeHomeDirValue(env.HOME)
+      ? "HOME"
+      : undefined;
+  const directory = captured ? resolveEffectiveHomeDir(env, () => "") : undefined;
+  if (captured && !stateDir && (!homeKey || !directory)) {
+    throw new UnresolvedServiceHomeError();
+  }
+  const checkPath = captured && !directory ? requireHomeIndependentPath : undefined;
+  checkPath?.(stateDir);
+  checkPath?.(env.OPENCLAW_CONFIG_PATH);
+  const source =
+    homeKey ??
+    (normalizeHomeDirValue(env.USERPROFILE)
+      ? "USERPROFILE"
+      : directory
+        ? "captured_platform_home"
+        : stateDir
+          ? "OPENCLAW_STATE_DIR"
+          : "process_default");
+  return { homeSource: source, homeDir: directory, checkPath };
+}
+
 /** Inspect authored SQLite locators without runtime config, plugin loading, or state access. */
-export function readAgentStorePathsFromConfig(env: NodeJS.ProcessEnv, stateDir: string): string[] {
+export function readAgentStorePathsFromConfig(
+  env: NodeJS.ProcessEnv,
+  stateDir: string,
+  inspection?: ReturnType<typeof prepareAgentStoreInspection>,
+): string[] {
   const readEnv = cloneEnvWithPlatformSemantics(env);
   readEnv.OPENCLAW_STATE_DIR = stateDir;
+  if (inspection?.checkPath) {
+    for (const root of readEnv.OPENCLAW_INCLUDE_ROOTS?.split(path.delimiter) ?? []) {
+      inspection.checkPath(root);
+    }
+  }
   const configPath = resolveConfigPath(readEnv, stateDir);
   let raw = "{}";
   try {
@@ -85,19 +138,30 @@ export function readAgentStorePathsFromConfig(env: NodeJS.ProcessEnv, stateDir: 
   }
   const config = coerceConfig(resolved.resolvedConfigRaw);
   const agentIds = listAgentIds(config);
+  if (inspection?.homeDir) {
+    readEnv.OPENCLAW_HOME = inspection.homeDir;
+  }
   const paths = new Set(
-    agentIds.map((agentId) =>
-      path.join(
+    agentIds.map((agentId) => {
+      inspection?.checkPath?.(readAgentConfigEntry(config, agentId)?.agentDir);
+      return path.join(
         resolveEffectiveAgentDir(config, agentId, { env: readEnv }),
         "openclaw-agent.sqlite",
-      ),
-    ),
+      );
+    }),
   );
+  const configuredStore = config.session?.store;
+  inspection?.checkPath?.(configuredStore);
   const stores = new Set(
-    listConfiguredSessionStoreAgentIds(config).map((agentId) =>
-      resolveSessionStorePathCore(config.session?.store, { agentId, env: readEnv }),
-    ),
+    inspection && resolveConcreteSessionStorePath(configuredStore)
+      ? [resolveSessionStorePathCore(configuredStore, { env: readEnv })]
+      : listConfiguredSessionStoreAgentIds(config).map((agentId) =>
+          resolveSessionStorePathCore(configuredStore, { agentId, env: readEnv }),
+        ),
   );
+  if (inspection && configuredStore && stores.size === 0) {
+    throw new Error("The configured session store requires an agent.");
+  }
   for (const store of stores) {
     for (const candidate of listSqliteTargetCandidatePathsForSessionStorePath(store)) {
       paths.add(candidate);
@@ -105,6 +169,7 @@ export function readAgentStorePathsFromConfig(env: NodeJS.ProcessEnv, stateDir: 
   }
   for (const directory of [readEnv.OPENCLAW_AGENT_DIR, readEnv.PI_CODING_AGENT_DIR]) {
     if (directory?.trim()) {
+      inspection?.checkPath?.(directory);
       paths.add(path.join(resolveUserPath(directory, readEnv), "openclaw-agent.sqlite"));
     }
   }

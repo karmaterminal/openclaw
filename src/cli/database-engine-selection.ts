@@ -16,6 +16,7 @@ const OWNED_DATABASE_SELECTION = new Set([
   "logs *",
   "channels logs",
   "config file",
+  "state store-paths",
   // Source validation owns its parse report before selecting installed-plugin state.
   "config validate",
   // RPC owners defer local state until device auth or config fallback needs it.

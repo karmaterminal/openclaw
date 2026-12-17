@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { Command } from "commander";
-import { readAgentStorePathsFromConfig } from "../config/agent-store-source.js";
+import {
+  readAgentStorePathsFromConfig,
+  prepareAgentStoreInspection,
+  UnresolvedServiceHomeError,
+} from "../config/agent-store-source.js";
 import { resolveConfigPath } from "../config/paths.js";
 import { resolveStateDir } from "../config/state-dir.js";
 import { resolveOpenClawPackageRootSync } from "../infra/openclaw-root.js";
@@ -133,8 +137,9 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
 
   let effectiveEnv: NodeJS.ProcessEnv;
   let envSha256: string;
-  if (typeof opts.envFile === "string" && opts.envFile.trim().length > 0) {
-    const parsed = parseCapturedEffectiveEnvFile(path.resolve(opts.envFile.trim()));
+  const envFile = opts.envFile?.trim();
+  if (envFile !== undefined) {
+    const parsed = parseCapturedEffectiveEnvFile(path.resolve(envFile));
     if (!parsed.ok) {
       failPublic(parsed.error);
       return;
@@ -145,6 +150,10 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
     effectiveEnv = { ...process.env };
     envSha256 = hashProcessEnv(effectiveEnv);
   }
+  const envEvidence = {
+    env_source: envFile === undefined ? "process_env_sorted_nul" : "env_file_bytes",
+    env_sha256: envSha256,
+  };
 
   const originalCwd = process.cwd();
   let effectiveCwd = originalCwd;
@@ -160,6 +169,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
   }
 
   try {
+    const inspection = prepareAgentStoreInspection(effectiveEnv, envFile !== undefined);
     const stateDir = resolveStateDir(effectiveEnv);
     const configPath = resolveConfigPath(effectiveEnv, stateDir);
     const stateDbPath = path.resolve(resolveOpenClawStateSqlitePath(effectiveEnv));
@@ -177,13 +187,7 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
       configSha256 = null;
     }
 
-    let rawAgentStorePaths: string[];
-    try {
-      rawAgentStorePaths = readAgentStorePathsFromConfig(effectiveEnv, stateDir);
-    } catch {
-      failPublic("store_path_enumeration_failed");
-      return;
-    }
+    const rawAgentStorePaths = readAgentStorePathsFromConfig(effectiveEnv, stateDir, inspection);
 
     const buildInfoCommit = readBuildInfoCommit();
     if (!buildInfoCommit) {
@@ -201,7 +205,8 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
         build_info_commit: buildInfoCommit,
         config_exists: configExists,
         config_sha256: configSha256,
-        env_sha256: envSha256,
+        ...envEvidence,
+        home_source: inspection.homeSource,
         cwd: effectiveCwd,
         state_dir: stateDir,
         config_path: configPath,
@@ -214,8 +219,11 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
 
     try {
       fs.mkdirSync(path.dirname(privateOutPath), { recursive: true });
-      fs.writeFileSync(privateOutPath, privatePayload, { encoding: "utf8", mode: 0o600 });
-      fs.chmodSync(privateOutPath, 0o600);
+      fs.writeFileSync(privateOutPath, privatePayload, {
+        encoding: "utf8",
+        mode: 0o600,
+        flag: "wx",
+      });
     } catch {
       failPublic("private_out_write_failed");
       return;
@@ -227,12 +235,16 @@ export function runStateStorePathsCommand(opts: StateStorePathsOptions): void {
       build_info_commit: buildInfoCommit,
       config_exists: configExists,
       config_sha256: configSha256,
-      env_sha256: envSha256,
+      ...envEvidence,
       global_store_count: 1,
       agent_store_count: agentStorePaths.length,
       total_store_count: agentStorePaths.length + 1,
       private_output_sha256: sha256Buffer(privatePayload),
     });
+  } catch (error) {
+    failPublic(
+      error instanceof UnresolvedServiceHomeError ? error.code : "store_path_enumeration_failed",
+    );
   } finally {
     if (process.cwd() !== originalCwd) {
       try {
@@ -257,11 +269,11 @@ export function registerStateCli(program: Command): void {
     .option("--json", "Output public digest and count summary as JSON (no paths or env values)")
     .option(
       "--private-out <path>",
-      "Write mode-0600 private JSON with resolved physical store paths bound to build/config/env digests",
+      "Create a new mode-0600 private JSON file with resolved store paths and build/config/env digests",
     )
     .option(
       "--env-file <path>",
-      "Captured effective environment file (NUL-delimited env -0 or effective_unit_env_v1 JSON)",
+      "Captured service environment (NUL-delimited env -0 or effective_unit_env_v1 JSON). Supply OPENCLAW_STATE_DIR, OPENCLAW_HOME, or HOME; home-relative paths need a captured home",
     )
     .option("--cwd <path>", "Service working directory used to resolve relative agentDir entries")
     .action((opts: StateStorePathsOptions) => {
