@@ -120,6 +120,7 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     expect(pub.ok).toBe(true);
     expect(pub.config_exists).toBe(true);
     expect(pub.config_sha256).toBe(sha256(cfgBody));
+    expect(pub.env_source).toBe("env_file_bytes");
     expect(pub.env_sha256).toBe(sha256(envBytes));
     expect(pub.global_store_count).toBe(1);
     expect(pub.total_store_count).toBe(pub.agent_store_count + 1);
@@ -134,6 +135,8 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     expect(priv.format).toBe("openclaw_state_store_paths_private_v1");
     expect(priv.config_sha256).toBe(pub.config_sha256);
     expect(priv.env_sha256).toBe(pub.env_sha256);
+    expect(priv.env_source).toBe(pub.env_source);
+    expect(priv.home_source).toBe("HOME");
     expect(priv.build_info_commit).toBe(pub.build_info_commit);
     expect(priv.state_database_path).toBe(path.join(stateDir, "state", "openclaw.sqlite"));
 
@@ -152,6 +155,164 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     // Read-only guarantee: NO database or state/agents directory created.
     expect(fs.existsSync(path.join(stateDir, "state"))).toBe(false);
     expect(fs.existsSync(path.join(stateDir, "agents"))).toBe(false);
+  });
+
+  it("refuses a capture without a state root instead of certifying the calling process's home", () => {
+    const root = makeTempDir("openclaw-state-enum-home-");
+    const caller = path.join(root, "caller");
+    const dir = path.join(caller, ".openclaw");
+    fs.mkdirSync(dir, { recursive: true });
+    const cfg = '{"agents":{"entries":{"caller_only":{}}}}';
+    fs.writeFileSync(path.join(dir, "openclaw.json"), cfg);
+    const capture = path.join(root, "unit.env");
+    fs.writeFileSync(capture, "LANG=C\0HOME=  \0");
+    const out = path.join(root, "private.json");
+    const args = ["state", "store-paths", "--json", "--private-out", out];
+    const processEnv = { HOME: caller };
+    const refused = runBuiltCli([...args, "--env-file", capture], processEnv);
+    expect(refused.status).toBe(1);
+    expect(JSON.parse(refused.stdout)).toEqual({
+      format: "openclaw_state_store_paths_public_v1",
+      ok: false,
+      error: "unresolved_service_home",
+    });
+    expect(fs.existsSync(out)).toBe(false);
+
+    const processResult = runBuiltCli(args, processEnv);
+    expect(processResult.status).toBe(0);
+    expect(JSON.parse(processResult.stdout)).toMatchObject({
+      ok: true,
+      config_sha256: sha256(cfg),
+      env_source: "process_env_sorted_nul",
+    });
+    expect(JSON.parse(fs.readFileSync(out, "utf8"))).toMatchObject({
+      home_source: "HOME",
+      state_dir: dir,
+      env_source: "process_env_sorted_nul",
+    });
+  });
+
+  it.each(["OPENCLAW_STATE_DIR", "OPENCLAW_HOME", "HOME"])(
+    "uses the captured %s without borrowing the caller's home",
+    (source) => {
+      const root = makeTempDir("openclaw-state-enum-source-");
+      const anchor = path.join(root, "service");
+      const capture = path.join(root, "unit.env");
+      const out = path.join(root, "private.json");
+      fs.writeFileSync(
+        capture,
+        JSON.stringify({ format: "effective_unit_env_v1", env: { [source]: anchor } }),
+      );
+      const result = runBuiltCli(
+        ["state", "store-paths", "--json", "--env-file", capture, "--private-out", out],
+        { HOME: path.join(root, "caller") },
+      );
+      expect(result.status).toBe(0);
+      expect(JSON.parse(fs.readFileSync(out, "utf8"))).toMatchObject({
+        home_source: source,
+        state_dir: source === "OPENCLAW_STATE_DIR" ? anchor : path.join(anchor, ".openclaw"),
+      });
+    },
+  );
+
+  it.each(["session.store", "agentDir"])(
+    "refuses home-relative %s with only a captured state dir, but accepts an absolute locator",
+    (locator) => {
+      const root = makeTempDir("openclaw-state-enum-relative-");
+      const state = path.join(root, "service-state");
+      const capture = path.join(root, "capture.json");
+      const out = path.join(root, "private.json");
+      const config = path.join(state, "openclaw.json");
+      const caller = { HOME: path.join(root, "caller-home") };
+      fs.mkdirSync(state);
+      fs.writeFileSync(
+        capture,
+        JSON.stringify({ format: "effective_unit_env_v1", env: { OPENCLAW_STATE_DIR: state } }),
+      );
+      const args = ["state", "store-paths", "--json", "--env-file", capture, "--private-out", out];
+      const configWith = (directory: string) =>
+        JSON.stringify(
+          locator === "agentDir"
+            ? { agents: { entries: { main: { agentDir: directory } } } }
+            : { session: { store: `${directory}/sessions.json` } },
+        );
+      fs.writeFileSync(config, configWith("~/service-only"));
+      const refused = runBuiltCli(args, caller);
+      expect(refused.status).toBe(1);
+      expect(JSON.parse(refused.stdout)).toEqual({
+        format: "openclaw_state_store_paths_public_v1",
+        ok: false,
+        error: "unresolved_service_home",
+      });
+      expect(fs.existsSync(out)).toBe(false);
+      const serviceOnly = path.join(root, "service-only");
+      fs.writeFileSync(config, configWith(serviceOnly));
+      expect(runBuiltCli(args, caller).status).toBe(0);
+      expect(JSON.parse(fs.readFileSync(out, "utf8")).agent_store_paths).toContain(
+        path.join(serviceOnly, "openclaw-agent.sqlite"),
+      );
+      fs.unlinkSync(out);
+      fs.writeFileSync(config, configWith("~/service-only"));
+      fs.writeFileSync(
+        capture,
+        JSON.stringify({
+          format: "effective_unit_env_v1",
+          env: { OPENCLAW_STATE_DIR: state, HOME: root },
+        }),
+      );
+      expect(runBuiltCli(args, caller).status).toBe(0);
+      expect(JSON.parse(fs.readFileSync(out, "utf8"))).toMatchObject({
+        home_source: "HOME",
+        agent_store_paths: expect.arrayContaining([
+          path.join(serviceOnly, "openclaw-agent.sqlite"),
+        ]),
+      });
+    },
+  );
+
+  it("leaves the selected config unchanged when it already occupies the private output path", () => {
+    const root = makeTempDir("openclaw-state-enum-existing-");
+    const out = path.join(root, "openclaw.json");
+    const original = '{"agents":{"entries":{"main":{}}}}\n';
+    fs.writeFileSync(out, original, { mode: 0o600 });
+    const result = runBuiltCli(["state", "store-paths", "--json", "--private-out", out], {
+      HOME: root,
+      OPENCLAW_STATE_DIR: root,
+    });
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({
+      format: "openclaw_state_store_paths_public_v1",
+      ok: false,
+      error: "private_out_write_failed",
+    });
+    expect(fs.readFileSync(out, "utf8")).toBe(original);
+  });
+
+  it("selects only the captured config at built startup even when the ambient config is malformed", () => {
+    const root = makeTempDir("openclaw-state-enum-startup-");
+    const ambient = path.join(root, "unselected-private-config.json");
+    const selected = path.join(root, "selected.json");
+    const capture = path.join(root, "capture.json");
+    const out = path.join(root, "private.json");
+    fs.writeFileSync(ambient, "{ malformed");
+    const cfg = '{"agents":{"entries":{"main":{}}}}';
+    fs.writeFileSync(selected, cfg);
+    fs.writeFileSync(
+      capture,
+      JSON.stringify({
+        format: "effective_unit_env_v1",
+        env: { HOME: root, OPENCLAW_CONFIG_PATH: selected },
+      }),
+    );
+    const result = runBuiltCli(
+      ["state", "store-paths", "--env-file", capture, "--private-out", out, "--json"],
+      { HOME: root, OPENCLAW_CONFIG_PATH: ambient },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain(ambient);
+    expect(result.stderr).not.toContain(ambient);
+    expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, config_sha256: sha256(cfg) });
+    expect(JSON.parse(fs.readFileSync(out, "utf8")).config_path).toBe(selected);
   });
 
   it("refuses missing --private-out and unresolved env references with fixed codes and zero path/env leaks", () => {
