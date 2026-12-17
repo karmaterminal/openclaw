@@ -200,7 +200,6 @@ vi.mock("../../logging/subsystem.js", async (importOriginal) => {
 import { deriveContinuationDelegateChildSessionKeyFromParent } from "../../agents/subagent-continuation-ids.js";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../config/config.js";
 import { resetContinuationTracer } from "../../infra/continuation-tracer.js";
-import { loadPendingSessionDeliveries } from "../../infra/session-delivery-queue-storage.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
 import {
   claimContinuationSpawnAttempt,
@@ -212,7 +211,6 @@ import {
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "./custody/custody.test-support.js";
-import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
 import {
@@ -220,7 +218,7 @@ import {
   enqueuePendingDelegate,
   resetDelegateStoreForTests,
 } from "./delegate-store.js";
-import { captureContinuationQueueContext } from "./queue-context.js";
+import { expectHeldInterruption, expectNoInterruption } from "./held-interruption.test-support.js";
 import { hasLiveContinuationTimerRefs, resetContinuationStateForTests } from "./state.js";
 
 useContinuationCustodyTestState();
@@ -301,24 +299,11 @@ function admitChildRun(params: { childRunId: string; ownerSessionKey: string; re
   });
 }
 
-async function interruptedNoticeRows(sessionKey: string) {
-  return (await loadPendingSessionDeliveries(captureContinuationQueueContext())).filter(
-    (entry) =>
-      entry.sessionKey === sessionKey &&
-      entry.kind === "systemEvent" &&
-      entry.text.includes(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
-  );
-}
-
-function interruptedNoticeEvents(): unknown[][] {
-  return enqueueSystemEventMock.mock.calls.filter(
-    ([text]) =>
-      typeof text === "string" && text.includes(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
-  );
-}
-
-/** Q3 settlement: failed, never spawned again, exactly one durable notice. */
-async function expectInterruptedClaim(record: ContinuationRecord): Promise<void> {
+async function expectInterruptedClaim(
+  record: ContinuationRecord,
+  task: string,
+  childRunId: string,
+): Promise<void> {
   const settled = await readRecord(record.recordId);
   expect(settled).toMatchObject({
     status: "failed",
@@ -326,12 +311,13 @@ async function expectInterruptedClaim(record: ContinuationRecord): Promise<void>
   });
   expect(settled.terminalNoticePending).toBeUndefined();
   expect(settled.handoff).toBeUndefined();
-  const rows = await interruptedNoticeRows(record.ownerSessionKey);
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({
-    text: expect.stringContaining(`Delegate record ${record.recordId} was claimed`),
+  await expectHeldInterruption({
+    sessionKey: record.ownerSessionKey,
+    recordId: record.recordId,
+    task,
+    childRunId,
+    events: enqueueSystemEventMock.mock.calls,
   });
-  expect(interruptedNoticeEvents()).toHaveLength(1);
 }
 
 beforeEach(() => {
@@ -447,9 +433,10 @@ describe("recoverPendingContinuationDelegates", () => {
     });
   });
 
-  it("settles a claim crashed before accept with one interrupted notice and never replays it (RFC §5.4.4 Q3)", async () => {
+  it("holds one unbound interruption after a crash before accept and never replays it", async () => {
     const sessionKey = "agent:main:boot-replay-parent";
-    const record = await enqueuePendingDelegate(sessionKey, { task: "boot replay once" });
+    const task = "boot replay once";
+    const record = await enqueuePendingDelegate(sessionKey, { task });
     const { childRunId } = await claimAsCrashedDispatch(record);
 
     const recovered = await recoverPendingContinuationDelegates({
@@ -459,9 +446,7 @@ describe("recoverPendingContinuationDelegates", () => {
 
     expect(recovered).toMatchObject({ sessions: 1, dispatched: 0, rejected: 1 });
     expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    await expectInterruptedClaim(record);
-    const [row] = await interruptedNoticeRows(sessionKey);
-    expect(row).toMatchObject({ text: expect.stringContaining(childRunId) });
+    await expectInterruptedClaim(record, task, childRunId);
 
     // A second recovery pass neither spawns nor notifies again.
     await recoverPendingContinuationDelegates({
@@ -469,18 +454,19 @@ describe("recoverPendingContinuationDelegates", () => {
       maxChainLength: 10,
     });
     expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    await expectInterruptedClaim(record);
+    await expectInterruptedClaim(record, task, childRunId);
   });
 
   it("settles a force-claimed not-yet-due running delegate instead of stranding it by due time", async () => {
     const sessionKey = "agent:main:force-claim-crash";
     // A delayed delegate force-claimed to `running` pre-due (ignoreDelay), then
     // orphaned by a crash before spawn accept — its dueAt is still in the future.
+    const task = "delayed hop";
     const record = await enqueuePendingDelegate(sessionKey, {
-      task: "delayed hop",
+      task,
       delayMs: 60_000,
     });
-    await claimAsCrashedDispatch(record);
+    const { childRunId } = await claimAsCrashedDispatch(record);
 
     await recoverPendingContinuationDelegates({
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
@@ -492,7 +478,7 @@ describe("recoverPendingContinuationDelegates", () => {
     // would strand it `running` with no hedge to re-arm it). Without admission
     // evidence it is interrupted, never re-spawned (RFC §5.4.4 Q3).
     expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    await expectInterruptedClaim(record);
+    await expectInterruptedClaim(record, task, childRunId);
   });
 
   it("preserves delayed attachment input when restart recovery arms the hedge", async () => {
@@ -588,7 +574,7 @@ describe("recoverPendingContinuationDelegates", () => {
       handoff: { target: "subagent_runs", childRunId, childSessionKey: deterministicChildKey },
     });
     expect(custodyStateForTest(settled)).toMatchObject({ childSessionKey: deterministicChildKey });
-    expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+    await expectNoInterruption(sessionKey);
   });
 
   it("does not replay running delegates claimed after recovery starts", async () => {
@@ -605,7 +591,7 @@ describe("recoverPendingContinuationDelegates", () => {
 
     expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
     expect((await readRecord(record.recordId)).status).toBe("running");
-    expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+    await expectNoInterruption(sessionKey);
   });
 
   it("does not replay queued delegates created after recovery was armed", async () => {

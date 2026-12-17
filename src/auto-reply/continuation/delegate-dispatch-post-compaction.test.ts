@@ -76,13 +76,13 @@ import {
   claimStagedPostCompactionDelegates,
   stagePostCompactionCustodyDelegate,
 } from "./delegate-store-post-compaction.js";
+import { expectHeldInterruption, expectNoInterruption } from "./held-interruption.test-support.js";
 import { POST_COMPACTION_DELEGATE_TTL_MS } from "./post-compaction-staleness.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import type { StagedPostCompactionDelegate } from "./types.js";
 
 useContinuationCustodyTestState();
 
-const INTERRUPTED_NOTICE = "[continuation:delegate-spawn-interrupted]";
 const ATTACHMENT_CONFIG = { tools: { sessions_spawn: { attachments: { enabled: true } } } };
 const CONTINUATION_ENABLED = { agents: { defaults: { continuation: { enabled: true } } } };
 
@@ -154,16 +154,6 @@ async function custodyRecord(recordId: string) {
   return expectDefined(await readCustodyRecordForTest(recordId), `custody record ${recordId}`);
 }
 
-async function interruptedNoticeRows(sessionKey: string): Promise<string[]> {
-  return (await loadPendingSessionDeliveries(captureContinuationQueueContext())).flatMap((entry) =>
-    entry.kind === "systemEvent" &&
-    entry.sessionKey === sessionKey &&
-    entry.text.includes(INTERRUPTED_NOTICE)
-      ? [entry.text]
-      : [],
-  );
-}
-
 function ownerSessionEntry(sessionKey: string) {
   return loadSessionEntry({
     sessionKey,
@@ -227,16 +217,22 @@ function expectOwnerRawTaskEcho(fragment: string, sessionKey: string): string {
   return text;
 }
 
-/** The durable interrupted notice's trusted fast-path event. */
-function expectInterruptedNoticeEvent(sessionKey: string): string {
-  const [text, options] = findQueuedSystemEvent(INTERRUPTED_NOTICE);
-  expect(options).toEqual({
+async function expectHeldQueueInterruption(
+  sessionKey: string,
+  recordId: string | undefined,
+  task: string,
+) {
+  const { handoff } = await custodyRecord(expectDefined(recordId, "interrupted delegate record"));
+  const queueEntryId = expectDefined(
+    handoff?.target === "session_delivery_queue" ? handoff.queueEntryId : undefined,
+    "interrupted delegate queue handoff",
+  );
+  return await expectHeldInterruption({
     sessionKey,
-    trusted: true,
-    sessionDeliveryAckId: expect.any(String),
-    sessionDeliveryAwaitsTurnAdoption: true,
+    queueEntryId,
+    task,
+    events: mockState.enqueueSystemEvent.mock.calls,
   });
-  return text;
 }
 
 beforeEach(() => {
@@ -311,7 +307,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     const record = await custodyRecord(recordId);
     expect(record.status).toBe("succeeded");
     expect(record.handoff).toBeDefined();
-    expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+    await expectNoInterruption(sessionKey);
   });
 
   it("forwards staged trace context into recovered post-compaction delegate spawns", async () => {
@@ -444,16 +440,16 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
             "Post-compaction delegate spawn forbidden: blocked by spawn policy",
           );
           expectRawRoleMarkedTask(String(custodyStateForTest(record).task));
-          expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+          await expectNoInterruption(sessionKey);
         },
       },
       {
-        name: "preserves spawn thrown failure task",
+        name: "preserves the full thrown-spawn task only in its held notice",
         sessionKey: "agent:main:post-compact-raw-spawn-thrown",
         run: async (sessionKey: string) => {
           mockState.spawnSubagentDirect.mockRejectedValueOnce(new Error("spawn unavailable"));
 
-          const { result } = await recoverStagedPostCompactionDelegates(
+          const { result, recordIds } = await recoverStagedPostCompactionDelegates(
             [{ task: ROLE_MARKED_DELEGATE_TASK }],
             sessionKey,
           );
@@ -468,9 +464,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
               continuationDelegateAdmission: expect.any(Object),
             }),
           );
-          expectRawRoleMarkedTask(expectInterruptedNoticeEvent(sessionKey));
-          const [row] = await interruptedNoticeRows(sessionKey);
-          expectRawRoleMarkedTask(expectDefined(row, "durable interrupted notice"));
+          await expectHeldQueueInterruption(sessionKey, recordIds[0], ROLE_MARKED_DELEGATE_TASK);
         },
       },
     ] satisfies Array<{
@@ -566,14 +560,15 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     expect(record.phase).toContain("cross-session targeting was disabled at delivery time");
   });
 
-  it("records the interruption and surfaces one durable notice when the spawn throws", async () => {
+  it("records the interruption and holds one unbound notice when the spawn throws", async () => {
     const sessionKey = "agent:main:post-compact-fail";
+    const task = "rehydrate workspace state after compaction";
     mockState.spawnSubagentDirect.mockRejectedValueOnce(
       new Error("registry rejection: chain depth exceeded"),
     );
 
     const { result, recordIds } = await recoverStagedPostCompactionDelegates(
-      [{ task: "rehydrate workspace state after compaction" }],
+      [{ task }],
       sessionKey,
     );
     const recordId = expectDefined(recordIds[0], "record id");
@@ -590,14 +585,11 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     expect(interruptedLogs[0]).toContain(`flowId=${recordId}`);
     expect(interruptedLogs[0]).toContain("reason=spawn-threw:Error");
 
-    // Exactly one notice is surfaced, durable and trusted, carrying the full task.
-    expect(mockState.enqueueSystemEvent).toHaveBeenCalledOnce();
-    const eventMessage = expectInterruptedNoticeEvent(sessionKey);
-    expect(eventMessage).toContain("rehydrate workspace state after compaction");
-    expect(eventMessage).toContain(
-      "Its admission could not be proven, so it was not started again.",
+    const notice = await expectHeldQueueInterruption(sessionKey, recordId, task);
+    expect(notice).toHaveProperty(
+      "text",
+      expect.stringContaining("Its admission could not be proven, so it was not started again."),
     );
-    expect(await interruptedNoticeRows(sessionKey)).toEqual([eventMessage]);
   });
 
   it("logs the recovered delivery start regardless of outcome", async () => {
@@ -620,7 +612,8 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     // Throw a string instead of an Error object
     mockState.spawnSubagentDirect.mockRejectedValueOnce("lane queue full");
 
-    await recoverStagedPostCompactionDelegates([{ task: "test task" }], sessionKey);
+    const task = "test task";
+    const { recordIds } = await recoverStagedPostCompactionDelegates([{ task }], sessionKey);
 
     const interruptedLogs = runtimeLogLines().filter((line) =>
       line.includes("[continuation:post-compaction-delivery-interrupted]"),
@@ -628,9 +621,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     expect(interruptedLogs).toHaveLength(1);
     expect(interruptedLogs[0]).toContain("reason=spawn-threw:unknown");
 
-    expect(mockState.enqueueSystemEvent).toHaveBeenCalledOnce();
-    expect(expectInterruptedNoticeEvent(sessionKey)).toContain("Task: test task");
-    expect(await interruptedNoticeRows(sessionKey)).toHaveLength(1);
+    await expectHeldQueueInterruption(sessionKey, recordIds[0], task);
   });
 
   it("continues delivering remaining recovered delegates after a failure", async () => {
@@ -648,9 +639,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     );
 
     expect(mockState.spawnSubagentDirect).toHaveBeenCalledTimes(2);
-    const notices = await interruptedNoticeRows(sessionKey);
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain("Task: delegate-1");
+    await expectHeldQueueInterruption(sessionKey, recordIds[0], "delegate-1");
     expect(mockState.enqueueSystemEvent).toHaveBeenCalledWith(
       expect.stringContaining(
         "[continuation:compaction-delegate-spawned] Delegate dispatched after compaction. Task: delegate-2",
@@ -731,7 +720,10 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
       "This is a very long task description that exceeds eighty characters and should be truncated in the log message for readability";
     mockState.spawnSubagentDirect.mockRejectedValueOnce(new Error("spawn failed"));
 
-    await recoverStagedPostCompactionDelegates([{ task: longTask }], sessionKey);
+    const { recordIds } = await recoverStagedPostCompactionDelegates(
+      [{ task: longTask }],
+      sessionKey,
+    );
 
     const interruptedLog = expectDefined(
       runtimeLogLines().find((line) =>
@@ -742,8 +734,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     expect(interruptedLog).not.toContain(longTask.slice(0, 80));
     expect(interruptedLog).not.toContain(longTask.slice(80));
 
-    // But the notice contains the full task
-    expect(expectInterruptedNoticeEvent(sessionKey)).toContain(longTask);
+    await expectHeldQueueInterruption(sessionKey, recordIds[0], longTask);
   });
 });
 

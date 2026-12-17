@@ -49,18 +49,17 @@ vi.mock("../../logging/subsystem.js", async (importOriginal) => {
 
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../config/config.js";
 import { resetContinuationTracer } from "../../infra/continuation-tracer.js";
-import { loadPendingSessionDeliveries } from "../../infra/session-delivery-queue-storage.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import { executeOpenClawStateWorker } from "../../state/openclaw-state-worker-store.js";
 import {
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "./custody/custody.test-support.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
 import { enqueuePendingDelegate } from "./delegate-store.js";
+import { expectHeldInterruption, expectNoInterruption } from "./held-interruption.test-support.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import { resetContinuationStateForTests } from "./state.js";
-
-const INTERRUPTED_NOTICE = "[continuation:delegate-spawn-interrupted]";
 
 useContinuationCustodyTestState();
 
@@ -68,16 +67,6 @@ async function queuedDelegateRecordId(sessionKey: string, task: string): Promise
   const record = await enqueuePendingDelegate(sessionKey, { task });
   expect(record).toMatchObject({ ownerSessionKey: sessionKey, kind: "delegate", status: "queued" });
   return record.recordId;
-}
-
-async function interruptedNoticesFor(sessionKey: string): Promise<string[]> {
-  return (await loadPendingSessionDeliveries(captureContinuationQueueContext())).flatMap((entry) =>
-    entry.sessionKey === sessionKey &&
-    entry.kind === "systemEvent" &&
-    entry.text.includes(INTERRUPTED_NOTICE)
-      ? [entry.text]
-      : [],
-  );
 }
 
 beforeEach(() => {
@@ -111,9 +100,8 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
   //      phase) ends the record `failed` with the rejection summary, plus a
   //      system event.
   //   4. A thrown spawn leaves admission unproven: the record ends `failed`
-  //      with failureReason "spawn-interrupted" and exactly one durable
-  //      `[continuation:delegate-spawn-interrupted]` notice. It is never
-  //      requeued or re-spawned (Q3).
+  //      with failureReason "spawn-interrupted" and is never spawned again.
+  //      Without a bound recipient, its notice stays held, not pending.
   //
   // No retry either way, and spawn failure is never presented as success.
 
@@ -136,12 +124,13 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
     const finalized = await readCustodyRecordForTest(recordId);
     expect(finalized?.status).toBe("failed");
     expect(finalized?.failureReason).toBe("DELEGATE spawn forbidden: delegation was not accepted.");
-    expect(await interruptedNoticesFor(sessionKey)).toEqual([]);
+    await expectNoInterruption(sessionKey);
   });
 
-  it("marks consumed records failed as spawn-interrupted after spawn throws", async () => {
+  it("marks a thrown spawn interrupted and holds its unbound notice", async () => {
     const sessionKey = "session-449-thrown";
-    const recordId = await queuedDelegateRecordId(sessionKey, "throwing-task");
+    const task = "throwing-task";
+    const recordId = await queuedDelegateRecordId(sessionKey, task);
     spawnSubagentDirectMock.mockRejectedValueOnce(new Error("spawn unavailable"));
 
     const result = await dispatchToolDelegates({
@@ -160,18 +149,26 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
     expect(finalized?.status).toBe("failed");
     expect(finalized?.failureReason).toBe("spawn-interrupted");
     expect(finalized?.terminalNoticePending).toBeUndefined();
-    const notices = await interruptedNoticesFor(sessionKey);
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain("throwing-task");
+    await expectHeldInterruption({
+      sessionKey,
+      recordId,
+      task,
+      events: enqueueSystemEventMock.mock.calls,
+    });
+    await expect(
+      executeOpenClawStateWorker(captureContinuationQueueContext(), {
+        type: "sessionDelivery.drainInventory",
+        input: undefined,
+      }),
+    ).resolves.toEqual({ pending: 0, held: 1, owed: 0 });
   });
 
   it("preserves per-delegate terminal truth across mixed spawn outcomes (rejected + thrown + accepted)", async () => {
     const sessionKey = "session-449-mixed";
-    const recordIds = [
-      await queuedDelegateRecordId(sessionKey, "rejected"),
-      await queuedDelegateRecordId(sessionKey, "throws"),
-      await queuedDelegateRecordId(sessionKey, "accepted"),
-    ];
+    const thrownTask = "throws";
+    const rejectedId = await queuedDelegateRecordId(sessionKey, "rejected");
+    const thrownId = await queuedDelegateRecordId(sessionKey, thrownTask);
+    const acceptedId = await queuedDelegateRecordId(sessionKey, "accepted");
     spawnSubagentDirectMock
       .mockResolvedValueOnce({ status: "forbidden" })
       .mockRejectedValueOnce(new Error("spawn unavailable"))
@@ -184,20 +181,19 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
       maxChainLength: 10,
     });
 
-    const rejected = await readCustodyRecordForTest(
-      expectDefined(recordIds.at(0), "first record id"),
-    );
-    const thrown = await readCustodyRecordForTest(
-      expectDefined(recordIds.at(1), "second record id"),
-    );
-    const accepted = await readCustodyRecordForTest(
-      expectDefined(recordIds.at(2), "third record id"),
-    );
+    const rejected = await readCustodyRecordForTest(rejectedId);
+    const thrown = await readCustodyRecordForTest(thrownId);
+    const accepted = await readCustodyRecordForTest(acceptedId);
     expect(rejected?.status).toBe("failed");
     expect(thrown?.status).toBe("failed");
     expect(thrown?.failureReason).toBe("spawn-interrupted");
     expect(accepted?.status).toBe("succeeded");
-    expect(await interruptedNoticesFor(sessionKey)).toHaveLength(1);
+    await expectHeldInterruption({
+      sessionKey,
+      recordId: thrownId,
+      task: thrownTask,
+      events: enqueueSystemEventMock.mock.calls,
+    });
   });
 });
 
