@@ -21,8 +21,9 @@ function sha256(buf: Buffer | string): string {
   return createHash("sha256").update(buf).digest("hex");
 }
 
-function runBuiltCli(args: string[], env: NodeJS.ProcessEnv = process.env) {
+function runBuiltCli(args: string[], env: NodeJS.ProcessEnv = process.env, cwd?: string) {
   return spawnSync(process.execPath, [BUILT_ENTRY, ...args], {
+    cwd,
     encoding: "utf8",
     env: {
       PATH: env.PATH ?? process.env.PATH ?? "/usr/bin:/bin",
@@ -133,6 +134,7 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     expect(sha256(privRaw)).toBe(pub.private_output_sha256);
 
     const priv = JSON.parse(privRaw);
+    expect(priv.cwd_source).toBe("cwd_argument");
     expect(priv.format).toBe("openclaw_state_store_paths_private_v1");
     expect(priv.config_sha256).toBe(pub.config_sha256);
     expect(priv.env_sha256).toBe(pub.env_sha256);
@@ -188,6 +190,7 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
     });
     expect(JSON.parse(fs.readFileSync(out, "utf8"))).toMatchObject({
       home_source: "HOME",
+      cwd_source: "process_cwd",
       state_dir: dir,
       env_source: "process_env_sorted_nul",
     });
@@ -211,10 +214,91 @@ describe("openclaw state store-paths --json (built CLI boundary)", () => {
       expect(result.status).toBe(0);
       expect(JSON.parse(fs.readFileSync(out, "utf8"))).toMatchObject({
         home_source: source,
+        cwd_source: "process_cwd",
         state_dir: source === "OPENCLAW_STATE_DIR" ? anchor : path.join(anchor, ".openclaw"),
       });
     },
   );
+
+  it.each([
+    "OPENCLAW_STATE_DIR",
+    "OPENCLAW_CONFIG_PATH",
+    "OPENCLAW_INCLUDE_ROOTS",
+    "OPENCLAW_AGENT_DIR",
+    "PI_CODING_AGENT_DIR",
+    "HOME",
+    "agentDir",
+    "session.store",
+  ])("requires the service cwd for captured relative %s", (key) => {
+    const root = makeTempDir("openclaw-state-enum-cwd-");
+    const caller = path.join(root, "caller");
+    const service = path.join(root, "service");
+    const state = path.join(service, "data");
+    const capture = path.join(root, "env.json");
+    const out = path.join(root, "private.json");
+    fs.mkdirSync(caller);
+    fs.mkdirSync(state, { recursive: true });
+    const env: NodeJS.ProcessEnv = { HOME: root, OPENCLAW_STATE_DIR: state };
+    const agentDir = key === "HOME" ? "~/relative" : key === "agentDir" ? "relative" : undefined;
+    const cfg = {
+      agents: { entries: { main: { agentDir } } },
+      ...(key === "session.store" ? { session: { store: "relative/sessions.json" } } : {}),
+    };
+    if (key === "OPENCLAW_STATE_DIR") {
+      env.OPENCLAW_STATE_DIR = "data";
+    } else if (key === "OPENCLAW_CONFIG_PATH") {
+      env.OPENCLAW_CONFIG_PATH = "selected.json";
+    } else if (key === "HOME") {
+      env.HOME = "captured-home";
+    } else if (key !== "agentDir" && key !== "session.store") {
+      env[key] = "relative";
+    }
+    const configPath = env.OPENCLAW_CONFIG_PATH
+      ? path.join(service, "selected.json")
+      : path.join(state, "openclaw.json");
+    const configBytes = JSON.stringify(cfg);
+    fs.writeFileSync(configPath, configBytes);
+    fs.writeFileSync(capture, JSON.stringify({ format: "effective_unit_env_v1", env }));
+    const args = ["state", "store-paths", "--json", "--env-file", capture, "--private-out", out];
+    const callerEnv = { HOME: caller };
+    const refused = runBuiltCli(args, callerEnv, caller);
+    expect(refused.status).toBe(1);
+    expect(JSON.parse(refused.stdout)).toEqual({
+      format: "openclaw_state_store_paths_public_v1",
+      ok: false,
+      error: "unresolved_service_cwd",
+    });
+    expect(refused.stderr).not.toContain(root);
+    expect(fs.existsSync(out)).toBe(false);
+    const accepted = runBuiltCli([...args, "--cwd", service], callerEnv, caller);
+    expect(accepted.status).toBe(0);
+    expect(JSON.parse(accepted.stdout)).toMatchObject({
+      ok: true,
+      config_sha256: sha256(configBytes),
+    });
+    const report = JSON.parse(fs.readFileSync(out, "utf8"));
+    expect(report).toMatchObject({
+      cwd: service,
+      cwd_source: "cwd_argument",
+      state_dir: state,
+      config_path: configPath,
+    });
+    if (key === "HOME") {
+      expect(report.agent_store_paths).toContain(
+        path.join(service, "captured-home", "relative", "openclaw-agent.sqlite"),
+      );
+    }
+    if (
+      key === "session.store" ||
+      key === "agentDir" ||
+      key === "OPENCLAW_AGENT_DIR" ||
+      key === "PI_CODING_AGENT_DIR"
+    ) {
+      expect(report.agent_store_paths).toContain(
+        path.join(key === "session.store" ? state : service, "relative", "openclaw-agent.sqlite"),
+      );
+    }
+  });
 
   it.each(["session.store", "agentDir"])(
     "refuses home-relative %s with only a captured state dir, but accepts an absolute locator",
