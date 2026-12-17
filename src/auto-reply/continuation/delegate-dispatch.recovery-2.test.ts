@@ -21,7 +21,6 @@ let updateSessionStoreForRecoveryThrowOnRequiredWriteCall: number | undefined;
 const loadSessionStoreForRecoveryMock = vi.fn(
   (_storePath: string) => ({}) as Record<string, unknown>,
 );
-const pendingSessionDeliveriesForRecovery: Record<string, unknown>[] = [];
 const updateSessionStoreForRecoveryOptions: Array<Record<string, unknown> | undefined> = [];
 
 // Dispatch revalidates the owner session before claiming a delegate, so the
@@ -132,11 +131,6 @@ vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => (
   },
 }));
 
-vi.mock("../../infra/session-delivery-queue-storage.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../infra/session-delivery-queue-storage.js")>()),
-  loadPendingSessionDeliveries: vi.fn(async () => pendingSessionDeliveriesForRecovery),
-}));
-
 vi.mock("../../logging/subsystem.js", async (importOriginal) => {
   const record =
     (level: string) =>
@@ -171,7 +165,6 @@ import {
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "./custody/custody.test-support.js";
-import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import { armDelegateDispatchHedge } from "./delegate-dispatch-hedge.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
@@ -179,6 +172,7 @@ import {
   annotateQueuedDelegatesChainTokensFold,
   enqueuePendingDelegate,
 } from "./delegate-store.js";
+import { expectHeldInterruption } from "./held-interruption.test-support.js";
 import { resetContinuationStateForTests } from "./state.js";
 import type { ContinuationRuntimeConfig } from "./types.js";
 
@@ -230,14 +224,6 @@ async function advanceAndSettleHedges(ms: number): Promise<void> {
   }
 }
 
-/** The in-memory fast-path events of the durable interrupted-spawn notice. */
-function interruptedNoticeEvents(): Array<[string, Record<string, unknown>]> {
-  return enqueueSystemEventMock.mock.calls.filter(
-    ([text]) =>
-      typeof text === "string" && text.startsWith(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
-  ) as Array<[string, Record<string, unknown>]>;
-}
-
 beforeEach(() => {
   enqueueSystemEventMock.mockClear();
   loggerRecords.length = 0;
@@ -246,7 +232,6 @@ beforeEach(() => {
   registeredChildRuns.clear();
   detachedWork.clear();
   recoveryStoreByPath.clear();
-  pendingSessionDeliveriesForRecovery.length = 0;
   updateSessionStoreForRecoveryOptions.length = 0;
   updateSessionStoreForRecoveryShouldThrow = false;
   updateSessionStoreForRecoveryRequiredWriteCalls = 0;
@@ -266,7 +251,6 @@ afterEach(() => {
   resetContinuationTracer();
   clearRuntimeConfigSnapshot();
   registeredChildRuns.clear();
-  pendingSessionDeliveriesForRecovery.length = 0;
   updateSessionStoreForRecoveryOptions.length = 0;
   updateSessionStoreForRecoveryShouldThrow = false;
   updateSessionStoreForRecoveryRequiredWriteCalls = 0;
@@ -304,8 +288,9 @@ describe("recoverPendingContinuationDelegates", () => {
       },
     });
     const sessionKey = "agent:main:subagent:folded-rejection-persist-fail";
+    const task = "folded rejection retry";
     const delegate = await enqueuePendingDelegate(sessionKey, {
-      task: "folded rejection retry",
+      task,
       chainTokensFold: 250_000,
       chainTokensFoldOrigin: {
         sessionId: "session-child",
@@ -338,22 +323,27 @@ describe("recoverPendingContinuationDelegates", () => {
     });
 
     updateSessionStoreForRecoveryShouldThrow = false;
-    const retried = await recoverPendingContinuationDelegates({});
-
-    // The claim the failed pass left `running` is decided from subagent_runs
-    // and never re-driven (RFC §5.4.4, Q3): no child exists, so it ends in the
-    // interrupted notice while the durable cost from the planned marker holds.
-    expect(retried).toMatchObject({ sessions: 1, dispatched: 0, rejected: 1 });
-    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    expect(await readRecord(delegate.recordId)).toMatchObject({
-      status: "failed",
-      failureReason: "spawn-interrupted",
-    });
-    expect(interruptedNoticeEvents()).toHaveLength(1);
-    expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
-      continuationChainCount: 1,
-      continuationChainTokens: 550_000,
-    });
+    for (const outcome of [{ sessions: 1, rejected: 1 }, { rejected: 0 }]) {
+      expect(await recoverPendingContinuationDelegates({})).toMatchObject({
+        ...outcome,
+        dispatched: 0,
+      });
+      expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+      expect(await readRecord(delegate.recordId)).toMatchObject({
+        status: "failed",
+        failureReason: "spawn-interrupted",
+      });
+      expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
+        continuationChainCount: 1,
+        continuationChainTokens: 550_000,
+      });
+      await expectHeldInterruption({
+        sessionKey,
+        recordId: delegate.recordId,
+        task,
+        events: enqueueSystemEventMock.mock.calls,
+      });
+    }
   });
 
   it("clears persisted chain-token folds so later delayed hedges do not reapply them", async () => {

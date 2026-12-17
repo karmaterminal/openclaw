@@ -57,6 +57,7 @@ import {
 } from "./custody/custody.test-support.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
 import { enqueuePendingDelegate } from "./delegate-store.js";
+import { expectHeldInterruption } from "./held-interruption.test-support.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import { resetContinuationStateForTests } from "./state.js";
 
@@ -139,9 +140,10 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
     expect(await interruptedNoticesFor(sessionKey)).toEqual([]);
   });
 
-  it("marks consumed records failed as spawn-interrupted after spawn throws", async () => {
+  it("marks a thrown spawn interrupted and holds its unbound notice", async () => {
     const sessionKey = "session-449-thrown";
-    const recordId = await queuedDelegateRecordId(sessionKey, "throwing-task");
+    const task = "throwing-task";
+    const recordId = await queuedDelegateRecordId(sessionKey, task);
     spawnSubagentDirectMock.mockRejectedValueOnce(new Error("spawn unavailable"));
 
     const result = await dispatchToolDelegates({
@@ -160,9 +162,12 @@ describe("dispatchToolDelegates — custody status after spawn failure", () => {
     expect(finalized?.status).toBe("failed");
     expect(finalized?.failureReason).toBe("spawn-interrupted");
     expect(finalized?.terminalNoticePending).toBeUndefined();
-    const notices = await interruptedNoticesFor(sessionKey);
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain("throwing-task");
+    await expectHeldInterruption({
+      sessionKey,
+      recordId,
+      task,
+      events: enqueueSystemEventMock.mock.calls,
+    });
   });
 
   it("preserves per-delegate terminal truth across mixed spawn outcomes (rejected + thrown + accepted)", async () => {
