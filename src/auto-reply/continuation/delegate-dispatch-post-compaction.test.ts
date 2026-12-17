@@ -76,14 +76,13 @@ import {
   claimStagedPostCompactionDelegates,
   stagePostCompactionCustodyDelegate,
 } from "./delegate-store-post-compaction.js";
-import { expectHeldInterruption } from "./held-interruption.test-support.js";
+import { expectHeldInterruption, expectNoInterruption } from "./held-interruption.test-support.js";
 import { POST_COMPACTION_DELEGATE_TTL_MS } from "./post-compaction-staleness.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import type { StagedPostCompactionDelegate } from "./types.js";
 
 useContinuationCustodyTestState();
 
-const INTERRUPTED_NOTICE = "[continuation:delegate-spawn-interrupted]";
 const ATTACHMENT_CONFIG = { tools: { sessions_spawn: { attachments: { enabled: true } } } };
 const CONTINUATION_ENABLED = { agents: { defaults: { continuation: { enabled: true } } } };
 
@@ -153,16 +152,6 @@ async function recoverStagedPostCompactionDelegates(
 
 async function custodyRecord(recordId: string) {
   return expectDefined(await readCustodyRecordForTest(recordId), `custody record ${recordId}`);
-}
-
-async function interruptedNoticeRows(sessionKey: string): Promise<string[]> {
-  return (await loadPendingSessionDeliveries(captureContinuationQueueContext())).flatMap((entry) =>
-    entry.kind === "systemEvent" &&
-    entry.sessionKey === sessionKey &&
-    entry.text.includes(INTERRUPTED_NOTICE)
-      ? [entry.text]
-      : [],
-  );
 }
 
 function ownerSessionEntry(sessionKey: string) {
@@ -318,7 +307,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
     const record = await custodyRecord(recordId);
     expect(record.status).toBe("succeeded");
     expect(record.handoff).toBeDefined();
-    expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+    await expectNoInterruption(sessionKey);
   });
 
   it("forwards staged trace context into recovered post-compaction delegate spawns", async () => {
@@ -451,7 +440,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates spawn outcomes", () => 
             "Post-compaction delegate spawn forbidden: blocked by spawn policy",
           );
           expectRawRoleMarkedTask(String(custodyStateForTest(record).task));
-          expect(await interruptedNoticeRows(sessionKey)).toEqual([]);
+          await expectNoInterruption(sessionKey);
         },
       },
       {

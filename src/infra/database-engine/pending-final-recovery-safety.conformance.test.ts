@@ -111,6 +111,7 @@ describe(`${engine} pending-final transport receipt safety`, () => {
 
   async function expectOpenWithoutReplay(
     fixture: Fixture,
+    recover: ReturnType<typeof recovery>,
     confirmedPayloadIds?: Record<number, string[]>,
   ) {
     const id = fixture.completion.deliveryId;
@@ -123,10 +124,12 @@ describe(`${engine} pending-final transport receipt safety`, () => {
       await loadPendingDelivery(id, tmpDir),
       "open pending-final delivery",
     );
-    expect(pending).toMatchObject({
+    const expected = {
       recoveryState: "unknown_after_send",
       ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
-    });
+    };
+    expect(pending).toMatchObject(expected);
+    expectReceipt(fixture.scope);
     expect(resolveUnknownSendReplay(pending)).toBeUndefined();
     const deliver = vi.fn(async () => []);
     await expect(
@@ -136,9 +139,8 @@ describe(`${engine} pending-final transport receipt safety`, () => {
       ),
     ).resolves.toEqual({ status: "not-attempted" });
     expect(deliver).not.toHaveBeenCalled();
-    await expect(loadPendingDelivery(id, tmpDir)).resolves.toMatchObject({
-      recoveryState: "unknown_after_send",
-    });
+    await expect(recover()).resolves.toMatchObject({ recovered: 0 });
+    await expect(loadPendingDelivery(id, tmpDir)).resolves.toMatchObject(expected);
     expectReceipt(fixture.scope);
   }
 
@@ -305,7 +307,8 @@ describe(`${engine} pending-final transport receipt safety`, () => {
       const recover = recovery(send);
       await dispatch(mode, fixture, send);
       if (mode === "recovery" && suppressed) {
-        await expectOpenWithoutReplay(fixture, { 1: ["second-id"] });
+        expect(send).toHaveBeenCalledTimes(2);
+        await expectOpenWithoutReplay(fixture, recover, { 1: ["second-id"] });
         expect(send).toHaveBeenCalledTimes(2);
         return;
       }
@@ -396,7 +399,8 @@ describe(`${engine} pending-final transport receipt safety`, () => {
     const recover = recovery(undefined, deliver);
     await recover();
     if (count === 2) {
-      await expectOpenWithoutReplay(fixture);
+      expect(reconcile).toHaveBeenCalledTimes(1);
+      await expectOpenWithoutReplay(fixture, recover);
       expect(reconcile).toHaveBeenCalledTimes(1);
     } else {
       expectReceipt(fixture.scope, "reconciled-id");

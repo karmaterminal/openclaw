@@ -12,6 +12,28 @@ import { executeOpenClawStateWorker } from "../../state/openclaw-state-worker-st
 import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 
+function listHeld(
+  context: ReturnType<typeof captureContinuationQueueContext>,
+  sourceSessionKey: string,
+) {
+  return executeOpenClawStateWorker(context, {
+    type: "sessionDelivery.listHeld",
+    input: { sourceSessionKey },
+  });
+}
+
+export async function expectNoInterruption(sessionKey: string) {
+  const context = captureContinuationQueueContext();
+  expect(await loadPendingSessionDeliveries(context)).not.toContainEqual(
+    expect.objectContaining({
+      sessionKey,
+      kind: "systemEvent",
+      text: expect.stringContaining(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
+    }),
+  );
+  await expect(listHeld(context, sessionKey)).resolves.toEqual([]);
+}
+
 export async function expectHeldInterruption(
   params: {
     sessionKey: string;
@@ -21,10 +43,8 @@ export async function expectHeldInterruption(
   } & ({ recordId: string } | { queueEntryId: string }),
 ) {
   const context = captureContinuationQueueContext();
-  const held = await executeOpenClawStateWorker(context, {
-    type: "sessionDelivery.listHeld",
-    input: { sourceSessionKey: params.sessionKey },
-  });
+  await expect(loadPendingSessionDeliveries(context)).resolves.toEqual([]);
+  const held = await listHeld(context, params.sessionKey);
   const source =
     "recordId" in params ? `record:${params.recordId}` : `queue-entry:${params.queueEntryId}`;
   expect(held).toEqual([
@@ -50,7 +70,6 @@ export async function expectHeldInterruption(
     expect.stringContaining(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
   );
   expect(texts).not.toContainEqual(expect.stringContaining(params.task));
-  await expect(loadPendingSessionDeliveries(context)).resolves.toEqual([]);
   await expect(loadPendingSessionDelivery(id, context)).resolves.toBeNull();
   const deliver = vi.fn();
   const drain = await recoverPendingSessionDeliveries({
