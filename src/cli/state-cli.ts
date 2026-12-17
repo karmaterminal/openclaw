@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { Command } from "commander";
 import { readAgentStorePathsFromConfig } from "../config/agent-store-source.js";
 import { resolveConfigPath } from "../config/paths.js";
@@ -61,20 +62,11 @@ function parseCapturedEffectiveEnvFile(envFilePath: string): ParsedEnvResult {
   }
   try {
     const parsed: unknown = JSON.parse(buf.toString("utf8"));
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      Array.isArray(parsed) ||
-      (parsed as Record<string, unknown>).format !== "effective_unit_env_v1"
-    ) {
-      return { ok: false, error: "unsupported_service_env_format" };
-    }
-    const rawEnv = (parsed as Record<string, unknown>).env;
-    if (!rawEnv || typeof rawEnv !== "object" || Array.isArray(rawEnv)) {
+    if (!isRecord(parsed) || parsed.format !== "effective_unit_env_v1" || !isRecord(parsed.env)) {
       return { ok: false, error: "unsupported_service_env_format" };
     }
     const out: NodeJS.ProcessEnv = {};
-    for (const [k, v] of Object.entries(rawEnv as Record<string, unknown>)) {
+    for (const [k, v] of Object.entries(parsed.env)) {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(k) || typeof v !== "string") {
         return { ok: false, error: "unsupported_service_env_format" };
       }
@@ -108,10 +100,11 @@ function readBuildInfoCommit(): string | null {
   }
   const buildInfoPath = path.join(packageRoot, "dist", "build-info.json");
   try {
-    const parsed = JSON.parse(fs.readFileSync(buildInfoPath, "utf8")) as { commit?: unknown };
-    return typeof parsed?.commit === "string" && parsed.commit.trim().length > 0
-      ? parsed.commit.trim().toLowerCase()
-      : null;
+    const parsed: unknown = JSON.parse(fs.readFileSync(buildInfoPath, "utf8"));
+    if (!isRecord(parsed) || typeof parsed.commit !== "string") {
+      return null;
+    }
+    return parsed.commit.trim().toLowerCase() || null;
   } catch {
     return null;
   }
