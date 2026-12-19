@@ -132,6 +132,10 @@ function retireContinuationRelations(data: Catalog, relations: readonly string[]
   return history;
 }
 
+function portTableIdentities(data: Catalog) {
+  return portTables(data).map(({ name, identities }) => ({ name, identities }));
+}
+
 function assertFrozenRetiredSql(label: string, sql: string, expected: string): void {
   const actual = createHash("sha256").update(sql).digest("hex");
   assert.equal(
@@ -572,27 +576,26 @@ export async function generatePostgresSchemas(
           tables: retired.tables.filter((table) => tables.has(table.name)),
           objects: retired.objects.filter((item) => tables.has(item.table)),
         });
-        const retiredDdl = (data: Catalog) =>
-          `${["-- Frozen retired continuation DDL (state v43); the owner supplies search_path and the transaction.", ...tableStatements(data)].join("\n\n")}\n`;
+        const retiredDdl = (part: Catalog) =>
+          `${["-- Frozen retired continuation DDL (state v43); the owner supplies search_path and the transaction.", ...tableStatements(part)].join("\n\n")}\n`;
         const eager = subset(new Set(retiredEagerTables));
         const eagerSql = retiredDdl(eager);
         const retiredFragmentEntries = retiredFragments.map(
           ({ id, tables, indexes, dependencies, activation }) => {
             const fragment = subset(new Set(tables));
             const sql = retiredDdl(fragment);
-            return {
-              id,
-              tables,
-              indexes,
-              dependencies,
-              activation,
-              sql,
-              portTables: portTables(fragment).map(({ name, identities }) => ({
-                name,
-                identities,
-              })),
-              ...postgresPortDataRanges(fragment, sql),
-            };
+            return Object.assign(
+              {
+                id,
+                tables,
+                indexes,
+                dependencies,
+                activation,
+                sql,
+                portTables: portTableIdentities(fragment),
+              },
+              postgresPortDataRanges(fragment, sql),
+            );
           },
         );
         const retiredSql = [eagerSql, ...retiredFragmentEntries.map((entry) => entry.sql)].join(
@@ -606,7 +609,7 @@ export async function generatePostgresSchemas(
             {
               eagerSql,
               eager: {
-                tables: portTables(eager).map(({ name, identities }) => ({ name, identities })),
+                tables: portTableIdentities(eager),
                 ...postgresPortDataRanges(eager, eagerSql),
               },
               fragments: retiredFragmentEntries,
@@ -647,7 +650,7 @@ export async function generatePostgresSchemas(
           "agentContinuationRetiredPostgresRuntime",
           {
             sql: retiredSql,
-            tables: portTables(retired).map(({ name, identities }) => ({ name, identities })),
+            tables: portTableIdentities(retired),
             ...postgresPortDataRanges(retired, retiredSql),
           },
           postgresCatalogTables(retired),

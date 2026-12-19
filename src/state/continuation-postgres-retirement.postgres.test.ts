@@ -119,7 +119,9 @@ describe.skipIf(!connection)("PostgreSQL continuation retirement (S7, design v7b
         strays.add(waiting.pid);
         return waiting.pid;
       }
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
     }
     throw new Error(`No open waited for ${relation} behind ${holder}`);
   }
@@ -233,12 +235,12 @@ describe.skipIf(!connection)("PostgreSQL continuation retirement (S7, design v7b
         const waiter = await waitForLockWait(store.namespace, relation, holderPid);
         const result = await Promise.race([
           m.result,
-          new Promise<never>((_, reject) =>
+          new Promise<never>((_, reject) => {
             setTimeout(
               () => reject(new Error("the open was still waiting after the lock timeout")),
               POSTGRES_LOCK_TIMEOUT_MS + 30_000,
-            ),
-          ),
+            );
+          }),
         ]);
         expect(Date.now() - started).toBeGreaterThanOrEqual(POSTGRES_LOCK_TIMEOUT_MS - 1_000);
         expectRefusal(result, family, "lock_not_granted", new RegExp(relation));
@@ -261,10 +263,11 @@ describe.skipIf(!connection)("PostgreSQL continuation retirement (S7, design v7b
   );
 
   it.each(
-    (["product", "engine"] as const).flatMap((mode) => [
-      ...retiredRelations.agent.map((relation) => ["agent", relation, mode] as const),
-      ...retiredRelations.state.map((relation) => ["state", relation, mode] as const),
-    ]),
+    (["product", "engine"] as const).flatMap((mode) =>
+      (["agent", "state"] as const).flatMap((family) =>
+        retiredRelations[family].map((relation) => [family, relation, mode] as const),
+      ),
+    ),
   )(
     "N27: a %s store with one row in %s refuses before serving, rows intact (%s open)",
     async (family, relation, mode) => {

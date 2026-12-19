@@ -51,7 +51,11 @@ const normalize = (rows: Record<string, unknown>[]) =>
                 ? null
                 : value instanceof Uint8Array
                   ? Buffer.from(value).toString("hex")
-                  : String(value),
+                  : typeof value === "string"
+                    ? value
+                    : typeof value === "number" || typeof value === "bigint"
+                      ? String(value)
+                      : JSON.stringify(value),
             ])
             .toSorted(([a], [b]) => String(a).localeCompare(String(b))),
         ),

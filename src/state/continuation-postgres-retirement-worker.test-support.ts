@@ -141,4 +141,5 @@ try {
     stack: failure.stack,
   };
 }
-parentPort!.postMessage(result);
+const port = parentPort!;
+port.postMessage(result);

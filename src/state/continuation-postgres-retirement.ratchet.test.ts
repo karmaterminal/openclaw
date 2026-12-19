@@ -90,9 +90,9 @@ describe("continuation retirement ratchet (G0(g), S7, design v7b)", () => {
     for (const { relations } of families) {
       expect([...relations]).toEqual(codePointOrder(relations));
     }
-    const kept = ["session_recipient_authority"];
+    const kept = new Set(["session_recipient_authority"]);
     for (const { relations } of families) {
-      expect(relations.filter((name) => kept.includes(name))).toEqual([]);
+      expect(relations.filter((name) => kept.has(name))).toEqual([]);
     }
   });
 
@@ -191,9 +191,8 @@ describe("continuation retirement ratchet (G0(g), S7, design v7b)", () => {
     })
       .split("\n")
       .filter((line) => line && !/\.test\.ts:|test-support/u.test(line))
-      .map((line) => line.split(":")[0])
-      .toSorted();
-    expect(sites).toEqual([
+      .map((line) => line.split(":")[0]!);
+    expect(codePointOrder(sites)).toEqual([
       "src/infra/database-engine/historical-index-ordering-port.ts",
       "src/infra/database-engine/state-port-descriptor.ts",
       "src/state/openclaw-agent-db-engine.ts",
