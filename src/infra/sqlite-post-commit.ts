@@ -118,6 +118,62 @@ const pendingTransactionState = resolveGlobalSingleton(
   () => new WeakMap<DatabaseSync, PendingTransactionState[]>(),
 );
 
+export type SqliteRootTransactionState = {
+  commit: () => void;
+  rollback: (error: unknown) => void;
+  unknown: (error: unknown) => void;
+};
+export type SqliteRootTransactionScope = { readonly states: SqliteRootTransactionState[] };
+
+const rootTransactionScopes = resolveGlobalSingleton(
+  Symbol.for("openclaw.sqliteRootTransactionScopes"),
+  () => new WeakMap<DatabaseSync, SqliteRootTransactionScope>(),
+);
+
+export function readSqliteRootTransactionScope(
+  db: EngineConnection,
+): SqliteRootTransactionScope | undefined {
+  return rootTransactionScopes.get(sqlPublicationAnchor(db));
+}
+
+export function stageSqliteRootTransactionState(
+  db: EngineConnection,
+  state: SqliteRootTransactionState,
+): boolean {
+  const scope = rootTransactionScopes.get(sqlPublicationAnchor(db));
+  if (!scope) {
+    return false;
+  }
+  scope.states.push(state);
+  return true;
+}
+
+function settleRootTransactionScope(
+  scope: SqliteRootTransactionScope | undefined,
+  outcome: "committed" | "rolled-back" | "unknown",
+  error?: unknown,
+): void {
+  for (const state of scope?.states.splice(0) ?? []) {
+    try {
+      if (outcome === "committed") {
+        try {
+          state.commit();
+        } catch (failure) {
+          state.unknown(failure);
+        }
+      } else if (outcome === "rolled-back") {
+        state.rollback(error);
+      } else {
+        state.unknown(error);
+      }
+    } catch {
+      try {
+        log.error("SQLite root transaction state settlement failed", { outcome });
+      } catch {}
+    }
+  }
+}
+
 export function hasSqlitePostCommitScope(db: EngineConnection): boolean {
   return pendingPublications.has(sqlPublicationAnchor(db));
 }
@@ -193,9 +249,15 @@ export function discardSqliteTransactionState(
   const db = sqlPublicationAnchor(database);
   pendingPublications.get(db)?.splice(0);
   const rolledBackState = pendingTransactionState.get(db)?.splice(0) ?? [];
+  const rootScope = rootTransactionScopes.get(db);
   pendingPublications.delete(db);
   pendingTransactionState.delete(db);
-  rollbackTransactionState(rolledBackState, error, outcome);
+  rootTransactionScopes.delete(db);
+  try {
+    rollbackTransactionState(rolledBackState, error, outcome);
+  } finally {
+    settleRootTransactionScope(rootScope, outcome, error);
+  }
 }
 
 export function withSqlitePostCommitPublications<T>(
@@ -208,9 +270,11 @@ export function withSqlitePostCommitPublications<T>(
   const transactionState = nested ? pendingTransactionState.get(db) : [];
   const publicationStart = publications?.length ?? 0;
   const stateStart = transactionState?.length ?? 0;
-  if (!nested && publications && transactionState) {
+  const rootScope: SqliteRootTransactionScope | undefined = nested ? undefined : { states: [] };
+  if (!nested && publications && transactionState && rootScope) {
     pendingPublications.set(db, publications);
     pendingTransactionState.set(db, transactionState);
+    rootTransactionScopes.set(db, rootScope);
   }
   let result: T;
   try {
@@ -218,16 +282,27 @@ export function withSqlitePostCommitPublications<T>(
   } catch (error) {
     publications?.splice(publicationStart);
     const rolledBackState = transactionState?.splice(stateStart) ?? [];
-    rollbackTransactionState(rolledBackState, error);
+    try {
+      rollbackTransactionState(rolledBackState, error);
+    } finally {
+      settleRootTransactionScope(rootScope, "rolled-back", error);
+    }
     throw error;
   } finally {
     if (!nested) {
       pendingPublications.delete(db);
       pendingTransactionState.delete(db);
+      if (rootTransactionScopes.get(db) === rootScope) {
+        rootTransactionScopes.delete(db);
+      }
     }
   }
   if (!nested) {
-    installCommittedState(transactionState ?? [], publications ?? []);
+    try {
+      installCommittedState(transactionState ?? [], publications ?? []);
+    } finally {
+      settleRootTransactionScope(rootScope, "committed");
+    }
   }
   return result;
 }

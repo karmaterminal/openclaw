@@ -8,6 +8,7 @@ export const SqliteDatabaseGenerationSlot = {
   unscopedWriteRevision: 6,
   writeScopeRevision: 7,
   unknownRowRevision: 8,
+  guardedEpoch: 9,
 } as const;
 export const SQLITE_DATABASE_GENERATION_LENGTH = Object.keys(SqliteDatabaseGenerationSlot).length;
 
@@ -22,7 +23,7 @@ export function readSqliteDatabaseGeneration(
 
 export function advanceSqliteDatabaseGeneration(
   record: SqliteDatabaseGeneration,
-  slot: keyof typeof SqliteDatabaseGenerationSlot,
+  slot: Exclude<keyof typeof SqliteDatabaseGenerationSlot, "guardedEpoch">,
 ): number {
   return Atomics.add(new Int32Array(record.generation), SqliteDatabaseGenerationSlot[slot], 1);
 }

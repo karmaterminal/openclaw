@@ -127,6 +127,13 @@ export function pruneSqliteDatabaseWriteScopes(record: Admission): boolean {
   return changed;
 }
 
+export const SqliteDatabaseReferenceSlot = {
+  references: 0,
+  dataWrites: 1,
+  guardedWrites: 2,
+} as const;
+const SQLITE_DATABASE_REFERENCE_LENGTH = Object.keys(SqliteDatabaseReferenceSlot).length;
+
 export type Admission = {
   descriptor: number;
   racingDescriptor?: SqliteAdmissionDescriptors["racingDescriptor"];
@@ -349,7 +356,9 @@ export class SqliteDatabaseAdmissionRegistry {
 
   changeReferences(record: Admission, change: 1 | -1): boolean {
     const previous = record.references.get(threadId);
-    const references = previous ?? new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
+    const references =
+      previous ??
+      new SharedArrayBuffer(SQLITE_DATABASE_REFERENCE_LENGTH * Int32Array.BYTES_PER_ELEMENT);
     if (!previous) {
       record.references = new Map(record.references).set(threadId, references);
     }

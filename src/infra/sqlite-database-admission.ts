@@ -28,6 +28,16 @@ import {
   type StagedAdmissionFact,
 } from "./sqlite-database-admission-record.js";
 import { withSqliteDatabaseAdmissionSettlement } from "./sqlite-database-admission-wait.js";
+import {
+  advanceSqliteDatabaseGuardedEpochFrom,
+  hasOtherSqliteDatabaseGuardedWriter,
+  invalidateSqliteDatabaseGuard,
+  readSqliteDatabaseGuardedEpoch,
+  readSqliteDatabaseGuardedWriterDepth,
+  settleSqliteDatabaseGuardedWorker,
+  type SqliteDatabaseGuardInvalidation,
+  type SqliteDatabaseGuardedFactValue,
+} from "./sqlite-database-guard.js";
 import { createSqliteDatabaseWriteReceipts } from "./sqlite-database-write-receipts.js";
 import { getSqliteNativeAdmissionFacts } from "./sqlite-native-admission.js";
 import { hasSqlitePostCommitScope, stageSqliteTransactionState } from "./sqlite-post-commit.js";
@@ -336,10 +346,83 @@ export function trackSqliteDatabaseAdmissionWorker(worker: {
   const owner = worker.threadId;
   worker.once("exit", () => {
     for (const record of state.registry.records.values()) {
+      settleSqliteDatabaseGuardedWorker(record, owner);
       scopedWrites.settleWorker(record, owner);
     }
     state.registry.releaseWorker(owner);
   });
+}
+
+export function readSqliteDatabaseAdmissionRecord(
+  database: DatabaseSync | PostgresSqlConnection,
+): Admission | undefined {
+  const anchor = sqlPublicationAnchor(database);
+  const record = state.connections.get(anchor) ?? admission(anchor, false);
+  return record && !isRetired(record) ? record : undefined;
+}
+
+export function peekSqliteDatabaseAdmissionRecordForPath(location: string): Admission | undefined {
+  return state.registry.forLocation(location);
+}
+
+export function invalidateSqliteDatabaseGuards(cause: SqliteDatabaseGuardInvalidation): void {
+  for (const record of state.registry.records.values()) {
+    invalidateSqliteDatabaseGuard(record, cause);
+  }
+}
+
+export function publishSqliteDatabaseGuardedFact<T>(
+  record: Admission,
+  key: Pick<SqliteDatabaseAdmissionKey<T>, "name" | "schemaDependent" | "lifetime"> & {
+    writer: "host";
+  },
+  payload: T,
+  options: {
+    expectedEpoch: number;
+    advance: boolean;
+    ownGuardedWrites: number;
+    ownerCurrent: boolean;
+    revision?: number;
+  },
+): number | undefined {
+  if (threadId !== 0) {
+    throw new Error("SQLite host-owned admission facts require the host publisher");
+  }
+  const revision = readSqliteDatabaseFactRevision(record, key.schemaDependent);
+  if (
+    !options.ownerCurrent ||
+    isRetired(record) ||
+    (options.revision !== undefined && options.revision !== revision) ||
+    readSqliteDatabaseGuardedWriterDepth(record) !== options.ownGuardedWrites ||
+    hasOtherSqliteDatabaseGuardedWriter(record)
+  ) {
+    return undefined;
+  }
+  const epoch = options.advance ? options.expectedEpoch + 1 : options.expectedEpoch;
+  if (options.advance) {
+    if (!advanceSqliteDatabaseGuardedEpochFrom(record, options.expectedEpoch)) {
+      return undefined;
+    }
+  } else if (readSqliteDatabaseGuardedEpoch(record) !== options.expectedEpoch) {
+    return undefined;
+  }
+  const value: SqliteDatabaseGuardedFactValue<T> = { guardedEpoch: epoch, payload };
+  const published = publishSqliteDatabaseFact(
+    record,
+    key,
+    admitSqliteDatabaseFactValue(key, value),
+    revision,
+    `${threadId}:${++state.publication}`,
+  );
+  if (!published) {
+    if (options.advance) {
+      invalidateSqliteDatabaseGuard(record, "writer-unknown");
+    }
+    return undefined;
+  }
+  state.registry.publish(record);
+  exchange(record);
+  return epoch;
 }
 
 export function hasPendingSqliteDatabaseSchemaMutation(
