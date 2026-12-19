@@ -459,7 +459,7 @@ export function prepareContinuationCustodyScan(
             ? "roster_unknown"
             : result.reason;
       countRefusal(reason);
-      if (threadId === 0 && result.entry && !isRoot) {
+      if (threadId === 0 && result.entry) {
         const record = peekSqliteDatabaseAdmissionRecordForPath(result.entry.location);
         if (record) {
           custody.requestLoad?.(record);
