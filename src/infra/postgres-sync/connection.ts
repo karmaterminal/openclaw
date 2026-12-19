@@ -13,10 +13,16 @@ import type {
   SqlStatement,
 } from "../sql-connection.js";
 import { sqlPublicationAnchor } from "../sql-connection.js";
+import { SqliteDatabaseGenerationSlot } from "../sqlite-database-admission-record.js";
 import {
   beginSqliteDatabaseWrite,
   finishSqliteDatabaseWrite,
+  readSqliteDatabaseAdmissionRecord,
 } from "../sqlite-database-admission.js";
+import {
+  invalidateSqliteDatabaseGuard,
+  requestSqliteDatabaseGuardReload,
+} from "../sqlite-database-guard.js";
 import { withSqlitePostCommitPublications } from "../sqlite-post-commit.js";
 import { SqliteWorkerError } from "../sqlite-worker-contract.js";
 import { recordWorkerMessage } from "../worker-message-metrics.js";
@@ -135,6 +141,10 @@ export class PostgresSyncConnection implements PostgresSqlConnection {
   }
 
   private loseConnection(): Error {
+    const guarded = readSqliteDatabaseAdmissionRecord(this.anchor);
+    if (guarded) {
+      invalidateSqliteDatabaseGuard(guarded, "connection-lost");
+    }
     if (!this.failure && this.outcomeUnknown) {
       this.pendingWrite = true;
       beginSqliteDatabaseWrite(sqlPublicationAnchor(this), true);
@@ -211,11 +221,20 @@ export class PostgresSyncConnection implements PostgresSqlConnection {
         (retainedIdle && Date.now() - this.lastResponseAt >= POSTGRES_IDLE_VALIDATION_MS));
     bridge.inTransaction = undefined;
     this.idleCheckout = undefined;
+    const guarded = reconnectIfIdle ? readSqliteDatabaseAdmissionRecord(this.anchor) : undefined;
     bridge.port.postMessage(
       {
         ...request,
         ...(reconnectIfIdle ? { reconnectIfIdle } : {}),
         ...(validateIfIdle ? { validateIfIdle } : {}),
+        ...(guarded
+          ? {
+              guardedEpoch: {
+                buffer: guarded.generation,
+                index: SqliteDatabaseGenerationSlot.guardedEpoch,
+              },
+            }
+          : {}),
         id,
         deadlineMs,
       },
@@ -244,6 +263,9 @@ export class PostgresSyncConnection implements PostgresSqlConnection {
     }
     if (!reply || reply.id !== id) {
       throw this.loseConnection();
+    }
+    if (reply.reconnected && guarded) {
+      requestSqliteDatabaseGuardReload(guarded);
     }
     if ("error" in reply) {
       if (request.operation === "connect") {

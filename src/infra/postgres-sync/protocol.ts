@@ -27,6 +27,8 @@ export type PostgresErrorData = {
   constraint?: string;
   column?: string;
 };
+export type GuardedEpochReference = { buffer: SharedArrayBuffer; index: number };
+
 export type BridgeCommand =
   | { operation: "connect"; schema: string }
   | { operation: "close" }
@@ -38,6 +40,7 @@ export type BridgeCommand =
       lock: boolean;
       reconnectIfIdle?: boolean;
       validateIfIdle?: boolean;
+      guardedEpoch?: GuardedEpochReference;
     }
   | {
       operation: "query";
@@ -46,12 +49,13 @@ export type BridgeCommand =
       parameters: readonly SQLInputValue[];
       reconnectIfIdle?: boolean;
       validateIfIdle?: boolean;
+      guardedEpoch?: GuardedEpochReference;
     };
 export type BridgeRequest = BridgeCommand & {
   id: number;
   deadlineMs: number;
 };
-export type BridgeReply = { id: number } & (
+export type BridgeReply = { id: number; reconnected?: true } & (
   | { result: PostgresResult }
   | { generation: string; inTransaction: boolean }
   | { reusable: boolean }

@@ -7,12 +7,14 @@ import {
   lockPostgresGeneration,
 } from "../../snapshot/postgres-generation.js";
 import { materializeErrorStack } from "../error-graph-internal.js";
+import { bumpGuardedEpoch } from "../guarded-epoch-word.js";
 import type { PostgresPoolEndpoint } from "./pool-state.js";
 import type { PostgresPoolSetup, PostgresPoolWorkerData } from "./pool.js";
 import type {
   BridgeReply,
   BridgeRequest,
   BridgeWorkerData,
+  GuardedEpochReference,
   PostgresErrorData,
 } from "./protocol.js";
 
@@ -186,16 +188,27 @@ function attachConnection(data: BridgeWorkerData, clients: Set<() => void>) {
     schema = namespace;
   }
 
-  async function useSchema(namespace: string, reconnectIfIdle: boolean, validateIfIdle: boolean) {
+  async function useSchema(
+    namespace: string,
+    reconnectIfIdle: boolean,
+    validateIfIdle: boolean,
+    guardedEpoch: GuardedEpochReference | undefined,
+  ): Promise<boolean> {
+    const reconnect = async () => {
+      if (guardedEpoch) {
+        bumpGuardedEpoch(new Int32Array(guardedEpoch.buffer), guardedEpoch.index);
+      }
+      await connect(namespace);
+      return true;
+    };
     if (connectionError) {
       if (!reconnectIfIdle || client.getTransactionStatus() !== "I") {
         throw connectionError;
       }
-      await connect(namespace);
-      return;
+      return reconnect();
     }
     if (schema === namespace && !validateIfIdle) {
-      return;
+      return false;
     }
     if (client.getTransactionStatus() !== "I") {
       throw new Error("Cannot switch PostgreSQL schemas inside a transaction");
@@ -208,8 +221,9 @@ function attachConnection(data: BridgeWorkerData, clients: Set<() => void>) {
       };
       await client.query(validation);
       schema = namespace;
+      return false;
     } catch {
-      await connect(namespace);
+      return reconnect();
     }
   }
 
@@ -266,10 +280,11 @@ function attachConnection(data: BridgeWorkerData, clients: Set<() => void>) {
         }
         reply = { id: request.id, reusable };
       } else if (request.operation === "recovery-generation") {
-        await useSchema(
+        const reconnected = await useSchema(
           request.schema,
           request.reconnectIfIdle === true,
           request.validateIfIdle === true,
+          request.guardedEpoch,
         );
         if (request.lock) {
           await lockPostgresGeneration(client, schema);
@@ -283,12 +298,14 @@ function attachConnection(data: BridgeWorkerData, clients: Set<() => void>) {
           id: request.id,
           generation,
           inTransaction: client.getTransactionStatus() !== "I",
+          ...(reconnected ? { reconnected: true as const } : {}),
         };
       } else {
-        await useSchema(
+        const reconnected = await useSchema(
           request.schema,
           request.reconnectIfIdle === true,
           request.validateIfIdle === true,
+          request.guardedEpoch,
         );
         const results = await query(request.sql, request.parameters);
         const result: QueryResult = Array.isArray(results) ? results.at(-1)! : results;
@@ -309,6 +326,7 @@ function attachConnection(data: BridgeWorkerData, clients: Set<() => void>) {
         }
         reply = {
           id: request.id,
+          ...(reconnected ? { reconnected: true as const } : {}),
           result: {
             inTransaction: client.getTransactionStatus() !== "I",
             command: result.command,
