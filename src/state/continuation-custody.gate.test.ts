@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
+import { resolveDatabaseFamilyEngines } from "../infra/database-engine/registry.js";
 import {
   retireSqliteDatabaseAdmissionForPath,
   revokeSqliteDatabaseAdmissionsForPath,
@@ -34,7 +35,7 @@ const readers: CustodyReaderWorker[] = [];
 const writers: CustodyWriterWorker[] = [];
 const parked: ParkedCustodyCheck[] = [];
 afterEach(async () => {
-  installContinuationEngineGate({ effectiveEngines: { state: "sqlite", agent: "sqlite" } });
+  installContinuationEngineGate({ effectiveEngines: resolveDatabaseFamilyEngines({}) });
   for (const reader of readers.splice(0)) {
     await reader.close();
   }
@@ -413,7 +414,11 @@ describe("custody gate (design v6 §11.1)", () => {
       pauseAfterLocations: [a.path],
     });
     await worker.paused();
-    installContinuationEngineGate({ effectiveEngines: { state: "postgres", agent: "sqlite" } });
+    installContinuationEngineGate({
+      effectiveEngines: resolveDatabaseFamilyEngines({
+        database: { families: { state: { engine: "postgres" } } },
+      }),
+    });
     let refusal: unknown;
     try {
       claimTurnWithW3(a.db, "turn-k");
