@@ -6,6 +6,7 @@ import {
   type Admission,
 } from "../infra/sqlite-database-admission-record.js";
 import {
+  canShareSqliteDatabaseAdmissions,
   peekSqliteDatabaseAdmissionRecordForPath,
   publishSqliteDatabaseGuardedFact,
   readSqliteDatabaseAdmissionRecord,
@@ -537,7 +538,7 @@ export function bindContinuationCustodyWorkerLeaseProbe(
 }
 
 function hasWorkerLease(record: Admission): boolean {
-  return workerLeaseProbe.probe?.(record.location) === true;
+  return canShareSqliteDatabaseAdmissions() && workerLeaseProbe.probe?.(record.location) === true;
 }
 
 function stageKeys(db: EngineConnection, target: CustodyKeySets, keys: ContinuationCustodyKeys) {

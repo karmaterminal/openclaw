@@ -15,6 +15,7 @@ import { createSubsystemLogger } from "../logging/subsystem.js";
 import { getGatewayShutdownCleanupSignal } from "../process/gateway-work-admission.js";
 import { runInDetachedAsyncContext } from "../shared/detached-async-context.js";
 import { resolveGlobalSingleton } from "../shared/global-singleton.js";
+import { bindContinuationCustodyWorkerLeaseProbe } from "./continuation-custody-presence.js";
 import { agentDatabaseBorrowers, retainAgentDatabase } from "./openclaw-agent-db-borrower.js";
 import {
   createAgentDatabaseHandleCloser,
@@ -116,6 +117,11 @@ export function closeCachedOpenClawAgentDatabase(database: OpenClawAgentDatabase
   discardAgentShutdownCheckpoint({ path: database.path });
   return closeHandle(database);
 }
+
+bindContinuationCustodyWorkerLeaseProbe((location) => {
+  const resolved = path.resolve(location);
+  return cache.leases.has(resolved) && cache.databases.get(resolved)?.db.isOpen === true;
+});
 
 export function registerAgentDatabaseHandle(
   database: OpenClawAgentDatabase,

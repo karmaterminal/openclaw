@@ -5,7 +5,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { MessageChannel, Worker, type MessagePort } from "node:worker_threads";
 import { readGatewayLockProcessNamespace } from "../infra/gateway-lock-payload.js";
 import { acquireGatewayStateOwner } from "../infra/gateway-state-owner.js";
-import { captureSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
+import {
+  captureSqliteDatabaseAdmissions,
+  trackSqliteDatabaseAdmissionWorker,
+} from "../infra/sqlite-database-admission.js";
+import { createSqliteDatabaseAdmissionRelay } from "../infra/sqlite-worker-operation-admission.js";
 import {
   admitContinuationCustodyRoot,
   closeContinuationCustodyAdmission,
@@ -232,6 +236,148 @@ export function startCustodyReaderWorker(params: {
     async close() {
       hostPort.close();
       await worker.terminate();
+    },
+  };
+}
+
+export type CustodyWriterWorker = {
+  paused(): Promise<void>;
+  resume(): void;
+  done(): Promise<{ ok: true } | { ok: false; error: string }>;
+  close(): Promise<void>;
+};
+
+export function startCustodyWriterWorker(params: {
+  root: CustodyGateRoot;
+  agentId: string;
+  turnRunId: string;
+  pause: boolean;
+  pauseBeforeWrite?: boolean;
+  exitBeforeSettle?: boolean;
+  rebindEntryId?: string;
+}): CustodyWriterWorker {
+  const location = params.root.store(params.agentId).path;
+  const snapshot = captureSqliteDatabaseAdmissions().find((entry) => entry.location === location);
+  if (!snapshot) {
+    throw new Error("writer store is not admitted on the host");
+  }
+  const relay = createSqliteDatabaseAdmissionRelay(() => {});
+  relay.bindDatabaseAuthority({
+    databasePath: location,
+    databaseIdentity: { ...snapshot.physicalIdentity, databasePath: location },
+    assertAccess() {},
+    acquireSchema() {
+      throw new Error("Unexpected schema acquisition");
+    },
+  });
+  const barrier = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 2));
+  const worker = new Worker(
+    `
+    const { parentPort, workerData } = require("node:worker_threads");
+    (async () => {
+      const { register } = await import(workerData.loader);
+      register();
+      const admission = await import(workerData.admission);
+      const { exchangeSqliteDatabaseAdmissions } = await import(workerData.relay);
+      const { openOpenClawAgentDatabase } = await import(workerData.agentDb);
+      const { claimContinuationEffectOperation } = await import(workerData.ledger);
+      const { rebindCarriedDeliveryAdoptionTurn } = await import(workerData.adoption);
+      const barrier = new Int32Array(workerData.barrier);
+      const exchange = (callback) => admission.withSqliteDatabaseAdmissionExchange(
+        (records, location, create, observed) =>
+          exchangeSqliteDatabaseAdmissions(workerData.port, records, location, create, observed),
+        callback);
+      exchange(() => {
+        const handle = openOpenClawAgentDatabase({ agentId: workerData.agentId, env: workerData.env });
+        if (workerData.pauseBeforeWrite) {
+          Atomics.store(barrier, 0, ${PAUSED});
+          Atomics.notify(barrier, 0);
+          while (Atomics.load(barrier, 1) !== ${RESUMED}) {
+            Atomics.wait(barrier, 1, 0, 1000);
+          }
+          Atomics.store(barrier, 0, 0);
+          Atomics.store(barrier, 1, 0);
+        }
+        if (workerData.pause) {
+          handle.db.function("custody_gate_pause", () => {
+            Atomics.store(barrier, 0, ${PAUSED});
+            Atomics.notify(barrier, 0);
+            while (Atomics.load(barrier, 1) !== ${RESUMED}) {
+              Atomics.wait(barrier, 1, 0, 1000);
+            }
+            if (workerData.exitBeforeSettle) {
+              process.exit(0);
+            }
+            return 0;
+          });
+          handle.db.exec(
+            "CREATE TEMP TRIGGER custody_gate_pause AFTER INSERT ON main.agent_turn_effect_inventory BEGIN SELECT custody_gate_pause(); END",
+          );
+        }
+        if (workerData.rebindEntryId) {
+          rebindCarriedDeliveryAdoptionTurn(handle.db, {
+            entryId: workerData.rebindEntryId,
+            turnRunId: workerData.turnRunId,
+            now: Date.now(),
+          });
+          return;
+        }
+        claimContinuationEffectOperation(handle.db, {
+          turnRunId: workerData.turnRunId,
+          entryIds: [workerData.turnRunId + "-entry"],
+          rootEntryIds: [workerData.turnRunId + "-entry"],
+          effectKind: "tool",
+          conflictScopeKey: "gate:" + workerData.turnRunId,
+          payloadDigestSha256: "0".repeat(64),
+          payloadJson: "{}",
+          now: Date.now(),
+        });
+      });
+      parentPort.postMessage({ ok: true });
+    })().catch((error) => { parentPort.postMessage({ ok: false, error: String(error && error.stack || error).slice(0, 2000) }); });
+  `,
+    {
+      eval: true,
+      execArgv: [],
+      workerData: {
+        env: params.root.env,
+        agentId: params.agentId,
+        turnRunId: params.turnRunId,
+        pause: params.pause,
+        pauseBeforeWrite: params.pauseBeforeWrite === true,
+        exitBeforeSettle: params.exitBeforeSettle === true,
+        rebindEntryId: params.rebindEntryId,
+        barrier: barrier.buffer,
+        port: relay.port,
+        loader: import.meta.resolve("tsx/esm/api"),
+        admission: new URL("../infra/sqlite-database-admission.ts", import.meta.url).href,
+        relay: new URL("../infra/sqlite-worker-database-admission-relay.ts", import.meta.url).href,
+        agentDb: new URL("./openclaw-agent-db.ts", import.meta.url).href,
+        ledger: new URL("./continuation-effect-ledger.ts", import.meta.url).href,
+        adoption: new URL("./continuation-lineage-adoption.ts", import.meta.url).href,
+      },
+      transferList: [relay.port],
+    },
+  );
+  trackSqliteDatabaseAdmissionWorker(worker);
+  const done = new Promise<{ ok: true } | { ok: false; error: string }>((resolve) => {
+    worker.once("message", resolve);
+    worker.once("exit", () => resolve({ ok: false, error: "exited" }));
+  });
+  return {
+    async paused() {
+      while (Atomics.load(barrier, 0) !== PAUSED) {
+        await Atomics.waitAsync(barrier, 0, Atomics.load(barrier, 0), 1000).value;
+      }
+    },
+    resume() {
+      Atomics.store(barrier, 1, RESUMED);
+      Atomics.notify(barrier, 1);
+    },
+    done: () => done,
+    async close() {
+      await worker.terminate();
+      await relay.finish();
     },
   };
 }
