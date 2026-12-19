@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentDefaultsSchema } from "./zod-schema.agent-defaults.js";
+import { OpenClawSchema } from "./zod-schema.js";
 
 /**
  * Continuation config Zod schema boundary tests.
@@ -305,5 +306,55 @@ describe("continuation config schema validation", () => {
     expect(parseContinuation({ orphanReapStaleCutoffMs: 0 }).success).toBe(false);
     expect(parseContinuation({ orphanReapStaleCutoffMs: -5 }).success).toBe(false);
     expect(parseContinuation({ orphanReapStaleCutoffMs: 1.5 }).success).toBe(false);
+  });
+});
+
+describe("continuation on PostgreSQL families (D16)", () => {
+  const continuationPath = ["agents", "defaults", "continuation", "enabled"];
+  const postgres = {
+    "every family": { engine: "postgres" as const },
+    "state only": { families: { state: { engine: "postgres" as const } } },
+    "agent only": { families: { agent: { engine: "postgres" as const } } },
+  };
+
+  it.each(Object.entries(postgres))(
+    "rejects explicit enablement when PostgreSQL is selected for %s",
+    (_label, database) => {
+      const result = OpenClawSchema.safeParse({
+        database,
+        agents: { entries: { main: {} }, defaults: { continuation: { enabled: true } } },
+      });
+      expect(result.success).toBe(false);
+      const issue = result.error?.issues.find(
+        (candidate) => candidate.path.join(".") === continuationPath.join("."),
+      );
+      expect(issue?.message).toMatch(
+        /^Continuation requires SQLite state and agent databases for now, and this config selects PostgreSQL for (state|agent|state and agent)\./u,
+      );
+      expect(issue?.message).toContain("openclaw database port --family");
+      expect(issue?.message).not.toMatch(/repair|settle/iu);
+    },
+  );
+
+  it.each(Object.entries(postgres))(
+    "accepts PostgreSQL for %s when continuation is unset or disabled",
+    (_label, database) => {
+      expect(OpenClawSchema.safeParse({ database }).success).toBe(true);
+      expect(
+        OpenClawSchema.safeParse({
+          database,
+          agents: { entries: { main: {} }, defaults: { continuation: { enabled: false } } },
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it("accepts explicit enablement on SQLite, including a PostgreSQL plugin family", () => {
+    expect(
+      OpenClawSchema.safeParse({
+        database: { families: { workboard: { engine: "postgres" } } },
+        agents: { entries: { main: {} }, defaults: { continuation: { enabled: true } } },
+      }).success,
+    ).toBe(true);
   });
 });

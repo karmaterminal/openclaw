@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { listAgentEntries } from "../agents/agent-roster.js";
+import {
+  listDatabaseEngineStores,
+  selectDatabaseEngine,
+} from "../infra/database-engine/registry.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
 import type { OpenClawConfig } from "./types.openclaw.js";
 import { OpenClawSchemaShape } from "./zod-schema.root-shape.js";
@@ -41,6 +45,27 @@ export const OpenClawSchema = z.strictObject(OpenClawSchemaShape).superRefine((c
           message: `Unknown agent id "${agentId}" (not in agents.entries).`,
         });
       }
+    }
+  }
+
+  if (cfg.agents?.defaults?.continuation?.enabled === true) {
+    const families = listDatabaseEngineStores()
+      .filter(
+        (store) =>
+          (store.id === "state" || store.id === "agent") &&
+          selectDatabaseEngine(store, cfg) === "postgres",
+      )
+      .map((store) => store.id);
+    if (families.length > 0) {
+      const named = families.join(" and ");
+      const ports = families
+        .map((family) => `\`openclaw database port --family ${family} --to sqlite\``)
+        .join(" and ");
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["agents", "defaults", "continuation", "enabled"],
+        message: `Continuation requires SQLite state and agent databases for now, and this config selects PostgreSQL for ${named}. Remove agents.defaults.continuation.enabled (or set it to false) to run on PostgreSQL without continuation (startup still checks that no continuation work is recorded), or port ${named} to SQLite with ${ports}.`,
+      });
     }
   }
 
