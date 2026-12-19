@@ -9,6 +9,13 @@ import {
 } from "../infra/database-engine/context.js";
 import { assertDatabasePortStartupAllowed } from "../infra/database-port-recovery.js";
 import { setGatewayCredentialEnvKeys } from "../infra/host-env-security.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
+import {
+  assertContinuationEnablementAllowed,
+  installContinuationEngineGate,
+} from "../state/continuation-engine-gate.js";
+
+const log = createSubsystemLogger("gateway/database-engine");
 
 export async function installGatewayDatabaseEngine(
   snapshot?: ConfigFileSnapshot,
@@ -29,6 +36,22 @@ export async function installGatewayDatabaseEngine(
       }));
     selected = await resolveDatabaseEngineSelection(source.config);
     installDatabaseEngineSelection(selected);
+  }
+  const gate = installContinuationEngineGate(selected);
+  if (!gate.available) {
+    const config =
+      snapshot?.config ??
+      (
+        await readConfigFileSnapshot({
+          observe: false,
+          isolateEnv: true,
+          pluginValidation: "core-only",
+        })
+      ).config;
+    assertContinuationEnablementAllowed(gate, config);
+    log.info(
+      `continuation unavailable: PostgreSQL ${gate.families.join(" and ")}; ordinary work runs after the startup custody check`,
+    );
   }
   setGatewayCredentialEnvKeys(
     "database.postgres.connection",

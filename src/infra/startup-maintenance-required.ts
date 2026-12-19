@@ -11,6 +11,7 @@ const maintenanceReasons = {
   "legacy-cron-run-logs": "cron run history migration",
   "legacy-workspace": "workspace setup state migration",
   "legacy-session-store": "session store migration",
+  "continuation-open-work": "recorded continuation work settled on SQLite",
 } as const;
 
 export class StartupMaintenanceRequiredError extends Error {

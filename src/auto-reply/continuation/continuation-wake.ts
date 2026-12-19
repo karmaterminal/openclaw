@@ -31,6 +31,7 @@ import {
 } from "../../infra/system-events.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
+import { isContinuationEngineGated } from "../../state/continuation-engine-gate.js";
 import {
   acquireAgentDeliveryLease,
   commitDeliveryAdoptionInAgentDatabase,
@@ -94,6 +95,12 @@ function resolveContinuationWakeTrigger(reason: string): ContinuationTrigger | u
  */
 export function requestContinuationWake(request: ContinuationWakeRequest): void {
   if (request.deliveryIds.length === 0) {
+    return;
+  }
+  if (isContinuationEngineGated()) {
+    log.warn(
+      `[continuation:wake-refused-engine-gated] session=${request.sessionKey} deliveries=${request.deliveryIds.length}`,
+    );
     return;
   }
   const agentId = resolveAgentIdFromSessionKey(request.sessionKey, request.agentId);

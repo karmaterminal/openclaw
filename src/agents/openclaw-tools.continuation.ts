@@ -1,6 +1,7 @@
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { isCronRunSessionKey } from "../sessions/session-key-utils.js";
+import { isContinuationEngineGated } from "../state/continuation-engine-gate.js";
 import { gateAgentToolExecution } from "./agent-tool-availability.js";
 import type { ContinuationRunToolOptions } from "./openclaw-tools.continuation.types.js";
 import type { OpenClawToolsOptions } from "./openclaw-tools.types.js";
@@ -22,7 +23,10 @@ export function createOpenClawContinuationTools(
       runId?: string;
     },
 ): AnyAgentTool[] {
-  if (options.config?.agents?.defaults?.continuation?.enabled !== true) {
+  if (
+    options.config?.agents?.defaults?.continuation?.enabled !== true ||
+    isContinuationEngineGated()
+  ) {
     return [];
   }
   if (options.disableContinuationTools === true) {

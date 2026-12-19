@@ -10,6 +10,7 @@
 
 import { getRuntimeConfig, getRuntimeConfigSnapshot } from "../../config/config.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
+import { isContinuationEngineGated } from "../../state/continuation-engine-gate.js";
 import type { ContinuationRuntimeConfig } from "./types.js";
 
 const DEFAULT_CONTINUATION_DELAY_MS = 15_000;
@@ -97,7 +98,7 @@ export function resolveContinuationRuntimeConfig(
   );
 
   return {
-    enabled: continuation?.enabled === true,
+    enabled: continuation?.enabled === true && !isContinuationEngineGated(),
     defaultDelayMs: clampNonNegativeDelayMs(
       continuation?.defaultDelayMs,
       DEFAULT_CONTINUATION_DELAY_MS,

@@ -1,3 +1,4 @@
+import { isContinuationEngineGated } from "../../state/continuation-engine-gate.js";
 // Continuation (karmaterminal): /continuations lists the session's live continuation elections and
 // cancels the ones the owner names: the explicit "stop the search" that /new and /reset never
 // perform implicitly.
@@ -340,6 +341,9 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
     ownerOnly: (_params, match) => match.action === "cancel" || match.action === "reconcile",
   },
   async (params, { action, recordIds }) => {
+    if (isContinuationEngineGated()) {
+      return commandReply("⚠️ Continuation is unavailable on PostgreSQL.");
+    }
     const sessionKey = resolveCommandSourceSessionKey(params);
     if (!sessionKey) {
       return commandReply("⚠️ Missing session key.");

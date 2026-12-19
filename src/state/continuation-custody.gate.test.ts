@@ -6,7 +6,10 @@ import {
   retireSqliteDatabaseAdmissionForPath,
   revokeSqliteDatabaseAdmissionsForPath,
 } from "../infra/sqlite-database-admission.js";
-import { evaluateContinuationCustodyPresence } from "./continuation-custody-presence.js";
+import {
+  ContinuationCustodyWriteRefusedError,
+  evaluateContinuationCustodyPresence,
+} from "./continuation-custody-presence.js";
 import {
   adoptWithW1,
   createCustodyGateRoot,
@@ -19,6 +22,7 @@ import {
   type CustodyWriterWorker,
 } from "./continuation-custody.gate.test-support.js";
 import { claimContinuationEffectOperation } from "./continuation-effect-ledger.js";
+import { installContinuationEngineGate } from "./continuation-engine-gate.js";
 import { rebindCarriedDeliveryAdoptionTurn } from "./continuation-lineage-adoption.js";
 import {
   runAgentContinuationCustodyBoot,
@@ -30,6 +34,7 @@ const readers: CustodyReaderWorker[] = [];
 const writers: CustodyWriterWorker[] = [];
 const parked: ParkedCustodyCheck[] = [];
 afterEach(async () => {
+  installContinuationEngineGate({ effectiveEngines: { state: "sqlite", agent: "sqlite" } });
   for (const reader of readers.splice(0)) {
     await reader.close();
   }
@@ -392,5 +397,41 @@ describe("custody gate (design v6 §11.1)", () => {
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-s1", env: root.env }).verdict,
     ).toBe("present");
+  });
+
+  it("N22: gated A0 refuses an ADD on a proven-absent store, end-bumps first, and lets a REMOVE run", async () => {
+    const root = await gateRoot(["a", "b"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-r",
+      entryId: "e1",
+    });
+    const worker = startReader({
+      hint: { turnRunId: "turn-k", env: root.env },
+      pauseAfterLocations: [a.path],
+    });
+    await worker.paused();
+    installContinuationEngineGate({ effectiveEngines: { state: "postgres", agent: "sqlite" } });
+    let refusal: unknown;
+    try {
+      claimTurnWithW3(a.db, "turn-k");
+    } catch (error) {
+      refusal = error;
+    }
+    worker.resume();
+    expect(await worker.verdict()).toMatchObject({ verdict: "unknown", reason: "stale_epoch" });
+    expect(refusal).toBeInstanceOf(ContinuationCustodyWriteRefusedError);
+    expect(refusal).toMatchObject({ reason: "continuation_engine_gated" });
+    expect(a.db.prepare("SELECT COUNT(*) AS count FROM agent_turn_effect_inventory").get()).toEqual(
+      { count: 0 },
+    );
+    settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-r", runTerminal: true });
+    expect(
+      a.db
+        .prepare("SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e1'")
+        .get(),
+    ).not.toEqual({ dispatch_state: "not_sent" });
   });
 });

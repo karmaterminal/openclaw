@@ -15,6 +15,7 @@ import type { GatewayContextResolver } from "../../gateway/server-methods/types.
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
+import { isContinuationEngineGated } from "../../state/continuation-engine-gate.js";
 import {
   allocateGatewayContinuationBootEpoch,
   completeContinuationBootFenceGate,
@@ -127,6 +128,17 @@ export async function runContinuationCustodyBoot(params: {
   admit?: <T>(step: () => Promise<T>) => Promise<T>;
 }): Promise<ContinuationCustodyBootSummary> {
   const admit = params.admit ?? (<T>(step: () => Promise<T>) => step());
+  if (isContinuationEngineGated()) {
+    completeContinuationBootFenceGate();
+    return {
+      pruned: 0,
+      orphansReaped: 0,
+      delegates: { sessions: 0, dispatched: 0, rejected: 0 },
+      awaitingNextCompactionRequeued: 0,
+      postCompaction: { sessions: 0, dispatched: 0, failed: 0 },
+      work: { sessions: 0, dispatched: 0, failed: 0, reaped: 0, terminalNotices: 0 },
+    };
+  }
   try {
     // 1. Phase A: hydrate the projection from one committed read, unless a
     //    custody mutation already ran it.
