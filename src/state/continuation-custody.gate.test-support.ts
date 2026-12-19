@@ -381,3 +381,81 @@ export function startCustodyWriterWorker(params: {
     },
   };
 }
+
+const VERDICT_CODES = ["absent", "present", "unknown"] as const;
+
+export type ParkedCustodyCheck = {
+  ready(): Promise<void>;
+  install(db: DatabaseSync, trigger: string): void;
+  verdict(): Promise<ContinuationCustodyVerdict["verdict"]>;
+  close(): Promise<void>;
+};
+
+export function parkWriterForCustodyCheck(
+  hint: ContinuationCustodyPresenceHint,
+): ParkedCustodyCheck {
+  const shared = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 3));
+  const worker = new Worker(
+    `
+    const { workerData } = require("node:worker_threads");
+    (async () => {
+      const { register } = await import(workerData.loader);
+      register();
+      const presence = await import(workerData.presence);
+      const shared = new Int32Array(workerData.shared);
+      Atomics.store(shared, 2, 1);
+      Atomics.notify(shared, 2);
+      while (Atomics.load(shared, 0) !== 1) {
+        Atomics.wait(shared, 0, 0, 1000);
+      }
+      const verdict = presence.evaluateContinuationCustodyPresence(workerData.hint).verdict;
+      Atomics.store(shared, 1, ${JSON.stringify(VERDICT_CODES)}.indexOf(verdict) + 1);
+      Atomics.notify(shared, 1);
+    })();
+  `,
+    {
+      eval: true,
+      execArgv: [],
+      workerData: {
+        hint,
+        shared: shared.buffer,
+        loader: import.meta.resolve("tsx/esm/api"),
+        presence: new URL("./continuation-custody-presence.ts", import.meta.url).href,
+      },
+    },
+  );
+  const ready = (async () => {
+    while (Atomics.load(shared, 2) !== 1) {
+      await Atomics.waitAsync(shared, 2, 0, 1000).value;
+    }
+  })();
+  let parked = false;
+  return {
+    ready: () => ready,
+    install(db, trigger) {
+      db.function("custody_gate_check", () => {
+        if (parked) {
+          return 0;
+        }
+        parked = true;
+        Atomics.store(shared, 0, 1);
+        Atomics.notify(shared, 0);
+        while (Atomics.load(shared, 1) === 0) {
+          Atomics.wait(shared, 1, 0, 1000);
+        }
+        return 0;
+      });
+      db.exec(
+        `CREATE TEMP TRIGGER custody_gate_check ${trigger} BEGIN SELECT custody_gate_check(); END`,
+      );
+    },
+    async verdict() {
+      await ready;
+      const code = Atomics.load(shared, 1);
+      return VERDICT_CODES[code - 1] ?? "absent";
+    },
+    async close() {
+      await worker.terminate();
+    },
+  };
+}

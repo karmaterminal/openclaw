@@ -10,6 +10,8 @@ import { evaluateContinuationCustodyPresence } from "./continuation-custody-pres
 import {
   adoptWithW1,
   createCustodyGateRoot,
+  parkWriterForCustodyCheck,
+  type ParkedCustodyCheck,
   startCustodyReaderWorker,
   startCustodyWriterWorker,
   type CustodyGateRoot,
@@ -18,16 +20,24 @@ import {
 } from "./continuation-custody.gate.test-support.js";
 import { claimContinuationEffectOperation } from "./continuation-effect-ledger.js";
 import { rebindCarriedDeliveryAdoptionTurn } from "./continuation-lineage-adoption.js";
+import {
+  runAgentContinuationCustodyBoot,
+  settleAdoptedContinuationTurnOnFinish,
+} from "./continuation-settlement-boot.js";
 
 const roots: CustodyGateRoot[] = [];
 const readers: CustodyReaderWorker[] = [];
 const writers: CustodyWriterWorker[] = [];
+const parked: ParkedCustodyCheck[] = [];
 afterEach(async () => {
   for (const reader of readers.splice(0)) {
     await reader.close();
   }
   for (const writer of writers.splice(0)) {
     await writer.close();
+  }
+  for (const check of parked.splice(0)) {
+    await check.close();
   }
   for (const root of roots.splice(0)) {
     root.close();
@@ -258,5 +268,129 @@ describe("custody gate (design v6 §11.1)", () => {
     expect(await root.reload(c.path)).toBe(true);
     worker.resume();
     expect(await worker.verdict()).toEqual({ verdict: "present", agentId: "c" });
+  });
+
+  async function parkedCheck(hint: Parameters<typeof parkWriterForCustodyCheck>[0]) {
+    const check = parkWriterForCustodyCheck(hint);
+    parked.push(check);
+    await check.ready();
+    return check;
+  }
+
+  it("G1 W1: a reader on another thread never reads ABSENT inside the adoption commit", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    const check = await parkedCheck({ turnRunId: "turn-k", env: root.env });
+    check.install(a.db, "AFTER INSERT ON main.agent_delivery_adoptions");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    expect(await check.verdict()).toBe("unknown");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W2: a reader never reads ABSENT for the new turn inside the carried rebind", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    const check = await parkedCheck({ turnRunId: "turn-k2", env: root.env });
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    rebindCarriedDeliveryAdoptionTurn(a.db, {
+      entryId: "e1",
+      turnRunId: "turn-k2",
+      now: Date.now(),
+    });
+    expect(await check.verdict()).toBe("unknown");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k2", env: root.env }).verdict,
+    ).toBe("present");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("absent");
+  });
+
+  it("G1 W3: a reader never reads ABSENT inside the effect claim", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    const check = await parkedCheck({ turnRunId: "turn-k", env: root.env });
+    check.install(a.db, "AFTER INSERT ON main.agent_turn_effect_inventory");
+    claimTurnWithW3(a.db, "turn-k");
+    expect(await check.verdict()).toBe("unknown");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W4: a reader never reads ABSENT for the fresh executor inside the boot rebind", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    const check = await parkedCheck({ turnRunId: "turn-fresh", env: root.env });
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    runAgentContinuationCustodyBoot(a.db, {
+      currentBootEpoch: 2,
+      createFreshTurnRunId: () => "turn-fresh",
+      hasRunTerminalMarker: () => false,
+    });
+    expect(await check.verdict()).toBe("unknown");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-fresh", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W8/W10: settlement keeps refusing inside the transaction and publishes the proven removal", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    const hint = { agentId: "a", sessionKey: "agent:a:main", env: root.env };
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-k", runTerminal: true });
+    expect(await check.verdict()).not.toBe("absent");
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("C4: a host removal never publishes over a worker addition that the host has not loaded", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:s2",
+      turnRunId: "turn-s2",
+      entryId: "e2",
+    });
+    const addition = startWriter({ root, agentId: "a", turnRunId: "turn-s1", pause: false });
+    expect(await addition.done()).toEqual({ ok: true });
+    settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-s2", runTerminal: true });
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-s1", env: root.env }).verdict,
+    ).not.toBe("absent");
+    await root.reload(a.path);
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-s1", env: root.env }).verdict,
+    ).toBe("present");
   });
 });
