@@ -2,6 +2,7 @@ import { threadId } from "node:worker_threads";
 import { resolveStateDir } from "../config/state-dir.js";
 import { captureGatewayStateOwner } from "../infra/gateway-state-owner.js";
 import {
+  isSqliteDatabaseAdmissionFactCurrent,
   isSqliteDatabaseAdmissionRetired,
   readSqliteDatabaseFactRevision,
   type Admission,
@@ -16,6 +17,7 @@ import {
 import {
   hasOtherSqliteDatabaseGuardedWriter,
   isSqliteDatabaseGuardedEpochExhausted,
+  isSqliteDatabaseGuardedFactValue,
   onSqliteDatabaseGuardInvalidated,
   readSqliteDatabaseGuardedEpoch,
   readSqliteDatabaseGuardedWriterDepth,
@@ -74,6 +76,18 @@ function retainRecord(location: string): Admission | undefined {
   }
   const record = peekSqliteDatabaseAdmissionRecordForPath(location);
   return record && !isSqliteDatabaseAdmissionRetired(record) ? record : undefined;
+}
+
+function hasCurrentSnapshot(location: string): boolean {
+  const record = peekSqliteDatabaseAdmissionRecordForPath(location);
+  const fact = record?.facts.get(CONTINUATION_CUSTODY_SNAPSHOT_KEY.name);
+  return (
+    record !== undefined &&
+    fact !== undefined &&
+    isSqliteDatabaseAdmissionFactCurrent(record, fact) &&
+    isSqliteDatabaseGuardedFactValue(fact.value) &&
+    fact.value.guardedEpoch === readSqliteDatabaseGuardedEpoch(record)
+  );
 }
 
 function quiescent(record: Admission): boolean {
@@ -290,7 +304,9 @@ export function scheduleContinuationCustodyRosterLoad(): Promise<boolean> {
       return false;
     }
     const results = await Promise.all(
-      [...loads.stores.keys()].map((location) => scheduleContinuationCustodyStoreLoad(location)),
+      [...loads.stores.keys()]
+        .filter((location) => !hasCurrentSnapshot(location))
+        .map((location) => scheduleContinuationCustodyStoreLoad(location)),
     );
     return results.every(Boolean);
   });

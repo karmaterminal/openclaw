@@ -243,4 +243,20 @@ describe("custody gate (design v6 §11.1)", () => {
     worker.resume();
     expect(await worker.verdict()).toEqual({ verdict: "present", agentId: "a" });
   });
+
+  it("G3: a store registered and given K inside the window refuses from a retry over the new roster", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    const worker = startReader({
+      hint: { turnRunId: "turn-k", env: root.env },
+      pauseAfterLocations: [a.path],
+    });
+    await worker.paused();
+    const c = root.store("c");
+    claimTurnWithW3(c.db, "turn-k");
+    expect(await root.reloadRoster()).toBe(true);
+    expect(await root.reload(c.path)).toBe(true);
+    worker.resume();
+    expect(await worker.verdict()).toEqual({ verdict: "present", agentId: "c" });
+  });
 });

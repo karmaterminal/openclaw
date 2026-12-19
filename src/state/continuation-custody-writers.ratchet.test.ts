@@ -215,6 +215,18 @@ describe("continuation custody writer ratchet (G0, design v6 §11.1)", () => {
 
   it("(a) registers every production statement that writes the roster table", () => {
     expect(statementSites([rosterTable])).toEqual(registeredRosterStatements.toSorted());
+    const rosterBrackets: Record<string, number> = {
+      "src/infra/update-candidate-state.ts": 1,
+      "src/state/openclaw-agent-db-path-repair.ts": 1,
+      "src/state/openclaw-agent-db-registry.ts": 3,
+      "src/state/openclaw-state-db-schema-repair.ts": 1,
+    };
+    for (const file of new Set(registeredRosterStatements.map((site) => site.split(":")[0]!))) {
+      expect(
+        [...sources.get(file)!.matchAll(/openContinuationCustodyRosterBracket\(/gu)].length,
+        `${file} brackets each roster write`,
+      ).toBe(rosterBrackets[file]);
+    }
   });
 
   it("(b) registers every production SQL site with a computed table name and its coverage class", () => {

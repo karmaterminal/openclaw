@@ -6,6 +6,7 @@ import { getCanonicalSqliteTableNames } from "../infra/sqlite-schema-contract.js
 import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { extractSqliteTableSchema, quoteSqliteIdentifier } from "../infra/sqlite-schema-sql.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
+import { openContinuationCustodyRosterBracket } from "./continuation-custody-presence.js";
 import {
   canRepairLegacyAuditEventsSchema,
   hasCanonicalAuditEventsSchema,
@@ -287,6 +288,7 @@ export function migrateAgentDatabaseRelativePaths(
   if (previousVersion >= 9 || !tableExists(db, "agent_databases")) {
     return { relativized: 0, reanchored: [], deleted: [], preserved: 0 };
   }
+  openContinuationCustodyRosterBracket(db);
   const rows = db.prepare("SELECT agent_id, path FROM agent_databases").all();
   const updatePath = db.prepare(
     "UPDATE agent_databases SET path = ? WHERE agent_id = ? AND path = ?",

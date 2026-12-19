@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { resolveDaemonRuntimePinStorePath } from "../daemon/runtime-pin-paths.js";
 import { listDefaultAgentDatabasePaths } from "../state/agent-database-path-discovery.js";
+import { openContinuationCustodyRosterBracket } from "../state/continuation-custody-presence.js";
 import {
   migrateCronDefaultStoreIdentity,
   resolveLegacyCronDefaultStoreKey,
@@ -650,6 +651,7 @@ export async function snapshotUpdateCandidateState(
             executeSqliteQuerySync(db, queries.deleteFrom(table));
           }
         }
+        openContinuationCustodyRosterBracket(db);
         for (const { stored, source } of collectRegisteredPaths(db, shared, files)) {
           const rebound = targetPath(source);
           const reboundStored = path.relative(input.targetStateDir, rebound);

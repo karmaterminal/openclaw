@@ -8,6 +8,7 @@ import {
   assertAgentDeletionPathFence,
   prepareAgentDeletionPathFence,
 } from "./agent-deletion-journal.js";
+import { openContinuationCustodyRosterBracket } from "./continuation-custody-presence.js";
 import {
   OPENCLAW_AGENT_SCHEMA_VERSION,
   type OpenClawAgentDatabaseRegistrationObserver,
@@ -99,6 +100,7 @@ export function registerOpenClawAgentDatabase(
       assertAgentDeletionPathFence(database, deletionFence);
       const storedPath = resolveRegisteredAgentDatabaseStoredPath(database, params);
       const db = getNodeSqliteKysely<OpenClawAgentRegistryDatabase>(database.db);
+      openContinuationCustodyRosterBracket(database.db);
       executeSqliteQuerySync(
         database.db,
         db
@@ -166,6 +168,7 @@ export function unregisterOpenClawAgentDatabase(params: {
       const storedPath = resolveRegisteredAgentDatabaseStoredPath(database, params);
       const matchingPaths = [...new Set([storedPath, params.path, path.resolve(params.path)])];
       const db = getNodeSqliteKysely<OpenClawAgentRegistryDatabase>(database.db);
+      openContinuationCustodyRosterBracket(database.db);
       executeSqliteQuerySync(
         database.db,
         db
@@ -192,6 +195,7 @@ export function unregisterOpenClawAgentDatabases(params: {
   };
   const removedPaths = runOpenClawStateWriteTransaction((database) => {
     const db = getNodeSqliteKysely<OpenClawAgentRegistryDatabase>(database.db);
+    openContinuationCustodyRosterBracket(database.db);
     const removed = executeSqliteQuerySync(
       database.db,
       db.deleteFrom("agent_databases").where("agent_id", "=", params.agentId).returning("path"),

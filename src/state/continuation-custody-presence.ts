@@ -593,6 +593,54 @@ export function openContinuationCustodyAddition(
   stageKeys(db, state.pending, keys);
 }
 
+export function openContinuationCustodyUnscopedBracket(record: Admission): () => void {
+  const entered = enterSqliteDatabaseGuardedWrite(record);
+  bumpSqliteDatabaseGuardedEpoch(record);
+  custody.openUnscoped.set(record, (custody.openUnscoped.get(record) ?? 0) + 1);
+  let settled = false;
+  return () => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    const remaining = (custody.openUnscoped.get(record) ?? 1) - 1;
+    if (remaining > 0) {
+      custody.openUnscoped.set(record, remaining);
+    } else {
+      custody.openUnscoped.delete(record);
+    }
+    if (entered) {
+      leaveSqliteDatabaseGuardedWrite(record);
+    }
+    invalidateSqliteDatabaseGuard(record, "unscoped-write");
+  };
+}
+
+const rosterBrackets = new WeakMap<SqliteRootTransactionScope, Set<Admission>>();
+
+export function openContinuationCustodyRosterBracket(db: EngineConnection): void {
+  const record = readSqliteDatabaseAdmissionRecord(db);
+  if (!record) {
+    return;
+  }
+  const scope = readSqliteRootTransactionScope(db);
+  if (!scope) {
+    invalidateSqliteDatabaseGuard(record, "unscoped-write");
+    return;
+  }
+  let open = rosterBrackets.get(scope);
+  if (!open) {
+    open = new Set();
+    rosterBrackets.set(scope, open);
+  }
+  if (open.has(record)) {
+    return;
+  }
+  open.add(record);
+  const settle = openContinuationCustodyUnscopedBracket(record);
+  stageSqliteRootTransactionState(db, { commit: settle, rollback: settle, unknown: settle });
+}
+
 export function proveContinuationCustodyRemoval(
   db: EngineConnection,
   writer: ContinuationCustodyWriterId,

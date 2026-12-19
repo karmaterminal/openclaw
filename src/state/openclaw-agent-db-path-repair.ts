@@ -8,6 +8,7 @@ import { resolveSqliteDatabaseFilePaths } from "../infra/sqlite-files.js";
 import { admitSqliteSchema } from "../infra/sqlite-schema-facts.js";
 import { readMainTableList } from "../infra/sqlite-strict.js";
 import { readActiveUpdateRun } from "../infra/update-run-read.kernel.js";
+import { openContinuationCustodyRosterBracket } from "./continuation-custody-presence.js";
 import type { OpenClawStateDatabase } from "./openclaw-state-db-contract.js";
 import { assertOpenClawStateDatabaseForMaintenance } from "./openclaw-state-db-maintenance.js";
 import type { AgentDatabases, DB } from "./openclaw-state-db.generated.js";
@@ -69,6 +70,7 @@ export function repairOpenClawAgentDatabasePaths(
   }
 
   const queries = getNodeSqliteKysely<Pick<DB, "agent_databases">>(db);
+  openContinuationCustodyRosterBracket(db);
   const { repairs, pending } = planOpenClawAgentDatabasePathRepairs(
     database.path,
     executeSqliteQuerySync(
