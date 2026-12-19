@@ -64,6 +64,63 @@ function assertDatabasePortReservedIncognitoKeysRepaired(params: {
   }
 }
 
+class DatabasePortOpenContinuationWorkError extends DatabasePortError {
+  readonly code = "OPEN_CONTINUATION_WORK";
+
+  constructor(found: readonly string[]) {
+    super(
+      `Database port found open continuation work (${found.join("; ")}). Continuation requires SQLite for now and PostgreSQL would strand it: start the Gateway on SQLite so continuation settles it, then retry.`,
+    );
+  }
+}
+
+const openContinuationWork = {
+  state: [
+    {
+      table: "continuation_records",
+      where: "status IN ('queued', 'running') OR terminal_notice_pending IS NOT NULL",
+    },
+  ],
+  agent: [
+    {
+      table: "agent_delivery_adoptions",
+      where: "dispatch_state IN ('not_sent', 'uncertain')",
+    },
+    { table: "agent_turn_effect_inventory", where: "sealed = 0" },
+    { table: "agent_interrupted_obligations", where: "disposition = 'open_interrupted'" },
+  ],
+} as const;
+
+function assertDatabasePortContinuationWorkSettled(paths: readonly string[]): void {
+  const found: string[] = [];
+  for (const pathname of paths) {
+    if (readBackupEngine(pathname).engine !== "sqlite") {
+      continue;
+    }
+    using db = openSqliteReadOnlyDatabase(pathname);
+    admitSqliteSchema(db);
+    const tables = getAdmittedSqliteSchemaFacts(db)!.tables;
+    const relations = statePortProvider.matchesSqlite(tables)
+      ? openContinuationWork.state
+      : agentPortProvider.matchesSqlite(tables)
+        ? openContinuationWork.agent
+        : [];
+    for (const { table, where } of relations) {
+      if (!tables.has(table)) {
+        continue;
+      }
+      const row = db.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE ${where}`).get();
+      const count = Number(row?.count ?? 0);
+      if (count > 0) {
+        found.push(`${pathname}: ${table} ${count}`);
+      }
+    }
+  }
+  if (found.length > 0) {
+    throw new DatabasePortOpenContinuationWorkError(found);
+  }
+}
+
 export function inspectDatabasePortSources(
   ctx: Context,
   config: OpenClawConfig,
@@ -96,6 +153,7 @@ export function inspectDatabasePortSources(
           paths: all,
           includeAgents: !ctx.family || ctx.family === "agent",
         });
+        assertDatabasePortContinuationWorkSettled(all);
       }
       return { all, owner };
     },
