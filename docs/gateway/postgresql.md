@@ -1050,6 +1050,12 @@ matching artifacts together. Recovery after a floor-raising migration requires
 the preimage and a compatible binary; reinstalling an older package does not undo
 an in-place migration.
 
+Continuation requires SQLite for now, so PostgreSQL state and agent stores carry
+no continuation tables. A store that still has them from an earlier build drops
+them only when they are empty. If any continuation row remains, startup refuses
+before serving, changes nothing, and names the repair: reverse-port the family to
+SQLite with `openclaw database port --to sqlite`.
+
 `--no-restart` defers Gateway-start migrations until the next actual Gateway
 start.
 

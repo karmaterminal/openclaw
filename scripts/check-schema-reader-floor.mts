@@ -201,7 +201,7 @@ async function importBaseModules(
             "src/state/postgres-schema.generated/agent-runtime.ts",
             "src/state/postgres-schema.generated/agent-search-runtime.ts",
           ]
-        : []),
+        : ["src/state/postgres-schema.generated/runtime.ts"]),
     ]),
   ];
   const copies = new Map(

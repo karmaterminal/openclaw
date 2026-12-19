@@ -5,6 +5,7 @@ import { AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION } from "./openclaw-agent-cont
 import { publishAgentSchemaMetadata } from "./openclaw-agent-db-metadata.js";
 import type { DB as OpenClawAgentKyselyDatabase } from "./openclaw-agent-db.generated.js";
 import { AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION } from "./openclaw-agent-recipient-authority-schema.js";
+import { AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { ensureColumn, tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
 
 type OpenClawAgentMetadataDatabase = {
@@ -18,11 +19,13 @@ export function hasCurrentAgentSchemaMetadata(
   minReader = targetVersion,
 ): boolean {
   const strictFloorVersion =
-    targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-      ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-      : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-        ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-        : 0;
+    targetVersion >= AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+      ? AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+      : targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+        ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+        : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+          ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+          : 0;
   const strictFloor = strictFloorVersion > 0;
   const effectiveMinReader = strictFloor ? Math.max(minReader, strictFloorVersion) : minReader;
   const lowerFloor = effectiveMinReader < targetVersion;
@@ -55,11 +58,13 @@ export function persistAgentSchemaMetadata(
   minReader = targetVersion,
 ): void {
   const strictFloorVersion =
-    targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-      ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-      : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-        ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-        : 0;
+    targetVersion >= AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+      ? AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+      : targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+        ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+        : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+          ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+          : 0;
   const strictFloor = strictFloorVersion > 0;
   const effectiveMinReader = strictFloor ? Math.max(minReader, strictFloorVersion) : minReader;
   const lowerFloor = effectiveMinReader < targetVersion;

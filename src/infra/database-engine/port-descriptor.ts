@@ -152,7 +152,8 @@ export function inspectSqlitePortSchema(
       .limit(1);
     if (executeSqliteQueryTakeFirstSync(db, query)) {
       throw new DatabasePortDataError(
-        `Retained table ${table} contains rows; preserve this store on SQLite and archive the retired data through its owner before retrying the port`,
+        descriptor.retainedSqliteTableRefusal?.(table) ??
+          `Retained table ${table} contains rows; preserve this store on SQLite and archive the retired data through its owner before retrying the port`,
       );
     }
   }

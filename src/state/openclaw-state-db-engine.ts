@@ -6,6 +6,7 @@ import {
   getPostgresPhysicalFacts,
   requireNativeDatabaseFile,
 } from "../infra/database-engine/physical-facts.js";
+import type { PortDescriptor } from "../infra/database-engine/port-types.js";
 import { assertPostgresCatalog } from "../infra/database-engine/postgres-catalog.js";
 import {
   postgresIndexOrderingMigration,
@@ -25,6 +26,9 @@ import { stageSqliteTransactionState } from "../infra/sqlite-post-commit.js";
 import { captureSqliteSchemaFacts } from "../infra/sqlite-schema-admission.js";
 import { getAdmittedSqliteSchemaFacts } from "../infra/sqlite-schema-facts.js";
 import { VERSION } from "../version.js";
+import { STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "./continuation-postgres-retired-relations.js";
+import { continuationRetirementPostgresSql } from "./continuation-postgres-retirement.js";
+import { STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import {
   getStateRuntimeSchemaAdmission,
   publishStateRuntimeSchemaAdmission,
@@ -64,6 +68,7 @@ import {
 import { withPostgresSchemaAdmissionRetry } from "./openclaw-state-postgres-admission.js";
 import { writeStateSchemaContentVersion } from "./openclaw-state-schema-publication.js";
 import { statePostgresRuntime as runtime } from "./postgres-schema.generated/runtime.js";
+import { stateContinuationRetiredPostgresRuntime as retired } from "./postgres-schema.generated/state-continuation-retired-runtime.js";
 
 const recovery =
   "Use the matching OpenClaw version or restore the matching PostgreSQL schema and anchor.";
@@ -175,13 +180,35 @@ function statePostgresVersionSql(version: number): string {
           SET value_json = EXCLUDED.value_json, updated_at_ms = EXCLUDED.updated_at_ms;`;
 }
 
+let continuationRetirementPredecessor: (() => PortDescriptor) | undefined;
+
+/** The state port descriptor owner supplies the v43 layout the retirement step replaces. */
+export function provideStateContinuationRetirementPredecessor(create: () => PortDescriptor): void {
+  continuationRetirementPredecessor = create;
+}
+
 function createStatePostgresMigrations(): StoreSchema["postgresMigrations"] {
   const statePostgresSchema = {
     postgres: stateEngineSchema.postgres,
     postgresFragments: stateEngineSchema.postgresFragments,
   };
+  const statePostgresSchemaV43 = {
+    postgres: `${statePostgresSchema.postgres}\n${retired.eagerSql}`,
+    postgresFragments: [
+      ...statePostgresSchema.postgresFragments,
+      ...retired.fragments.map(
+        ({ id, tables, sql, dependencies, activation }): PostgresSchemaFragment => ({
+          id,
+          tables,
+          sql,
+          dependencies,
+          activation: activation === "version-additive" ? activation : "first-use",
+        }),
+      ),
+    ],
+  };
   const statePostgresSchemaV42 = {
-    ...statePostgresSchema,
+    ...statePostgresSchemaV43,
     postgres: withLegacyContinuationLineage(statePostgresSchema.postgres),
   };
   const statePostgresSchemaV41 = {
@@ -446,7 +473,7 @@ function createStatePostgresMigrations(): StoreSchema["postgresMigrations"] {
     {
       version: 43,
       fromSchema: statePostgresSchemaV42,
-      schema: statePostgresSchema,
+      schema: statePostgresSchemaV43,
       sql: `ALTER TABLE delivery_queue_entries ADD COLUMN owner_lineage_id text COLLATE "C";
         ALTER TABLE subagent_runs ADD COLUMN owner_lineage_id text COLLATE "C";
         ALTER TABLE continuation_records ADD COLUMN owner_lineage_id text COLLATE "C";
@@ -464,8 +491,19 @@ function createStatePostgresMigrations(): StoreSchema["postgresMigrations"] {
             ELSE terminal_notice_pending
           END
         WHERE obligation_state IS NULL;
-        ${stateContinuationLineagePostgresSql(statePostgresSchema.postgres)}
+        ${stateContinuationLineagePostgresSql(retired.eagerSql)}
         ${statePostgresVersionSql(43)}`,
+    },
+    {
+      version: STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+      minReader: STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+      fromSchema: statePostgresSchemaV43,
+      schema: statePostgresSchema,
+      sql: `${continuationRetirementPostgresSql(STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS)}
+        ${statePostgresVersionSql(STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION)}`,
+      get backup() {
+        return continuationRetirementPredecessor?.();
+      },
     },
   ];
 }

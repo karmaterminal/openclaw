@@ -52,11 +52,12 @@ export async function handleGatewayStartupMaintenance(error: unknown): Promise<b
   }
   const stop = `Stop the service with ${formatCliCommand("openclaw gateway stop")} (or its service owner), then`;
   const guidance =
-    maintenance.kind === "continuation-open-work"
+    maintenance.guidance ??
+    (maintenance.kind === "continuation-open-work"
       ? `${stop} port the PostgreSQL families back to SQLite with ${formatCliCommand("openclaw database port --to sqlite")} (or ${formatCliCommand("openclaw database port --family <family> --to sqlite")}), start the Gateway on SQLite so continuation settles the recorded work, then port to PostgreSQL again if wanted.`
       : reason === "a newer OpenClaw build"
         ? `${stop} restore your pre-update backup created with ${formatCliCommand("openclaw backup create")}, then start it again with ${formatCliCommand("openclaw gateway start")}. See https://docs.openclaw.ai/install/updating#rollback.`
-        : `${stop} run ${formatCliCommand("openclaw doctor --fix")}, then start it again with ${formatCliCommand("openclaw gateway start")}.`;
+        : `${stop} run ${formatCliCommand("openclaw doctor --fix")}, then start it again with ${formatCliCommand("openclaw gateway start")}.`);
   const report = (message: string) => withoutFileLogging(() => defaultRuntime.error(message));
   let parked = false;
   try {

@@ -16,14 +16,16 @@ const maintenanceReasons = {
 
 export class StartupMaintenanceRequiredError extends Error {
   readonly code = GATEWAY_STARTUP_MAINTENANCE_REQUIRED_REASON;
+  readonly guidance?: string;
 
   constructor(
     readonly kind: keyof typeof maintenanceReasons,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { guidance?: string },
   ) {
     super(message, options);
     this.name = "StartupMaintenanceRequiredError";
+    this.guidance = options?.guidance;
   }
 
   get reason(): string {

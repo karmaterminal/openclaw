@@ -30,6 +30,7 @@ export type PortDescriptor = PortSchema & {
   activeFragments?: readonly string[];
   selectSourceLayout?: (hasColumn: (table: string, column: string) => boolean) => PortDescriptor;
   retainedSqliteTables?: readonly string[];
+  retainedSqliteTableRefusal?: (table: string) => string | undefined;
   notes?: readonly string[];
   postgresPostData?: (namespace: string) => string;
   postgresSourcePostData?: (

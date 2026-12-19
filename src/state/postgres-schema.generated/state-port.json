@@ -92,10 +92,6 @@
       "identities": []
     },
     {
-      "name": "continuation_payload_transfers",
-      "identities": []
-    },
-    {
       "name": "cron_job_scratch",
       "identities": []
     },
@@ -105,10 +101,6 @@
     },
     {
       "name": "current_conversation_bindings",
-      "identities": []
-    },
-    {
-      "name": "delivery_adoption_receipts",
       "identities": []
     },
     {
@@ -230,22 +222,6 @@
     },
     {
       "name": "session_groups",
-      "identities": []
-    },
-    {
-      "name": "session_owner_heads",
-      "identities": []
-    },
-    {
-      "name": "session_owner_lineage_edges",
-      "identities": []
-    },
-    {
-      "name": "session_owner_lineage_members",
-      "identities": []
-    },
-    {
-      "name": "session_owner_transition_intents",
       "identities": []
     },
     {
@@ -384,11 +360,11 @@
   ],
   "preData": [
     0,
-    54098
+    51160
   ],
   "postData": [
-    54098,
-    71569
+    51160,
+    68301
   ],
   "sqliteRanges": [
     [
@@ -468,10 +444,6 @@
       20010
     ],
     [
-      103198,
-      103472
-    ],
-    [
       51319,
       51655
     ],
@@ -482,10 +454,6 @@
     [
       55492,
       56002
-    ],
-    [
-      102672,
-      103045
     ],
     [
       51782,
@@ -602,22 +570,6 @@
     [
       67863,
       68041
-    ],
-    [
-      100782,
-      101154
-    ],
-    [
-      102168,
-      102670
-    ],
-    [
-      101156,
-      101514
-    ],
-    [
-      101661,
-      102166
     ],
     [
       10599,
@@ -746,6 +698,30 @@
     [
       65623,
       66133
+    ],
+    [
+      103198,
+      103472
+    ],
+    [
+      102672,
+      103045
+    ],
+    [
+      100782,
+      101154
+    ],
+    [
+      102168,
+      102670
+    ],
+    [
+      101156,
+      101514
+    ],
+    [
+      101661,
+      102166
     ],
     [
       625,
@@ -1722,74 +1698,6 @@
       "postData": [
         1808,
         2093
-      ]
-    },
-    {
-      "id": "continuation_records",
-      "tables": [
-        {
-          "name": "continuation_records",
-          "identities": []
-        }
-      ],
-      "preData": [
-        0,
-        1524
-      ],
-      "postData": [
-        1524,
-        1786
-      ]
-    },
-    {
-      "id": "continuation_fold_cohorts",
-      "tables": [
-        {
-          "name": "continuation_fold_cohorts",
-          "identities": []
-        }
-      ],
-      "preData": [
-        0,
-        802
-      ],
-      "postData": [
-        802,
-        802
-      ]
-    },
-    {
-      "id": "continuation_fold_cohort_members",
-      "tables": [
-        {
-          "name": "continuation_fold_cohort_members",
-          "identities": []
-        }
-      ],
-      "preData": [
-        0,
-        329
-      ],
-      "postData": [
-        329,
-        831
-      ]
-    },
-    {
-      "id": "continuation_fold_cohort_targets",
-      "tables": [
-        {
-          "name": "continuation_fold_cohort_targets",
-          "identities": []
-        }
-      ],
-      "preData": [
-        0,
-        374
-      ],
-      "postData": [
-        374,
-        558
       ]
     },
     {

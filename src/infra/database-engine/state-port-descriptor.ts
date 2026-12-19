@@ -1,3 +1,9 @@
+import { STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "../../state/continuation-postgres-retired-relations.js";
+import { continuationRetainedSqliteTableRefusal } from "../../state/continuation-postgres-retirement.js";
+import {
+  STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION,
+  STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+} from "../../state/openclaw-schema-versions.js";
 import { CLAW_FIRST_USE_ADDITIVE_STATE_COLUMN_DEFINITIONS } from "../../state/openclaw-state-db-additive-columns.js";
 import {
   DOCTOR_OWNED_STATE_TABLES,
@@ -6,6 +12,7 @@ import {
 import {
   admitStatePostgres,
   inspectStateSqlite,
+  provideStateContinuationRetirementPredecessor,
   stateEngineSchema,
 } from "../../state/openclaw-state-db-engine.js";
 import { assertOpenClawStateDatabaseForMaintenance } from "../../state/openclaw-state-db-maintenance.js";
@@ -35,6 +42,7 @@ import { RETAINED_STATE_TABLES } from "../../state/openclaw-state-schema-compati
 import { OPENCLAW_STATE_SCHEMA_SQL } from "../../state/openclaw-state-schema.js";
 import manifest from "../../state/postgres-schema.generated/manifest.json" with { type: "json" };
 import { statePostgresRuntime } from "../../state/postgres-schema.generated/runtime.js";
+import { stateContinuationRetiredPostgresRuntime } from "../../state/postgres-schema.generated/state-continuation-retired-runtime.js";
 import metadata from "../../state/postgres-schema.generated/state-port.json" with { type: "json" };
 import { CLIENT_CREDENTIAL_LEGACY_TABLES_SQL } from "../client-credential-schema.js";
 import { openNodeSqliteDatabase } from "../node-sqlite.js";
@@ -69,13 +77,6 @@ function legacyTemplateCatalogValue(value: unknown): unknown {
 export async function loadStatePortDescriptor(
   sourceVersion = OPENCLAW_STATE_SCHEMA_VERSION,
 ): Promise<PortDescriptor> {
-  return createStatePortDescriptor(sourceVersion);
-}
-
-function createStatePortDescriptor(
-  sourceVersion: number,
-  hasBootstrapDeferred = sourceVersion >= 39,
-): PortDescriptor {
   if (sourceVersion !== OPENCLAW_STATE_SCHEMA_VERSION) {
     const backup = stateEngineSchema.postgresMigrations?.find(
       (step) => step.version === sourceVersion + 1,
@@ -85,7 +86,7 @@ function createStatePortDescriptor(
     }
     if (
       backup ||
-      OPENCLAW_STATE_SCHEMA_VERSION !== 43 ||
+      OPENCLAW_STATE_SCHEMA_VERSION !== STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION ||
       ![24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42].includes(
         sourceVersion,
       )
@@ -95,6 +96,70 @@ function createStatePortDescriptor(
       );
     }
   }
+  return createStatePortDescriptor(sourceVersion);
+}
+
+/** v43 is the current layout plus the continuation relations v44 removed from PostgreSQL. */
+function withStateContinuationRetiredRelations(descriptor: PortDescriptor): PortDescriptor {
+  const retired = stateContinuationRetiredPostgresRuntime;
+  const portTable = ({ name, identities }: (typeof retired.eager.tables)[number]): PortTable => ({
+    name,
+    identities,
+    columns: retired.expectedCatalog
+      .filter(
+        (fact): fact is typeof fact & { value: PortTable["columns"][number] } =>
+          fact.table === name && fact.kind === "column",
+      )
+      .map((fact) => ({ name: fact.value.name, type: fact.value.type })),
+    pk:
+      retired.expectedCatalog.find(
+        (fact): fact is typeof fact & { value: string[] } =>
+          fact.table === name && fact.kind === "primaryKey",
+      )?.value ?? [],
+  });
+  const facts = (tables: readonly string[]) =>
+    retired.expectedCatalog.filter((fact) => tables.includes(fact.table));
+  const slice = (sql: string, [start, end]: readonly number[]) => sql.slice(start, end);
+  const sqlite = new Map(
+    listOpenClawStateFeatureSchemas().map((fragment) => [fragment.id, fragment.sql()]),
+  );
+  return {
+    ...descriptor,
+    retainedSqliteTables: descriptor.retainedSqliteTables?.filter(
+      (name) => !STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS.some((table) => table === name),
+    ),
+    tables: [...descriptor.tables, ...retired.eager.tables.map(portTable)],
+    preData: `${descriptor.preData}\n${slice(retired.eagerSql, retired.eager.preData)}`,
+    postData: `${descriptor.postData}\n${slice(retired.eagerSql, retired.eager.postData)}`,
+    expectedCatalog: [
+      ...descriptor.expectedCatalog,
+      ...facts(retired.eager.tables.map(({ name }) => name)),
+    ],
+    fragments: [
+      ...(descriptor.fragments ?? []),
+      ...retired.fragments.map((fragment) => ({
+        id: fragment.id,
+        dependencies: fragment.dependencies,
+        sqlite: sqlite.get(fragment.id)!,
+        tables: fragment.portTables.map(portTable),
+        preData: slice(fragment.sql, fragment.preData),
+        postData: slice(fragment.sql, fragment.postData),
+        expectedCatalog: facts(fragment.tables),
+      })),
+    ],
+  };
+}
+
+provideStateContinuationRetirementPredecessor(() =>
+  withStateContinuationRetiredRelations(
+    createStatePortDescriptor(STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION),
+  ),
+);
+
+function createStatePortDescriptor(
+  sourceVersion: number,
+  hasBootstrapDeferred = sourceVersion >= 39,
+): PortDescriptor {
   const source = sourceVersion < 29 ? statePostgresRuntime.clientCredentialSource : undefined;
   const isColumn = (
     fact: PostgresCatalogFact,
@@ -259,7 +324,11 @@ function createStatePortDescriptor(
     id: "state",
     version: sourceVersion,
     minimumPostgresVersion: manifest.minimumPostgresVersion,
-    retainedSqliteTables: RETAINED_STATE_TABLES,
+    retainedSqliteTables: [
+      ...RETAINED_STATE_TABLES,
+      ...STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+    ],
+    retainedSqliteTableRefusal: continuationRetainedSqliteTableRefusal,
     ...(!subagentRunsHasPostgresMaintenanceProtected
       ? { sqliteSourceOnlyColumns: { subagent_runs: ["maintenance_protected"] } }
       : {}),

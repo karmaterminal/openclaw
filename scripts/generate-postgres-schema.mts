@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -30,6 +31,12 @@ import {
 } from "../src/infra/database-engine/postgres-catalog.ts";
 import { withLegacyPostgresIndexOrdering } from "../src/infra/database-engine/postgres-index-ordering.ts";
 import { extractSqliteTableSchema } from "../src/infra/sqlite-schema-sql.ts";
+import {
+  AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+  AGENT_CONTINUATION_RETIRED_POSTGRES_SQL_SHA256,
+  STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+  STATE_CONTINUATION_RETIRED_POSTGRES_SQL_SHA256,
+} from "../src/state/continuation-postgres-retired-relations.ts";
 import { AGENT_TRANSCRIPT_SEARCH_POSTGRES_SQL } from "../src/state/openclaw-agent-search-schema.ts";
 import {
   OPENCLAW_AGENT_SCHEMA_VERSION,
@@ -91,6 +98,46 @@ function tableStatements(data: Catalog): string[] {
             item.kind === kind && item.sql && (kind !== "index" || item.sql.startsWith("CREATE")),
         )
         .map((item) => item.sql!),
+  );
+}
+
+const CONTINUATION_RETIRED_CATEGORY = "SQLite-only continuation relation";
+
+function retireContinuationRelations(data: Catalog, relations: readonly string[]): Catalog {
+  const retired = new Set(relations);
+  const missing = relations.filter((name) => !data.tables.some((table) => table.name === name));
+  assert.deepEqual(
+    missing,
+    [],
+    "Retired continuation relations are missing from the SQLite schema",
+  );
+  const crossing = data.tables.flatMap((table) =>
+    table.foreignKeys
+      .filter((key) => retired.has(table.name) !== retired.has(key.target))
+      .map((key) => `${table.name} -> ${key.target}`),
+  );
+  assert.deepEqual(crossing, [], "A foreign key crosses the retired continuation relations");
+  const history: Catalog = structuredClone({
+    ...data,
+    tables: data.tables.filter((table) => retired.has(table.name)),
+    objects: data.objects.filter((item) => retired.has(item.table)),
+  });
+  for (const item of data.objects.filter((entry) => retired.has(entry.table))) {
+    item.sql = null;
+    item.category = CONTINUATION_RETIRED_CATEGORY;
+    item.reason =
+      "Continuation requires SQLite for now; PostgreSQL stores drop this relation (agent v51, state v44) and the frozen retired fragment keeps its historical DDL";
+  }
+  data.tables = data.tables.filter((table) => !retired.has(table.name));
+  return history;
+}
+
+function assertFrozenRetiredSql(label: string, sql: string, expected: string): void {
+  const actual = createHash("sha256").update(sql).digest("hex");
+  assert.equal(
+    actual,
+    expected,
+    `${label} retired continuation PostgreSQL DDL is frozen history; it must not follow the SQLite schema`,
   );
 }
 
@@ -244,7 +291,19 @@ export async function generatePostgresSchemas(
           })),
         ]
       : [];
-  const manifest = fragments.map(({ id, tables, indexes, dependencies, activation }) => ({
+  const stateRetired = new Set<string>(STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS);
+  const retiredFragments =
+    root === ROOT
+      ? fragments.filter((fragment) => fragment.tables.some((table) => stateRetired.has(table)))
+      : [];
+  for (const fragment of retiredFragments) {
+    assert.ok(
+      fragment.tables.every((table) => stateRetired.has(table)),
+      `State fragment ${fragment.id} mixes retired continuation and PostgreSQL tables`,
+    );
+  }
+  const postgresFragments = fragments.filter((fragment) => !retiredFragments.includes(fragment));
+  const manifest = postgresFragments.map(({ id, tables, indexes, dependencies, activation }) => ({
     id,
     tables,
     indexes,
@@ -263,8 +322,9 @@ export async function generatePostgresSchemas(
       );
       const stateSchemaVersion: number = OPENCLAW_STATE_SCHEMA_VERSION;
       db.exec(
-        // Continuation (karmaterminal): the fork's current state version when these arrived is 43.
-        name === "state" && stateSchemaVersion === 43
+        // Continuation (karmaterminal): the fork's current state version when these arrived is 43;
+        // its PostgreSQL retirement step (44) adopts nothing else.
+        name === "state" && stateSchemaVersion === 44
           ? withLegacySubagentMaintenanceProtected(rawSchemaSql)
           : rawSchemaSql,
       );
@@ -279,11 +339,21 @@ export async function generatePostgresSchemas(
       db.close();
     }
     const data = catalogs[name]!;
+    const retired =
+      root === ROOT
+        ? retireContinuationRelations(
+            data,
+            name === "agent"
+              ? AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS
+              : STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+          )
+        : undefined;
     if (name === "agent") {
       // SQLite permits extra indexes on downgrade; PostgreSQL v48 seals exact catalogs.
       // Adopt this index with the next natural agent migration, preserving v48 DDL.
-      // Continuation (karmaterminal): the fork's current agent version when these arrived is 50.
-      if (OPENCLAW_AGENT_SCHEMA_VERSION === 50) {
+      // Continuation (karmaterminal): the fork's current agent version when these arrived is 50;
+      // its PostgreSQL retirement step (51) adopts nothing else.
+      if (OPENCLAW_AGENT_SCHEMA_VERSION === 51) {
         for (const item of data.objects) {
           if (
             item.kind === "index" &&
@@ -336,6 +406,7 @@ export async function generatePostgresSchemas(
           !item.pendingCapability &&
           item.category !== "same-version SQLite index" &&
           item.category !== "same-version SQLite table" &&
+          item.category !== CONTINUATION_RETIRED_CATEGORY &&
           [
             "table",
             "column",
@@ -397,7 +468,7 @@ export async function generatePostgresSchemas(
         }
       }
       const ownership = new Map(
-        fragments.flatMap((fragment) =>
+        postgresFragments.flatMap((fragment) =>
           fragment.tables.map((table) => [table, fragment.id] as const),
         ),
       );
@@ -484,9 +555,70 @@ export async function generatePostgresSchemas(
           { repoRoot: ROOT, outputPath: "runtime.ts", errorLabel: "state runtime" },
         );
       }
+      const retiredFragmentTables = new Set(
+        retiredFragments.flatMap((fragment) => fragment.tables),
+      );
+      const retiredEagerTables =
+        retired?.tables
+          .filter((table) => !retiredFragmentTables.has(table.name))
+          .map((table) => table.name) ?? [];
       if (root === ROOT && !options.reportOnly) {
         files["state-port.json"] =
-          `${JSON.stringify(generateStatePortMetadata(root, data, fragments, files), null, 2)}\n`;
+          `${JSON.stringify(generateStatePortMetadata(root, data, postgresFragments, files, retiredEagerTables), null, 2)}\n`;
+      }
+      if (retired && !options.reportOnly) {
+        const subset = (tables: ReadonlySet<string>): Catalog => ({
+          ...retired,
+          tables: retired.tables.filter((table) => tables.has(table.name)),
+          objects: retired.objects.filter((item) => tables.has(item.table)),
+        });
+        const retiredDdl = (data: Catalog) =>
+          `${["-- Frozen retired continuation DDL (state v43); the owner supplies search_path and the transaction.", ...tableStatements(data)].join("\n\n")}\n`;
+        const eager = subset(new Set(retiredEagerTables));
+        const eagerSql = retiredDdl(eager);
+        const retiredFragmentEntries = retiredFragments.map(
+          ({ id, tables, indexes, dependencies, activation }) => {
+            const fragment = subset(new Set(tables));
+            const sql = retiredDdl(fragment);
+            return {
+              id,
+              tables,
+              indexes,
+              dependencies,
+              activation,
+              sql,
+              portTables: portTables(fragment).map(({ name, identities }) => ({
+                name,
+                identities,
+              })),
+              ...postgresPortDataRanges(fragment, sql),
+            };
+          },
+        );
+        const retiredSql = [eagerSql, ...retiredFragmentEntries.map((entry) => entry.sql)].join(
+          "\n",
+        );
+        assertFrozenRetiredSql("State", retiredSql, STATE_CONTINUATION_RETIRED_POSTGRES_SQL_SHA256);
+        files["state-continuation-retired.postgres.sql"] = retiredSql;
+        files["state-continuation-retired-runtime.ts"] = formatGeneratedModule(
+          generatePostgresRuntimeSource(
+            "stateContinuationRetiredPostgresRuntime",
+            {
+              eagerSql,
+              eager: {
+                tables: portTables(eager).map(({ name, identities }) => ({ name, identities })),
+                ...postgresPortDataRanges(eager, eagerSql),
+              },
+              fragments: retiredFragmentEntries,
+            },
+            postgresCatalogTables(retired),
+          ),
+          {
+            repoRoot: ROOT,
+            outputPath: "state-continuation-retired-runtime.ts",
+            errorLabel: "state retired continuation runtime",
+          },
+        );
       }
       continue;
     }
@@ -505,6 +637,27 @@ export async function generatePostgresSchemas(
       );
       files["agent-port.json"] =
         `${JSON.stringify(generateAgentPortMetadata(root, data, files["agent.postgres.sql"]!), null, 2)}\n`;
+    }
+    if (name === "agent" && retired && !options.reportOnly) {
+      const retiredSql = `${["-- Frozen retired continuation DDL (agent v50); the owner supplies search_path and the transaction.", ...tableStatements(retired)].join("\n\n")}\n`;
+      assertFrozenRetiredSql("Agent", retiredSql, AGENT_CONTINUATION_RETIRED_POSTGRES_SQL_SHA256);
+      files["agent-continuation-retired.postgres.sql"] = retiredSql;
+      files["agent-continuation-retired-runtime.ts"] = formatGeneratedModule(
+        generatePostgresRuntimeSource(
+          "agentContinuationRetiredPostgresRuntime",
+          {
+            sql: retiredSql,
+            tables: portTables(retired).map(({ name, identities }) => ({ name, identities })),
+            ...postgresPortDataRanges(retired, retiredSql),
+          },
+          postgresCatalogTables(retired),
+        ),
+        {
+          repoRoot: ROOT,
+          outputPath: "agent-continuation-retired-runtime.ts",
+          errorLabel: "agent retired continuation runtime",
+        },
+      );
     }
   }
   if (root === ROOT && !options.reportOnly) {
@@ -794,6 +947,7 @@ function generateStatePortMetadata(
   data: Catalog,
   fragments: ReturnType<typeof listOpenClawStateFeatureSchemas>,
   files: Record<string, string>,
+  sqliteOnlyTables: readonly string[],
 ) {
   const sqlite = fs.readFileSync(path.join(root, "src/state/openclaw-state-schema.sql"), "utf8");
   const fragmentTables = new Set(fragments.flatMap((fragment) => fragment.tables));
@@ -811,7 +965,8 @@ function generateStatePortMetadata(
   const eager = new Set(
     data.tables.filter((table) => !fragmentTables.has(table.name)).map((table) => table.name),
   );
-  const sqliteRanges = [...eager].map((table) => {
+  const sqliteEager = new Set([...eager, ...sqliteOnlyTables]);
+  const sqliteRanges = [...sqliteEager].map((table) => {
     const ddl = extractSqliteTableSchema(sqlite, table);
     const start = sqlite.indexOf(ddl);
     return [start, start + ddl.length];
@@ -819,7 +974,7 @@ function generateStatePortMetadata(
   for (const match of sqlite.matchAll(
     /CREATE (?:UNIQUE )?INDEX IF NOT EXISTS \w+\s+ON (\w+)[\s\S]*?;/g,
   )) {
-    if (eager.has(match[1]!)) {
+    if (sqliteEager.has(match[1]!)) {
       sqliteRanges.push([match.index, match.index + match[0].length]);
     }
   }

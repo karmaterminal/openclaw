@@ -12,6 +12,10 @@ import {
 import { catalog as readCatalog, portTables } from "../../scripts/lib/postgres-schema-catalog.mts";
 import { generateSqliteSchemaCatalogs } from "../../scripts/lib/sqlite-schema-generation.mts";
 import { expectedPostgresCatalog } from "../../src/infra/database-engine/postgres-catalog.js";
+import {
+  AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+  STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+} from "../../src/state/continuation-postgres-retired-relations.js";
 import { agentPostgresRuntime } from "../../src/state/postgres-schema.generated/agent-runtime.js";
 import { statePostgresRuntime } from "../../src/state/postgres-schema.generated/runtime.js";
 import { useAutoCleanupTempDirTracker } from "../helpers/temp-dir.js";
@@ -93,6 +97,56 @@ describe("PostgreSQL schema generation", () => {
       sqliteTables: { name: string }[];
     };
     expect([...port.tables, ...port.sqliteTables].map(({ name }) => name)).not.toContain(table);
+  });
+
+  it("keeps the retired continuation relations SQLite-only and freezes their PostgreSQL DDL", async () => {
+    const { files, report } = await generatePostgresSchemas(root);
+    for (const [name, relations, retiredFile] of [
+      [
+        "agent",
+        AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+        "agent-continuation-retired.postgres.sql",
+      ],
+      [
+        "state",
+        STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+        "state-continuation-retired.postgres.sql",
+      ],
+    ] as const) {
+      expect([...relations]).toEqual(relations.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+      const data = report.catalogs[name]!;
+      const omitted = new Set(
+        data.objects
+          .filter((item) => item.category === "SQLite-only continuation relation")
+          .map((item) => item.table),
+      );
+      expect([...omitted].toSorted()).toEqual([...relations].toSorted());
+      for (const item of data.objects.filter((entry) => omitted.has(entry.table))) {
+        expect(item.sql, `${name}: ${item.kind} ${item.table}.${item.name}`).toBeNull();
+      }
+      expect(data.tables.filter((table) => omitted.has(table.name))).toEqual([]);
+      const created = [...files[retiredFile]!.matchAll(/^CREATE TABLE "([^"]+)"/gm)].map(
+        (match) => match[1],
+      );
+      expect(created.toSorted()).toEqual([...relations].toSorted());
+      const current = Object.entries(files)
+        .filter(
+          ([file]) => file.endsWith(".postgres.sql") && !file.includes("continuation-retired"),
+        )
+        .map(([, sql]) => sql)
+        .join("\n");
+      for (const relation of relations) {
+        expect(current, relation).not.toContain(`"${relation}"`);
+      }
+      for (const table of data.tables) {
+        for (const key of table.foreignKeys) {
+          expect(omitted.has(key.target), `${table.name} -> ${key.target}`).toBe(false);
+        }
+      }
+    }
+    expect(report.fragments.flatMap((fragment) => fragment.tables)).not.toEqual(
+      expect.arrayContaining([...STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS]),
+    );
   });
 
   it("refuses unsupported agent objects and trigger bodies", async () => {
@@ -179,7 +233,12 @@ describe("PostgreSQL schema generation", () => {
     expect((await generatePostgresSchemas(root)).files).toEqual(files);
     expect(
       report.catalogs
-        .state!.objects.filter((item) => item.sql === null && item.kind === "index")
+        .state!.objects.filter(
+          (item) =>
+            item.sql === null &&
+            item.kind === "index" &&
+            item.category !== "SQLite-only continuation relation",
+        )
         .map((item) => item.name)
         .toSorted(),
     ).toEqual(pendingPromotion.map((item) => item.name).toSorted());

@@ -1,11 +1,14 @@
 import { MEMORY_PATH_POSTGRES_INDEX_SQL } from "../../packages/memory-host-sdk/src/host/memory-path-postgres.js";
 import type { StoreSchema } from "../infra/database-engine/contract.js";
+import type { PortDescriptor } from "../infra/database-engine/port-types.js";
 import {
   postgresIndexOrderingMigration,
   withLegacyPostgresIndexOrdering,
 } from "../infra/database-engine/postgres-index-ordering.js";
 import { postgresTranscriptSearchFunctionSql } from "../infra/database-engine/postgres-search-schema.js";
 import { VERSION } from "../version.js";
+import { AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "./continuation-postgres-retired-relations.js";
+import { continuationRetirementPostgresSql } from "./continuation-postgres-retirement.js";
 import {
   AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION,
   agentActiveEventFactsPostgresMigration,
@@ -89,19 +92,29 @@ import {
 } from "./openclaw-agent-write-layout-migration.js";
 import {
   AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
+  AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
   AGENT_SEARCH_CASE_SCHEMA_VERSION,
   AGENT_STRICT_READER_FLOOR,
   AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
   AGENT_TRANSCRIPT_SEARCH_OVERFLOW_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
+import { agentContinuationRetiredPostgresRuntime } from "./postgres-schema.generated/agent-continuation-retired-runtime.js";
 
 export function withoutAgentPostgresArchiveUndo(schema: string): string {
   return schema.replace('  "archive_undo_marker" text COLLATE "C",\n', "");
 }
 
+let continuationRetirementPredecessor: (() => PortDescriptor) | undefined;
+
+/** The agent port descriptor owner supplies the v50 layout the retirement step replaces. */
+export function provideAgentContinuationRetirementPredecessor(create: () => PortDescriptor): void {
+  continuationRetirementPredecessor = create;
+}
+
 export function createAgentPostgresMigrations(
   agentPostgresSql: string,
 ): StoreSchema["postgresMigrations"] {
+  const agentPostgresV50Sql = `${agentPostgresSql}\n${agentContinuationRetiredPostgresRuntime.sql}`;
   const agentPostgresV49Sql = withoutAgentContinuationLineagePostgresSchema(agentPostgresSql);
   const agentPostgresV48Sql = withoutSessionRecipientAuthorityPostgresSchema(agentPostgresV49Sql);
   const agentPostgresV47Sql = withoutAgentPostgresTrajectoryArchive(agentPostgresV48Sql);
@@ -505,16 +518,38 @@ export function createAgentPostgresMigrations(
       },
       schema: {
         ...transcriptTriggerSchema,
-        postgres: agentPostgresSql,
+        postgres: agentPostgresV50Sql,
         postgresTextSearchVersion: 3,
       },
       sql: `ALTER TABLE session_nodes ADD COLUMN owner_lineage_id text COLLATE "C";
         ALTER TABLE transcript_events ADD COLUMN owner_lineage_id text COLLATE "C";
-        ${agentContinuationLineagePostgresSql(agentPostgresSql)}
+        ${agentContinuationLineagePostgresSql(agentContinuationRetiredPostgresRuntime.sql)}
         UPDATE schema_meta SET schema_version = ${AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION},
           app_version = '${VERSION.replaceAll("'", "''")}',
           updated_at = CAST(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000 AS bigint)
         WHERE meta_key = 'primary';`,
+    },
+    {
+      version: AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+      minReader: AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+      fromSchema: {
+        ...transcriptTriggerSchema,
+        postgres: agentPostgresV50Sql,
+        postgresTextSearchVersion: 3,
+      },
+      schema: {
+        ...transcriptTriggerSchema,
+        postgres: agentPostgresSql,
+        postgresTextSearchVersion: 3,
+      },
+      sql: `${continuationRetirementPostgresSql(AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS)}
+        UPDATE schema_meta SET schema_version = ${AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION},
+          app_version = '${VERSION.replaceAll("'", "''")}',
+          updated_at = CAST(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000 AS bigint)
+        WHERE meta_key = 'primary';`,
+      get backup() {
+        return continuationRetirementPredecessor?.();
+      },
     },
   ];
 }

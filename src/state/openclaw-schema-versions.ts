@@ -10,12 +10,14 @@ export const AGENT_SEARCH_CASE_SCHEMA_VERSION = 47;
 export const AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION = 48;
 export const AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION = 49;
 export const AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION = 50;
+export const AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION = 51;
 
+// v51 (continuation) removes the continuation relations from PostgreSQL agent stores; SQLite keeps them.
 // v50 (continuation) adds same-owner lineage columns, single-agent-DB adoption/staging/fencing,
 // operation-level write-ahead effect ledger, and interrupted obligation tables.
 // v49 (continuation) records durable session-key recipient-authority generations for delayed
 // named returns after upstream's v48.
-export const OPENCLAW_AGENT_SCHEMA_VERSION = AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION;
+export const OPENCLAW_AGENT_SCHEMA_VERSION = AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION;
 
 export const AGENT_STRICT_READER_FLOOR = 43;
 const AGENT_SCHEMA_READER_FLOOR = 45;
@@ -33,19 +35,23 @@ export function agentReaderFloor(
     Math.max(
       existing,
       AGENT_STRICT_READER_FLOOR,
-      targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-        ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-        : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-          ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
-          : 0,
+      targetVersion >= AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+        ? AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION
+        : targetVersion >= AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+          ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
+          : targetVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+            ? AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION
+            : 0,
     ),
   );
 }
 
+// v44 (continuation) removes the continuation relations from PostgreSQL state stores; SQLite keeps them.
 // v43 (continuation) adds same-owner lineage heads/members/intents/edges, adoption receipt
 // projection, convergent payload transfers, and obligation_state/owner_lineage_id columns.
-const STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION = 43;
-export const OPENCLAW_STATE_SCHEMA_VERSION = STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION;
+export const STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION = 43;
+export const STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION = 44;
+export const OPENCLAW_STATE_SCHEMA_VERSION = STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION;
 
 export type OpenClawSchemaVersions = {
   state: number;

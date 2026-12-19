@@ -52,6 +52,9 @@ import {
 } from "../infra/update-doctor-migration-context.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { getAsyncWorkSignal } from "../shared/async-work-scope.js";
+import { STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "./continuation-postgres-retired-relations.js";
+import { refuseContinuationRetirementUnlessEmpty } from "./continuation-postgres-retirement.js";
+import { STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { openClawStateDatabaseCache } from "./openclaw-state-db-cache.js";
 import {
   OPENCLAW_STATE_SCHEMA_VERSION,
@@ -291,6 +294,14 @@ function* openNativeStateDatabase(
           }
         },
         beforeMigrate: (database, fromVersion, sourceTables) => {
+          if (fromVersion === STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION - 1) {
+            refuseContinuationRetirementUnlessEmpty(database, {
+              family: "state",
+              version: STATE_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+              relations: STATE_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+              sourceTables,
+            });
+          }
           prepareClientCredentialMigration(database, {
             path: params.pathname,
             env: params.env,

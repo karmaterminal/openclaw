@@ -78,6 +78,7 @@ import { stateWorkerProvisionSourceMigration } from "./openclaw-state-db-schema-
 import { stateApprovalProfileMigration } from "./openclaw-state-db-schema-v41-approval-profile.js";
 import { stateWorkerLossRecoveryMigration } from "./openclaw-state-db-schema-v42-worker-loss-recovery.js";
 import { stateContinuationLineageMigration } from "./openclaw-state-db-schema-v43-continuation-lineage.js";
+import { stateContinuationPostgresRetirementMigration } from "./openclaw-state-db-schema-v44-continuation-postgres-retirement.js";
 import {
   assertSupportedStateSchemaVersion,
   readStateSchemaContentVersion,
@@ -523,6 +524,7 @@ export const versionedStateMigrations = [
   stateApprovalProfileMigration,
   stateWorkerLossRecoveryMigration,
   stateContinuationLineageMigration,
+  stateContinuationPostgresRetirementMigration,
 ] as const;
 
 export function migrateBoundedStateSchema(
@@ -552,6 +554,7 @@ export function migrateBoundedStateSchema(
     stateApprovalProfileMigration,
     stateWorkerLossRecoveryMigration,
     stateContinuationLineageMigration,
+    stateContinuationPostgresRetirementMigration,
   ];
   const pending = migrations.filter(({ version }) => version > previousVersion);
   if (

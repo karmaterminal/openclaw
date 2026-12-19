@@ -9,6 +9,8 @@ import {
 } from "../../../packages/memory-host-sdk/src/host/memory-search-schema.js";
 import { readTranscriptPayload } from "../../config/sessions/transcript-payload.js";
 import { deriveTranscriptPredicateFields } from "../../config/sessions/transcript-predicate-fields.js";
+import { AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "../../state/continuation-postgres-retired-relations.js";
+import { continuationRetainedSqliteTableRefusal } from "../../state/continuation-postgres-retirement.js";
 import {
   AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION,
   withoutAgentPostgresActiveEventFacts,
@@ -56,7 +58,10 @@ import {
   AGENT_PENDING_INPUT_ENDINGS_SCHEMA_VERSION,
   withoutAgentPostgresPendingInputEndings,
 } from "../../state/openclaw-agent-pending-input-endings-schema.js";
-import { withoutAgentPostgresArchiveUndo } from "../../state/openclaw-agent-postgres-migrations.js";
+import {
+  provideAgentContinuationRetirementPredecessor,
+  withoutAgentPostgresArchiveUndo,
+} from "../../state/openclaw-agent-postgres-migrations.js";
 import {
   AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION,
   RECIPIENT_AUTHORITY_TABLE,
@@ -75,10 +80,12 @@ import { withLegacyAgentPostgresWriteLayout } from "../../state/openclaw-agent-w
 import {
   AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
   AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION,
+  AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
   AGENT_SEARCH_CASE_SCHEMA_VERSION,
   AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
 } from "../../state/openclaw-schema-versions.js";
 import { ensureColumn } from "../../state/openclaw-state-db-schema-helpers.js";
+import { agentContinuationRetiredPostgresRuntime } from "../../state/postgres-schema.generated/agent-continuation-retired-runtime.js";
 import metadata from "../../state/postgres-schema.generated/agent-port.json" with { type: "json" };
 import { agentPostgresRuntime } from "../../state/postgres-schema.generated/agent-runtime.js";
 import { agentSearchPostgresRuntime } from "../../state/postgres-schema.generated/agent-search-runtime.js";
@@ -252,7 +259,7 @@ export async function loadAgentPortDescriptor(
     // Schema 49 (continuation) adds recipient authority, absent in upstream v48 and earlier.
     if (
       backup ||
-      OPENCLAW_AGENT_SCHEMA_VERSION !== AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION ||
+      OPENCLAW_AGENT_SCHEMA_VERSION !== AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION ||
       ![
         27,
         28,
@@ -283,6 +290,49 @@ export async function loadAgentPortDescriptor(
       );
     }
   }
+  return createAgentPortDescriptor(sourceVersion);
+}
+
+const isPortColumn = (
+  fact: (typeof agentPostgresRuntime.expectedCatalog)[number],
+): fact is typeof fact & { value: PortTable["columns"][number] } => fact.kind === "column";
+
+/** v50 is the current layout plus the continuation relations v51 removed from PostgreSQL. */
+function withAgentContinuationRetiredRelations(descriptor: PortDescriptor): PortDescriptor {
+  const retired = agentContinuationRetiredPostgresRuntime;
+  const names = new Set(retired.tables.map(({ name }) => name));
+  return {
+    ...descriptor,
+    retainedSqliteTables: descriptor.retainedSqliteTables?.filter((name) => !names.has(name)),
+    tables: [
+      ...descriptor.tables,
+      ...retired.tables.map(({ name, identities }) => ({
+        name,
+        identities,
+        columns: retired.expectedCatalog
+          .filter(isPortColumn)
+          .filter((fact) => fact.table === name)
+          .map((fact) => ({ name: fact.value.name, type: fact.value.type })),
+        pk:
+          retired.expectedCatalog.find(
+            (fact): fact is typeof fact & { value: string[] } =>
+              fact.table === name && fact.kind === "primaryKey",
+          )?.value ?? [],
+      })),
+    ],
+    preData: `${descriptor.preData}\n${retired.sql.slice(retired.preData[0], retired.preData[1])}`,
+    postData: `${descriptor.postData}\n${retired.sql.slice(retired.postData[0], retired.postData[1])}`,
+    expectedCatalog: [...descriptor.expectedCatalog, ...retired.expectedCatalog],
+  };
+}
+
+provideAgentContinuationRetirementPredecessor(() =>
+  withAgentContinuationRetiredRelations(
+    createAgentPortDescriptor(AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION),
+  ),
+);
+
+function createAgentPortDescriptor(sourceVersion: number): PortDescriptor {
   const isColumn = (
     fact: (typeof agentPostgresRuntime.expectedCatalog)[number],
   ): fact is typeof fact & { value: PortTable["columns"][number] } => fact.kind === "column";
@@ -349,6 +399,8 @@ export async function loadAgentPortDescriptor(
     id: "agent",
     version: OPENCLAW_AGENT_SCHEMA_VERSION,
     minimumPostgresVersion: manifest.minimumPostgresVersion,
+    retainedSqliteTables: AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+    retainedSqliteTableRefusal: continuationRetainedSqliteTableRefusal,
     sqlite: OPENCLAW_AGENT_SCHEMA_SQL.replace(/^INSERT OR IGNORE INTO[^;]+;/gm, ""),
     tables: [
       ...metadata.tables

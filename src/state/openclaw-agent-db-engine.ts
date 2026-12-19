@@ -17,6 +17,8 @@ import { captureSqliteSchemaFacts } from "../infra/sqlite-schema-admission.js";
 import { admitSqliteSchema, getAdmittedSqliteSchemaFacts } from "../infra/sqlite-schema-facts.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { VERSION } from "../version.js";
+import { AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS } from "./continuation-postgres-retired-relations.js";
+import { refuseContinuationRetirementUnlessEmpty } from "./continuation-postgres-retirement.js";
 import { OPENCLAW_AGENT_SCHEMA_VERSION } from "./openclaw-agent-db-contract.js";
 import { assertAgentDatabaseMaintenanceAuthority } from "./openclaw-agent-db-maintenance-authority.js";
 import {
@@ -26,7 +28,10 @@ import {
 import { assertCurrentAgentSchemaMetadata } from "./openclaw-agent-db-schema-read.js";
 import { createAgentPostgresMigrations } from "./openclaw-agent-postgres-migrations.js";
 import { agentTranscriptSearchSchema } from "./openclaw-agent-search-schema.js";
-import { agentReaderFloor } from "./openclaw-schema-versions.js";
+import {
+  AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+  agentReaderFloor,
+} from "./openclaw-schema-versions.js";
 import { agentPostgresRuntime } from "./postgres-schema.generated/agent-runtime.js";
 import { agentSearchPostgresRuntime } from "./postgres-schema.generated/agent-search-runtime.js";
 
@@ -180,6 +185,16 @@ export function openAgentEngineStore(
       openSqlite: () => {},
       inspectSqlite,
       admitPostgres: (db, fresh) => admitAgentPostgres(db, agentId, pathname, fresh),
+      beforeMigrate: (db, fromVersion, sourceTables) => {
+        if (fromVersion === AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION - 1) {
+          refuseContinuationRetirementUnlessEmpty(db, {
+            family: "agent",
+            version: AGENT_CONTINUATION_POSTGRES_RETIREMENT_SCHEMA_VERSION,
+            relations: AGENT_CONTINUATION_POSTGRES_RETIRED_RELATIONS,
+            sourceTables,
+          });
+        }
+      },
     });
   return input && !existingOnly && !retainedPostgres
     ? runSqliteImmediateTransactionSync(anchor, open)
