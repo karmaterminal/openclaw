@@ -1,5 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
-import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
+import {
+  runSqliteImmediateTransactionSync,
+  runSqliteSingleStatementSync,
+} from "../infra/sqlite-transaction.js";
+import {
+  openContinuationCustodyAddition,
+  proveContinuationCustodyRemoval,
+} from "./continuation-custody-presence.js";
 
 export type InterruptedObligationDimension =
   | "model_dispatch"
@@ -180,6 +187,10 @@ export function commitDeliveryAdoptionInAgentDatabase(
       params.now,
     );
 
+    openContinuationCustodyAddition(db, "W1", {
+      sessions: [[params.agentId, params.sessionKey]],
+      turns: [params.turnRunId],
+    });
     db.prepare(
       `INSERT INTO agent_delivery_adoptions(
         entry_id, root_entry_id, source_record_id, origin_summary_json,
@@ -273,6 +284,36 @@ export function projectDeliveryAdoptionToStateDatabase(
   return true;
 }
 
+export function rebindCarriedDeliveryAdoptionTurn(
+  db: DatabaseSync,
+  params: { entryId: string; turnRunId: string; now: number },
+): void {
+  runSqliteSingleStatementSync(db, () => {
+    const carried = db
+      .prepare(
+        `SELECT execution_turn_run_id FROM agent_delivery_adoptions
+         WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
+      )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(params.entryId) as { execution_turn_run_id: string } | undefined;
+    if (!carried) {
+      return;
+    }
+    const rebinds = carried.execution_turn_run_id !== params.turnRunId;
+    if (rebinds) {
+      openContinuationCustodyAddition(db, "W2", { turns: [params.turnRunId] });
+    }
+    db.prepare(
+      `UPDATE agent_delivery_adoptions
+       SET execution_turn_run_id = ?, updated_at = ?
+       WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
+    ).run(params.turnRunId, params.now, params.entryId);
+    if (rebinds) {
+      proveContinuationCustodyRemoval(db, "W2", { turns: [carried.execution_turn_run_id] });
+    }
+  });
+}
+
 export function recordInterruptedObligationWithDimensions(
   db: DatabaseSync,
   params: {
@@ -314,6 +355,9 @@ export function recordInterruptedObligationWithDimensions(
        SET dispatch_state = 'interrupted_open', updated_at = ?
        WHERE entry_id = ?`,
     ).run(params.now, params.entryId);
+    proveContinuationCustodyRemoval(db, "W5", {
+      sessions: [[params.agentId, params.sessionKey]],
+    });
 
     db.prepare(
       `INSERT INTO agent_interrupted_obligations(

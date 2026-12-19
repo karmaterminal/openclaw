@@ -19,6 +19,7 @@ export const databaseWorkerCoreTestFiles = [
   "src/state/state-upgrade.test.ts",
   "src/state/state-upgrade-startup.test.ts",
   "src/state/state-upgrade.postgres.test.ts",
+  "src/state/continuation-custody.gate.test.ts",
   "src/state/continuation-lineage-tier1.test.ts",
   "src/state/continuation-lineage-tier6.test.ts",
   "src/state/state-upgrade.session-window-orphans.test.ts",

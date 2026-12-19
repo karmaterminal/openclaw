@@ -64,7 +64,11 @@ export type SqliteConsistentScanResult<Role extends string, Reason extends strin
 export type SqliteConsistentScanPlan<Role extends string, Reason extends string, Pending> = {
   root: SqliteConsistentScanEntry<Role>;
   coverage(rootPayload: unknown): readonly SqliteConsistentScanEntry<Role>[] | { unknown: Reason };
-  validate(entry: SqliteConsistentScanEntry<Role>, payload: unknown): Reason | undefined;
+  validate(
+    entry: SqliteConsistentScanEntry<Role>,
+    payload: unknown,
+    record: Admission,
+  ): Reason | undefined;
   evaluate(
     entry: SqliteConsistentScanEntry<Role>,
     payload: unknown,
@@ -168,7 +172,8 @@ export function scanSqliteDatabaseFactsConsistently<
   for (let attempt = 1; attempt <= SQLITE_CONSISTENT_SCAN_MAX_ATTEMPTS; attempt++) {
     const vector: Capture<Role, Pending>[] = [];
     const rootCapture = capture(plan.root, plan);
-    const rootInvalid = invalidity(rootCapture) ?? plan.validate(plan.root, rootCapture.payload);
+    const rootInvalid =
+      invalidity(rootCapture) ?? plan.validate(plan.root, rootCapture.payload, rootCapture.record!);
     if (rootInvalid) {
       return { verdict: "unknown", reason: rootInvalid, entry: plan.root, attempts: attempt };
     }
@@ -185,7 +190,8 @@ export function scanSqliteDatabaseFactsConsistently<
           return { verdict: "present", entry, attempts: attempt };
         }
       }
-      const invalid = invalidity(captured) ?? plan.validate(entry, captured.payload);
+      const invalid =
+        invalidity(captured) ?? plan.validate(entry, captured.payload, captured.record!);
       if (invalid) {
         return { verdict: "unknown", reason: invalid, entry, attempts: attempt };
       }
@@ -197,7 +203,7 @@ export function scanSqliteDatabaseFactsConsistently<
       const invalid =
         after.record !== before.record
           ? "not_loaded"
-          : (invalidity(after) ?? plan.validate(after.entry, after.payload));
+          : (invalidity(after) ?? plan.validate(after.entry, after.payload, after.record!));
       if (invalid) {
         return { verdict: "unknown", reason: invalid, entry: after.entry, attempts: attempt };
       }

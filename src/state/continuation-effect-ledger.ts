@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
+import { openContinuationCustodyAddition } from "./continuation-custody-presence.js";
 
 export type ContinuationEffectKind = "tool" | "child_spawn" | "channel_egress";
 export type ContinuationEffectOutcome =
@@ -150,6 +151,7 @@ export function claimContinuationEffectOperation(
     }
 
     // 4. Ensure inventory row exists WITHOUT resetting next_invocation_seq / has_ended_unknown / sealed (L674)
+    openContinuationCustodyAddition(db, "W3", {});
     db.prepare(
       `INSERT INTO agent_turn_effect_inventory(
         turn_run_id, next_invocation_seq, has_ended_unknown, sealed, expected_op_count, updated_at
@@ -169,6 +171,9 @@ export function claimContinuationEffectOperation(
       has_ended_unknown: number;
       sealed: number;
     };
+    if (inv.sealed === 0) {
+      openContinuationCustodyAddition(db, "W3", { liveInventoryTurns: [params.turnRunId] });
+    }
     if (inv.sealed === 1) {
       return { admitted: false, reason: "inventory_sealed" };
     }

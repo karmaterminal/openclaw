@@ -519,6 +519,7 @@ export async function spawnAcpDirect(
         routeHint: {
           agentId: ownerAgentId,
           sessionKey: requesterInternalKey,
+          sessionAgentId: requesterAgentId,
         },
       });
       try {

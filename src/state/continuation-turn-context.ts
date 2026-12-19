@@ -28,6 +28,7 @@ export type ContinuationRouteHint = {
   agentId?: string;
   sessionKey?: string;
   turnRunId?: string;
+  sessionAgentId?: string;
   env?: NodeJS.ProcessEnv;
 };
 

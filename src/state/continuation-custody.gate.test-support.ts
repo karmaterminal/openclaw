@@ -1,0 +1,237 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { MessageChannel, Worker, type MessagePort } from "node:worker_threads";
+import { readGatewayLockProcessNamespace } from "../infra/gateway-lock-payload.js";
+import { acquireGatewayStateOwner } from "../infra/gateway-state-owner.js";
+import { captureSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
+import {
+  admitContinuationCustodyRoot,
+  closeContinuationCustodyAdmission,
+  scheduleContinuationCustodyRosterLoad,
+  scheduleContinuationCustodyStoreLoad,
+} from "./continuation-custody-admission.js";
+import type {
+  ContinuationCustodyPresenceHint,
+  ContinuationCustodyVerdict,
+} from "./continuation-custody-presence.js";
+import {
+  acquireAgentDeliveryLease,
+  commitDeliveryAdoptionInAgentDatabase,
+} from "./continuation-lineage-adoption.js";
+import { closeOpenClawAgentDatabasesForTest } from "./openclaw-agent-db-lifecycle.js";
+import { openOpenClawAgentDatabase } from "./openclaw-agent-db.js";
+import { closeOpenClawStateDatabaseForTest } from "./openclaw-state-db-cache.js";
+import { openOpenClawStateDatabase } from "./openclaw-state-db.js";
+import { resolveOpenClawStateSqlitePath } from "./openclaw-state-db.paths.js";
+
+export type CustodyGateRoot = {
+  stateRoot: string;
+  stateDbPath: string;
+  env: NodeJS.ProcessEnv;
+  store(agentId: string): { db: DatabaseSync; path: string };
+  admit(): Promise<void>;
+  reloadRoster(): Promise<boolean>;
+  reload(location: string): Promise<boolean>;
+  close(): void;
+};
+
+export function createCustodyGateRoot(agentIds: readonly string[]): CustodyGateRoot {
+  const stateRoot = fs.mkdtempSync(path.join(os.tmpdir(), "custody-gate-"));
+  const env = { ...process.env, OPENCLAW_STATE_DIR: stateRoot };
+  const stateDbPath = resolveOpenClawStateSqlitePath(env);
+  openOpenClawStateDatabase({ env });
+  const owner = acquireGatewayStateOwner({
+    databasePath: stateDbPath,
+    payload: {
+      role: "gateway",
+      pid: process.pid,
+      createdAt: new Date().toISOString(),
+      configPath: path.join(stateRoot, "openclaw.json"),
+      processNamespace: readGatewayLockProcessNamespace(),
+    },
+  });
+  const stores = new Map<string, { db: DatabaseSync; path: string }>();
+  const store = (agentId: string) => {
+    let opened = stores.get(agentId);
+    if (!opened) {
+      const handle = openOpenClawAgentDatabase({ agentId, env });
+      // SAFETY: the gate runs on the all-SQLite process the design's G controls require.
+      opened = { db: handle.db as DatabaseSync, path: handle.path };
+      stores.set(agentId, opened);
+    }
+    return opened;
+  };
+  for (const agentId of agentIds) {
+    store(agentId);
+  }
+  return {
+    stateRoot,
+    stateDbPath,
+    env,
+    store,
+    async admit() {
+      const admission = await admitContinuationCustodyRoot({ env });
+      if (!admission) {
+        throw new Error("custody gate root was not admitted");
+      }
+    },
+    reloadRoster: () => scheduleContinuationCustodyRosterLoad(),
+    reload: (location) => scheduleContinuationCustodyStoreLoad(location),
+    close() {
+      closeContinuationCustodyAdmission();
+      closeOpenClawAgentDatabasesForTest();
+      closeOpenClawStateDatabaseForTest();
+      owner.release();
+      fs.rmSync(stateRoot, { recursive: true, force: true });
+    },
+  };
+}
+
+export function seedSessionNode(db: DatabaseSync, sessionKey: string, sessionId: string): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO session_nodes(
+      session_key, current_session_id, entry_json, updated_at, owner_lineage_id
+    ) VALUES (?, ?, '{"lifecycleRevision":"rev-1"}', ?, 'lin-1')`,
+  ).run(sessionKey, sessionId, Date.now());
+}
+
+export function adoptWithW1(
+  db: DatabaseSync,
+  params: { agentId: string; sessionKey: string; turnRunId: string; entryId: string },
+) {
+  const sessionId = `${params.entryId}-session`;
+  seedSessionNode(db, params.sessionKey, sessionId);
+  const now = Date.now();
+  const lease = acquireAgentDeliveryLease(db, {
+    entryId: params.entryId,
+    turnRunId: params.turnRunId,
+    leaseTtlMs: 30_000,
+    now,
+  });
+  const result = commitDeliveryAdoptionInAgentDatabase(db, {
+    entryId: params.entryId,
+    rootEntryId: params.entryId,
+    sourceRecordId: null,
+    originSummaryJson: "{}",
+    turnRunId: params.turnRunId,
+    fencingGeneration: lease.fencingGeneration,
+    bootEpoch: 1,
+    agentId: params.agentId,
+    sessionKey: params.sessionKey,
+    ownerLineageId: "lin-1",
+    recoveryPrincipalId: null,
+    authorityEpoch: 1,
+    adoptedSessionId: sessionId,
+    adoptedLifecycleRevision: "rev-1",
+    expectedRecipientEpoch: null,
+    payloadJson: "{}",
+    now,
+  });
+  if (!result.adopted) {
+    throw new Error(`W1 refused the fixture adoption: ${result.reason}`);
+  }
+}
+
+export type CustodyReaderWorker = {
+  paused(): Promise<void>;
+  resume(): void;
+  verdict(): Promise<ContinuationCustodyVerdict>;
+  close(): Promise<void>;
+};
+
+const PAUSED = 1;
+const RESUMED = 2;
+
+export function startCustodyReaderWorker(params: {
+  hint: ContinuationCustodyPresenceHint;
+  pauseAfterLocations?: readonly string[];
+  pauseWindows?: number;
+}): CustodyReaderWorker {
+  const barrier = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 2));
+  const { port1: hostPort, port2: workerPort } = new MessageChannel();
+  const worker = new Worker(
+    `
+    const { parentPort, workerData, receiveMessageOnPort } = require("node:worker_threads");
+    (async () => {
+      const { register } = await import(workerData.loader);
+      register();
+      const { installSqliteDatabaseAdmissions } = await import(workerData.admission);
+      const { scanSqliteDatabaseFactsConsistently } = await import(workerData.scan);
+      const presence = await import(workerData.presence);
+      const barrier = new Int32Array(workerData.barrier);
+      const scan = presence.prepareContinuationCustodyScan(workerData.hint);
+      if (!("plan" in scan)) {
+        parentPort.postMessage({ verdict: scan });
+        return;
+      }
+      let windows = workerData.pauseWindows;
+      const evaluate = scan.plan.evaluate;
+      scan.plan.evaluate = (entry, payload, pending) => {
+        const verdict = evaluate(entry, payload, pending);
+        if (windows > 0 && workerData.pauseAfterLocations.includes(entry.location)) {
+          windows--;
+          Atomics.store(barrier, 1, 0);
+          Atomics.store(barrier, 0, ${PAUSED});
+          Atomics.notify(barrier, 0);
+          while (Atomics.load(barrier, 1) !== ${RESUMED}) {
+            Atomics.wait(barrier, 1, 0, 1000);
+          }
+          Atomics.store(barrier, 0, 0);
+          const update = receiveMessageOnPort(workerData.port);
+          if (update) {
+            installSqliteDatabaseAdmissions(update.message, "parent");
+          }
+        }
+        return verdict;
+      };
+      parentPort.postMessage({ verdict: scan.finish(scanSqliteDatabaseFactsConsistently(scan.plan)) });
+    })().catch((error) => { parentPort.postMessage({ error: String(error && error.stack || error) }); });
+  `,
+    {
+      eval: true,
+      execArgv: [],
+      workerData: {
+        hint: params.hint,
+        pauseAfterLocations: params.pauseAfterLocations ?? [],
+        pauseWindows: params.pauseWindows ?? (params.pauseAfterLocations?.length ? 1 : 0),
+        barrier: barrier.buffer,
+        port: workerPort,
+        loader: import.meta.resolve("tsx/esm/api"),
+        admission: new URL("../infra/sqlite-database-admission.ts", import.meta.url).href,
+        scan: new URL("../infra/sqlite-database-consistent-scan.ts", import.meta.url).href,
+        presence: new URL("./continuation-custody-presence.ts", import.meta.url).href,
+      },
+      transferList: [workerPort as MessagePort],
+    },
+  );
+  const result = new Promise<ContinuationCustodyVerdict>((resolve, reject) => {
+    worker.once("message", (message: { verdict?: ContinuationCustodyVerdict; error?: string }) => {
+      if (message.verdict) {
+        resolve(message.verdict);
+      } else {
+        reject(new Error(message.error ?? "reader worker failed"));
+      }
+    });
+    worker.once("error", reject);
+  });
+  return {
+    async paused() {
+      while (Atomics.load(barrier, 0) !== PAUSED) {
+        const waited = Atomics.waitAsync(barrier, 0, Atomics.load(barrier, 0), 1000);
+        await waited.value;
+      }
+    },
+    resume() {
+      hostPort.postMessage(captureSqliteDatabaseAdmissions(), []);
+      Atomics.store(barrier, 1, RESUMED);
+      Atomics.notify(barrier, 1);
+    },
+    verdict: () => result,
+    async close() {
+      hostPort.close();
+      await worker.terminate();
+    },
+  };
+}

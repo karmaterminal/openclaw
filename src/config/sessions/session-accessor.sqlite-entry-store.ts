@@ -11,6 +11,7 @@ import {
   withSqliteDatabaseWriteScope,
 } from "../../infra/sqlite-database-admission.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
+import { proveContinuationCustodyRemoval } from "../../state/continuation-custody-presence.js";
 import {
   beginSessionTransitionJournal,
   commitSessionTransitionJournal,
@@ -121,6 +122,9 @@ export function deleteSessionEntryRows(
            WHERE session_key = ? AND dispatch_state = 'not_sent'`,
         )
         .run(resetNow, sessionKey);
+      proveContinuationCustodyRemoval(database.db, "W6", {
+        sessions: [[database.agentId, sessionKey]],
+      });
     }
     commitSessionTransitionJournal(sqliteDb, {
       intentId: resetIntentId,

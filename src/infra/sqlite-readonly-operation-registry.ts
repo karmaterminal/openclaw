@@ -1,5 +1,6 @@
 import type { AgentDeletionSessionStoreAbsentReadOperations } from "../agents/agent-delete-session-store-safety.worker-contract.js";
 import type { StartupSessionReadHandlers } from "../commands/doctor/shared/startup-session-read.worker-contract.js";
+import type { ContinuationCustodyReadOperations } from "../state/continuation-custody-read.worker-contract.js";
 import type { startupMetadataReadOperations } from "../state/startup-metadata-live-read.worker.js";
 import {
   createWorkerOperationRegistry,
@@ -19,7 +20,8 @@ export type SqliteReadOnlyOperations = WorkerOperations<
 > &
   DatabaseStoreLiveReadOperations &
   DeferredSessionTranscriptReadOperations &
-  AgentDeletionSessionStoreAbsentReadOperations;
+  AgentDeletionSessionStoreAbsentReadOperations &
+  ContinuationCustodyReadOperations;
 
 export const sqliteReadOnlyOperations = createWorkerOperationRegistry<
   SqliteReadOnlyOperations,
@@ -46,6 +48,10 @@ export const sqliteReadOnlyOperations = createWorkerOperationRegistry<
   databaseStore: () =>
     import("./database-engine/database-store-live-read.worker.js").then(
       (module) => module.databaseStoreLiveReadOperations,
+    ),
+  continuationCustody: () =>
+    import("../state/continuation-custody-read.worker.js").then(
+      (module) => module.continuationCustodyReadOperations,
     ),
   immutableInstall: () =>
     import("./package-update-activation-immutable.js").then(

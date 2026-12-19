@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
+import { proveContinuationCustodyRemoval } from "./continuation-custody-presence.js";
 import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
@@ -96,6 +97,7 @@ export function reelectInterruptedObligation(
        SET dispatch_state = 'resolved_by_owner', updated_at = ?
        WHERE entry_id = ?`,
     ).run(params.now, row.entry_id);
+    proveContinuationCustodyRemoval(db, "W7", { sessions: [[row.agent_id, row.session_key]] });
     return { status: "re_elected", replacementEntryId };
   });
 }

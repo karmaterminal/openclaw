@@ -34,6 +34,7 @@ import {
   invalidateSqliteDatabaseGuard,
   readSqliteDatabaseGuardedEpoch,
   readSqliteDatabaseGuardedWriterDepth,
+  receiveSqliteDatabaseGuardNotices,
   settleSqliteDatabaseGuardedWorker,
   type SqliteDatabaseGuardInvalidation,
   type SqliteDatabaseGuardedFactValue,
@@ -363,6 +364,10 @@ export function readSqliteDatabaseAdmissionRecord(
 
 export function peekSqliteDatabaseAdmissionRecordForPath(location: string): Admission | undefined {
   return state.registry.forLocation(location);
+}
+
+export function receiveSqliteDatabaseGuardNoticesFromWorkers(): void {
+  receiveSqliteDatabaseGuardNotices((identity) => state.registry.forIdentity(identity));
 }
 
 export function invalidateSqliteDatabaseGuards(cause: SqliteDatabaseGuardInvalidation): void {

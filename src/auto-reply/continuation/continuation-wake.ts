@@ -35,6 +35,7 @@ import {
   acquireAgentDeliveryLease,
   commitDeliveryAdoptionInAgentDatabase,
   projectDeliveryAdoptionToStateDatabase,
+  rebindCarriedDeliveryAdoptionTurn,
 } from "../../state/continuation-lineage-adoption.js";
 import { getActiveGatewayContinuationBootEpoch } from "../../state/continuation-settlement-boot.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
@@ -393,11 +394,7 @@ function recordWakeAdoptionReceipts(params: {
         if (!committed.adopted && committed.reason === "already_adopted") {
           // Carried not_sent row: bind receiving run as the execution turn of that SAME adoption row
           // (no second adoption row, no new obligation).
-          db.prepare(
-            `UPDATE agent_delivery_adoptions
-             SET execution_turn_run_id = ?, updated_at = ?
-             WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
-          ).run(turnRunId, now, ackId);
+          rebindCarriedDeliveryAdoptionTurn(db, { entryId: ackId, turnRunId, now });
         }
         if (stateDb) {
           projectDeliveryAdoptionToStateDatabase(db, stateDb, ackId, now);

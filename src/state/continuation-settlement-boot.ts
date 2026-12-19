@@ -5,6 +5,10 @@ import { upsertBoundDeliveryQueueEntryInDatabase } from "../infra/delivery-queue
 import { prepareSessionDeliveryEnqueue } from "../infra/session-delivery-queue-storage.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { updateConfigMachineStateInDatabase } from "./config-machine-state-write.js";
+import {
+  openContinuationCustodyAddition,
+  proveContinuationCustodyRemoval,
+} from "./continuation-custody-presence.js";
 import { computeEffectPayloadDigest } from "./continuation-effect-ledger.js";
 import { recordInterruptedObligationWithDimensions } from "./continuation-lineage-adoption.js";
 
@@ -188,6 +192,7 @@ export function settleAdoptedContinuationTurnOnFinish(
         db.prepare(
           `UPDATE agent_delivery_adoptions SET dispatch_state = ?, updated_at = ? WHERE entry_id = ?`,
         ).run(nextState, now, r.entry_id);
+        proveContinuationCustodyRemoval(db, "W8", { sessions: [[r.agent_id, r.session_key]] });
       }
       settled.push({ entryId: r.entry_id, nextState });
     }
@@ -304,6 +309,7 @@ export function sealContinuationTurnInventory(
        SET sealed = 1, expected_op_count = ?, updated_at = ?
        WHERE turn_run_id = ?`,
     ).run(expected, params.now, params.turnRunId);
+    proveContinuationCustodyRemoval(db, "W10", { liveInventoryTurns: [params.turnRunId] });
     return { expectedOpCount: expected };
   });
 }
@@ -747,6 +753,9 @@ export function runAgentContinuationCustodyBoot(
             db.prepare(
               `UPDATE agent_delivery_adoptions SET dispatch_state = ?, updated_at = ? WHERE entry_id = ?`,
             ).run(nextState, now, r.entry_id);
+            proveContinuationCustodyRemoval(db, "W9", {
+              sessions: [[r.agent_id, r.session_key]],
+            });
           }
           reconciledEntries.push({ entryId: r.entry_id, nextState });
         }
@@ -767,6 +776,7 @@ export function runAgentContinuationCustodyBoot(
           if (r.dispatch_state !== "not_sent") {
             continue;
           }
+          openContinuationCustodyAddition(db, "W4", { turns: [freshTurnId] });
           const updated = db
             .prepare(
               `UPDATE agent_delivery_adoptions
@@ -803,6 +813,7 @@ export function runAgentContinuationCustodyBoot(
             });
           }
         }
+        proveContinuationCustodyRemoval(db, "W4", { turns: [oldExecTurnId] });
       }
     }
 

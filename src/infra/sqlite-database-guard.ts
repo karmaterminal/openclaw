@@ -1,4 +1,4 @@
-import { threadId } from "node:worker_threads";
+import { BroadcastChannel, threadId } from "node:worker_threads";
 import { resolveGlobalSingleton } from "../shared/global-singleton.js";
 import { notifyListeners, registerListener } from "../shared/listeners.js";
 import {
@@ -15,13 +15,17 @@ import {
   type Admission,
 } from "./sqlite-database-admission-record.js";
 
-export type SqliteDatabaseGuardInvalidation =
-  | "writer-unknown"
-  | "worker-exit"
-  | "owner-lost"
-  | "unscoped-write"
-  | "connection-lost"
-  | "gated-write";
+const guardInvalidations = [
+  "writer-unknown",
+  "worker-exit",
+  "owner-lost",
+  "unscoped-write",
+  "connection-lost",
+  "gated-write",
+  "reload-requested",
+] as const;
+
+export type SqliteDatabaseGuardInvalidation = (typeof guardInvalidations)[number];
 
 type GuardedRecord = Pick<Admission, "generation" | "references">;
 
@@ -34,6 +38,60 @@ const guardListeners = resolveGlobalSingleton(
   Symbol.for("openclaw.sqliteDatabaseGuardInvalidated"),
   () => new Set<(event: SqliteDatabaseGuardInvalidated) => void>(),
 );
+const GUARD_NOTICE_CHANNEL = "openclaw.sqliteDatabaseGuardNotice";
+const guardNotices = resolveGlobalSingleton(
+  Symbol.for("openclaw.sqliteDatabaseGuardNotices"),
+  () => ({
+    channel: undefined as BroadcastChannel | undefined,
+    resolve: undefined as ((identity: string) => Admission | undefined) | undefined,
+  }),
+);
+
+function noticeChannel(): BroadcastChannel {
+  if (!guardNotices.channel) {
+    const channel = new BroadcastChannel(GUARD_NOTICE_CHANNEL);
+    channel.unref();
+    guardNotices.channel = channel;
+  }
+  return guardNotices.channel;
+}
+
+export function receiveSqliteDatabaseGuardNotices(
+  resolve: (identity: string) => Admission | undefined,
+): void {
+  if (threadId !== 0 || guardNotices.resolve) {
+    return;
+  }
+  guardNotices.resolve = resolve;
+  noticeChannel().addEventListener("message", (event) => {
+    const data: unknown = "data" in event ? event.data : undefined;
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("identity" in data) ||
+      typeof data.identity !== "string" ||
+      !("cause" in data) ||
+      typeof data.cause !== "string"
+    ) {
+      return;
+    }
+    const cause = guardInvalidations.find((candidate) => candidate === data.cause);
+    if (!cause) {
+      return;
+    }
+    const record = guardNotices.resolve?.(data.identity);
+    if (record) {
+      notifyListeners(guardListeners, { record, cause });
+    }
+  });
+}
+
+function postGuardNotice(record: Admission, cause: SqliteDatabaseGuardInvalidation): void {
+  if (threadId !== 0) {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- A Node BroadcastChannel has no Window target origin.
+    noticeChannel().postMessage({ identity: record.identity, cause });
+  }
+}
 
 function epochWord(record: Pick<Admission, "generation">): Int32Array<SharedArrayBuffer> {
   return new Int32Array(record.generation);
@@ -74,6 +132,12 @@ export function invalidateSqliteDatabaseGuard(
 ): void {
   bumpSqliteDatabaseGuardedEpoch(record);
   notifyListeners(guardListeners, { record, cause });
+  postGuardNotice(record, cause);
+}
+
+export function requestSqliteDatabaseGuardReload(record: Admission): void {
+  notifyListeners(guardListeners, { record, cause: "reload-requested" });
+  postGuardNotice(record, "reload-requested");
 }
 
 function ownReferenceCell(record: GuardedRecord): Int32Array<SharedArrayBuffer> | undefined {
