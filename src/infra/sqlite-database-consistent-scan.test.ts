@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { openNodeSqliteDatabase } from "./node-sqlite.js";
-import type { Admission } from "./sqlite-database-admission-record.js";
+import { SqliteDatabaseReferenceSlot, type Admission } from "./sqlite-database-admission-record.js";
 import {
   publishSqliteDatabaseGuardedFact,
   readSqliteDatabaseAdmissionRecord,
@@ -200,6 +200,36 @@ describe("consistent scan over guarded facts", () => {
       attempts: 2,
       entry: { location: a.location },
     });
+  });
+
+  it("N15(b): a writer that goes in flight inside the window refuses writer_in_flight with no retry", () => {
+    const { roster, a } = fixture();
+    const before = a.record.references;
+    const otherThread = new SharedArrayBuffer(
+      Int32Array.BYTES_PER_ELEMENT * Object.keys(SqliteDatabaseReferenceSlot).length,
+    );
+    try {
+      const result = scan(roster.location, "K", {
+        afterEntry(entry) {
+          if (entry.location === a.location && a.record.references === before) {
+            Atomics.store(
+              new Int32Array(otherThread),
+              SqliteDatabaseReferenceSlot.guardedWrites,
+              1,
+            );
+            a.record.references = new Map(before).set(-7, otherThread);
+          }
+        },
+      });
+      expect(result).toEqual({
+        verdict: "unknown",
+        reason: "writer_in_flight",
+        entry: { location: a.location, factName: factKey.name, role: "store" },
+        attempts: 1,
+      });
+    } finally {
+      a.record.references = before;
+    }
   });
 
   it("applies the own-thread exception only to a scoped bracket opened at the fact's epoch", () => {

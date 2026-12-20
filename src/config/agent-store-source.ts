@@ -22,6 +22,15 @@ import { listSqliteTargetCandidatePathsForSessionStorePath } from "./sessions/se
 import { listConfiguredSessionStoreAgentIds } from "./sessions/targets-configured-agents.js";
 
 export function readAgentStorePathsFromConfig(env: NodeJS.ProcessEnv, stateDir: string): string[] {
+  return readAgentStoreLocationsFromConfig(env, stateDir).map((location) => location.path);
+}
+
+export type ConfiguredAgentStoreLocation = { path: string; agentId?: string };
+
+export function readAgentStoreLocationsFromConfig(
+  env: NodeJS.ProcessEnv,
+  stateDir: string,
+): ConfiguredAgentStoreLocation[] {
   const readEnv = cloneEnvWithPlatformSemantics(env);
   readEnv.OPENCLAW_STATE_DIR = stateDir;
   const configPath = resolveConfigPath(readEnv, stateDir);
@@ -83,29 +92,37 @@ export function readAgentStorePathsFromConfig(env: NodeJS.ProcessEnv, stateDir: 
     );
   }
   const config = coerceConfig(resolved.resolvedConfigRaw);
-  const agentIds = listAgentIds(config);
-  const paths = new Set(
-    agentIds.map((agentId) =>
-      path.join(
+  const locations = new Map<string, ConfiguredAgentStoreLocation>();
+  const add = (location: ConfiguredAgentStoreLocation) => {
+    if (!locations.has(location.path)) {
+      locations.set(location.path, location);
+    }
+  };
+  for (const agentId of listAgentIds(config)) {
+    add({
+      agentId,
+      path: path.join(
         resolveEffectiveAgentDir(config, agentId, { env: readEnv }),
         "openclaw-agent.sqlite",
       ),
-    ),
-  );
-  const stores = new Set(
-    listConfiguredSessionStoreAgentIds(config).map((agentId) =>
-      resolveSessionStorePathCore(config.session?.store, { agentId, env: readEnv }),
-    ),
-  );
-  for (const store of stores) {
+    });
+  }
+  const stores = new Map<string, string>();
+  for (const agentId of listConfiguredSessionStoreAgentIds(config)) {
+    const store = resolveSessionStorePathCore(config.session?.store, { agentId, env: readEnv });
+    if (!stores.has(store)) {
+      stores.set(store, agentId);
+    }
+  }
+  for (const [store, agentId] of stores) {
     for (const candidate of listSqliteTargetCandidatePathsForSessionStorePath(store)) {
-      paths.add(candidate);
+      add({ agentId, path: candidate });
     }
   }
   for (const directory of [readEnv.OPENCLAW_AGENT_DIR, readEnv.PI_CODING_AGENT_DIR]) {
     if (directory?.trim()) {
-      paths.add(path.join(resolveUserPath(directory, readEnv), "openclaw-agent.sqlite"));
+      add({ path: path.join(resolveUserPath(directory, readEnv), "openclaw-agent.sqlite") });
     }
   }
-  return [...paths];
+  return [...locations.values()];
 }

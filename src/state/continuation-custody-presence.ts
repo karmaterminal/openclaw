@@ -457,13 +457,15 @@ export function prepareContinuationCustodyScan(
       }
       const isRoot = result.entry?.role === "roster";
       const reason: ContinuationCustodyRefusalReason =
-        result.reason === "no_record"
-          ? isRoot
-            ? "root_not_admitted"
-            : "not_loaded"
-          : result.reason === "not_loaded" && isRoot
-            ? "roster_unknown"
-            : result.reason;
+        isRoot && threadId === 0 && custody.owner?.stateRoot !== stateRoot
+          ? "root_not_admitted"
+          : result.reason === "no_record"
+            ? isRoot
+              ? "root_not_admitted"
+              : "not_loaded"
+            : result.reason === "not_loaded" && isRoot
+              ? "roster_unknown"
+              : result.reason;
       countRefusal(reason);
       if (threadId === 0 && result.entry) {
         const record = peekSqliteDatabaseAdmissionRecordForPath(result.entry.location);

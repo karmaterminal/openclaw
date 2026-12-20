@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readAgentStorePathsFromConfig } from "../config/agent-store-source.js";
+import { readAgentStoreLocationsFromConfig } from "../config/agent-store-source.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import type { SqliteReadOnlyOperationExecutionContext } from "../infra/sqlite-readonly-operation-types.js";
 import { runSqliteReadSnapshotSync } from "../infra/sqlite-transaction.js";
@@ -103,8 +103,11 @@ function readRoster(pathname: string, stateRoot: string): ContinuationCustodyRos
       db.close();
     }
   }
-  for (const configuredPath of readAgentStorePathsFromConfig(process.env, stateRoot)) {
-    add(path.basename(path.dirname(path.dirname(configuredPath))) || "main", configuredPath);
+  for (const configured of readAgentStoreLocationsFromConfig(process.env, stateRoot)) {
+    add(
+      configured.agentId ?? (path.basename(path.dirname(path.dirname(configured.path))) || "main"),
+      configured.path,
+    );
   }
   return {
     agents: [...byLocation]

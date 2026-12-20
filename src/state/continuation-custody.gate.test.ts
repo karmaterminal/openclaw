@@ -3,6 +3,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createDeferred } from "../../test/helpers/promise.js";
+import { replaceSessionEntry } from "../config/sessions/session-accessor.sqlite-entry.js";
+import { resetSessionStore } from "../config/sessions/session-accessor.sqlite-reset.js";
 import { resolveDatabaseFamilyEngines } from "../infra/database-engine/registry.js";
 import {
   retireSqliteDatabaseAdmissionForPath,
@@ -30,8 +32,10 @@ import {
   rebindCarriedDeliveryAdoptionTurn,
   recordInterruptedObligationWithDimensions,
 } from "./continuation-lineage-adoption.js";
+import { reelectInterruptedObligation } from "./continuation-owner-decisions.js";
 import {
   runAgentContinuationCustodyBoot,
+  sealContinuationTurnInventory,
   settleAdoptedContinuationTurnOnFinish,
 } from "./continuation-settlement-boot.js";
 
@@ -314,7 +318,7 @@ describe("custody gate (design v6 §11.1)", () => {
       turnRunId: "turn-k",
       entryId: "e1",
     });
-    expect(await check.verdict()).toBe("unknown");
+    expect(await check.result()).toMatchObject({ verdict: "unknown", reason: "writer_in_flight" });
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
     ).toBe("present");
@@ -336,7 +340,7 @@ describe("custody gate (design v6 §11.1)", () => {
       turnRunId: "turn-k2",
       now: Date.now(),
     });
-    expect(await check.verdict()).toBe("unknown");
+    expect(await check.result()).toMatchObject({ verdict: "unknown", reason: "writer_in_flight" });
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k2", env: root.env }).verdict,
     ).toBe("present");
@@ -351,7 +355,7 @@ describe("custody gate (design v6 §11.1)", () => {
     const check = await parkedCheck({ turnRunId: "turn-k", env: root.env });
     check.install(a.db, "AFTER INSERT ON main.agent_turn_effect_inventory");
     claimTurnWithW3(a.db, "turn-k");
-    expect(await check.verdict()).toBe("unknown");
+    expect(await check.result()).toMatchObject({ verdict: "unknown", reason: "writer_in_flight" });
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
     ).toBe("present");
@@ -373,7 +377,7 @@ describe("custody gate (design v6 §11.1)", () => {
       createFreshTurnRunId: () => "turn-fresh",
       hasRunTerminalMarker: () => false,
     });
-    expect(await check.verdict()).toBe("unknown");
+    expect(await check.result()).toMatchObject({ verdict: "unknown", reason: "writer_in_flight" });
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-fresh", env: root.env }).verdict,
     ).toBe("present");
@@ -392,7 +396,7 @@ describe("custody gate (design v6 §11.1)", () => {
     const check = await parkedCheck(hint);
     check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
     settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-k", runTerminal: true });
-    expect(await check.verdict()).not.toBe("absent");
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
     expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
@@ -426,7 +430,7 @@ describe("custody gate (design v6 §11.1)", () => {
       dimensions: ["model_dispatch"],
       now: Date.now(),
     });
-    expect(await check.verdict()).not.toBe("absent");
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
     expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
@@ -446,7 +450,106 @@ describe("custody gate (design v6 §11.1)", () => {
     const check = await parkedCheck(hint);
     check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
     settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-k", runTerminal: false });
-    expect(await check.verdict()).not.toBe("absent");
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W6 (host reset): a session reset keeps refusing inside its transaction and publishes the proven removal", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    const scope = { agentId: "a", storePath: a.path, sessionKey: "agent:a:reset", env: root.env };
+    await replaceSessionEntry(scope, {
+      sessionId: "reset-session",
+      updatedAt: Date.now(),
+      lifecycleRevision: "rev-1",
+    });
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: scope.sessionKey,
+      turnRunId: "turn-k",
+      entryId: "e1",
+      existingSession: { sessionId: "reset-session", lifecycleRevision: "rev-1" },
+    });
+    const hint = { agentId: "a", sessionKey: scope.sessionKey, env: root.env };
+    expect(evaluateContinuationCustodyPresence(hint)).toEqual({ verdict: "present", agentId: "a" });
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    await resetSessionStore(scope);
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
+    expect(
+      a.db
+        .prepare("SELECT dispatch_state FROM agent_delivery_adoptions WHERE entry_id = 'e1'")
+        .get(),
+    ).toEqual({ dispatch_state: "fenced_reset_rule_a" });
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W7: an owner re-election keeps refusing inside its transaction and publishes the proven removal", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    a.db
+      .prepare(
+        `INSERT INTO agent_interrupted_obligations(
+          entry_id, origin_summary_json, turn_run_id, agent_id, session_key, owner_lineage_id,
+          recovery_principal_id, authority_epoch, last_proven_stage, disposition, updated_at, created_at
+        ) VALUES ('e1', '{}', 'turn-k', 'a', 'agent:a:main', 'lin-1', 'owner-1', 1, 'adopted_staged',
+          'open_interrupted', ?, ?)`,
+      )
+      .run(Date.now(), Date.now());
+    const hint = { agentId: "a", sessionKey: "agent:a:main", env: root.env };
+    expect(evaluateContinuationCustodyPresence(hint)).toEqual({ verdict: "present", agentId: "a" });
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    expect(
+      reelectInterruptedObligation(a.db, {
+        entryId: "e1",
+        auth: { callerPrincipalId: "owner-1" },
+        now: Date.now(),
+      }),
+    ).toMatchObject({ status: "re_elected" });
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W9: the boot's terminal reconciliation keeps refusing inside its transaction and publishes the proven removal", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    sealContinuationTurnInventory(a.db, {
+      turnRunId: "turn-k",
+      silentMembers: [{ entryId: "e1", rootEntryId: "e1" }],
+      now: Date.now(),
+    });
+    const hint = { agentId: "a", sessionKey: "agent:a:main", env: root.env };
+    expect(evaluateContinuationCustodyPresence(hint)).toEqual({ verdict: "present", agentId: "a" });
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    const boot = runAgentContinuationCustodyBoot(a.db, {
+      currentBootEpoch: 2,
+      hasRunTerminalMarker: () => true,
+    });
+    expect(boot.reconciledEntries).toEqual([{ entryId: "e1", nextState: "sent_completed" }]);
+    expect(await check.result()).toEqual({ verdict: "present", agentId: "a" });
     expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
     expect(
       evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
