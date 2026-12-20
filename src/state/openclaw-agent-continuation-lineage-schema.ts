@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { withoutContinuationLineageColumn } from "./continuation-lineage-ddl.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
 import { AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { ensureColumn } from "./openclaw-state-db-schema-helpers.js";
@@ -21,6 +22,11 @@ const AGENT_CONTINUATION_LINEAGE_TABLES = [
   "agent_effect_operation_entries",
   "agent_interrupted_obligations",
   "agent_interrupted_obligation_dimensions",
+] as const;
+
+export const AGENT_CONTINUATION_LINEAGE_COLUMNS = [
+  ["session_nodes", "owner_lineage_id"],
+  ["transcript_events", "owner_lineage_id"],
 ] as const;
 
 function agentContinuationLineageSchemaSql(schema: string = OPENCLAW_AGENT_SCHEMA_SQL): string {
@@ -102,13 +108,8 @@ export function withoutAgentContinuationLineagePostgresSchema(postgres: string):
   for (const index of AGENT_CONTINUATION_LINEAGE_INDEXES) {
     out = out.replace(new RegExp(`CREATE (?:UNIQUE )?INDEX "${index}"[^;]*;\\n\\n?`), "");
   }
-  return out
-    .replace(
-      '  "archive_undo_marker" text COLLATE "C",\n  "owner_lineage_id" text COLLATE "C"\n);',
-      '  "archive_undo_marker" text COLLATE "C"\n);',
-    )
-    .replace(
-      '  "navigation_valid" bigint NOT NULL DEFAULT 1,\n  "owner_lineage_id" text COLLATE "C",\n  PRIMARY KEY ("session_id", "seq"),',
-      '  "navigation_valid" bigint NOT NULL DEFAULT 1,\n  PRIMARY KEY ("session_id", "seq"),',
-    );
+  for (const [table, column] of AGENT_CONTINUATION_LINEAGE_COLUMNS) {
+    out = withoutContinuationLineageColumn(out, "postgres", table, column);
+  }
+  return out;
 }

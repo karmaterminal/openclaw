@@ -18,6 +18,10 @@ import {
 import { withoutAgentPostgresColdArchiveChunks } from "../../state/openclaw-agent-cold-archive-chunks-schema.js";
 import { withoutAgentPostgresColdNavigation } from "../../state/openclaw-agent-cold-navigation-schema.js";
 import {
+  AGENT_CONTINUATION_LINEAGE_COLUMNS,
+  withoutAgentContinuationLineagePostgresSchema,
+} from "../../state/openclaw-agent-continuation-lineage-schema.js";
+import {
   AGENT_CREATION_OPERATIONS_SCHEMA_VERSION,
   withoutAgentPostgresCreationOperations,
 } from "../../state/openclaw-agent-creation-operations-schema.js";
@@ -346,6 +350,7 @@ function createAgentPortDescriptor(sourceVersion: number): PortDescriptor {
   const legacyPendingEndings = sourceVersion < AGENT_PENDING_INPUT_ENDINGS_SCHEMA_VERSION;
   const legacyTrajectory = sourceVersion < 30;
   const hasRecipientAuthority = sourceVersion >= AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION;
+  const preLineage = sourceVersion < AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION;
   const legacyTrajectoryArchive = sourceVersion < AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION;
   const laterArchiveTable = (name: string) =>
     legacyTrajectoryArchive &&
@@ -373,6 +378,13 @@ function createAgentPortDescriptor(sourceVersion: number): PortDescriptor {
           fact.table === "session_pending_inputs" &&
           isColumn(fact) &&
           ["end_cause", "origin_source_json"].includes(fact.value.name)
+        ) &&
+        !(
+          preLineage &&
+          isColumn(fact) &&
+          AGENT_CONTINUATION_LINEAGE_COLUMNS.some(
+            ([table, column]) => fact.table === table && fact.value.name === column,
+          )
         ) &&
         !(legacyToolUsage && fact.table === "agent_tool_usage") &&
         !(legacyColdArchive && fact.table === "session_transcript_cold_archive_chunks") &&
@@ -661,7 +673,10 @@ function createAgentPortDescriptor(sourceVersion: number): PortDescriptor {
   const withoutLegacyColdArchive = (sql: string) =>
     legacyColdArchive ? withoutAgentPostgresColdArchiveChunks(sql) : sql;
   const withoutLaterSchema = (sql: string) => {
-    const archive = legacyTrajectoryArchive ? withoutAgentPostgresTrajectoryArchive(sql) : sql;
+    const lineage = preLineage ? withoutAgentContinuationLineagePostgresSchema(sql) : sql;
+    const archive = legacyTrajectoryArchive
+      ? withoutAgentPostgresTrajectoryArchive(lineage)
+      : lineage;
     const nodes = legacyArchiveUndo ? withoutAgentPostgresArchiveUndo(archive) : archive;
     const members = legacyMemberAccess ? withoutAgentPostgresMemberAccess(nodes) : nodes;
     const pendingInputs = legacyPendingEndings

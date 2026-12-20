@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { withoutContinuationLineageColumn } from "./continuation-lineage-ddl.js";
 import { ensureColumn, tableExists } from "./openclaw-state-db-schema-helpers.js";
 import { OPENCLAW_STATE_SCHEMA_SQL } from "./openclaw-state-schema.js";
 
@@ -25,6 +26,13 @@ const STATE_CONTINUATION_LINEAGE_TABLES = [
   "continuation_payload_transfers",
 ] as const;
 
+export const STATE_CONTINUATION_LINEAGE_COLUMNS = [
+  ["delivery_queue_entries", "owner_lineage_id"],
+  ["subagent_runs", "owner_lineage_id"],
+  ["continuation_records", "owner_lineage_id"],
+  ["continuation_records", "obligation_state"],
+] as const;
+
 export const stateContinuationLineageMigration = {
   version: 43,
   tables: [
@@ -33,12 +41,7 @@ export const stateContinuationLineageMigration = {
     "continuation_records",
     ...STATE_CONTINUATION_LINEAGE_TABLES,
   ],
-  columns: [
-    "delivery_queue_entries.owner_lineage_id",
-    "subagent_runs.owner_lineage_id",
-    "continuation_records.owner_lineage_id",
-    "continuation_records.obligation_state",
-  ],
+  columns: STATE_CONTINUATION_LINEAGE_COLUMNS.map(([table, column]) => `${table}.${column}`),
   migrate(db: DatabaseSync, previousVersion: number): boolean {
     if (previousVersion >= 43) {
       return false;
@@ -106,19 +109,6 @@ export function withLegacyContinuationLineage(schema: string): string {
     const afterEnd = end + END_MARKER.length;
     out = out.slice(0, start) + out.slice(out.startsWith("\n", afterEnd) ? afterEnd + 1 : afterEnd);
   }
-  out = out
-    .replace(
-      "  failed_at INTEGER,\n  owner_lineage_id TEXT,\n  PRIMARY KEY (queue_name, id)",
-      "  failed_at INTEGER,\n  PRIMARY KEY (queue_name, id)",
-    )
-    .replace(
-      "  payload_json TEXT NOT NULL DEFAULT '{}',\n  owner_lineage_id TEXT\n) STRICT;",
-      "  payload_json TEXT NOT NULL DEFAULT '{}'\n) STRICT;",
-    )
-    .replace(
-      "  owner_lineage_id TEXT,\n  obligation_state TEXT,\n  CHECK ((status IN ('succeeded', 'failed', 'cancelled')) = (ended_at IS NOT NULL)),",
-      "  CHECK ((status IN ('succeeded', 'failed', 'cancelled')) = (ended_at IS NOT NULL)),",
-    );
 
   // PostgreSQL reverse transform
   for (const table of STATE_CONTINUATION_LINEAGE_TABLES) {
@@ -127,18 +117,10 @@ export function withLegacyContinuationLineage(schema: string): string {
   for (const index of STATE_CONTINUATION_LINEAGE_INDEXES) {
     out = out.replace(new RegExp(`CREATE (?:UNIQUE )?INDEX "${index}"[^;]*;\\n\\n?`), "");
   }
-  out = out
-    .replace(
-      '  "failed_at" bigint,\n  "owner_lineage_id" text COLLATE "C",\n  PRIMARY KEY ("queue_name", "id")',
-      '  "failed_at" bigint,\n  PRIMARY KEY ("queue_name", "id")',
-    )
-    .replace(
-      '  "payload_json" text COLLATE "C" NOT NULL DEFAULT \'{}\',\n  "owner_lineage_id" text COLLATE "C"\n);',
-      '  "payload_json" text COLLATE "C" NOT NULL DEFAULT \'{}\'\n);',
-    )
-    .replace(
-      '  "owner_lineage_id" text COLLATE "C",\n  "obligation_state" text COLLATE "C",\n  CHECK (("status" IN (\'succeeded\', \'failed\', \'cancelled\')) = ("ended_at" IS NOT NULL)),',
-      "  CHECK ((\"status\" IN ('succeeded', 'failed', 'cancelled')) = (\"ended_at\" IS NOT NULL)),",
-    );
+  for (const dialect of ["sqlite", "postgres"] as const) {
+    for (const [table, column] of STATE_CONTINUATION_LINEAGE_COLUMNS) {
+      out = withoutContinuationLineageColumn(out, dialect, table, column);
+    }
+  }
   return out;
 }
