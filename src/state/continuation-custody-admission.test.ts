@@ -169,7 +169,7 @@ describe("continuation custody admission", () => {
     const custody = track(await admitContinuationCustodyForTest(env));
     await custody.ready();
     openOpenClawAgentDatabase({ agentId: "ops", env });
-    expect(refusalDetail(hintedClaim(env, "turn-new-store"))).not.toBe("roster_unknown");
+    expect(refusalDetail(hintedClaim(env, "turn-new-store"))).toBe("not_loaded");
     await custody.ready();
     expect(refusalDetail(hintedClaim(env, "turn-new-store"))).toBeUndefined();
   });
