@@ -26,7 +26,10 @@ import {
 } from "./continuation-custody.gate.test-support.js";
 import { claimContinuationEffectOperation } from "./continuation-effect-ledger.js";
 import { installContinuationEngineGate } from "./continuation-engine-gate.js";
-import { rebindCarriedDeliveryAdoptionTurn } from "./continuation-lineage-adoption.js";
+import {
+  rebindCarriedDeliveryAdoptionTurn,
+  recordInterruptedObligationWithDimensions,
+} from "./continuation-lineage-adoption.js";
 import {
   runAgentContinuationCustodyBoot,
   settleAdoptedContinuationTurnOnFinish,
@@ -389,6 +392,60 @@ describe("custody gate (design v6 §11.1)", () => {
     const check = await parkedCheck(hint);
     check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
     settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-k", runTerminal: true });
+    expect(await check.verdict()).not.toBe("absent");
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W5: an interruption keeps refusing inside its transaction and publishes the proven removal", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    const hint = { agentId: "a", sessionKey: "agent:a:main", env: root.env };
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    recordInterruptedObligationWithDimensions(a.db, {
+      entryId: "e1",
+      sourceRecordId: null,
+      originSummaryJson: "{}",
+      turnRunId: "turn-k",
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      ownerLineageId: "lin-1",
+      recoveryPrincipalId: null,
+      authorityEpoch: 1,
+      lastProvenStage: "adopted_staged",
+      knownEffectsJson: "{}",
+      dimensions: ["model_dispatch"],
+      now: Date.now(),
+    });
+    expect(await check.verdict()).not.toBe("absent");
+    expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
+    expect(
+      evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env }).verdict,
+    ).toBe("present");
+  });
+
+  it("G1 W5 nested in W8: a non-terminal settlement interrupts inside its transaction and publishes after commit", async () => {
+    const root = await gateRoot(["a"]);
+    const a = root.store("a");
+    adoptWithW1(a.db, {
+      agentId: "a",
+      sessionKey: "agent:a:main",
+      turnRunId: "turn-k",
+      entryId: "e1",
+    });
+    const hint = { agentId: "a", sessionKey: "agent:a:main", env: root.env };
+    const check = await parkedCheck(hint);
+    check.install(a.db, "AFTER UPDATE ON main.agent_delivery_adoptions");
+    settleAdoptedContinuationTurnOnFinish(a.db, { turnRunId: "turn-k", runTerminal: false });
     expect(await check.verdict()).not.toBe("absent");
     expect(evaluateContinuationCustodyPresence(hint).verdict).toBe("absent");
     expect(
