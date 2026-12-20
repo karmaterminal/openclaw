@@ -35,6 +35,7 @@ type OpenClawTestStateOptions = {
   prepareProfileCatalog?: boolean;
   env?: Record<string, string | undefined>;
   verifyCleanup?: (cleanup: () => Promise<void>) => Promise<void>;
+  continuationCustody?: { agents?: readonly string[] };
   gateway?: {
     port?: number;
     token?: string;
@@ -310,6 +311,7 @@ export async function createOpenClawTestState(
     let releasePromise: Promise<void> | undefined;
     let cleanupPromise: Promise<void> | undefined;
     let releaseProfileCatalog: (() => void) | undefined;
+    let releaseContinuationCustody: (() => void) | undefined;
     const restoreAppliedEnv = () => {
       if (envApplied) {
         for (const snapshot of snapshots) {
@@ -393,6 +395,7 @@ export async function createOpenClawTestState(
       },
       restoreEnv: () =>
         (releasePromise ??= Promise.resolve().then(async () => {
+          releaseContinuationCustody?.();
           releaseProfileCatalog?.();
           await cleanupSessionStateForTest({ stateDir: paths.stateDir, rootPath: root });
           restoreAppliedEnv();
@@ -426,6 +429,19 @@ export async function createOpenClawTestState(
         const { prepareUserProfileCatalogForTest } = await import("./user-profile-catalog.js");
         const catalog = await prepareUserProfileCatalogForTest({ env });
         releaseProfileCatalog = catalog.release;
+      } catch (error) {
+        await state.cleanup();
+        throw error;
+      }
+    }
+
+    if (options.continuationCustody) {
+      try {
+        const { admitContinuationCustodyForTest } =
+          await import("../state/continuation-custody-admission.test-support.js");
+        const custody = await admitContinuationCustodyForTest(env, options.continuationCustody);
+        releaseContinuationCustody = custody.close;
+        await custody.ready();
       } catch (error) {
         await state.cleanup();
         throw error;

@@ -141,19 +141,22 @@ async function withNotes(
     state: OpenClawTestState,
   ) => Promise<void>,
 ) {
-  await withOpenClawTestState({ label: "settled-image-note" }, async (state) => {
-    const owned: NoteFixture[] = [];
-    const create = async (reopen = false) => {
-      const note = await createPersistedImageNoteFixture(mocks, state, storage, reopen);
-      owned.push(note);
-      return note;
-    };
-    try {
-      await run(await create(), () => create(true), state);
-    } finally {
-      await Promise.all(owned.map(({ lifecycle }) => lifecycle.dispose()));
-    }
-  });
+  await withOpenClawTestState(
+    { label: "settled-image-note", continuationCustody: { agents: ["main"] } },
+    async (state) => {
+      const owned: NoteFixture[] = [];
+      const create = async (reopen = false) => {
+        const note = await createPersistedImageNoteFixture(mocks, state, storage, reopen);
+        owned.push(note);
+        return note;
+      };
+      try {
+        await run(await create(), () => create(true), state);
+      } finally {
+        await Promise.all(owned.map(({ lifecycle }) => lifecycle.dispose()));
+      }
+    },
+  );
 }
 const imageNote = {
   role: "custom",

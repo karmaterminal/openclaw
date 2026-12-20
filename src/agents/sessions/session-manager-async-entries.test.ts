@@ -23,6 +23,10 @@ import {
 } from "../../infra/diagnostic-events.js";
 import { SessionManager } from "../../plugin-sdk/agent-sessions.js";
 import { withPluginRuntimePluginScope } from "../../plugins/runtime/gateway-request-scope.js";
+import {
+  admitContinuationCustodyForTest,
+  withAdmittedContinuationCustody,
+} from "../../state/continuation-custody-admission.test-support.js";
 import { withOpenClawTestState } from "../../test-utils/openclaw-test-state.js";
 import { createRunToolUsageRecorder } from "../tool-usage-recorder.js";
 import { withSessionCompactionPersistenceAsync } from "./session-compaction-persistence.js";
@@ -43,6 +47,8 @@ it("carries admitted usage through manager and direct appends for a logical sess
     const now = Date.UTC(2026, 10, 1);
     const toolId = "openclaw:core:read";
     await replaceSessionEntry(target, { sessionId: target.sessionId, updatedAt: now });
+    const custody = await admitContinuationCustodyForTest(state.env);
+    await custody.ready();
     const recorder = expectDefined(
       createRunToolUsageRecorder({
         agentId: "main",
@@ -93,6 +99,7 @@ it("carries admitted usage through manager and direct appends for a logical sess
       );
     } finally {
       await recorder.settle();
+      custody.close();
     }
   }));
 
@@ -109,16 +116,18 @@ async function withFixture(
   await withOpenClawTestState({ label: `async-entry-${name}` }, async (state) => {
     const target = sessionScope(path.join(state.agentDir("main"), "openclaw-agent.sqlite"), name);
     await replaceSessionEntry(target, { sessionId: name, updatedAt: 1 });
-    const reopen = () => SessionManager.openAsync(target, state.workspaceDir);
-    const manager = await reopen();
-    if (guardHostWrites) {
-      refuseHostWrites();
-    }
-    const seed = expectDefined(
-      await manager.appendMessageAsync(makeUserMessage("Seed", 1)),
-      "committed seed entry id",
-    );
-    await run({ target, manager, seed, reopen });
+    await withAdmittedContinuationCustody(state.env, async () => {
+      const reopen = () => SessionManager.openAsync(target, state.workspaceDir);
+      const manager = await reopen();
+      if (guardHostWrites) {
+        refuseHostWrites();
+      }
+      const seed = expectDefined(
+        await manager.appendMessageAsync(makeUserMessage("Seed", 1)),
+        "committed seed entry id",
+      );
+      await run({ target, manager, seed, reopen });
+    });
   });
 }
 
@@ -449,16 +458,20 @@ it("keeps the requested entry separate from the persisted compaction window owne
     });
     const target = sessionScope(requested.storePath, requested.sessionId);
     await replaceSessionEntry(target, { sessionId: target.sessionId, updatedAt: 1 });
-    const manager = await SessionManager.openAsync(target, state.workspaceDir);
-    await manager.appendMessageAsync(makeUserMessage("Window-owned content", 1));
-    const prepared = await readPreparedSessionCompactionInWorker(requested, { kind: "preflight" });
-    if (prepared.status !== "preflight") {
-      throw new Error("expected preflight facts");
-    }
-    expect(prepared.sessionTarget).toEqual(target);
-    expect(prepared.entry).toMatchObject({ label: "Alias metadata" });
-    expect(prepared.runtimeEntry?.label).toBeUndefined();
-    expect(prepared).not.toHaveProperty("sessionManager");
+    await withAdmittedContinuationCustody(state.env, async () => {
+      const manager = await SessionManager.openAsync(target, state.workspaceDir);
+      await manager.appendMessageAsync(makeUserMessage("Window-owned content", 1));
+      const prepared = await readPreparedSessionCompactionInWorker(requested, {
+        kind: "preflight",
+      });
+      if (prepared.status !== "preflight") {
+        throw new Error("expected preflight facts");
+      }
+      expect(prepared.sessionTarget).toEqual(target);
+      expect(prepared.entry).toMatchObject({ label: "Alias metadata" });
+      expect(prepared.runtimeEntry?.label).toBeUndefined();
+      expect(prepared).not.toHaveProperty("sessionManager");
+    });
   });
 });
 

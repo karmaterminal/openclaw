@@ -6,6 +6,10 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "./continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
   executeGuardedContinuationEffect,
@@ -18,6 +22,16 @@ import { closeOpenClawStateDatabaseForTest } from "./openclaw-state-db-cache.js"
 
 const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -48,6 +62,9 @@ function seedAdoptionRow(
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -65,6 +82,7 @@ describe("Class A Tier 2: first claim and actual issue", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
     seedAdoptionRow(db, "entry-w5", "root-w5", "turn-w5", now);
@@ -152,6 +170,7 @@ describe("Class A Tier 2: first claim and actual issue", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
     seedAdoptionRow(db, "entry-w2", "root-w2", "turn-w2", now);
@@ -201,6 +220,7 @@ describe("Class A Tier 2: first claim and actual issue", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const agentDbPath = agentHandle.path;
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();

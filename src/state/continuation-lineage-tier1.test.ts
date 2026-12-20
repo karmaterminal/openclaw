@@ -6,6 +6,10 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "./continuation-custody-admission.test-support.js";
+import {
   abortSessionTransitionJournal,
   acquireAgentDeliveryLease,
   beginSessionTransitionJournal,
@@ -32,6 +36,7 @@ import { getOpenClawStatePredecessorSchema } from "./openclaw-state-schema-runti
 const execFileAsync = promisify(execFile);
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -40,6 +45,9 @@ function makeTempDir(prefix: string): string {
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -421,6 +429,12 @@ describe("Class A Tier 1: schema, migration, and adoption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    const custody = await admitContinuationCustodyForTest({
+      ...process.env,
+      OPENCLAW_STATE_DIR: stateDir,
+    });
+    admissions.push(custody);
+    await custody.ready();
     const agentDbPath = agentHandle.path;
     const now = Date.now();
     try {
@@ -498,6 +512,7 @@ describe("Class A Tier 1: schema, migration, and adoption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await custody.ready();
     try {
       const adb = agentHandle2.db as DatabaseSync;
       const committed = commitSessionTransitionJournal(adb, {

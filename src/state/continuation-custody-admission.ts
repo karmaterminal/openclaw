@@ -1,3 +1,4 @@
+import path from "node:path";
 import { threadId } from "node:worker_threads";
 import { resolveStateDir } from "../config/state-dir.js";
 import { captureGatewayStateOwner } from "../infra/gateway-state-owner.js";
@@ -41,7 +42,14 @@ const log = createSubsystemLogger("continuation/custody");
 const LOAD_RETRY_BASE_MS = 25;
 const LOAD_RETRY_MAX_MS = 5_000;
 
-type Load = { running?: Promise<boolean>; again: boolean; failures: number };
+type LoadOutcome = "published" | "retry" | "failed";
+
+type Load = {
+  running?: Promise<void>;
+  waiters: Array<(published: boolean) => void>;
+  again: boolean;
+  failures: number;
+};
 
 const loads = resolveGlobalSingleton(Symbol.for("openclaw.continuationCustodyLoads"), () => ({
   env: undefined as NodeJS.ProcessEnv | undefined,
@@ -54,7 +62,7 @@ const loads = resolveGlobalSingleton(Symbol.for("openclaw.continuationCustodyLoa
 
 export type ContinuationCustodyAdmission = {
   binding: ContinuationCustodyOwnerBinding;
-  refresh(locations?: Iterable<string>): Promise<boolean>;
+  published: boolean;
   close(): void;
 };
 
@@ -81,6 +89,18 @@ function retainRecord(location: string): Admission | undefined {
 function hasCurrentSnapshot(location: string): boolean {
   const record = peekSqliteDatabaseAdmissionRecordForPath(location);
   const fact = record?.facts.get(CONTINUATION_CUSTODY_SNAPSHOT_KEY.name);
+  return (
+    record !== undefined &&
+    fact !== undefined &&
+    isSqliteDatabaseAdmissionFactCurrent(record, fact) &&
+    isSqliteDatabaseGuardedFactValue(fact.value) &&
+    fact.value.guardedEpoch === readSqliteDatabaseGuardedEpoch(record)
+  );
+}
+
+function hasCurrentRoster(binding: ContinuationCustodyOwnerBinding): boolean {
+  const record = peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath);
+  const fact = record?.facts.get(CONTINUATION_CUSTODY_ROSTER_KEY.name);
   return (
     record !== undefined &&
     fact !== undefined &&
@@ -136,22 +156,22 @@ function readStore(location: string, record: Admission) {
   );
 }
 
-async function loadStoreOnce(location: string): Promise<boolean> {
+async function loadStoreOnce(location: string): Promise<LoadOutcome> {
   const binding = owner();
   const agentId = loads.stores.get(location);
   if (!binding || agentId === undefined) {
-    return true;
+    return "failed";
   }
   const record = retainRecord(location);
   if (!record) {
-    return false;
+    return "failed";
   }
   const epoch = readSqliteDatabaseGuardedEpoch(record);
   if (isSqliteDatabaseGuardedEpochExhausted(epoch)) {
-    return true;
+    return "failed";
   }
   if (!quiescent(record)) {
-    return false;
+    return "retry";
   }
   const revision = readSqliteDatabaseFactRevision(record, true);
   const { generationId } = record;
@@ -160,39 +180,39 @@ async function loadStoreOnce(location: string): Promise<boolean> {
     peekSqliteDatabaseAdmissionRecordForPath(location) !== record ||
     record.generationId !== generationId
   ) {
-    return false;
+    return "retry";
   }
-  return (
-    publishSqliteDatabaseGuardedFact(
-      record,
-      CONTINUATION_CUSTODY_SNAPSHOT_KEY,
-      snapshotFrom(binding, agentId, location, record, read),
-      {
-        expectedEpoch: epoch,
-        advance: false,
-        ownGuardedWrites: 0,
-        ownerCurrent: binding.currentOwnerId() === binding.ownerId,
-        revision,
-      },
-    ) !== undefined
-  );
+  return publishSqliteDatabaseGuardedFact(
+    record,
+    CONTINUATION_CUSTODY_SNAPSHOT_KEY,
+    snapshotFrom(binding, agentId, location, record, read),
+    {
+      expectedEpoch: epoch,
+      advance: false,
+      ownGuardedWrites: 0,
+      ownerCurrent: binding.currentOwnerId() === binding.ownerId,
+      revision,
+    },
+  ) !== undefined
+    ? "published"
+    : "retry";
 }
 
-async function loadRosterOnce(): Promise<boolean> {
+async function loadRosterOnce(): Promise<LoadOutcome> {
   const binding = owner();
   if (!binding) {
-    return true;
+    return "failed";
   }
   const record = retainRecord(binding.stateDbPath);
   if (!record) {
-    return false;
+    return "failed";
   }
   const epoch = readSqliteDatabaseGuardedEpoch(record);
   if (isSqliteDatabaseGuardedEpochExhausted(epoch)) {
-    return true;
+    return "failed";
   }
   if (!quiescent(record)) {
-    return false;
+    return "retry";
   }
   const revision = readSqliteDatabaseFactRevision(record, true);
   const { generationId } = record;
@@ -210,7 +230,7 @@ async function loadRosterOnce(): Promise<boolean> {
     peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath) !== record ||
     record.generationId !== generationId
   ) {
-    return false;
+    return "retry";
   }
   const agents = new Map<string, { location: string; engine: "sqlite" | "postgres" }>();
   for (const entry of read.agents) {
@@ -246,70 +266,86 @@ async function loadRosterOnce(): Promise<boolean> {
       }
     }
   }
-  return published;
+  return published ? "published" : "retry";
 }
 
-function schedule(key: string, run: () => Promise<boolean>): Promise<boolean> {
+function schedule(key: string, run: () => Promise<LoadOutcome>): Promise<boolean> {
   let load = loads.running.get(key);
   if (!load) {
-    load = { again: false, failures: 0 };
+    load = { waiters: [], again: false, failures: 0 };
     loads.running.set(key, load);
   }
-  if (load.running) {
-    load.again = true;
-    return load.running;
-  }
   const current = load;
+  const outcome = new Promise<boolean>((resolve) => {
+    current.waiters.push(resolve);
+  });
+  if (current.running) {
+    current.again = true;
+    return outcome;
+  }
+  const settle = (published: boolean) => {
+    for (const resolve of current.waiters.splice(0)) {
+      resolve(published);
+    }
+  };
   current.running = (async () => {
     for (;;) {
       current.again = false;
-      let done = false;
+      let result: LoadOutcome = "failed";
       try {
-        done = await run();
-        current.failures = done ? 0 : current.failures + 1;
+        result = await run();
       } catch (error) {
-        current.failures++;
         log.warn("continuation custody load failed", {
           store: key,
           cause: error instanceof Error ? error.name : "unknown",
         });
       }
-      if (!owner()) {
-        return false;
+      if (!owner() || loads.running.get(key) !== current) {
+        settle(false);
+        return;
       }
-      if (done && !current.again) {
-        return true;
+      if (result === "published") {
+        current.failures = 0;
+        if (!current.again) {
+          settle(true);
+          return;
+        }
+        continue;
       }
-      if (!done) {
-        const delay = Math.min(
-          LOAD_RETRY_MAX_MS,
-          LOAD_RETRY_BASE_MS * 2 ** Math.min(current.failures, 8),
-        );
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, delay).unref?.();
-        });
+      if (result === "failed") {
+        current.failures++;
+        settle(false);
       }
+      const delay = Math.min(
+        LOAD_RETRY_MAX_MS,
+        LOAD_RETRY_BASE_MS * 2 ** Math.min(current.failures, 8),
+      );
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, delay).unref?.();
+      });
     }
   })().finally(() => {
     current.running = undefined;
   });
-  return current.running;
+  return outcome;
 }
 
 const ROSTER = "\0roster";
 
-export function scheduleContinuationCustodyRosterLoad(): Promise<boolean> {
-  return schedule(ROSTER, loadRosterOnce).then(async (published) => {
-    if (!published) {
-      return false;
-    }
-    const results = await Promise.all(
-      [...loads.stores.keys()]
-        .filter((location) => !hasCurrentSnapshot(location))
-        .map((location) => scheduleContinuationCustodyStoreLoad(location)),
-    );
-    return results.every(Boolean);
-  });
+function loadStaleStores(include: (location: string) => boolean): Promise<boolean> {
+  return Promise.all(
+    [...loads.stores.keys()]
+      .filter((location) => include(location) && !hasCurrentSnapshot(location))
+      .map((location) => scheduleContinuationCustodyStoreLoad(location)),
+  ).then((results) => results.every(Boolean));
+}
+
+export function scheduleContinuationCustodyRosterLoad(
+  include: (location: string) => boolean = () => true,
+): Promise<boolean> {
+  return schedule(ROSTER, loadRosterOnce).then((published) =>
+    published ? loadStaleStores(include) : false,
+  );
 }
 
 export function scheduleContinuationCustodyStoreLoad(location: string): Promise<boolean> {
@@ -334,7 +370,7 @@ function requestLoad(record: Admission): void {
 }
 
 export async function admitContinuationCustodyRoot(
-  params: { env?: NodeJS.ProcessEnv } = {},
+  params: { env?: NodeJS.ProcessEnv; deferStore?: (location: string) => boolean } = {},
 ): Promise<ContinuationCustodyAdmission | undefined> {
   if (threadId !== 0) {
     throw new Error("Continuation custody admission requires the host thread");
@@ -373,17 +409,31 @@ export async function admitContinuationCustodyRoot(
       return undefined;
     }
   }
-  await scheduleContinuationCustodyRosterLoad();
+  const deferStore = params.deferStore;
+  const published = await scheduleContinuationCustodyRosterLoad(
+    deferStore ? (location) => !deferStore(location) : undefined,
+  );
   return {
     binding,
-    refresh: (locations) =>
-      locations
-        ? Promise.all(
-            [...locations].map((location) => scheduleContinuationCustodyStoreLoad(location)),
-          ).then((results) => results.every(Boolean))
-        : scheduleContinuationCustodyRosterLoad(),
+    published,
     close: closeContinuationCustodyAdmission,
   };
+}
+
+export async function awaitContinuationCustodyAdmission(
+  params: { env?: NodeJS.ProcessEnv; locations?: Iterable<string> } = {},
+): Promise<boolean> {
+  const binding = owner();
+  if (!binding || binding.stateRoot !== resolveStateDir(params.env ?? process.env)) {
+    return false;
+  }
+  const wanted = params.locations
+    ? new Set([...params.locations].map((location) => path.resolve(location)))
+    : undefined;
+  const include = wanted ? (location: string) => wanted.has(location) : () => true;
+  return hasCurrentRoster(binding)
+    ? loadStaleStores(include)
+    : scheduleContinuationCustodyRosterLoad(include);
 }
 
 export function closeContinuationCustodyAdmission(): void {

@@ -19,6 +19,10 @@ import { callGateway } from "../../../gateway/call.js";
 import { throwCollectedErrors } from "../../../infra/error-graph-internal.js";
 import { flushLogger, resetLogger } from "../../../logging/logger.js";
 import { getActiveGatewayRootWorkCount } from "../../../process/gateway-work-admission.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../../state/continuation-custody-admission.test-support.js";
 import { closeOpenClawAgentDatabasesAsync } from "../../../state/openclaw-agent-db.js";
 import * as stateWorker from "../../../state/openclaw-state-worker-store.js";
 import type { DomainScope } from "../../../state/openclaw-state-worker-store.types.js";
@@ -64,11 +68,14 @@ vi.mock("../../../state/openclaw-state-worker-store.js", { spy: true });
 export const { runOpenClawStateWorkerOperation: runSubagentStateWorkerOperation } =
   await vi.importActual<typeof stateWorker>("../../../state/openclaw-state-worker-store.js");
 
-export function useSubagentControlFixture(options: { reuseStateDir?: boolean } = {}) {
+export function useSubagentControlFixture(
+  options: { reuseStateDir?: boolean; admitContinuationCustody?: boolean } = {},
+) {
   const env = captureEnv(["OPENCLAW_STATE_DIR", "OPENCLAW_CONFIG_PATH"]);
   let stateDir = "";
   let caseState: "idle" | "active" | "failed" = "idle";
   let settleRootWork: ReturnType<typeof observeRootWork>;
+  let custody: ContinuationCustodyTestAdmission | undefined;
   let schedulerWork: ReturnType<typeof observeSwarmSchedulerWork>;
   const settle = (keepObserving = true) =>
     settleSubagentRegistryPersistenceWork(() => settleRootWork(keepObserving));
@@ -111,6 +118,10 @@ export function useSubagentControlFixture(options: { reuseStateDir?: boolean } =
     pluginRuntime.mockReset();
     contextEngine.mockReset().mockImplementation(async () => new LegacyContextEngine());
     worker.mockReset().mockImplementation(runSubagentStateWorkerOperation);
+    if (options.admitContinuationCustody) {
+      custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+      await custody.ready();
+    }
     settleRootWork = observeRootWork();
   });
   afterEach(async () => {
@@ -131,6 +142,8 @@ export function useSubagentControlFixture(options: { reuseStateDir?: boolean } =
       failures.push(error);
     } finally {
       vi.restoreAllMocks();
+      custody?.close();
+      custody = undefined;
     }
     if (schedulerClosed && getActiveGatewayRootWorkCount() === 0) {
       try {

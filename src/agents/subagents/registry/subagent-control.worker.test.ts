@@ -66,7 +66,7 @@ import { adoptPausedSubagentRunForFollowUp, registerSubagentRun } from "./subage
 import { rowToSubagentRunRecord } from "./subagent-registry.store.codec.js";
 import { testing as registryTesting } from "./subagent-registry.test-helpers.js";
 
-const fixture = useSubagentControlFixture();
+const fixture = useSubagentControlFixture({ admitContinuationCustody: true });
 beforeEach(() => captureRuntimeConfigAsyncReader()());
 function seedSession(sessionKey: string, entry: Partial<SessionEntry> = {}, agentId = "main") {
   sessions.replaceSessionEntrySync(
