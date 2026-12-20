@@ -8,7 +8,10 @@ import {
   assertAgentDeletionPathFence,
   prepareAgentDeletionPathFence,
 } from "./agent-deletion-journal.js";
-import { openContinuationCustodyRosterBracket } from "./continuation-custody-presence.js";
+import {
+  openContinuationCustodyRosterAddition,
+  openContinuationCustodyRosterBracket,
+} from "./continuation-custody-presence.js";
 import {
   OPENCLAW_AGENT_SCHEMA_VERSION,
   type OpenClawAgentDatabaseRegistrationObserver,
@@ -100,7 +103,22 @@ export function registerOpenClawAgentDatabase(
       assertAgentDeletionPathFence(database, deletionFence);
       const storedPath = resolveRegisteredAgentDatabaseStoredPath(database, params);
       const db = getNodeSqliteKysely<OpenClawAgentRegistryDatabase>(database.db);
-      openContinuationCustodyRosterBracket(database.db);
+      const alreadyRegistered =
+        executeSqliteQuerySync(
+          database.db,
+          db
+            .selectFrom("agent_databases")
+            .select("agent_id")
+            .where("agent_id", "=", params.agentId)
+            .where("path", "=", storedPath)
+            .limit(1),
+        ).rows.length > 0;
+      if (!alreadyRegistered) {
+        openContinuationCustodyRosterAddition(database.db, {
+          agentId: params.agentId,
+          storedPath,
+        });
+      }
       executeSqliteQuerySync(
         database.db,
         db

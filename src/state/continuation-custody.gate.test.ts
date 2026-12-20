@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createDeferred } from "../../test/helpers/promise.js";
 import { resolveDatabaseFamilyEngines } from "../infra/database-engine/registry.js";
 import {
   retireSqliteDatabaseAdmissionForPath,
   revokeSqliteDatabaseAdmissionsForPath,
 } from "../infra/sqlite-database-admission.js";
+import * as readOnlyWorker from "../infra/sqlite-readonly-worker.js";
 import {
   ContinuationCustodyWriteRefusedError,
   evaluateContinuationCustodyPresence,
@@ -205,6 +207,20 @@ describe("custody gate (design v6 §11.1)", () => {
   it("G4b: a worker writer's A3 end-bumps without publication and the reader refuses stale_epoch", async () => {
     const root = await gateRoot(["a", "b"]);
     const a = root.store("a");
+    const reloadHeld = createDeferred<void>();
+    const readOnly = readOnlyWorker.runSqliteReadOnlyOperation;
+    const heldReads = vi
+      .spyOn(readOnlyWorker, "runSqliteReadOnlyOperation")
+      .mockImplementation(async (...args) => {
+        if (args[1].type === "continuationCustody.readStore") {
+          await reloadHeld.promise;
+        }
+        return await readOnly(...args);
+      });
+    onTestFinished(() => {
+      reloadHeld.resolve();
+      heldReads.mockRestore();
+    });
     const writer = startWriter({
       root,
       agentId: "a",
@@ -222,6 +238,7 @@ describe("custody gate (design v6 §11.1)", () => {
     expect(await writer.done()).toEqual({ ok: true });
     worker.resume();
     expect(await worker.verdict()).toMatchObject({ verdict: "unknown", reason: "stale_epoch" });
+    reloadHeld.resolve();
     await root.reload(a.path);
     expect(evaluateContinuationCustodyPresence({ turnRunId: "turn-k", env: root.env })).toEqual({
       verdict: "present",

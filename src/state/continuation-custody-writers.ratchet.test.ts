@@ -224,7 +224,7 @@ describe("continuation custody writer ratchet (G0, design v6 §11.1)", () => {
     };
     for (const file of new Set(registeredRosterStatements.map((site) => site.split(":")[0]!))) {
       expect(
-        [...sources.get(file)!.matchAll(/openContinuationCustodyRosterBracket\(/gu)].length,
+        [...sources.get(file)!.matchAll(/openContinuationCustodyRoster(?:Bracket|Addition)\(/gu)].length,
         `${file} brackets each roster write`,
       ).toBe(rosterBrackets[file]);
     }

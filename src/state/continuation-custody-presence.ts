@@ -1,3 +1,4 @@
+import path from "node:path";
 import { threadId } from "node:worker_threads";
 import { resolveStateDir } from "../config/state-dir.js";
 import { isPostgresSqlConnection, type EngineConnection } from "../infra/sql-connection.js";
@@ -45,7 +46,7 @@ export const CONTINUATION_CUSTODY_SNAPSHOT_KEY = {
 
 export const CONTINUATION_CUSTODY_ROSTER_KEY = {
   name: "continuation.custody-roster",
-  schemaDependent: true,
+  schemaDependent: false,
   writer: "host",
 } as const;
 
@@ -161,6 +162,7 @@ const custody = resolveGlobalSingleton(Symbol.for("openclaw.continuationCustodyP
   owner: undefined as ContinuationCustodyOwnerBinding | undefined,
   gated: false,
   requestLoad: undefined as ((record: Admission) => void) | undefined,
+  rosterPublished: undefined as ((roster: ContinuationCustodyRoster) => void) | undefined,
   transactions: new WeakMap<SqliteRootTransactionScope, Map<Admission, TransactionCustody>>(),
   openBrackets: new Map<Admission, TransactionCustody>(),
   openUnscoped: new Map<Admission, number>(),
@@ -171,9 +173,11 @@ const custody = resolveGlobalSingleton(Symbol.for("openclaw.continuationCustodyP
 export function bindContinuationCustodyOwner(
   binding: ContinuationCustodyOwnerBinding | undefined,
   requestLoad?: (record: Admission) => void,
+  rosterPublished?: (roster: ContinuationCustodyRoster) => void,
 ): void {
   custody.owner = binding;
   custody.requestLoad = requestLoad;
+  custody.rosterPublished = rosterPublished;
 }
 
 export function readContinuationCustodyOwner(): ContinuationCustodyOwnerBinding | undefined {
@@ -614,6 +618,140 @@ export function openContinuationCustodyUnscopedBracket(record: Admission): () =>
     }
     invalidateSqliteDatabaseGuard(record, "unscoped-write");
   };
+}
+
+type RosterTransaction = {
+  record: Admission;
+  openedAtEpoch: number;
+  added: Map<string, string>;
+};
+
+const rosterAdditions = new WeakMap<
+  SqliteRootTransactionScope,
+  Map<Admission, RosterTransaction>
+>();
+
+function heldRoster(
+  record: Admission,
+): { roster: ContinuationCustodyRoster; epoch: number } | undefined {
+  const fact = record.facts.get(CONTINUATION_CUSTODY_ROSTER_KEY.name);
+  if (!fact || !isSqliteDatabaseAdmissionFactCurrent(record, fact)) {
+    return undefined;
+  }
+  const value = fact.value;
+  if (!isSqliteDatabaseGuardedFactValue(value)) {
+    return undefined;
+  }
+  const roster = readContinuationCustodyRoster(value.payload);
+  return roster ? { roster, epoch: value.guardedEpoch } : undefined;
+}
+
+function rosterWith(
+  roster: ContinuationCustodyRoster,
+  added: ReadonlyMap<string, string>,
+): ContinuationCustodyRoster | undefined {
+  const agents = new Map(roster.agents);
+  for (const [location, agentId] of added) {
+    const current = agents.get(agentId);
+    if (current && current.location !== location) {
+      return undefined;
+    }
+    agents.set(agentId, { location, engine: "sqlite" });
+  }
+  return { binding: roster.binding, agents };
+}
+
+function settleRosterAddition(state: RosterTransaction, committed: boolean): void {
+  try {
+    const held = heldRoster(state.record);
+    const next =
+      held && held.epoch === state.openedAtEpoch
+        ? committed
+          ? rosterWith(held.roster, state.added)
+          : held.roster
+        : undefined;
+    const published =
+      next !== undefined &&
+      publishSqliteDatabaseGuardedFact(state.record, CONTINUATION_CUSTODY_ROSTER_KEY, next, {
+        expectedEpoch: state.openedAtEpoch + 1,
+        advance: true,
+        ownGuardedWrites: readSqliteDatabaseGuardedWriterDepth(state.record),
+        ownerCurrent: isOwnerCurrent(),
+      }) !== undefined;
+    if (!published) {
+      invalidateSqliteDatabaseGuard(state.record, "writer-unknown");
+    } else if (committed && state.added.size > 0) {
+      custody.rosterPublished?.(next);
+    }
+  } finally {
+    leaveSqliteDatabaseGuardedWrite(state.record);
+  }
+}
+
+/**
+ * Brackets one agent-store registration on the state record (§5.3, §6.2). At the outermost
+ * commit the host publishes the held roster plus the registered store; any other outcome
+ * end-bumps and reloads.
+ */
+export function openContinuationCustodyRosterAddition(
+  db: EngineConnection,
+  entry: { agentId: string; storedPath: string },
+): void {
+  const owner = custody.owner;
+  const record = readSqliteDatabaseAdmissionRecord(db);
+  const scope = readSqliteRootTransactionScope(db);
+  if (!owner || !record || !scope || threadId !== 0) {
+    openContinuationCustodyRosterBracket(db);
+    return;
+  }
+  let byRecord = rosterAdditions.get(scope);
+  if (!byRecord) {
+    byRecord = new Map();
+    rosterAdditions.set(scope, byRecord);
+  }
+  let state = byRecord.get(record);
+  if (!state) {
+    if (!enterSqliteDatabaseGuardedWrite(record)) {
+      openContinuationCustodyRosterBracket(db);
+      return;
+    }
+    const created: RosterTransaction = {
+      record,
+      openedAtEpoch: bumpSqliteDatabaseGuardedEpoch(record),
+      added: new Map(),
+    };
+    state = created;
+    byRecord.set(record, created);
+    stageSqliteRootTransactionState(db, {
+      commit: () => settleRosterAddition(created, true),
+      rollback: () => settleRosterAddition(created, false),
+      unknown: () => {
+        try {
+          invalidateSqliteDatabaseGuard(created.record, "writer-unknown");
+        } finally {
+          leaveSqliteDatabaseGuardedWrite(created.record);
+        }
+      },
+    });
+  }
+  const added = state.added;
+  const location = path.isAbsolute(entry.storedPath)
+    ? path.resolve(entry.storedPath)
+    : path.resolve(owner.stateRoot, entry.storedPath);
+  const before = added.get(location);
+  stageSqliteTransactionState(db, {
+    stage: () => {
+      added.set(location, entry.agentId);
+    },
+    commit: () => {},
+    rollback: () => {
+      if (before === undefined) {
+        added.delete(location);
+      } else {
+        added.set(location, before);
+      }
+    },
+  });
 }
 
 const rosterBrackets = new WeakMap<SqliteRootTransactionScope, Set<Admission>>();

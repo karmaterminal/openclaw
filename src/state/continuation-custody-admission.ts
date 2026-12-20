@@ -33,6 +33,8 @@ import {
   bindContinuationCustodyOwner,
   continuationCustodySessionKey,
   readContinuationCustodyOwner,
+  readContinuationCustodyRoster,
+  readContinuationCustodySnapshot,
   type ContinuationCustodyOwnerBinding,
   type ContinuationCustodyRoster,
   type ContinuationCustodySnapshot,
@@ -88,28 +90,35 @@ function retainRecord(location: string): Admission | undefined {
   return record && !isSqliteDatabaseAdmissionRetired(record) ? record : undefined;
 }
 
-function hasCurrentSnapshot(location: string): boolean {
-  const record = peekSqliteDatabaseAdmissionRecordForPath(location);
-  const fact = record?.facts.get(CONTINUATION_CUSTODY_SNAPSHOT_KEY.name);
-  return (
-    record !== undefined &&
+function currentPayload(record: Admission | undefined, name: string): unknown {
+  const fact = record?.facts.get(name);
+  return record !== undefined &&
     fact !== undefined &&
     isSqliteDatabaseAdmissionFactCurrent(record, fact) &&
     isSqliteDatabaseGuardedFactValue(fact.value) &&
     fact.value.guardedEpoch === readSqliteDatabaseGuardedEpoch(record)
+    ? fact.value.payload
+    : undefined;
+}
+
+function hasCurrentSnapshot(location: string): boolean {
+  const snapshot = readContinuationCustodySnapshot(
+    currentPayload(
+      peekSqliteDatabaseAdmissionRecordForPath(location),
+      CONTINUATION_CUSTODY_SNAPSHOT_KEY.name,
+    ),
   );
+  return snapshot !== undefined && snapshot.binding.ownerId === owner()?.ownerId;
 }
 
 function hasCurrentRoster(binding: ContinuationCustodyOwnerBinding): boolean {
-  const record = peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath);
-  const fact = record?.facts.get(CONTINUATION_CUSTODY_ROSTER_KEY.name);
-  return (
-    record !== undefined &&
-    fact !== undefined &&
-    isSqliteDatabaseAdmissionFactCurrent(record, fact) &&
-    isSqliteDatabaseGuardedFactValue(fact.value) &&
-    fact.value.guardedEpoch === readSqliteDatabaseGuardedEpoch(record)
+  const roster = readContinuationCustodyRoster(
+    currentPayload(
+      peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath),
+      CONTINUATION_CUSTODY_ROSTER_KEY.name,
+    ),
   );
+  return roster !== undefined && roster.binding.ownerId === binding.ownerId;
 }
 
 function quiescent(record: Admission): boolean {
@@ -216,7 +225,10 @@ async function loadRosterOnce(): Promise<LoadOutcome> {
   if (!quiescent(record)) {
     return "retry";
   }
-  const revision = readSqliteDatabaseFactRevision(record, true);
+  const revision = readSqliteDatabaseFactRevision(
+    record,
+    CONTINUATION_CUSTODY_ROSTER_KEY.schemaDependent,
+  );
   const { generationId } = record;
   const read = await runSqliteReadOnlyOperation(
     binding.stateDbPath,
@@ -354,6 +366,15 @@ export function scheduleContinuationCustodyStoreLoad(location: string): Promise<
   return schedule(location, () => loadStoreOnce(location));
 }
 
+function rosterPublished(roster: ContinuationCustodyRoster): void {
+  for (const [agentId, store] of roster.agents) {
+    if (!loads.stores.has(store.location)) {
+      loads.stores.set(store.location, agentId);
+      void scheduleContinuationCustodyStoreLoad(store.location);
+    }
+  }
+}
+
 function requestLoad(record: Admission): void {
   const binding = owner();
   if (!binding) {
@@ -397,7 +418,7 @@ export async function admitContinuationCustodyRoot(
   };
   if (!current) {
     loads.env = env;
-    bindContinuationCustodyOwner(binding, requestLoad);
+    bindContinuationCustodyOwner(binding, requestLoad, rosterPublished);
     receiveSqliteDatabaseGuardNoticesFromWorkers();
     loads.unsubscribe ??= onSqliteDatabaseGuardInvalidated(({ record }) => requestLoad(record));
     const onLost = () => {
