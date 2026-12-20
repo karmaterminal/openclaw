@@ -54,7 +54,13 @@ const normalize = (rows: Record<string, unknown>[], without: readonly string[] =
           .filter(([key]) => !without.includes(key))
           .map(([key, value]) => [
             key,
-            value === null || value === undefined ? null : String(value),
+            value === null || value === undefined
+              ? null
+              : typeof value === "string"
+                ? value
+                : typeof value === "number" || typeof value === "bigint"
+                  ? String(value)
+                  : JSON.stringify(value),
           ])
           .toSorted(([a], [b]) => String(a).localeCompare(String(b))),
       ),
