@@ -19,6 +19,7 @@ import { createPluginRegistryOwner } from "../plugins/runtime.js";
 import { clearSecretsRuntimeSnapshotState } from "../secrets/runtime-state.js";
 import { createLazyRuntimeMethodBinder, createLazyRuntimeModule } from "../shared/lazy-runtime.js";
 import { getAgentDatabaseStartupAdmission } from "../state/agent-database-startup.js";
+import { admitGatewayContinuationCustody } from "./server-continuation-custody.js";
 import { startGatewayCoreRuntime } from "./server-core-runtime.js";
 import { installGatewayDatabaseEngine } from "./server-database-engine.js";
 import { prepareGatewayKernelRequestRuntime } from "./server-kernel-request-runtime.js";
@@ -160,6 +161,7 @@ async function createGatewayKernelWithSdkHost(
   let lifecycleRuntime: Awaited<ReturnType<typeof prepareGatewayLifecycle>> | undefined;
   let kernelState: Awaited<ReturnType<typeof prepareGatewayKernelState>> | undefined;
   let closeStartupTrace: (() => void) | undefined;
+  let continuationCustody: Awaited<ReturnType<typeof admitGatewayContinuationCustody>>;
   let startupError: unknown;
   try {
     const bootstrap = await pluginMetadata.runBootstrap(() =>
@@ -173,6 +175,9 @@ async function createGatewayKernelWithSdkHost(
       }),
     );
     closeStartupTrace = bootstrap.startupTrace.close;
+    continuationCustody = await bootstrap.startupTrace.measure("state.continuation-custody", () =>
+      admitGatewayContinuationCustody(log),
+    );
     pluginRegistryOwner = createPluginRegistryOwner(
       bootstrap.pluginBootstrap.pluginRegistry,
       bootstrap.pluginBootstrap.pluginWorkspaceDir,
@@ -216,6 +221,13 @@ async function createGatewayKernelWithSdkHost(
       }),
     );
     lifecycleRuntime = preparedLifecycleRuntime;
+    const admittedCustody = continuationCustody;
+    if (admittedCustody) {
+      preparedLifecycleRuntime.registerGatewayLifetimeSidecars({
+        name: "continuation-custody",
+        stop: async () => admittedCustody.close(),
+      });
+    }
     const databaseStartupAdmission = getAgentDatabaseStartupAdmission();
     if (databaseStartupAdmission) {
       preparedLifecycleRuntime.registerGatewayLifetimeSidecars({
@@ -270,6 +282,7 @@ async function createGatewayKernelWithSdkHost(
       await lifecycleRuntime.closeOnStartupFailure(startupError);
     } else {
       closeStartupTrace?.();
+      continuationCustody?.close();
       await kernelState?.mentionInbox.dispose();
       await scheduler.stop();
       await sdkResourceHost.drainWork();

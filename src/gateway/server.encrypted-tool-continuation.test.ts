@@ -176,6 +176,7 @@ describe("chat.send encrypted tool continuation", () => {
     const baseUrl = await provider.listen();
     cleanup.defer(() => provider.close());
     const gateway = await startGatewayWithClient({
+      continuationCustodyOwner: true,
       cfg: {
         agents: {
           defaults: {

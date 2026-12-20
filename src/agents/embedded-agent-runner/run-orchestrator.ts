@@ -35,6 +35,7 @@ import {
 } from "../../shared/async-work-scope.js";
 import { createDeferredCore } from "../../shared/deferred.js";
 import { createStageTimingTracker } from "../../shared/stage-timing.js";
+import { awaitContinuationCustodyAdmission } from "../../state/continuation-custody-admission.js";
 import {
   deriveEmbeddedRunTerminalOutcome,
   promoteAdoptedTurnStagedInputsToUncertain,
@@ -152,6 +153,7 @@ export function runEmbeddedAgent(
           lifecycleGeneration,
           ...(pluginGeneration ? { pluginGeneration } : {}),
         });
+        await awaitContinuationCustodyAdmission();
         return await withRequiredSessionPlacement(
           prepared.runSessionTarget,
           {

@@ -51,6 +51,7 @@ import type {
   PendingAgentDatabaseRecovery as PendingRecovery,
 } from "./agent-database-startup.types.js";
 import { readAgentDeletionJournalStatusInWorker } from "./agent-deletion-journal.read.js";
+import { awaitContinuationCustodyAdmission } from "./continuation-custody-admission.js";
 import {
   AGENT_DATABASE_PREFLIGHT_CONCURRENCY,
   AGENT_DATABASE_PREPARATION_CONCURRENCY,
@@ -178,6 +179,15 @@ class AgentDatabaseStartupAdmission {
       }
     };
     return assertionSucceeds(assertCurrent) ? assertCurrent : undefined;
+  }
+
+  isPreparingAgentDatabase(location: string): boolean {
+    for (const { refusal } of this.pending.values()) {
+      if (includesOpenClawAgentDatabasePath(refusal.paths, location)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   get pendingAdmissions(): Promise<unknown> | undefined {
@@ -581,6 +591,11 @@ class AgentDatabaseStartupAdmission {
             },
             { signal: this.signal, deadlineOwnedByCaller: true },
           );
+          if (!(await awaitContinuationCustodyAdmission({ env, locations: paths }))) {
+            log.warn("continuation custody for the recovered agent database is not loaded yet", {
+              agentId,
+            });
+          }
           log.info("agent database recovered after background inspection and preparation", {
             agentId,
             paths,

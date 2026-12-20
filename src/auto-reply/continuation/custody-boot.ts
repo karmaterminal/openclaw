@@ -15,6 +15,7 @@ import type { GatewayContextResolver } from "../../gateway/server-methods/types.
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
+import { awaitContinuationCustodyAdmission } from "../../state/continuation-custody-admission.js";
 import { isContinuationEngineGated } from "../../state/continuation-engine-gate.js";
 import {
   allocateGatewayContinuationBootEpoch,
@@ -139,6 +140,7 @@ export async function runContinuationCustodyBoot(params: {
       work: { sessions: 0, dispatched: 0, failed: 0, reaped: 0, terminalNotices: 0 },
     };
   }
+  let boot: GatewayAgentContinuationCustodyBoot;
   try {
     // 1. Phase A: hydrate the projection from one committed read, unless a
     //    custody mutation already ran it.
@@ -146,11 +148,16 @@ export async function runContinuationCustodyBoot(params: {
     // 1b. Allocate ONE durable shared boot epoch for this Gateway start and fence/transfer
     //     pre-restart custody across EVERY agent store BEFORE releasing recovered outbound handoff.
     //     Fail CLOSED on any boot error or missing state DB when agent adoptions exist!
-    runGatewayAgentContinuationCustodyBoot(process.env);
+    boot = writeGatewayAgentContinuationCustodyBoot(process.env);
   } catch (err) {
     failContinuationBootFenceGate(err);
     throw err;
   }
+  await awaitContinuationCustodyAdmission({
+    env: process.env,
+    locations: boot.processedStorePaths,
+  });
+  completeContinuationBootFenceGate();
   // 2. Registry activation settles delegates an earlier lifecycle left running first.
   await params.whenSubagentRegistryActivated();
   // 3. Phase B: custody recovery. It never re-hydrates: phase A's projection
@@ -214,12 +221,24 @@ function discoverAgentStoresForContinuationBoot(
   return [...byPath.values()].toSorted((a, b) => a.dbPath.localeCompare(b.dbPath));
 }
 
-/** @internal Directly tested; production calls via bootGatewayContinuationCustody. */
-export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = process.env): {
+type GatewayAgentContinuationCustodyBoot = {
   bootEpoch: number | null;
   processedAgentIds: string[];
   processedStorePaths: string[];
-} {
+};
+
+/** @internal Directly tested; production calls via bootGatewayContinuationCustody. */
+export function runGatewayAgentContinuationCustodyBoot(
+  env: NodeJS.ProcessEnv = process.env,
+): GatewayAgentContinuationCustodyBoot {
+  const boot = writeGatewayAgentContinuationCustodyBoot(env);
+  completeContinuationBootFenceGate();
+  return boot;
+}
+
+function writeGatewayAgentContinuationCustodyBoot(
+  env: NodeJS.ProcessEnv,
+): GatewayAgentContinuationCustodyBoot {
   try {
     const stateDbPath = resolveOpenClawStateSqlitePath(env);
     if (!fs.existsSync(stateDbPath)) {
@@ -240,7 +259,6 @@ export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = 
           );
         }
       }
-      completeContinuationBootFenceGate();
       return { bootEpoch: null, processedAgentIds: [], processedStorePaths: [] };
     }
 
@@ -259,7 +277,6 @@ export function runGatewayAgentContinuationCustodyBoot(env: NodeJS.ProcessEnv = 
       enqueueTransferredNotSentEntries(agentDb, stateDb, bootResult.transferredEntries);
       reconcilePendingReelectedReplacements(agentDb, stateDb);
     }
-    completeContinuationBootFenceGate();
     return {
       bootEpoch: currentBootEpoch,
       processedAgentIds: stores.map((s) => s.agentId),

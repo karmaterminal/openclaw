@@ -455,7 +455,18 @@ export async function runWithLocalStateOwner<T>(params: {
       let uncertainCleanup = false;
       try {
         return await (resources ?? lock).run(() =>
-          cleanup.run(() => runLocal(lock.assertCurrent, true)),
+          cleanup.run(async () => {
+            const custody = resources
+              ? await (
+                  await import("../state/continuation-custody-admission.js")
+                ).admitLocalContinuationCustody(env)
+              : undefined;
+            try {
+              return await runLocal(lock.assertCurrent, true);
+            } finally {
+              custody?.close();
+            }
+          }),
         );
       } catch (error) {
         uncertainCleanup = hasCommandProcessCleanupError(error);

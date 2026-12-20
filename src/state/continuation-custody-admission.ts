@@ -1,6 +1,7 @@
 import path from "node:path";
 import { threadId } from "node:worker_threads";
 import { resolveStateDir } from "../config/state-dir.js";
+import { getDatabaseEngineSelection } from "../infra/database-engine/context.js";
 import { captureGatewayStateOwner } from "../infra/gateway-state-owner.js";
 import {
   isSqliteDatabaseAdmissionFactCurrent,
@@ -36,6 +37,7 @@ import {
   type ContinuationCustodyRoster,
   type ContinuationCustodySnapshot,
 } from "./continuation-custody-presence.js";
+import { resolveContinuationEngineGate } from "./continuation-engine-gate.js";
 import { resolveOpenClawStateSqlitePath } from "./openclaw-state-db.paths.js";
 
 const log = createSubsystemLogger("continuation/custody");
@@ -418,6 +420,16 @@ export async function admitContinuationCustodyRoot(
     published,
     close: closeContinuationCustodyAdmission,
   };
+}
+
+export async function admitLocalContinuationCustody(
+  env: NodeJS.ProcessEnv,
+): Promise<ContinuationCustodyAdmission | undefined> {
+  const selection = getDatabaseEngineSelection();
+  if (selection && !resolveContinuationEngineGate(selection).available) {
+    return undefined;
+  }
+  return admitContinuationCustodyRoot({ env });
 }
 
 export async function awaitContinuationCustodyAdmission(

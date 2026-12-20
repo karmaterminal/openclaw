@@ -30,6 +30,7 @@ import {
   publicKeyRawBase64UrlFromPem,
   signDevicePayload,
 } from "../infra/device-identity.js";
+import { acquireContinuationCustodyRootOwnerForTest } from "../state/continuation-custody-admission.test-support.js";
 import { captureEnv } from "../test-utils/env.js";
 import { acquireTestPortBlock, type TestPortClaim } from "../test-utils/port-claims.js";
 import {
@@ -332,6 +333,7 @@ export async function startGatewayWithClient(
     hotReloadRecovery?: GatewayServerOptions["hotReloadRecovery"];
     channelAutostartSuppression?: GatewayServerOptions["channelAutostartSuppression"];
     tryRecoverChannelAutostartSuppression?: GatewayServerOptions["tryRecoverChannelAutostartSuppression"];
+    continuationCustodyOwner?: true;
   } & ({ port?: number; portClaim?: never } | { port?: never; portClaim: TestPortClaim }),
 ) {
   const gatewayStartupEnv = captureEnv([
@@ -340,8 +342,12 @@ export async function startGatewayWithClient(
   ]);
   let server: Awaited<ReturnType<typeof startGatewayServer>> | undefined;
   let listener: Awaited<ReturnType<typeof reserveGatewayTestListener>> | undefined;
+  let custodyOwner: { release(): void } | undefined;
   try {
     await writeFile(params.configPath, `${JSON.stringify(params.cfg, null, 2)}\n`);
+    if (params.continuationCustodyOwner) {
+      custodyOwner = acquireContinuationCustodyRootOwnerForTest(process.env);
+    }
     process.env.OPENCLAW_CONFIG_PATH = params.configPath;
     clearRuntimeConfigSnapshot();
     clearSessionStoreCacheForTest();
@@ -393,6 +399,7 @@ export async function startGatewayWithClient(
         startupSettled: startedServer.startupSettled,
         close: async (...args: Parameters<typeof startedServer.close>) => {
           await startedServer.close(...args);
+          custodyOwner?.release();
           await listener?.closeUnadopted();
           await params.portClaim?.release();
           gatewayStartupEnv.restore();
@@ -415,6 +422,7 @@ export async function startGatewayWithClient(
           return;
         }
         await server?.close({ reason: "gateway E2E client setup failed" });
+        custodyOwner?.release();
         await listener?.closeUnadopted();
         await params.portClaim?.release();
         gatewayStartupEnv.restore();
