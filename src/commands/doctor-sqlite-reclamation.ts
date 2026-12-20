@@ -193,8 +193,9 @@ export async function enableDoctorSqliteReclamation(params: {
       if (!requiresConversion) {
         continue;
       }
+      using custodyBrackets = new DisposableStack();
       if (target.agentId !== undefined) {
-        invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(sqlitePath);
+        custodyBrackets.use(invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(sqlitePath));
       }
       params.log(`Enabling incremental SQLite reclamation once: ${sqlitePath}`);
       const result = compactDoctorSqliteFile({

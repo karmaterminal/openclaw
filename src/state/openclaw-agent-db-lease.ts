@@ -25,6 +25,7 @@ import {
   assertAgentDeletionPathFence,
   prepareAgentDeletionPathFence,
 } from "./agent-deletion-journal.js";
+import { openContinuationCustodyMaintenanceBracket } from "./continuation-custody-presence.js";
 import {
   TRANSCRIPT_PLANNER_LEASE_PREFIX,
   type AgentLeaseRowIdentity,
@@ -98,14 +99,33 @@ export function runWithAgentDatabaseMaintenanceAuthority<T>(
   run: () => Promise<T>,
 ): Promise<T> {
   const scope = getOpenClawDatabaseMaintenanceScope();
-  return maintenanceAuthority.run(
-    {
-      authority,
-      databasePath: path.resolve(databasePath),
-      assertScopeCurrent: scope ? () => scope.assertAdmission() : undefined,
-    },
-    run,
-  );
+  const brackets: Array<() => void> = [];
+  const settleBrackets = () => {
+    const errors: unknown[] = [];
+    for (const settle of brackets.splice(0)) {
+      try {
+        settle();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw errors.length === 1
+        ? errors[0]
+        : new AggregateError(errors, "Continuation custody maintenance brackets failed to settle");
+    }
+  };
+  return maintenanceAuthority
+    .run(
+      {
+        authority,
+        databasePath: path.resolve(databasePath),
+        assertScopeCurrent: scope ? () => scope.assertAdmission() : undefined,
+        brackets,
+      },
+      run,
+    )
+    .finally(settleBrackets);
 }
 
 export function assertAgentDatabaseMaintenanceAuthorityIfPresent(): void {
@@ -113,13 +133,30 @@ export function assertAgentDatabaseMaintenanceAuthorityIfPresent(): void {
   maintenanceAuthority.getStore()?.authority.assertOwned();
 }
 
+/**
+ * Revokes an agent store before a maintenance write and opens its continuation custody bracket.
+ * Inside a maintenance authority scope the scope settles the bracket when its run settles;
+ * otherwise the caller binds the returned disposable to the mutation it guards.
+ */
 export function invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(
   pathname: string,
   options?: { keepFullVerification?: boolean },
-): void {
-  maintenanceAuthority.getStore()?.authority.assertOwned();
-  invalidateOpenClawAgentDatabaseValidation(pathname, "a maintenance write");
-  revokeSqliteDatabaseAdmissionsForPath(pathname, options);
+): Disposable {
+  const scope = maintenanceAuthority.getStore();
+  scope?.authority.assertOwned();
+  const settle = openContinuationCustodyMaintenanceBracket(pathname);
+  const owned = scope?.brackets;
+  owned?.push(settle);
+  try {
+    invalidateOpenClawAgentDatabaseValidation(pathname, "a maintenance write");
+    revokeSqliteDatabaseAdmissionsForPath(pathname, options);
+  } catch (error) {
+    if (!owned) {
+      settle();
+    }
+    throw error;
+  }
+  return { [Symbol.dispose]: owned ? () => {} : settle };
 }
 
 export function renewAgentDatabaseMaintenanceAuthorityIfPresent(): void {

@@ -5,6 +5,7 @@ export const agentDatabaseMaintenanceAuthority = new AsyncLocalStorage<{
   authority: OpenClawStateLeaseContext;
   databasePath: string;
   assertScopeCurrent?: () => void;
+  brackets?: Array<() => void>;
 }>();
 
 export class AgentDatabaseMaintenanceRequiredError extends Error {

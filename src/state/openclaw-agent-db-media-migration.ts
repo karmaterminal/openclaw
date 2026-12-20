@@ -31,8 +31,11 @@ export function* migrateOpenClawAgentDatabaseToMediaPrerequisiteSchemaSteps(
   const pathname = resolveOpenClawAgentSqlitePath({ ...options, agentId });
   assertExistingAgentSchemaOwner(readExistingAgentSchemaMeta(db), agentId, pathname);
   assertSupportedAgentMigrationSchemas(db, pathname, userVersion);
+  using custodyBrackets = new DisposableStack();
   if (db.location()) {
-    maintenanceAuthority.invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname);
+    custodyBrackets.use(
+      maintenanceAuthority.invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname),
+    );
   }
   yield* agentDatabaseIntegrityBeforeMutationSteps(db, agentId, pathname, {
     integrityCheck: options.integrityCheck,

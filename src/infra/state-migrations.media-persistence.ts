@@ -185,8 +185,9 @@ async function migrateAgentDatabase(params: {
     if (quarantined) {
       throw quarantined;
     }
+    using custodyBrackets = new DisposableStack();
     if (migratedFromVersion === undefined) {
-      invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(params.pathname);
+      custodyBrackets.use(invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(params.pathname));
     }
     const initialVersion = migratedFromVersion ?? userVersion;
     let preserved = false;

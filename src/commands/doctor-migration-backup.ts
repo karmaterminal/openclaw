@@ -167,6 +167,7 @@ export async function backupDoctorMigrationDatabases(params: {
   databasePaths: readonly string[];
   verifiedSnapshots?: readonly BackupSqliteSnapshotFact[];
   versionMigrationsOnly?: boolean;
+  custodyBrackets?: DisposableStack;
   check?: "quick" | "full";
   repair?: { key: string; validate?: (database: DatabaseSync) => void };
   sqliteAuthority?: DoctorSqliteMaintenanceAuthority;
@@ -230,9 +231,14 @@ export async function backupDoctorMigrationDatabases(params: {
       migration?.kind === "agent" &&
       params.agentDatabaseTargets?.some((target) => target.path === pathname)
     ) {
-      invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname, {
-        keepFullVerification: true,
-      });
+      if (!params.custodyBrackets) {
+        throw new Error("Agent version migration backup requires the migration's custody brackets");
+      }
+      params.custodyBrackets.use(
+        invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname, {
+          keepFullVerification: true,
+        }),
+      );
     }
     const integrity = migration
       ? resolveSchemaMigrationIntegrityCheck(

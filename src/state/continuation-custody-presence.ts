@@ -12,6 +12,7 @@ import {
   peekSqliteDatabaseAdmissionRecordForPath,
   publishSqliteDatabaseGuardedFact,
   readSqliteDatabaseAdmissionRecord,
+  retainSqliteDatabaseAdmissionForPath,
 } from "../infra/sqlite-database-admission.js";
 import {
   scanSqliteDatabaseFactsConsistently,
@@ -786,6 +787,27 @@ export function openContinuationCustodyRosterAddition(
       }
     },
   });
+}
+
+/**
+ * Opens the unscoped bracket a maintenance write holds on an agent store (§6.5, D12). The caller
+ * binds the returned settle to the mutation's lifetime; every settlement end-bumps and reloads.
+ */
+export function openContinuationCustodyMaintenanceBracket(pathname: string): () => void {
+  const retained = retainSqliteDatabaseAdmissionForPath(pathname);
+  const record = retained ? peekSqliteDatabaseAdmissionRecordForPath(retained.location) : undefined;
+  if (!record) {
+    retained?.release();
+    return () => {};
+  }
+  const settle = openContinuationCustodyUnscopedBracket(record);
+  return () => {
+    try {
+      settle();
+    } finally {
+      retained?.release();
+    }
+  };
 }
 
 const rosterBrackets = new WeakMap<SqliteRootTransactionScope, Set<Admission>>();

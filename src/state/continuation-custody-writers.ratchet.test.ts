@@ -128,22 +128,19 @@ const computedTableSites: Record<
 
 const maintenanceCallers: Record<string, string> = {
   "src/commands/doctor-migration-backup.ts":
-    "backupDoctorMigrationDatabases (CLI under the doctor owner; X)",
-  "src/commands/doctor-session-sqlite-compact.ts":
-    "compactTarget in compactDoctorSessionSqliteTarget (CLI; X)",
+    "prepareDoctorDatabaseMigrations' custodyBrackets (backup through the agent migrations)",
+  "src/commands/doctor-session-sqlite-compact.ts": "compactTarget (the compaction it guards)",
   "src/commands/doctor-sqlite-reclamation.ts":
-    "the per-target compaction in enableDoctorSqliteReclamation (CLI; X)",
+    "the per-target loop body (conversion and its verification)",
   "src/infra/state-migrations.media-persistence.ts":
-    "runWithAgentDatabaseMaintenanceAuthority (lease at :600)",
-  "src/state/openclaw-agent-db-maintenance.ts":
-    "runWithAgentDatabaseMaintenanceAuthority (enforced at :99)",
-  "src/state/openclaw-agent-db-media-migration.ts":
-    "runWithAgentDatabaseMaintenanceAuthority (via media-persistence)",
-  "src/state/openclaw-agent-db-schema.ts":
-    "the schema-ensure generator's caller authority, else the generator itself",
-  "src/state/openclaw-agent-session-window-repair.ts":
-    "the repair transaction under the caller's authority",
+    "the per-store migration, under runWithAgentDatabaseMaintenanceAuthority",
+  "src/state/openclaw-agent-db-maintenance.ts": "runWithAgentDatabaseMaintenanceAuthority",
+  "src/state/openclaw-agent-db-media-migration.ts": "the media prerequisite schema generator",
+  "src/state/openclaw-agent-db-schema.ts": "the schema-ensure generator",
+  "src/state/openclaw-agent-session-window-repair.ts": "the repair transaction, through commit",
 };
+
+const authorityOwnedMaintenanceCallers = new Set(["src/state/openclaw-agent-db-maintenance.ts"]);
 
 function custodyStatementKeys(): string[] {
   const keys: string[] = [];
@@ -224,7 +221,8 @@ describe("continuation custody writer ratchet (G0, design v6 §11.1)", () => {
     };
     for (const file of new Set(registeredRosterStatements.map((site) => site.split(":")[0]!))) {
       expect(
-        [...sources.get(file)!.matchAll(/openContinuationCustodyRoster(?:Bracket|Addition)\(/gu)].length,
+        [...sources.get(file)!.matchAll(/openContinuationCustodyRoster(?:Bracket|Addition)\(/gu)]
+          .length,
         `${file} brackets each roster write`,
       ).toBe(rosterBrackets[file]);
     }
@@ -275,6 +273,23 @@ describe("continuation custody writer ratchet (G0, design v6 §11.1)", () => {
       .map(([file]) => file)
       .toSorted();
     expect(callers).toEqual(Object.keys(maintenanceCallers).toSorted());
+    for (const file of callers) {
+      const text = sources.get(file)!;
+      for (const match of text.matchAll(
+        /invalidateOpenClawAgentDatabaseIntegrityBeforeMutation\(/gu,
+      )) {
+        const before = text.slice(Math.max(0, match.index - 80), match.index);
+        if (authorityOwnedMaintenanceCallers.has(file)) {
+          expect(text, `${file} asserts its maintenance authority`).toContain(
+            "assertAgentDatabaseMaintenanceAuthority(",
+          );
+          continue;
+        }
+        expect(before, `${file} binds the bracket to its mutation`).toMatch(
+          /\.use\(\s*(?:\w+\.)?$/u,
+        );
+      }
+    }
   });
 
   it("(f) registers no writer that adds in one store and removes from another", () => {

@@ -72,9 +72,17 @@ async function prepareUpdateAgentAdditiveSchemas(
 }
 
 export async function prepareDoctorDatabaseMigrations(
-  params: Omit<Parameters<typeof backupDoctorMigrationDatabases>[0], "versionMigrationsOnly">,
+  params: Omit<
+    Parameters<typeof backupDoctorMigrationDatabases>[0],
+    "versionMigrationsOnly" | "custodyBrackets"
+  >,
 ) {
-  const result = await backupDoctorMigrationDatabases({ ...params, versionMigrationsOnly: true });
+  using custodyBrackets = new DisposableStack();
+  const result = await backupDoctorMigrationDatabases({
+    ...params,
+    versionMigrationsOnly: true,
+    custodyBrackets,
+  });
   const migrations = result.versionMigrations;
   if (!migrations?.length) {
     await prepareUpdateAgentAdditiveSchemas(params, result.changes);

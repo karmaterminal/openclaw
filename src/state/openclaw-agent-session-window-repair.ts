@@ -86,6 +86,7 @@ export function repairSessionWindowOrphans(
   }
   const backupPath = backupDoctorSqliteRepairSync(pathname, "session-window");
   assertCurrent();
+  using custodyBrackets = new DisposableStack();
   return runSqliteImmediateTransactionSync(
     database,
     () => {
@@ -124,7 +125,7 @@ export function repairSessionWindowOrphans(
           );
         }
       }
-      invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname);
+      custodyBrackets.use(invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname));
       assertCurrent();
       for (const window of iterateSqliteQuerySync(database, windows)) {
         deleteSessionTranscriptFtsRowsInTransaction(database, window.session_id);

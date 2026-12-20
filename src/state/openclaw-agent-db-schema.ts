@@ -623,8 +623,11 @@ export function* ensureOpenClawAgentDatabaseSchemaSteps(
     );
   };
   withRegistrationFence(() => undefined);
+  using custodyBrackets = new DisposableStack();
   if (db.location() && !options.versionMigrationOnly) {
-    maintenanceAuthority.invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname);
+    custodyBrackets.use(
+      maintenanceAuthority.invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname),
+    );
   }
   ensureOpenClawAgentDatabasePermissions(pathname, databaseOptions);
   setSqliteBusyTimeout(db, OPENCLAW_SQLITE_BUSY_TIMEOUT_MS);

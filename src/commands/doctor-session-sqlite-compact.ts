@@ -54,7 +54,8 @@ export async function compactDoctorSessionSqliteTarget(
     }
   };
   const compactTarget = () => {
-    invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(sqlitePath);
+    using custodyBrackets = new DisposableStack();
+    custodyBrackets.use(invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(sqlitePath));
     const compact = compactDoctorSqliteFile({
       operation: options.operation,
       afterSuccess: () => {
