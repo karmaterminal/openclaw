@@ -393,6 +393,7 @@ it.for(RELOAD_SEND_CONTINUATION_SCENARIOS)(
       });
       stage("gateway-start");
       gateway = await startGatewayWithClient({
+        continuationCustodyOwner: true,
         cfg,
         configPath: state.configPath,
         token: "reload-send-proof-token",
