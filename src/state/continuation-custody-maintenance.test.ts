@@ -90,8 +90,8 @@ describe("maintenance writes hold the unscoped custody bracket (D12)", () => {
   it("N12: refuses on the maintenance thread until the authority scope settles, then reloads", async () => {
     const { env, store, custody } = await admittedStore();
     expect(refusal(env, "turn-n12")).toBeUndefined();
-    const release = createDeferred<void>();
-    const invalidated = createDeferred<void>();
+    const release = createDeferred();
+    const invalidated = createDeferred();
     const inside: Array<string | undefined> = [];
     const running = runWithAgentDatabaseMaintenanceAuthority(authority, store, async () => {
       invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(store);
@@ -149,7 +149,7 @@ describe("maintenance writes hold the unscoped custody bracket (D12)", () => {
     });
     try {
       await reader.paused();
-      const release = createDeferred<void>();
+      const release = createDeferred();
       const running = runWithAgentDatabaseMaintenanceAuthority(authority, store, async () => {
         invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(store);
         await release.promise;

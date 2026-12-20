@@ -210,7 +210,7 @@ describe("custody gate (design v6 §11.1)", () => {
   it("G4b: a worker writer's A3 end-bumps without publication and the reader refuses stale_epoch", async () => {
     const root = await gateRoot(["a", "b"]);
     const a = root.store("a");
-    const reloadHeld = createDeferred<void>();
+    const reloadHeld = createDeferred();
     const readOnly = readOnlyWorker.runSqliteReadOnlyOperation;
     const heldReads = vi
       .spyOn(readOnlyWorker, "runSqliteReadOnlyOperation")

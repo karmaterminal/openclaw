@@ -14,9 +14,9 @@ import { openOpenClawStateDatabase } from "./openclaw-state-db.js";
 import { resolveOpenClawStateSqlitePath } from "./openclaw-state-db.paths.js";
 
 export type ContinuationCustodyTestAdmission = {
-  ready(): Promise<void>;
-  reload(): Promise<void>;
-  close(): void;
+  ready: () => Promise<void>;
+  reload: () => Promise<void>;
+  close: () => void;
 };
 
 export function acquireContinuationCustodyRootOwnerForTest(
