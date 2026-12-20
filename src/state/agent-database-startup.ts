@@ -51,7 +51,10 @@ import type {
   PendingAgentDatabaseRecovery as PendingRecovery,
 } from "./agent-database-startup.types.js";
 import { readAgentDeletionJournalStatusInWorker } from "./agent-deletion-journal.read.js";
-import { awaitContinuationCustodyAdmission } from "./continuation-custody-admission.js";
+import {
+  assertContinuationCustodyStoresAdmissible,
+  awaitContinuationCustodyAdmission,
+} from "./continuation-custody-admission.js";
 import {
   AGENT_DATABASE_PREFLIGHT_CONCURRENCY,
   AGENT_DATABASE_PREPARATION_CONCURRENCY,
@@ -592,6 +595,7 @@ class AgentDatabaseStartupAdmission {
             { signal: this.signal, deadlineOwnedByCaller: true },
           );
           if (!(await awaitContinuationCustodyAdmission({ env, locations: paths }))) {
+            assertContinuationCustodyStoresAdmissible(paths);
             log.warn("continuation custody for the recovered agent database is not loaded yet", {
               agentId,
             });

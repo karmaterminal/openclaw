@@ -22,6 +22,8 @@ export const databaseWorkerCoreTestFiles = [
   "src/state/continuation-custody.gate.test.ts",
   "src/state/continuation-custody-cold-detach.test.ts",
   "src/state/continuation-custody-behaviour.test.ts",
+  "src/state/continuation-custody-gated-proof.test.ts",
+  "src/state/continuation-custody-gated-proof.postgres.test.ts",
   "src/state/continuation-custody-admission.test.ts",
   "src/state/continuation-prelineage-routes.postgres.test.ts",
   "src/state/continuation-custody-maintenance.test.ts",

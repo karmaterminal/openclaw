@@ -3,6 +3,7 @@ import { stripContinuationSignal } from "../../../auto-reply/continuation/signal
 import { getRuntimeConfigSnapshot } from "../../../config/runtime-snapshot.js";
 import { isGatewayRestartDraining } from "../../../process/gateway-work-admission.js";
 import { isCronRunSessionKey } from "../../../sessions/session-key-utils.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import { SUBAGENT_CLEANUP_LATE_BRACKET_CONFLICT_MARKER } from "../../../state/late-subagent-bracket-fence.js";
 import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import type { OpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.types.js";
@@ -92,7 +93,7 @@ export function isContinuationCustodyApplicable(
 ): boolean {
   return (
     continuationEnabled ||
-    getRuntimeConfigSnapshot()?.agents?.defaults?.continuation?.enabled === true ||
+    isContinuationEnabledInConfig(getRuntimeConfigSnapshot()) ||
     entry.continuationElectionPending === true ||
     entry.continuationBracketPresence === "present" ||
     entry.continuationCustodyArmed !== false
@@ -419,8 +420,7 @@ export const finalizeResumedAnnounceGiveUp = async (
   if (!isCurrent()) {
     return;
   }
-  const continuationEnabled =
-    params.getRuntimeConfig().agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(params.getRuntimeConfig());
   const hasProvedRequesterTuple = Boolean(
     entry.completionRequesterSessionId &&
     entry.completionRequesterLifecycleRevision &&

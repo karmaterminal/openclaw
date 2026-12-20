@@ -18,6 +18,7 @@ import {
 } from "../../infra/continuation-tracer.js";
 import { runWithDiagnosticTraceparent } from "../../infra/diagnostic-trace-context.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { isContinuationEnabledInConfig } from "../../state/continuation-engine-gate.js";
 import type { resolveMessageChannel } from "../../utils/message-channel.js";
 import type { RequestCompactionInvocation } from "../compaction-attribution.js";
 import type { EmbeddedAgentRunResult } from "../embedded-agent.js";
@@ -66,7 +67,7 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
       authProfileId: string | undefined,
       effectivePrompt: string,
     ) {
-      continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
+      continuationEnabled = isContinuationEnabledInConfig(params.cfg);
       const continueWorkOpts = continuationEnabled
         ? {
             requestContinuation: (request: ContinueWorkRequest) => {

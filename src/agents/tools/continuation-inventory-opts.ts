@@ -1,4 +1,5 @@
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
+import { isContinuationEnabledInConfig } from "../../state/continuation-engine-gate.js";
 import { ToolInputError } from "./common.js";
 
 /**
@@ -29,7 +30,7 @@ export function buildInventoryContinuationToolOpts(cfg: OpenClawConfig | undefin
     triggerCompaction: () => Promise<{ ok: boolean; compacted: boolean; reason: string }>;
   };
 } {
-  if (cfg?.agents?.defaults?.continuation?.enabled !== true) {
+  if (!isContinuationEnabledInConfig(cfg)) {
     return {};
   }
   return {

@@ -25,6 +25,7 @@ import {
   readSqliteDatabaseGuardedWriterDepth,
 } from "../infra/sqlite-database-guard.js";
 import { runSqliteReadOnlyOperation } from "../infra/sqlite-readonly-worker.js";
+import { StartupMaintenanceRequiredError } from "../infra/startup-maintenance-required.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { resolveGlobalSingleton } from "../shared/global-singleton.js";
 import {
@@ -32,21 +33,28 @@ import {
   CONTINUATION_CUSTODY_SNAPSHOT_KEY,
   bindContinuationCustodyOwner,
   continuationCustodySessionKey,
+  readContinuationCustodyBlocked,
   readContinuationCustodyOwner,
   readContinuationCustodyRoster,
   readContinuationCustodySnapshot,
+  type ContinuationCustodyBlocked,
+  type ContinuationCustodyOpenWork,
   type ContinuationCustodyOwnerBinding,
   type ContinuationCustodyRoster,
   type ContinuationCustodySnapshot,
 } from "./continuation-custody-presence.js";
-import { resolveContinuationEngineGate } from "./continuation-engine-gate.js";
+import type { ContinuationCustodyStoreRead } from "./continuation-custody-read.worker-contract.js";
+import {
+  installContinuationEngineGate,
+  isContinuationEngineGated,
+} from "./continuation-engine-gate.js";
 import { resolveOpenClawStateSqlitePath } from "./openclaw-state-db.paths.js";
 
 const log = createSubsystemLogger("continuation/custody");
 const LOAD_RETRY_BASE_MS = 25;
 const LOAD_RETRY_MAX_MS = 5_000;
 
-type LoadOutcome = "published" | "retry" | "failed";
+type LoadOutcome = "published" | "blocked" | "retry" | "failed";
 
 type Load = {
   running?: Promise<void>;
@@ -62,11 +70,14 @@ const loads = resolveGlobalSingleton(Symbol.for("openclaw.continuationCustodyLoa
   running: new Map<string, Load>(),
   unsubscribe: undefined as (() => void) | undefined,
   releaseOwner: undefined as (() => void) | undefined,
+  openWork: new Map<string, { agentId?: string; openWork: ContinuationCustodyOpenWork }>(),
 }));
 
 export type ContinuationCustodyAdmission = {
   binding: ContinuationCustodyOwnerBinding;
   published: boolean;
+  /** Covered stores with no current custody fact after the admission load (the outage list). */
+  unloaded: string[];
   close(): void;
 };
 
@@ -99,6 +110,14 @@ function currentPayload(record: Admission | undefined, name: string): unknown {
     fact.value.guardedEpoch === readSqliteDatabaseGuardedEpoch(record)
     ? fact.value.payload
     : undefined;
+}
+
+function isBlockedCurrent(location: string, name: string): boolean {
+  return (
+    readContinuationCustodyBlocked(
+      currentPayload(peekSqliteDatabaseAdmissionRecordForPath(location), name),
+    ) !== undefined
+  );
 }
 
 function hasCurrentSnapshot(location: string): boolean {
@@ -154,10 +173,40 @@ function snapshotFrom(
   };
 }
 
-function readStore(location: string, record: Admission) {
+type StoreProof = ContinuationCustodyStoreRead & { openWork?: ContinuationCustodyOpenWork };
+
+async function readStore(location: string, record: Admission): Promise<StoreProof> {
+  if (getDatabaseEngineSelection()?.effectiveEngines.agent === "postgres") {
+    if (!isContinuationEngineGated()) {
+      throw new Error("PostgreSQL custody stores are proven only in a gated process");
+    }
+    const engine = record.facts.get("database.engine")?.value;
+    const admitted =
+      engine &&
+      typeof engine === "object" &&
+      "storeId" in engine &&
+      typeof engine.storeId === "string" &&
+      "namespace" in engine &&
+      typeof engine.namespace === "string"
+        ? { storeId: engine.storeId, namespace: engine.namespace }
+        : {};
+    const { executeExistingOpenClawStateRead } = await import("./openclaw-state-db-readonly.js");
+    const reply = await executeExistingOpenClawStateRead(
+      { env: loads.env ?? process.env },
+      {
+        type: "continuationCustodyProof.readPostgresAgentStore",
+        input: { anchorPath: location, ...admitted },
+      },
+      { current: true },
+    );
+    if (!reply) {
+      throw new Error("PostgreSQL custody proof found no state database");
+    }
+    return reply.read;
+  }
   return runSqliteReadOnlyOperation(
     location,
-    { type: "continuationCustody.readStore", input: {} },
+    { type: "continuationCustody.readStore", input: { proof: isContinuationEngineGated() } },
     {
       source: "canonical",
       expectedIdentity: record.physicalIdentity.key,
@@ -193,20 +242,68 @@ async function loadStoreOnce(location: string): Promise<LoadOutcome> {
   ) {
     return "retry";
   }
-  return publishSqliteDatabaseGuardedFact(
-    record,
-    CONTINUATION_CUSTODY_SNAPSHOT_KEY,
-    snapshotFrom(binding, agentId, location, record, read),
-    {
-      expectedEpoch: epoch,
-      advance: false,
-      ownGuardedWrites: 0,
-      ownerCurrent: binding.currentOwnerId() === binding.ownerId,
-      revision,
-    },
-  ) !== undefined
-    ? "published"
-    : "retry";
+  const openWork = read.openWork ?? [];
+  const blocked: ContinuationCustodyBlocked | undefined =
+    openWork.length > 0
+      ? {
+          binding: {
+            stateRoot: binding.stateRoot,
+            ownerId: binding.ownerId,
+            agentId,
+            location,
+            identity: record.identity,
+            generationId: record.generationId,
+          },
+          blocked: "open_work_unadmitted",
+          openWork,
+        }
+      : undefined;
+  const published =
+    publishSqliteDatabaseGuardedFact(
+      record,
+      CONTINUATION_CUSTODY_SNAPSHOT_KEY,
+      blocked ?? snapshotFrom(binding, agentId, location, record, read),
+      {
+        expectedEpoch: epoch,
+        advance: false,
+        ownGuardedWrites: 0,
+        ownerCurrent: binding.currentOwnerId() === binding.ownerId,
+        revision,
+      },
+    ) !== undefined;
+  if (!published) {
+    return "retry";
+  }
+  return noteOpenWork(location, agentId, openWork) ? "blocked" : "published";
+}
+
+function noteOpenWork(
+  location: string,
+  agentId: string | undefined,
+  openWork: ContinuationCustodyOpenWork,
+): boolean {
+  const known = loads.openWork.get(location);
+  if (openWork.length === 0) {
+    if (known) {
+      loads.openWork.delete(location);
+      log.info("continuation custody re-admitted after its open work cleared", {
+        store: agentId ?? "state",
+      });
+    }
+    return false;
+  }
+  if (!known) {
+    log.warn(
+      "continuation custody refuses a store with recorded open work; port it to SQLite to settle it",
+      {
+        store: agentId ?? "state",
+        cause: "open_work_unadmitted",
+        relations: openWork.map((entry) => `${entry.relation}=${entry.count}`).join(","),
+      },
+    );
+  }
+  loads.openWork.set(location, { agentId, openWork });
+  return true;
 }
 
 async function loadRosterOnce(): Promise<LoadOutcome> {
@@ -230,35 +327,43 @@ async function loadRosterOnce(): Promise<LoadOutcome> {
     CONTINUATION_CUSTODY_ROSTER_KEY.schemaDependent,
   );
   const { generationId } = record;
-  const read = await runSqliteReadOnlyOperation(
-    binding.stateDbPath,
-    { type: "continuationCustody.readRoster", input: { stateRoot: binding.stateRoot } },
-    {
-      source: "canonical",
-      expectedIdentity: record.physicalIdentity.key,
-      expectedBirthtime: record.physicalIdentity.birthtime,
-      env: loads.env ?? process.env,
-    },
-  );
+  const read = isContinuationEngineGated()
+    ? await readGatedRoster(binding)
+    : {
+        openWork: [],
+        ...(await runSqliteReadOnlyOperation(
+          binding.stateDbPath,
+          { type: "continuationCustody.readRoster", input: { stateRoot: binding.stateRoot } },
+          {
+            source: "canonical",
+            expectedIdentity: record.physicalIdentity.key,
+            expectedBirthtime: record.physicalIdentity.birthtime,
+            env: loads.env ?? process.env,
+          },
+        )),
+      };
   if (
     peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath) !== record ||
     record.generationId !== generationId
   ) {
     return "retry";
   }
+  const agentEngine = getDatabaseEngineSelection()?.effectiveEngines.agent ?? "sqlite";
   const agents = new Map<string, { location: string; engine: "sqlite" | "postgres" }>();
   for (const entry of read.agents) {
-    agents.set(entry.agentId, { location: entry.location, engine: "sqlite" });
+    agents.set(entry.agentId, { location: entry.location, engine: agentEngine });
   }
-  const roster: ContinuationCustodyRoster = {
-    binding: {
-      stateRoot: binding.stateRoot,
-      ownerId: binding.ownerId,
-      stateDbIdentity: record.identity,
-      stateDbGenerationId: record.generationId,
-    },
-    agents,
+  const rosterBinding = {
+    stateRoot: binding.stateRoot,
+    ownerId: binding.ownerId,
+    stateDbIdentity: record.identity,
+    stateDbGenerationId: record.generationId,
   };
+  const openWork: ContinuationCustodyOpenWork = read.openWork;
+  const roster: ContinuationCustodyRoster | ContinuationCustodyBlocked =
+    openWork.length > 0
+      ? { binding: rosterBinding, blocked: "open_work_unadmitted", openWork }
+      : { binding: rosterBinding, agents };
   const published =
     publishSqliteDatabaseGuardedFact(record, CONTINUATION_CUSTODY_ROSTER_KEY, roster, {
       expectedEpoch: epoch,
@@ -267,6 +372,9 @@ async function loadRosterOnce(): Promise<LoadOutcome> {
       ownerCurrent: binding.currentOwnerId() === binding.ownerId,
       revision,
     }) !== undefined;
+  if (published && noteOpenWork(binding.stateDbPath, undefined, openWork)) {
+    return "blocked";
+  }
   if (published) {
     const previous = new Set(loads.stores.keys());
     loads.stores.clear();
@@ -281,6 +389,22 @@ async function loadRosterOnce(): Promise<LoadOutcome> {
     }
   }
   return published ? "published" : "retry";
+}
+
+async function readGatedRoster(binding: ContinuationCustodyOwnerBinding): Promise<{
+  agents: Array<{ agentId: string; location: string }>;
+  openWork: ContinuationCustodyOpenWork;
+}> {
+  const { executeExistingOpenClawStateRead } = await import("./openclaw-state-db-readonly.js");
+  const reply = await executeExistingOpenClawStateRead(
+    { env: loads.env ?? process.env },
+    { type: "continuationCustodyProof.readRoster", input: { stateRoot: binding.stateRoot } },
+    { current: true },
+  );
+  if (!reply) {
+    throw new Error("Continuation custody proof found no state database");
+  }
+  return { agents: reply.agents, openWork: reply.proof.openWork };
 }
 
 function schedule(key: string, run: () => Promise<LoadOutcome>): Promise<boolean> {
@@ -318,10 +442,10 @@ function schedule(key: string, run: () => Promise<LoadOutcome>): Promise<boolean
         settle(false);
         return;
       }
-      if (result === "published") {
+      if (result === "published" || result === "blocked") {
         current.failures = 0;
         if (!current.again) {
-          settle(true);
+          settle(result === "published");
           return;
         }
         continue;
@@ -381,14 +505,52 @@ function requestLoad(record: Admission): void {
     return;
   }
   if (peekSqliteDatabaseAdmissionRecordForPath(binding.stateDbPath) === record) {
-    void scheduleContinuationCustodyRosterLoad();
+    if (!isBlockedCurrent(binding.stateDbPath, CONTINUATION_CUSTODY_ROSTER_KEY.name)) {
+      void scheduleContinuationCustodyRosterLoad();
+    }
     return;
   }
   for (const location of loads.stores.keys()) {
     if (peekSqliteDatabaseAdmissionRecordForPath(location) === record) {
-      void scheduleContinuationCustodyStoreLoad(location);
+      if (!isBlockedCurrent(location, CONTINUATION_CUSTODY_SNAPSHOT_KEY.name)) {
+        void scheduleContinuationCustodyStoreLoad(location);
+      }
       return;
     }
+  }
+}
+
+function openWorkRefusal(
+  locations?: ReadonlySet<string>,
+): StartupMaintenanceRequiredError | undefined {
+  const found = [...loads.openWork].filter(([location]) => !locations || locations.has(location));
+  if (found.length === 0) {
+    return undefined;
+  }
+  const named = found
+    .map(
+      ([location, entry]) =>
+        `${entry.agentId ? `agent ${entry.agentId} (${location})` : `state (${location})`}: ${entry.openWork
+          .map((work) => `${work.relation} ${work.count}`)
+          .join(", ")}`,
+    )
+    .join("; ");
+  return new StartupMaintenanceRequiredError(
+    "continuation-open-work",
+    `Continuation work is recorded where this process runs with continuation unavailable: ${named}.`,
+  );
+}
+
+/**
+ * Refuses an agent's late admission when its store holds open work (design §16.2 outcome 3): the
+ * store stays unadmitted and every check covering it refuses `open_work_unadmitted`.
+ */
+export function assertContinuationCustodyStoresAdmissible(locations: Iterable<string>): void {
+  const refusal = openWorkRefusal(
+    new Set([...locations].map((location) => path.resolve(location))),
+  );
+  if (refusal) {
+    throw refusal;
   }
 }
 
@@ -433,12 +595,23 @@ export async function admitContinuationCustodyRoot(
     }
   }
   const deferStore = params.deferStore;
-  const published = await scheduleContinuationCustodyRosterLoad(
-    deferStore ? (location) => !deferStore(location) : undefined,
-  );
+  const include = deferStore ? (location: string) => !deferStore(location) : () => true;
+  const published = await scheduleContinuationCustodyRosterLoad(include);
+  if (isContinuationEngineGated()) {
+    const refusal = openWorkRefusal(
+      new Set([binding.stateDbPath, ...[...loads.stores.keys()].filter(include)]),
+    );
+    if (refusal) {
+      closeContinuationCustodyAdmission();
+      throw refusal;
+    }
+  }
   return {
     binding,
     published,
+    unloaded: [...loads.stores.keys()].filter(
+      (location) => include(location) && !hasCurrentSnapshot(location),
+    ),
     close: closeContinuationCustodyAdmission,
   };
 }
@@ -447,8 +620,8 @@ export async function admitLocalContinuationCustody(
   env: NodeJS.ProcessEnv,
 ): Promise<ContinuationCustodyAdmission | undefined> {
   const selection = getDatabaseEngineSelection();
-  if (selection && !resolveContinuationEngineGate(selection).available) {
-    return undefined;
+  if (selection) {
+    installContinuationEngineGate(selection);
   }
   return admitContinuationCustodyRoot({ env });
 }
@@ -481,5 +654,6 @@ export function closeContinuationCustodyAdmission(): void {
   loads.retained.clear();
   loads.stores.clear();
   loads.running.clear();
+  loads.openWork.clear();
   loads.env = undefined;
 }

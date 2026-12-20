@@ -4,14 +4,10 @@ import {
   admitContinuationCustodyRoot,
   type ContinuationCustodyAdmission,
 } from "../state/continuation-custody-admission.js";
-import { isContinuationEngineGated } from "../state/continuation-engine-gate.js";
 
 export async function admitGatewayContinuationCustody(
   log: ReturnType<typeof createSubsystemLogger>,
 ): Promise<ContinuationCustodyAdmission | undefined> {
-  if (isContinuationEngineGated()) {
-    return undefined;
-  }
   const startup = getAgentDatabaseStartupAdmission();
   const admission = await admitContinuationCustodyRoot({
     env: process.env,
@@ -19,8 +15,12 @@ export async function admitGatewayContinuationCustody(
   });
   if (!admission) {
     log.debug("continuation custody not admitted: this process does not own the state root");
-  } else if (!admission.published) {
-    log.warn("continuation custody admission incomplete; hinted effects refuse until it loads");
+  } else if (!admission.published || admission.unloaded.length > 0) {
+    log.warn(
+      `continuation custody admission incomplete; turn-bearing checks refuse until it loads${
+        admission.unloaded.length > 0 ? ` (unknown: ${admission.unloaded.join(", ")})` : ""
+      }`,
+    );
   }
   return admission;
 }

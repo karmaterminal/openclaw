@@ -14,6 +14,7 @@ import { isSessionRunActive } from "../../../sessions/session-controller.queries
 import { isCronSessionKey } from "../../../sessions/session-key-utils.js";
 import { createLazyPromise } from "../../../shared/lazy-promise.js";
 import { subagentCompletionForOutcome } from "../../../shared/subagent-completion.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import { normalizeDeliveryContext } from "../../../utils/delivery-context.shared.js";
 import {
   isDeliverableMessageChannel,
@@ -120,7 +121,7 @@ async function runSubagentAnnounceFlowBound(
     Boolean(params.hasPendingContinuationElection) ||
     initialChildRun?.continuationBracketPresence === "present" ||
     (initialChildRun !== undefined && initialChildRun.continuationCustodyArmed !== false) ||
-    getRuntimeConfigSnapshot()?.agents?.defaults?.continuation?.enabled === true;
+    isContinuationEnabledInConfig(getRuntimeConfigSnapshot());
   const childSessionEffectsAllowed = () =>
     params.suppressChildSessionEffects !== true &&
     params.isChildSessionEffectsAllowed?.() !== false;
@@ -347,7 +348,7 @@ async function runSubagentAnnounceFlowBound(
 
     const cfg = getRuntimeConfig();
     const continuationCustodyApplicable =
-      cfg.agents?.defaults?.continuation?.enabled === true ||
+      isContinuationEnabledInConfig(cfg) ||
       Boolean(params.hasPendingContinuationElection) ||
       initialChildRun?.continuationBracketPresence === "present" ||
       (initialChildRun !== undefined && initialChildRun.continuationCustodyArmed !== false);

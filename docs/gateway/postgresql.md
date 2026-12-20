@@ -1054,7 +1054,11 @@ Continuation requires SQLite for now, so PostgreSQL state and agent stores carry
 no continuation tables. A store that still has them from an earlier build drops
 them only when they are empty. If any continuation row remains, startup refuses
 before serving, changes nothing, and names the repair: reverse-port the family to
-SQLite with `openclaw database port --to sqlite`.
+SQLite with `openclaw database port --to sqlite`. The same check covers stores that
+stay on SQLite while another family is on PostgreSQL: unsettled continuation work
+in them refuses startup with the same repair. A store that cannot be read is named
+at startup, and until it can be read the Gateway refuses tool calls, sends and
+spawns that would need its continuation check.
 
 `--no-restart` defers Gateway-start migrations until the next actual Gateway
 start.

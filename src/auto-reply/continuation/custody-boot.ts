@@ -130,6 +130,7 @@ export async function runContinuationCustodyBoot(params: {
 }): Promise<ContinuationCustodyBootSummary> {
   const admit = params.admit ?? (<T>(step: () => Promise<T>) => step());
   if (isContinuationEngineGated()) {
+    await awaitContinuationCustodyAdmission({ env: process.env });
     completeContinuationBootFenceGate();
     return {
       pruned: 0,

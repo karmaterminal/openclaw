@@ -47,6 +47,7 @@ import { enqueueSystemEventRaw as enqueueSystemEvent } from "../infra/system-eve
 import { runWithGatewayDetachedWorkContinuation } from "../process/gateway-work-admission.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
+import { isContinuationEnabledInConfig } from "../state/continuation-engine-gate.js";
 import type { DeliveryContext } from "../utils/delivery-context.types.js";
 import { resolveSessionAgentId } from "./agent-scope-config.js";
 import {
@@ -90,7 +91,7 @@ async function drainChildContinuationQueue(params: {
   chainStateOverride?: ContinuationChainState;
   queueCutoff: QueuedDelegateCutoff;
 }): Promise<ChildContinuationDrainResult | undefined> {
-  if (params.cfg.agents?.defaults?.continuation?.enabled !== true) {
+  if (!isContinuationEnabledInConfig(params.cfg)) {
     return undefined;
   }
   try {
@@ -306,7 +307,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
     params.cfg,
   );
   const childOwnerAgentId = ownerSession.agentId;
-  const continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(params.cfg);
   const ownQueue: QueuedDelegateCutoff = params.followUpActive
     ? {
         queuedCreatedAtOrBefore: params.childRunEndedAt ?? 0,

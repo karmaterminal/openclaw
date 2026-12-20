@@ -3,6 +3,7 @@ import { hasSqliteWorkerOutcomeUnknown } from "../../../infra/sqlite-worker-cont
 import { getGatewayContextResolver } from "../../../plugins/runtime/gateway-request-scope.js";
 import { defaultRuntime } from "../../../runtime.js";
 import { retireSessionControllerInput } from "../../../sessions/session-controller.mailbox.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import { normalizeDeliveryContext } from "../../../utils/delivery-context.shared.js";
 import { isContinuationFoldHoldPersistenceError } from "../../subagent-announce.continuation.accounting.js";
 import { resolveSubagentRequesterAgentId } from "../../subagent-requester-owner.js";
@@ -209,8 +210,7 @@ export const startSubagentAnnounceCleanupFlow = (
       skipAnnounce: true,
       ...options,
     });
-  const continuationEnabled =
-    params.getRuntimeConfig().agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(params.getRuntimeConfig());
   if (
     !checkDescendants &&
     alreadyDelivered() &&

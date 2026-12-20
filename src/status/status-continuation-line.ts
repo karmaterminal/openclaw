@@ -3,6 +3,7 @@ import { resolveContinuationRuntimeConfig } from "../auto-reply/continuation/con
 import { stagedPostCompactionDelegateCount } from "../auto-reply/continuation/delegate-store-post-compaction.js";
 import { pendingDelegateCount } from "../auto-reply/continuation/delegate-store.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { isContinuationEnabledInConfig } from "../state/continuation-engine-gate.js";
 
 function formatStatusTextContinuationLine(params: {
   maxChainLength: number;
@@ -34,7 +35,7 @@ export function resolveStatusTextContinuationLine(
   sessionKey: string,
   sessionEntry: { continuationChainCount?: number } | undefined,
 ): string | undefined {
-  if (!cfg.agents?.defaults?.continuation?.enabled || !sessionKey) {
+  if (!isContinuationEnabledInConfig(cfg) || !sessionKey) {
     return undefined;
   }
   return formatStatusTextContinuationLine({

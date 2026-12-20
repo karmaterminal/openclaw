@@ -5,6 +5,7 @@ import { isIncognitoSessionKey } from "../../../routing/session-key.js";
 import { isDeliveryMirrorAssistantMessage } from "../../../sessions/transcript-delivery-mirror.js";
 import { resolveRawAssistantAnswerParts } from "../../../shared/assistant-answer-text.js";
 import { truncateUtf16WithEllipsis } from "../../../shared/text-truncate.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import {
   parseInlineDirectives,
   stripInlineDirectiveTagsForDelivery,
@@ -78,7 +79,7 @@ export async function readSubagentRunAnnounceResultUsing(
   const isNonVisibleDisposition =
     terminalReply?.disposition === "silent" || terminalReply?.disposition === "empty";
   const continuationCustodyRequired =
-    getRuntimeConfigSnapshot()?.agents?.defaults?.continuation?.enabled === true ||
+    isContinuationEnabledInConfig(getRuntimeConfigSnapshot()) ||
     child.continuationElectionPending === true ||
     child.continuationBracketPresence === "present" ||
     child.continuationCustodyArmed !== false;

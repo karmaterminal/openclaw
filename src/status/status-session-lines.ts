@@ -5,6 +5,7 @@ import { stagedPostCompactionDelegateCount } from "../auto-reply/continuation/de
 import { pendingDelegateCount } from "../auto-reply/continuation/delegate-store.js";
 import type { SessionEntry } from "../config/sessions.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { isContinuationEnabledInConfig } from "../state/continuation-engine-gate.js";
 import { resolveStatusTtsSnapshot } from "../tts/status-config.js";
 import type { PreparedTtsPreferences } from "../tts/tts-preferences.js";
 
@@ -23,8 +24,7 @@ export function formatContinuationStatusLine(args: {
   sessionKey?: string;
   sessionEntry?: SessionEntry;
 }): string | null {
-  const continuation = args.config?.agents?.defaults?.continuation;
-  if (!continuation?.enabled || !args.sessionKey) {
+  if (!isContinuationEnabledInConfig(args.config) || !args.sessionKey) {
     return null;
   }
   const { maxChainLength } = resolveContinuationRuntimeConfig(args.config);

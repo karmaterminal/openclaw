@@ -16,6 +16,7 @@ import { racePromiseWithAbortSignal } from "../../infra/abort-signal.js";
 import { resolveSessionPinnedHarnessId } from "../../sessions/agent-harness-session-key.js";
 import { markReplyOperationGlobalLaneWaitProgress } from "../../sessions/session-controller.js";
 import { sanitizeAssistantVisibleTextWithProfile } from "../../shared/text/assistant-visible-text.js";
+import { isContinuationEnabledInConfig } from "../../state/continuation-engine-gate.js";
 import {
   isMarkdownCapableMessageChannel,
   resolveMessageChannel,
@@ -125,7 +126,7 @@ export async function runEmbeddedFallbackCandidate(
   let attemptCompactionCount = 0;
   const attemptContinueWorkRequests: ContinueWorkRequest[] = [];
   let attemptCompactionTraceparent: string | undefined;
-  const continuationEnabled = params.runtimeConfig.agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(params.runtimeConfig);
   let postCompactionModelAttempted = false;
   let compactionAccounting: CompactionAccountingFact | undefined;
   const lifecycleBackstop = createAgentLifecycleTerminalBackstop({

@@ -4,10 +4,13 @@ import { readAgentStoreLocationsFromConfig } from "../config/agent-store-source.
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import type { SqliteReadOnlyOperationExecutionContext } from "../infra/sqlite-readonly-operation-types.js";
 import { runSqliteReadSnapshotSync } from "../infra/sqlite-transaction.js";
+import {
+  readAgentContinuationCustodyKeys,
+  readAgentContinuationCustodyProof,
+} from "./continuation-custody-proof.js";
 import type {
   ContinuationCustodyReadOperations,
   ContinuationCustodyRosterRead,
-  ContinuationCustodyStoreRead,
 } from "./continuation-custody-read.worker-contract.js";
 
 type StoreRead = ContinuationCustodyReadOperations["continuationCustody.readStore"];
@@ -24,39 +27,20 @@ function readTables(db: ReturnType<typeof openNodeSqliteDatabase>): Set<string> 
   return new Set(rows.flatMap((row) => (typeof row.name === "string" ? [row.name] : [])));
 }
 
-function readStore(pathname: string): ContinuationCustodyStoreRead {
+function readStore(pathname: string, proof: boolean): StoreRead["output"] {
   const db = openNodeSqliteDatabase(pathname, { readOnly: true });
   try {
     return runSqliteReadSnapshotSync(db, () => {
-      const tables = readTables(db);
-      const read: ContinuationCustodyStoreRead = {
-        openAdoptionSessions: [],
-        adoptedTurnRunIds: [],
-        liveInventoryTurnRunIds: [],
-      };
-      if (tables.has("agent_delivery_adoptions")) {
-        for (const row of db
-          .prepare(
-            `SELECT agent_id, session_key FROM agent_delivery_adoptions
-             WHERE dispatch_state IN ('not_sent', 'uncertain')`,
-          )
-          .all()) {
-          read.openAdoptionSessions.push([String(row.agent_id), String(row.session_key)]);
-        }
-        for (const row of db
-          .prepare(`SELECT DISTINCT execution_turn_run_id FROM agent_delivery_adoptions`)
-          .all()) {
-          read.adoptedTurnRunIds.push(String(row.execution_turn_run_id));
-        }
+      if (!proof) {
+        return readAgentContinuationCustodyKeys(db, readTables(db));
       }
-      if (tables.has("agent_turn_effect_inventory")) {
-        for (const row of db
-          .prepare(`SELECT turn_run_id FROM agent_turn_effect_inventory WHERE sealed = 0`)
-          .all()) {
-          read.liveInventoryTurnRunIds.push(String(row.turn_run_id));
-        }
-      }
-      return read;
+      const relations = new Set(
+        db
+          .prepare(`SELECT name FROM sqlite_master WHERE type IN ('table', 'view')`)
+          .all()
+          .flatMap((row) => (typeof row.name === "string" ? [row.name] : [])),
+      );
+      return readAgentContinuationCustodyProof(db, relations, true);
     });
   } finally {
     db.close();
@@ -118,11 +102,11 @@ function readRoster(pathname: string, stateRoot: string): ContinuationCustodyRos
 
 export const continuationCustodyReadOperations = {
   "continuationCustody.readStore": (
-    _input: StoreRead["input"],
+    input: StoreRead["input"],
     context: SqliteReadOnlyOperationExecutionContext,
   ): StoreRead["output"] => {
     context.assertCurrent();
-    const read = readStore(context.path);
+    const read = readStore(context.path, input.proof === true);
     context.assertCurrent();
     return read;
   },

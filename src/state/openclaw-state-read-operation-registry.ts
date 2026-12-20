@@ -84,6 +84,10 @@ const loaders = {
     ),
   agentLifecycle: () =>
     import("./agent-lifecycle-read.worker.js").then((m) => m.agentLifecycleReadOperations),
+  continuationCustodyProof: () =>
+    import("./continuation-custody-proof.read.worker.js").then(
+      (m) => m.continuationCustodyProofReadOperations,
+    ),
   agentRecovery: () =>
     import("./agent-deletion-recovery.worker.js").then((m) => m.agentRecoveryReadOperations),
   legacySessionMigration: () =>

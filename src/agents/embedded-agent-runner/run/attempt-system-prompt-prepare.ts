@@ -11,6 +11,7 @@ import { getReplyOperationSessionReader } from "../../../sessions/session-contro
 import { settleCurrentReadPreparations } from "../../../shared/current-read-authority.js";
 import { joinPresentTextSegments } from "../../../shared/text/join-segments.js";
 import { readToolGrant, toolGrantPolicy } from "../../../shared/tool-grant.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import { prepareTtsPreferences } from "../../../tts/tts-preferences.js";
 import { isReasoningTagProvider } from "../../../utils/provider-utils.js";
 import {
@@ -506,7 +507,7 @@ export async function prepareEmbeddedAttemptSystemPrompt(params: {
       activeProjectKeys,
       projectKey,
       promptContribution,
-      continuationEnabled: attempt.config?.agents?.defaults?.continuation?.enabled === true,
+      continuationEnabled: isContinuationEnabledInConfig(attempt.config),
     },
   };
   const attemptSystemPrompt = await buildAttemptSystemPrompt(promptInputs);

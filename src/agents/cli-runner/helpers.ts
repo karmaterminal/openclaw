@@ -24,6 +24,7 @@ import type { CliBackendConfig } from "../../plugins/cli-backend.types.js";
 import { listRegisteredPluginAgentPromptGuidance } from "../../plugins/command-registry-state.js";
 import { isSubagentSessionKey } from "../../routing/session-key.js";
 import type { UserTurnTranscriptRecorder } from "../../sessions/user-turn-transcript.types.js";
+import { isContinuationEnabledInConfig } from "../../state/continuation-engine-gate.js";
 import type { BootstrapMode } from "../bootstrap-mode.js";
 import { formatCliImageTurnContext } from "../cli-image-turn-correlation.js";
 import type { EmbeddedContextFile } from "../embedded-agent-helpers/context-file.js";
@@ -197,7 +198,7 @@ export async function buildCliAgentSystemPrompt(params: {
     skillsPrompt: params.skillsPrompt,
     contextFiles: params.contextFiles,
     memoryCitationsMode: params.config?.memory?.citations,
-    continuationEnabled: params.config?.agents?.defaults?.continuation?.enabled === true,
+    continuationEnabled: isContinuationEnabledInConfig(params.config),
     bootstrapMode: params.bootstrap?.bootstrapMode,
     bootstrapCompleted: params.bootstrap?.bootstrapCompleted,
     bootstrapTruncationNotice: params.bootstrapTruncationNotice,

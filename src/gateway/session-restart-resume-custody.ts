@@ -68,6 +68,7 @@ import {
 } from "../process/gateway-work-admission.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
 import { chatRef } from "../sessions/chat-ref.js";
+import { isContinuationEnabledInConfig } from "../state/continuation-engine-gate.js";
 import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import { UserProfileNotFoundError } from "../state/user-profiles-schema.js";
 import { GatewayOperatorAccessDeniedError } from "./operator-access-policy.js";
@@ -601,8 +602,7 @@ async function recoverRequesterCompletionCustody(params: {
       settledIdentityUnprovenWithoutNotice: 0,
     };
   }
-  const continuationEnabled =
-    getRuntimeConfigSnapshot()?.agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(getRuntimeConfigSnapshot());
   const requesterBootKey = `${agentId}\0${sessionKey}`;
   if (!scannedPersistedLateBracketRequesters.has(requesterBootKey)) {
     const scanResult = await scanCompletedRunsForPersistedLateBracketsDetailed(sessionKey, agentId);

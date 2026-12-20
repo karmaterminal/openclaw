@@ -36,6 +36,13 @@ export function readContinuationEngineGate(): ContinuationEngineGate | undefined
   return gate.current;
 }
 
+/** `agents.defaults.continuation.enabled`, read as off in a gated process (design §16.1). */
+export function isContinuationEnabledInConfig(
+  config: { agents?: { defaults?: { continuation?: { enabled?: boolean } } } } | null | undefined,
+): boolean {
+  return config?.agents?.defaults?.continuation?.enabled === true && !isContinuationEngineGated();
+}
+
 export class ContinuationEngineConfigError extends Error {
   readonly code = "CONTINUATION_REQUIRES_SQLITE";
 

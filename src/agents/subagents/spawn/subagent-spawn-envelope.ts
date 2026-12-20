@@ -1,6 +1,7 @@
 import { isAcpRuntimeSpawnAvailable } from "../../../acp/runtime/availability.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { listRegisteredPluginAgentPromptGuidance } from "../../../plugins/command-registry-state.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import type { DeliveryContext } from "../../../utils/delivery-context.types.js";
 import type { SpawnSubagentMode } from "./subagent-spawn.types.js";
 import {
@@ -54,7 +55,7 @@ export function prepareSubagentSpawnEnvelope(params: {
     completionMode = "announce";
   }
 
-  const continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
+  const continuationEnabled = isContinuationEnabledInConfig(params.cfg);
   const toolNames: string[] = [];
   if (continuationEnabled) {
     toolNames.push("continue_work");

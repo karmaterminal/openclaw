@@ -7,6 +7,7 @@ import { loadSessionEntry } from "../../../config/sessions/session-accessor.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { isAgentEventLifecycleGenerationCurrent } from "../../../infra/agent-events.js";
 import { isCronRunSessionKey } from "../../../sessions/session-key-utils.js";
+import { isContinuationEnabledInConfig } from "../../../state/continuation-engine-gate.js";
 import { mergeAgentRunTerminalReplySnapshot } from "../../agent-run-terminal-reply.js";
 import { withSubagentOutcomeTiming } from "../announce/subagent-announce-output.js";
 import {
@@ -389,7 +390,7 @@ function planTerminalCompletion(
   }
   if (
     executionOutcome.status === "ok" &&
-    getRuntimeConfigSnapshot()?.agents?.defaults?.continuation?.enabled === true
+    isContinuationEnabledInConfig(getRuntimeConfigSnapshot())
   ) {
     entry.continuationCustodyArmed = true;
   }

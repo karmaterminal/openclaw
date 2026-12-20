@@ -105,6 +105,30 @@ export type ContinuationCustodyVerdict =
   | { verdict: "present"; agentId: string }
   | { verdict: "unknown"; reason: ContinuationCustodyRefusalReason; agentId?: string };
 
+export type ContinuationCustodyOpenWork = ReadonlyArray<{ relation: string; count: number }>;
+
+/**
+ * What a gated process publishes for a store (or the roster) whose complete read found open work
+ * (design §16.2, D15): no keys, so every check covering it refuses `open_work_unadmitted`.
+ */
+export type ContinuationCustodyBlocked = {
+  binding: ContinuationCustodyBinding | ContinuationCustodyRosterBinding;
+  blocked: "open_work_unadmitted";
+  openWork: ContinuationCustodyOpenWork;
+};
+
+export function readContinuationCustodyBlocked(
+  value: unknown,
+): ContinuationCustodyBlocked | undefined {
+  return value &&
+    typeof value === "object" &&
+    "binding" in value &&
+    "blocked" in value &&
+    value.blocked === "open_work_unadmitted"
+    ? (value as ContinuationCustodyBlocked)
+    : undefined;
+}
+
 export type ContinuationCustodyKeys = {
   sessions?: ReadonlyArray<readonly [agentId: string, sessionKey: string]>;
   turns?: readonly string[];
@@ -386,9 +410,11 @@ export function prepareContinuationCustodyScan(
     },
     validate(entry, payload, record) {
       if (entry.role === "roster") {
-        const roster = readContinuationCustodyRoster(payload);
+        const roster =
+          readContinuationCustodyRoster(payload) ?? readContinuationCustodyBlocked(payload);
         if (
           !roster ||
+          !("stateDbIdentity" in roster.binding) ||
           roster.binding.stateRoot !== stateRoot ||
           roster.binding.stateDbIdentity !== record.identity ||
           roster.binding.stateDbGenerationId !== record.generationId
@@ -401,7 +427,17 @@ export function prepareContinuationCustodyScan(
         ) {
           return "owner_unknown";
         }
-        return undefined;
+        return "blocked" in roster ? "open_work_unadmitted" : undefined;
+      }
+      const blocked = readContinuationCustodyBlocked(payload);
+      if (blocked) {
+        return blocked.binding.ownerId === rosterOwner &&
+          "agentId" in blocked.binding &&
+          blocked.binding.location === entry.location &&
+          blocked.binding.identity === record.identity &&
+          blocked.binding.generationId === record.generationId
+          ? "open_work_unadmitted"
+          : "not_loaded";
       }
       const snapshot = readContinuationCustodySnapshot(payload);
       if (!snapshot) {
