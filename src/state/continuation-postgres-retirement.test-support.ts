@@ -170,12 +170,17 @@ export async function retirementDigest(
   return { catalog, meta, primary, rows };
 }
 
-function predecessor(family: RetirementFamily, firstUse: "absent" | "present"): StoreSchema {
+const lineageVersion = {
+  agent: AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION,
+  state: STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION,
+} as const;
+
+function predecessor(
+  family: RetirementFamily,
+  firstUse: "absent" | "present",
+  version: number,
+): StoreSchema {
   const engine: StoreSchema = family === "agent" ? agentEngineSchema : stateEngineSchema;
-  const version =
-    family === "agent"
-      ? AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION
-      : STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION;
   const from = engine.postgresMigrations!.find((step) => step.version === version + 1)!.fromSchema;
   return {
     ...engine,
@@ -195,7 +200,7 @@ function predecessor(family: RetirementFamily, firstUse: "absent" | "present"): 
   };
 }
 
-/** Bootstraps and seals the pre-retirement layout (agent v50, state v43) the way its build did. */
+/** Bootstraps and seals an earlier layout (default the pre-retirement agent v50 / state v43). */
 export async function installPredecessorStore(params: {
   client: Client;
   family: RetirementFamily;
@@ -203,12 +208,14 @@ export async function installPredecessorStore(params: {
   connection: string;
   schemaPrefix: string;
   firstUse?: "absent" | "present";
+  version?: number;
 }): Promise<string> {
+  const version = params.version ?? lineageVersion[params.family];
   const namespace = withEngineStoreAdmission(() => {
     using anchor = openNodeSqliteDatabase(params.anchorPath);
     const db = openPostgresEngineTestStore({
       anchor,
-      schema: predecessor(params.family, params.firstUse ?? "present"),
+      schema: predecessor(params.family, params.firstUse ?? "present", version),
       input: { connection: params.connection, schemaPrefix: params.schemaPrefix },
     });
     try {
@@ -223,15 +230,15 @@ export async function installPredecessorStore(params: {
   const ns = quote(namespace);
   if (params.family === "agent") {
     await params.client.query(`
-      INSERT INTO ${ns}.schema_meta VALUES ('primary', 'agent', ${AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION}, 'main', NULL, 1, 1);
+      INSERT INTO ${ns}.schema_meta VALUES ('primary', 'agent', ${version}, 'main', NULL, 1, 1);
       INSERT INTO ${ns}.session_key_contract (id, main_key, updated_at) VALUES (1, 'main', 0);
       INSERT INTO ${ns}.memory_index_state (id, revision) VALUES (1, 0);`);
   } else {
     await params.client.query(`
       INSERT INTO ${ns}.schema_meta (meta_key, role, schema_version, agent_id, app_version, created_at, updated_at)
-        VALUES ('primary', 'global', ${STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION}, NULL, 'fixture', 1, 1);
+        VALUES ('primary', 'global', ${version}, NULL, 'fixture', 1, 1);
       INSERT INTO ${ns}.config_machine_state (state_key, value_json, updated_at_ms)
-        VALUES ('state.schema.contentVersion', '${STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION}', 1);`);
+        VALUES ('state.schema.contentVersion', '${version}', 1);`);
   }
   return namespace;
 }
