@@ -2,6 +2,7 @@ import path from "node:path";
 import { threadId } from "node:worker_threads";
 import { resolveStateDir } from "../config/state-dir.js";
 import { isPostgresSqlConnection, type EngineConnection } from "../infra/sql-connection.js";
+import { exchangeSqliteDatabaseAdmission } from "../infra/sqlite-database-admission-context.js";
 import {
   isSqliteDatabaseAdmissionFactCurrent,
   type Admission,
@@ -472,6 +473,39 @@ export function prepareContinuationCustodyScan(
       return { verdict: "unknown", reason, agentId: isRoot ? undefined : result.entry?.role };
     },
   };
+}
+
+function rosterOnRecord(record: Admission | undefined): ContinuationCustodyRoster | undefined {
+  const value = record?.facts.get(CONTINUATION_CUSTODY_ROSTER_KEY.name)?.value;
+  return isSqliteDatabaseGuardedFactValue(value)
+    ? readContinuationCustodyRoster(value.payload)
+    : undefined;
+}
+
+/**
+ * The admission exchange a worker reader runs before its work: the state record and every store
+ * the roster names arrive with the host's current facts. Without it the worker keeps refusing on
+ * any fact the host has since superseded. Returns false when this thread cannot exchange.
+ */
+export function exchangeContinuationCustodyAdmissions(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (threadId === 0) {
+    return true;
+  }
+  if (!canShareSqliteDatabaseAdmissions()) {
+    return false;
+  }
+  const stateDbPath = resolveOpenClawStateSqlitePath(env);
+  exchangeSqliteDatabaseAdmission(stateDbPath);
+  const roster = rosterOnRecord(peekSqliteDatabaseAdmissionRecordForPath(stateDbPath));
+  if (!roster) {
+    return false;
+  }
+  for (const store of roster.agents.values()) {
+    exchangeSqliteDatabaseAdmission(store.location);
+  }
+  return true;
 }
 
 export function evaluateContinuationCustodyPresence(
