@@ -32,9 +32,10 @@ import { runEmbeddedAgentMock } from "./run.test-harness.js";
 export async function installOperatorRunFixture(
   actor: Parameters<typeof installRequesterCronAuthorityTestHooks>[0],
   resetRunner?: () => void,
+  options?: Parameters<typeof installRequesterCronAuthorityTestHooks>[1],
 ) {
   const session = await realCronSession();
-  installRequesterCronAuthorityTestHooks(actor);
+  installRequesterCronAuthorityTestHooks(actor, options);
   beforeEach(() => {
     resetAuthorityRunHarness();
     session.install();

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core/expect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { awaitGateBeforeSettlement, createDeferred } from "../../../test/helpers/promise.js";
 import { createTestOperatorAuthority } from "../../agents/admitted-run-context.test-support.js";
 import { buildAgentRunTerminalOutcome } from "../../agents/agent-run-terminal-outcome.js";
@@ -21,6 +21,10 @@ import { withSessionTurn } from "../../sessions/session-controller.admission.js"
 import { rpcSourceTesting } from "../../sessions/session-lifecycle-admission.test-support.js";
 import type { PersistedUserTurnMessage } from "../../sessions/user-turn-input.types.js";
 import { completeUserTurnProcessing } from "../../sessions/user-turn-transcript-processing.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
 import {
   ensureCanonicalUserProfileForEmail,
   setCanonicalUserProfileDisplayName,
@@ -82,6 +86,15 @@ async function withTurn<T>(params: TurnParams, body: (recorder: Recorder) => Pro
 }
 
 const fixture = useTempSessionsFixture("settle-continuation-native-");
+let custody: ContinuationCustodyTestAdmission | undefined;
+beforeEach(async () => {
+  custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+  await custody.ready();
+});
+afterEach(() => {
+  custody?.close();
+  custody = undefined;
+});
 async function expectUserInputs(scope: Parameters<typeof loadTranscriptEvents>[0], count: number) {
   const users = (await loadTranscriptEvents(scope)).filter(
     (entry) =>

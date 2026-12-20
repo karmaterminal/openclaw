@@ -1380,6 +1380,8 @@ describe("a bracket election that an earlier build's bare row leaves unproven", 
   });
 
   it("visibly holds ownerless unprefixed global cohorts even with a literal session.store path, and refuses an unsupported 3-column targets table on repeated gateway-start, maintenance, custody, and Postgres admission", async () => {
+    custody?.close();
+    custody = undefined;
     const out = execFileSync(
       "node",
       [

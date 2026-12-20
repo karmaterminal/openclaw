@@ -26,6 +26,10 @@ import { getPluginToolMeta } from "../../plugins/tool-metadata.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import type { InputProvenance } from "../../sessions/input-provenance.js";
 import { trackAsyncWork } from "../../shared/async-work-scope.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
 import { closeOpenClawAgentDatabasesForTest } from "../../state/openclaw-agent-db-lifecycle.js";
 import { ensureProfileForEmail } from "../../state/user-profiles.js";
 import { createTestGatewayScheduler } from "../../test-utils/gateway-scheduler-clock.js";
@@ -53,10 +57,12 @@ export let cron: CronService;
 
 export function installRequesterCronAuthorityTestHooks(
   createdActor: SessionCreatedActor | (() => SessionCreatedActor) | string = CREATOR,
+  options: { continuationCustody?: true } = {},
 ) {
   const tempDirs = useAutoCleanupTempDirTracker(afterEach);
+  let custody: ContinuationCustodyTestAdmission | undefined;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     pruneStaleControlPlaneBuckets(Number.MAX_SAFE_INTEGER);
     stateDir = tempDirs.make("openclaw-requester-cron-authority-");
     vi.stubEnv("OPENCLAW_STATE_DIR", stateDir);
@@ -75,12 +81,18 @@ export function installRequesterCronAuthorityTestHooks(
               : createdActor,
       },
     );
+    if (options.continuationCustody) {
+      custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+      await custody.ready();
+    }
   });
 
   afterEach(async () => {
     pruneStaleControlPlaneBuckets(Number.MAX_SAFE_INTEGER);
     cron?.stop();
     await cron?.waitForIdle();
+    custody?.close();
+    custody = undefined;
     revokeRequesterCronAuthority(SESSION);
     await cleanupSessionStateForTest({ stateDir });
     closeOpenClawAgentDatabasesForTest(stateDir);

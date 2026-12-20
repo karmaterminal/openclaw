@@ -92,11 +92,15 @@ await Promise.all([
     runtime.prewarmConfigDrivenReplyRuntime(),
   ),
 ]);
-const accessor = await installOperatorRunFixture("scheduled-operator@example.test", () => {
-  sessionRunner.runEmbedded
-    .mockReset()
-    .mockImplementation((params) => runEmbeddedAgentMock(params));
-});
+const accessor = await installOperatorRunFixture(
+  "scheduled-operator@example.test",
+  () => {
+    sessionRunner.runEmbedded
+      .mockReset()
+      .mockImplementation((params) => runEmbeddedAgentMock(params));
+  },
+  { continuationCustody: true },
+);
 
 it.each([
   "operator",

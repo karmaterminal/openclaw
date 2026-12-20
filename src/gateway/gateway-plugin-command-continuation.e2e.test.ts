@@ -113,6 +113,7 @@ it(
         },
         async () => {
           const fixture = createChatFixture("plugin-command-continuation", {
+            continuationCustodyOwner: true,
             configure: (config) => ({
               ...config,
               agents: { ...config.agents, ownership: "explicit", entries: { main: {} } },

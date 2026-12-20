@@ -39,6 +39,7 @@ export function createChatFixture(
     reset?: () => void;
     caps?: string[];
     onEvent?: Parameters<typeof startGatewayWithClient>[0]["onEvent"];
+    continuationCustodyOwner?: true;
   } = {},
 ) {
   const requests: string[] = [];
@@ -80,6 +81,7 @@ export function createChatFixture(
       ...startup,
       onEvent: options.onEvent,
       caps: options.caps,
+      continuationCustodyOwner: options.continuationCustodyOwner,
       portClaim,
       clientName: GATEWAY_CLIENT_NAMES.CONTROL_UI,
       mode: GATEWAY_CLIENT_MODES.WEBCHAT,

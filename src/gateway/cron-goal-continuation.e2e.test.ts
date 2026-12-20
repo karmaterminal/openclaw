@@ -25,6 +25,7 @@ it.each([false, true])(
       let modelCalls = 0;
       let resuming = false;
       const fixture = createChatFixture("cron-goal", {
+        continuationCustodyOwner: true,
         configure: (config) => {
           if (rearm) {
             setTestEnvValue("OPENCLAW_SKIP_CRON", "0");
@@ -192,6 +193,7 @@ it.each(["chat", "schedule"] as const)(
       let calls = 0;
       const turns: string[] = [];
       const fixture = createChatFixture("cron-goal-exec", {
+        continuationCustodyOwner: true,
         configure: (config) => ({
           ...config,
           plugins: { slots: { memory: "none" } },

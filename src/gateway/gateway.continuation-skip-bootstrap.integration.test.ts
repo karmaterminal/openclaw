@@ -89,6 +89,7 @@ it("continuation-skip keeps the cached prefix and sends an edited file as an in-
     await state.writeConfig(cfg);
     let pending: { runId: string; terminal: Deferred<Record<string, unknown>> } | undefined;
     const { client, server } = await startGatewayWithClient({
+      continuationCustodyOwner: true,
       cfg,
       configPath: state.configPath,
       token,

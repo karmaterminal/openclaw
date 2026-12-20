@@ -318,6 +318,7 @@ it("runs the next turn of a finished gateway-agent child that elected continue_w
   vi.stubEnv("OPENCLAW_ALLOW_SLOW_REPLY_TESTS", "1");
   const state = await createOpenClawTestState({ label: "finished-child-wake" });
   const gateway = await startGatewayWithClient({
+    continuationCustodyOwner: true,
     cfg: continuationConfig(state.workspaceDir, `${model.baseUrl}/v1`),
     configPath: state.configPath,
     token: "finished-child-wake-token",
@@ -466,6 +467,7 @@ it("returns a bare CONTINUE_WORK child's next-turn answer to its parent, running
   vi.stubEnv("OPENCLAW_ALLOW_SLOW_REPLY_TESTS", "1");
   const state = await createOpenClawTestState({ label: "finished-child-token-wake" });
   const gateway = await startGatewayWithClient({
+    continuationCustodyOwner: true,
     cfg: continuationConfig(state.workspaceDir, `${model.baseUrl}/v1`),
     configPath: state.configPath,
     token: "finished-child-token-wake-token",
@@ -654,6 +656,7 @@ it("keeps a restricted operator's agent-RPC continue_work custody through its wa
     scopes,
   };
   const gateway = await startGatewayWithClient({
+    continuationCustodyOwner: true,
     ...connection,
     cfg,
     configPath: state.configPath,
