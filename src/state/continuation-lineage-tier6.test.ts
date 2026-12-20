@@ -302,8 +302,8 @@ describe("Class A Tier 6: end-to-end custody, lineage, payload transfer, and amb
     }
 
     // 2. Open BOTH through canonical openers:
-    // - state auto-upgrades v39 -> v43
-    // - agent v42 refuses fail-closed until upgraded through doctor maintenance lease -> v50
+    // - state auto-upgrades v39 -> v44
+    // - agent v42 refuses fail-closed until upgraded through doctor maintenance lease -> v51
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     expect(() => openOpenClawAgentDatabase({ env, agentId: "main" })).toThrow(/doctor --fix/i);
     await withAgentDatabaseMaintenanceLease({ env }, async (maintenance) => {
@@ -315,10 +315,10 @@ describe("Class A Tier 6: end-to-end custody, lineage, payload transfer, and amb
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
     expect(
       (stateDb.prepare("PRAGMA user_version").get() as { user_version: number }).user_version,
-    ).toBe(43);
+    ).toBe(44);
     expect(
       (agentDb.prepare("PRAGMA user_version").get() as { user_version: number }).user_version,
-    ).toBe(50);
+    ).toBe(51);
 
     // 3. Verify v43 data backfill on real f9fcd3a5 rows
     const resetRec = stateDb
