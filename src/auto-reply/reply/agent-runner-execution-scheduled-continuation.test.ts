@@ -34,6 +34,7 @@ describe("scheduled turn in a shared session", () => {
       job: makeCronJob({ sessionTarget: `session:${sessionKey}`, wakeMode: "now" }),
     };
     let toolNames: string[] | undefined;
+    let disabledToolNames: string[][] | undefined;
     let fixedListingWork: { details?: unknown } | undefined;
     state.runEmbeddedAgentMock.mockImplementationOnce(
       async (runParams: RunEmbeddedAgentInternalParams) => {
@@ -56,6 +57,15 @@ describe("scheduled turn in a shared session", () => {
         toolNames = createOpenClawContinuationTools(withContinuationOpts(gate, base)).map(
           (tool) => tool.name,
         );
+        // Its callbacks do not lift an explicit disable or a memory flush's.
+        disabledToolNames = [
+          { ...gate, disableContinuationTools: true },
+          { ...gate, trigger: "memory" },
+        ].map((options) =>
+          createOpenClawContinuationTools(withContinuationOpts(options, base)).map(
+            (tool) => tool.name,
+          ),
+        );
         // A fixed listing names the tools of a refused turn too, so call one: it must schedule.
         const work = createOpenClawContinuationTools(
           withContinuationOpts(gate, { ...base, fixedToolListing: true }),
@@ -74,6 +84,7 @@ describe("scheduled turn in a shared session", () => {
 
     expect(result.kind).toBe("success");
     expect(toolNames).toEqual(["continue_work", "continue_delegate", "request_compaction"]);
+    expect(disabledToolNames).toEqual([[], []]);
     expect(fixedListingWork?.details).toMatchObject({ status: "scheduled" });
     expect(fixedListingWork?.details).not.toHaveProperty("gated");
   });
