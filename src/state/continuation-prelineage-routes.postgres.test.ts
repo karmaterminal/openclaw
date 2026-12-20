@@ -17,7 +17,7 @@ import { materializeDatabasePort } from "../infra/database-engine/port.worker.js
 import { resolveDatabaseFamilyEngines } from "../infra/database-engine/registry.js";
 import { loadStatePortDescriptor } from "../infra/database-engine/state-port-descriptor.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
-import { isPostgresSqlConnection, type PostgresSqlConnection } from "../infra/sql-connection.js";
+import { isPostgresSqlConnection, type EngineConnection } from "../infra/sql-connection.js";
 import * as backups from "../snapshot/database-backup-core.worker.js";
 import {
   installPredecessorStore,
@@ -245,14 +245,11 @@ describe.skipIf(!connection)("PostgreSQL pre-lineage stores through port, restor
         effectiveEngines: resolveDatabaseFamilyEngines({ database: { engine: "postgres" } }),
         postgres: { connection: connection!, schemaPrefix: store.schemaPrefix },
       };
-      const storeVersion = (db: unknown) => {
+      const storeVersion = (db: EngineConnection) => {
         if (!isPostgresSqlConnection(db)) {
           throw new Error("Expected the PostgreSQL owner");
         }
-        return Number(
-          (db as PostgresSqlConnection).prepare("SELECT version FROM openclaw_schema_meta").get()
-            ?.version,
-        );
+        return Number(db.prepare("SELECT version FROM openclaw_schema_meta").get()?.version);
       };
       let version: number;
       if (family === "agent") {
