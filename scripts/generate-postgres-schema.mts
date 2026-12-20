@@ -568,7 +568,7 @@ export async function generatePostgresSchemas(
           .map((table) => table.name) ?? [];
       if (root === ROOT && !options.reportOnly) {
         files["state-port.json"] =
-          `${JSON.stringify(generateStatePortMetadata(root, data, postgresFragments, files, retiredEagerTables), null, 2)}\n`;
+          `${JSON.stringify(generateStatePortMetadata(root, data, postgresFragments, files), null, 2)}\n`;
       }
       if (retired && !options.reportOnly) {
         const subset = (tables: ReadonlySet<string>): Catalog => ({
@@ -611,6 +611,10 @@ export async function generatePostgresSchemas(
               eager: {
                 tables: portTableIdentities(eager),
                 ...postgresPortDataRanges(eager, eagerSql),
+                sqliteRanges: stateSqliteRanges(
+                  fs.readFileSync(path.join(root, "src/state/openclaw-state-schema.sql"), "utf8"),
+                  new Set(retiredEagerTables),
+                ),
               },
               fragments: retiredFragmentEntries,
             },
@@ -945,12 +949,27 @@ function generateAgentPortMetadata(root: string, data: Catalog, postgres: string
   }
 }
 
+function stateSqliteRanges(sqlite: string, tables: ReadonlySet<string>) {
+  const ranges = [...tables].map((table) => {
+    const ddl = extractSqliteTableSchema(sqlite, table);
+    const start = sqlite.indexOf(ddl);
+    return [start, start + ddl.length];
+  });
+  for (const match of sqlite.matchAll(
+    /CREATE (?:UNIQUE )?INDEX IF NOT EXISTS \w+\s+ON (\w+)[\s\S]*?;/g,
+  )) {
+    if (tables.has(match[1]!)) {
+      ranges.push([match.index, match.index + match[0].length]);
+    }
+  }
+  return ranges;
+}
+
 function generateStatePortMetadata(
   root: string,
   data: Catalog,
   fragments: ReturnType<typeof listOpenClawStateFeatureSchemas>,
   files: Record<string, string>,
-  sqliteOnlyTables: readonly string[],
 ) {
   const sqlite = fs.readFileSync(path.join(root, "src/state/openclaw-state-schema.sql"), "utf8");
   const fragmentTables = new Set(fragments.flatMap((fragment) => fragment.tables));
@@ -968,22 +987,9 @@ function generateStatePortMetadata(
   const eager = new Set(
     data.tables.filter((table) => !fragmentTables.has(table.name)).map((table) => table.name),
   );
-  const sqliteEager = new Set([...eager, ...sqliteOnlyTables]);
-  const sqliteRanges = [...sqliteEager].map((table) => {
-    const ddl = extractSqliteTableSchema(sqlite, table);
-    const start = sqlite.indexOf(ddl);
-    return [start, start + ddl.length];
-  });
-  for (const match of sqlite.matchAll(
-    /CREATE (?:UNIQUE )?INDEX IF NOT EXISTS \w+\s+ON (\w+)[\s\S]*?;/g,
-  )) {
-    if (sqliteEager.has(match[1]!)) {
-      sqliteRanges.push([match.index, match.index + match[0].length]);
-    }
-  }
   return {
     ...schema(eager, files["state.postgres.sql"]!),
-    sqliteRanges,
+    sqliteRanges: stateSqliteRanges(sqlite, eager),
     fragments: fragments.map((fragment) => ({
       id: fragment.id,
       ...schema(new Set(fragment.tables), files[`fragment-${fragment.id}.postgres.sql`]!),

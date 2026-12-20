@@ -43,6 +43,16 @@ export const stateContinuationRetiredPostgresRuntime = {
       ],
       preData: [0, 3039],
       postData: [3039, 3368],
+      sqliteRanges: [
+        [103198, 103472],
+        [102672, 103045],
+        [100782, 101154],
+        [102168, 102670],
+        [101156, 101514],
+        [101661, 102166],
+        [101516, 101659],
+        [103047, 103196],
+      ],
     };
     Object.defineProperty(this, "eager", {
       value,

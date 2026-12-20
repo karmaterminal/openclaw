@@ -316,6 +316,12 @@ function createStatePortDescriptor(
     eager.tables.push(...credentials.tables);
     eager.expectedCatalog.push(...credentials.expectedCatalog);
   }
+  if (sourceVersion >= STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION) {
+    // SQLite keeps the relations PostgreSQL retired at 44, so SQLite destinations still get them.
+    eager.sqlite += `\n${stateContinuationRetiredPostgresRuntime.eager.sqliteRanges
+      .map(([start, end]) => OPENCLAW_STATE_SCHEMA_SQL.slice(start, end))
+      .join("\n")}`;
+  }
   const subagentRunsHasPostgresMaintenanceProtected =
     eager.tables
       .find((table) => table.name === "subagent_runs")

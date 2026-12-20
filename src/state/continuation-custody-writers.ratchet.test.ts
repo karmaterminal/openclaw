@@ -103,6 +103,7 @@ const computedTableSites: Record<
   "src/infra/sqlite-temp-generation-schema.ts": { count: 2, coverage: "M" },
   "src/snapshot/database-backup.operations.ts": { count: 4, coverage: "F" },
   "src/snapshot/git-backup-codec.ts": { count: 2, coverage: "F" },
+  "src/state/continuation-postgres-retirement.ts": { count: 1, coverage: "M" },
   "src/state/openclaw-agent-board-schema.ts": { count: 2, coverage: "M" },
   "src/state/openclaw-agent-participants-migration.ts": { count: 2, coverage: "M" },
   "src/state/openclaw-agent-transcript-fts-schema.ts": { count: 1, coverage: "M" },
