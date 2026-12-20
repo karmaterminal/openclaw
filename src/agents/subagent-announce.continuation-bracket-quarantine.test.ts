@@ -1390,6 +1390,7 @@ describe("a bracket election that an earlier build's bare row leaves unproven", 
          const { assertOpenClawStateDatabaseForMaintenance } = await import(pathToFileURL(path.join(process.cwd(), "src/state/openclaw-state-db-maintenance.ts")).href);
          const { assertPostgresCatalog } = await import(pathToFileURL(path.join(process.cwd(), "src/infra/database-engine/postgres-catalog.ts")).href);
          const { statePostgresRuntime } = await import(pathToFileURL(path.join(process.cwd(), "src/state/postgres-schema.generated/runtime.ts")).href);
+         const { stateContinuationRetiredPostgresRuntime } = await import(pathToFileURL(path.join(process.cwd(), "src/state/postgres-schema.generated/state-continuation-retired-runtime.ts")).href);
 
          const mainStore = resolveSessionStorePathCore(undefined, { agentId: "main" });
          // Configure a LITERAL session.store path pointing at main's store!
@@ -1435,7 +1436,11 @@ describe("a bracket election that an earlier build's bare row leaves unproven", 
          try { await upgradeStateOnGatewayStart(process.env, () => true); } catch (e) { gw2Err = String(e); }
 
          // Verify Postgres catalog admission refuses a 3-column targets table (missing target_agent_id).
-         const expectedCatalog = statePostgresRuntime.expectedCatalog;
+         // PostgreSQL stores carry the targets table only up to v43, the layout before its retirement.
+         const expectedCatalog = [
+           ...statePostgresRuntime.expectedCatalog,
+           ...stateContinuationRetiredPostgresRuntime.expectedCatalog,
+         ];
          const expectedTargets = expectedCatalog.find(
            (e) => e.table === "continuation_fold_cohort_targets" && e.kind === "column" && e.value?.name === "target_agent_id",
          );
