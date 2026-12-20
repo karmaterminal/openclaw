@@ -164,6 +164,35 @@ describe("continuation custody admission", () => {
     ).toBe("refused");
   });
 
+  it("publishes a host store registration with the roster at commit, then loads the new store", async () => {
+    const { env } = createRoot();
+    const custody = track(await admitContinuationCustodyForTest(env));
+    await custody.ready();
+    openOpenClawAgentDatabase({ agentId: "ops", env });
+    expect(refusalDetail(hintedClaim(env, "turn-new-store"))).not.toBe("roster_unknown");
+    await custody.ready();
+    expect(refusalDetail(hintedClaim(env, "turn-new-store"))).toBeUndefined();
+  });
+
+  it("refuses nothing when an already registered store registers again", async () => {
+    const { env } = createRoot();
+    const custody = track(await admitContinuationCustodyForTest(env));
+    await custody.ready();
+    closeOpenClawAgentDatabasesForTest();
+    openOpenClawAgentDatabase({ agentId: "main", env });
+    expect(refusalDetail(hintedClaim(env, "turn-reregistered"))).toBeUndefined();
+  });
+
+  it("reloads what an earlier owner published when a new owner admits the same root", async () => {
+    const { env } = createRoot();
+    const first = await admitContinuationCustodyForTest(env);
+    await first.ready();
+    first.close();
+    const second = track(await admitContinuationCustodyForTest(env));
+    await second.ready();
+    expect(refusalDetail(hintedClaim(env, "turn-second-owner"))).toBeUndefined();
+  });
+
   it("refuses with not_loaded when a covered store cannot be read at admission", async () => {
     const { env } = createRoot();
     const store = openOpenClawAgentDatabase({ agentId: "main", env }).path;
