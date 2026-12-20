@@ -5,24 +5,29 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { deriveTranscriptPredicateFields } from "../config/sessions/transcript-predicate-fields.js";
+import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { loadAgentPortDescriptor } from "../infra/database-engine/agent-port-descriptor.js";
-import { spawnConformanceWorker } from "../infra/database-engine/conformance.test-support.js";
+import {
+  installDatabaseEngineSelection,
+  withDatabaseEngineSelection,
+} from "../infra/database-engine/context.js";
 import { admitDatabasePortDescriptor } from "../infra/database-engine/port-descriptor.js";
 import type { PortEndpoint } from "../infra/database-engine/port-types.js";
 import { materializeDatabasePort } from "../infra/database-engine/port.worker.js";
+import { resolveDatabaseFamilyEngines } from "../infra/database-engine/registry.js";
 import { loadStatePortDescriptor } from "../infra/database-engine/state-port-descriptor.js";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
+import { isPostgresSqlConnection, type PostgresSqlConnection } from "../infra/sql-connection.js";
 import * as backups from "../snapshot/database-backup-core.worker.js";
-import {
-  continuationRetirementOpenEntrypoint,
-  type ContinuationRetirementOpenResult,
-} from "./continuation-postgres-retirement-runtime.test-support.js";
 import {
   installPredecessorStore,
   type RetirementFamily,
 } from "./continuation-postgres-retirement.test-support.js";
-import { agentEngineSchema } from "./openclaw-agent-db-engine.js";
+import { agentEngineSchema, openAgentEngineStore } from "./openclaw-agent-db-engine.js";
+import { runWithAgentDatabaseMaintenanceAuthority } from "./openclaw-agent-db-lease.js";
+import { closeOpenClawStateDatabaseForTest } from "./openclaw-state-db-cache.js";
 import { stateEngineSchema } from "./openclaw-state-db-engine.js";
+import { openOpenClawStateDatabase } from "./openclaw-state-db.js";
 
 const configured = getEnvironmentData("openclaw.test.state.conformance.connection");
 const connection = typeof configured === "string" ? configured : undefined;
@@ -233,33 +238,63 @@ describe.skipIf(!connection)("PostgreSQL pre-lineage stores through port, restor
   );
 
   it.each(["agent", "state"] as const)(
-    "migrates a pre-lineage %s store to the current schema with every row kept",
+    "migrates a pre-lineage %s store to the current schema through its production opener",
     async (family) => {
       const store = await preLineageStore(family);
-      const { anchor, worker } = spawnConformanceWorker(
-        continuationRetirementOpenEntrypoint,
-        store.anchorPath,
-        {
-          family,
-          mode: "engine",
-          path: store.anchorPath,
-          stateDir: store.stateDir,
-          connection: connection!,
-          schemaPrefix: store.schemaPrefix,
-        },
-        undefined,
-        { connection: connection! },
-      );
-      anchor.close();
-      const result = await new Promise<ContinuationRetirementOpenResult>((resolve, reject) => {
-        worker.once("message", (message: ContinuationRetirementOpenResult) => {
-          resolve(message);
-          void worker.terminate();
-        });
-        worker.once("error", reject);
-        worker.once("exit", (code) => reject(new Error(`open worker exited ${code}`)));
-      });
-      expect(result).toEqual({ ok: true, version: currentVersion[family] });
+      const selection = {
+        effectiveEngines: resolveDatabaseFamilyEngines({ database: { engine: "postgres" } }),
+        postgres: { connection: connection!, schemaPrefix: store.schemaPrefix },
+      };
+      const storeVersion = (db: unknown) => {
+        if (!isPostgresSqlConnection(db)) {
+          throw new Error("Expected the PostgreSQL owner");
+        }
+        return Number(
+          (db as PostgresSqlConnection).prepare("SELECT version FROM openclaw_schema_meta").get()
+            ?.version,
+        );
+      };
+      let version: number;
+      if (family === "agent") {
+        // Doctor holds this lease in production; the open behind it is the production schema owner.
+        const authority = {
+          signal: new AbortController().signal,
+          assertCurrent() {},
+          assertOwned() {},
+          assertOwnedInTransaction() {},
+        };
+        version = await runWithAgentDatabaseMaintenanceAuthority(
+          authority,
+          store.anchorPath,
+          async () =>
+            withDatabaseEngineSelection(selection, () =>
+              withEngineStoreAdmission(() => {
+                using anchor = openNodeSqliteDatabase(store.anchorPath);
+                const db = openAgentEngineStore(anchor, "main", store.anchorPath, true);
+                try {
+                  return storeVersion(db);
+                } finally {
+                  db.close();
+                }
+              }),
+            ),
+        );
+      } else {
+        installDatabaseEngineSelection(selection);
+        try {
+          version = withEngineStoreAdmission(() =>
+            storeVersion(
+              openOpenClawStateDatabase({
+                path: store.anchorPath,
+                env: { ...process.env, OPENCLAW_STATE_DIR: store.stateDir },
+              }).db,
+            ),
+          );
+        } finally {
+          closeOpenClawStateDatabaseForTest();
+        }
+      }
+      expect(version).toBe(currentVersion[family]);
       for (const table of seededTables[family]) {
         const lineage = lineageTables[family].some((name) => name === table);
         expect(await store.rows(table, store.namespace, ["owner_lineage_id"]), table).toEqual(
