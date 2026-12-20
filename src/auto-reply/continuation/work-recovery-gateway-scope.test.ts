@@ -164,7 +164,11 @@ async function until(done: () => boolean, observed: () => unknown) {
 
 async function withChainState(run: (cfg: OpenClawConfig) => Promise<void>) {
   await withOpenClawTestState(
-    { label: "work-recovery-gateway-scope", env: { OPENCLAW_TEST_FAST: "0" } },
+    {
+      label: "work-recovery-gateway-scope",
+      env: { OPENCLAW_TEST_FAST: "0" },
+      continuationCustody: { agents: ["main"] },
+    },
     async (state) => {
       vi.stubEnv("OPENCLAW_STATE_DIR", state.env.OPENCLAW_STATE_DIR);
       const cfg = withFullRuntimeReplyConfig({

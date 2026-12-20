@@ -9,6 +9,10 @@ import { useAutoCleanupTempDirTracker } from "../../../../test/helpers/temp-dir.
 // Owner modules, not the config barrel: several custody suites mock that barrel.
 import { captureRuntimeConfigAsyncReader } from "../../../config/io.runtime.js";
 import { clearRuntimeConfigSnapshot } from "../../../config/runtime-snapshot.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../../state/continuation-custody-admission.test-support.js";
 import { closeOpenClawStateDatabaseAsync } from "../../../state/openclaw-state-db.js";
 import { invalidateContinuationCustodyLifetime } from "./custody-lifetime.js";
 import { resetContinuationCustodyProjection } from "./custody-projection.js";
@@ -23,10 +27,15 @@ import type { ContinuationRecord, ContinuationRecordQuery } from "./custody-stor
  * Register per-test custody state. Call once at suite scope; the returned
  * accessor names the current test's state directory.
  */
-export function useContinuationCustodyTestState(): { stateDir: () => string } {
+export function useContinuationCustodyTestState(
+  options: { continuationCustody?: { agents?: readonly string[] } } = {},
+): { stateDir: () => string; reloadContinuationCustody: () => Promise<void> } {
   let stateDir: string | undefined;
+  let custody: ContinuationCustodyTestAdmission | undefined;
   const tempDirs = useAutoCleanupTempDirTracker((cleanup) =>
     afterEach(async () => {
+      custody?.close();
+      custody = undefined;
       resetContinuationCustodyProjection();
       clearRuntimeConfigSnapshot();
       await closeOpenClawStateDatabaseAsync();
@@ -41,8 +50,18 @@ export function useContinuationCustodyTestState(): { stateDir: () => string } {
     // Since #169714 getRuntimeConfig() reads only the published snapshot.
     await captureRuntimeConfigAsyncReader()();
     await hydrateContinuationCustody();
+    if (options.continuationCustody) {
+      custody = await admitContinuationCustodyForTest(process.env, options.continuationCustody);
+      await custody.ready();
+    }
   });
   return {
+    reloadContinuationCustody: async () => {
+      if (!custody) {
+        throw new Error("continuation custody is not admitted for this test state");
+      }
+      await custody.reload();
+    },
     stateDir: () => {
       if (!stateDir) {
         throw new Error("continuation custody test state is only available inside a test");

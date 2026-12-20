@@ -1,5 +1,5 @@
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { extractMessagingToolSourceReplyPayload } from "../../agents/embedded-agent-messaging-extraction.js";
 import type { RunEmbeddedAgentInternalParams } from "../../agents/embedded-agent-runner/run/internal-params.js";
 import { createOpenClawToolsAsync } from "../../agents/openclaw-tools.js";
@@ -9,6 +9,10 @@ import { replaceSessionEntry } from "../../config/sessions/session-accessor.sqli
 import { withSessionTranscriptWriteAssertion } from "../../config/sessions/transcript-write-context.js";
 import { makeCronJob } from "../../cron/delivery.test-helpers.js";
 import { TEST_SCHEDULED_TURN } from "../../cron/scheduled-occurrence.test-support.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
 import {
   createFollowupRun,
   createMinimalRunAgentTurnParams,
@@ -20,6 +24,17 @@ import {
 } from "./agent-runner-execution.test-support.js";
 
 const state = await setupAgentRunnerExecutionTestState();
+let custody: ContinuationCustodyTestAdmission | undefined;
+
+beforeEach(async () => {
+  custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+  await custody.ready();
+});
+
+afterEach(() => {
+  custody?.close();
+  custody = undefined;
+});
 
 async function prepareRuntime(runtime: "cli" | "embedded", sessionKey: string) {
   const isCli = runtime === "cli";

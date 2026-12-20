@@ -197,7 +197,7 @@ function makeBaseConfig(overrides?: {
 describe("subagent announce continuation chaining", () => {
   let spawnSpy: ReturnType<typeof vi.spyOn>;
 
-  useContinuationCustodyTestState();
+  useContinuationCustodyTestState({ continuationCustody: { agents: ["main"] } });
 
   beforeEach(async () => {
     vi.useRealTimers();

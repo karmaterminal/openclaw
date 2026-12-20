@@ -4,6 +4,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "./continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
   executeGuardedContinuationEffect,
@@ -19,6 +23,16 @@ import { openOpenClawAgentDatabase } from "./openclaw-agent-db.js";
 import { closeOpenClawStateDatabaseForTest } from "./openclaw-state-db-cache.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -49,6 +63,9 @@ function seedAdoption(
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -60,12 +77,13 @@ afterEach(() => {
 });
 
 describe("Class A Tier 5: owner decision and proposal replay", () => {
-  it("W3_disposition_does_not_change_evidence", () => {
+  it("W3_disposition_does_not_change_evidence", async () => {
     const stateDir = makeTempDir("oc-tier5-w3-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e3_old", "r3", "T3_OLD", now, "owner-A");
     claimContinuationEffectOperation(db, {
@@ -114,6 +132,7 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e6_old", "r6", "T6_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -190,12 +209,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     expect(transportSpy).toHaveBeenCalledTimes(0);
   });
 
-  it("W6b_consume_all_then_reconcile_one", () => {
+  it("W6b_consume_all_then_reconcile_one", async () => {
     const stateDir = makeTempDir("oc-tier5-w6b-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e6b_old", "r6b", "T6B_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -293,12 +313,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     expect(nextBlocked.admitted).toBe(false);
   });
 
-  it("W6c_same_target_different_action_or_bytes", () => {
+  it("W6c_same_target_different_action_or_bytes", async () => {
     const stateDir = makeTempDir("oc-tier5-w6c-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e6c_old", "r6c", "T6C_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -367,12 +388,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     }
   });
 
-  it("abandon_before_consume", () => {
+  it("abandon_before_consume", async () => {
     const stateDir = makeTempDir("oc-tier5-ab-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "eAb_old", "rAb", "TAB_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -428,12 +450,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     expect(refused.admitted).toBe(false);
   });
 
-  it("W11_reload_exact_proposal_verify_digest", () => {
+  it("W11_reload_exact_proposal_verify_digest", async () => {
     const stateDir = makeTempDir("oc-tier5-w11-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e11_old", "r11", "T11_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -496,12 +519,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     }
   });
 
-  it("W11b_replay_after_success_or_prior_reconciliation", () => {
+  it("W11b_replay_after_success_or_prior_reconciliation", async () => {
     const stateDir = makeTempDir("oc-tier5-w11b-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e11b_old", "r11b", "T11B_OLD", now);
     claimContinuationEffectOperation(db, {
@@ -591,12 +615,13 @@ describe("Class A Tier 5: owner decision and proposal replay", () => {
     expect(seqAfter).toBe(seqBefore);
   });
 
-  it("W11c_direct_and_ordinary_share_claim", () => {
+  it("W11c_direct_and_ordinary_share_claim", async () => {
     const stateDir = makeTempDir("oc-tier5-w11c-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "e11c_old", "r11c", "T11C_OLD", now);
     claimContinuationEffectOperation(db, {

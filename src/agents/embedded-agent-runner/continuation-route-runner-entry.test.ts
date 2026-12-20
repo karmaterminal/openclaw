@@ -91,6 +91,10 @@ vi.mock("./cli-backend-dispatch.js", () => ({
   }),
 }));
 
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
 import { runEmbeddedAgent } from "./run-orchestrator.js";
 
 const tempDirs: string[] = [];
@@ -118,6 +122,7 @@ describe("T2-a: real runEmbeddedAgent entry establishes continuation context", (
   it("T2a_runEmbeddedAgent_establishes_continuation_context_and_blocks_tool_before_execute", async () => {
     const stateDir = makeTempDir("oc-t2a-runner-");
     const prevStateDir = process.env.OPENCLAW_STATE_DIR;
+    let custody: ContinuationCustodyTestAdmission | undefined;
     process.env.OPENCLAW_STATE_DIR = stateDir;
     setRuntimeConfigSnapshot({} as never);
     try {
@@ -125,6 +130,8 @@ describe("T2-a: real runEmbeddedAgent entry establishes continuation context", (
         env: process.env,
         agentId: "main",
       }).db as DatabaseSync;
+      custody = await admitContinuationCustodyForTest(process.env);
+      await custody.ready();
       const now = Date.now();
       const seed = (entryId: string, rootId: string, turnId: string) =>
         db
@@ -155,6 +162,7 @@ describe("T2-a: real runEmbeddedAgent entry establishes continuation context", (
         now,
       });
       seed("entry-run-new", "root-run", "T_RUNNER_NEW");
+      await custody.reload();
 
       // Enter directly through REAL `runEmbeddedAgent` — NO hand-set context!
       await expect(
@@ -176,6 +184,7 @@ describe("T2-a: real runEmbeddedAgent entry establishes continuation context", (
       );
       expect(hoisted.realToolExecuteSpy).toHaveBeenCalledTimes(0);
     } finally {
+      custody?.close();
       if (prevStateDir === undefined) {
         delete process.env.OPENCLAW_STATE_DIR;
       } else {

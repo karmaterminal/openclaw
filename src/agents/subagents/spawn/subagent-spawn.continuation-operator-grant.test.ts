@@ -47,6 +47,10 @@ import { loadPendingSessionDeliveries } from "../../../infra/session-delivery-qu
 import { peekSystemEvents, resetSystemEventsForTest } from "../../../infra/system-events.js";
 import { withPluginRuntimeGatewayRequestScope } from "../../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../../process/gateway-work-admission.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../../state/continuation-custody-admission.test-support.js";
 import { closeOpenClawStateDatabaseAsync } from "../../../state/openclaw-state-db.js";
 import { setUserProfileRole } from "../../../state/user-profile-writes.worker.js";
 import { ensureProfileForEmail } from "../../../state/user-profiles.js";
@@ -61,8 +65,8 @@ import {
 import { createContinueDelegateTool } from "../../tools/continue-delegate-tool.js";
 import { subagentRuns } from "../registry/subagent-registry-memory.js";
 import { restoreSubagentRunsFromDisk } from "../registry/subagent-registry-persistence.js";
-import { resetSubagentRegistryForTests } from "../registry/subagent-registry.test-helpers.js";
 import "./subagent-spawn-model.mocks.shared.js";
+import { resetSubagentRegistryForTests } from "../registry/subagent-registry.test-helpers.js";
 import { testing as subagentSpawnTesting } from "./subagent-spawn.test-support.js";
 
 // mock-isolation: In-process spawn tests supply registries without loading installed plugins.
@@ -358,6 +362,7 @@ async function configure(cfg: OpenClawConfig) {
 }
 
 describe("continuation delegate dispatch under the elector's bounded grant", () => {
+  let custody: ContinuationCustodyTestAdmission | undefined;
   beforeEach(async () => {
     resetGatewayWorkAdmission();
     await resetSubagentRegistryForTests({ persist: false });
@@ -374,6 +379,8 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
       { agentId: "main", sessionKey: OWNER },
       { sessionId: "owner-session", lifecycleRevision: "owner-rev", updatedAt: Date.now() },
     );
+    custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+    await custody.ready();
   });
 
   afterEach(async () => {
@@ -391,6 +398,8 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
     vi.mocked(restoreSubagentRunsFromDisk).mockReset();
     clearRuntimeConfigSnapshot();
     clearConfigCache();
+    custody?.close();
+    custody = undefined;
     await cleanupSessionStateForTest({ stateDir });
     await closeOpenClawStateDatabaseAsync();
     envSnapshot.restore();

@@ -169,65 +169,68 @@ async function withWakeFixture(
   run: (fixture: Fixture) => Promise<void>,
   options: { session?: false; sessionKey?: string } = {},
 ) {
-  await withOpenClawTestState({ label, env: { OPENCLAW_TEST_FAST: "0" } }, async (state) => {
-    const config: OpenClawConfig = completionConfig(state.workspaceDir);
-    config.agents = {
-      ...config.agents,
-      defaults: { ...config.agents?.defaults, continuation: { enabled: true } },
-    };
-    setRuntimeConfigSnapshot(config);
-    await state.writeConfig(config);
-    openOpenClawStateDatabase();
-    const registry = captureActivePluginRegistrySnapshot();
-    const current = expectDefined(registry.activeRegistry, "active plugin registry");
-    const sendText = vi
-      .fn<NonNullable<ChannelOutboundAdapter["sendText"]>>()
-      .mockResolvedValue({ channel: "telegram", messageId: "wake-reply" });
-    const channels = createTestRegistry([
-      {
-        pluginId: "telegram",
-        source: "test",
-        plugin: {
-          ...createChannelTestPluginBase({ id: "telegram" }),
-          outbound: { deliveryMode: "direct", sendText },
-        } satisfies ChannelPlugin,
-      },
-    ]);
-    setActivePluginRegistry({
-      ...current,
-      channels: [
-        ...current.channels.filter((entry) => entry.plugin.id !== "telegram"),
-        ...channels.channels,
-      ],
-      channelSetups: [
-        ...current.channelSetups.filter((entry) => entry.plugin.id !== "telegram"),
-        ...channels.channelSetups,
-      ],
-    });
-    const sessionKey = options.sessionKey ?? `agent:main:wake-${label}`;
-    if (options.session !== false) {
-      await replaceSessionEntry(
-        { agentId: AGENT_ID, sessionKey },
+  await withOpenClawTestState(
+    { label, env: { OPENCLAW_TEST_FAST: "0" }, continuationCustody: { agents: ["main"] } },
+    async (state) => {
+      const config: OpenClawConfig = completionConfig(state.workspaceDir);
+      config.agents = {
+        ...config.agents,
+        defaults: { ...config.agents?.defaults, continuation: { enabled: true } },
+      };
+      setRuntimeConfigSnapshot(config);
+      await state.writeConfig(config);
+      openOpenClawStateDatabase();
+      const registry = captureActivePluginRegistrySnapshot();
+      const current = expectDefined(registry.activeRegistry, "active plugin registry");
+      const sendText = vi
+        .fn<NonNullable<ChannelOutboundAdapter["sendText"]>>()
+        .mockResolvedValue({ channel: "telegram", messageId: "wake-reply" });
+      const channels = createTestRegistry([
         {
-          sessionId: `session-${label}`,
-          lifecycleRevision: "original",
-          permissionMode: "full",
-          delivery: normalizeSessionDeliveryState({ context: ROUTE }),
-          continuationChainCount: 2,
-          continuationChainTokens: 1_000,
-          continuationChainStartedAt: 1,
-          continuationChainId: "chain-before-wake",
-          updatedAt: Date.now(),
+          pluginId: "telegram",
+          source: "test",
+          plugin: {
+            ...createChannelTestPluginBase({ id: "telegram" }),
+            outbound: { deliveryMode: "direct", sendText },
+          } satisfies ChannelPlugin,
         },
-      );
-    }
-    const prompts: string[] = [];
-    try {
-      await run({ sessionKey, sendText, prompts });
-    } finally {
-      restoreActivePluginRegistrySnapshot(registry);
-    }
-  });
+      ]);
+      setActivePluginRegistry({
+        ...current,
+        channels: [
+          ...current.channels.filter((entry) => entry.plugin.id !== "telegram"),
+          ...channels.channels,
+        ],
+        channelSetups: [
+          ...current.channelSetups.filter((entry) => entry.plugin.id !== "telegram"),
+          ...channels.channelSetups,
+        ],
+      });
+      const sessionKey = options.sessionKey ?? `agent:main:wake-${label}`;
+      if (options.session !== false) {
+        await replaceSessionEntry(
+          { agentId: AGENT_ID, sessionKey },
+          {
+            sessionId: `session-${label}`,
+            lifecycleRevision: "original",
+            permissionMode: "full",
+            delivery: normalizeSessionDeliveryState({ context: ROUTE }),
+            continuationChainCount: 2,
+            continuationChainTokens: 1_000,
+            continuationChainStartedAt: 1,
+            continuationChainId: "chain-before-wake",
+            updatedAt: Date.now(),
+          },
+        );
+      }
+      const prompts: string[] = [];
+      try {
+        await run({ sessionKey, sendText, prompts });
+      } finally {
+        restoreActivePluginRegistrySnapshot(registry);
+      }
+    },
+  );
 }
 
 /** What the embedded runner settles when the model ends its turn with `NO_REPLY`. */

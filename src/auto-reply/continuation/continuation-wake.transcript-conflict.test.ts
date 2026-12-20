@@ -94,120 +94,123 @@ async function failWakeTurn(
   options: { answered?: boolean; exec?: boolean } = {},
 ): Promise<WakeTurnFailure> {
   let observed: WakeTurnFailure | undefined;
-  await withOpenClawTestState({ label, env: { OPENCLAW_TEST_FAST: "0" } }, async (state) => {
-    const config: OpenClawConfig = completionConfig(state.workspaceDir);
-    config.agents = {
-      ...config.agents,
-      defaults: { ...config.agents?.defaults, continuation: { enabled: true } },
-    };
-    setRuntimeConfigSnapshot(config);
-    await state.writeConfig(config);
-    openOpenClawStateDatabase();
-    const registry = captureActivePluginRegistrySnapshot();
-    const current = expectDefined(registry.activeRegistry, "active plugin registry");
-    const sendText = vi
-      .fn<NonNullable<ChannelOutboundAdapter["sendText"]>>()
-      .mockResolvedValue({ channel: "telegram", messageId: "wake-reply" });
-    const channels = createTestRegistry([
-      {
-        pluginId: "telegram",
-        source: "test",
-        plugin: {
-          ...createChannelTestPluginBase({ id: "telegram" }),
-          outbound: { deliveryMode: "direct", sendText },
-        } satisfies ChannelPlugin,
-      },
-    ]);
-    setActivePluginRegistry({
-      ...current,
-      channels: [
-        ...current.channels.filter((entry) => entry.plugin.id !== "telegram"),
-        ...channels.channels,
-      ],
-      channelSetups: [
-        ...current.channelSetups.filter((entry) => entry.plugin.id !== "telegram"),
-        ...channels.channelSetups,
-      ],
-    });
-    const sessionKey = `agent:main:wake-${label}`;
-    const sessionId = `session-${label}`;
-    await replaceSessionEntry(
-      { agentId: AGENT_ID, sessionKey },
-      {
-        sessionId,
-        lifecycleRevision: "original",
-        permissionMode: "full",
-        delivery: normalizeSessionDeliveryState({ context: ROUTE }),
-        continuationChainCount: 2,
-        continuationChainTokens: 1_000,
-        continuationChainStartedAt: 1,
-        continuationChainId: "chain-before-wake",
-        updatedAt: Date.now(),
-      },
-    );
-    const lifecycle: AgentEventPayload[] = [];
-    const unsubscribe = onAgentEvent((event) => {
-      if (event.stream === "lifecycle" && event.sessionKey === sessionKey) {
-        lifecycle.push(event);
-      }
-    });
-    const prompts: string[] = [];
-    runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
-      prompts.push(params.prompt);
-      // The model ran; the turn then failed before its answer reached the transcript.
-      await admitModelTurn(params);
-      if (options.answered) {
-        resolveActiveReplyOperationForSessionId(sessionId)?.markSourceReplyDelivered();
-      }
-      throw failure(sessionId);
-    });
-    try {
-      let row: string | undefined;
-      if (options.exec) {
-        await withinTest(
-          enqueueSessionEventForHost("Background exec completed", {
-            agentId: AGENT_ID,
-            sessionKey,
-            source: "exec",
-            sourceTurnId: `exec:${label}`,
-          }).settled,
-          signal,
-        );
-      } else {
-        const produced = await enqueueContinuationReturnDeliveries({
-          targetSessionKeys: [sessionKey],
-          text: "delegate alpha finished",
-          idempotencyKeyBase: "continuation-return:delegate alpha finished",
-          wakeRecipients: true,
-          childRunId: "child-run:alpha",
-          recipientAgentIds: new Map([[sessionKey, AGENT_ID]]),
-          ownerAgentId: AGENT_ID,
-        });
-        row = expectDefined(produced.deliveryIds[0], "durable return row");
-        await withinTest(settleContinuationWakesForTest(), signal);
-      }
-      for (const event of lifecycle) {
-        await persistGatewaySessionLifecycleEvent({ sessionKey, agentId: AGENT_ID, event });
-      }
-
-      const terminals = lifecycle.filter(
-        (event) => event.data.phase === "end" || event.data.phase === "error",
-      );
-      expect(terminals).toHaveLength(1);
-      observed = {
-        sendText,
-        prompts,
-        terminal: terminals[0]?.data,
-        rowPending:
-          row !== undefined &&
-          (await loadPendingSessionDelivery(row, captureOpenClawStateWorkerContext())) !== null,
-        entry: await readSessionEntryInWorker({ agentId: AGENT_ID, sessionKey }),
+  await withOpenClawTestState(
+    { label, env: { OPENCLAW_TEST_FAST: "0" }, continuationCustody: { agents: ["main"] } },
+    async (state) => {
+      const config: OpenClawConfig = completionConfig(state.workspaceDir);
+      config.agents = {
+        ...config.agents,
+        defaults: { ...config.agents?.defaults, continuation: { enabled: true } },
       };
-    } finally {
-      unsubscribe();
-      restoreActivePluginRegistrySnapshot(registry);
-    }
-  });
+      setRuntimeConfigSnapshot(config);
+      await state.writeConfig(config);
+      openOpenClawStateDatabase();
+      const registry = captureActivePluginRegistrySnapshot();
+      const current = expectDefined(registry.activeRegistry, "active plugin registry");
+      const sendText = vi
+        .fn<NonNullable<ChannelOutboundAdapter["sendText"]>>()
+        .mockResolvedValue({ channel: "telegram", messageId: "wake-reply" });
+      const channels = createTestRegistry([
+        {
+          pluginId: "telegram",
+          source: "test",
+          plugin: {
+            ...createChannelTestPluginBase({ id: "telegram" }),
+            outbound: { deliveryMode: "direct", sendText },
+          } satisfies ChannelPlugin,
+        },
+      ]);
+      setActivePluginRegistry({
+        ...current,
+        channels: [
+          ...current.channels.filter((entry) => entry.plugin.id !== "telegram"),
+          ...channels.channels,
+        ],
+        channelSetups: [
+          ...current.channelSetups.filter((entry) => entry.plugin.id !== "telegram"),
+          ...channels.channelSetups,
+        ],
+      });
+      const sessionKey = `agent:main:wake-${label}`;
+      const sessionId = `session-${label}`;
+      await replaceSessionEntry(
+        { agentId: AGENT_ID, sessionKey },
+        {
+          sessionId,
+          lifecycleRevision: "original",
+          permissionMode: "full",
+          delivery: normalizeSessionDeliveryState({ context: ROUTE }),
+          continuationChainCount: 2,
+          continuationChainTokens: 1_000,
+          continuationChainStartedAt: 1,
+          continuationChainId: "chain-before-wake",
+          updatedAt: Date.now(),
+        },
+      );
+      const lifecycle: AgentEventPayload[] = [];
+      const unsubscribe = onAgentEvent((event) => {
+        if (event.stream === "lifecycle" && event.sessionKey === sessionKey) {
+          lifecycle.push(event);
+        }
+      });
+      const prompts: string[] = [];
+      runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
+        prompts.push(params.prompt);
+        // The model ran; the turn then failed before its answer reached the transcript.
+        await admitModelTurn(params);
+        if (options.answered) {
+          resolveActiveReplyOperationForSessionId(sessionId)?.markSourceReplyDelivered();
+        }
+        throw failure(sessionId);
+      });
+      try {
+        let row: string | undefined;
+        if (options.exec) {
+          await withinTest(
+            enqueueSessionEventForHost("Background exec completed", {
+              agentId: AGENT_ID,
+              sessionKey,
+              source: "exec",
+              sourceTurnId: `exec:${label}`,
+            }).settled,
+            signal,
+          );
+        } else {
+          const produced = await enqueueContinuationReturnDeliveries({
+            targetSessionKeys: [sessionKey],
+            text: "delegate alpha finished",
+            idempotencyKeyBase: "continuation-return:delegate alpha finished",
+            wakeRecipients: true,
+            childRunId: "child-run:alpha",
+            recipientAgentIds: new Map([[sessionKey, AGENT_ID]]),
+            ownerAgentId: AGENT_ID,
+          });
+          row = expectDefined(produced.deliveryIds[0], "durable return row");
+          await withinTest(settleContinuationWakesForTest(), signal);
+        }
+        for (const event of lifecycle) {
+          await persistGatewaySessionLifecycleEvent({ sessionKey, agentId: AGENT_ID, event });
+        }
+
+        const terminals = lifecycle.filter(
+          (event) => event.data.phase === "end" || event.data.phase === "error",
+        );
+        expect(terminals).toHaveLength(1);
+        observed = {
+          sendText,
+          prompts,
+          terminal: terminals[0]?.data,
+          rowPending:
+            row !== undefined &&
+            (await loadPendingSessionDelivery(row, captureOpenClawStateWorkerContext())) !== null,
+          entry: await readSessionEntryInWorker({ agentId: AGENT_ID, sessionKey }),
+        };
+      } finally {
+        unsubscribe();
+        restoreActivePluginRegistrySnapshot(registry);
+      }
+    },
+  );
   return expectDefined(observed, "failed wake turn");
 }
 

@@ -131,6 +131,10 @@ import {
   getActiveGatewayRootWorkHolders,
 } from "../process/gateway-work-admission.js";
 import { defaultRuntime } from "../runtime.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../state/continuation-custody-admission.test-support.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../state/openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "../state/openclaw-state-db.js";
 import { createOpenClawContinuationTools } from "./openclaw-tools.continuation.js";
@@ -321,6 +325,7 @@ async function replayElection(run: Awaited<ReturnType<typeof spawnRunA>>, findin
 }
 
 describe("a run that queues tool delegates and ends with a bracket delegate", () => {
+  let custody: ContinuationCustodyTestAdmission | undefined;
   beforeEach(async () => {
     gatewayState.runCounter = 0;
     gatewayState.waitResults.clear();
@@ -344,6 +349,8 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       },
       { sessionId: "sess-root", updatedAt: Date.now() },
     );
+    custody = await admitContinuationCustodyForTest(process.env, { agents: ["main"] });
+    await custody.ready();
     vi.spyOn(defaultRuntime, "log").mockImplementation(() => undefined);
     vi.spyOn(defaultRuntime, "error").mockImplementation(() => undefined);
   });
@@ -365,6 +372,8 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
     await resetSubagentRegistryForTests();
     resetAgentEventsForTest();
     resetContinuationCustodyProjection();
+    custody?.close();
+    custody = undefined;
     vi.unstubAllEnvs();
     await closeOpenClawAgentDatabasesForTestAsync();
     await closeOpenClawStateDatabaseAsync();

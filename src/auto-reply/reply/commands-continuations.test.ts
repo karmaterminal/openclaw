@@ -14,7 +14,9 @@ import { enqueuePendingWork } from "../continuation/work-store.test-support.js";
 import { handleContinuationsCommand } from "./commands-continuations.js";
 import { baseCommandTestConfig, buildCommandTestParams } from "./commands.test-harness.js";
 
-useContinuationCustodyTestState();
+const custodyState = useContinuationCustodyTestState({
+  continuationCustody: { agents: ["main"] },
+});
 
 const sessionKey = "agent:main:main";
 
@@ -382,6 +384,7 @@ it("C13_item7_non_owner_occupant_B_cannot_see_or_dispose_owner_A_pending_actions
   expect(reelectByA).toContain("re_elected");
 
   // 3. Recovery route with mirror=undefined (no agentId) and a live adopted entry MUST fail closed!
+  await custodyState.reloadContinuationCustody();
   expect(() =>
     claimActiveContinuationEffect({
       effectKind: "channel_egress",

@@ -14,6 +14,10 @@ import { replaceSessionOwnerInTransaction } from "../config/sessions/session-acc
 import { recoverPendingSessionDeliveries } from "../infra/session-delivery-queue-recovery.js";
 import { loadPendingSessionDeliveries } from "../infra/session-delivery-queue-storage.js";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "./continuation-custody-admission.test-support.js";
+import {
   acquireAgentDeliveryLease,
   beginSessionTransitionJournal,
   commitDeliveryAdoptionInAgentDatabase,
@@ -33,6 +37,16 @@ import { resolveOpenClawStateSqlitePath } from "./openclaw-state-db.paths.js";
 import { captureOpenClawStateWorkerContext } from "./openclaw-state-worker-context.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -41,6 +55,9 @@ function makeTempDir(prefix: string): string {
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -130,10 +147,11 @@ describe("Class A Tier 6: end-to-end custody, lineage, payload transfer, and amb
     expect(JSON.parse(transfer.authorized_holder_ids_json)).toEqual(["rec-B", "rec-C"]);
   });
 
-  it("T6_private_staging_handover_isolation_and_reset_rule_a", () => {
+  it("T6_private_staging_handover_isolation_and_reset_rule_a", async () => {
     const stateDir = makeTempDir("oc-tier6-staging-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
 
     agentDb
@@ -464,6 +482,7 @@ describe("Class A Tier 6: end-to-end custody, lineage, payload transfer, and amb
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
 
     // §9(a): 70-hop compaction rotation (>64 hops) through real transition journal + O(1) member lookup + real drainer

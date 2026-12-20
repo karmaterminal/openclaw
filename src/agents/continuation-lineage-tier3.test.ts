@@ -4,6 +4,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../state/continuation-custody-admission.test-support.js";
+import {
   buildContinuationActionContributors,
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
@@ -21,6 +25,16 @@ import { wrapToolWithBeforeToolCallHook } from "./agent-tools.before-tool-call.w
 import type { AnyAgentTool } from "./tools/common.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -64,6 +78,9 @@ function makeWrappedTool(name: string, spy: ReturnType<typeof vi.fn>, runId: str
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -106,6 +123,7 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-A", "root-A", "T10", now);
     seedAdoption(db, "entry-B", "root-B", "T10", now);
@@ -134,6 +152,7 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-A", "root-A", "T7", now, "cancelled_by_owner");
     seedAdoption(db, "entry-B", "root-B", "T7", now, "uncertain");
@@ -181,6 +200,7 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-w8", "root-w8", "T8", now);
 
@@ -209,12 +229,13 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
     expect(retrySpy).toHaveBeenCalledTimes(0);
   });
 
-  it("W8_race_no_claim_between_writes", () => {
+  it("W8_race_no_claim_between_writes", async () => {
     const stateDir = makeTempDir("oc-tier3-w8race-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-r", "root-r", "T8R", now);
 
@@ -259,6 +280,7 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-c", "root-c", "T8C", now);
 
@@ -320,6 +342,7 @@ describe("Class A Tier 3: contributor construction and interruption", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
 
     // Order 1: late success lands BEFORE timeout write -> timeout CAS changes=0, no barrier, turn keeps running!

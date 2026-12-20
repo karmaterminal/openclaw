@@ -5,6 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getInternalToolExecutionPreparer } from "../../packages/agent-core/src/internal-hooks.js";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../state/continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
 } from "../state/continuation-effect-ledger.js";
@@ -20,6 +24,22 @@ import { wrapToolWithBeforeToolCallHook } from "./agent-tools.before-tool-call.w
 import type { AnyAgentTool } from "./tools/common.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
+
+async function reloadCustody(): Promise<void> {
+  for (const admission of admissions) {
+    await admission.reload();
+  }
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -49,6 +69,9 @@ function seedAdoption(
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -66,11 +89,13 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 
     // Old turn T0 leaves an inherited registered_unknown op on root-1
     seedAdoption(db, "entry-old", "root-1", "T0", now);
+    await reloadCustody();
     claimContinuationEffectOperation(db, {
       opId: "op-old-unk",
       turnRunId: "T0",
@@ -85,6 +110,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
 
     // Replacement turn T1 inherits root-1
     seedAdoption(db, "entry-new", "root-1", "T1", now + 10);
+    await reloadCustody();
 
     const realExecuteSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "executed" }],
@@ -188,6 +214,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       const db = agentHandle.db as DatabaseSync;
       const now = Date.now();
       seedAdoption(db, "entry-fc", "root-fc", "T_FC", now);
+      await admitCustody(stateDir);
 
       const realExecuteSpy = vi.fn(async () => ({
         content: [{ type: "text" as const, text: "should not run" }],
@@ -232,9 +259,11 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
 
     seedAdoption(db, "entry-e2e-old", "root-e2e", "T_E2E_OLD", now);
+    await reloadCustody();
     claimContinuationEffectOperation(db, {
       opId: "op-e2e-old",
       turnRunId: "T_E2E_OLD",
@@ -247,6 +276,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       now,
     });
     seedAdoption(db, "entry-e2e-new", "root-e2e", "T_E2E_NEW", now + 10);
+    await reloadCustody();
 
     const execSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "deployed" }],
@@ -315,6 +345,7 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
 
     // 6. Restarted runner (new turnRunId) CANNOT spend dead runner's approval (0 extra calls)!
     seedAdoption(db, "entry-e2e-restart", "root-e2e", "T_E2E_RESTART", now + 30);
+    await reloadCustody();
     await expect(
       runWithContinuationTurnContext(
         {
@@ -336,8 +367,10 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-i4", "root-i4", "T_ITEM4", now);
+    await reloadCustody();
 
     const execSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "launched" }],
@@ -406,8 +439,10 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-i4b", "root-i4b", "T_ITEM4B", now);
+    await reloadCustody();
 
     // 1. Two distinct tool calls with IDENTICAL model toolCallId = "call_same" get DISTINCT runner seqs!
     const okSpy = vi.fn(async () => ({
@@ -488,9 +523,12 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-t1", "root-t1", "T1_BAR", now);
+    await reloadCustody();
     seedAdoption(db, "entry-t2", "root-t2", "T2_BAR", now);
+    await reloadCustody();
 
     const claimT1 = runWithContinuationTurnContext(
       { db, turnRunId: "T1_BAR", entryIds: ["entry-t1"], rootEntryIds: ["root-t1"] },
@@ -539,8 +577,10 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-i4a", "root-i4a", "T_ITEM4A", now);
+    await reloadCustody();
 
     const execSpy = vi.fn(async () => ({
       content: [{ type: "text" as const, text: "ok" }],

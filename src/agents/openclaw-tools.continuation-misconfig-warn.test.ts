@@ -1,5 +1,5 @@
 import { expectDefined } from "@openclaw/normalization-core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { warnSpy, debugSpy, infoSpy, errorSpy, traceSpy, fatalSpy, rawSpy } = vi.hoisted(() => ({
   warnSpy: vi.fn(),
@@ -63,6 +63,10 @@ vi.mock("../plugins/tools.js", async () => {
   };
 });
 
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../state/continuation-custody-admission.test-support.js";
 import { createOpenClawTools } from "./openclaw-tools.js";
 import { buildInventoryContinuationToolOpts } from "./tools/continuation-inventory-opts.js";
 
@@ -81,8 +85,15 @@ function buildRequestCompactionOpts() {
 }
 
 describe("createOpenClawTools — silent partial-registration guard", () => {
-  beforeEach(() => {
+  let custody: ContinuationCustodyTestAdmission | undefined;
+  beforeEach(async () => {
     warnSpy.mockClear();
+    custody = await admitContinuationCustodyForTest(process.env);
+    await custody.ready();
+  });
+  afterEach(() => {
+    custody?.close();
+    custody = undefined;
   });
 
   it("warns when continuation.enabled=true but neither continueWorkOpts nor requestCompactionOpts are supplied", () => {

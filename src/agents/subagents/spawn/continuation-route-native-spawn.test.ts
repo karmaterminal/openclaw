@@ -4,6 +4,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../../state/continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
 } from "../../../state/continuation-effect-ledger.js";
@@ -17,6 +21,22 @@ import { closeOpenClawStateDatabaseForTest } from "../../../state/openclaw-state
 import { callNativeSubagentGateway } from "./subagent-spawn-gateway.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
+
+async function reloadCustody(): Promise<void> {
+  for (const admission of admissions) {
+    await admission.reload();
+  }
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -46,6 +66,9 @@ function seedAdoption(
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -63,10 +86,12 @@ describe("Tier 2 real route: native subagent spawn (subagent-spawn-gateway.ts)",
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 
     seedAdoption(db, "entry-old", "root-sp", "T0", now);
+    await reloadCustody();
     claimContinuationEffectOperation(db, {
       opId: "op-old-spawn",
       turnRunId: "T0",
@@ -79,6 +104,7 @@ describe("Tier 2 real route: native subagent spawn (subagent-spawn-gateway.ts)",
       now,
     });
     seedAdoption(db, "entry-new", "root-sp", "T1", now + 10);
+    await reloadCustody();
 
     const gatewayResolverSpy = vi.fn(() => {
       throw new Error("should never reach gatewayContextResolver");
@@ -115,8 +141,10 @@ describe("Tier 2 real route: native subagent spawn (subagent-spawn-gateway.ts)",
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody(stateDir);
     const now = Date.now();
     seedAdoption(db, "entry-sw8", "root-sw8", "T_SW8", now);
+    await reloadCustody();
 
     const gatewayResolverSpy = vi.fn(() => {
       throw new Error("gateway rpc timeout");

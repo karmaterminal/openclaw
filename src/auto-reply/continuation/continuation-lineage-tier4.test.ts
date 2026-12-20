@@ -6,6 +6,10 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
   recordContinuationEffectOutcome,
@@ -31,6 +35,17 @@ import { runGatewayAgentContinuationCustodyBoot } from "./custody-boot.js";
 
 const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
+const admissions = new Map<string, ContinuationCustodyTestAdmission>();
+
+async function admitCustody(env: NodeJS.ProcessEnv): Promise<void> {
+  const key = env.OPENCLAW_STATE_DIR ?? "";
+  let admission = admissions.get(key);
+  if (!admission) {
+    admission = await admitContinuationCustodyForTest(env);
+    admissions.set(key, admission);
+  }
+  await admission.ready();
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -62,6 +77,10 @@ function seedAdoption(
 }
 
 afterEach(() => {
+  for (const admission of admissions.values()) {
+    admission.close();
+  }
+  admissions.clear();
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -73,12 +92,13 @@ afterEach(() => {
 });
 
 describe("Class A Tier 4: settlement and boot", () => {
-  it("W4_terminal_requires_seal_count_and_member_evidence", () => {
+  it("W4_terminal_requires_seal_count_and_member_evidence", async () => {
     const stateDir = makeTempDir("oc-tier4-w4-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody({ ...process.env, OPENCLAW_STATE_DIR: stateDir });
     const now = Date.now();
 
     seedAdoption(db, "eA", "rA", "T4", now);
@@ -189,6 +209,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const stateDir = makeTempDir("oc-tier4-w9a-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const agentHandle = openOpenClawAgentDatabase({ env, agentId: "main" });
+    await admitCustody(env);
     const agentDbPath = agentHandle.path;
     const now = Date.now();
     closeOpenClawAgentDatabasesForTest();
@@ -225,6 +246,7 @@ describe("Class A Tier 4: settlement and boot", () => {
 
     // Boot recovery (bootEpoch = 2) runs WITHOUT any state-DB projection!
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const bootRes = runAgentContinuationCustodyBoot(db, {
       currentBootEpoch: 2,
       hasRunTerminalMarker: (id) => id === "T_CRASH",
@@ -246,11 +268,12 @@ describe("Class A Tier 4: settlement and boot", () => {
     expect(stateOf("e_unk")).toBe("interrupted_open");
   });
 
-  it("W9b_transfer_once_preserve_adopter_and_boot_population", () => {
+  it("W9b_transfer_once_preserve_adopter_and_boot_population", async () => {
     const stateDir = makeTempDir("oc-tier4-w9b-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     // Boot 1: ONE durable shared boot epoch allocated for Gateway start 1
@@ -333,6 +356,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const stateDir = makeTempDir("oc-tier4-cuts-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const agentHandle = openOpenClawAgentDatabase({ env, agentId: "main" });
+    await admitCustody(env);
     const agentDbPath = agentHandle.path;
     const now = Date.now();
     closeOpenClawAgentDatabasesForTest();
@@ -384,6 +408,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     });
 
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     runAgentContinuationCustodyBoot(db, {
       currentBootEpoch: 2,
       hasRunTerminalMarker: (id) => id === "T_CUT4",
@@ -409,12 +434,13 @@ describe("Class A Tier 4: settlement and boot", () => {
     expect(stateOf("cut4_after_term").dispatch_state).toBe("sent_completed");
   });
 
-  it("T4_gap1_end_of_turn_settlement_seals_and_settles_members", () => {
+  it("T4_gap1_end_of_turn_settlement_seals_and_settles_members", async () => {
     const stateDir = makeTempDir("oc-tier4-gap1-");
     const db = openOpenClawAgentDatabase({
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     }).db as DatabaseSync;
+    await admitCustody({ ...process.env, OPENCLAW_STATE_DIR: stateDir });
     const now = Date.now();
     seedAdoption(db, "e_ok", "r_ok", "T_END", now, "uncertain");
     seedAdoption(db, "e_silent", "r_sil", "T_END", now, "uncertain");
@@ -460,6 +486,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const now = Date.now();
     openOpenClawStateDatabase({ env });
     const researchDb = openOpenClawAgentDatabase({ env, agentId: "research" }).db as DatabaseSync;
+    await admitCustody(env);
     seedAdoption(researchDb, "e_res_staged", "r_res", "T_RES_0", now, "not_sent", 0);
     researchDb
       .prepare(
@@ -506,10 +533,11 @@ describe("Class A Tier 4: settlement and boot", () => {
     completeContinuationBootFenceGate();
   });
 
-  it("T4_refinements_a_and_b_error_vs_aborted_run_and_env_selected_agent_dir", () => {
+  it("T4_refinements_a_and_b_error_vs_aborted_run_and_env_selected_agent_dir", async () => {
     const stateDir = makeTempDir("oc-tier4-ref-a-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     // (a1) Resolved-with-error -> sent_failed (NEVER sent_completed!)
@@ -552,6 +580,7 @@ describe("Class A Tier 4: settlement and boot", () => {
       path: customDbPath,
       env: envWithAgentDir,
     }).db as DatabaseSync;
+    await admitCustody(envWithAgentDir);
     seedAdoption(customDb, "e_env_staged", "r_env", "T_ENV_0", now, "not_sent", 0);
     customDb
       .prepare(
@@ -571,10 +600,11 @@ describe("Class A Tier 4: settlement and boot", () => {
     expect(afterEnv.execution_turn_generation).toBe(2);
   });
 
-  it("C13_item2_boot_uses_durable_runTerminal_marker_matching_normal_settlement", () => {
+  it("C13_item2_boot_uses_durable_runTerminal_marker_matching_normal_settlement", async () => {
     const stateDir = makeTempDir("oc-c13-item2-terminal-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     // Seed session_nodes + session_windows so transcript_events FK is satisfied
@@ -643,6 +673,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     seedAdoption(agentDb, "e_reelect_1", "r_reelect_1", "T_REELECT_1", now, "uncertain", 0);
@@ -739,6 +770,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     openOpenClawStateDatabase({ env });
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
     seedAdoption(agentDb, "e_boot_twice", "r_boot_twice", "T0", now, "not_sent", 0);
     agentDb
@@ -787,6 +819,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const stateDir = makeTempDir("oc-c13-item2-large-session-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     db.prepare(
@@ -851,6 +884,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     openOpenClawStateDatabase({ env });
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     // Case 6(b-i): Crash while positively not_sent (before promotion) -> boot transfers T0 -> T1 once!
@@ -891,6 +925,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const stateDb = openOpenClawStateDatabase({ env }).db as DatabaseSync;
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await admitCustody(env);
     const now = Date.now();
 
     seedAdoption(agentDb, "e_carry_1", "r_c1", "T_C1_0", now, "not_sent", 0);
@@ -948,6 +983,7 @@ describe("Class A Tier 4: settlement and boot", () => {
     const stateDir = makeTempDir("oc-c13-item6-part1-reset-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const agentHandle = openOpenClawAgentDatabase({ env, agentId: "main" });
+    await admitCustody(env);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 

@@ -10,6 +10,10 @@ import { withOwnedSessionTranscriptWrites } from "../../config/sessions/transcri
 import type { PluginRegistry } from "../../plugins/registry-types.js";
 import { withPluginRuntimeRegistryScope } from "../../plugins/runtime/gateway-request-scope.js";
 import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../state/continuation-custody-admission.test-support.js";
+import {
   claimContinuationEffectOperation,
   computeEffectPayloadDigest,
 } from "../../state/continuation-effect-ledger.js";
@@ -25,6 +29,29 @@ import { recoverPendingDeliveries } from "./delivery-queue-recovery.js";
 import { enqueueDelivery } from "./delivery-queue-storage.js";
 
 const tempDirs: string[] = [];
+const admissions: ContinuationCustodyTestAdmission[] = [];
+
+async function admitCustody(stateDir: string): Promise<void> {
+  const admission = await admitContinuationCustodyForTest({
+    ...process.env,
+    OPENCLAW_STATE_DIR: stateDir,
+  });
+  admissions.push(admission);
+  await admission.ready();
+}
+
+async function switchCustody(env: NodeJS.ProcessEnv): Promise<void> {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
+  await admitCustody(env.OPENCLAW_STATE_DIR ?? "");
+}
+
+async function reloadCustody(): Promise<void> {
+  for (const admission of admissions) {
+    await admission.reload();
+  }
+}
 
 function makeTempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -54,6 +81,9 @@ function seedAdoption(
 }
 
 afterEach(() => {
+  for (const admission of admissions.splice(0)) {
+    admission.close();
+  }
   closeOpenClawAgentDatabasesForTest();
   closeOpenClawStateDatabaseForTest();
   while (tempDirs.length > 0) {
@@ -71,10 +101,12 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 
     seedAdoption(db, "entry-old", "root-deliv", "T0", now);
+    await reloadCustody();
     claimContinuationEffectOperation(db, {
       opId: "op-old-egress",
       turnRunId: "T0",
@@ -87,6 +119,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       now,
     });
     seedAdoption(db, "entry-new", "root-deliv", "T1", now + 10);
+    await reloadCustody();
 
     const sendTextSpy = vi.fn(async () => ({ channel: "testchan", messageId: "msg-1" }));
     const fakeRegistry = {
@@ -134,10 +167,12 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 
     seedAdoption(db, "entry-fenced", "root-fenced", "T_FENCED", now);
+    await reloadCustody();
     db.prepare(
       `INSERT INTO agent_fenced_turns(turn_run_id, agent_id, session_key, fenced_reason, fenced_at)
        VALUES ('T_FENCED', 'main', 'agent:main:main', 'restart_no_resume', ?)`,
@@ -193,9 +228,11 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
     seedAdoption(db, "entry-qrec", "root-qrec", "T_QREC", now);
+    await reloadCustody();
 
     await enqueueDelivery(
       {
@@ -256,6 +293,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir = makeTempDir("oc-route-actor-sdk-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const agentHandle = openOpenClawAgentDatabase({ env, agentId: "main" });
+    await switchCustody(env);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
 
@@ -270,6 +308,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     ).run(now, now);
 
     seedAdoption(db, "entry-actor", "root-actor", "T_ACTOR_FENCED", now);
+    await reloadCustody();
     db.prepare(
       `INSERT INTO agent_fenced_turns(turn_run_id, agent_id, session_key, fenced_reason, fenced_at)
        VALUES ('T_ACTOR_FENCED', 'main', 'agent:main:actor-test', 'restart_no_resume', ?)`,
@@ -374,9 +413,11 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
       agentId: "main",
     });
+    await admitCustody(stateDir);
     const db = agentHandle.db as DatabaseSync;
     const now = Date.now();
     seedAdoption(db, "entry-ew8", "root-ew8", "T_EW8", now);
+    await reloadCustody();
 
     const sendTextSpy = vi
       .fn()
@@ -430,10 +471,12 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir = makeTempDir("oc-c13-item5-qrec-multi-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env);
     const now = Date.now();
 
     // 1. Successful single-part recovery -> op ends confirmed_succeeded and turn settles sent_completed!
     seedAdoption(db, "entry-qok", "root-qok", "T_QOK", now);
+    await reloadCustody();
     await enqueueDelivery(
       {
         channel: "testchan",
@@ -471,7 +514,9 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir2 = makeTempDir("oc-c13-item5-qrec-throw2-");
     const env2 = { ...process.env, OPENCLAW_STATE_DIR: stateDir2 };
     const db2 = openOpenClawAgentDatabase({ env: env2, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env2);
     seedAdoption(db2, "entry-q2", "root-q2", "T_Q2", now);
+    await reloadCustody();
     await enqueueDelivery(
       {
         channel: "testchan",
@@ -521,7 +566,9 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir3 = makeTempDir("oc-c13-leaf-qrec-besteffort-");
     const env3 = { ...process.env, OPENCLAW_STATE_DIR: stateDir3 };
     const db3 = openOpenClawAgentDatabase({ env: env3, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env3);
     seedAdoption(db3, "entry-q3", "root-q3", "T_Q3", now);
+    await reloadCustody();
     await enqueueDelivery(
       {
         channel: "testchan",
@@ -582,7 +629,9 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir4 = makeTempDir("oc-c13-leaf-qrec-noresult-");
     const env4 = { ...process.env, OPENCLAW_STATE_DIR: stateDir4 };
     const db4 = openOpenClawAgentDatabase({ env: env4, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env4);
     seedAdoption(db4, "entry-q4", "root-q4", "T_Q4", now);
+    await reloadCustody();
     await enqueueDelivery(
       {
         channel: "testchan",
@@ -620,7 +669,9 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const stateDir5 = makeTempDir("oc-c13-leaf-qrec-presend-");
     const env5 = { ...process.env, OPENCLAW_STATE_DIR: stateDir5 };
     const db5 = openOpenClawAgentDatabase({ env: env5, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env5);
     seedAdoption(db5, "entry-q5", "root-q5", "T_Q5", now);
+    await reloadCustody();
     await enqueueDelivery(
       {
         channel: "testchan",
@@ -678,6 +729,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     openOpenClawStateDatabase({ env });
     const agentDb = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
+    await switchCustody(env);
     const now = Date.now();
 
     // 1. Seed a positively not_sent staged entry (for carry) AND an uncertain entry (for re-elect)

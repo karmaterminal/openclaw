@@ -1,6 +1,10 @@
 import type { Context } from "openclaw/plugin-sdk/llm";
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { readNestedToolActivity } from "../../../sessions/nested-tool-activity.js";
+import {
+  admitContinuationCustodyForTest,
+  type ContinuationCustodyTestAdmission,
+} from "../../../state/continuation-custody-admission.test-support.js";
 import { pluginToolWithExecute, resetCodeModeTestState } from "../../code-mode.test-support.js";
 import { Agent } from "../../runtime/index.js";
 import { SessionManager } from "../../sessions/session-manager.js";
@@ -32,9 +36,16 @@ const model = makeProviderModelFixture({
 });
 
 beforeAll(preloadRunEmbeddedAttemptForTests);
-beforeEach(() => resetEmbeddedAttemptHarness());
+let custody: ContinuationCustodyTestAdmission | undefined;
+beforeEach(async () => {
+  resetEmbeddedAttemptHarness();
+  custody = await admitContinuationCustodyForTest(process.env);
+  await custody.ready();
+});
 
 afterEach(async () => {
+  custody?.close();
+  custody = undefined;
   await resetCodeModeTestState();
   await cleanupTempPaths(tempPaths);
 });
