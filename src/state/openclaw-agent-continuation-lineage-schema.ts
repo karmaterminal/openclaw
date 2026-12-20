@@ -82,24 +82,6 @@ const AGENT_CONTINUATION_LINEAGE_INDEXES = [
   "idx_agent_effect_op_entries_root",
 ] as const;
 
-export function agentContinuationLineagePostgresSql(postgres: string): string {
-  const statements: string[] = [];
-  for (const table of AGENT_CONTINUATION_LINEAGE_TABLES) {
-    const match = new RegExp(`CREATE TABLE "${table}" \\([\\s\\S]*?\\n\\);\\n`).exec(postgres);
-    if (!match) {
-      throw new Error(`Generated PostgreSQL agent schema lacks ${table}`);
-    }
-    statements.push(match[0]);
-  }
-  for (const index of AGENT_CONTINUATION_LINEAGE_INDEXES) {
-    const match = new RegExp(`CREATE (?:UNIQUE )?INDEX "${index}"[^;]*;\\n`).exec(postgres);
-    if (match) {
-      statements.push(match[0]);
-    }
-  }
-  return statements.join("\n");
-}
-
 export function withoutAgentContinuationLineagePostgresSchema(postgres: string): string {
   let out = postgres;
   for (const table of AGENT_CONTINUATION_LINEAGE_TABLES) {

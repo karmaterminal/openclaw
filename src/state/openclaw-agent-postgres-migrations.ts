@@ -24,7 +24,6 @@ import {
 } from "./openclaw-agent-cold-navigation-schema.js";
 import {
   AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION,
-  agentContinuationLineagePostgresSql,
   withoutAgentContinuationLineagePostgresSchema,
 } from "./openclaw-agent-continuation-lineage-schema.js";
 import {
@@ -523,7 +522,7 @@ export function createAgentPostgresMigrations(
       },
       sql: `ALTER TABLE session_nodes ADD COLUMN owner_lineage_id text COLLATE "C";
         ALTER TABLE transcript_events ADD COLUMN owner_lineage_id text COLLATE "C";
-        ${agentContinuationLineagePostgresSql(agentContinuationRetiredPostgresRuntime.sql)}
+        ${agentContinuationRetiredPostgresRuntime.sql}
         UPDATE schema_meta SET schema_version = ${AGENT_CONTINUATION_LINEAGE_SCHEMA_VERSION},
           app_version = '${VERSION.replaceAll("'", "''")}',
           updated_at = CAST(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000 AS bigint)
