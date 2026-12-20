@@ -215,9 +215,27 @@ it.each([false, true])(
     await expect(inspect(sourcePath)).resolves.toMatchObject({
       family: "state",
       migrationRequired: pending,
-      notes: ["Skipped empty retained SQLite table fleet_cells"],
+      notes: [
+        "fleet_cells",
+        "continuation_payload_transfers",
+        "delivery_adoption_receipts",
+        "session_owner_heads",
+        "session_owner_lineage_edges",
+        "session_owner_lineage_members",
+        "session_owner_transition_intents",
+      ].map((table) => `Skipped empty retained SQLite table ${table}`),
     });
     expect(await hash(sourcePath)).toBe(original);
+    seedPortSqlite(
+      sourcePath,
+      "INSERT INTO session_owner_transition_intents VALUES ('main', 'agent:main:main', 'intent', 'reset', 'lineage', 'session', 'revision', 1, 1)",
+    );
+    const continuationRows = await hash(sourcePath);
+    await expect(inspect(sourcePath)).rejects.toThrow(
+      "This store holds continuation records in session_owner_transition_intents, and continuation requires SQLite for now. Keep this family on SQLite.",
+    );
+    expect(await hash(sourcePath)).toBe(continuationRows);
+    seedPortSqlite(sourcePath, "DELETE FROM session_owner_transition_intents");
     seedPortSqlite(sourcePath, "INSERT INTO fleet_cells VALUES ('retained')");
     const populated = await hash(sourcePath);
     await expect(inspect(sourcePath)).rejects.toThrow(

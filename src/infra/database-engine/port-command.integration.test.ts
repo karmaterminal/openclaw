@@ -227,7 +227,15 @@ it("captures prefixed destination names and preserves them when rolling back bef
     await expect(
       doctorDatabasePort({ family: "state", to: "postgres", dryRun: true }),
     ).resolves.toMatchObject({
-      notes: [`${shared}: Skipped empty retained SQLite table fleet_cells`],
+      notes: [
+        "fleet_cells",
+        "continuation_payload_transfers",
+        "delivery_adoption_receipts",
+        "session_owner_heads",
+        "session_owner_lineage_edges",
+        "session_owner_lineage_members",
+        "session_owner_transition_intents",
+      ].map((table) => `${shared}: Skipped empty retained SQLite table ${table}`),
     });
     await expect(doctorDatabasePort({ to: "postgres" })).rejects.toThrow("private migrate");
     const saved = manifest(state);
@@ -245,7 +253,15 @@ it("captures prefixed destination names and preserves them when rolling back bef
     );
     assert(inspection);
     expect(JSON.parse(fs.readFileSync(inspection.path, "utf8"))).toEqual({
-      notes: ["Skipped empty retained SQLite table fleet_cells"],
+      notes: [
+        "fleet_cells",
+        "continuation_payload_transfers",
+        "delivery_adoption_receipts",
+        "session_owner_heads",
+        "session_owner_lineage_edges",
+        "session_owner_lineage_members",
+        "session_owner_transition_intents",
+      ].map((table) => `Skipped empty retained SQLite table ${table}`),
     });
     expect(hash(source)).toBe(original);
     await doctorDatabasePort({ rollback: recovery.databasePortManifestPath(state.stateDir) });
