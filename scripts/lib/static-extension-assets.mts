@@ -300,7 +300,11 @@ export function resolveStaticExtensionAssetSource(
   );
 }
 
-function copyStaticExtensionAssetFiles(params: StaticExtensionAssetParams, runtimeRoot?: string) {
+function copyStaticExtensionAssetFiles(
+  params: StaticExtensionAssetParams,
+  runtimeRoot?: string,
+  finalRuntimeRoot = runtimeRoot,
+) {
   const rootDir = params.rootDir ?? process.cwd();
   const fsImpl = params.fs ?? fs;
   if (runtimeRoot !== undefined && !fsImpl.existsSync(path.join(runtimeRoot, "extensions"))) {
@@ -338,9 +342,28 @@ function copyStaticExtensionAssetFiles(params: StaticExtensionAssetParams, runti
     }
     const srcPath = resolveStaticExtensionAssetSource(rootDir, asset, fsImpl);
     // Compilation owns executable entries, even when also declared as static assets.
-    // Copy their emitted bytes into overlays; never replace them with source imports.
+    // Never replace them with source imports.
+    const compiledPath = compiledSources.get(path.resolve(srcPath));
+    if (runtimeRoot !== undefined && compiledPath !== undefined && fsImpl.existsSync(compiledPath)) {
+      // Emitted bytes import sibling chunks relative to dist/extensions/<id>/, which the
+      // overlay does not mirror. Link to the compiled output so Node loads it by its real path.
+      const overlayPath = normalizedDest.slice("dist/".length);
+      const destPath = path.join(runtimeRoot, overlayPath);
+      const finalDestPath = path.join(finalRuntimeRoot ?? runtimeRoot, overlayPath);
+      const target = path.relative(path.dirname(finalDestPath), compiledPath);
+      fsImpl.mkdirSync(path.dirname(destPath), { recursive: true });
+      const existing = fsImpl.lstatSync(destPath, { throwIfNoEntry: false });
+      if (existing?.isSymbolicLink() && fsImpl.readlinkSync(destPath) === target) {
+        continue;
+      }
+      if (existing) {
+        fsImpl.rmSync(destPath, { force: true });
+      }
+      fsImpl.symlinkSync(target, destPath);
+      continue;
+    }
     const copySourcePath =
-      compiledSources.get(path.resolve(srcPath)) ??
+      compiledPath ??
       (runtimeRoot !== undefined && !fsImpl.existsSync(srcPath)
         ? path.join(rootDir, dest)
         : srcPath);
@@ -377,10 +400,9 @@ export function copyStaticExtensionAssets(params: StaticExtensionAssetParams = {
 
 /** Copies static assets into the dist-runtime overlay from source or root dist. */
 export function copyStaticExtensionAssetsToRuntimeOverlay(
-  params: StaticExtensionAssetParams & { runtimeRoot?: string } = {},
+  params: StaticExtensionAssetParams & { runtimeRoot?: string; finalRuntimeRoot?: string } = {},
 ) {
-  copyStaticExtensionAssetFiles(
-    params,
-    params.runtimeRoot ?? path.join(params.rootDir ?? process.cwd(), "dist-runtime"),
-  );
+  const runtimeRoot =
+    params.runtimeRoot ?? path.join(params.rootDir ?? process.cwd(), "dist-runtime");
+  copyStaticExtensionAssetFiles(params, runtimeRoot, params.finalRuntimeRoot ?? runtimeRoot);
 }

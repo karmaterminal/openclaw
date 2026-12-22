@@ -331,6 +331,7 @@ export const prepareBundledPluginRuntime: PrepareBundledPluginRuntime = (params)
       copyStaticExtensionAssetsToRuntimeOverlay({
         rootDir: repoRoot,
         runtimeRoot: runtime.candidate,
+        finalRuntimeRoot: runtime.destination,
       });
     }
     for (const entry of roots) {
