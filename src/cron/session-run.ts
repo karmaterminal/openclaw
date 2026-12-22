@@ -12,6 +12,7 @@ import { isOperatorAuthorityUnavailable } from "../infra/operator-authority-erro
 import { GatewayDispatchUnavailableError } from "../infra/restart-recovery-errors.js";
 import { resolveSystemEventQueueKey } from "../infra/system-event-ownership.js";
 import { prepareAutomationSystemEvents } from "../infra/system-events.js";
+import { DEFAULT_ACCOUNT_ID } from "../routing/account-id.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
 import { resolveHookExternalContentSource } from "../security/external-content-source.js";
 import { isCronWithinActiveHours } from "./active-hours.js";
@@ -191,7 +192,8 @@ export async function runCronSessionTurn(
             route &&
             current.resolvedDelivery.channel === route.channel &&
             current.resolvedDelivery.to === route.to &&
-            current.resolvedDelivery.accountId === route.accountId &&
+            (current.resolvedDelivery.accountId ?? DEFAULT_ACCOUNT_ID) ===
+              (route.accountId ?? DEFAULT_ACCOUNT_ID) &&
             sameDeliveryThread(current.resolvedDelivery, route.threadId);
         if (!current.deliveryRequested || !sameRoute) {
           throw new Error(
