@@ -2,6 +2,7 @@ import {
   validateQuestionRequestParams,
   type Question,
 } from "../../packages/gateway-protocol/src/index.js";
+import { isOwnedNoticeTarget } from "../config/sessions/session-recipient-authority-types.js";
 import { sha256Hex } from "../infra/crypto-digest.js";
 import type { HeldNoticeApprovalCommand } from "../infra/session-delivery-queue.held.worker.js";
 import { createSqliteWorkerWriteAdmission } from "../infra/sqlite-worker-store.js";
@@ -153,7 +154,8 @@ export async function approveHeldNotice(
 ) {
   const command = structuredClone(params.command);
   const { digest, databasePath } = params;
-  const target = command.action === "release" ? command.destination.noticeTarget : undefined;
+  const noticeTarget = command.action === "release" ? command.destination.noticeTarget : undefined;
+  const target = isOwnedNoticeTarget(noticeTarget) ? noticeTarget : undefined;
   if (command.action === "release" && (!target || !command.destination.noticeOccurrence)) {
     return undefined;
   }

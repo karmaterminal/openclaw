@@ -96,19 +96,35 @@ export function bindSqliteWorkerBackend(
       scope.storePath = context.databasePath;
       const readNoticeEvidence = () => {
         const database = workerDatabase(scope);
-        const entry = readExactSessionEntryRow(database, scope.sessionKey, "list")?.entry;
-        const actor = entry?.owner?.actor;
-        if (!actor?.id || !entry?.sessionId || !entry.lifecycleRevision) {
+        const selected = readExactSessionEntryRow(database, scope.sessionKey, "list");
+        const entry = selected?.entry;
+        if (!selected || !entry?.sessionId) {
+          return undefined;
+        }
+        const target = {
+          agentId: scope.agentId ?? database.agentId,
+          sessionKey: scope.sessionKey,
+          storePath: context.databasePath,
+        };
+        if (!entry.owner) {
+          // Undecodable owner columns also project no owner; only empty columns prove absence.
+          if (selected.row.owner_actor_type != null || selected.row.owner_actor_id != null) {
+            return undefined;
+          }
+          return {
+            noticeTarget: { ...target, ownerAbsent: true as const },
+            noticeOccurrence: {
+              sessionId: entry.sessionId,
+              ...(entry.lifecycleRevision ? { lifecycleRevision: entry.lifecycleRevision } : {}),
+            },
+          };
+        }
+        const actor = entry.owner.actor;
+        if (!actor?.id || !entry.lifecycleRevision) {
           return undefined;
         }
         return {
-          noticeTarget: {
-            agentId: scope.agentId ?? database.agentId,
-            sessionKey: scope.sessionKey,
-            storePath: context.databasePath,
-            ownerType: actor.type,
-            ownerId: actor.id,
-          },
+          noticeTarget: { ...target, ownerType: actor.type, ownerId: actor.id },
           noticeOccurrence: {
             sessionId: entry.sessionId,
             lifecycleRevision: entry.lifecycleRevision,

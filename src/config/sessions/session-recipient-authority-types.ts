@@ -5,23 +5,36 @@ import type { SessionVisibility } from "../../../packages/gateway-protocol/src/i
 
 const SessionRecipientAuthorityEpochSchema = z.string().uuid();
 
-const NoticeTargetSchema = z
+const NoticeStoreTargetSchema = z
   .object({
     agentId: z.string().min(1),
     sessionKey: z.string().min(1),
     storePath: z.string().min(1),
-    ownerType: z.string().min(1),
-    ownerId: z.string().min(1),
   })
   .strict();
+const OwnedNoticeTargetSchema = NoticeStoreTargetSchema.extend({
+  ownerType: z.string().min(1),
+  ownerId: z.string().min(1),
+}).strict();
+/** The session row existed and had no owner. Missing evidence is an absent target, never this. */
+const OwnerAbsentNoticeTargetSchema = NoticeStoreTargetSchema.extend({
+  ownerAbsent: z.literal(true),
+}).strict();
+const NoticeTargetSchema = z.union([OwnedNoticeTargetSchema, OwnerAbsentNoticeTargetSchema]);
 const NoticeOccurrenceSchema = z
-  .object({ sessionId: z.string().min(1), lifecycleRevision: z.string().min(1) })
+  .object({ sessionId: z.string().min(1), lifecycleRevision: z.string().min(1).optional() })
   .strict();
+type NoticeTarget = z.infer<typeof NoticeTargetSchema>;
+type OwnedNoticeTarget = z.infer<typeof OwnedNoticeTargetSchema>;
 type NoticeEvidence = {
-  noticeTarget?: z.infer<typeof NoticeTargetSchema>;
+  noticeTarget?: NoticeTarget;
   noticeOccurrence?: z.infer<typeof NoticeOccurrenceSchema>;
 };
 export type SessionRecipientAuthority = NoticeEvidence & { state: "bound"; epoch: string };
+
+export function isOwnedNoticeTarget(target: NoticeTarget | undefined): target is OwnedNoticeTarget {
+  return target !== undefined && !("ownerAbsent" in target);
+}
 
 export const SessionRecipientAuthoritySchema = z
   .object({
@@ -32,7 +45,9 @@ export const SessionRecipientAuthoritySchema = z
   })
   .strict()
   .refine(
-    ({ noticeTarget, noticeOccurrence }) => Boolean(noticeTarget) === Boolean(noticeOccurrence),
+    ({ noticeTarget, noticeOccurrence }) =>
+      Boolean(noticeTarget) === Boolean(noticeOccurrence) &&
+      (!isOwnedNoticeTarget(noticeTarget) || Boolean(noticeOccurrence?.lifecycleRevision)),
   );
 
 const ContinuationRecipientAuthorityRecipientSchema = z
@@ -137,6 +152,14 @@ export function sessionRecipientAuthorityMatches(
   }
   if (!authority.noticeTarget) {
     return !authority.noticeOccurrence;
+  }
+  if (!isOwnedNoticeTarget(authority.noticeTarget)) {
+    // With no owner to bind, only the exact occupant captured at admission may receive the notice.
+    return (
+      authority.noticeOccurrence !== undefined &&
+      isDeepStrictEqual(authority.noticeTarget, current.noticeTarget) &&
+      isDeepStrictEqual(authority.noticeOccurrence, current.noticeOccurrence)
+    );
   }
   return (
     isDeepStrictEqual(authority.noticeTarget, current.noticeTarget) &&

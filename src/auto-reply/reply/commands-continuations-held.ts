@@ -1,5 +1,6 @@
 import { assertAdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import { readChannelContextGatewayContextResolver } from "../../channels/message-access/admission-evidence.js";
+import { isOwnedNoticeTarget } from "../../config/sessions/session-recipient-authority-types.js";
 import { captureSessionRecipientAuthority } from "../../config/sessions/session-sharing-store.async.js";
 import {
   approveHeldNotice,
@@ -141,7 +142,7 @@ export async function handleHeldNoticeCommand(
       : undefined;
   if (
     action === "release" &&
-    (!target?.noticeTarget ||
+    (!isOwnedNoticeTarget(target?.noticeTarget) ||
       target.noticeTarget.sessionKey !== destination ||
       target.noticeTarget.agentId !== destAgent)
   ) {
