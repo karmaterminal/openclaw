@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
+  isOwnedNoticeTarget,
   SessionRecipientAuthoritySchema,
   type SessionRecipientAuthority,
 } from "../config/sessions/session-recipient-authority-types.js";
@@ -299,7 +300,7 @@ export const heldNoticeOperations = {
           const parsed = SessionRecipientAuthoritySchema.safeParse(command.destination);
           const destination = parsed.success ? parsed.data : undefined;
           const target = destination?.noticeTarget;
-          if (!target || !destination.noticeOccurrence) {
+          if (!isOwnedNoticeTarget(target) || !destination?.noticeOccurrence) {
             throw new Error("A release requires a bound destination.");
           }
           const idempotencyKey = `continuation-spawn-interrupted:admin:${command.id}`;

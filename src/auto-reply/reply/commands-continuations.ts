@@ -26,7 +26,7 @@ async function listLiveElections(sessionKey: string, agentId: string): Promise<s
     { decodeWorkState },
     { listHeldBracketElections },
     { RESET_RELEASED_CLAIM_PHASE },
-    { REFUSED_INTERRUPTED_NOTICE_PHASE },
+    { REFUSED_INTERRUPTED_NOTICE_PHASE, resolveInterruptedNoticeOccurrence },
     { subagentRuns },
     { getRuntimeConfig },
     { resolveSessionStorePathCore },
@@ -135,12 +135,7 @@ async function listLiveElections(sessionKey: string, agentId: string): Promise<s
     ) {
       continue;
     }
-    const state = decodeDelegateState(record);
-    const planned = state?.persistedChainState?.expectedRequesterOccurrence;
-    const occurrence =
-      planned?.sessionId && planned?.lifecycleRevision
-        ? { sessionId: planned.sessionId, lifecycleRevision: planned.lifecycleRevision }
-        : state?.claimedRequesterOccurrence;
+    const occurrence = resolveInterruptedNoticeOccurrence(decodeDelegateState(record));
     if (
       !occurrence ||
       !currentOwnerEntry ||

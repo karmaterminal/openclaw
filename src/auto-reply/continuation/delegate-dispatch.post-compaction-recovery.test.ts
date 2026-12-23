@@ -164,6 +164,7 @@ vi.mock("../../logging/subsystem.js", async (importOriginal) => {
 
 import { expectDefined } from "@openclaw/normalization-core";
 import { clearRuntimeConfigSnapshot, setRuntimeConfigSnapshot } from "../../config/config.js";
+import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
 import { resetContinuationTracer } from "../../infra/continuation-tracer.js";
 import { loadPendingSessionDeliveries } from "../../infra/session-delivery-queue-storage.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
@@ -327,6 +328,12 @@ describe("recoverAndReleaseStagedPostCompactionDelegates", () => {
   it("partitions accepted, forbidden, error, and thrown outcomes of released rows without advancing transient hops", async () => {
     const sessionKey = "agent:main:subagent:pc-direct-partitions";
     seedOwnerSession(sessionKey, { sessionId: "session-child", continuationChainCount: 0 });
+    // Admission captures the requester occurrence from the real store, which the
+    // notice for the thrown spawn is bound to; no owner is assigned to it.
+    await upsertSessionEntryCore(
+      { agentId: "main", sessionKey },
+      { sessionId: "session-child", updatedAt: Date.now() },
+    );
     const flowIds: Record<string, string> = {};
     for (const task of ["accepted", "forbidden", "error", "thrown"]) {
       flowIds[task] = await stageAndClaimRunning(sessionKey, `outcome ${task}`);

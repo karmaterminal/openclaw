@@ -180,7 +180,13 @@ it.each(["unbound", "matching legacy field", "mismatching legacy field"])(
                 recipientAuthority: authority,
                 expectedRequesterOccurrence:
                   kind === "matching legacy field"
-                    ? occurrence
+                    ? {
+                        ...occurrence,
+                        lifecycleRevision: expectDefined(
+                          occurrence.lifecycleRevision,
+                          "elected lifecycle",
+                        ),
+                      }
                     : {
                         ...occurrence,
                         lifecycleRevision: "different",
@@ -581,6 +587,79 @@ it.for([
         schedule === "compact" ? [true] : [],
       );
       if (schedule !== "compact") {
+        expect(final).toMatchObject({ held: 1, recovered: 0 });
+        expect(JSON.stringify(await readStoredUserRows(sessionKey))).not.toContain(task);
+        expect(sendText).not.toHaveBeenCalled();
+      }
+    });
+  },
+);
+
+it.for([
+  { change: "none", lifecycle: false, delivered: true },
+  { change: "none", lifecycle: true, delivered: true },
+  { change: "replaced", lifecycle: false, delivered: false },
+  { change: "replaced", lifecycle: true, delivered: false },
+  { change: "owned", lifecycle: false, delivered: false },
+  { change: "owned", lifecycle: true, delivered: false },
+] as const)(
+  "delivers an ownerless interruption only to the admitted occurrence: $change, lifecycleRevision $lifecycle",
+  async ({ change, lifecycle, delivered }, { signal }) => {
+    const label = `ownerless-${change}-${lifecycle}`;
+    await withWakeFixture(label, async ({ sessionKey, sendText }) => {
+      const { enqueuePendingDelegate, consumePendingDelegates } =
+        await import("./delegate-store.js");
+      const { terminalizeInterruptedDelegateClaim } =
+        await import("./delegate-spawn-interrupted.js");
+      const ctx = captureOpenClawStateWorkerContext();
+      const scope = { agentId: AGENT_ID, sessionKey };
+      const requester = {
+        sessionId: "admitted-session",
+        ...(lifecycle ? { lifecycleRevision: "admitted-life" } : {}),
+      };
+      await replaceSessionEntry(scope, { ...requester, updatedAt: Date.now() });
+      const task = `${label}-payload`;
+      const inputs: boolean[] = [];
+      runEmbeddedAgentMock.mockImplementation(async (p) => {
+        await admitWokenTurn(p);
+        inputs.push([p.prompt, p.currentInboundContext?.text].some((v) => v?.includes(task)));
+        return silentTerminal();
+      });
+      await enqueuePendingDelegate(sessionKey, { task });
+      const [claim] = await consumePendingDelegates(sessionKey);
+      expect(await terminalizeInterruptedDelegateClaim(expectDefined(claim, "elected claim"))).toBe(
+        true,
+      );
+      resetContinuationWakesForTest();
+      resetSystemEventsForTest();
+      const notice = (await loadPendingSessionDeliveries(ctx)).find(
+        (r) => r.kind === "systemEvent" && r.text.includes(task),
+      );
+      expect(notice).toMatchObject({
+        recipientAuthority: {
+          noticeTarget: { sessionKey, ownerAbsent: true },
+          noticeOccurrence: requester,
+        },
+      });
+      if (change === "replaced") {
+        await replaceSessionEntry(scope, {
+          ...requester,
+          sessionId: "replacement-session",
+          updatedAt: Date.now(),
+        });
+      } else if (change === "owned") {
+        const actor = { type: "human" as const, id: "late-owner" };
+        assignSessionOwner(scope, { owner: actor, assignedBy: actor });
+      }
+      const recover = () =>
+        recoverPendingProducedSessionDeliveries({ deps: {}, queueContext: ctx });
+      await recover();
+      await withinTest(settleContinuationWakesForTest(), signal);
+      await recover();
+      await withinTest(settleContinuationWakesForTest(), signal);
+      const final = await recover();
+      expect(inputs, `remaining held notices: ${final.held}`).toEqual(delivered ? [true] : []);
+      if (!delivered) {
         expect(final).toMatchObject({ held: 1, recovered: 0 });
         expect(JSON.stringify(await readStoredUserRows(sessionKey))).not.toContain(task);
         expect(sendText).not.toHaveBeenCalled();
