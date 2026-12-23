@@ -225,7 +225,7 @@ describe("fanout error isolation", () => {
     );
     expect(noticeRows).toHaveLength(1);
     expect(noticeRows[0]).toMatchObject({
-      sessionKey,
+      sessionKey: resolveSystemEventQueueKey(sessionKey, "main"),
       idempotencyKey: `continuation-spawn-interrupted:record:${middleRecordId}`,
     });
   });

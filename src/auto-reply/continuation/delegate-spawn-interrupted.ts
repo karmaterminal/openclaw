@@ -2,9 +2,13 @@
 // docs/design/continue-work-signal-v2.md §5.4.4): the record fails with its
 // attempts kept and owes exactly one `[continuation:delegate-spawn-interrupted]`
 // notice, whose queue insert and obligation clear commit together (§5.4.2).
-import { isOwnedNoticeTarget } from "../../config/sessions/session-recipient-authority-types.js";
+import {
+  isOwnedNoticeTarget,
+  type SessionRecipientAuthority,
+} from "../../config/sessions/session-recipient-authority-types.js";
 import { prepareSessionDeliveryEnqueue } from "../../infra/session-delivery-queue-storage.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { toAgentStoreSessionKey } from "../../routing/session-key.js";
 import { surfaceDurableContinuationNotice } from "./continuation-notice-surface.js";
 import { settleContinuationNotice } from "./custody/custody-store.js";
 import {
@@ -93,6 +97,23 @@ export function resolveInterruptedNoticeOccurrence(
 }
 
 /**
+ * The key the notice is written under. A record elected with an unscoped key
+ * keeps that spelling, while its authority was captured on the canonical one;
+ * the canonical key is used only when both name the same session.
+ */
+function resolveInterruptedNoticeSessionKey(
+  ownerSessionKey: string,
+  authority: SessionRecipientAuthority | undefined,
+): string {
+  const target = authority?.noticeTarget;
+  return target &&
+    toAgentStoreSessionKey({ agentId: target.agentId, requestKey: ownerSessionKey }) ===
+      target.sessionKey
+    ? target.sessionKey
+    : ownerSessionKey;
+}
+
+/**
  * Deliver an owed interrupted-spawn notice: the notice row insert and the
  * obligation clear commit together (RFC §5.4.2). Returns the queue entry ID
  * the notice lives in, or undefined when nothing was owed.
@@ -105,13 +126,14 @@ export async function deliverOwedDelegateNotice(
     return undefined;
   }
   const state = decodeDelegateState(record);
+  const recipientAuthority = resolveInterruptedNoticeOccurrence(state)
+    ? state?.recipientAuthorityBinding?.interruptionRequester
+    : undefined;
   const notice = buildContinuationSpawnInterruptedNotice({
-    sessionKey: record.ownerSessionKey,
+    sessionKey: resolveInterruptedNoticeSessionKey(record.ownerSessionKey, recipientAuthority),
     source: interruptedNoticeSource(record),
     task: state?.task ?? "",
-    recipientAuthority: resolveInterruptedNoticeOccurrence(state)
-      ? state?.recipientAuthorityBinding?.interruptionRequester
-      : undefined,
+    recipientAuthority,
   });
   const now = Date.now();
   const { bound } = prepareSessionDeliveryEnqueue(
@@ -135,7 +157,7 @@ export async function deliverOwedDelegateNotice(
   await surfaceDurableContinuationNotice({
     entryId: settled.entryId,
     entryStatus: settled.entryStatus,
-    sessionKey: record.ownerSessionKey,
+    sessionKey: notice.sessionKey,
     ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
     text: notice.text,
     reason: "continuation-delegate-spawn-interrupted",
