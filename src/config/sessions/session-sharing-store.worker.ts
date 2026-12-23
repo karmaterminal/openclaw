@@ -101,7 +101,7 @@ export function bindSqliteWorkerBackend(
         if (!selected || !entry?.sessionId) {
           return undefined;
         }
-        const target = {
+        const noticeStore = {
           agentId: scope.agentId ?? database.agentId,
           sessionKey: scope.sessionKey,
           storePath: context.databasePath,
@@ -112,7 +112,7 @@ export function bindSqliteWorkerBackend(
             return undefined;
           }
           return {
-            noticeTarget: { ...target, ownerAbsent: true as const },
+            noticeTarget: { ...noticeStore, ownerAbsent: true as const },
             noticeOccurrence: {
               sessionId: entry.sessionId,
               ...(entry.lifecycleRevision ? { lifecycleRevision: entry.lifecycleRevision } : {}),
@@ -124,7 +124,7 @@ export function bindSqliteWorkerBackend(
           return undefined;
         }
         return {
-          noticeTarget: { ...target, ownerType: actor.type, ownerId: actor.id },
+          noticeTarget: { ...noticeStore, ownerType: actor.type, ownerId: actor.id },
           noticeOccurrence: {
             sessionId: entry.sessionId,
             lifecycleRevision: entry.lifecycleRevision,

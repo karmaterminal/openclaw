@@ -396,7 +396,11 @@ describe("interrupted-spawn notice for the admitted requester", () => {
     await expectOneNotice(recordId, { noticeTarget: { sessionKey, ownerId: owner.id } });
   });
 
-  it.each([
+  it.each<{
+    name: string;
+    arrange?: () => void;
+    beforeThrow?: () => void | Promise<void>;
+  }>([
     {
       name: "an owned requester has no lifecycleRevision",
       arrange: assignOwner,

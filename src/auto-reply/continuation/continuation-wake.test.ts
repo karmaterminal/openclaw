@@ -180,7 +180,13 @@ it.each(["unbound", "matching legacy field", "mismatching legacy field"])(
                 recipientAuthority: authority,
                 expectedRequesterOccurrence:
                   kind === "matching legacy field"
-                    ? occurrence
+                    ? {
+                        ...occurrence,
+                        lifecycleRevision: expectDefined(
+                          occurrence.lifecycleRevision,
+                          "elected lifecycle",
+                        ),
+                      }
                     : {
                         ...occurrence,
                         lifecycleRevision: "different",
