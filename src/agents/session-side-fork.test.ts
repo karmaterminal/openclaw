@@ -148,7 +148,6 @@ describe("runSessionSideFork", () => {
   it("refuses a sovereign prompt agent's native side question before its harness runs (#1321)", async () => {
     const runSideQuestion = vi.fn(async () => ({ text: "Native answer." }));
     const harness = { id: "codex", label: "Codex", runSideQuestion };
-    const selected = selectHarness.getMockImplementation();
     selectHarness.mockReturnValue(harness);
     const forksBefore = forkLatestTurn.mock.calls.length;
     const mode = (sovereignPrompts: { mode: "enforce" | "off" }): OpenClawConfig => ({
@@ -169,9 +168,6 @@ describe("runSessionSideFork", () => {
       expect(runSideQuestion).toHaveBeenCalledOnce();
     } finally {
       selectHarness.mockReset();
-      if (selected) {
-        selectHarness.mockImplementation(selected);
-      }
     }
   });
 
