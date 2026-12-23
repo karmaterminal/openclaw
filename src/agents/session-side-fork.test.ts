@@ -148,7 +148,8 @@ describe("runSessionSideFork", () => {
   it("refuses a sovereign prompt agent's native side question before run admission (#1321)", async () => {
     const admissionReached = new Error("Run admission reached");
     const runSideQuestion = vi.fn(async () => ({ text: "unexpected" }));
-    selectHarness.mockReturnValue({ id: "codex", label: "Codex", runSideQuestion });
+    const harness = { id: "codex", label: "Codex", runSideQuestion };
+    selectHarness.mockReturnValue(harness);
     const forksBefore = forkLatestTurn.mock.calls.length;
     const ask = (mode: "enforce" | "off") =>
       sideQuestion(
