@@ -145,6 +145,36 @@ describe("runSessionSideFork", () => {
     }
   });
 
+  it("refuses a sovereign prompt agent's native side question before its harness runs (#1321)", async () => {
+    const runSideQuestion = vi.fn(async () => ({ text: "Native answer." }));
+    const harness = { id: "codex", label: "Codex", runSideQuestion };
+    const selected = selectHarness.getMockImplementation();
+    selectHarness.mockReturnValue(harness);
+    const forksBefore = forkLatestTurn.mock.calls.length;
+    const mode = (sovereignPrompts: { mode: "enforce" | "off" }): OpenClawConfig => ({
+      agents: { entries: { main: { sovereignPrompts } } },
+    });
+    try {
+      await expect(sideQuestion(mode({ mode: "enforce" }))).rejects.toMatchObject({
+        name: "SovereignPromptRefusal",
+        code: "route_unconverted",
+        details: { route: "codex:side-question" },
+      });
+      expect(runSideQuestion).not.toHaveBeenCalled();
+      expect(forkLatestTurn.mock.calls.length).toBe(forksBefore);
+
+      await expect(sideQuestion(mode({ mode: "off" }))).resolves.toEqual({
+        text: "Native answer.",
+      });
+      expect(runSideQuestion).toHaveBeenCalledOnce();
+    } finally {
+      selectHarness.mockReset();
+      if (selected) {
+        selectHarness.mockImplementation(selected);
+      }
+    }
+  });
+
   it("reads the running turn's prompt by session key and appends it after the question frame", async () => {
     activePrompt.mockImplementation((key) => (key === sessionKey ? inProgressPrompt : undefined));
     forkLatestTurn.mockResolvedValue({ status: "settled", value: { text: "It is migrating." } });
