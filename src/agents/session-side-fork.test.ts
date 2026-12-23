@@ -145,27 +145,30 @@ describe("runSessionSideFork", () => {
     }
   });
 
-  it("refuses a sovereign prompt agent's native side question before its harness runs (#1321)", async () => {
-    const runSideQuestion = vi.fn(async () => ({ text: "Native answer." }));
-    const harness = { id: "codex", label: "Codex", runSideQuestion };
-    selectHarness.mockReturnValue(harness);
+  it("refuses a sovereign prompt agent's native side question before run admission (#1321)", async () => {
+    const admissionReached = new Error("Run admission reached");
+    const runSideQuestion = vi.fn(async () => ({ text: "unexpected" }));
+    selectHarness.mockReturnValue({ id: "codex", label: "Codex", runSideQuestion });
     const forksBefore = forkLatestTurn.mock.calls.length;
-    const mode = (sovereignPrompts: { mode: "enforce" | "off" }): OpenClawConfig => ({
-      agents: { entries: { main: { sovereignPrompts } } },
-    });
+    const ask = (mode: "enforce" | "off") =>
+      sideQuestion(
+        { agents: { entries: { main: { sovereignPrompts: { mode } } } } },
+        {
+          assertCurrent() {
+            throw admissionReached;
+          },
+        },
+      );
     try {
-      await expect(sideQuestion(mode({ mode: "enforce" }))).rejects.toMatchObject({
+      await expect(ask("enforce")).rejects.toMatchObject({
         name: "SovereignPromptRefusal",
         code: "route_unconverted",
         details: { route: "codex:side-question" },
       });
+      // The same question passes the route check for an off agent and goes on to admission.
+      await expect(ask("off")).rejects.toBe(admissionReached);
       expect(runSideQuestion).not.toHaveBeenCalled();
       expect(forkLatestTurn.mock.calls.length).toBe(forksBefore);
-
-      await expect(sideQuestion(mode({ mode: "off" }))).resolves.toEqual({
-        text: "Native answer.",
-      });
-      expect(runSideQuestion).toHaveBeenCalledOnce();
     } finally {
       selectHarness.mockReset();
     }
