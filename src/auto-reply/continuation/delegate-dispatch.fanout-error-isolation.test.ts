@@ -63,11 +63,17 @@ vi.mock("../../logging/subsystem.js", async (importOriginal) => {
 });
 
 import { clearRuntimeConfigSnapshot } from "../../config/config.js";
-import { upsertSessionEntryCore } from "../../config/sessions/session-accessor.js";
+import {
+  assignSessionOwner,
+  upsertSessionEntryCore,
+} from "../../config/sessions/session-accessor.js";
 import { resetContinuationTracer } from "../../infra/continuation-tracer.js";
 import { loadPendingSessionDeliveries } from "../../infra/session-delivery-queue-storage.js";
 import { resolveSystemEventQueueKey } from "../../infra/system-event-ownership.js";
-import { closeOpenClawAgentDatabasesForTest } from "../../state/openclaw-agent-db.js";
+import {
+  closeOpenClawAgentDatabasesForTest,
+  openOpenClawAgentDatabase,
+} from "../../state/openclaw-agent-db.js";
 import {
   listCustodyRecordsForTest,
   readCustodyRecordForTest,
@@ -76,6 +82,7 @@ import {
 import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
 import { enqueuePendingDelegate } from "./delegate-store.js";
+import { expectHeldInterruption } from "./held-interruption.test-support.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import { resetContinuationStateForTests } from "./state.js";
 
@@ -297,5 +304,136 @@ describe("fanout error isolation", () => {
       (await readCustodyRecordForTest(expectDefined(queuedBefore.at(2), "third record id")))
         ?.status,
     ).toBe("succeeded");
+  });
+});
+
+describe("interrupted-spawn notice for the admitted requester", () => {
+  const sessionKey = "agent:main:discord:channel:interrupted";
+  const scope = { agentId: "main", sessionKey };
+  const owner = { type: "human" as const, id: "owner" };
+  const task = "interrupted-task";
+
+  async function seedRequester(lifecycleRevision?: string): Promise<void> {
+    await upsertSessionEntryCore(scope, {
+      sessionId: "admitted-session",
+      ...(lifecycleRevision ? { lifecycleRevision } : {}),
+      updatedAt: Date.now(),
+    });
+  }
+
+  function assignOwner(): void {
+    assignSessionOwner(scope, { owner, assignedBy: owner, assignedAt: Date.now() });
+  }
+
+  async function interruptSpawn(
+    options: { ownerSessionKey?: string; beforeThrow?: () => void | Promise<void> } = {},
+  ): Promise<string> {
+    const ownerSessionKey = options.ownerSessionKey ?? sessionKey;
+    await enqueuePendingDelegate(ownerSessionKey, { task });
+    const [record] = await listCustodyRecordsForTest({
+      ownerSessionKey,
+      kinds: ["delegate"],
+      statuses: ["queued"],
+    });
+    const { recordId } = expectDefined(record, "queued delegate");
+    spawnSubagentDirectMock.mockReset().mockImplementationOnce(async () => {
+      await options.beforeThrow?.();
+      throw new Error("spawn lost");
+    });
+    await dispatchToolDelegates({
+      sessionKey: ownerSessionKey,
+      chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+      ctx: { sessionKey: ownerSessionKey },
+      maxChainLength: 10,
+    });
+    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+    expect(await readCustodyRecordForTest(recordId)).toMatchObject({
+      status: "failed",
+      failureReason: "spawn-interrupted",
+    });
+    return recordId;
+  }
+
+  async function expectOneNotice(recordId: string, recipientAuthority: object): Promise<void> {
+    const rows = await loadPendingSessionDeliveries(captureContinuationQueueContext());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "systemEvent",
+      sessionKey,
+      idempotencyKey: `continuation-spawn-interrupted:record:${recordId}`,
+      recipientAuthority,
+    });
+    const events = enqueueSystemEventMock.mock.calls.filter(([text]) =>
+      String(text).includes(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG),
+    );
+    expect(events).toHaveLength(1);
+  }
+
+  it.each([
+    { name: "without a lifecycleRevision", lifecycleRevision: undefined, key: sessionKey },
+    { name: "with a lifecycleRevision", lifecycleRevision: "life-1", key: sessionKey },
+    {
+      name: "elected with an unscoped key",
+      lifecycleRevision: undefined,
+      key: "discord:channel:interrupted",
+    },
+  ])("delivers once to an ownerless requester $name", async ({ lifecycleRevision, key }) => {
+    await seedRequester(lifecycleRevision);
+    const recordId = await interruptSpawn({ ownerSessionKey: key });
+    await expectOneNotice(recordId, {
+      noticeTarget: { agentId: "main", sessionKey, ownerAbsent: true },
+      noticeOccurrence: {
+        sessionId: "admitted-session",
+        ...(lifecycleRevision ? { lifecycleRevision } : {}),
+      },
+    });
+  });
+
+  it("still delivers once to an owned requester", async () => {
+    await seedRequester("life-1");
+    assignOwner();
+    const recordId = await interruptSpawn();
+    await expectOneNotice(recordId, { noticeTarget: { sessionKey, ownerId: owner.id } });
+  });
+
+  it.each([
+    {
+      name: "an owned requester has no lifecycleRevision",
+      arrange: assignOwner,
+    },
+    {
+      name: "the owner columns do not decode",
+      arrange: () => {
+        openOpenClawAgentDatabase({ agentId: "main" })
+          .db.prepare("UPDATE session_nodes SET owner_actor_type = 'human', owner_actor_id = NULL")
+          .run();
+      },
+    },
+    {
+      name: "an owner is assigned before the notice is written",
+      beforeThrow: assignOwner,
+    },
+    {
+      name: "the occupant is replaced before the notice is written",
+      beforeThrow: async () => {
+        await upsertSessionEntryCore(scope, { sessionId: "replacement", updatedAt: Date.now() });
+      },
+    },
+    {
+      name: "the occupant gains a lifecycleRevision before the notice is written",
+      beforeThrow: async () => {
+        await upsertSessionEntryCore(scope, { lifecycleRevision: "life-2", updatedAt: Date.now() });
+      },
+    },
+  ])("holds the notice when $name", async ({ arrange, beforeThrow }) => {
+    await seedRequester();
+    arrange?.();
+    const recordId = await interruptSpawn({ beforeThrow });
+    await expectHeldInterruption({
+      sessionKey,
+      task,
+      recordId,
+      events: enqueueSystemEventMock.mock.calls,
+    });
   });
 });
