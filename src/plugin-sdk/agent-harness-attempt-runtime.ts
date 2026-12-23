@@ -36,6 +36,24 @@ export {
 
 export { AgentHarnessRuntimeUpdateRequiredError };
 
+<<<<<<< ours
+||||||| base
+/** Own cancellation admission without interpreting a backend's native stop receipt. */
+=======
+// Sovereign prompts (openclaw#1321): the bundled Codex harness hands the base to its binary,
+// checks each handoff, and refuses an enforce agent's run on a route that cannot carry the
+// files. Private: every other harness is refused for an enforce agent before its attempt.
+export {
+  checkSovereignPromptHandoff,
+  type SovereignPromptHandoffReceipt,
+} from "../agents/sovereign-prompts/handoff.js";
+export {
+  assertSovereignPromptRoute,
+  type SovereignPromptSpans,
+} from "../agents/sovereign-prompts/runtime.js";
+
+/** Own cancellation admission without interpreting a backend's native stop receipt. */
+>>>>>>> theirs
 export function createAgentHarnessAttemptCancellation(params: {
   upstreamSignal?: AbortSignal;
   onAttemptAbort?: () => void;

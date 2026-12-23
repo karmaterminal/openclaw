@@ -3,8 +3,18 @@ export const WORKSPACE_FIELD_LABELS: Record<string, string> = {
   worktreeAcceleration: "Worktree Acceleration",
   worktreeMaxCount: "Maximum Managed Worktrees",
   "agents.defaults.workspace": "Workspace",
+<<<<<<< ours
   "agents.defaults.workspaceFileMode": "Legacy Memory File Mode",
   "agents.entries.*.workspaceFileMode": "Legacy Memory File Mode",
+||||||| base
+  "agents.defaults.workspaceFileMode": "New Memory File Mode",
+  "agents.entries.*.workspaceFileMode": "New Memory File Mode",
+=======
+  "agents.defaults.workspaceFileMode": "New Memory File Mode",
+  "agents.entries.*.workspaceFileMode": "New Memory File Mode",
+  "agents.entries.*.sovereignPrompts": "Agent Sovereign Prompts",
+  "agents.entries.*.sovereignPrompts.mode": "Agent Sovereign Prompt Mode",
+>>>>>>> theirs
   "agents.defaults.cwd": "Working Directory",
   "agents.defaults.repoRoot": "Repo Root",
   "agents.defaults.skipBootstrap": "Skip Workspace Bootstrap Creation",

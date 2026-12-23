@@ -48,7 +48,16 @@ import {
   unwrapModelHeaderSentinelsForProviderEgress,
   unwrapSecretSentinelsForProviderEgress,
 } from "../provider-secret-egress.js";
+<<<<<<< ours
 import { resolveRunCensusTrigger } from "../run-census-trigger.js";
+||||||| base
+=======
+import {
+  assertSovereignPromptRoute,
+  assertSovereignSettledTurnFinalization,
+  resolveSovereignPromptHarnessRoute,
+} from "../sovereign-prompts/runtime.js";
+>>>>>>> theirs
 import type { SystemAgentToolOptions } from "../tools/system-agent-tool.js";
 import { copyCoreTtsAttemptResultProvenance } from "../tools/tts-tool-result-provenance.js";
 import { createOpenClawAgentHarness, isBuiltInOpenClawAgentHarness } from "./builtin-openclaw.js";
@@ -165,6 +174,14 @@ export async function runAgentHarnessSettledTurnFinalization(
   settledAttempt: EmbeddedRunAttemptResult,
   harness: AgentHarnessImplementation,
 ) {
+  // Sovereign finalizer admission (openclaw#1321): every harness's finalizer generates from a
+  // code-owned prompt, so an enforce agent refuses it here, on the original attempt's agent
+  // and config, before the restricted projection or any handoff exists.
+  assertSovereignSettledTurnFinalization({
+    config: params.config,
+    agentId: params.agentId,
+    harnessId: harness.id,
+  });
   const internalParams: typeof params & {
     systemAgentTool?: SystemAgentToolOptions;
   } = params;
@@ -305,6 +322,25 @@ export async function runAgentHarnessAttempt(
       "Thinking omission requires the captured native V3 harness.",
     );
   }
+<<<<<<< ours
+||||||| base
+  // Capture this registration before any awaited preparation; IDs and dispatch methods
+  // do not establish that an external sink understands separate question permission.
+=======
+  // Sovereign prompt route admission (openclaw#1321, design § 4.6): refuse an `enforce`
+  // agent's run on a route that does not carry its loaded text, before any preparation.
+  assertSovereignPromptRoute({
+    config: params.config,
+    agentId: params.agentId,
+    route: resolveSovereignPromptHarnessRoute({
+      harnessId: harness.id,
+      ringZero: Boolean(internalParams.systemAgentTool),
+      promptMode: params.promptMode,
+    }),
+  });
+  // Capture this registration before any awaited preparation; IDs and dispatch methods
+  // do not establish that an external sink understands separate question permission.
+>>>>>>> theirs
   const queueInputAdapter = selection.builtIn
     ? "human-and-question-permission"
     : resolveAgentHarnessQueueInputAdapter(harness);

@@ -108,6 +108,7 @@ import {
   sessionManagerSealModelContext,
 } from "./sessions/session-manager-view-types.js";
 import { SessionManager } from "./sessions/session-manager.js";
+import { assertSovereignPromptRoute } from "./sovereign-prompts/runtime.js";
 import { resolveIngressWorkspaceOverrideForSessionRun } from "./spawned-context.js";
 import type { NormalizedUsage } from "./usage.js";
 
@@ -220,6 +221,7 @@ export function resolveSessionForkModel(params: {
   };
 }
 
+<<<<<<< ours
 export function resolveSessionForkExecutionWorkspace(params: {
   config: OpenClawConfig;
   agentId: string;
@@ -249,6 +251,22 @@ export function resolveSessionForkExecutionWorkspace(params: {
   );
 }
 
+||||||| base
+/**
+ * Admits a fork before any model call: every fork tool must pass the source session's policy.
+ * Returns the session's durable workspace (never a throwaway worktree), or undefined to refuse.
+ * Throws for a model the fork's built-in runtime cannot call.
+ */
+=======
+/**
+ * Admits a fork before any model call: every fork tool must pass the source session's policy.
+ * Returns the session's durable workspace (never a throwaway worktree), or undefined to refuse.
+ * Throws for a model the fork's built-in runtime cannot call.
+ * A sovereign prompt agent's fork throws a content-free refusal first: a fork replays the
+ * source's checkpointed prefix and live request, and neither is proved to carry the loaded
+ * generation's text (openclaw#1321).
+ */
+>>>>>>> theirs
 export async function prepareSessionFork(params: {
   config: OpenClawConfig;
   source: Pick<TranscriptEntryAnchor, "agentId" | "sessionKey" | "storePath">;
@@ -260,6 +278,7 @@ export async function prepareSessionFork(params: {
   workspaceDir: string;
   requester?: SessionForkRequester;
   runtimePluginToolGrant?: RuntimePluginToolGrant;
+<<<<<<< ours
 }): Promise<
   | {
       workspaceDir: string;
@@ -269,6 +288,18 @@ export async function prepareSessionFork(params: {
     }
   | undefined
 > {
+||||||| base
+}): Promise<{ workspaceDir: string } | undefined> {
+  // exec is not on the owner-only list: a fork runs it only for a caller with owner authority.
+=======
+}): Promise<{ workspaceDir: string } | undefined> {
+  assertSovereignPromptRoute({
+    config: params.config,
+    agentId: params.source.agentId,
+    route: "openclaw:session-fork",
+  });
+  // exec is not on the owner-only list: a fork runs it only for a caller with owner authority.
+>>>>>>> theirs
   if (params.tools.includes("exec") && params.requester?.senderIsOwner !== true) {
     return undefined;
   }

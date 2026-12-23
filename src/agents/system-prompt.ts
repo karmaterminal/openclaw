@@ -18,7 +18,12 @@ import { normalizeChatType } from "../channels/chat-type.js";
 import { CHANNEL_IDS } from "../channels/ids.js";
 import type { SubagentDelegationMode } from "../config/types.agent-defaults.js";
 import type { MemoryCitationsMode } from "../config/types.memory.js";
+<<<<<<< ours
 import { LruCache } from "../infra/lru-cache.js";
+||||||| base
+import { pruneMapToMaxSize } from "../infra/map-size.js";
+=======
+>>>>>>> theirs
 import { isOpenClawMainPromptSurface } from "../plugins/agent-prompt-surface-kind.js";
 import {
   buildMemoryPromptSection,
@@ -38,6 +43,13 @@ import type {
 import { filterProjectScopedCuratedContextFiles } from "./project-memory-bootstrap.js";
 import { buildPromisedWorkPromptSection } from "./promised-work-prompt.js";
 import { sanitizeForPromptLiteral } from "./sanitize-for-prompt.js";
+import type { SovereignPromptRender } from "./sovereign-prompts/runtime.js";
+import {
+  blindSovereignPrompt,
+  cacheStablePromptPrefix,
+  joinPromptLines,
+  type PromptLine,
+} from "./system-prompt-assembly.js";
 import {
   buildProjectContextSection,
   isBootstrapContextFile,
@@ -77,6 +89,7 @@ import {
   COMMUNICATION_GUIDANCE,
   normalizeProviderPromptBlock,
 } from "./system-prompt-policy-sections.js";
+<<<<<<< ours
 import {
   blindRuntime,
   blindWorkspace,
@@ -85,6 +98,11 @@ import {
   buildTurnRuntimeLine,
   TURN_ENVIRONMENT_HEADING,
 } from "./system-prompt-runtime.js";
+||||||| base
+import { blindRuntime, blindWorkspace, buildRuntimeLine } from "./system-prompt-runtime.js";
+=======
+import { blindRuntime, buildRuntimeLine } from "./system-prompt-runtime.js";
+>>>>>>> theirs
 import { buildSkillsSection } from "./system-prompt-skills.js";
 import {
   buildSystemPromptToolLines,
@@ -105,6 +123,7 @@ import {
   type PreparedWatchedSessionsPrompt,
 } from "./watched-sessions-prompt.js";
 
+<<<<<<< ours
 type PromptLine = string | false | undefined | PromptLine[];
 
 function joinPromptLines(lines: readonly PromptLine[]): string {
@@ -133,6 +152,36 @@ function cacheStablePromptPrefix(key: string, build: () => string): string {
   return value;
 }
 
+||||||| base
+type PromptLine = string | false | undefined | PromptLine[];
+
+function joinPromptLines(lines: readonly PromptLine[]): string {
+  return lines
+    .map((line) => (Array.isArray(line) ? joinPromptLines(line) : line))
+    .filter(Boolean)
+    .join("\n");
+}
+
+const SYSTEM_PROMPT_STABLE_PREFIX_CACHE_LIMIT = 64;
+
+const stablePromptPrefixCache = new Map<string, string>();
+
+function cacheStablePromptPrefix(key: string, build: () => string): string {
+  const cached = stablePromptPrefixCache.get(key);
+  if (cached !== undefined) {
+    stablePromptPrefixCache.delete(key);
+    stablePromptPrefixCache.set(key, cached);
+    return cached;
+  }
+
+  const value = build();
+  stablePromptPrefixCache.set(key, value);
+  pruneMapToMaxSize(stablePromptPrefixCache, SYSTEM_PROMPT_STABLE_PREFIX_CACHE_LIMIT);
+  return value;
+}
+
+=======
+>>>>>>> theirs
 function buildMessageChannelOptions(runtimeChannel?: string): string | undefined {
   const externalChannels = normalizePromptCapabilityIds(listDeliverableMessageChannels()).filter(
     (channelId) => !CHANNEL_IDS.includes(channelId),
@@ -221,8 +270,15 @@ export type AgentSystemPromptParams = {
   activeProjectKeys?: readonly string[];
   projectKey?: string;
   promptContribution?: ProviderSystemPromptContribution;
+  /**
+   * A sovereign prompt agent's snapshot for this render (openclaw#1321). Its converted
+   * slots replace the code text at their positions; provider overrides of those slots
+   * are ignored. Only `buildConfiguredAgentSystemPrompt` supplies it.
+   */
+  sovereign?: SovereignPromptRender;
 };
 
+<<<<<<< ours
 const TURN_ENVIRONMENT_SECTIONS: ReadonlySet<SystemPromptSectionId> = new Set([
   "output_directives",
   "silent_replies",
@@ -234,14 +290,23 @@ const TURN_ENVIRONMENT_SECTIONS: ReadonlySet<SystemPromptSectionId> = new Set([
 ]);
 
 function prepareAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn = false) {
+||||||| base
+function prepareAgentSystemPrompt(params: AgentSystemPromptParams) {
+=======
+const STOCK_IDENTITY_LINE = "You are a personal assistant running inside OpenClaw.";
+
+function prepareAgentSystemPrompt(params: AgentSystemPromptParams) {
+>>>>>>> theirs
   const promptMode = params.promptMode ?? "full";
   const runtimeInfo = params.runtimeInfo;
+  const sovereign = params.sovereign;
   const modelIdentityLine = buildModelIdentityPromptLine(blindRuntime(runtimeInfo)?.model);
+  const identityLine = sovereign ? sovereign.slot("identity-section.md") : STOCK_IDENTITY_LINE;
   if (promptMode === "none") {
     params.onRenderedSkillsPrompt?.("");
-    return ["You are a personal assistant running inside OpenClaw.", modelIdentityLine]
-      .filter(Boolean)
-      .join("\n");
+    const prompt = [identityLine, modelIdentityLine].filter(Boolean).join("\n");
+    // Stock none-mode bytes stay unblinded, as cont-v9 renders them.
+    return sovereign ? blindSovereignPrompt(prompt, params) : prompt;
   }
 
   const acpEnabled = params.acpEnabled === true;
@@ -384,8 +449,13 @@ function prepareAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn 
     : ["## Workspace", `Working directory: ${displayWorkspaceDir}`];
   const careSection = buildCareSection({
     controlToolsAvailable: availableTools.has("openclaw") || availableTools.has("gateway"),
+<<<<<<< ours
     messagingAvailable:
       Boolean(runtimeChannel) || messageToolAvailable || availableTools.has("sessions_send"),
+||||||| base
+=======
+    sovereign,
+>>>>>>> theirs
   });
   const { section: skillsSection, skillsPrompt: renderedSkillsPrompt } = buildSkillsSection({
     skillsPrompt,
@@ -472,18 +542,37 @@ function prepareAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn 
       'ACP thread: only `sessions_spawn(runtime:"acp", thread:true)`; never create a messaging thread for it.',
     ];
   const sectionRenderers: Record<SystemPromptSectionId, () => PromptLine> = {
+<<<<<<< ours
     identity: () => "You are a personal assistant running inside OpenClaw.",
     communication_guidance: () => !isMinimal && COMMUNICATION_GUIDANCE,
+||||||| base
+    identity: () => "You are a personal assistant running inside OpenClaw.",
+=======
+    identity: () => identityLine,
+>>>>>>> theirs
     interaction_style: () => providerSectionOverrides.interaction_style,
+    // A sovereign body outranks the provider's execution_bias override (openclaw#1321).
     execution_bias: () =>
-      providerSectionOverrides.execution_bias || (!isMinimal && buildExecutionBiasSection()),
+      sovereign
+        ? !isMinimal && buildExecutionBiasSection(sovereign)
+        : providerSectionOverrides.execution_bias || (!isMinimal && buildExecutionBiasSection()),
     promised_work: () => buildPromisedWorkPromptSection(),
     provider_stable_prefix: () => providerStablePrefix,
-    runtime_context: () => buildRuntimeContextSection(),
+    runtime_context: () => buildRuntimeContextSection(sovereign),
     workspace: () => [directorySection, workspaceOnlyGuidance, workspaceNotes],
     bootstrap: () => bootstrapSystemPromptSections,
     reasoning_format: () => reasoningHint && ["## Reasoning Format", reasoningHint],
+<<<<<<< ours
     project_context: () => buildProjectContextSection(preparedContextFiles),
+||||||| base
+    project_context: () => buildProjectContextSection(preparedContextFiles),
+    // Admitted capabilities and refreshed catalogs belong to this run. Keep whole
+    // instruction sections at system authority without rewriting cached project context.
+=======
+    project_context: () => buildProjectContextSection(preparedContextFiles, sovereign),
+    // Admitted capabilities and refreshed catalogs belong to this run. Keep whole
+    // instruction sections at system authority without rewriting cached project context.
+>>>>>>> theirs
     tooling: () =>
       buildSystemPromptToolingSection({
         includeToolGuidance,
@@ -517,11 +606,14 @@ function prepareAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn 
         `Before saying you cannot access another chat, group, or session, check ${sessionLookupTools.map((name) => `\`${name}\``).join("/")}.`,
       hasProcess && buildProcessInputLine(resolveToolName("process")),
       hasSessionsSpawn && inTurnCollectionGuidance,
-      buildMediaGenerationToolLines(availableTools),
+      buildMediaGenerationToolLines(availableTools, sovereign),
     ],
+    // A sovereign tool section outranks the provider's tool_call_style override (openclaw#1321).
     tool_call_style: () =>
       includeToolGuidance &&
-      (providerSectionOverrides.tool_call_style || buildToolCallStyleSection()),
+      (sovereign
+        ? buildToolCallStyleSection(sovereign)
+        : providerSectionOverrides.tool_call_style || buildToolCallStyleSection()),
     care: () => careSection,
     openclaw_control: () =>
       buildOpenClawControlSection({
@@ -613,8 +705,25 @@ function prepareAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn 
         `With nothing to say, reply with exactly ${SILENT_REPLY_TOKEN}: uppercase, no Markdown, punctuation, quotes, or other text.`,
         `Only a reply that is entirely ${SILENT_REPLY_TOKEN} is silent: text after a leading ${SILENT_REPLY_TOKEN} line is still sent. ${SILENT_REPLY_TOKEN} discards anything written this turn that was not sent, so send confirmations first.`,
       ],
+<<<<<<< ours
+||||||| base
+    // Approval UI and owner identity vary by turn, so keep both below the stable prefix.
+    // A tool_call_style override owns the complete section and suppresses default guidance.
+=======
+    // Approval UI and owner identity vary by turn, so keep both below the stable prefix.
+    // A tool_call_style override owns the complete section and suppresses default guidance,
+    // unless the agent's sovereign tool section owns it instead.
+>>>>>>> theirs
     exec_approval: () =>
+<<<<<<< ours
       showExecApproval && [
+||||||| base
+      !providerSectionOverrides.tool_call_style &&
+      hasExec && [
+=======
+      (sovereign || !providerSectionOverrides.tool_call_style) &&
+      hasExec && [
+>>>>>>> theirs
         "## Exec Approvals",
         separateTurn
           ? EXEC_APPROVAL_POLICY_GUIDANCE
@@ -717,6 +826,7 @@ function renderAgentSystemPrompt(params: AgentSystemPromptParams, separateTurn: 
     return { systemPrompt: prepared, turnEnvironment: undefined };
   }
   const renderRegion = (region: SystemPromptSectionRegion) =>
+<<<<<<< ours
     SYSTEM_PROMPT_SECTIONS.filter(
       (section) =>
         section.region === region && !(separateTurn && TURN_ENVIRONMENT_SECTIONS.has(section.id)),
@@ -745,6 +855,33 @@ export function buildAgentSystemPromptParts(params: AgentSystemPromptParams): {
   turnEnvironment?: string;
 } {
   return renderAgentSystemPrompt(params, true);
+||||||| base
+    SYSTEM_PROMPT_SECTIONS.filter((section) => section.region === region).map((section) =>
+      prepared.sectionRenderers[section.id](),
+    );
+  const stablePrefix = cacheStablePromptPrefix(prepared.stablePrefixCacheKey, () =>
+    joinPromptLines([...renderRegion("stable"), SYSTEM_PROMPT_CACHE_BOUNDARY]),
+  );
+  return blindWorkspace(
+    joinPromptLines([stablePrefix, ...renderRegion("dynamic"), ...renderRegion("runtime")]),
+    params,
+  );
+=======
+    SYSTEM_PROMPT_SECTIONS.filter((section) => section.region === region).map((section) =>
+      prepared.sectionRenderers[section.id](),
+    );
+  const buildStablePrefix = () =>
+    joinPromptLines([...renderRegion("stable"), SYSTEM_PROMPT_CACHE_BOUNDARY]);
+  // The shared LRU is keyed without the agent; a sovereign prefix is rebuilt per render
+  // (still byte-stable within one generation) so no agent can wake with another's text.
+  const stablePrefix = params.sovereign
+    ? buildStablePrefix()
+    : cacheStablePromptPrefix(prepared.stablePrefixCacheKey, buildStablePrefix);
+  return blindSovereignPrompt(
+    joinPromptLines([stablePrefix, ...renderRegion("dynamic"), ...renderRegion("runtime")]),
+    params,
+  );
+>>>>>>> theirs
 }
 
 /** @internal UTF-8 bytes each manifest section renders; the budget gate test measures with it. */

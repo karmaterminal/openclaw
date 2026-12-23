@@ -44,6 +44,7 @@ import {
 import { resolveSessionModelRef } from "./session-model-ref.js";
 import { prepareSessionPlacementSandbox } from "./session-placement-admission.js";
 import { resolveSessionRuntimeOverrideForProvider } from "./session-runtime-compat.js";
+<<<<<<< ours
 import { createSideForkBlockDelivery } from "./session-side-fork-blocks.js";
 import {
   prepareSideForkHarnessToolPolicies,
@@ -54,6 +55,10 @@ import {
   withSideForkPreparedRuntime,
   type SessionSideForkParams,
 } from "./session-side-fork-runtime.js";
+||||||| base
+=======
+import { assertSovereignPromptRoute } from "./sovereign-prompts/runtime.js";
+>>>>>>> theirs
 import { resolveAgentTimeoutMs } from "./timeout.js";
 import type { NormalizedUsage } from "./usage.js";
 
@@ -358,7 +363,20 @@ export async function runSessionSideFork(
       selectedHarness: AgentHarnessImplementation,
       runtime: Awaited<ReturnType<typeof resolveRuntimeModel>>,
       routeFinalized = false,
+<<<<<<< ours
     ): Promise<SessionSideForkResult> => {
+||||||| base
+    ): Promise<BtwHarnessSideQuestionDispatch> => {
+=======
+    ): Promise<BtwHarnessSideQuestionDispatch> => {
+      // A harness side question runs on the harness's own thread state (a Codex fork restores
+      // the thread's creation base), never a sovereign render, so it refuses (openclaw#1321).
+      assertSovereignPromptRoute({
+        config: params.cfg,
+        agentId: sessionAgentId,
+        route: `${selectedHarness.id}:side-question`,
+      });
+>>>>>>> theirs
       const authPreparation =
         selectedHarness.id === harness.id
           ? undefined
