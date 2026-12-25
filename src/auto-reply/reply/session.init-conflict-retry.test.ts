@@ -164,14 +164,14 @@ describe("initSessionState conflict retry wiring", () => {
   it("cancels reply initialization waiting for a store writer without releasing the active writer", async ({
     signal,
   }) => {
-    await initSessionState({
-      cfg: { session: { store: path.join(sessionDirs.make(), "sessions.json") } },
-      commandAuthorized: true,
-      ctx: { Body: "load the initializer", SessionKey: SESSION_KEY },
-      signal,
-    });
     const storePath = path.join(sessionDirs.make(), "sessions.json");
     const cfg = { session: { store: storePath } };
+    await initSessionState({
+      cfg,
+      commandAuthorized: true,
+      ctx: { Body: "open the store", SessionKey: "agent:main:store-warmup" },
+      signal,
+    });
     const controller = new AbortController();
     const started = createDeferred();
     const release = createDeferred();
