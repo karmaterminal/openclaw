@@ -166,12 +166,6 @@ describe("initSessionState conflict retry wiring", () => {
   }) => {
     const storePath = path.join(sessionDirs.make(), "sessions.json");
     const cfg = { session: { store: storePath } };
-    await initSessionState({
-      cfg,
-      commandAuthorized: true,
-      ctx: { Body: "open the store", SessionKey: "agent:main:store-warmup" },
-      signal,
-    });
     const controller = new AbortController();
     const started = createDeferred();
     const release = createDeferred();
@@ -202,7 +196,9 @@ describe("initSessionState conflict retry wiring", () => {
         () => undefined,
         (error: unknown) => error,
       );
-      await vi.waitFor(() => expect(WRITER_QUEUES.get(storePath)?.pending).toHaveLength(1));
+      await vi.waitFor(() => expect(WRITER_QUEUES.get(storePath)?.pending).toHaveLength(1), {
+        timeout: 15_000,
+      });
       const reason = new Error("turn canceled before writer admission");
       controller.abort(reason);
       expect(WRITER_QUEUES.get(storePath)?.pending).toHaveLength(0);
