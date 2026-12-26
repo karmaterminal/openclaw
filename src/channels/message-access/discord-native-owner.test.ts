@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { resolveCommandAuthorization } from "../../auto-reply/command-auth.js";
+import { handleContinuationsCommand } from "../../auto-reply/reply/commands-continuations.js";
+import { buildCommandTestParams } from "../../auto-reply/reply/commands.test-harness.js";
 import { registerPluginCommand } from "../../plugins/commands.js";
 import { createPluginCommandRuntime } from "../../plugins/plugin-command-runtime.js";
 import { setUserProfileRole } from "../../state/user-profile-writes.worker.js";
@@ -30,6 +32,55 @@ it("carries current Team-admin authority through registered slash commands witho
     setUserProfileRole(profile.id, "member");
     await expectDenied();
   }));
+
+it.each([
+  { role: "Team admin", held: true, owner: true },
+  { role: "configured owner", held: true, owner: true },
+  { role: "allowlisted non-owner", held: false, owner: false },
+])("lets the picked /continuations do what the typed one may: $role", ({ role, held, owner }) =>
+  withDiscordNativeAdminFixture(async ({ cfg, profile, publishConfig, run, dispatch }) => {
+    const commands = (cfg.commands ??= {});
+    if (role !== "Team admin") {
+      setUserProfileRole(profile.id, "member");
+      commands.allowFrom = { discord: [`user:${user}`] };
+    }
+    if (role === "configured owner") {
+      commands.ownerAllowFrom = [`discord:${user}`];
+    }
+    publishConfig();
+    const pick = async (named: Record<string, string>) => {
+      await run({ commandName: "continuations", named });
+      expect(dispatch).toHaveBeenCalledOnce();
+      const ctx = dispatch.mock.calls[0]![0].ctx;
+      const body = ["/continuations", named.action, named.value].filter(Boolean).join(" ");
+      expect(ctx).toMatchObject({
+        CommandBody: body,
+        CommandSource: "native",
+        CommandTargetSessionKey: "agent:main:discord:channel:234567890123456789",
+      });
+      return (await handleContinuationsCommand(buildCommandTestParams(body, cfg, ctx), true))?.reply
+        ?.text;
+    };
+    expect(await pick({ action: "drain" })).toBe(
+      held
+        ? "Session delivery drain clear: 0 pending, 0 held, 0 unpublished interruption notices."
+        : "An admitted administrator is required for held notices.",
+    );
+    const cancelled = await pick({ action: "cancel", value: "missing-record" });
+    if (owner) {
+      expect(cancelled).toContain("Continuation cancel receipt:");
+    } else {
+      expect(cancelled ?? "").not.toContain("receipt");
+    }
+    const stranger = await run({
+      commandName: "continuations",
+      named: { action: "drain" },
+      senderId: "100000000000000009",
+    });
+    expect(stranger.followUp).toHaveBeenCalledWith(unauthorized);
+    expect(dispatch).not.toHaveBeenCalled();
+  }),
+);
 
 it.each(["linked owner", "configured owner", "allowlisted non-owner"])(
   "passes only live owner capabilities through native plugin dispatch: %s",

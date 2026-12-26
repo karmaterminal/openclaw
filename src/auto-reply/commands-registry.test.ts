@@ -395,6 +395,24 @@ describe("commands registry", () => {
     }
   });
 
+  it.each([
+    ["/continuations", undefined],
+    ["/continuations drain", { action: "drain" }],
+    ["/continuations cancel first second", { action: "cancel", value: "first second" }],
+    [
+      "/continuations release notice agent:main:reviewed",
+      { action: "release", value: "notice agent:main:reviewed" },
+    ],
+  ])("offers /continuations natively and picks the same command as typing %s", (typed, values) => {
+    const command = chatCommand("continuations");
+    expect(nativeNameSet(listNativeCommandSpecs({ provider: "discord" }))).toContain(
+      "continuations",
+    );
+    expect(command.argsMenu).toBeUndefined();
+    expect(buildCommandTextFromArgs(command, values && { values })).toBe(typed);
+    expect(parseCommandArgs(command, typed.slice("/continuations".length))?.values).toEqual(values);
+  });
+
   it("registers fast mode as a first-class options command", () => {
     const fast = chatCommand("fast");
     expect(fast).toMatchObject({ nativeName: "fast", textAliases: ["/fast"], category: "options" });

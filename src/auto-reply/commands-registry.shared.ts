@@ -389,8 +389,26 @@ export function buildBuiltinChatCommands(
       {
         activeRunSafe: true,
         modelIndependent: "always",
-        nativeName: false,
-        acceptsArgs: true,
+        args: [
+          defineCommandArgument("action", "What to do. Lists queued work if left out", {
+            choices: [
+              "list",
+              "cancel",
+              "reconcile",
+              "drain",
+              "held",
+              "inspect",
+              "audit",
+              "release",
+              "drop",
+              "re-elect",
+              "dispose-op",
+            ],
+          }),
+          defineCommandArgument("value", "IDs from the list, and a destination for release", {
+            captureRemaining: true,
+          }),
+        ],
       },
     ),
     defineBuiltinCommand("acp", "Manage ACP sessions and runtime options.", "management", "power", {

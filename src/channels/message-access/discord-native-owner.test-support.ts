@@ -25,14 +25,17 @@ beforeAll(async () => {
   );
 });
 
-function createInteraction(options: { senderId?: string; argument?: string } = {}) {
+function createInteraction(
+  options: { senderId?: string; argument?: string; named?: Record<string, string> } = {},
+) {
   return {
     user: { id: options.senderId ?? "123456789012345678", username: "ada", globalName: "Ada" },
     channel: { type: 0, id: "234567890123456789" },
     guild: { id: "345678901234567890", name: "Test Guild" },
     rawData: { id: "interaction-1", member: { roles: [] } },
     options: {
-      getString: () => options.argument ?? null,
+      getString: (name: string) =>
+        options.named ? (options.named[name] ?? null) : (options.argument ?? null),
       getNumber: () => null,
       getBoolean: () => null,
     },
@@ -123,6 +126,7 @@ async function createFixture(state: OpenClawTestState) {
       senderId?: string;
       commandName?: string;
       argument?: string;
+      named?: Record<string, string>;
       pluginCommand?: PluginCommandNativeCandidate;
     } = {},
   ) => {
