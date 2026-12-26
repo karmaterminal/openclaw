@@ -14,6 +14,7 @@ export const MESSAGE_FIELD_LABELS: Record<string, string> = {
   "messages.groupChat.mentionPatterns": "Group Mention Patterns",
   "messages.groupChat.historyLimit": "Group History Limit",
   "messages.groupChat.unmentionedInbound": "Group Unmentioned Inbound",
+  "messages.groupChat.ownerQueueProtectionAccounts": "Owner Queue Protection Accounts",
   "messages.groupChat.visibleReplies": "Group Visible Replies",
   "messages.groupChat.providerErrorDetails": "Group Provider Error Details",
   "messages.queue": "Inbound Queue",

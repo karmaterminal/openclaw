@@ -517,7 +517,7 @@ export const AgentEntrySchema = AgentEntryBaseSchema.extend({
     })
     .optional(),
   groupChat: GroupChatSchema.unwrap()
-    .omit({ visibleReplies: true, providerErrorDetails: true })
+    .omit({ visibleReplies: true, providerErrorDetails: true, ownerQueueProtectionAccounts: true })
     .optional(),
   sandbox: AgentSandboxSchema,
   tools: AgentToolsSchema,

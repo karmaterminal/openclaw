@@ -22,6 +22,7 @@ import {
   findSessionControllerSourceMailbox,
 } from "../../../sessions/session-controller.mailbox.js";
 import { applyQueueDropPolicy, countPendingQueueItems } from "../../../utils/queue-helpers.js";
+import { isSenderInOwnerAllowFromList } from "../../command-owner-facts.js";
 import {
   capturePendingGroupHistory,
   carryPendingGroupHistory,
@@ -35,6 +36,7 @@ import {
   admitFollowupRunLifecycle,
   completeFollowupRunLifecycle,
   markFollowupRunEnqueued,
+  releaseBeforeTurnAdoptionRetry,
 } from "./lifecycle.js";
 import { followupSourceRunners, getExistingFollowupQueue, getFollowupQueue } from "./state.js";
 import {
@@ -95,7 +97,7 @@ export function enqueueFollowupRun(
     run.disableCollectBatching = true;
     run.protectFromQueueOverflow = true;
   }
-  if (options.position === "front") {
+  if (options.position === "front" || isConfiguredOwnerAccountRoomEvent(run)) {
     run.protectFromQueueOverflow = true;
   }
   const messageId = dedupeMode !== "none" ? normalizeOptionalString(run.messageId) : undefined;
@@ -201,13 +203,11 @@ export function enqueueFollowupRun(
       });
       const lifecycle = run.turnAdoptionLifecycle;
       if (lifecycle) {
-        const onAbandoned = lifecycle.onAbandoned;
-        lifecycle.onAbandoned = () => {
+        releaseBeforeTurnAdoptionRetry(lifecycle, () => {
           if (mailbox.recentSources.get(recentMessageIdKey)?.inputInstance === inputInstance) {
             mailbox.recentSources.delete(recentMessageIdKey);
           }
-          return onAbandoned?.();
-        };
+        });
         const onDropped = lifecycle.onDropped;
         if (onDropped) {
           lifecycle.onDropped = (reason) => {
@@ -265,6 +265,11 @@ function settleFollowupQueueRefusal(
   queue: ReturnType<typeof getFollowupQueue>,
   run: FollowupRun,
 ): void {
+  if (isConfiguredOwnerAccountRoomEvent(run)) {
+    run.onQueueDisposition?.("queue-cap");
+    completeFollowupRunLifecycle(run, "backpressure");
+    return;
+  }
   let protectedPendingCount = 0;
   for (const item of queue.items) {
     if (!queue.inFlight.has(item) && item.protectFromQueueOverflow === true) {
@@ -280,6 +285,31 @@ function settleFollowupQueueRefusal(
   completeFollowupRunLifecycle(
     run,
     reason === "queue-cap-new" ? { kind: "dropped", reason } : undefined,
+  );
+}
+
+const OWNER_ACCOUNT_PROVENANCE_CHANNELS: ReadonlySet<string> = new Set([
+  "discord",
+  "slack",
+  "telegram",
+]);
+
+function isConfiguredOwnerAccountRoomEvent(run: FollowupRun): boolean {
+  const execution = run.run;
+  return (
+    run.currentInboundEventKind === "room_event" &&
+    execution.senderAccountVerified === true &&
+    OWNER_ACCOUNT_PROVENANCE_CHANNELS.has(execution.messageProvider ?? "") &&
+    isSenderInOwnerAllowFromList(
+      execution.config,
+      {
+        channel: execution.messageProvider,
+        accountId: execution.agentAccountId,
+        senderId: execution.senderId,
+        senderE164: execution.senderE164,
+      },
+      execution.config.messages?.groupChat?.ownerQueueProtectionAccounts ?? [],
+    )
   );
 }
 

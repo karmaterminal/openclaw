@@ -75,6 +75,24 @@ Discarded messages are not replayed. Optional room events that nobody addressed 
 the agent are dropped before user requests. With `summarize`, a pending turn in the
 same room gets short previews of up to 20 of them as background context.
 
+### Protect an owner's room messages
+
+| Key                                               | Type     | Default | Meaning                                                                                         |
+| ------------------------------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `messages.groupChat.ownerQueueProtectionAccounts` | string[] | unset   | Channel-prefixed account IDs whose unmentioned room messages are protected from queue overflow. |
+
+For example, set `messages.groupChat.ownerQueueProtectionAccounts` to
+`["discord:123456789012345678"]`. Only Discord, Slack, and Telegram support this
+protection, and only for messages verified as the account's own posts. Bot and app
+accounts, webhooks, relays, and proxies are not protected. Wildcards and duplicate
+IDs are rejected. This setting is global; agents cannot override it.
+
+Listed room messages wait for capacity rather than being discarded under any
+`drop` policy. Durable intake retries with backoff without charging a failed
+attempt for a full queue, even after 24 hours. Mentions and other addressed
+requests retain their ordinary queue policy. Listing an account grants no command
+permissions, and command-owner permissions alone grant no queue protection.
+
 ## Per-session overrides
 
 - `/queue <steer|followup|collect|interrupt>` as a standalone message sets the mode for this session.

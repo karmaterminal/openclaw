@@ -49,6 +49,7 @@ import type { DiscordMediaInfo } from "./message-media.js";
 import { formatDiscordMessageHistoryText, resolveDiscordMessageText } from "./message-text.js";
 import { buildDirectLabel, buildGuildLabel, resolveReplyContext } from "./reply-context.js";
 import { buildDiscordRoutePeer } from "./route-resolution.js";
+import { isDiscordAccountOwnPost } from "./sender-identity.js";
 import { resolveDiscordAutoThreadReplyPlan, resolveDiscordThreadStarter } from "./threading.js";
 import {
   DISCORD_ATTACHMENT_IDLE_TIMEOUT_MS,
@@ -460,6 +461,7 @@ export async function buildDiscordMessageProcessContext(params: {
       roles: memberRoleIds,
       displayLabel: senderLabel,
       isBot: author.bot && !sender.isPluralKit ? true : undefined,
+      accountVerified: isDiscordAccountOwnPost(author, message) ? true : undefined,
     },
     conversation: {
       kind: isGroupDm ? "group" : isDirectMessage ? "direct" : "channel",

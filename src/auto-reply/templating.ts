@@ -254,6 +254,7 @@ export type MsgContext = Partial<CanonicalInboundText> & {
   SenderE164?: string;
   SenderIsBot?: boolean;
   SenderIsSelf?: boolean;
+  SenderAccountVerified?: true;
   Timestamp?: number;
   LocationLat?: number;
   LocationLon?: number;
