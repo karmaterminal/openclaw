@@ -18,6 +18,7 @@ import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { ensureLocal, getRequired } from "../gateway/worker-environments/placement-row-codec.js";
 import { resolvePlacementIdentity } from "../gateway/worker-environments/worker-turn-admission.js";
 import { rotateAgentEventLifecycleGeneration } from "../infra/agent-events.js";
+import { AGENT_CONTINUATION_LINEAGE_TABLES } from "../state/openclaw-agent-continuation-lineage-schema.js";
 import { withAgentDatabaseMaintenanceLease } from "../state/openclaw-agent-db-maintenance-lease.js";
 import { migrateOpenClawAgentDatabaseForMaintenance } from "../state/openclaw-agent-db-maintenance.js";
 import {
@@ -290,12 +291,18 @@ describe("Doctor canonical pending-input repair", () => {
       });
       {
         using old = new DatabaseSync(filename);
-        // Continuation (karmaterminal): upstream's 42 has no recipient-authority table
-        // (AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION).
+        // Continuation (karmaterminal): upstream's 42 has no recipient-authority, lineage or
+        // transcript-report tables, and the seat bridge refuses a 42 that holds the last two.
+        for (const table of AGENT_CONTINUATION_LINEAGE_TABLES.toReversed()) {
+          old.exec(`DROP TABLE ${table}`);
+        }
         if (tableHasColumn(old, "schema_meta", "min_reader")) {
           old.exec("ALTER TABLE schema_meta DROP COLUMN min_reader");
         }
         old.exec(`
+          ALTER TABLE session_nodes DROP COLUMN owner_lineage_id;
+          DROP TABLE transcript_report_run_coverage;
+          DROP TABLE transcript_report_runs;
           DROP TABLE session_recipient_authority;
           ALTER TABLE session_members DROP COLUMN access;
           ALTER TABLE session_pending_inputs DROP COLUMN end_cause;

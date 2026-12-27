@@ -428,7 +428,7 @@ describe("participant identity migration", () => {
   );
 
   it.each(["covenant", "upstream"] as const)(
-    "converges the %s physical v18 lineage to the exact v20 schema",
+    "converges the upstream v18 and refuses the covenant one: %s",
     async (lineage) => {
       await withOpenClawTestState({ scenario: "minimal" }, async (state) => {
         const validKey = `${sessionKey}:${lineage}:valid`;
@@ -470,6 +470,20 @@ describe("participant identity migration", () => {
           env: state.env,
         };
         try {
+          // Continuation (karmaterminal): the seat bridge can't tell where an 18 with recipient
+          // authority came from, so it refuses one with or without maintenance.
+          if (lineage === "covenant") {
+            expect(() => ensureOpenClawAgentDatabaseSchema(database, options)).toThrow(
+              /origin cannot be told/u,
+            );
+            await expect(
+              withAgentDatabaseMaintenanceLease({ env: state.env }, async () =>
+                ensureOpenClawAgentDatabaseSchema(database, options),
+              ),
+            ).rejects.toThrow(/origin cannot be told/u);
+            expect(fs.readFileSync(databasePath)).toEqual(beforeRefusal);
+            return;
+          }
           expect(() => ensureOpenClawAgentDatabaseSchema(database, options)).toThrow(
             /maintenance/iu,
           );
