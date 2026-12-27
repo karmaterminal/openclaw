@@ -559,7 +559,7 @@ it("redelivers the owner's room message refused at a full protected cap, spendin
       expect(resolver).toHaveBeenCalledTimes(3);
     } finally {
       drain.dispose();
-      clearSessionQueues([key]);
+      clearSessionQueues([key], "reset");
     }
   });
 });
