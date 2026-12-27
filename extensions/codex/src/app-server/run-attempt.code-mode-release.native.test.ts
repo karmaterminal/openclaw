@@ -140,11 +140,7 @@ describe("the next turn after a final send inside a Code Mode script", () => {
       const output = items.find(
         (item) => item.call_id === CELL && item.type === "custom_tool_call_output",
       );
-      const marker = items.find((item) => JSON.stringify(item).includes("<turn_aborted>"));
-      console.log(
-        "PROBE",
-        JSON.stringify({ requests: upstream.bodies.length, output, marker }, null, 2),
-      );
+      console.log("requests", upstream.bodies.length, "output", JSON.stringify(output));
       expect(echoTool.execute).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(output)).toContain("message-id-42");
     } finally {
