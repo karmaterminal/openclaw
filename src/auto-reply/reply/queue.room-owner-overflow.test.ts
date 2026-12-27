@@ -369,11 +369,11 @@ describe("the configured owner's room message at queue capacity (#1564)", () => 
 });
 
 describe("a room message retried inside the mailbox keeps exactly its admission-time protection (#1564)", () => {
-  it.each<[string, Partial<FollowupRun["run"]>, string[]]>([
-    ["the owner's message stays protected", figs, ["h1", "x2"]],
-    ["a prince's message gains no protection", prince, ["x1", "x2"]],
-    ["the owner's id without account provenance gains no protection", figsUnverified, ["x1", "x2"]],
-  ])("%s", async (_, from, kept) => {
+  it.each<[string, Partial<FollowupRun["run"]>, true | undefined]>([
+    ["the owner's message stays protected", figs, true],
+    ["a prince's message gains no protection", prince, undefined],
+    ["the owner's id without account provenance gains no protection", figsUnverified, undefined],
+  ])("%s", async (_, from, protection) => {
     const rows: Row[] = [
       { id: "h1", from },
       { id: "x1", from: sender("alice") },
@@ -384,23 +384,27 @@ describe("a room message retried inside the mailbox keeps exactly its admission-
         await harness.dispatchRows();
         const head = harness.runs.get("h1")!;
         const queue = getExistingFollowupQueue(harness.key)!;
-        let refusals = 0;
+        const refused: FollowupRun[] = [];
         scheduleFollowupDrain(harness.key, async (run) => {
-          refusals += 1;
+          refused.push(run);
           rejectQueuePreparation(run, new AgentDatabaseExecutionAdmissionClosedError("closing"));
         });
-        await vi.waitFor(() => {
-          expect(refusals).toBe(1);
-          expect(queue.claim).toBeUndefined();
-        });
+        const refusedTimes = async (count: number) => {
+          await vi.waitFor(() => {
+            expect(refused).toHaveLength(count);
+            expect(queue.claim).toBeUndefined();
+          });
+          expect(new Set(refused)).toEqual(new Set([head]));
+          expect(head.protectFromQueueOverflow).toBe(protection);
+        };
+        await refusedTimes(1);
         expect(queue.items).toEqual([head, harness.runs.get("x1")]);
         await harness.addRow({ id: "x2", from: sender("carol") });
         await harness.dispatchRows(1);
-        expect(queue.items.map((item) => item.messageId)).toEqual(kept);
-        const shed = ["h1", "x1"].find((id) => !kept.includes(id))!;
-        await settlementOf(harness, shed);
+        await refusedTimes(2);
+        expect(queue.items.map((item) => item.messageId)).toEqual(["h1", "x1", "x2"]);
         await harness.endActiveTurn();
-        expect(harness.calls).toEqual(kept.map((id) => harness.runs.get(id)));
+        expect(harness.calls).toEqual(["h1", "x1", "x2"].map((id) => harness.runs.get(id)));
         await expectSettledOnce(harness, ["h1", "x1", "x2"]);
       },
       { settings: { mode: "followup", cap: 2 } },
