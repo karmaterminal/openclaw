@@ -140,6 +140,8 @@ export type FollowupRunPayload = ReplyCallbackCustodyBinding & {
     senderName?: string;
     senderUsername?: string;
     senderE164?: string;
+    senderIsBot?: boolean;
+    senderAccountVerified?: true;
     traceAuthorized?: boolean;
     traceLevelOverride?: TraceLevel;
     sessionFile: string;

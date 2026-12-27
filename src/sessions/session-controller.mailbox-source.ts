@@ -661,7 +661,7 @@ export function holdSessionControllerSourceWithdrawal(
 function notifySessionControllerSourceAbandonment(
   run: Pick<FollowupRun, "turnAdoptionLifecycle">,
   state: SessionControllerSourceCustody,
-  dropReason?: FollowupQueueDisposition,
+  disposition?: "backpressure" | { kind: "dropped"; reason: FollowupQueueDisposition },
 ): void | Promise<void> {
   const prior = state.abandonment;
   if (prior) {
@@ -673,10 +673,13 @@ function notifySessionControllerSourceAbandonment(
   const notification: NonNullable<SessionControllerSourceCustody["abandonment"]> = {};
   state.abandonment = notification;
   try {
+    const lifecycle = run.turnAdoptionLifecycle;
     const completion =
-      dropReason && run.turnAdoptionLifecycle?.onDropped
-        ? run.turnAdoptionLifecycle.onDropped(dropReason)
-        : run.turnAdoptionLifecycle?.onAbandoned?.();
+      typeof disposition === "object" && lifecycle?.onDropped
+        ? lifecycle.onDropped(disposition.reason)
+        : disposition === "backpressure" && lifecycle?.onBackpressure
+          ? lifecycle.onBackpressure()
+          : lifecycle?.onAbandoned?.();
     if (completion) {
       notification.completion = Promise.resolve(completion);
       void notification.completion.catch(() => {});
@@ -691,7 +694,7 @@ function notifySessionControllerSourceAbandonment(
 export function completeSessionControllerSourceLifecycle(
   run: Pick<FollowupRun, "turnAdoptionLifecycle" | "controllerInput" | "controllerClaim">,
   state: SessionControllerSourceCustody,
-  disposition?: "consumed" | { kind: "dropped"; reason: FollowupQueueDisposition },
+  disposition?: "consumed" | "backpressure" | { kind: "dropped"; reason: FollowupQueueDisposition },
 ): void {
   if (state.completed) {
     return;
@@ -713,11 +716,7 @@ export function completeSessionControllerSourceLifecycle(
     try {
       abandonment =
         disposition !== "consumed" && !state.adopted
-          ? notifySessionControllerSourceAbandonment(
-              run,
-              state,
-              typeof disposition === "object" ? disposition.reason : undefined,
-            )
+          ? notifySessionControllerSourceAbandonment(run, state, disposition)
           : undefined;
     } catch (error) {
       return afterFailure(error);

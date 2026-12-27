@@ -24,7 +24,10 @@ import {
   submitSessionControllerInput,
 } from "../../../sessions/session-controller.mailbox.js";
 import { REALTIME_VOICE_AGENT_CONSULT_TOOL_NAME } from "../../../talk/agent-consult-tool.js";
-import type { FollowupQueueDisposition } from "../../get-reply-options.types.js";
+import type {
+  FollowupQueueDisposition,
+  TurnAdoptionLifecycle,
+} from "../../get-reply-options.types.js";
 import { replyCallbackCustody } from "../reply-callback-custody.js";
 import type { ReplyOperationRunState } from "../reply-operation-run-state.js";
 import {
@@ -314,9 +317,27 @@ export async function admitFollowupRunLifecycle(
   }
 }
 
+export function releaseBeforeTurnAdoptionRetry(
+  lifecycle: TurnAdoptionLifecycle,
+  release: () => void,
+): void {
+  const onAbandoned = lifecycle.onAbandoned;
+  lifecycle.onAbandoned = () => {
+    release();
+    return onAbandoned?.();
+  };
+  const onBackpressure = lifecycle.onBackpressure;
+  if (onBackpressure) {
+    lifecycle.onBackpressure = () => {
+      release();
+      return onBackpressure();
+    };
+  }
+}
+
 export function completeFollowupRunLifecycle(
   run: FollowupRun | FollowupLifecycleSource,
-  disposition?: "consumed" | { kind: "dropped"; reason: FollowupQueueDisposition },
+  disposition?: "consumed" | "backpressure" | { kind: "dropped"; reason: FollowupQueueDisposition },
 ): void {
   const state = custody(run);
   if (!state.completed && disposition === "consumed") {

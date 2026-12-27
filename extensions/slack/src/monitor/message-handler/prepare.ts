@@ -1138,6 +1138,10 @@ export async function prepareSlackMessage(params: {
       name: senderName,
       displayLabel: senderName,
       isBot: isBotMessage || undefined,
+      accountVerified:
+        opts.senderAuthentication === "verified" && message.user && !isBotMessage
+          ? true
+          : undefined,
     },
     conversation: {
       kind: chatType,

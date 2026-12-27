@@ -621,6 +621,8 @@ export async function executePreparedReplyRun(
       senderName: normalizeOptionalString(sessionCtx.SenderName),
       senderUsername: normalizeOptionalString(sessionCtx.SenderUsername),
       senderE164: normalizeOptionalString(sessionCtx.SenderE164),
+      senderIsBot: sessionCtx.SenderIsBot,
+      senderAccountVerified: sessionCtx.SenderAccountVerified,
       senderIsOwner,
       gitContributorProfileId: getRequesterProfile(ctx)?.id ?? readSessionInputProfileId(ctx),
       mcpRequesterProfileId:
