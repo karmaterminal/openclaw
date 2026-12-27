@@ -1,5 +1,6 @@
 import { recordChannelActivity } from "openclaw/plugin-sdk/channel-activity-runtime";
 import type { buildChannelInboundEventContext } from "openclaw/plugin-sdk/channel-inbound";
+import { bindIngressLifecycleToReplyOptions } from "openclaw/plugin-sdk/channel-outbound";
 import type { OpenClawConfig, TelegramAccountConfig } from "openclaw/plugin-sdk/config-contracts";
 import { upsertChannelPairingRequest } from "openclaw/plugin-sdk/conversation-runtime";
 import { resolvePromptHistoryLimit } from "openclaw/plugin-sdk/number-runtime";
@@ -325,8 +326,21 @@ export const createTelegramMessageProcessor = (
           turnAbortSignals.length === 1
             ? participant.abortSignal
             : AbortSignal.any(turnAbortSignals);
+        const { onBackpressure } = bindIngressLifecycleToReplyOptions({
+          abortSignal: turnAbortSignal,
+          onAdopted: () => {},
+          onDeferred: () => {},
+          onAdoptionFinalizing: () => {},
+          onAbandoned: () => {},
+          onFailed: async (error) => {
+            if (!adopted) {
+              await settle({ kind: "failed-retryable", error }, "terminal");
+            }
+          },
+        }).turnAdoptionLifecycle;
         const result = await runTelegramDispatch({
           admission: "exclusive",
+          onBackpressure,
           readQueuedEdit: context.ctxPayload.CommandSource ? undefined : turnContext.readQueuedEdit,
           abortSignal: turnAbortSignal,
           ...bindReplyInputLane(
