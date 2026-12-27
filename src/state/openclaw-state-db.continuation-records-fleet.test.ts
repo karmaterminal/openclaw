@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { requireNodeSqlite } from "../infra/node-sqlite.js";
 import { parseSqliteTableDefinition } from "../infra/sqlite-schema-contract-assembly.js";
+import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import {
   closeOpenClawStateDatabaseForTest,
   openOpenClawStateDatabase,
@@ -110,7 +111,9 @@ describe("continuation_records written by an earlier continuation build", () => 
     );
 
     const { db } = openOpenClawStateDatabase({ env });
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 43 });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({
+      user_version: OPENCLAW_STATE_SCHEMA_VERSION,
+    });
     expect(
       db
         .prepare(
