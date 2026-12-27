@@ -36,6 +36,7 @@ import { createAgentSession } from "../sessions/sdk.js";
 import { sessionManagerReadTranscriptBranch } from "../sessions/session-manager-view-types.js";
 import { SessionManager } from "../sessions/session-manager.js";
 import { setSessionModelUsageSink } from "../sessions/session-model-usage.js";
+import { isSovereignPromptAgent } from "../sovereign-prompts/runtime.js";
 import { normalizeUsage, type UsageLike } from "../usage.js";
 import { resolveCompactionFailure } from "./compact-reasons.js";
 import {
@@ -146,12 +147,19 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
       workspaceDir: effectiveWorkspace,
       apiRegistry: getModelRegistryRuntime(modelRegistry).apiRegistry,
     });
-    // Rebuilding a replaced prompt would reintroduce excluded workspace files.
-    const initialSystemPromptText =
-      accountingRecorder?.readOverflowSystemPrompt?.(
-        effectiveModel,
-        runtime.apiKeyInfo.profileId,
-      ) ?? (await buildSystemPromptText());
+    // Rebuilding a replaced prompt would reintroduce excluded workspace files. The reused text
+    // carries no sovereign spans, so a sovereign prompt agent always renders its own.
+    const reusedSystemPromptText = isSovereignPromptAgent(params.config, sessionAgentId)
+      ? undefined
+      : accountingRecorder?.readOverflowSystemPrompt?.(
+          effectiveModel,
+          runtime.apiKeyInfo.profileId,
+        );
+    // Rendered once: every attempt and transport below carries this render's sovereign spans.
+    const { text: initialSystemPromptText, sovereignSpans } =
+      reusedSystemPromptText == null
+        ? await buildSystemPromptText()
+        : { text: reusedSystemPromptText, sovereignSpans: undefined };
     const sessionManager = guardSessionManager(
       memoryTranscript?.sessionManager ??
         (await SessionManager.openAsync(
@@ -284,6 +292,7 @@ export async function executePreparedCompactionSession(runtime: PreparedCompacti
           thinking.providerThinkingLevel,
           providerStreamFn,
           session,
+          sovereignSpans,
         );
         const diagnostics = startCompactionDiagnosticStream(
           runtime,

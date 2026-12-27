@@ -113,6 +113,7 @@ export type ResolvedAgentConfig = {
   embeddedAgent?: AgentEntry["embeddedAgent"];
   sandbox?: AgentEntry["sandbox"];
   tools?: AgentEntry["tools"];
+  sovereignPrompts?: AgentEntry["sovereignPrompts"];
 };
 
 export function resolveAgentModelConfigForRuntime(
@@ -480,6 +481,7 @@ export function resolveAgentConfig(
     embeddedAgent: entry.embeddedAgent,
     sandbox: entry.sandbox,
     tools: entry.tools,
+    sovereignPrompts: entry.sovereignPrompts,
   };
 }
 

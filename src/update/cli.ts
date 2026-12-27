@@ -42,7 +42,7 @@ import { runCommandWithTimeout } from "../process/exec.js";
 import { defaultRuntime } from "../runtime.js";
 import { isSecretResolutionError } from "../secrets/resolve-errors.js";
 import { releaseOpenClawStateDatabaseCustody } from "../state/openclaw-state-db-cache.js";
-import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-admission.js";
 import { scheduleAbsoluteDeadline } from "../utils/absolute-deadline.js";
 import { VERSION } from "../version.js";
 import { markForwarding } from "./attach-launcher.js";
@@ -98,10 +98,7 @@ async function callGatewayBeforeDeadline<T>(
       },
     });
   } catch (error) {
-    if (controller.signal.aborted && isAbortError(error)) {
-      throw deadline.expired;
-    }
-    throw error;
+    throw controller.signal.aborted && isAbortError(error) ? deadline.expired : error;
   } finally {
     cancelDeadline();
   }
@@ -223,14 +220,10 @@ async function delegateInstalledPackageUpdate(
         `The installed CLI could not be attached to the resident launcher: ${formatErrorMessage(error)}. It remains a separate CLI.`,
       ),
     );
-  }
-  if (action && !installedTarget) {
-    if (!sameBuild && order !== -1) {
-      notice(
-        `CLI and active release have different or unknown builds. Run: ${formatCliCommand("openclaw update")}`,
-      );
-    }
-    return false;
+  } else if (action && !installedTarget) {
+    notice(
+      `CLI and active release have different or unknown builds. Run: ${formatCliCommand("openclaw update")}`,
+    );
   }
   if (installedTarget) {
     if (rolledBackBuildId && rolledBackBuildId === frontend.buildId) {
@@ -244,6 +237,8 @@ async function delegateInstalledPackageUpdate(
         ? `Applying the installed OpenClaw ${frontend.version} before starting the Gateway.`
         : `Applying the installed OpenClaw ${frontend.version}. The selected Gateway release is ${frontend.selectedVersion} while checks run.`,
     );
+  } else if (action) {
+    return false;
   }
   const tag = installedTarget ?? opts.tag;
   const argv = [
@@ -748,7 +743,6 @@ async function updateWithoutGateway(
   installStatus: () => ReturnType<typeof resolveStartupInstallStatus>,
   hooks: Pick<Parameters<typeof prepareUpdate>[0], "onProgress" | "admitTarget" | "restoreChannel">,
 ) {
-  assertNoPendingHistoricalUpgradePlanHold(process.env);
   requireUpdateBudget(deadline);
   if (opts.firstDevSwitch) {
     opts.firstDevSwitch.assertOptions?.();

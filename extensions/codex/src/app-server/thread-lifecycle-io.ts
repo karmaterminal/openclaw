@@ -24,7 +24,6 @@ import {
   attestCodexThreadToolSurface,
   discardUnattestedCodexPluginThread,
 } from "./plugin-thread-attestation.js";
-import type { CodexPluginThreadConfig } from "./plugin-thread-config.js";
 import {
   assertCodexThreadAcceptsDirectInput,
   assertCodexThreadStartResponse,
@@ -41,11 +40,20 @@ import {
 } from "./rpc-error.js";
 import type { CodexAppServerThreadBinding } from "./session-binding.js";
 import { getCurrentSharedClientEntry } from "./shared-client-lifecycle.js";
+import {
+  checkCodexPolicyRefresh,
+  checkCodexThreadHandoff,
+  recordCodexThreadLoad,
+} from "./sovereign-handoff.js";
 import { buildContextEngineBinding } from "./thread-context-engine.js";
 import {
   fingerprintCodexThreadConfig,
   readActiveCodexTurnIdsFromResume,
 } from "./thread-fingerprints.js";
+import type {
+  CodexResumeThreadContext,
+  CodexStartThreadContext,
+} from "./thread-lifecycle-contexts.js";
 import {
   CodexThreadArchivedError,
   CodexThreadBindingConflictError,
@@ -58,13 +66,11 @@ import {
   prepareCodexThreadFinalConfigPatch,
   resolveCodexThreadAgentDir,
   withCodexThreadWriteCurrent,
-  type CodexThreadRequestContext,
 } from "./thread-lifecycle-preflight.js";
 import { recordCodexThreadReady } from "./thread-lifecycle-timing.js";
 import type {
   CodexAppServerThreadLifecycleBinding,
   CodexStartOrResumeThreadParams,
-  CodexThreadFinalConfigPatchResult,
   CodexThreadResumePreparation,
 } from "./thread-lifecycle-types.js";
 import { resolveCodexAppServerModelProvider } from "./thread-model-selection.js";
@@ -80,26 +86,6 @@ import {
 } from "./thread-restricted-resume.js";
 import { resumeCodexAppServerThread } from "./thread-resume.js";
 import { hasCodexAppServerSiblingRouteWork } from "./turn-router.js";
-
-export type CodexResumeThreadContext = CodexThreadRequestContext & {
-  binding: CodexAppServerThreadBinding;
-  requireRestrictedThreadConfigFingerprint?: boolean;
-  stageBindingReplacement: (operation: string) => void;
-  prebuiltPluginThreadConfig?: CodexPluginThreadConfig;
-  buildLoadedPluginThreadConfig?: (
-    binding: CodexAppServerThreadBinding,
-  ) => Promise<CodexPluginThreadConfig | undefined>;
-  prebuiltFinalConfigPatch?: CodexThreadFinalConfigPatchResult;
-  prepareResume: () => Promise<CodexThreadResumePreparation>;
-  releaseRetainedThread: (assertCurrent: () => void) => Promise<boolean>;
-};
-
-export type CodexStartThreadContext = CodexThreadRequestContext & {
-  prebuiltPluginThreadConfig?: CodexPluginThreadConfig;
-  preserveExistingBinding: boolean;
-  rotatedContextEngineBinding: boolean;
-  replacementPredecessor?: CodexAppServerThreadBinding;
-};
 
 export async function resumeExistingCodexThread(
   params: CodexStartOrResumeThreadParams,
@@ -187,6 +173,9 @@ export async function resumeExistingCodexThread(
     const resumeParams = await lifecycleTiming.measure("thread-resume-params", () =>
       context.buildResumeParams(promptBinding, authProfileId, resumeConfig),
     );
+    // A request base outranks the rollout's (codex-rs core/src/session/mod.rs), so a cold
+    // resume runs on what this request hands; it is checked before anything is written.
+    const sovereignReceipt = checkCodexThreadHandoff(params.params, "thread/resume", resumeParams);
     if (!isRestrictedThreadConfigCompatible(params, context, resumeParams, authProfileId)) {
       stageBindingReplacement("rotating changed restricted thread configuration");
       return undefined;
@@ -313,6 +302,7 @@ export async function resumeExistingCodexThread(
         threadId: resumeBinding.threadId,
         developerInstructions: resumeParams.developerInstructions,
         managedCollaboration,
+        assertInstructions: (text) => checkCodexPolicyRefresh(params.params, resumeParams, text),
         timeoutMs: params.appServer.requestTimeoutMs,
         signal: params.signal,
         assertCurrent: assertHandoffCurrent,
@@ -320,6 +310,7 @@ export async function resumeExistingCodexThread(
       });
     }
     policyOutcome = "acknowledged";
+    recordCodexThreadLoad(params.client, resumeBinding.threadId, sovereignReceipt);
     assertHandoffCurrent();
     const resumePatch = {
       clientId: params.client.getInstanceId(),
@@ -400,6 +391,7 @@ export async function resumeExistingCodexThread(
         params,
       ),
       liveThreadEphemeralPolicy: createCodexPersistentThreadPolicy(params.refreshableInstructions),
+      ...(sovereignReceipt ? { sovereignReceipt } : {}),
       preparedOpenClawBaseInstructions: context.resolveOpenClawBaseInstructions(promptBinding),
       preparedInstructionSources:
         params.environmentSelection ||
@@ -553,6 +545,8 @@ export async function startFreshCodexThread(
         restrictedToolSurfaceInheritedMcpServerNames,
       }),
   );
+  // Checked against the spans of the render that built it, before anything is written.
+  const sovereignReceipt = checkCodexThreadHandoff(params.params, "thread/start", startParams);
   const requestModelProvider =
     typeof startParams.modelProvider === "string" && startParams.modelProvider.trim()
       ? startParams.modelProvider
@@ -583,6 +577,7 @@ export async function startFreshCodexThread(
   });
   const response = assertCodexThreadStartResponse(threadStartResponse);
   recordThreadSettings(params.client, response.thread.id, startParams, params.nativeConfig);
+  recordCodexThreadLoad(params.client, response.thread.id, sovereignReceipt);
   const provisionalAppIds = pluginThreadConfig?.provisionalAppIds;
   const rejectUncommittedThread = async (cause: unknown): Promise<never> => {
     const cleanupConfirmed = await discardUnattestedCodexPluginThread({
@@ -739,6 +734,7 @@ export async function startFreshCodexThread(
     modelProvider:
       response.modelProvider ?? requestModelProvider ?? startModelProvider ?? modelProvider,
     preparedOpenClawBaseInstructions: baseInstructions,
+    ...(sovereignReceipt ? { sovereignReceipt } : {}),
     liveThreadEphemeralPolicy: startParams.ephemeral
       ? createCodexEphemeralThreadPolicy(
           {

@@ -1646,6 +1646,7 @@ describe("warm text compaction at the request boundary", () => {
         f.session.agent.streamFn!,
         { sessionId: f.session.sessionId },
         "turn",
+        undefined,
       );
       replies = ["length", "summary", "tool", "done"];
       await f.submit();
@@ -1952,6 +1953,7 @@ describe("warm text compaction at the request boundary", () => {
           wrapped,
           { sessionId: f.session.sessionId },
           "turn",
+          undefined,
         );
         replies = ["summary"];
         await expect(f.prepareRequest(10_001, { maxTokens })).rejects.toMatchObject({

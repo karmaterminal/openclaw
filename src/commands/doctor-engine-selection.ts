@@ -12,7 +12,7 @@ import { showDoctorIntro, showDoctorOutro } from "../flows/doctor-health-startup
 import { isTruthyEnvValue } from "../infra/env.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { defaultRuntime, writeRuntimeJson } from "../runtime.js";
-import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-admission.js";
 import { prepareDoctorConfigRecovery } from "./doctor-config-preflight-legacy-config.js";
 import { formatDoctorLintFailure } from "./doctor-lint-output.js";
 import { sanitizeDoctorNote } from "./doctor/emit-notes.js";
