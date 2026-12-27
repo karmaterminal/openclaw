@@ -24,8 +24,8 @@ import { assertOpenClawAgentDatabaseOwner } from "../state/openclaw-agent-db-mai
 import {
   assertAgentSchemaVersion,
   assertSupportedAgentSchemaVersion,
-  getOpenClawAgentMigrationSchema,
 } from "../state/openclaw-agent-db-schema-helpers.js";
+import { getAgentOriginSchema } from "../state/openclaw-seat-lineage-bridge.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "../state/openclaw-state-db-contract.js";
 import {
   getOpenClawStateReplaySchema,
@@ -471,7 +471,7 @@ function validateRestoredOwner(
     assertAgentSchemaVersion(
       database,
       { agentId: identity.agentId, pathname: databasePath, version: userVersion },
-      getOpenClawAgentMigrationSchema(userVersion),
+      getAgentOriginSchema(database, userVersion),
     );
   } else {
     assertSupportedStateSchemaVersion(database, databasePath);
@@ -653,7 +653,7 @@ export async function restoreGitBackupDirectory(params: {
       restoreIdentity.role === "global"
         ? getOpenClawStateReplaySchema(database, { includeVersionLazyAdditiveTables: false })
         : restoreIdentity.role === "agent"
-          ? getOpenClawAgentMigrationSchema(manifest.userVersion)
+          ? getAgentOriginSchema(database, manifest.userVersion)
           : undefined;
     if (
       ownerSchema &&

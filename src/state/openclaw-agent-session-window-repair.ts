@@ -18,10 +18,10 @@ import {
 import { invalidateOpenClawAgentDatabaseIntegrityBeforeMutation } from "./openclaw-agent-db-lease.js";
 import {
   assertOpenClawAgentSchemaContains,
-  getOpenClawAgentMigrationSchema,
   readExistingAgentSchemaMeta,
 } from "./openclaw-agent-db-schema-helpers.js";
 import type { DB as OpenClawAgentKyselyDatabase } from "./openclaw-agent-db.generated.js";
+import { getAgentOriginSchema } from "./openclaw-seat-lineage-bridge.js";
 import { resolveSchemaMigrationIntegrityTables } from "./schema-migration-integrity-tables.js";
 
 /** Whether an agent migration validates session_windows, so orphan windows would block it. */
@@ -74,7 +74,7 @@ export function repairSessionWindowOrphans(
   assertOpenClawAgentSchemaContains(
     database,
     pathname,
-    getOpenClawAgentMigrationSchema(schemaVersion),
+    getAgentOriginSchema(database, schemaVersion),
     "current",
     true,
   );

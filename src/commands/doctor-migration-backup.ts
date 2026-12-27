@@ -66,6 +66,7 @@ import {
 } from "../state/openclaw-agent-session-window-repair.js";
 import type { OpenClawDatabaseSchemaPreflight } from "../state/openclaw-database-preflight.types.js";
 import { readOpenClawDatabaseQuarantineFailure } from "../state/openclaw-quarantine-store.js";
+import { assertSeatOrigins } from "../state/openclaw-seat-lineage-bridge.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-db-async-lifecycle.js";
 import {
   CLIENT_CREDENTIAL_CUTOVER_SCHEMA_VERSION,
@@ -198,6 +199,9 @@ export async function backupDoctorMigrationDatabases(params: {
       return input ? [[pathname, input] as const] : [];
     }),
   );
+  if (postgresPaths.size === 0) {
+    assertSeatOrigins(sharedPath, [...params.pendingDatabasePaths, ...params.databasePaths]);
+  }
   if (postgresPaths.size === 0 && params.sqliteAuthority) {
     return backupDoctorSqliteDatabases({
       env: params.env,

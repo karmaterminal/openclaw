@@ -33,6 +33,7 @@ import {
 import { getAsyncWorkSignal } from "../shared/async-work-scope.js";
 import { hasPreJournalStateSchema } from "./agent-deletion-journal-history.js";
 import { clearOpenClawDatabaseQuarantine } from "./openclaw-quarantine-store.js";
+import { assertSeatOriginsBeforeStateUpgrade } from "./openclaw-seat-lineage-bridge.js";
 import { publishStateRuntimeSchemaAdmission } from "./openclaw-state-db-admission.js";
 import { repairAuditEventsSchema } from "./openclaw-state-db-audit-migration.js";
 import { clearOpenClawStateDatabaseOpenFailure } from "./openclaw-state-db-cache.js";
@@ -233,6 +234,7 @@ function* repairOpenedStateSchemaSteps(
     try {
       assertWriteAllowed();
       assertCanonicalAgentDatabasesPrimaryKey(db, pathname);
+      assertSeatOriginsBeforeStateUpgrade(db, readStateSchemaContentVersion(db));
     } finally {
       closeReadAdmission?.();
     }

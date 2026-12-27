@@ -141,6 +141,7 @@ import {
 import { migrateAgentWriteLayoutInTransaction } from "./openclaw-agent-write-layout-migration.js";
 import { readOpenClawDatabaseQuarantineFailure } from "./openclaw-quarantine-store.js";
 import { agentReaderFloor } from "./openclaw-schema-versions.js";
+import { assertSeatAgentOrigin, readAgentOriginVersion } from "./openclaw-seat-lineage-bridge.js";
 import { getOpenClawDatabaseMaintenanceScope } from "./openclaw-state-db-async-lifecycle.js";
 import { tableExists } from "./openclaw-state-db-schema-helpers.js";
 import { normalizeSqliteText } from "./openclaw-state-db-schema-repair.js";
@@ -267,7 +268,7 @@ function ensureAgentSchema(
         tableExists(db, "session_recipient_authority");
       const effectivePreviousVersion = isLegacyForkV42WithRecipientAuthority
         ? AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION
-        : previousVersion;
+        : readAgentOriginVersion(db, previousVersion);
       const crossesVersion = (version: number) =>
         !isEmptyDatabase && effectivePreviousVersion < version && targetVersion >= version;
       const requiresCanonicalWriterMigration = crossesVersion(
@@ -562,6 +563,7 @@ export function* ensureOpenClawAgentDatabaseSchemaSteps(
     revokeSqliteDatabaseAdmissions(db);
   }
   const foundVersion = readSqliteUserVersion(db);
+  assertSeatAgentOrigin(db, pathname, foundVersion);
   // Without a requested check, a store recorded as damaged waits for checked Doctor recovery
   // before any migration write, including text normalization.
   const quarantined =
