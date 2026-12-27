@@ -30,6 +30,7 @@ import type { CronJob } from "../../cron/types.js";
 import { retireSessionControllerSourceCancellation } from "../../sessions/session-controller.mailbox.js";
 import { requestRpcSourceCancellation } from "../../sessions/session-controller.rpc-sources.js";
 import { rpcSourceTesting } from "../../sessions/session-lifecycle-admission.test-support.js";
+import { AGENT_CONTINUATION_LINEAGE_TABLES } from "../../state/openclaw-agent-continuation-lineage-schema.js";
 import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../../state/openclaw-agent-db-contract.js";
 import { withAgentDatabaseMaintenanceLease } from "../../state/openclaw-agent-db-maintenance-lease.js";
 import { migrateOpenClawAgentDatabaseForMaintenance } from "../../state/openclaw-agent-db-maintenance.js";
@@ -624,9 +625,15 @@ describe("pending input read boundary", () => {
       fs.renameSync(`${filename}.previous`, filename);
       {
         using old = new DatabaseSync(filename);
-        // Continuation (karmaterminal): upstream's 42 has no recipient-authority table
-        // (AGENT_RECIPIENT_AUTHORITY_SCHEMA_VERSION).
+        // Continuation (karmaterminal): upstream's 42 has no recipient-authority, lineage or
+        // transcript-report tables, and the seat bridge refuses a 42 that holds the last two.
+        for (const table of AGENT_CONTINUATION_LINEAGE_TABLES.toReversed()) {
+          old.exec(`DROP TABLE ${table}`);
+        }
         old.exec(`
+          ALTER TABLE session_nodes DROP COLUMN owner_lineage_id;
+          DROP TABLE transcript_report_run_coverage;
+          DROP TABLE transcript_report_runs;
           DROP TABLE session_recipient_authority;
           ALTER TABLE session_members DROP COLUMN access;
           ALTER TABLE session_pending_inputs DROP COLUMN end_cause;
