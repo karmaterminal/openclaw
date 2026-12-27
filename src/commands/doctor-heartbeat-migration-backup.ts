@@ -20,6 +20,7 @@ import type { DoctorMaintenancePending } from "./doctor-maintenance-pending.js";
 import {
   backupDoctorMigrationDatabases,
   needsSharedStateMigrationBackup,
+  withPreservedReadLocations,
 } from "./doctor-migration-backup.js";
 
 export async function prepareDoctorMigrationBackups(params: {
@@ -35,9 +36,12 @@ export async function prepareDoctorMigrationBackups(params: {
   const { prepareDoctorDatabaseMigrations } = await import("./doctor-schema-migrations.js");
   const databaseTargets = await resolveMigrationDatabaseTargets(schemas);
   if (!isStatePostgres()) {
-    assertSeatOrigins(
-      resolveOpenClawStateSqlitePath(env),
-      schemas.indeterminate.flatMap((entry) => (entry.kind === "agent" ? [entry.path] : [])),
+    await withPreservedReadLocations((resolveReadLocation) =>
+      assertSeatOrigins(
+        resolveOpenClawStateSqlitePath(env),
+        schemas.indeterminate.flatMap((entry) => (entry.kind === "agent" ? [entry.path] : [])),
+        resolveReadLocation,
+      ),
     );
   }
   const backups = await measure("doctor.database-migrations", () =>

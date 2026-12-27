@@ -157,8 +157,8 @@ function assertAgentVersionMarks(db: DatabaseSync, pathname: string, version: nu
   }
 }
 
-function assertAgentOriginAt(pathname: string): void {
-  const db = openNodeSqliteDatabase(pathname, { readOnly: true });
+function assertAgentOriginAt(pathname: string, readLocation = pathname): void {
+  const db = openNodeSqliteDatabase(readLocation, { readOnly: true });
   try {
     const version = readSqliteUserVersion(db);
     assertAgentVersionMarks(db, pathname, version);
@@ -185,10 +185,17 @@ export function assertSeatOriginsBeforeStateUpgrade(db: DatabaseSync, version: n
   }
 }
 
-/** Checks every database a Doctor run can reach before it writes to any of them. */
-export function assertSeatOrigins(statePath: string, agentPaths: Iterable<string>): void {
+/**
+ * Checks every database a Doctor run can reach before it writes to any of them. A crashed store is
+ * read through the location the resolver gives, so the check leaves its files alone.
+ */
+export async function assertSeatOrigins(
+  statePath: string,
+  agentPaths: Iterable<string>,
+  resolveReadLocation: (pathname: string) => Promise<string>,
+): Promise<void> {
   if (isPresent(statePath)) {
-    const db = openNodeSqliteDatabase(statePath, { readOnly: true });
+    const db = openNodeSqliteDatabase(await resolveReadLocation(statePath), { readOnly: true });
     try {
       assertSeatStateOrigin(db, statePath, readSqliteUserVersion(db));
     } finally {
@@ -197,7 +204,7 @@ export function assertSeatOrigins(statePath: string, agentPaths: Iterable<string
   }
   for (const pathname of new Set(agentPaths)) {
     if (pathname !== statePath && isPresent(pathname)) {
-      assertAgentOriginAt(pathname);
+      assertAgentOriginAt(pathname, await resolveReadLocation(pathname));
     }
   }
 }

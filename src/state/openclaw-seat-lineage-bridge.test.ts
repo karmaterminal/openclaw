@@ -25,6 +25,7 @@ const RETIRED_INDEX = `CREATE INDEX idx_meeting_transcript_sessions_id
 const SEAT_AGENT_50 = withoutAgentTranscriptReportRuns(OPENCLAW_AGENT_SCHEMA_SQL);
 const REFUSED = /origin cannot be told/u;
 
+const inPlace = async (pathname: string) => pathname;
 const open: DatabaseSync[] = [];
 const dirs: string[] = [];
 
@@ -166,7 +167,7 @@ describe("seat lineage bridge", () => {
     expect(() => assertSeatAgentOrigin(database(sql), "agent", version)).toThrow(REFUSED);
   });
 
-  it("checks the registered agents before the shared database is upgraded", () => {
+  it("checks the registered agents before the shared database is upgraded", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "oc-seat-bridge-"));
     dirs.push(dir);
     const statePath = path.join(dir, "state", "openclaw.sqlite");
@@ -182,11 +183,11 @@ describe("seat lineage bridge", () => {
       .run(agentPath);
 
     expect(() => assertSeatOriginsBeforeStateUpgrade(state, 43)).not.toThrow();
-    expect(() => assertSeatOrigins(statePath, [agentPath])).not.toThrow();
+    await expect(assertSeatOrigins(statePath, [agentPath], inPlace)).resolves.toBeUndefined();
 
     agent.exec("DROP TABLE transcript_event_owner_lineage;");
     expect(() => assertSeatOriginsBeforeStateUpgrade(state, 43)).toThrow(REFUSED);
     expect(() => assertSeatOriginsBeforeStateUpgrade(state, 38)).toThrow(REFUSED);
-    expect(() => assertSeatOrigins(statePath, [agentPath])).toThrow(REFUSED);
+    await expect(assertSeatOrigins(statePath, [agentPath], inPlace)).rejects.toThrow(REFUSED);
   });
 });

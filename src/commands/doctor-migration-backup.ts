@@ -200,7 +200,13 @@ export async function backupDoctorMigrationDatabases(params: {
     }),
   );
   if (postgresPaths.size === 0) {
-    assertSeatOrigins(sharedPath, [...params.pendingDatabasePaths, ...params.databasePaths]);
+    await withPreservedReadLocations((resolveReadLocation) =>
+      assertSeatOrigins(
+        sharedPath,
+        [...params.pendingDatabasePaths, ...params.databasePaths],
+        resolveReadLocation,
+      ),
+    );
   }
   if (postgresPaths.size === 0 && params.sqliteAuthority) {
     return backupDoctorSqliteDatabases({
@@ -470,7 +476,7 @@ function hasUnappliedSqliteSidecar(pathname: string): boolean {
   );
 }
 
-async function withPreservedReadLocations<T>(
+export async function withPreservedReadLocations<T>(
   read: (resolveReadLocation: (pathname: string) => Promise<string>) => Promise<T>,
 ): Promise<T> {
   const prepared = new Map<string, Awaited<ReturnType<typeof prepareSqliteReadOnlyLocation>>>();

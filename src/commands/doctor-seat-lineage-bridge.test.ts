@@ -32,6 +32,8 @@ const RETIRED_INDEX = `CREATE INDEX idx_meeting_transcript_sessions_id
 const UNNORMALIZED = `CREATE TABLE loose_text(value TEXT);
   INSERT INTO loose_text VALUES (x'6b657074');`;
 
+const inPlace = async (pathname: string) => pathname;
+
 type JournalMode = "WAL" | "DELETE";
 
 function create(
@@ -232,7 +234,7 @@ describe.each(["WAL", "DELETE"] as const)("seat lineage bridge from %s mode", (j
         const locked = path.dirname(agentPath);
         fs.chmodSync(locked, 0o000);
         try {
-          expect(() => assertSeatOrigins(statePath, [agentPath])).toThrow(REFUSED);
+          await expect(assertSeatOrigins(statePath, [agentPath], inPlace)).rejects.toThrow(REFUSED);
           const db = new DatabaseSync(statePath, { readOnly: true });
           try {
             expect(() => assertSeatOriginsBeforeStateUpgrade(db, 43)).toThrow(REFUSED);
@@ -253,7 +255,7 @@ describe.each(["WAL", "DELETE"] as const)("seat lineage bridge from %s mode", (j
         }
         expect(bytes(statePath, agentPath)).toEqual(before);
         fs.rmSync(locked, { recursive: true });
-        expect(() => assertSeatOrigins(statePath, [agentPath])).not.toThrow();
+        await expect(assertSeatOrigins(statePath, [agentPath], inPlace)).resolves.toBeUndefined();
       }),
   );
 });
