@@ -42,6 +42,7 @@ import { runCommandWithTimeout } from "../process/exec.js";
 import { defaultRuntime } from "../runtime.js";
 import { isSecretResolutionError } from "../secrets/resolve-errors.js";
 import { releaseOpenClawStateDatabaseCustody } from "../state/openclaw-state-db-cache.js";
+import { assertNoPendingHistoricalUpgradePlanHold } from "../state/state-upgrade-replay.js";
 import { scheduleAbsoluteDeadline } from "../utils/absolute-deadline.js";
 import { VERSION } from "../version.js";
 import { markForwarding } from "./attach-launcher.js";
@@ -296,6 +297,7 @@ export async function tryRunSystemServicePackageUpdate(
 }
 
 export async function runReleaseUpdateCli(opts: ReleaseUpdateOptions): Promise<void> {
+  assertNoPendingHistoricalUpgradePlanHold(process.env);
   const startedAt = Date.now();
   if (!opts.firstDevSwitch && (await delegateInstalledPackageUpdate(opts))) {
     return;
@@ -746,6 +748,7 @@ async function updateWithoutGateway(
   installStatus: () => ReturnType<typeof resolveStartupInstallStatus>,
   hooks: Pick<Parameters<typeof prepareUpdate>[0], "onProgress" | "admitTarget" | "restoreChannel">,
 ) {
+  assertNoPendingHistoricalUpgradePlanHold(process.env);
   requireUpdateBudget(deadline);
   if (opts.firstDevSwitch) {
     opts.firstDevSwitch.assertOptions?.();
