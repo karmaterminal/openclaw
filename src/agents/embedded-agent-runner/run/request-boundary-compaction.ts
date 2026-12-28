@@ -136,6 +136,7 @@ export function createRequestBoundaryCompaction(params: {
   timeoutMs: number;
   authProfileId?: string;
   assertActive: () => void;
+  renewSource?: () => Promise<void>;
   withTranscriptWrite: <T>(write: () => Promise<T>) => Promise<T>;
   onCompacted: () => void;
   onFallbackRequested?: (failure: FailoverError) => void;
@@ -334,11 +335,13 @@ export function createRequestBoundaryCompaction(params: {
               ),
             }
           : {}),
+        onSummaryReady: params.renewSource,
         onError: (error) => {
           compactionError = error instanceof Error ? error : new Error(formatErrorMessage(error));
         },
         ...source,
       });
+      await params.renewSource?.();
       assertActive();
       if (!compacted) {
         return compactionError;

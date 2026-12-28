@@ -1,4 +1,5 @@
 import { resolveMaxTokensParam } from "@openclaw/ai/transports";
+import { renewSessionSourceScope } from "../../../config/sessions/session-source-authority.js";
 import { scheduledNoticePrompt } from "../../../infra/scheduled-notice.js";
 import { readRunOperatorAuthority } from "../../admitted-run-context.js";
 import {
@@ -578,6 +579,7 @@ export async function runEmbeddedAttemptPromptPhase(
                   runAbortController.signal.throwIfAborted();
                   promptAssembly.assertHostActive?.();
                 },
+                renewSource: () => renewSessionSourceScope(promptAssembly.assertHostActive),
                 withTranscriptWrite,
                 onCompacted: () => {
                   requestBoundaryCompacted = true;
