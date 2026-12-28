@@ -1,7 +1,10 @@
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_TOTAL_TOKENS_VERSION, type SessionEntry } from "../../config/sessions.js";
+import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
 import { resolveSystemEventQueueKey } from "../../infra/system-event-ownership.js";
 import { peekSystemEvents, resetSystemEventsForTest } from "../../infra/system-events.js";
+import { withTestDir } from "../../test-helpers/temp-dir.js";
 
 const mockedLog = vi.hoisted(() => ({
   info: vi.fn<(msg: string) => void>(),
@@ -34,7 +37,10 @@ vi.mock("../../logging/subsystem.js", async (importOriginal) => ({
  *     contextWindowTokens: number;
  *   }): { fired: boolean; band: number }
  */
-import { checkContextPressure } from "../continuation/context-pressure.js";
+import {
+  checkContextPressure,
+  emitPersistedContextPressure,
+} from "../continuation/context-pressure.js";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
@@ -838,5 +844,34 @@ describe("built-in runtime warnings", () => {
     }
     expect(bands).toEqual([1, 2]);
     expect(warn(130_000, {}, { lastContextPressureBand: undefined }).result.fired).toBe(true);
+  });
+});
+
+describe("emitPersistedContextPressure", () => {
+  it("commits the band once and leaves a frozen session snapshot alone", async () => {
+    await withTestDir({ prefix: "openclaw-context-pressure-" }, async (tempDir) => {
+      const sessionKey = "agent:main:main";
+      const storePath = path.join(tempDir, "sessions.json");
+      const row = makeSessionEntry({ sessionId: "session", updatedAt: 1, totalTokens: 85_000 });
+      await replaceSessionEntry({ storePath, sessionKey }, row);
+      const emit = () =>
+        emitPersistedContextPressure({
+          sessionEntry: Object.freeze({ ...row }),
+          sessionKey,
+          agentId: OWNER_AGENT_ID,
+          storePath,
+          expectedSessionId: "session",
+          continuationEnabled: true,
+          contextPressureThreshold: 0.8,
+          contextWindowTokens: CONTEXT_WINDOW,
+        });
+
+      expect(await emit()).toEqual({ fired: true, band: 80 });
+      expect(loadSessionEntry({ storePath, sessionKey })?.lastContextPressureBand).toBe(80);
+      expect(await emit()).toEqual({ fired: false, band: 80 });
+      expect(peekSystemEvents(resolveSystemEventQueueKey(sessionKey, OWNER_AGENT_ID))).toHaveLength(
+        1,
+      );
+    });
   });
 });

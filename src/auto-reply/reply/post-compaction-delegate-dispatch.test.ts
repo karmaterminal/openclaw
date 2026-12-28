@@ -534,6 +534,33 @@ describe("post-compaction delegate dispatch extraction", () => {
     });
   });
 
+  it("persists and takes through a frozen session snapshot without losing or repeating work", async () => {
+    await withTestDir({ prefix: "openclaw-post-compaction-frozen-" }, async (tempDir) => {
+      const storePath = path.join(tempDir, "sessions.json");
+      const row: SessionEntry = {
+        sessionId: "session",
+        updatedAt: 1,
+        pendingPostCompactionDelegates: [delegate("existing")],
+      };
+      await seedSessionStore(storePath, { main: row });
+      const sessionEntry = Object.freeze({ ...row });
+      const sessionStore: Record<string, SessionEntry> = { main: sessionEntry };
+      const target = { sessionEntry, sessionStore, sessionKey: "main", storePath };
+
+      const persisted = await persistPendingPostCompactionDelegates({
+        ...target,
+        delegates: [delegate("new")],
+      });
+      expect(persisted.map((item) => item.task)).toEqual(["existing", "new"]);
+      expect(sessionStore.main?.pendingPostCompactionDelegates).toEqual(persisted);
+
+      expect(await takePendingPostCompactionDelegates(target)).toEqual(persisted);
+      expect(sessionStore.main?.pendingPostCompactionDelegates).toBeUndefined();
+      // The frozen snapshot still lists "existing"; the emptied row decides.
+      expect(await takePendingPostCompactionDelegates(target)).toEqual([]);
+    });
+  });
+
   it("queues persisted delegates before staged delegates and starts a drain", async () => {
     const sessionEntry: SessionEntry = {
       sessionId: SOURCE_SESSION_ID,

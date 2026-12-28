@@ -90,7 +90,8 @@ function syncPendingPostCompactionDelegates(params: {
   sessionKey: string;
   delegates: SessionPostCompactionDelegate[] | undefined;
 }) {
-  if (params.sessionEntry) {
+  // A turn can hold a frozen store snapshot; the row and the store map below stay current.
+  if (params.sessionEntry && !Object.isFrozen(params.sessionEntry)) {
     params.sessionEntry.pendingPostCompactionDelegates = params.delegates;
   }
   if (params.sessionStore) {
@@ -212,7 +213,8 @@ export async function takePendingPostCompactionDelegates(params: {
     return localDelegates;
   }
 
-  let persisted: SessionPostCompactionDelegate[] = [];
+  // Once the row was read it is authoritative: a stale local copy would release twice.
+  let persisted: SessionPostCompactionDelegate[] | undefined;
   await patchSessionEntryCore(
     { storePath: params.storePath, sessionKey: params.sessionKey },
     (current) => {
@@ -230,7 +232,7 @@ export async function takePendingPostCompactionDelegates(params: {
     sessionKey: params.sessionKey,
     delegates: undefined,
   });
-  return persisted.length > 0 ? persisted : localDelegates;
+  return persisted ?? localDelegates;
 }
 
 async function failSourceBackedPostCompactionDelivery(

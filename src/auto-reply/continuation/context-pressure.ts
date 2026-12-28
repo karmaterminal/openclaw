@@ -308,14 +308,17 @@ function publishSessionContextPressure(
     trusted: true,
     ...(params.expectedSessionId ? { expectedSessionId: params.expectedSessionId } : {}),
   });
-  params.sessionEntry.lastContextPressureBand = evaluation.band;
   return { fired: true, band: evaluation.band };
 }
 
 function checkSessionContextPressure(
   params: CheckSessionContextPressureParams,
 ): CheckContextPressureResult {
-  return publishSessionContextPressure(params, evaluateSessionContextPressure(params));
+  const result = publishSessionContextPressure(params, evaluateSessionContextPressure(params));
+  if (result.fired) {
+    params.sessionEntry.lastContextPressureBand = result.band;
+  }
+  return result;
 }
 
 /**
@@ -329,7 +332,8 @@ export function checkContextPressure(
 
 /**
  * Applies the context-pressure policy against the latest durable session row.
- * The band is committed before the trusted event becomes visible.
+ * The band is committed before the trusted event becomes visible. The caller's entry is
+ * left alone: it can be a frozen store snapshot, and the next check reads the row.
  */
 export async function emitPersistedContextPressure(
   params: CheckSessionContextPressureParams & {
