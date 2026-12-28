@@ -32,6 +32,7 @@ import {
 } from "./bash-process-registry.js";
 import { createProcessToolScope } from "./bash-process-scope.js";
 import { describeProcessTool } from "./bash-tools.descriptions.js";
+import { execCleanupDetails } from "./bash-tools.exec-cleanup-receipt.js";
 import {
   EXEC_MANUAL_COLLECTION_FOLLOW_UP,
   renderExecDroppedOutputNote,
@@ -191,6 +192,7 @@ function finishedSessionDetails(sessionId: string, finished: ProcessSession) {
       ? { noOutputTimedOut: finished.noOutputTimedOut }
       : {}),
     ...(finished.finalizationFailed ? { finalizationFailed: true } : {}),
+    ...execCleanupDetails(finished),
     name: deriveSessionName(finished.command),
   };
 }
@@ -432,7 +434,11 @@ export function createProcessTool(
                       : (s.terminalStatus ?? "running"),
                     endedAt: s.endedAt,
                   }
-                : Object.assign({ pid: s.pid ?? undefined }, describeRunningSession(s)),
+                : Object.assign(
+                    { pid: s.pid ?? undefined },
+                    describeRunningSession(s),
+                    execCleanupDetails(s),
+                  ),
             ),
           );
         const lines = sessions.map((s) => {
@@ -588,6 +594,7 @@ export function createProcessTool(
               stdinWritable: runtime.stdinWritable,
               waitingForInput: runtime.waitingForInput,
               ...(poll ? { retryInMs: poll.retryInMs } : {}),
+              ...execCleanupDetails(scopedSession),
             }),
             () => delivery.acknowledge(),
           );
@@ -629,6 +636,7 @@ export function createProcessTool(
                   name: deriveSessionName(record.command),
                   stdinWritable: runtime.stdinWritable,
                   waitingForInput: runtime.waitingForInput,
+                  ...execCleanupDetails(record),
                 }
               : finishedSessionDetails(sessionId, record)),
             output,

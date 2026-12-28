@@ -2,6 +2,7 @@ import { formatDurationCompact } from "../infra/format-time/format-duration.ts";
 import { normalizeAgentId } from "../routing/session-key.js";
 import { resolveAgentConfig } from "./agent-scope-config.js";
 import { listActiveProcessSessionReferences } from "./bash-process-references.js";
+import { execCleanupDetails } from "./bash-tools.exec-cleanup-receipt.js";
 import { renderExecOutputTrim } from "./bash-tools.exec-output-trim.js";
 import {
   buildBackgroundExecFollowUp,
@@ -10,7 +11,11 @@ import {
   renderExecDroppedOutputNote,
   renderExecOutputText,
 } from "./bash-tools.exec-output.js";
-import type { ExecToolApprovalReview, ExecToolDetails } from "./bash-tools.exec-result.types.js";
+import type {
+  ExecCleanupReceipt,
+  ExecToolApprovalReview,
+  ExecToolDetails,
+} from "./bash-tools.exec-result.types.js";
 import type { ExecProcessHandle } from "./bash-tools.exec-runtime.js";
 import type { ExecToolDefaults } from "./bash-tools.exec-types.js";
 import type { AgentToolResult } from "./runtime/index.js";
@@ -57,6 +62,7 @@ export function buildExecRunningResult(
       tail: session.tail,
       ...(warnings.length ? { warningText } : {}),
       followUp,
+      ...execCleanupDetails(session),
     },
   );
 }
@@ -75,7 +81,11 @@ export function buildExecForegroundResult(params: {
   outcome: ExecProcessOutcome;
   cwd?: string;
   warningText?: string;
-  session?: ExecDroppedOutputFacts & { readonly aggregated?: string };
+  session?: ExecDroppedOutputFacts & {
+    readonly aggregated?: string;
+    readonly cleanupReceipt?: ExecCleanupReceipt;
+    readonly finalizationFailed?: boolean;
+  };
 }): AgentToolResult<ExecToolDetails> {
   const warning = params.warningText?.trim();
   const warningText = warning ? `${params.warningText}\n\n` : "";
@@ -102,6 +112,7 @@ export function buildExecForegroundResult(params: {
     ...(spillPath
       ? { spill: { path: spillPath, ...(spillTruncated ? { truncated: true } : {}) } }
       : {}),
+    ...(params.session ? execCleanupDetails(params.session) : {}),
   };
   if (params.outcome.status === "failed") {
     const linuxOomGuidance =

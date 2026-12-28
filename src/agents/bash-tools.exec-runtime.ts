@@ -51,6 +51,7 @@ import {
   resolveProcessCleanupMs,
   waitForExecSession,
 } from "./bash-process-registry.js";
+import { recordExecCleanup } from "./bash-tools.exec-cleanup-receipt.js";
 import { settleHostExecDescendants } from "./bash-tools.exec-descendants.js";
 import { emitExecProcessCompleted, readExecAwaiting } from "./bash-tools.exec-diagnostics.js";
 import { prepareHostExecSpawn, resolveExecLaunchEnv } from "./bash-tools.exec-host-spawn.js";
@@ -478,6 +479,8 @@ export async function runExecProcess({
   ): Promise<ExecProcessOutcome> => {
     let finalOutcome = outcome;
     session.finalizing = true;
+    const cleanupRun = opts.sandbox ? null : managedRun;
+    recordExecCleanup(session, cleanupRun, { status: "pending" });
     try {
       if (!opts.sandbox && managedRun?.waitForExtinction) {
         finalOutcome = await settleHostExecDescendants(
@@ -488,6 +491,7 @@ export async function runExecProcess({
           secretEgressGrant?.revoke,
         );
       } else {
+        recordExecCleanup(session, cleanupRun, { status: "unavailable" });
         secretEgressGrant?.revoke();
       }
       if (outcome.exitReason !== "exit") {

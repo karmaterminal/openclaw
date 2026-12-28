@@ -813,6 +813,16 @@ export async function createServiceChildRelayAdapter(
     },
     ...(useLinuxSubreaper ? { treeOwnership: "linux-subreaper" as const } : {}),
     waitForExtinction: () => cleanup.promise.then(() => handOff.receipt),
+    cleanupEvidence: () => {
+      if (useWindowsJobAnchor) {
+        return { backend: "windows-job" };
+      }
+      const backend = useLinuxSubreaper ? "linux-subreaper" : "process-group";
+      if (closingReceipt === "linux-subreaper" || custody?.confirmed) {
+        return { backend, settled: "descendants" };
+      }
+      return closingReceipt ? { backend, settled: closingReceipt } : { backend };
+    },
     ...(preparation.releaseOnRootExit && {
       release: () => handOff.request(state === "active", cleanup.outcome),
     }),

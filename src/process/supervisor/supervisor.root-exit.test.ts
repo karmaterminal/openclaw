@@ -60,3 +60,24 @@ it
     }
   },
 );
+
+it.each([true, false])(
+  "forwards the adapter's cleanup evidence (reported: %s)",
+  async (reported) => {
+    const evidence = { backend: "linux-subreaper", settled: "descendants" } as const;
+    const adapter = {
+      ...createStubChildAdapter(),
+      ...(reported ? { cleanupEvidence: () => evidence } : {}),
+    };
+    spawn.mockResolvedValue({ adapter, ready: Promise.resolve() });
+    const supervisor = createProcessSupervisor();
+    const run = await supervisor.spawn({ mode: "child", argv: ["synthetic-command"] });
+    try {
+      expect(run.cleanupEvidence?.()).toEqual(reported ? evidence : undefined);
+    } finally {
+      adapter.settle(0);
+      await run.wait();
+      await supervisor.shutdown();
+    }
+  },
+);

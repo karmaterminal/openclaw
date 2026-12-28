@@ -44,6 +44,7 @@ import {
   waitForExecSession,
 } from "./bash-process-registry.js";
 import { systemdDurableSupervisor } from "./bash-process-systemd.js";
+import { recordExecCleanup } from "./bash-tools.exec-cleanup-receipt.js";
 import { settleHostExecDescendants } from "./bash-tools.exec-descendants.js";
 import { captureExecRequesterSource, maybeNotifyOnExit } from "./bash-tools.exec-notify.js";
 import {
@@ -413,6 +414,7 @@ export async function initializeDurableProcesses(
       .wait()
       .then(async (exit) => {
         session.finalizing = true;
+        recordExecCleanup(session, run, { status: "pending" });
         const outcome = buildExecExitOutcome({
           exit,
           aggregated: session.aggregated,
@@ -590,7 +592,7 @@ function bind(
     terminal = false,
     stopReason: TerminationReason | undefined;
   let cgroupDirectory: string | undefined;
-  let survivors: ReleasedProcess[] = [];
+  let survivors: ReleasedProcess[] | undefined;
   const decoder = new StringDecoder("utf8"),
     sanitize = createStreamingBinaryOutputSanitizer();
   const enqueue = (work: () => Promise<void>) =>
@@ -645,7 +647,7 @@ function bind(
       if (observed.state === "exited" && observed.note) {
         appendOutput(session, "stderr", observed.note);
       }
-      survivors = (observed.state === "exited" && observed.survivors) || [];
+      survivors = observed.state === "exited" ? observed.survivors : undefined;
       const result = {
         reason:
           stopReason ?? (observed.state === "exited" ? observed.reason : ("spawn-error" as const)),
@@ -816,8 +818,12 @@ function bind(
     releasesOnRootExit: true,
     waitForExtinction: async () => {
       await exit.promise;
-      return { status: "released", survivors };
+      return { status: "released", survivors: survivors ?? [] };
     },
+    cleanupEvidence: () => ({
+      backend: process.platform === "darwin" ? "launchd-job" : "systemd-unit",
+      ...(survivors ? {} : { survivorsUnknown: true }),
+    }),
     cancel: (reason = "manual-cancel") => {
       void cancel(reason).catch(warn);
     },

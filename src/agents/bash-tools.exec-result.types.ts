@@ -1,6 +1,6 @@
 import type { NodePermissionRequest } from "../../packages/gateway-protocol/src/node-permissions.js";
 import type { ExecApprovalDecision, ExecHost } from "../infra/exec-approvals.js";
-import type { TerminationReason } from "../process/supervisor/types.js";
+import type { ProcessCleanupEvidence, TerminationReason } from "../process/supervisor/types.js";
 import type { ToolApprovalReview } from "../shared/tool-approval-reviews.js";
 
 export type ExecApprovalFollowupOutcome = {
@@ -12,6 +12,21 @@ export type ExecApprovalFollowupOutcome = {
   reason?: string;
 };
 
+type ExecCleanupSurvivor = { pid: number; command?: string; sessionId?: string };
+
+export type ExecCleanupReceipt = {
+  runId: string;
+  scopeKey?: string;
+  backend?: ProcessCleanupEvidence["backend"];
+} & (
+  | { status: "pending" | "unavailable" }
+  | { status: "confirmed"; scope: "descendants" | "process-group" }
+  | { status: "released"; survivors?: ExecCleanupSurvivor[] }
+  | { status: "uncertain"; reason: string }
+);
+
+export type ExecCleanupDetails = ExecCleanupReceipt & { finalizationFailed?: true };
+
 export type ExecToolApprovalReview = Omit<ToolApprovalReview, "userAuthorization">;
 
 export type ExecToolDetails = {
@@ -19,6 +34,7 @@ export type ExecToolDetails = {
   permissionMissing?: NodePermissionRequest;
   approvalReviews?: readonly ExecToolApprovalReview[];
   approvalReviewOutcome?: "approved" | "denied" | "reviewing";
+  cleanup?: ExecCleanupDetails;
 } & (
   | {
       status: "running";
