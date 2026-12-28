@@ -13,7 +13,7 @@ const inputProperties = {
 };
 const cleanupProperties = {
   runId: Type.String(),
-  scopeKey: Type.Optional(Type.String()),
+  ownerScopeId: Type.Optional(Type.String()),
   backend: Type.Optional(
     Type.Union([
       Type.Literal("linux-subreaper"),
@@ -170,7 +170,7 @@ const ProcessControlCompletedSchema = Type.Object(
   closed,
 );
 const ProcessKillOutputSchema = Type.Union([
-  ProcessFailureSchema,
+  Type.Object({ status: Type.Literal("failed"), error: Type.String(), ...cleanupResult }, closed),
   Type.Object({ status: terminalStatus, ...sessionProperties, ...exitProperties }, closed),
   Type.Object(
     {
@@ -179,6 +179,7 @@ const ProcessKillOutputSchema = Type.Union([
       cancellationRequested: Type.Literal(true),
       terminationConfirmed: Type.Literal(false),
       followUp: Type.Object({ action: Type.Literal("poll"), sessionId: Type.String() }, closed),
+      ...cleanupResult,
     },
     closed,
   ),

@@ -10,7 +10,7 @@ import type {
   RunExit,
   SpawnInput,
 } from "../process/supervisor/types.js";
-import { markBackgrounded, type ProcessSession } from "./bash-process-registry.js";
+import { getSession, markBackgrounded, type ProcessSession } from "./bash-process-registry.js";
 import { resetProcessRegistryForTests } from "./bash-process-registry.test-support.js";
 import { runExecFixture } from "./bash-tools.exec-fixture.test-support.js";
 import type { ExecCleanupDetails } from "./bash-tools.exec-result.types.js";
@@ -40,7 +40,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const scopeKey = "cleanup-receipt";
+const scopeKey = "agent:main:discord:channel:cleanup-receipt";
+const ownerScopeId = expect.stringMatching(/^[0-9a-f]{32}$/u);
 type Evidence = ProcessCleanupEvidence | undefined;
 type Extinction = () => Promise<ProcessExtinctionResult>;
 
@@ -52,13 +53,14 @@ function queueRun(evidence: () => Evidence, overrides: Partial<ManagedRun>) {
   }));
 }
 
-async function processDetails(session: ProcessSession, action: "poll" | "log" | "list") {
+async function processDetails(session: ProcessSession, action: "poll" | "log" | "list" | "kill") {
   const tool = createProcessTool({ scopeKey });
   const result = await tool.execute(action, {
     action,
     ...(action === "list" ? {} : { sessionId: session.id }),
   });
   expect(Value.Check(tool.outputSchema!, result.details)).toBe(true);
+  expect(JSON.stringify(result.details)).not.toContain(scopeKey);
   const details = result.details as {
     status: string;
     cleanup?: ExecCleanupDetails;
@@ -188,8 +190,10 @@ it.each<{
 ])("reports $name the same way in both results", async ({ name: _name, expected, ...params }) => {
   const foreground = await observe({ ...params, backgrounded: false });
   const handedOff = await observe({ ...params, backgrounded: true });
-  expect(foreground.cleanup).toEqual({ runId: foreground.session.id, scopeKey, ...expected });
-  expect(handedOff.cleanup).toEqual({ runId: handedOff.session.id, scopeKey, ...expected });
+  expect(foreground.cleanup).toEqual({ runId: foreground.session.id, ownerScopeId, ...expected });
+  expect(handedOff.cleanup).toEqual({ runId: handedOff.session.id, ownerScopeId, ...expected });
+  expect(handedOff.cleanup.ownerScopeId).toBe(foreground.cleanup.ownerScopeId);
+  expect(JSON.stringify(foreground.cleanup)).not.toContain(scopeKey);
   expect(handedOff.session.id).not.toBe(foreground.session.id);
   for (const action of ["log", "list"] as const) {
     expect((await processDetails(handedOff.session, action)).cleanup).toEqual(handedOff.cleanup);
@@ -237,7 +241,7 @@ it("shows pending cleanup after the root exits and before cleanup settles", asyn
   await waiting.promise;
   const pending = {
     runId: run.session.id,
-    scopeKey,
+    ownerScopeId,
     backend: "linux-subreaper",
     status: "pending",
   };
@@ -249,6 +253,11 @@ it("shows pending cleanup after the root exits and before cleanup settles", asyn
   }
   evidence = { backend: "linux-subreaper", settled: "descendants" };
   expect((await processDetails(run.session, "poll")).cleanup).toEqual(pending);
+  expect(await processDetails(run.session, "kill")).toEqual({
+    status: "failed",
+    error: `Session ${run.session.id} is finalizing.`,
+    cleanup: pending,
+  });
   settled.resolve();
   await run.promise;
   expect((await processDetails(run.session, "poll")).cleanup).toEqual({
@@ -272,29 +281,63 @@ it("does not lend a sandbox run the host cleanup evidence", async () => {
       }),
     } as unknown as SandboxBackendHandle,
   });
-  expect(cleanup).toEqual({ runId: session.id, scopeKey, status: "unavailable" });
+  expect(cleanup).toEqual({ runId: session.id, ownerScopeId, status: "unavailable" });
 });
 
-it("records only the followed process when an adopted survivor ends", async () => {
+it("gives different owner scopes different references", async () => {
+  const references = new Set<string | undefined>();
+  for (const scope of ["scope-one", "scope-two"]) {
+    queueRun(() => undefined, {});
+    const run = await runExecFixture({ command: "receipt-fixture", scopeKey: scope });
+    await run.promise;
+    references.add(run.session.cleanupReceipt?.ownerScopeId);
+  }
+  expect(references.size).toBe(2);
+  expect(references.has(undefined)).toBe(false);
+});
+
+it("follows an adopted survivor through an unconfirmed stop, a second kill and its end", async () => {
   let onExit: (() => void) | undefined;
   adoptMock.mockImplementation((_scope: string, _survivor: ReleasedProcess, ended: () => void) => {
     onExit = ended;
     return { stop: async () => ({ status: "uncertain" as const, reason: "still alive" }) };
   });
-  const { cleanup } = await observe({
+  const parent = await observe({
     evidence: { backend: "linux-subreaper" },
     waitForExtinction: async () => ({ status: "released", survivors: [survivors[0]!] }),
     run: { releasesOnRootExit: true },
     backgrounded: false,
   });
-  assert(cleanup.status === "released");
-  const sessionId = cleanup.survivors?.[0]?.sessionId;
+  assert(parent.cleanup.status === "released");
+  const sessionId = parent.cleanup.survivors?.[0]?.sessionId;
   assert(sessionId && onExit);
-  const tool = createProcessTool({ scopeKey });
+  const survivor = getSession(sessionId);
+  assert(survivor);
+  const requested = {
+    status: "completed",
+    cancellationRequested: true,
+    terminationConfirmed: false,
+  };
+  const first = await processDetails(survivor, "kill");
+  expect(first).toMatchObject(requested);
+  expect(first).not.toHaveProperty("cleanup");
+  const uncertain = {
+    runId: sessionId,
+    ownerScopeId: parent.cleanup.ownerScopeId,
+    status: "uncertain",
+    reason: "still alive",
+  };
+  await vi.waitFor(async () =>
+    expect((await processDetails(survivor, "log")).cleanup).toEqual(uncertain),
+  );
+  expect(await processDetails(survivor, "kill")).toMatchObject({
+    ...requested,
+    cleanup: uncertain,
+  });
   onExit();
-  const ended = await tool.execute("poll", { action: "poll", sessionId });
-  expect(Value.Check(tool.outputSchema!, ended.details)).toBe(true);
-  expect(ended.details).toMatchObject({
-    cleanup: { runId: sessionId, scopeKey, status: "unavailable" },
+  expect((await processDetails(survivor, "poll")).cleanup).toEqual({
+    runId: sessionId,
+    ownerScopeId: parent.cleanup.ownerScopeId,
+    status: "unavailable",
   });
 });

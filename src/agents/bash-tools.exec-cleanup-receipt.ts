@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from "node:crypto";
 import type {
   ManagedRun,
   ProcessExtinctionResult,
@@ -6,13 +7,20 @@ import type {
 import type { ProcessSession } from "./bash-process-registry.js";
 import type { ExecCleanupDetails, ExecCleanupReceipt } from "./bash-tools.exec-result.types.js";
 
+// Keyed per process: a plain digest of a session key could be guessed back.
+const ownerScopeKey = randomBytes(32);
+
+function ownerScopeId(scopeKey: string): string {
+  return createHmac("sha256", ownerScopeKey).update(scopeKey).digest("hex").slice(0, 32);
+}
+
 type CleanupRun = Pick<ManagedRun, "runId" | "cleanupEvidence">;
 
 function receiptOwner(session: ProcessSession, run: CleanupRun | null) {
   const backend = run?.cleanupEvidence?.()?.backend;
   return {
     runId: run?.runId ?? session.id,
-    ...(session.scopeKey ? { scopeKey: session.scopeKey } : {}),
+    ...(session.scopeKey ? { ownerScopeId: ownerScopeId(session.scopeKey) } : {}),
     ...(backend ? { backend } : {}),
   };
 }

@@ -16,7 +16,7 @@ type ExecCleanupSurvivor = { pid: number; command?: string; sessionId?: string }
 
 export type ExecCleanupReceipt = {
   runId: string;
-  scopeKey?: string;
+  ownerScopeId?: string;
   backend?: ProcessCleanupEvidence["backend"];
 } & (
   | { status: "pending" | "unavailable" }

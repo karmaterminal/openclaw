@@ -747,7 +747,13 @@ export function createProcessTool(
           if (scopedSession) {
             const controlError = sessionControlError(scopedSession);
             if (controlError) {
-              return failText(controlError);
+              return params.action === "kill"
+                ? textResult(controlError, {
+                    status: "failed",
+                    error: controlError,
+                    ...execCleanupDetails(scopedSession),
+                  })
+                : failText(controlError);
             }
             if (params.action === "clear") {
               return failText(
@@ -770,6 +776,7 @@ export function createProcessTool(
                 cancellationRequested: true,
                 terminationConfirmed: false,
                 followUp: { action: "poll", sessionId },
+                ...execCleanupDetails(scopedSession),
               },
             );
           }
