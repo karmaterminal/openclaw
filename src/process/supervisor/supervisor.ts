@@ -632,6 +632,7 @@ export function createProcessSupervisor(): ProcessSupervisor & {
         stdin: adapter.stdin,
         wait: () => waitPromise,
         waitForExtinction: () => cleanup.promise,
+        ...(adapter.cleanupEvidence ? { cleanupEvidence: adapter.cleanupEvidence } : {}),
         cancel: (reason = "manual-cancel") => {
           requestCancel(reason);
         },

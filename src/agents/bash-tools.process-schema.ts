@@ -1,6 +1,8 @@
 import { Type } from "typebox";
 import { defineToolOutputSchema } from "./schema/tool-output-schema.js";
 
+const closed = { additionalProperties: false } as const;
+
 const sessionProperties = {
   sessionId: Type.String(),
   name: Type.Optional(Type.String()),
@@ -9,7 +11,66 @@ const inputProperties = {
   stdinWritable: Type.Boolean(),
   waitingForInput: Type.Boolean(),
 };
+const cleanupProperties = {
+  runId: Type.String(),
+  ownerScopeId: Type.Optional(Type.String()),
+  backend: Type.Optional(
+    Type.Union([
+      Type.Literal("linux-subreaper"),
+      Type.Literal("process-group"),
+      Type.Literal("windows-job"),
+      Type.Literal("systemd-unit"),
+      Type.Literal("launchd-job"),
+    ]),
+  ),
+  finalizationFailed: Type.Optional(Type.Literal(true)),
+};
+const cleanupResult = {
+  cleanup: Type.Optional(
+    Type.Union([
+      Type.Object(
+        {
+          ...cleanupProperties,
+          status: Type.Union([Type.Literal("pending"), Type.Literal("unavailable")]),
+        },
+        closed,
+      ),
+      Type.Object(
+        {
+          ...cleanupProperties,
+          status: Type.Literal("confirmed"),
+          scope: Type.Union([Type.Literal("descendants"), Type.Literal("process-group")]),
+        },
+        closed,
+      ),
+      Type.Object(
+        {
+          ...cleanupProperties,
+          status: Type.Literal("released"),
+          survivors: Type.Optional(
+            Type.Array(
+              Type.Object(
+                {
+                  pid: Type.Number(),
+                  command: Type.Optional(Type.String()),
+                  sessionId: Type.Optional(Type.String()),
+                },
+                closed,
+              ),
+            ),
+          ),
+        },
+        closed,
+      ),
+      Type.Object(
+        { ...cleanupProperties, status: Type.Literal("uncertain"), reason: Type.String() },
+        closed,
+      ),
+    ]),
+  ),
+};
 const exitProperties = {
+  ...cleanupResult,
   exitCode: Type.Optional(Type.Number()),
   exitSignal: Type.Optional(Type.Union([Type.String(), Type.Number()])),
   exitReason: Type.Optional(Type.String()),
@@ -27,8 +88,6 @@ const sessionListProperties = {
   tail: Type.String(),
   truncated: Type.Boolean(),
 };
-const closed = { additionalProperties: false } as const;
-
 const ProcessFailureSchema = Type.Object(
   { status: Type.Literal("failed"), error: Type.String() },
   closed,
@@ -47,6 +106,7 @@ const ProcessListOutputSchema = Type.Union([
               pid: Type.Optional(Type.Number()),
               followUp: Type.Optional(Type.String()),
               ...inputProperties,
+              ...cleanupResult,
             },
             closed,
           ),
@@ -74,6 +134,7 @@ const ProcessPollOutputSchema = Type.Union([
       ...pollProperties,
       ...inputProperties,
       retryInMs: Type.Optional(Type.Number()),
+      ...cleanupResult,
     },
     closed,
   ),
@@ -94,6 +155,7 @@ const ProcessLogOutputSchema = Type.Union([
       ...logProperties,
       status: Type.Union([Type.Literal("running"), Type.Literal("completed")]),
       ...inputProperties,
+      ...cleanupResult,
     },
     closed,
   ),
@@ -108,7 +170,7 @@ const ProcessControlCompletedSchema = Type.Object(
   closed,
 );
 const ProcessKillOutputSchema = Type.Union([
-  ProcessFailureSchema,
+  Type.Object({ status: Type.Literal("failed"), error: Type.String(), ...cleanupResult }, closed),
   Type.Object({ status: terminalStatus, ...sessionProperties, ...exitProperties }, closed),
   Type.Object(
     {
@@ -117,6 +179,7 @@ const ProcessKillOutputSchema = Type.Union([
       cancellationRequested: Type.Literal(true),
       terminationConfirmed: Type.Literal(false),
       followUp: Type.Object({ action: Type.Literal("poll"), sessionId: Type.String() }, closed),
+      ...cleanupResult,
     },
     closed,
   ),

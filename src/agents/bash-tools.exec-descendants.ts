@@ -2,9 +2,10 @@ import { formatErrorMessage } from "@openclaw/normalization-core/error-coercion"
 import { logWarn } from "../logger.js";
 import { redactToolPayloadText } from "../logging/redact.js";
 import type { ManagedRun } from "../process/supervisor/index.js";
-import type { ProcessExtinctionResult } from "../process/supervisor/types.js";
+import type { ProcessExtinctionResult, ReleasedProcess } from "../process/supervisor/types.js";
 import { adoptExecSurvivors } from "./bash-process-adopted.js";
 import { appendOutput, type ProcessSession } from "./bash-process-registry.js";
+import { recordExecCleanup, recordExecExtinction } from "./bash-tools.exec-cleanup-receipt.js";
 import { joinExecFailureOutput, type ExecProcessOutcome } from "./bash-tools.exec-output.js";
 import { recordAgentCleanupFailure } from "./run-cleanup-timeout.js";
 
@@ -44,7 +45,12 @@ export async function settleHostExecDescendants(
   let extinction: ProcessExtinctionResult | undefined;
   try {
     extinction = await managedRun.waitForExtinction?.();
+    recordExecExtinction(session, managedRun, extinction);
   } catch (error) {
+    recordExecCleanup(session, managedRun, {
+      status: "uncertain",
+      reason: redactToolPayloadText(formatErrorMessage(error)),
+    });
     revokeEgress?.();
     if (outcome.status !== "completed" || session.requestCancelled) {
       throw error;
@@ -58,7 +64,14 @@ export async function settleHostExecDescendants(
   }
   session.cleanupUncertain ||= extinction?.status === "uncertain";
   if (extinction?.status === "released" && extinction.survivors.length > 0) {
-    const lines = adoptExecSurvivors(session, extinction.survivors, revokeEgress);
+    const adopted = new Map<ReleasedProcess, string>();
+    const lines = adoptExecSurvivors(
+      session,
+      extinction.survivors,
+      revokeEgress,
+      (survivor, sessionId) => adopted.set(survivor, sessionId),
+    );
+    recordExecExtinction(session, managedRun, extinction, adopted);
     if (lines.length > 0) {
       finalOutcome = withNote(session, finalOutcome, warnings, lines.join("\n"));
     }

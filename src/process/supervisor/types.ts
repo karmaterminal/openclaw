@@ -8,6 +8,13 @@ export type ProcessRelease = { status: "released"; survivors: ReleasedProcess[] 
 
 export type ProcessExtinctionResult = void | WindowsJobExtinction | ProcessRelease;
 
+/** What the cleanup owner itself reported. `settled` counts only once the extinction wait has resolved. */
+export type ProcessCleanupEvidence = {
+  backend: "linux-subreaper" | "process-group" | "windows-job" | "systemd-unit" | "launchd-job";
+  settled?: "descendants" | "process-group";
+  survivorsUnknown?: true;
+};
+
 export type TerminationReason =
   | "manual-cancel"
   | "overall-timeout"
@@ -43,6 +50,7 @@ export type ManagedRun = {
   stdin?: ManagedRunStdin;
   wait: () => Promise<RunExit>;
   waitForExtinction?: () => Promise<ProcessExtinctionResult>;
+  cleanupEvidence?: () => ProcessCleanupEvidence | undefined;
   cancel: (reason?: TerminationReason) => void;
   releasesOnRootExit?: true;
   detachOutput?: () => void;
@@ -103,6 +111,7 @@ export type SpawnProcessAdapter<WaitSignal = NodeJS.Signals | number | null> = {
   ) => void;
   wait: () => Promise<{ code: number | null; signal: WaitSignal }>;
   waitForExtinction?: () => Promise<ProcessExtinctionResult>;
+  cleanupEvidence?: () => ProcessCleanupEvidence | undefined;
   release?: () => Promise<ReleasedProcess[] | undefined>;
   readonly cleanupResult?: ProcessCleanupResult;
   kill: (signal?: NodeJS.Signals) => void;
