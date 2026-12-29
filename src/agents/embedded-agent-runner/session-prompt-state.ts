@@ -111,6 +111,7 @@ type SystemPromptRestartReason =
   | "history"
   | "model-change"
   | "requester-mcp-listing"
+  | "sovereign"
   | `route:${SystemPromptRoutePart}`;
 export type SystemPromptSeriesStatus = "pinned" | `restarted:${SystemPromptRestartReason}`;
 
@@ -893,9 +894,20 @@ export function composeSessionPermissionNotice(
 }
 
 export function prepareSessionSystemPrompt(
-  params: SessionPromptSeriesInput & { systemPrompt: string; permissionNotice?: string },
+  params: SessionPromptSeriesInput & {
+    systemPrompt: string;
+    permissionNotice?: string;
+    /** Rebuilds a series that would otherwise be kept, or one whose saved copy can't be read. */
+    rebuildSovereign?: boolean;
+  },
 ) {
-  const { series, historyId, restart, seriesStatus } = resolveSessionSystemPromptSeries(params);
+  const resolved = resolveSessionSystemPromptSeries(params);
+  const { series, historyId } = resolved;
+  const restart = resolved.restart || params.rebuildSovereign === true;
+  const seriesStatus: SystemPromptSeriesStatus =
+    params.rebuildSovereign && ["pinned", "restarted:new"].includes(resolved.seriesStatus)
+      ? "restarted:sovereign"
+      : resolved.seriesStatus;
   const permissionNotice =
     params.permissionNotice ?? (restart ? undefined : series?.permissionNotice);
   const systemPrompt = composeSessionPermissionNotice(params.systemPrompt, permissionNotice);

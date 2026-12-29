@@ -760,6 +760,29 @@ describe("system prompt series", () => {
     expect(entries).toHaveLength(2);
     expect(project(base, entries).update?.content).toContain("## Changed\nOld.");
   });
+
+  it("rebuilds a series its owner can't keep, and names that reason only when no other applies", async () => {
+    const entries: SessionEntry[] = [];
+    const rebuild = (systemPrompt: string, route = routeKey) =>
+      prepareSessionSystemPrompt({
+        state: fixture.state,
+        routeKey: route,
+        systemPrompt,
+        entries,
+        rebuildSovereign: true,
+      });
+    expect(rebuild(base).seriesStatus).toBe("restarted:sovereign");
+    project(base).commit();
+    await persist(entries);
+    const rebuilt = rebuild(changed);
+    expect(rebuilt).toMatchObject({
+      systemPrompt: changed,
+      update: undefined,
+      restart: true,
+      seriesStatus: "restarted:sovereign",
+    });
+    expect(rebuild(changed, "another/route").seriesStatus).not.toBe("restarted:sovereign");
+  });
 });
 
 describe("prompt history identity across bounded windows", () => {

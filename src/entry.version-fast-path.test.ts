@@ -107,6 +107,10 @@ it("declares the build's capabilities with --json for deploy tooling", async () 
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toEqual({
     version: "9.9.9-test",
     commit: "abc1234",
-    capabilities: ["continuation-turn-start-fence", "sovereign-prompts-enforce"],
+    capabilities: [
+      "continuation-turn-start-fence",
+      "sovereign-prompts-enforce",
+      "sovereign-prompts-embedded",
+    ],
   });
 });

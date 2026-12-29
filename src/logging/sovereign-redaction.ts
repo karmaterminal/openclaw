@@ -54,6 +54,11 @@ export function registerSovereignRenderedInstance(text: string, slot: string): v
   state.ordered = undefined;
 }
 
+/** The marker `registerSovereignRenderedInstance` gave this exact instance, if it was rendered. */
+export function sovereignInstanceMarker(text: string): string | undefined {
+  return state.markers.get(text);
+}
+
 /** Whether any instance is registered, so a sink must not keep content it cannot inspect. */
 export function hasSovereignRenderedInstances(): boolean {
   return state.markers.size > 0;

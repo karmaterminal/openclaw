@@ -23,6 +23,7 @@ import {
 } from "../../../config/sessions/transcript-write-context.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { createContext } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { resetSovereignRedactionForTests } from "../../../logging/sovereign-redaction.js";
 import { createPluginManifestRecordFixture } from "../../../plugins/plugin-metadata.test-support.js";
 import { withPluginRuntimeGatewayContextResolver } from "../../../plugins/runtime/gateway-request-scope.js";
 import { getPluginToolMeta, setPluginToolMeta } from "../../../plugins/tool-metadata.js";
@@ -65,6 +66,14 @@ import {
 } from "../../sessions/session-manager-view-types.js";
 import { SessionManager } from "../../sessions/session-manager.js";
 import { wrapToolDefinition } from "../../sessions/tools/tool-definition-wrapper.js";
+import { resetSovereignPromptRuntimeForTests } from "../../sovereign-prompts/runtime.js";
+import {
+  body,
+  SENTINEL,
+  sovereignAgentsConfig,
+  useSovereignTempDirs,
+  writeAgentGeneration,
+} from "../../sovereign-prompts/sovereign-fixture.test-support.js";
 import {
   createClientToolDefinition,
   createMcpStubTool,
@@ -962,21 +971,150 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
     },
   );
 
-  it("refuses a sovereign prompt agent on the prompt series route (#1321): nothing opens or persists", async () => {
-    const sovereign = createHistoryFixture();
-    Object.assign(sovereign.input.attempt, {
-      config: { agents: { entries: { main: { sovereignPrompts: { mode: "enforce" } } } } },
+  describe("a sovereign prompt agent (#1732)", () => {
+    const sovereignDirs = useSovereignTempDirs(afterEach);
+    afterEach(() => {
+      resetSovereignPromptRuntimeForTests();
+      resetSovereignRedactionForTests();
     });
-    await expect(prepareEmbeddedAttemptSessionRuntime(sovereign.input)).rejects.toMatchObject({
-      name: "SovereignPromptRefusal",
-      code: "route_unconverted",
-      details: { route: "openclaw:system-prompt-series" },
+
+    function createSovereignFixture() {
+      const agentDir = sovereignDirs.make("oc-sovereign-series-");
+      const fixture = createHistoryFixture([]);
+      const { input } = fixture;
+      const config = sovereignAgentsConfig({ main: { agentDir, mode: "enforce" } });
+      Object.assign(input.attempt, { config });
+      input.setup = createAttemptSetupFixture();
+      const state = { systemPrompt: "" };
+      input.prepareSystemPrompt = async (promptInputs) => {
+        const prepared = await prepareEmbeddedAttemptSystemPrompt({
+          ...promptInputs,
+          attempt: input.attempt,
+          setup: input.setup,
+          activeContextEngine: undefined,
+          bootstrap: createEmptyPromptBootstrap(),
+          referencePaths: { docsPath: "/repo/docs", sourcePath: "/repo" },
+          effectiveTools: [],
+          capabilityToolNames: new Set(),
+          isRawModelRun: false,
+          modelToolsEnabled: true,
+          skillsPrompt: "",
+          toolSearchDirectoryEnabled: false,
+          toolSearchRuntimeConfig: input.attempt.config,
+        });
+        state.systemPrompt = prepared.systemPromptText;
+        return prepared;
+      };
+      /** One turn as the runtime takes it: restore, prepare, admit, save. */
+      const turn = async (edit = (prompt: string) => prompt) => {
+        for (const key of Object.keys(fixture.promptState)) {
+          if (key !== "toolResults") {
+            Reflect.deleteProperty(fixture.promptState, key);
+          }
+        }
+        const runtime = await prepareEmbeddedAttemptSessionRuntime(input);
+        const fresh = edit(state.systemPrompt);
+        const admitted = await runtime.prepareSystemPromptUpdate!(fresh, true);
+        admitted.commit?.();
+        const update = admitted.updateFor?.(fixture.agentState.messages) ?? admitted.update;
+        if (update) {
+          fixture.recordUpdate(update);
+          fixture.agentState.messages.push(update);
+        }
+        await persistSessionSystemPrompt(runtime.sessionPromptState, (customType, data) =>
+          fixture.appendCustomEntryAsync(customType, runtime.sovereignSeries!.toSaved(data)),
+        );
+        return {
+          fresh,
+          sent: admitted.systemPrompt,
+          update,
+          status: runtime.state.systemPromptSeries,
+        };
+      };
+      return { ...fixture, agentDir, turn };
+    }
+
+    it("refuses before anything opens or is saved when no generation loads", async () => {
+      const { entries, turn } = createSovereignFixture();
+      await expect(turn()).rejects.toMatchObject({
+        name: "SovereignPromptRefusal",
+        code: "root_missing",
+      });
+      expect(mocks.prepareSessionManager).not.toHaveBeenCalled();
+      expect(entries).toEqual([]);
     });
-    expect(mocks.prepareSessionManager).not.toHaveBeenCalled();
-    expect(sovereign.entries).toEqual([]);
-    // The same route pins for an off agent.
-    const plain = await prepareEmbeddedAttemptSessionRuntime(createHistoryFixture().input);
-    expect(plain.prepareSystemPromptUpdate).toBeDefined();
+
+    it("sends the agent's own text on every turn and saves only markers", async () => {
+      const { agentDir, entries, turn } = createSovereignFixture();
+      writeAgentGeneration(agentDir, "main");
+      const first = await turn();
+      expect(first.fresh).toContain(body("identity-section.md").trim());
+      expect(first.sent).toBe(first.fresh);
+
+      const same = await turn();
+      expect(same).toMatchObject({ sent: first.sent, update: undefined, status: "pinned" });
+
+      const noted = await turn((prompt) => `${prompt}\n## Notes\nA changed workspace note.`);
+      expect(noted).toMatchObject({ sent: first.sent, status: "pinned" });
+      expect(noted.update?.content).toContain("## Notes\nA changed workspace note.");
+
+      expect(JSON.stringify(entries)).toContain("<!-- openclaw:sovereign identity/opening sha256:");
+      expect(JSON.stringify(entries)).not.toContain(SENTINEL);
+    });
+
+    it("rebuilds the prompt instead of sending a changed section that holds its text", async () => {
+      const { agentDir, entries, agentState, turn } = createSovereignFixture();
+      writeAgentGeneration(agentDir, "main");
+      await turn();
+      const care = body("safety-section.md").trim();
+      const changed = await turn((prompt) => prompt.replace(care, `${care}\nOne more code line.`));
+      expect(changed.status).toBe("restarted:sovereign");
+      expect(changed.sent).toBe(changed.fresh);
+      expect(changed.sent).toContain("One more code line.");
+      expect(changed.update).toBeUndefined();
+      expect(agentState.messages).toEqual([]);
+      expect(JSON.stringify(entries)).not.toContain(SENTINEL);
+    });
+
+    it("rebuilds once from the loaded generation after a restart on another one", async () => {
+      const { agentDir, entries, turn } = createSovereignFixture();
+      const identity = (word: string) => ({
+        files: { "identity-section.md": `${SENTINEL} ${word} generation.\n` },
+      });
+      writeAgentGeneration(agentDir, "main", identity("First"));
+      const first = await turn();
+      expect(first.sent).toContain("First generation.");
+
+      resetSovereignPromptRuntimeForTests();
+      writeAgentGeneration(agentDir, "main", {
+        ...identity("Second"),
+        generation: "20261108T120000Z-0123456789ab",
+      });
+      const second = await turn();
+      expect(second.status).toBe("restarted:sovereign");
+      expect(second.sent).toBe(second.fresh);
+      expect(second.sent).toContain("Second generation.");
+      expect(second.sent).not.toContain("First generation.");
+      expect(await turn()).toMatchObject({ sent: second.sent, status: "pinned" });
+      expect(JSON.stringify(entries)).not.toContain(SENTINEL);
+    });
+
+    it("never restores a stock prompt saved before the agent had its own", async () => {
+      const { agentDir, entries, appendCustomEntryAsync, turn } = createSovereignFixture();
+      writeAgentGeneration(agentDir, "main");
+      const first = await turn();
+      const saved = entries.at(-1);
+      const data = saved?.type === "custom" ? saved.data : undefined;
+      const { sovereign: _own, ...rest } = data as Record<string, unknown>;
+      const prefix = "Stock prompt.";
+      await appendCustomEntryAsync("openclaw.system-prompt", {
+        ...rest,
+        prefix,
+        renderedPrefix: prefix,
+        hash: createHash("sha256").update(prefix).digest("hex"),
+      });
+      expect(await turn()).toMatchObject({ sent: first.sent, status: "restarted:sovereign" });
+    });
   });
 
   it("records the provider request check's latest result in the run's prompt report (#1321)", async () => {

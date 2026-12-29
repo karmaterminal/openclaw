@@ -40,6 +40,10 @@ type SovereignPromptRefusalCode =
   | "not_loaded"
   | "route_unconverted"
   | "transform_altered"
+  // A saved prompt series (openclaw#1732): the text can't be saved as markers and rebuilt
+  // exactly, or a saved copy of the loaded generation is damaged.
+  | "marker_outside_span"
+  | "series_invalid"
   | "sovereign_override_denied";
 
 /** Metadata a refusal may carry; never content, native error text or absolute paths. */

@@ -1,6 +1,7 @@
 import { readRunOperatorAuthority } from "../../admitted-run-context.js";
 import { MODEL_WITHOUT_TOOLS_SURFACE, supportsModelTools } from "../../model-tool-support.js";
 import { sessionManagerReadTranscriptBranch } from "../../sessions/session-manager-view-types.js";
+import { isSovereignPromptAgent } from "../../sovereign-prompts/runtime.js";
 import { TOOL_SEARCH_CONTROL_TOOL_NAMES } from "../../tool-search-protocol.js";
 import { resolveAgentToolSurfacePlan } from "../../tool-surface-model-plan.js";
 import { resolvePromptHistoryId } from "../session-prompt-history-id.js";
@@ -12,6 +13,10 @@ import type { EmbeddedRunAttemptParams } from "./types.js";
 export function prepareMemoryFlushPrefix(attempt: EmbeddedRunAttemptParams, agentId: string) {
   const manager = attempt.sessionManager;
   if (!manager || attempt.sessionPersistence !== "detached" || attempt.compactionForbidden) {
+    return undefined;
+  }
+  // A sovereign agent's saved prompt lacks its own text, so its flush renders the prompt.
+  if (isSovereignPromptAgent(attempt.config, agentId)) {
     return undefined;
   }
   const entries = manager[sessionManagerReadTranscriptBranch]();
