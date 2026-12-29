@@ -1,13 +1,5 @@
-/**
- * The saved prompt series of a sovereign agent on the built-in runtime (openclaw#1732).
- *
- * The series pins one system prompt per session and saves it in the transcript. For an
- * `enforce` agent every rendered sovereign instance is saved as its one-line marker
- * instead, and the text is put back in memory only, from the generation this process
- * loaded. A saved copy names that generation, so a copy of another one is rebuilt.
- */
 import { sha256Hex } from "@openclaw/normalization-core/node-crypto";
-import { isRecord } from "@openclaw/normalization-core/record-coerce";
+import { isRecord, isStringArray } from "@openclaw/normalization-core/record-coerce";
 import {
   sovereignInstanceMarker,
   SOVEREIGN_REDACTION_MARKER_PREFIX,
@@ -20,52 +12,50 @@ import { SovereignPromptRefusal, type SovereignPromptSnapshot } from "./snapshot
 const log = createSubsystemLogger("agents/sovereign-prompts");
 const SERIES_ENTRY = "openclaw.system-prompt";
 const MARKER = /<!-- openclaw:sovereign [a-z0-9/-]+ sha256:[0-9a-f]{12} bytes:\d+ -->/g;
-/**
- * How a marker that is only quoted is saved, in a workspace note about this feature for
- * example. It is never filled, and a note can't stop its agent's runs.
- */
 const QUOTED = `${SOVEREIGN_REDACTION_MARKER_PREFIX}\\q`;
 
 type SeriesText = { prefix: string; renderedPrefix: string; hash: string };
 
-/** Whether a skeleton text holds a marker, placed or quoted. */
 function hasMarker(text: string): boolean {
   return text.includes(SOVEREIGN_REDACTION_MARKER_PREFIX);
 }
 
-/** Whether every marker in a saved text is a whole placed marker or a quoted one. */
 function hasOnlyWholeMarkers(text: string): boolean {
   return !hasMarker(text.replace(MARKER, "").replaceAll(QUOTED, ""));
 }
 
-/** Covers both saved texts; the stock series' own hash covers the pinned one only. */
-const digestOf = (prefix: string, renderedPrefix: string) =>
-  sha256Hex(JSON.stringify([prefix, renderedPrefix]));
+const markersIn = (...texts: string[]) => [
+  ...new Set(texts.flatMap((text) => text.match(MARKER) ?? [])),
+];
+
+const digestOf = (prefix: string, renderedPrefix: string, markers: string[]) =>
+  sha256Hex(JSON.stringify([prefix, renderedPrefix, markers]));
 
 const quoteMarkers = (text: string) => text.replaceAll(SOVEREIGN_REDACTION_MARKER_PREFIX, QUOTED);
 
 export function createSovereignSeries(params: {
   snapshot: Pick<SovereignPromptSnapshot, "agentId" | "generation" | "setDigest">;
-  /** The applied render's spans; a tool refresh can render again mid-run. */
   readSpans: () => SovereignPromptSpans | undefined;
 }) {
   const { agentId, generation, setDigest } = params.snapshot;
   const refuse = (code: "marker_outside_span" | "series_invalid"): never => {
     throw new SovereignPromptRefusal(code, { generation });
   };
-  // One attempt reads the same saved copy many times.
   const views = new WeakMap<SessionEntry, { entry: SessionEntry; stale: boolean } | "as-is">();
+
+  const renderedMarkers = new Set<string>();
 
   const readInstances = () => {
     const instances = new Map<string, string>();
     const spans = params.readSpans() ?? refuse("marker_outside_span");
     for (const text of spans.instances.filter(Boolean)) {
-      instances.set(sovereignInstanceMarker(text) ?? refuse("marker_outside_span"), text);
+      const marker = sovereignInstanceMarker(text) ?? refuse("marker_outside_span");
+      instances.set(marker, text);
+      renderedMarkers.add(marker);
     }
     return instances;
   };
 
-  /** Undefined when a marker names no instance of the applied render. */
   const tryFill = (skeleton: string): string | undefined => {
     const instances = readInstances();
     let filled = "";
@@ -84,7 +74,6 @@ export function createSovereignSeries(params: {
 
   const readSavedText = (data: Record<string, unknown>): SeriesText | "stale" | undefined => {
     if (!Object.hasOwn(data, "sovereign")) {
-      // Text saved before this agent had its own prompt; a restart marker carries none.
       return typeof data.prefix === "string" ? "stale" : undefined;
     }
     const saved = data.sovereign;
@@ -103,33 +92,35 @@ export function createSovereignSeries(params: {
     ) {
       return "stale";
     }
-    const { prefix, renderedPrefix, digest } = saved;
+    const { prefix, renderedPrefix, markers, digest } = saved;
     if (
       typeof prefix !== "string" ||
       typeof renderedPrefix !== "string" ||
+      !isStringArray(markers) ||
       typeof digest !== "string"
     ) {
       return refuse("series_invalid");
     }
-    if (digest !== digestOf(prefix, renderedPrefix)) {
-      // The row changed after it was saved. None of it is used: the loaded text is the authority.
+    if (digest !== digestOf(prefix, renderedPrefix, markers)) {
       log.warn(
         `[SOVEREIGN_SERIES_DISCARDED] agent=${agentId} generation=${generation} reason=checksum`,
       );
       return "stale";
     }
-    if (!hasOnlyWholeMarkers(prefix) || !hasOnlyWholeMarkers(renderedPrefix)) {
+    if (
+      !hasOnlyWholeMarkers(prefix) ||
+      !hasOnlyWholeMarkers(renderedPrefix) ||
+      markersIn(prefix, renderedPrefix).some((marker) => !markers.includes(marker))
+    ) {
       return refuse("series_invalid");
     }
     return { prefix, renderedPrefix, hash: sha256Hex(prefix) };
   };
 
   return {
-    /** Whether text for the history holds a marker; anything but plain text counts as one. */
     hasMarker: (content: unknown): boolean =>
       content !== undefined && (typeof content !== "string" || hasMarker(content)),
 
-    /** The prompt with each instance as its marker; refused unless it fills back exactly. */
     skeletonOf(prompt: string): string {
       const found: { start: number; end: number; marker: string }[] = [];
       for (const [marker, text] of readInstances()) {
@@ -146,7 +137,6 @@ export function createSovereignSeries(params: {
           skeleton += quoteMarkers(prompt.slice(covered, start)) + marker;
           covered = end;
         } else if (end > covered) {
-          // Two instances share characters, so replacing one would leave part of the other.
           return refuse("marker_outside_span");
         }
       }
@@ -156,11 +146,6 @@ export function createSovereignSeries(params: {
 
     fill: (skeleton: string): string => tryFill(skeleton) ?? refuse("series_invalid"),
 
-    /**
-     * The entries with the newest saved series as the series owner reads it. A copy of another
-     * generation or agent, one whose checksum fails, or one with stock text shows no text, so
-     * the series restarts.
-     */
     view(entries: SessionEntry[]): { entries: SessionEntry[]; stale: boolean } {
       const index = entries.findLastIndex(
         (entry) => entry.type === "custom" && entry.customType === SERIES_ENTRY,
@@ -184,21 +169,22 @@ export function createSovereignSeries(params: {
         : { entries: entries.with(index, shown.entry), stale: shown.stale };
     },
 
-    /** False when the applied render no longer has an instance the saved prompt names. */
     canFill: (skeleton: string): boolean => tryFill(skeleton) !== undefined,
 
-    /** What the transcript keeps of one series row. */
     toSaved(data: unknown): unknown {
       if (!isRecord(data) || typeof data.prefix !== "string") {
         return data;
       }
       const { prefix, renderedPrefix, hash: _hash, ...rest } = data;
-      // Last check before the write: no text of the applied render is left in the row.
       const instances = [...readInstances().values()];
       if (
         typeof renderedPrefix !== "string" ||
         instances.some((text) => prefix.includes(text) || renderedPrefix.includes(text))
       ) {
+        return refuse("marker_outside_span");
+      }
+      const markers = markersIn(prefix, renderedPrefix);
+      if (markers.some((marker) => !renderedMarkers.has(marker))) {
         return refuse("marker_outside_span");
       }
       return {
@@ -209,7 +195,8 @@ export function createSovereignSeries(params: {
           setDigest,
           prefix,
           renderedPrefix,
-          digest: digestOf(prefix, renderedPrefix),
+          markers,
+          digest: digestOf(prefix, renderedPrefix, markers),
         },
       };
     },

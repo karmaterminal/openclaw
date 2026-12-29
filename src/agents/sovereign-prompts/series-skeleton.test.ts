@@ -42,8 +42,8 @@ const checkpoint = (prefix: string, renderedPrefix = prefix) => ({
   tools: [],
   restart: true,
 });
-const digestOf = (prefix: string, renderedPrefix: string) =>
-  sha256Hex(JSON.stringify([prefix, renderedPrefix]));
+const digestOf = (prefix: string, renderedPrefix: string, markers: string[]) =>
+  sha256Hex(JSON.stringify([prefix, renderedPrefix, markers]));
 const refusal = (code: string) => expect.objectContaining({ code });
 
 it("replaces every copy of an instance and fills the prompt back byte for byte", () => {
@@ -98,7 +98,11 @@ it("saves markers under the loaded generation and never a prompt text", () => {
       ...snapshot,
       prefix: skeleton,
       renderedPrefix: skeleton,
-      digest: digestOf(skeleton, skeleton),
+      markers: [sovereignInstanceMarker(IDENTITY), sovereignInstanceMarker(CARE)],
+      digest: digestOf(skeleton, skeleton, [
+        sovereignInstanceMarker(IDENTITY)!,
+        sovereignInstanceMarker(CARE)!,
+      ]),
     },
   });
   const marker = { restart: true, routeKey: "route" };
@@ -106,6 +110,28 @@ it("saves markers under the loaded generation and never a prompt text", () => {
   for (const leaking of [checkpoint(CARE), checkpoint(skeleton, `x ${IDENTITY}`)]) {
     expect(() => codec.toSaved(leaking)).toThrow(refusal("marker_outside_span"));
   }
+  const unplaced = skeleton.replace(/sha256:[0-9a-f]{12}/, "sha256:000000000000");
+  for (const wrong of [checkpoint(unplaced), checkpoint(skeleton, unplaced)]) {
+    expect(() => codec.toSaved(wrong)).toThrow(refusal("marker_outside_span"));
+  }
+});
+
+it("lists what each render placed when the pinned and the latest prompt differ", () => {
+  const applied = { agentId: "main", setDigest: snapshot.setDigest, instances: [IDENTITY] };
+  registerSovereignRenderedInstance(IDENTITY, "identity/opening");
+  registerSovereignRenderedInstance(CARE, "safety/care");
+  const codec = createSovereignSeries({ snapshot, readSpans: () => applied });
+  const pinned = codec.skeletonOf(IDENTITY);
+  applied.instances = [CARE];
+  const latest = codec.skeletonOf(CARE);
+  const saved = codec.toSaved(checkpoint(pinned, latest));
+  expect(saved).toMatchObject({ sovereign: { markers: [pinned, latest] } });
+  const next = createSovereignSeries({ snapshot, readSpans: () => applied });
+  expect(next.view([row(saved)])).toEqual({
+    entries: [row(checkpoint(pinned, latest))],
+    stale: false,
+  });
+  expect(next.canFill(pinned)).toBe(false);
 });
 
 it("reads back its own copy, and shows no text of another generation, agent or a stock prompt", () => {
@@ -137,10 +163,12 @@ it("reads back its own copy, and shows no text of another generation, agent or a
 it("discards a copy that changed after it was saved, even one with a damaged marker", () => {
   const codec = series();
   const skeleton = codec.skeletonOf(CARE);
-  const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton };
-  const digest = digestOf(skeleton, skeleton);
+  const markers = [sovereignInstanceMarker(CARE)!];
+  const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton, markers };
+  const digest = digestOf(skeleton, skeleton, markers);
   for (const sovereign of [
     { ...good, prefix: `${skeleton} edited`, digest },
+    { ...good, markers: [...markers, "<!-- another -->"], digest },
     { ...good, renderedPrefix: `${skeleton} edited`, digest },
     { ...good, prefix: skeleton.slice(0, -4), digest },
   ]) {
@@ -152,13 +180,18 @@ it("discards a copy that changed after it was saved, even one with a damaged mar
 it("refuses a copy of the loaded generation that was saved wrong", () => {
   const codec = series();
   const skeleton = codec.skeletonOf(CARE);
-  const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton };
+  const markers = [sovereignInstanceMarker(CARE)!];
+  const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton, markers };
   const cut = skeleton.slice(0, -4);
+  const unplaced = skeleton.replace(/sha256:[0-9a-f]{12}/, "sha256:000000000000");
   for (const sovereign of [
-    { ...good, prefix: cut, digest: digestOf(cut, skeleton) },
-    { ...good, renderedPrefix: cut, digest: digestOf(skeleton, cut) },
+    { ...good, prefix: cut, digest: digestOf(cut, skeleton, markers) },
+    { ...good, renderedPrefix: cut, digest: digestOf(skeleton, cut, markers) },
+    { ...good, prefix: unplaced, digest: digestOf(unplaced, skeleton, markers) },
+    { ...good, renderedPrefix: unplaced, digest: digestOf(skeleton, unplaced, markers) },
+    { ...good, markers: undefined, digest: digestOf(skeleton, skeleton, markers) },
     { ...good, digest: undefined },
-    { ...good, setDigest: undefined, digest: digestOf(skeleton, skeleton) },
+    { ...good, setDigest: undefined, digest: digestOf(skeleton, skeleton, markers) },
     null,
   ]) {
     expect(() => codec.view([row({ routeKey: "route", sovereign })])).toThrow(
@@ -168,8 +201,13 @@ it("refuses a copy of the loaded generation that was saved wrong", () => {
 });
 
 it("can't fill a marker whose instance the applied render dropped", () => {
-  const skeleton = series().skeletonOf(`${IDENTITY}\n${CARE}`);
+  const before = series();
+  const skeleton = before.skeletonOf(`${IDENTITY}\n${CARE}`);
   const without = seriesOf({ "identity/opening": IDENTITY });
+  expect(without.view([row(before.toSaved(checkpoint(skeleton)))])).toMatchObject({
+    entries: [{ data: { prefix: skeleton } }],
+    stale: false,
+  });
   expect(without.canFill(skeleton)).toBe(false);
   expect(() => without.fill(skeleton)).toThrow(refusal("series_invalid"));
   expect(series().canFill(skeleton)).toBe(true);

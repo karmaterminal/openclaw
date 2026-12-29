@@ -1,5 +1,6 @@
 // Whole runs of the built-in runtime for a sovereign prompt agent (openclaw#1732), against a
 // stand-in model: every request carries the agent's own text, and nothing the runs save does.
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { configureAiTransportHost, getAiTransportHost } from "@openclaw/ai";
 import { cleanupSessionResources } from "@openclaw/ai/internal/runtime";
@@ -127,6 +128,7 @@ it.each([
           throw new Error("Unexpected network call in a sovereign run");
         });
         const sessionIds: string[] = [];
+        let runs = 0;
         const targetOf = (sessionId: string, sessionKey: string) => ({
           agentId: "main",
           sessionId,
@@ -153,6 +155,7 @@ it.each([
           options: RunOptions = {},
         ) => {
           const first = requests.length;
+          const runId = `run-${(runs += 1)}`;
           if (!sessionIds.includes(target.sessionId)) {
             sessionIds.push(target.sessionId);
             await upsertSessionEntryCore(target, {
@@ -160,7 +163,6 @@ it.each([
               updatedAt: Date.now(),
             });
           }
-          const runId = `run-${first}`;
           const admission = prepareSystemAgentRunAdmission(config, runId, "main", "sovereign-runs");
           try {
             const result = await runEmbeddedAgent({
@@ -262,6 +264,37 @@ it.each([
           await restart();
           const [kept] = await run(room, "And after another restart.");
           expect(kept?.system).toBe(renewed?.system);
+
+          // A saved copy of this generation with a marker no render placed stops the run unsent.
+          const readRoom = async () => (await SessionManager.openAsync(room)).getEntries();
+          const seriesRows = (entries: Awaited<ReturnType<typeof readRoom>>) =>
+            entries.flatMap((saved) =>
+              saved.type === "custom" && saved.customType === "openclaw.system-prompt"
+                ? [saved.data as Record<string, unknown>]
+                : [],
+            );
+          const { sovereign, ...rest } = seriesRows(await readRoom()).at(-1)!;
+          const own = sovereign as { prefix: string; renderedPrefix: string; markers: string[] };
+          const prefix = own.prefix.replace(/(safety\/care sha256:)[0-9a-f]{12}/, "$1000000000000");
+          expect(prefix).not.toBe(own.prefix);
+          const digest = createHash("sha256")
+            .update(JSON.stringify([prefix, own.renderedPrefix, own.markers]))
+            .digest("hex");
+          await (
+            await SessionManager.openAsync(room)
+          ).appendCustomEntryAsync("openclaw.system-prompt", {
+            ...rest,
+            sovereign: { ...own, prefix, digest },
+          });
+          await restart();
+          const sentBefore = requests.length;
+          const savedBefore = seriesRows(await readRoom());
+          expect(savedBefore.at(-1)).toMatchObject({ sovereign: { digest } });
+          await expect(run(room, "With a wrong marker.")).rejects.toMatchObject({
+            code: "series_invalid",
+          });
+          expect(requests).toHaveLength(sentBefore);
+          expect(seriesRows(await readRoom())).toEqual(savedBefore);
 
           // A delegate, a scheduled turn, and a recall run as active memory starts it.
           await run(targetOf("sovereign-delegate", "agent:main:subagent:one"), "Delegate work.", {

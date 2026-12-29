@@ -897,7 +897,6 @@ export function prepareSessionSystemPrompt(
   params: SessionPromptSeriesInput & {
     systemPrompt: string;
     permissionNotice?: string;
-    /** Rebuilds a series that would otherwise be kept, or one whose saved copy can't be read. */
     rebuildSovereign?: boolean;
   },
 ) {

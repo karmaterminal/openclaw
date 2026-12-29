@@ -267,14 +267,17 @@ native error text, or names outside the registry.
 - **Saved prompts hold markers.** The built-in runtime saves each session's prompt in
   the transcript, so later turns send the same bytes. For an `enforce` agent that copy
   holds the marker in place of each span, with the generation it was made from. The
-  text is put back in memory only, and only if that gives the exact prompt again. The
-  prompt is rebuilt from the loaded generation, as after a compaction, when the copy
-  names another generation or was saved before the agent had its own text, and when a
-  section that holds a span changes: a changed section would otherwise be added to the
-  history. A copy whose checksum no longer matches is discarded and rebuilt too, and the
-  Gateway logs a content-free `[SOVEREIGN_SERIES_DISCARDED]` line. Each rebuild misses
-  the provider's prompt cache once. A copy of the loaded generation that was saved with a
-  malformed marker fails the run with `series_invalid`. A workspace file may quote a
+  text is put back in memory only, and only if that gives the exact prompt again;
+  otherwise no unredacted prompt checkpoint is saved and the refused turn's request is
+  not sent. The prompt is rebuilt from the loaded generation, as after a compaction, when
+  the copy names another generation or was saved before the agent had its own text, when a
+  section that holds a span changes (it would otherwise be added to the history), and when
+  the current render no longer places a span that the copy names. A copy whose checksum no
+  longer matches is discarded and rebuilt too, and the Gateway logs a content-free
+  `[SOVEREIGN_SERIES_DISCARDED]` line. Rebuilds may reduce cache reuse; provider cache
+  hits, cached tokens and latency were not measured. Each copy lists the markers its
+  renders placed. A copy of the loaded generation with a malformed marker, or with one that
+  its list lacks, fails the run with `series_invalid`. A workspace file may quote a
   marker; it stays plain text. The agent gets no keep-warm requests, and its memory
   flush renders the prompt again. Text that a model quotes in its own answer is
   saved like the rest of that answer.
@@ -298,5 +301,5 @@ native error text, or names outside the registry.
 | `route_unconverted`         | A run is routed where the files cannot reach the model; the output names the route    |
 | `transform_altered`         | A transform changed a sovereign span, or a provider request or Codex handoff lost one |
 | `sovereign_override_denied` | A plugin hook returned a whole-prompt replacement; the output names the hook site     |
-| `marker_outside_span`       | The prompt can't be saved as markers and put back exactly, so nothing is saved        |
-| `series_invalid`            | The saved prompt of the loaded generation was saved malformed                         |
+| `marker_outside_span`       | The prompt can't be saved as markers and put back exactly                             |
+| `series_invalid`            | A saved prompt of the loaded generation is malformed or names a span no render placed |

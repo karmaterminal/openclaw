@@ -140,8 +140,6 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
   // prepareSessionSystemPrompt for the closed set of rebuild points.
   const usesSystemPromptSeries =
     !input.isRawModelRun && attempt.operation !== "settled-tool-finalization";
-  // A refused or unloaded sovereign prompt stops the run here, before the session opens or
-  // anything is written (openclaw#1321). Undefined for every other agent.
   const sovereignSnapshot = usesSystemPromptSeries
     ? resolveSovereignPromptSnapshot({ config: attempt.config, agentId: sessionAgentId })
     : undefined;
@@ -349,15 +347,12 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
   if (usesSystemPromptSeries) {
     beginSessionSystemPrompt(sessionPromptState);
   }
-  // The series saves prompts in the transcript. A sovereign agent's series holds markers in
-  // place of its own text, which is put back in memory only (openclaw#1732).
   const sovereignSeries =
     sovereignSnapshot &&
     createSovereignSeries({
       snapshot: sovereignSnapshot,
       readSpans: () => systemPrompt.sovereignSpans?.(),
     });
-  // A pinned prompt was saved without the sovereign text.
   const forkPin = sovereignSeries
     ? undefined
     : (attempt.memoryFlushPin ?? attempt.sessionForkRequest?.pin);
@@ -458,8 +453,6 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
             ...seriesInput,
             rebuildSovereign: saved?.stale,
           });
-          // An update becomes history, so a section that holds a marker rebuilds the prompt.
-          // Reconciling with the sent updates can add sections, or resend the whole prompt.
           if (
             sovereignSeries &&
             !prepared.restart &&

@@ -15,7 +15,6 @@ export function prepareMemoryFlushPrefix(attempt: EmbeddedRunAttemptParams, agen
   if (!manager || attempt.sessionPersistence !== "detached" || attempt.compactionForbidden) {
     return undefined;
   }
-  // A sovereign agent's saved prompt lacks its own text, so its flush renders the prompt.
   if (isSovereignPromptAgent(attempt.config, agentId)) {
     return undefined;
   }

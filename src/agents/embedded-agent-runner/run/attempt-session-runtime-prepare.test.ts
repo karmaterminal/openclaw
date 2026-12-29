@@ -987,6 +987,7 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
       Object.assign(input.attempt, { config });
       input.setup = createAttemptSetupFixture();
       const state = { systemPrompt: "", permissionNotice: undefined as string | undefined };
+      const capabilityToolNames = new Set<string>();
       input.prepareSystemPrompt = async (promptInputs) => {
         const prepared = await prepareEmbeddedAttemptSystemPrompt({
           ...promptInputs,
@@ -996,7 +997,7 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
           bootstrap: createEmptyPromptBootstrap(),
           referencePaths: { docsPath: "/repo/docs", sourcePath: "/repo" },
           effectiveTools: [],
-          capabilityToolNames: new Set(),
+          capabilityToolNames,
           isRawModelRun: false,
           modelToolsEnabled: true,
           skillsPrompt: "",
@@ -1034,7 +1035,7 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
           status: runtime.state.systemPromptSeries,
         };
       };
-      return { ...fixture, agentDir, turn };
+      return { ...fixture, agentDir, capabilityToolNames, turn };
     }
 
     it("refuses before anything opens or is saved when no generation loads", async () => {
@@ -1133,6 +1134,50 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
       const next = await turn();
       expect(next).toMatchObject({ sent: first.sent, status: "restarted:sovereign" });
     });
+
+    it("rebuilds when a render stops placing a text that the saved prompt names", async () => {
+      const { agentDir, capabilityToolNames, entries, turn } = createSovereignFixture();
+      const file = "safety-section.d/credentials.control-tools.md";
+      writeAgentGeneration(agentDir, "main", { files: { [file]: body(file) } });
+      capabilityToolNames.add("gateway");
+      const first = await turn();
+      expect(first.sent).toContain(body(file).trim());
+
+      capabilityToolNames.clear();
+      const without = await turn();
+      expect(without.status).toBe("restarted:sovereign");
+      expect(without.sent).toBe(without.fresh);
+      expect(without.sent).not.toContain(body(file).trim());
+      expect(await turn()).toMatchObject({ sent: without.sent, status: "pinned" });
+      expect(JSON.stringify(entries)).not.toContain(SENTINEL);
+    });
+
+    it.each(["prefix", "renderedPrefix"])(
+      "refuses a current saved copy whose %s names a text that no render placed",
+      async (field) => {
+        const { agentDir, entries, agentState, turn } = createSovereignFixture();
+        writeAgentGeneration(agentDir, "main");
+        await turn();
+        const saved = entries.at(-1);
+        const data = saved?.type === "custom" ? (saved.data as Record<string, unknown>) : {};
+        const sovereign = data.sovereign as Record<string, unknown>;
+        const text = String(sovereign[field]);
+        const wrong = text.replace(/(safety\/care sha256:)[0-9a-f]{12}/, "$1000000000000");
+        expect(wrong).not.toBe(text);
+        sovereign[field] = wrong;
+        const { prefix, renderedPrefix, markers } = sovereign;
+        sovereign.digest = createHash("sha256")
+          .update(JSON.stringify([prefix, renderedPrefix, markers]))
+          .digest("hex");
+        const before = structuredClone(entries);
+        await expect(turn()).rejects.toMatchObject({
+          name: "SovereignPromptRefusal",
+          code: "series_invalid",
+        });
+        expect(entries).toEqual(before);
+        expect(agentState.messages).toEqual([]);
+      },
+    );
 
     it("never restores a stock prompt saved before the agent had its own", async () => {
       const { agentDir, entries, appendCustomEntryAsync, turn } = createSovereignFixture();
