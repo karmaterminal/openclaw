@@ -108,9 +108,10 @@ const STAGE_B_CONTINUATION_ALLOWANCES = new Map<string, number>([
   ["src/infra/system-event-managed-delivery.ts", 9],
 ]);
 
-// Fork-only (karmaterminal): 🌊's #1001 O3 ruling (room, 2026-12-01 10:43Z). Exactly two sovereign
-// prompt checks compare generation ids (GENERATION_ID strings read from CURRENT and MANIFEST.json),
-// not session identity. Each is fingerprinted by its file, its enclosing function, its exact line
+// Fork-only (karmaterminal): 🌊's #1001 O3 ruling (room, 2026-12-01 10:43Z) for the two loader.ts
+// lines, and his #1732 ruling (room, 2026-12-29 08:21Z) for the saved series. Exactly three sovereign
+// prompt checks compare generation ids (GENERATION_ID strings read from CURRENT, MANIFEST.json or a
+// saved copy), not session identity. Each is fingerprinted by its file, its enclosing function, its exact line
 // and the nearest code line on each side, and admits only that line's own pin, when exactly one
 // line in the file matches. Any other pin in the file, a copy of either line, an edit to a line
 // or its context, or the same text in another file counts as before. This is not a baseline
@@ -136,6 +137,13 @@ export const SESSION_IDENTITY_PIN_EXCEPTIONS: readonly SessionIdentityPinExcepti
     before: "}",
     line: "if (current === generation) {",
     after: "return snapshot;",
+  },
+  {
+    file: "src/agents/sovereign-prompts/series-skeleton.ts",
+    within: "createSovereignSeries",
+    before: "saved.agentId !== agentId ||",
+    line: "saved.generation !== generation ||",
+    after: "saved.setDigest !== setDigest",
   },
 ];
 const FUNCTION_DECLARATION = /^\s*(?:export\s+)?(?:async\s+)?function\*?\s+([\w$]+)\s*[(<]/u;

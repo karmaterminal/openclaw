@@ -111,13 +111,10 @@ describe.skipIf(process.platform === "win32")("openclaw sovereign", () => {
     writeRoot(root);
     const result = await run(["slots", "--json"]);
     expect(result.exitCode).toBe(0);
-    // Q2: every embedded run on the prompt series refuses an enforce agent, so the embedded
-    // route is published as unsupported, naming that refusal, never as a converted route.
     expect(result.json().routes).toEqual([
       {
         route: "openclaw",
-        supported: false,
-        refusal: { code: "route_unconverted", route: "openclaw:system-prompt-series" },
+        supported: true,
         check: "final-payload",
         boundary: "provider_request",
         sites: [
@@ -147,7 +144,7 @@ describe.skipIf(process.platform === "win32")("openclaw sovereign", () => {
     expect(describeSovereignPromptStatus()).toBeUndefined();
     const text = await run(["slots"]);
     expect(text.output).toMatch(
-      /^route openclaw: unsupported \(refuses route_unconverted at openclaw:system-prompt-series\); declared final-payload check at provider_request \(anthropic-messages, /m,
+      /^route openclaw: declared final-payload check at provider_request \(anthropic-messages, /m,
     );
     expect(text.output).toContain(
       "route codex: declared handoff check at app_server_handoff (thread/start, thread/resume, thread/inject_items, live_thread_reuse); unverified: codex_binary, inference_relay",

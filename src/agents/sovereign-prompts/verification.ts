@@ -41,18 +41,21 @@ export type SovereignCodexHandoffSite = (typeof SOVEREIGN_CODEX_HANDOFF_SITES)[n
 
 export const SOVEREIGN_CODEX_HANDOFF_BOUNDARY = "app_server_handoff";
 
-/**
- * The embedded runtime's prompt/tool series checkpoints the rendered prefix, so an enforce
- * agent's run on it refuses with this route (🌊's Q2 ruling). Every embedded run that renders
- * a prompt uses the series, so the embedded route carries no sovereign text in this build.
- */
-export const SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE = "openclaw:system-prompt-series";
+type SovereignRouteVerification = {
+  route: string;
+  /** Set while every enforce run on the route refuses. */
+  refusal: { code: string; route: string } | undefined;
+  check: "final-payload" | "handoff";
+  boundary: string;
+  sites: readonly string[];
+  unverified: readonly string[];
+};
 
-const SOVEREIGN_ROUTE_VERIFICATION = [
+const SOVEREIGN_ROUTE_VERIFICATION: readonly SovereignRouteVerification[] = [
   {
     route: "openclaw",
-    // The check is declared, but no enforce run reaches it while the series refuses.
-    refusal: { code: "route_unconverted", route: SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE },
+    // Its saved prompt series holds markers, never the text (openclaw#1732).
+    refusal: undefined,
     check: "final-payload",
     boundary: "provider_request",
     sites: SOVEREIGN_PROVIDER_REQUEST_APIS,
@@ -68,7 +71,7 @@ const SOVEREIGN_ROUTE_VERIFICATION = [
     // inference relay text (the personal USER.md line rides only there).
     unverified: ["codex_binary", "inference_relay"],
   },
-] as const;
+];
 
 export const SOVEREIGN_CONVERTED_ROUTES: ReadonlySet<string> = new Set(
   SOVEREIGN_ROUTE_VERIFICATION.map(({ route }) => route),

@@ -139,14 +139,12 @@ native error text, or names outside the registry.
   the personal `USER.md` line there comes from `project-context-section.d/personal-user.md`.
   Other declared files are checked and listed in receipts while their positions still
   render built-in text. Provider overrides of these sections are ignored for the agent.
-- **Routes.** In this build only ordinary Codex threads carry the files (as
-  `baseInstructions`, or as developer text behind an authored Codex base). The
-  embedded OpenClaw runtime checkpoints every rendered prompt in its prompt/tool
-  series, and rebuilding a checkpoint from the loaded generation is not proved,
-  so each embedded run that renders a prompt refuses with `route_unconverted`
-  (`openclaw:system-prompt-series`) before its session opens or anything is
-  written, and an embedded session fork (`openclaw:session-fork`) refuses too.
-  `slots` lists route `openclaw` as unsupported for that reason. CLI backends, worker and node placements, other harnesses, Codex
+- **Routes.** Ordinary runs on the built-in OpenClaw runtime carry the files in the
+  system prompt, and ordinary Codex threads carry them (as `baseInstructions`, or
+  as developer text behind an authored Codex base). A build whose `capabilities`
+  list lacks `sovereign-prompts-embedded` refuses every built-in run instead. An
+  embedded session fork (`openclaw:session-fork`), which background skill reviews
+  use, refuses with `route_unconverted`. CLI backends, worker and node placements, other harnesses, Codex
   ring-zero and `none` threads, harness side questions (`/btw` on Codex), and
   `openclaw infer model run --local` on the ChatGPT Responses API (it sends the
   built-in identity line there) refuse with `route_unconverted`. So do a
@@ -265,8 +263,24 @@ native error text, or names outside the registry.
   extension `before_agent_start` payloads and `getSystemPrompt()`, trajectory
   records, diagnostics, model-call content capture, debug proxy capture and
   `/export-session` carry `<!-- openclaw:sovereign <slot> sha256:<12 hex> bytes:<n> -->`
-  in place of each sovereign span. No run of the agent writes a prompt checkpoint
-  or replays a fork's: those runs refuse (see **Routes**).
+  in place of each sovereign span.
+- **Saved prompts hold markers.** The built-in runtime saves each session's prompt in
+  the transcript, so later turns send the same bytes. For an `enforce` agent that copy
+  holds the marker in place of each span, with the generation it was made from. The
+  text is put back in memory only, and only if that gives the exact prompt again;
+  otherwise no unredacted prompt checkpoint is saved and the refused turn's request is
+  not sent. The prompt is rebuilt from the loaded generation, as after a compaction, when
+  the copy names another generation or was saved before the agent had its own text, when a
+  section that holds a span changes (it would otherwise be added to the history), and when
+  the current render no longer places a span that the copy names. A copy whose checksum no
+  longer matches is discarded and rebuilt too, and the Gateway logs a content-free
+  `[SOVEREIGN_SERIES_DISCARDED]` line. Rebuilds may reduce cache reuse; provider cache
+  hits, cached tokens and latency were not measured. Each copy lists the markers its
+  renders placed. A copy of the loaded generation with a malformed marker, or with one that
+  its list lacks, fails the run with `series_invalid`. A workspace file may quote a
+  marker; it stays plain text. The agent gets no keep-warm requests, and its memory
+  flush renders the prompt again. Text that a model quotes in its own answer is
+  saved like the rest of that answer.
 - **Receipts.** The Gateway logs `[SOVEREIGN_PROMPTS_LOADED]` or
   `[SOVEREIGN_PROMPTS_REFUSED]` per agent at start, the `status` method reports each
   agent's generation and digest or refusal code, and each session's prompt report
@@ -277,8 +291,7 @@ native error text, or names outside the registry.
   `app_server_handoff`); a refused request removes it. `slots --json` lists each
   route's declared check under `routes`, with what stays `unverified`, and
   `supported: false` with its `refusal` for a route whose every `enforce` run
-  refuses (route `openclaw` in this build, so no run earns
-  `final-payload-verified` yet); listing runs no check and never reports a result.
+  refuses (none in this build); listing runs no check and never reports a result.
   None holds content.
 
 | Run-time code               | Raised when                                                                           |
@@ -288,3 +301,5 @@ native error text, or names outside the registry.
 | `route_unconverted`         | A run is routed where the files cannot reach the model; the output names the route    |
 | `transform_altered`         | A transform changed a sovereign span, or a provider request or Codex handoff lost one |
 | `sovereign_override_denied` | A plugin hook returned a whole-prompt replacement; the output names the hook site     |
+| `marker_outside_span`       | The prompt can't be saved as markers and put back exactly                             |
+| `series_invalid`            | A saved prompt of the loaded generation is malformed or names a span no render placed |

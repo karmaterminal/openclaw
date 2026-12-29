@@ -23,8 +23,9 @@ import {
   sessionManagerReadPromptHistory,
   sessionManagerReadToolResultProjectionEntries,
 } from "../../sessions/session-manager-view-types.js";
-import { assertSovereignPromptRoute } from "../../sovereign-prompts/runtime.js";
-import { SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE } from "../../sovereign-prompts/verification.js";
+import { resolveSovereignPromptSnapshot } from "../../sovereign-prompts/runtime.js";
+import { createSovereignSeries } from "../../sovereign-prompts/series-skeleton.js";
+import { SovereignPromptRefusal } from "../../sovereign-prompts/snapshot.js";
 import {
   readToolUsageRankingSnapshot,
   type ToolUsageRankingSnapshot,
@@ -139,17 +140,9 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
   // prepareSessionSystemPrompt for the closed set of rebuild points.
   const usesSystemPromptSeries =
     !input.isRawModelRun && attempt.operation !== "settled-tool-finalization";
-  // The series checkpoints the rendered prefix and appends changed sections to history. A
-  // sovereign prompt agent's text must not be persisted, and rebuilding a checkpoint from
-  // the verified generation is not proved, so such a run refuses here, before the session
-  // opens or anything is written (openclaw#1321). Other agents keep the series.
-  if (usesSystemPromptSeries) {
-    assertSovereignPromptRoute({
-      config: attempt.config,
-      agentId: sessionAgentId,
-      route: SOVEREIGN_SYSTEM_PROMPT_SERIES_ROUTE,
-    });
-  }
+  const sovereignSnapshot = usesSystemPromptSeries
+    ? resolveSovereignPromptSnapshot({ config: attempt.config, agentId: sessionAgentId })
+    : undefined;
   const { catalogToolHookContext, effectiveTools } = input.toolCatalog;
   const { clientTools, uncompactedEffectiveTools } = input.bundleTools;
   const {
@@ -354,7 +347,15 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
   if (usesSystemPromptSeries) {
     beginSessionSystemPrompt(sessionPromptState);
   }
-  const forkPin = attempt.memoryFlushPin ?? attempt.sessionForkRequest?.pin;
+  const sovereignSeries =
+    sovereignSnapshot &&
+    createSovereignSeries({
+      snapshot: sovereignSnapshot,
+      readSpans: () => systemPrompt.sovereignSpans?.(),
+    });
+  const forkPin = sovereignSeries
+    ? undefined
+    : (attempt.memoryFlushPin ?? attempt.sessionForkRequest?.pin);
   const promptSeriesInput = () => ({
     state: sessionPromptState,
     routeKey: promptRouteKey,
@@ -441,11 +442,29 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
             freshSystemPrompt = preparedPrompt;
           }
           const series = promptSeriesInput();
-          const prepared = prepareSessionSystemPrompt({
+          const saved = sovereignSeries?.view(series.entries);
+          const seriesInput = {
             ...series,
-            systemPrompt: freshSystemPrompt,
+            ...(saved && { entries: saved.entries }),
+            systemPrompt: sovereignSeries?.skeletonOf(freshSystemPrompt) ?? freshSystemPrompt,
             permissionNotice: permissionNotice ?? systemPrompt.permissionNotice,
+          };
+          let prepared = prepareSessionSystemPrompt({
+            ...seriesInput,
+            rebuildSovereign: saved?.stale,
           });
+          if (
+            sovereignSeries &&
+            !prepared.restart &&
+            (!sovereignSeries.canFill(prepared.systemPrompt) ||
+              sovereignSeries.hasMarker(prepared.update?.content) ||
+              (resources.session &&
+                sovereignSeries.hasMarker(
+                  prepared.updateFor(resources.session.agent.state.messages)?.content,
+                )))
+          ) {
+            prepared = prepareSessionSystemPrompt({ ...seriesInput, rebuildSovereign: true });
+          }
           if (prepared.restart || state.systemPromptSeries === undefined) {
             state.systemPromptSeries = prepared.seriesStatus;
           }
@@ -466,8 +485,21 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
               prepared.restart,
             );
           }
-          projectedSystemPrompt = prepared.systemPrompt;
-          return { ...prepared, commit: () => prepared.commit(restartRecorded) };
+          projectedSystemPrompt = sovereignSeries
+            ? sovereignSeries.fill(prepared.systemPrompt)
+            : prepared.systemPrompt;
+          return {
+            ...prepared,
+            systemPrompt: projectedSystemPrompt,
+            updateFor: (sent: readonly unknown[]) => {
+              const update = prepared.updateFor(sent);
+              if (sovereignSeries?.hasMarker(update?.content)) {
+                throw new SovereignPromptRefusal("marker_outside_span");
+              }
+              return update;
+            },
+            commit: () => prepared.commit(restartRecorded),
+          };
         }
       : undefined;
   resources.getUserTranscriptContexts =
@@ -600,8 +632,13 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
     !forkPin &&
     (!input.activeContextEngine || input.activeContextEngine.info.id === "legacy") &&
     activeSession.messages.some(isPromptUpdate) &&
-    resolveSessionSystemPromptSeries({ ...promptSeriesInput(), state: { ...sessionPromptState } })
-      .restart
+    resolveSessionSystemPromptSeries({
+      ...promptSeriesInput(),
+      ...(sovereignSeries && {
+        entries: sovereignSeries.view(promptSeriesInput().entries).entries,
+      }),
+      state: { ...sessionPromptState },
+    }).restart
   ) {
     activeSession.agent.state.messages = activeSession.messages.filter(
       (message) => !isPromptUpdate(message),
@@ -824,6 +861,7 @@ export async function prepareEmbeddedAttemptSessionRuntime(input: {
     prepareSystemPromptUpdate,
     sessionManager,
     sessionPromptState,
+    sovereignSeries,
     settleTracker,
     state,
     toolResultPromptProjectionState,

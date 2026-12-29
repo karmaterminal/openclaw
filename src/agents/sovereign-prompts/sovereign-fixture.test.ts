@@ -2,11 +2,14 @@
 // file it did not create is never opened, and it still reports a leak inside them.
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../../test/helpers/temp-dir.js";
+import { requireNodeSqlite } from "../../infra/node-sqlite.js";
 import {
   body,
   expectNoSentinelFilesIn,
+  findInSavedState,
   SENTINEL,
   useSovereignTempDirs,
   writeGeneration,
@@ -54,6 +57,42 @@ describe.skipIf(process.platform === "win32")("sovereign fixture file check", ()
     fs.mkdirSync(path.dirname(leak));
     fs.writeFileSync(leak, JSON.stringify({ system: SENTINEL }));
     expect(() => expectNoSentinelFilesIn([owned])).toThrow(leak);
+  });
+
+  it("finds a sentinel in every form a store can hold it, and none in the fixture's roots", () => {
+    const owned = ownedDirs.make("openclaw-sovereign-owned-");
+    writeRoot(path.join(owned, "sovereign", "systemprompts"));
+    const text = JSON.stringify({ system: `before ${SENTINEL} after` });
+    const forms = {
+      utf8: Buffer.from(text),
+      utf16: Buffer.from(text, "utf16le"),
+      base64: Buffer.from(Buffer.from(text).toString("base64")),
+      zstd: zlib.zstdCompressSync(text),
+      brotli: zlib.brotliCompressSync(text),
+      gzip: zlib.gzipSync(text),
+      deflate: zlib.deflateSync(text),
+    };
+    expect(findInSavedState(owned, SENTINEL).found).toEqual([]);
+    const { DatabaseSync } = requireNodeSqlite();
+    const db = new DatabaseSync(path.join(owned, "store.sqlite"));
+    db.exec("CREATE TABLE saved (form TEXT, data BLOB)");
+    db.exec("CREATE VIRTUAL TABLE words USING fts5(text, content='')");
+    for (const [form, data] of Object.entries(forms)) {
+      fs.writeFileSync(path.join(owned, form), data);
+      db.prepare("INSERT INTO saved VALUES (?, ?)").run(form, data);
+    }
+    db.prepare("INSERT INTO words (rowid, text) VALUES (1, ?)").run(text);
+    db.close();
+    const { found, rows } = findInSavedState(owned, SENTINEL);
+    expect(rows).toBeGreaterThanOrEqual(Object.keys(forms).length);
+    for (const form of Object.keys(forms)) {
+      expect(found).toContainEqual({ place: form, forms: expect.arrayContaining([form]) });
+      expect(found).toContainEqual({
+        place: "store.sqlite:saved.data",
+        forms: expect.arrayContaining([form]),
+      });
+    }
+    expect(found).toContainEqual({ place: "store.sqlite:words", forms: ["search-index"] });
   });
 
   it("checks each test's dirs before removing them, and removes them when the check fails", () => {

@@ -655,7 +655,10 @@ export async function runEmbeddedAttemptPromptPhase(
                 (customType, data) => sessionManager.appendCustomEntryAsync(customType, data),
               );
               await persistSessionSystemPrompt(sessionPromptState, (customType, data) =>
-                sessionManager.appendCustomEntryAsync(customType, data),
+                sessionManager.appendCustomEntryAsync(
+                  customType,
+                  sessionRuntime.sovereignSeries?.toSaved(data) ?? data,
+                ),
               );
             });
           }

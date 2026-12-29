@@ -5,8 +5,10 @@ import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
 import { inspect } from "node:util";
+import zlib from "node:zlib";
 import { expect, vi } from "vitest";
 import { createTempDirTracker } from "../../../test/helpers/temp-dir.js";
+import { requireNodeSqlite } from "../../infra/node-sqlite.js";
 
 /** Every fixture body carries this token; no captured surface may ever show it. */
 export const SENTINEL = `sovereign-sentinel-${randomUUID()}`;
@@ -220,6 +222,131 @@ export function expectNoSentinelFilesIn(dirs: Iterable<string>): void {
   if (leaked.length > 0) {
     throw new Error(`Files carry the sovereign sentinel:\n${leaked.join("\n")}`);
   }
+}
+
+type SavedForm =
+  | "utf8"
+  | "utf16"
+  | "base64"
+  | "zstd"
+  | "brotli"
+  | "gzip"
+  | "deflate"
+  | "search-index";
+const decoders: [SavedForm, (data: Buffer) => Buffer][] = [
+  ["zstd", (data) => zlib.zstdDecompressSync(data)],
+  ["gzip", (data) => zlib.gunzipSync(data)],
+  ["deflate", (data) => zlib.inflateSync(data)],
+  ["brotli", (data) => zlib.brotliDecompressSync(data)],
+];
+
+/** The forms in which `data` holds `needle`: plain, encoded, or once decompressed. */
+function savedFormsOf(data: Buffer, needle: string): SavedForm[] {
+  const plain = (bytes: Buffer): SavedForm[] => {
+    const forms: SavedForm[] = [];
+    if (bytes.includes(needle)) {
+      forms.push("utf8");
+    }
+    if (bytes.includes(Buffer.from(needle, "utf16le"))) {
+      forms.push("utf16");
+    }
+    // Base64 text depends on where the needle falls in a 3-byte group; its edges are cut off.
+    if (
+      [0, 1, 2].some((pad) => {
+        const encoded = Buffer.from(" ".repeat(pad) + needle).toString("base64");
+        return bytes.includes(encoded.slice(4, -4));
+      })
+    ) {
+      forms.push("base64");
+    }
+    return forms;
+  };
+  const forms = plain(data);
+  for (const [form, decode] of decoders) {
+    let decoded: Buffer;
+    try {
+      decoded = decode(data);
+    } catch {
+      continue;
+    }
+    if (plain(decoded).length > 0) {
+      forms.push(form);
+    }
+  }
+  return forms;
+}
+
+/**
+ * Every place under `root` that holds `needle`, outside the roots and generations the fixture
+ * wrote: each file's bytes, each value of each SQLite row, plain, encoded or compressed, and
+ * each full-text index, which stores words apart and so is asked for the phrase.
+ * It does not decode compressed bytes left in a freed page, nor formats with their own framing,
+ * such as trajectory files. Close the databases first.
+ */
+export function findInSavedState(root: string, needle: string) {
+  const { DatabaseSync } = requireNodeSqlite();
+  const found: { place: string; forms: SavedForm[] }[] = [];
+  let files = 0;
+  let rows = 0;
+  const check = (place: string, data: Buffer) => {
+    const forms = savedFormsOf(data, needle);
+    if (forms.length > 0) {
+      found.push({ place, forms });
+    }
+  };
+  const walk = (dir: string) => {
+    if (sourceDirs.has(inodeKey(fs.lstatSync(dir)))) {
+      return;
+    }
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!entry.isFile()) {
+        continue;
+      }
+      files += 1;
+      const data = fs.readFileSync(full);
+      const place = path.relative(root, full);
+      check(place, data);
+      if (!data.subarray(0, 15).equals(Buffer.from("SQLite format 3"))) {
+        continue;
+      }
+      const db = new DatabaseSync(full, { readOnly: true });
+      try {
+        const tables = db
+          .prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'table'")
+          .all() as { name: string; sql: string }[];
+        for (const { name, sql } of tables) {
+          if (/^CREATE VIRTUAL TABLE/i.test(sql)) {
+            if (
+              /USING fts5/i.test(sql) &&
+              db
+                .prepare(`SELECT 1 FROM "${name}" WHERE "${name}" MATCH ? LIMIT 1`)
+                .get(`"${needle}"`)
+            ) {
+              found.push({ place: `${place}:${name}`, forms: ["search-index"] });
+            }
+            continue;
+          }
+          for (const row of db.prepare(`SELECT * FROM "${name}"`).all()) {
+            rows += 1;
+            for (const [column, value] of Object.entries(row)) {
+              if (typeof value === "string" || value instanceof Uint8Array) {
+                check(`${place}:${name}.${column}`, Buffer.from(value as string));
+              }
+            }
+          }
+        }
+      } finally {
+        db.close();
+      }
+    }
+  };
+  walk(root);
+  return { found, files, rows };
 }
 
 /**
