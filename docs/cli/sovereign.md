@@ -271,8 +271,10 @@ native error text, or names outside the registry.
   prompt is rebuilt from the loaded generation, as after a compaction, when the copy
   names another generation or was saved before the agent had its own text, and when a
   section that holds a span changes: a changed section would otherwise be added to the
-  history. Each rebuild misses the provider's prompt cache once. A damaged copy of the
-  loaded generation fails the run with `series_invalid`. A workspace file may quote a
+  history. A copy whose checksum no longer matches is discarded and rebuilt too, and the
+  Gateway logs a content-free `[SOVEREIGN_SERIES_DISCARDED]` line. Each rebuild misses
+  the provider's prompt cache once. A copy of the loaded generation that was saved with a
+  malformed marker fails the run with `series_invalid`. A workspace file may quote a
   marker; it stays plain text. The agent gets no keep-warm requests, and its memory
   flush renders the prompt again. Text that a model quotes in its own answer is
   saved like the rest of that answer.
@@ -297,4 +299,4 @@ native error text, or names outside the registry.
 | `transform_altered`         | A transform changed a sovereign span, or a provider request or Codex handoff lost one |
 | `sovereign_override_denied` | A plugin hook returned a whole-prompt replacement; the output names the hook site     |
 | `marker_outside_span`       | The prompt can't be saved as markers and put back exactly, so nothing is saved        |
-| `series_invalid`            | The saved prompt of the loaded generation is damaged                                  |
+| `series_invalid`            | The saved prompt of the loaded generation was saved malformed                         |

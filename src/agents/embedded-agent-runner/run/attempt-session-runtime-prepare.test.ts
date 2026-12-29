@@ -167,6 +167,7 @@ vi.mock("./attempt-transcript-helpers.js", () => ({
 import { listSessionForkTools } from "../session-fork-request.js";
 import {
   buildSystemPromptRouteKey,
+  composeSessionPermissionNotice,
   createToolResultPromptProjectionState,
   persistSessionSystemPrompt,
   prepareSessionSystemPrompt,
@@ -985,7 +986,7 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
       const config = sovereignAgentsConfig({ main: { agentDir, mode: "enforce" } });
       Object.assign(input.attempt, { config });
       input.setup = createAttemptSetupFixture();
-      const state = { systemPrompt: "" };
+      const state = { systemPrompt: "", permissionNotice: undefined as string | undefined };
       input.prepareSystemPrompt = async (promptInputs) => {
         const prepared = await prepareEmbeddedAttemptSystemPrompt({
           ...promptInputs,
@@ -1003,6 +1004,7 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
           toolSearchRuntimeConfig: input.attempt.config,
         });
         state.systemPrompt = prepared.systemPromptText;
+        state.permissionNotice = prepared.permissionNotice;
         return prepared;
       };
       /** One turn as the runtime takes it: restore, prepare, admit, save. */
@@ -1013,8 +1015,9 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
           }
         }
         const runtime = await prepareEmbeddedAttemptSessionRuntime(input);
-        const fresh = edit(state.systemPrompt);
-        const admitted = await runtime.prepareSystemPromptUpdate!(fresh, true);
+        const edited = edit(state.systemPrompt);
+        const fresh = composeSessionPermissionNotice(edited, state.permissionNotice);
+        const admitted = await runtime.prepareSystemPromptUpdate!(edited, true);
         admitted.commit?.();
         const update = admitted.updateFor?.(fixture.agentState.messages) ?? admitted.update;
         if (update) {
@@ -1097,6 +1100,38 @@ describe("prepareEmbeddedAttemptSessionRuntime", () => {
       expect(second.sent).not.toContain("First generation.");
       expect(await turn()).toMatchObject({ sent: second.sent, status: "pinned" });
       expect(JSON.stringify(entries)).not.toContain(SENTINEL);
+    });
+
+    it("rebuilds the prompt when lost history would make it resend the whole text", async () => {
+      const { agentDir, entries, agentState, turn } = createSovereignFixture();
+      writeAgentGeneration(agentDir, "main");
+      const alpha = "\n## Alpha\nFirst note.";
+      const beta = "\n## Beta\nSecond note.";
+      await turn((prompt) => prompt + alpha + beta);
+      await turn((prompt) => prompt + beta);
+      const moved = await turn((prompt) => prompt + beta + alpha);
+      expect(moved.status).toBe("pinned");
+      expect(moved.update?.content).toContain("## Alpha");
+
+      // The model no longer sees the updates, and the pinned order can't be patched by sections.
+      agentState.messages.length = 0;
+      const resent = await turn((prompt) => prompt + beta + alpha);
+      expect(resent).toMatchObject({ update: undefined, status: "restarted:sovereign" });
+      expect(resent.sent).toBe(resent.fresh);
+      expect(JSON.stringify([entries, agentState.messages])).not.toContain(SENTINEL);
+      expect(JSON.stringify(agentState.messages)).not.toContain("<!-- openclaw:sovereign");
+    });
+
+    it("discards a saved copy whose checksum fails and rebuilds from the loaded text", async () => {
+      const { agentDir, entries, turn } = createSovereignFixture();
+      writeAgentGeneration(agentDir, "main");
+      const first = await turn();
+      const saved = entries.at(-1);
+      const data = saved?.type === "custom" ? (saved.data as Record<string, unknown>) : {};
+      const sovereign = data.sovereign as Record<string, unknown>;
+      sovereign.prefix = `${String(sovereign.prefix)}\nEdited in the store.`;
+      const next = await turn();
+      expect(next).toMatchObject({ sent: first.sent, status: "restarted:sovereign" });
     });
 
     it("never restores a stock prompt saved before the agent had its own", async () => {

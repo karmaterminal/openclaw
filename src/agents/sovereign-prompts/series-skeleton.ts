@@ -12,10 +12,12 @@ import {
   sovereignInstanceMarker,
   SOVEREIGN_REDACTION_MARKER_PREFIX,
 } from "../../logging/sovereign-redaction.js";
+import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type { SessionEntry } from "../sessions/session-manager-types.js";
 import type { SovereignPromptSpans } from "./runtime.js";
 import { SovereignPromptRefusal, type SovereignPromptSnapshot } from "./snapshot.js";
 
+const log = createSubsystemLogger("agents/sovereign-prompts");
 const SERIES_ENTRY = "openclaw.system-prompt";
 const MARKER = /<!-- openclaw:sovereign [a-z0-9/-]+ sha256:[0-9a-f]{12} bytes:\d+ -->/g;
 /**
@@ -37,6 +39,10 @@ function hasMarker(text: string): boolean {
 function hasOnlyWholeMarkers(text: string): boolean {
   return !hasMarker(text.replace(MARKER, "").replaceAll(QUOTED, ""));
 }
+
+/** Covers both saved texts; the stock series' own hash covers the pinned one only. */
+const digestOf = (prefix: string, renderedPrefix: string) =>
+  sha256Hex(JSON.stringify([prefix, renderedPrefix]));
 
 const quoteMarkers = (text: string) => text.replaceAll(SOVEREIGN_REDACTION_MARKER_PREFIX, QUOTED);
 
@@ -99,18 +105,25 @@ export function createSovereignSeries(params: {
     ) {
       return "stale";
     }
-    const { prefix, renderedPrefix, hash } = saved;
+    const { prefix, renderedPrefix, digest } = saved;
     if (
       typeof prefix !== "string" ||
       typeof renderedPrefix !== "string" ||
-      typeof hash !== "string" ||
-      !hasOnlyWholeMarkers(prefix) ||
-      !hasOnlyWholeMarkers(renderedPrefix) ||
-      hash !== sha256Hex(prefix)
+      typeof digest !== "string"
     ) {
       return refuse("series_invalid");
     }
-    return { prefix, renderedPrefix, hash };
+    if (digest !== digestOf(prefix, renderedPrefix)) {
+      // The row changed after it was saved. None of it is used: the loaded text is the authority.
+      log.warn(
+        `[SOVEREIGN_SERIES_DISCARDED] agent=${agentId} generation=${generation} reason=checksum`,
+      );
+      return "stale";
+    }
+    if (!hasOnlyWholeMarkers(prefix) || !hasOnlyWholeMarkers(renderedPrefix)) {
+      return refuse("series_invalid");
+    }
+    return { prefix, renderedPrefix, hash: sha256Hex(prefix) };
   };
 
   return {
@@ -147,7 +160,8 @@ export function createSovereignSeries(params: {
 
     /**
      * The entries with the newest saved series as the series owner reads it. A copy of another
-     * generation or agent, or one with stock text, shows no text, so the series restarts.
+     * generation or agent, one whose checksum fails, or one with stock text shows no text, so
+     * the series restarts.
      */
     view(entries: SessionEntry[]): { entries: SessionEntry[]; stale: boolean } {
       const index = entries.findLastIndex(
@@ -180,7 +194,7 @@ export function createSovereignSeries(params: {
       if (!isRecord(data) || typeof data.prefix !== "string") {
         return data;
       }
-      const { prefix, renderedPrefix, hash, ...rest } = data;
+      const { prefix, renderedPrefix, hash: _hash, ...rest } = data;
       // Last check before the write: no text of the applied render is left in the row.
       const instances = [...readInstances().values()];
       if (
@@ -191,7 +205,14 @@ export function createSovereignSeries(params: {
       }
       return {
         ...rest,
-        sovereign: { agentId, generation, setDigest, prefix, renderedPrefix, hash },
+        sovereign: {
+          agentId,
+          generation,
+          setDigest,
+          prefix,
+          renderedPrefix,
+          digest: digestOf(prefix, renderedPrefix),
+        },
       };
     },
   };

@@ -42,6 +42,8 @@ const checkpoint = (prefix: string, renderedPrefix = prefix) => ({
   tools: [],
   restart: true,
 });
+const digestOf = (prefix: string, renderedPrefix: string) =>
+  sha256Hex(JSON.stringify([prefix, renderedPrefix]));
 const refusal = (code: string) => expect.objectContaining({ code });
 
 it("replaces every copy of an instance and fills the prompt back byte for byte", () => {
@@ -96,7 +98,7 @@ it("saves markers under the loaded generation and never a prompt text", () => {
       ...snapshot,
       prefix: skeleton,
       renderedPrefix: skeleton,
-      hash: sha256Hex(skeleton),
+      digest: digestOf(skeleton, skeleton),
     },
   });
   const marker = { restart: true, routeKey: "route" };
@@ -132,16 +134,31 @@ it("reads back its own copy, and shows no text of another generation, agent or a
   expect(codec.view(marker)).toEqual({ entries: marker, stale: false });
 });
 
-it("refuses a damaged copy of the loaded generation", () => {
+it("discards a copy that changed after it was saved, even one with a damaged marker", () => {
+  const codec = series();
+  const skeleton = codec.skeletonOf(CARE);
+  const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton };
+  const digest = digestOf(skeleton, skeleton);
+  for (const sovereign of [
+    { ...good, prefix: `${skeleton} edited`, digest },
+    { ...good, renderedPrefix: `${skeleton} edited`, digest },
+    { ...good, prefix: skeleton.slice(0, -4), digest },
+  ]) {
+    const view = codec.view([row({ routeKey: "route", sovereign })]);
+    expect(view).toEqual({ entries: [row({ routeKey: "route" })], stale: true });
+  }
+});
+
+it("refuses a copy of the loaded generation that was saved wrong", () => {
   const codec = series();
   const skeleton = codec.skeletonOf(CARE);
   const good = { ...snapshot, prefix: skeleton, renderedPrefix: skeleton };
   const cut = skeleton.slice(0, -4);
   for (const sovereign of [
-    { ...good, hash: sha256Hex("other") },
-    { ...good, prefix: cut, hash: sha256Hex(cut) },
-    { ...good, renderedPrefix: cut, hash: sha256Hex(skeleton) },
-    { ...good, setDigest: undefined, hash: sha256Hex(skeleton) },
+    { ...good, prefix: cut, digest: digestOf(cut, skeleton) },
+    { ...good, renderedPrefix: cut, digest: digestOf(skeleton, cut) },
+    { ...good, digest: undefined },
+    { ...good, setDigest: undefined, digest: digestOf(skeleton, skeleton) },
     null,
   ]) {
     expect(() => codec.view([row({ routeKey: "route", sovereign })])).toThrow(

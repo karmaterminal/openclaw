@@ -763,10 +763,10 @@ describe("system prompt series", () => {
 
   it("rebuilds a series its owner can't keep, and names that reason only when no other applies", async () => {
     const entries: SessionEntry[] = [];
-    const rebuild = (systemPrompt: string, route = routeKey) =>
+    const rebuild = (systemPrompt: string) =>
       prepareSessionSystemPrompt({
         state: fixture.state,
-        routeKey: route,
+        routeKey,
         systemPrompt,
         entries,
         rebuildSovereign: true,
@@ -781,7 +781,8 @@ describe("system prompt series", () => {
       restart: true,
       seriesStatus: "restarted:sovereign",
     });
-    expect(rebuild(changed, "another/route").seriesStatus).not.toBe("restarted:sovereign");
+    entries.push(historyEntry("compaction"));
+    expect(rebuild(changed).seriesStatus).toBe("restarted:history");
   });
 });
 
@@ -1313,9 +1314,13 @@ describe("session tool surface", () => {
   function searchAttempt(
     lean: boolean,
     toolSearch?: NonNullable<OpenClawConfig["tools"]>["toolSearch"],
+    entries?: NonNullable<OpenClawConfig["agents"]>["entries"],
   ) {
     const config: OpenClawConfig = {
-      agents: { defaults: { experimental: { localModelLean: lean } } },
+      agents: {
+        defaults: { experimental: { localModelLean: lean } },
+        ...(entries && { entries }),
+      },
       ...(toolSearch === undefined ? {} : { tools: { toolSearch } }),
     };
     return {
@@ -1347,8 +1352,9 @@ describe("session tool surface", () => {
     entries: SessionEntry[],
     toolSearch?: NonNullable<OpenClawConfig["tools"]>["toolSearch"],
     parameterCount?: number,
+    agentEntries?: NonNullable<OpenClawConfig["agents"]>["entries"],
   ) {
-    const input = searchAttempt(lean, toolSearch);
+    const input = searchAttempt(lean, toolSearch, agentEntries);
     const attempt = parameterCount === undefined ? input : sizedAttempt(parameterCount, toolSearch);
     const runtime = createAgentHarnessToolSurfaceRuntimeCore({
       ...attempt,
@@ -1553,6 +1559,22 @@ describe("session tool surface", () => {
       expect(flush(lean, false)).toBeUndefined();
     },
   );
+
+  it("gives a sovereign agent's memory flush no saved prompt, which lacks the agent's text", async () => {
+    const flush = async (mode: "off" | "enforce") => {
+      const agentEntries = { main: { sovereignPrompts: { mode } } };
+      const sessionManager = SessionManager.inMemory();
+      fixture.reload();
+      searchTurn(true, [], undefined, undefined, agentEntries);
+      fixture.prepare("Base.", [], searchRoute).commit();
+      await persistSessionSystemPrompt(fixture.state, (type, data) =>
+        sessionManager.appendCustomEntryAsync(type, data),
+      );
+      return searchFlush(sessionManager, searchAttempt(true, undefined, agentEntries));
+    };
+    expect((await flush("off"))?.memoryFlushPin.prefix).toBe("Base.");
+    expect(await flush("enforce")).toBeUndefined();
+  });
 
   const preLimitToolPolicy = "7a2d5c3f017b26bc99f12b36c39fb00c8502b1b9ea1b192bfe3123354d8a6c0d";
   function preLimitCheckpoint(tools: AnyAgentTool[], route = searchRoute) {
