@@ -241,7 +241,7 @@ const decoders: [SavedForm, (data: Buffer) => Buffer][] = [
 ];
 
 /** The forms in which `data` holds `needle`: plain, encoded, or once decompressed. */
-export function savedFormsOf(data: Buffer, needle: string): SavedForm[] {
+function savedFormsOf(data: Buffer, needle: string): SavedForm[] {
   const plain = (bytes: Buffer): SavedForm[] => {
     const forms: SavedForm[] = [];
     if (bytes.includes(needle)) {

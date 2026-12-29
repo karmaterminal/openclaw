@@ -28,8 +28,6 @@ const QUOTED = `${SOVEREIGN_REDACTION_MARKER_PREFIX}\\q`;
 
 type SeriesText = { prefix: string; renderedPrefix: string; hash: string };
 
-export type SovereignSeries = ReturnType<typeof createSovereignSeries>;
-
 /** Whether a skeleton text holds a marker, placed or quoted. */
 function hasMarker(text: string): boolean {
   return text.includes(SOVEREIGN_REDACTION_MARKER_PREFIX);
