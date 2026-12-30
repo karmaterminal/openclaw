@@ -17,6 +17,7 @@ import {
   type ContinuationSpawnAttempt,
 } from "../../../shared/continuation-run-key.js";
 import type { OpenClawStateDatabase } from "../../../state/openclaw-state-db-contract.js";
+import { ensureStatePostgresFragment } from "../../../state/openclaw-state-db-engine.js";
 import { tableExists, tableHasColumn } from "../../../state/openclaw-state-db-schema-helpers.js";
 import { runOpenClawStateWriteTransaction } from "../../../state/openclaw-state-db.js";
 import { getOpenClawStateFeatureSchemaSql } from "../../../state/openclaw-state-feature-schema.js";
@@ -77,6 +78,13 @@ import {
 } from "./custody-store.worker-handoffs.js";
 const CONTINUATION_FOLD_MEMBERS_INDEX = "idx_continuation_fold_cohort_members_cohort";
 
+const CONTINUATION_CUSTODY_TABLES = [
+  CONTINUATION_RECORDS_TABLE,
+  CONTINUATION_FOLD_COHORTS_TABLE,
+  CONTINUATION_FOLD_COHORT_MEMBERS_TABLE,
+  CONTINUATION_FOLD_COHORT_TARGETS_TABLE,
+] as const;
+
 const installContinuationCustodySchema = createSqliteSchemaEnsurer(
   () =>
     getOpenClawStateFeatureSchemaSql(CONTINUATION_RECORDS_TABLE, {
@@ -85,12 +93,7 @@ const installContinuationCustodySchema = createSqliteSchemaEnsurer(
       errorMessage: "Canonical state schema markers are missing for continuation_records",
     }),
   {
-    tables: [
-      CONTINUATION_RECORDS_TABLE,
-      CONTINUATION_FOLD_COHORTS_TABLE,
-      CONTINUATION_FOLD_COHORT_MEMBERS_TABLE,
-      CONTINUATION_FOLD_COHORT_TARGETS_TABLE,
-    ],
+    tables: CONTINUATION_CUSTODY_TABLES,
     indexes: [CONTINUATION_FOLD_MEMBERS_INDEX],
   },
 );
@@ -98,31 +101,35 @@ const installContinuationCustodySchema = createSqliteSchemaEnsurer(
 /**
  * Creates the canonical first-use table and indexes once per database handle,
  * before the first custody write transaction. Reads never create it. Refuses a
- * partial fold-cohort side table instead of silently repairing it.
+ * partial fold-cohort side table instead of silently repairing it. On
+ * PostgreSQL the state engine installs its generated fragments instead.
  */
 export function ensureContinuationCustodySchema(
   database: EngineConnection,
   runWrite?: (install: (database: EngineConnection) => void) => void,
 ): void {
-  if (!isPostgresSqlConnection(database)) {
-    const hasCohorts = tableExists(database, CONTINUATION_FOLD_COHORTS_TABLE);
-    const hasMembers = tableExists(database, CONTINUATION_FOLD_COHORT_MEMBERS_TABLE);
-    if (hasCohorts !== hasMembers) {
-      throw new Error(
-        `Unsupported continuation fold-cohort schema: partial side table (${CONTINUATION_FOLD_COHORTS_TABLE}=${hasCohorts}, ${CONTINUATION_FOLD_COHORT_MEMBERS_TABLE}=${hasMembers})`,
-      );
+  if (isPostgresSqlConnection(database)) {
+    for (const table of CONTINUATION_CUSTODY_TABLES) {
+      ensureStatePostgresFragment(database, table);
     }
-    if (hasCohorts && hasMembers) {
-      const facts = getAdmittedSqliteSchemaFacts(database);
-      if (facts && !facts.indexes.has(CONTINUATION_FOLD_MEMBERS_INDEX)) {
-        throw new Error(
-          `Unsupported continuation fold-cohort schema: missing index ${CONTINUATION_FOLD_MEMBERS_INDEX}`,
-        );
-      }
+    return;
+  }
+  const hasCohorts = tableExists(database, CONTINUATION_FOLD_COHORTS_TABLE);
+  const hasMembers = tableExists(database, CONTINUATION_FOLD_COHORT_MEMBERS_TABLE);
+  if (hasCohorts !== hasMembers) {
+    throw new Error(
+      `Unsupported continuation fold-cohort schema: partial side table (${CONTINUATION_FOLD_COHORTS_TABLE}=${hasCohorts}, ${CONTINUATION_FOLD_COHORT_MEMBERS_TABLE}=${hasMembers})`,
+    );
+  }
+  if (hasCohorts && hasMembers) {
+    const facts = getAdmittedSqliteSchemaFacts(database);
+    if (facts && !facts.indexes.has(CONTINUATION_FOLD_MEMBERS_INDEX)) {
+      throw new Error(
+        `Unsupported continuation fold-cohort schema: missing index ${CONTINUATION_FOLD_MEMBERS_INDEX}`,
+      );
     }
   }
   if (
-    !isPostgresSqlConnection(database) &&
     tableExists(database, CONTINUATION_FOLD_COHORT_TARGETS_TABLE) &&
     !tableHasColumn(database, CONTINUATION_FOLD_COHORT_TARGETS_TABLE, "target_agent_id")
   ) {
