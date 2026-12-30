@@ -23,6 +23,7 @@ import {
 } from "../plugins/plugin-lifecycle-lease.js";
 import { seedInstalledPluginIndex } from "../plugins/test-helpers/installed-plugin-index.js";
 import * as processExec from "../process/exec.js";
+import { removeStateLineageForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "../state/openclaw-state-db-contract.js";
 import {
   closeOpenClawStateDatabaseAsync,
@@ -34,7 +35,6 @@ import { reserveTestPortListener } from "../test-utils/port-claims.js";
 import { schedulePluginMaintenance } from "./gateway-trial.js";
 import { maintainPlugins } from "./plugins.js";
 import { writeTrial } from "./store.js";
-import { removeStateLineageForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 
 const maintenanceOptions = {
   channel: "stable",
@@ -122,7 +122,7 @@ it.each(["missing", "current", "trial"] as const)(
           await closeOpenClawStateDatabaseAsync();
           if (kind === "trial") {
             const old = openNodeSqliteDatabase(file);
-      removeStateLineageForFixture(old);
+            removeStateLineageForFixture(old);
             old.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
               UPDATE config_machine_state SET value_json = '${OPENCLAW_STATE_SCHEMA_VERSION - 1}'
                 WHERE state_key = 'state.schema.contentVersion';`);

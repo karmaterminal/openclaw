@@ -28,6 +28,7 @@ import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "./openclaw-agent-schema-v24.test-
 import { OPENCLAW_AGENT_SCHEMA_V25_SQL } from "./openclaw-agent-schema-v25.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "./openclaw-agent-schema.js";
 import { assertOpenClawMigrationWitnessPreserved } from "./openclaw-migration-witness.js";
+import { removeLaterAgentTablesForFixture } from "./openclaw-seat-old-store.test-support.js";
 import {
   agentWitness as witness,
   expectVersion as expectSchemaVersion,
@@ -37,7 +38,6 @@ import {
   rows as readRows,
   seedVersion,
 } from "./schema-migration.test-support.js";
-import { removeLaterAgentTablesForFixture } from "./openclaw-seat-old-store.test-support.js";
 
 function expectVersion(database: DatabaseSync, version = OPENCLAW_AGENT_SCHEMA_VERSION) {
   expectSchemaVersion(database, version);

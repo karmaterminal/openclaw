@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, renameSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
+import { removeStateLineageForFixture } from "./openclaw-seat-old-store.test-support.js";
 import { tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
 import {
   closeOpenClawStateDatabaseAsync,
@@ -28,7 +29,6 @@ import {
   setCanonicalUserProfileRole,
 } from "./user-profile-writes.js";
 import { useProfileDatabase } from "./user-profiles-fixture.test-support.js";
-import { removeStateLineageForFixture } from "./openclaw-seat-old-store.test-support.js";
 
 const { options, hydrate } = useProfileDatabase("user-profile-openclaw-id-");
 
