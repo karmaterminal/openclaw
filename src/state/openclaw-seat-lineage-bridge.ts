@@ -18,12 +18,12 @@ import {
   AGENT_TRANSCRIPT_REPORT_RUNS_SCHEMA_VERSION,
   OPENCLAW_STATE_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
-import { tableExists, tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
 import {
   type LineagePresence,
   readStateLineagePresence,
   summarizePresence,
 } from "./openclaw-state-db-schema-continuation-lineage.js";
+import { tableExists, tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
 
 const RETIRED_MEETING_INDEX = "idx_meeting_transcript_sessions_id";
 const OLDEST_SEAT_STATE_VERSION = 39;
