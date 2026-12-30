@@ -37,6 +37,7 @@ import {
   rows as readRows,
   seedVersion,
 } from "./schema-migration.test-support.js";
+import { removeLaterAgentTablesForFixture } from "./openclaw-seat-old-store.test-support.js";
 
 function expectVersion(database: DatabaseSync, version = OPENCLAW_AGENT_SCHEMA_VERSION) {
   expectSchemaVersion(database, version);
@@ -365,6 +366,7 @@ describe("agent outbox sequence migration", () => {
         );
         if (source === "restored") {
           restoreEmptyV21StorageForHistoricalFixture(database);
+          removeLaterAgentTablesForFixture(database, 17);
         }
         removeCanonicalValidationFromHistoricalAgentFixture(database);
         database.exec("DROP TABLE session_participants");

@@ -28,6 +28,7 @@ import {
   setCanonicalUserProfileRole,
 } from "./user-profile-writes.js";
 import { useProfileDatabase } from "./user-profiles-fixture.test-support.js";
+import { removeStateLineageForFixture } from "./openclaw-seat-old-store.test-support.js";
 
 const { options, hydrate } = useProfileDatabase("user-profile-openclaw-id-");
 
@@ -226,6 +227,7 @@ it("reads and writes older v42 databases whose user_profile_identities lacks ver
 
   const raw = new DatabaseSync(options.path);
   try {
+    removeStateLineageForFixture(raw);
     raw.exec(`ALTER TABLE user_profile_identities DROP COLUMN verified_email_json;
       CREATE INDEX idx_meeting_transcript_sessions_id ON meeting_transcript_sessions(session_id, started_at DESC);
       PRAGMA user_version = 42;

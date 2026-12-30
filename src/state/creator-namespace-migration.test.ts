@@ -24,6 +24,7 @@ import {
   restorePreTemplateStateIdentifiersForTest,
   withStateMigrationBackupForTest,
 } from "./openclaw-state-schema.test-support.js";
+import { removeLaterAgentTablesForFixture } from "./openclaw-seat-old-store.test-support.js";
 
 describe("creator namespace upgrades", () => {
   it("qualifies only proven historical seams atomically and keeps a restorable backup", async () => {
@@ -68,6 +69,7 @@ describe("creator namespace upgrades", () => {
       try {
         restoreEmptyV21StorageForHistoricalFixture(db);
         removeCanonicalValidationFromHistoricalAgentFixture(db);
+        removeLaterAgentTablesForFixture(db, 18);
         db.exec(
           `UPDATE session_nodes SET entry_json = json_set(entry_json, '$.createdBy', json('{"id":"old-id","label":"Legacy label"}')) WHERE session_key = 'agent:main:legacy'`,
         );

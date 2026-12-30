@@ -34,6 +34,7 @@ import { reserveTestPortListener } from "../test-utils/port-claims.js";
 import { schedulePluginMaintenance } from "./gateway-trial.js";
 import { maintainPlugins } from "./plugins.js";
 import { writeTrial } from "./store.js";
+import { removeStateLineageForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 
 const maintenanceOptions = {
   channel: "stable",
@@ -50,6 +51,7 @@ it.each(["DELETE", "WAL"])(
       const file = database.path;
       await closeOpenClawStateDatabaseAsync();
       const old = openNodeSqliteDatabase(file);
+      removeStateLineageForFixture(old);
       old.exec(`PRAGMA journal_mode = ${journalMode};
         PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
         UPDATE config_machine_state SET value_json = '${OPENCLAW_STATE_SCHEMA_VERSION - 1}'
@@ -120,6 +122,7 @@ it.each(["missing", "current", "trial"] as const)(
           await closeOpenClawStateDatabaseAsync();
           if (kind === "trial") {
             const old = openNodeSqliteDatabase(file);
+      removeStateLineageForFixture(old);
             old.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
               UPDATE config_machine_state SET value_json = '${OPENCLAW_STATE_SCHEMA_VERSION - 1}'
                 WHERE state_key = 'state.schema.contentVersion';`);
@@ -214,6 +217,7 @@ it("converges plugins after a ready Gateway has migrated the deferred serving st
       const file = openOpenClawStateDatabase().path;
       await closeOpenClawStateDatabaseAsync();
       const old = openNodeSqliteDatabase(file);
+      removeStateLineageForFixture(old);
       old.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
         UPDATE config_machine_state SET value_json = '${OPENCLAW_STATE_SCHEMA_VERSION - 1}'
           WHERE state_key = 'state.schema.contentVersion';`);
