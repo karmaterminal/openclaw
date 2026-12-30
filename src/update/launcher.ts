@@ -81,6 +81,7 @@ function attemptKey(trial, n) {
   return JSON.stringify([trial.runId, trial.target, trial.buildId, n]);
 }
 function rollback(trial, reason) {
+  refuseHistoricalPlans(path.dirname(prefix));
   const replay = trial.phase === "restoring";
   const manifest = readRestoreManifest(trial, replay);
   if (!replay) {
@@ -192,13 +193,16 @@ if (!gatewayRun) {
   }
 
   async function start() {
-    try { const next = process.execve && fs.readFileSync(self, "utf8"); if (next && next !== loaded) process.execve(process.execPath, [process.execPath, ...process.execArgv, self, ...(next.includes("--launcher-exited-ago=") ? ["--launcher-exited-ago=" + (performance.now() - childExitedAt)] : []), ...args]); }
-    catch (error) { console.error("openclaw: launcher reload skipped: " + error.message); }
-    finishSwitch();
     // Loaded lazily: only a Gateway run needs the embedded resolver.
     selection ??= await import(${JSON.stringify(LAUNCHER_CONFIG_URL)})
       .then(({ run }) => run() ?? false)
       .catch(() => false);
+    const installation = path.dirname(prefix), selected = selection ? selection.stateDir : installation;
+    if (canonical(selected) === canonical(installation) || readOwnTrial()) refuseHistoricalPlans(installation);
+    refuseHistoricalPlans(selected);
+    try { const next = process.execve && fs.readFileSync(self, "utf8"); if (next && next !== loaded) process.execve(process.execPath, [process.execPath, ...process.execArgv, self, ...(next.includes("--launcher-exited-ago=") ? ["--launcher-exited-ago=" + (performance.now() - childExitedAt)] : []), ...args]); }
+    catch (error) { console.error("openclaw: launcher reload skipped: " + error.message); }
+    finishSwitch();
     const owned = readOwnTrial();
     const switching = owned?.phase === "pending";
     const trial = startRule(owned);
@@ -225,10 +229,7 @@ if (!gatewayRun) {
     // A child that did not start this trial cannot settle it via later IPC or exit.
     function readChildTrial() {
       const current = readOwnTrial();
-      if (current?.phase === "trial" && (trial?.phase !== "trial" || current.target !== trial.target)) {
-        return null;
-      }
-      return current;
+      return current?.phase === "trial" && (trial?.phase !== "trial" || current.target !== trial.target) ? null : current;
     }
     const startedAt = Date.now();
     let deadline = trial?.phase === "trial" ? trial.createdAt + budget : 0;

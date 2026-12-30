@@ -697,6 +697,41 @@ describe("runEmbeddedAttemptPromptPhase", () => {
     ]);
   });
 
+  it("saves a sovereign agent's prompt as its series rewrites it (#1732)", async () => {
+    const fixture = createFixture();
+    const sessionManager = SessionManager.inMemory();
+    using promptStateLease = retainEmbeddedSessionPromptState("phase-sovereign");
+    const state = promptStateLease.state;
+    prepareSessionSystemPrompt({
+      state,
+      routeKey: "anthropic/claude-opus-5/anthropic-messages",
+      systemPrompt: "## Tools\nread",
+      entries: [],
+    }).commit();
+    const toSaved = vi.fn((_data: unknown): unknown => ({ rewritten: true }));
+    const runtime = fixture.input.prepared.sessionRuntime;
+    Object.assign(runtime, {
+      sessionManager,
+      sessionPromptState: state,
+      sovereignSeries: { toSaved },
+      toolResultPromptProjectionState: state.toolResults,
+      prepareSystemPromptUpdate: vi.fn(),
+    });
+    const submit = expectDefined(mocks.submitPrompt.getMockImplementation(), "submission fixture");
+    mocks.submitPrompt.mockImplementation(async (input: PromptSubmissionCall) => {
+      await input.persistToolResultProjections();
+      return submit(input);
+    });
+
+    await runEmbeddedAttemptPromptPhase(fixture.input, fixture.promptState);
+
+    expect(fixture.readState().promptError).toBeNull();
+    expect(toSaved).toHaveBeenCalledWith(expect.objectContaining({ prefix: "## Tools\nread" }));
+    expect(sessionManager.getBranch()).toEqual([
+      expect.objectContaining({ customType: "openclaw.system-prompt", data: { rewritten: true } }),
+    ]);
+  });
+
   it("withholds llm_input and model submission when the notice handoff fails", async () => {
     const { input, promptState } = createFixture();
     const { observeEmbeddedAttemptPrompt } = await vi.importActual<
@@ -718,6 +753,24 @@ describe("runEmbeddedAttemptPromptPhase", () => {
     );
     expect(reader).not.toHaveBeenCalled();
     expect(mocks.submitPrompt).not.toHaveBeenCalled();
+  });
+
+  it("never prepares the Google prompt cache for a run that carries sovereign spans", async () => {
+    // The cache would send the stable prompt in its own request, outside the request check.
+    const fixture = createFixture();
+    Object.assign(fixture.input.prepared.systemPrompt, {
+      sovereignSpans: () => ({
+        agentId: "main",
+        setDigest: "0".repeat(64),
+        instances: ["Sovereign identity."],
+      }),
+    });
+
+    await runEmbeddedAttemptPromptPhase(fixture.input, fixture.promptState);
+
+    expect(fixture.readState().promptError).toBeNull();
+    expect(mocks.prepareGooglePromptCache).not.toHaveBeenCalled();
+    expect(mocks.submitPrompt).toHaveBeenCalledTimes(1);
   });
 
   it("honors a tool-policy failure published during prompt assembly", async () => {

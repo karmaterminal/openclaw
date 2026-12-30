@@ -9,7 +9,9 @@ import { hasUpdateDoctorMigrationCapture } from "../infra/update-doctor-migratio
 import type { RuntimeEnv } from "../runtime.js";
 import { isArtifactPreservingStateRead } from "../state/artifact-preserving-state-reads.js";
 import { agentEngineInput } from "../state/openclaw-agent-db-engine.js";
+import { assertSeatOrigins } from "../state/openclaw-seat-lineage-bridge.js";
 import { stateEngineInput } from "../state/openclaw-state-db-engine-input.js";
+import { isStatePostgres } from "../state/openclaw-state-db-engine.js";
 import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
 import type { BackupSqliteSnapshotFact } from "./backup-resource-inventory.js";
 import type { DoctorDatabasePreflight } from "./doctor-database-preflight.js";
@@ -18,6 +20,7 @@ import type { DoctorMaintenancePending } from "./doctor-maintenance-pending.js";
 import {
   backupDoctorMigrationDatabases,
   needsSharedStateMigrationBackup,
+  withPreservedReadLocations,
 } from "./doctor-migration-backup.js";
 
 export async function prepareDoctorMigrationBackups(params: {
@@ -32,6 +35,15 @@ export async function prepareDoctorMigrationBackups(params: {
   const { schemas, env, check, verifiedSnapshots, automaticRepair, runtime, measure } = params;
   const { prepareDoctorDatabaseMigrations } = await import("./doctor-schema-migrations.js");
   const databaseTargets = await resolveMigrationDatabaseTargets(schemas);
+  if (!isStatePostgres()) {
+    await withPreservedReadLocations((resolveReadLocation) =>
+      assertSeatOrigins(
+        resolveOpenClawStateSqlitePath(env),
+        schemas.indeterminate.flatMap((entry) => (entry.kind === "agent" ? [entry.path] : [])),
+        resolveReadLocation,
+      ),
+    );
+  }
   const backups = await measure("doctor.database-migrations", () =>
     prepareDoctorDatabaseMigrations({
       env,

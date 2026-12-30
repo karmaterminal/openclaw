@@ -26,6 +26,7 @@ import {
   AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
   AGENT_TRANSCRIPT_REPORT_RUNS_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
+import { assertSeatAgentOrigin } from "./openclaw-seat-lineage-bridge.js";
 import { ensureColumn, tableExists } from "./openclaw-state-db-schema-helpers.js";
 
 export function migrateSessionAccessVersionSteps(
@@ -67,6 +68,7 @@ export function assertSupportedAgentMigrationSchemas(
   pathname: string,
   userVersion: number,
 ): void {
+  assertSeatAgentOrigin(db, pathname, userVersion);
   if (
     (userVersion < 8 &&
       ["sessions", "session_entries", "transcript_events"].some((table) =>

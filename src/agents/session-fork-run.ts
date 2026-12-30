@@ -114,6 +114,7 @@ import {
   sessionManagerSealModelContext,
 } from "./sessions/session-manager-view-types.js";
 import { SessionManager } from "./sessions/session-manager.js";
+import { assertSovereignPromptRoute } from "./sovereign-prompts/runtime.js";
 import { resolveIngressWorkspaceOverrideForSessionRun } from "./spawned-context.js";
 import type { NormalizedUsage } from "./usage.js";
 
@@ -279,6 +280,11 @@ export async function prepareSessionFork(params: {
     }
   | undefined
 > {
+  assertSovereignPromptRoute({
+    config: params.config,
+    agentId: params.source.agentId,
+    route: "openclaw:session-fork",
+  });
   if (params.tools.includes("exec") && params.requester?.senderIsOwner !== true) {
     return undefined;
   }
@@ -914,7 +920,12 @@ async function runSessionForkInner(
       const token = validatedWriteToken;
       const assertCurrent = () => assertReceiptCurrent(token);
       assertCurrent();
-      return { assertCurrent, checks: [], release };
+      return {
+        assertCurrent,
+        checks: [],
+        release,
+        ...(params.currentContext ? { renewable: false as const } : {}),
+      };
     } catch (error) {
       release();
       throw error;

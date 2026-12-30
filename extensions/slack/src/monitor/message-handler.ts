@@ -4,6 +4,7 @@ import {
   shouldDebounceTextInbound,
 } from "openclaw/plugin-sdk/channel-inbound";
 import { fanInChannelIngressLifecycles } from "openclaw/plugin-sdk/channel-ingress-runtime";
+import { bindIngressLifecycleToReplyOptions } from "openclaw/plugin-sdk/channel-outbound";
 import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
 import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
 import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
@@ -325,8 +326,20 @@ export function createSlackMessageHandler(params: {
                   (interval): interval is number =>
                     interval !== undefined && Number.isFinite(interval) && interval > 0,
                 );
+                const { onBackpressure } = bindIngressLifecycleToReplyOptions({
+                  ...admissionLifecycle,
+                  onFailed: async (error) => {
+                    settlementHandedOff = true;
+                    releaseClaims();
+                    await (turnAdoptionLifecycle?.onFailed
+                      ? turnAdoptionLifecycle.onFailed(error)
+                      : turnAdoptionLifecycle?.onAbandoned());
+                    await admissionLifecycle.onAbandoned();
+                  },
+                }).turnAdoptionLifecycle;
                 prepared.turnAdoptionLifecycle = {
                   ...turnAdoptionLifecycle,
+                  onBackpressure,
                   admission: "exclusive",
                   abortSignal: turnAdoptionLifecycle?.abortSignal ?? admissionLifecycle.abortSignal,
                   onAdopted: async () => {

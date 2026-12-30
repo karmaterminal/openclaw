@@ -32,6 +32,7 @@ import {
 } from "./bash-process-registry.js";
 import { createProcessToolScope } from "./bash-process-scope.js";
 import { describeProcessTool } from "./bash-tools.descriptions.js";
+import { execCleanupDetails } from "./bash-tools.exec-cleanup-receipt.js";
 import {
   EXEC_MANUAL_COLLECTION_FOLLOW_UP,
   renderExecDroppedOutputNote,
@@ -195,6 +196,7 @@ function finishedSessionDetails(sessionId: string, finished: ProcessSession) {
       ? { noOutputTimedOut: finished.noOutputTimedOut }
       : {}),
     ...(finished.finalizationFailed ? { finalizationFailed: true } : {}),
+    ...execCleanupDetails(finished),
     name: deriveSessionName(finished.command),
   };
 }
@@ -470,7 +472,11 @@ export function createProcessTool(
                     status: processStatus(s),
                     endedAt: s.endedAt,
                   }
-                : Object.assign({ pid: s.pid ?? undefined }, describeRunningSession(s)),
+                : Object.assign(
+                    { pid: s.pid ?? undefined },
+                    describeRunningSession(s),
+                    execCleanupDetails(s),
+                  ),
             ),
           );
         const lines = sessions.map((s) => {
@@ -636,6 +642,7 @@ export function createProcessTool(
               stdinWritable: runtime.stdinWritable,
               waitingForInput: runtime.waitingForInput,
               ...(poll ? { retryInMs: poll.retryInMs } : {}),
+              ...execCleanupDetails(scopedSession),
             }),
             () => delivery.acknowledge(),
           );
@@ -677,6 +684,7 @@ export function createProcessTool(
                   name: deriveSessionName(record.command),
                   stdinWritable: runtime.stdinWritable,
                   waitingForInput: runtime.waitingForInput,
+                  ...execCleanupDetails(record),
                 }
               : finishedSessionDetails(sessionId, record)),
             output,
@@ -791,7 +799,13 @@ export function createProcessTool(
           if (scopedSession) {
             const controlError = sessionControlError(scopedSession);
             if (controlError) {
-              return failText(controlError);
+              return params.action === "kill"
+                ? textResult(controlError, {
+                    status: "failed",
+                    error: controlError,
+                    ...execCleanupDetails(scopedSession),
+                  })
+                : failText(controlError);
             }
             if (params.action === "clear") {
               return failText(
@@ -814,6 +828,7 @@ export function createProcessTool(
                 cancellationRequested: true,
                 terminationConfirmed: false,
                 followUp: { action: "poll", sessionId },
+                ...execCleanupDetails(scopedSession),
               },
             );
           }

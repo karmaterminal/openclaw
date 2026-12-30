@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AgentMessage } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { expect, it } from "vitest";
 import { CodexHistoryRejection } from "./history-rejection.js";
@@ -145,4 +146,65 @@ it("omits a valid oversized tool exchange and retains the complete nearest suffi
     { type: "function_call_output", call_id: "current-call", output: "Verified." },
   ]);
   expect(history).toEqual(before);
+});
+
+it.each([
+  ["empty text", ""],
+  ["whitespace text", " \n"],
+  ["empty text parts", [{ type: "text", text: "" }]],
+  ["no parts", []],
+])("projects the settled turn when a prior user message has %s", (_name, content) => {
+  const prior = [
+    message({ role: "user", content }, "prior:prompt"),
+    message({ role: "assistant", content: [{ type: "text", text: "Prior answer." }] }, "prior:a"),
+  ];
+  const result = project(prior);
+  expect(result).toContainEqual(projectedText("assistant", "Prior answer."));
+  expect(result.slice(-3)[0]).toEqual(projectedText("user", "Check the result."));
+});
+
+it("still rejects a prior user message with a malformed text part", () => {
+  const prior = [message({ role: "user", content: [{ type: "text", text: 42 }] }, "prior:prompt")];
+  expect(() => project(prior)).toThrow(CodexHistoryRejection);
+});
+
+it("still rejects a blank user message in the settled turn", () => {
+  const current = exchange("current", "current-call");
+  current[0] = message({ role: "user", content: "" }, "current:prompt");
+  expect(() =>
+    projectVerifiedSettledCodexMessages(current, {
+      mirroredMessages: current,
+      settledMessages: current,
+      turnId: "current",
+    }),
+  ).toThrow(new CodexHistoryRejection("invalid_content"));
+});
+
+const longCallId = `call_prior|${"x".repeat(430)}`;
+const shortCallId = `call_${createHash("sha256").update(longCallId).digest("hex").slice(0, 59)}`;
+
+it("projects a prior tool call whose joined ID is longer than 256 characters", () => {
+  const result = project(exchange("prior", longCallId));
+
+  expect(result).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: "function_call", call_id: shortCallId }),
+      expect.objectContaining({ type: "function_call_output", call_id: shortCallId }),
+    ]),
+  );
+});
+
+it("still rejects a prior tool call with a blank ID", () => {
+  expect(() => project(exchange("prior", " "))).toThrow(
+    new CodexHistoryRejection("invalid_content"),
+  );
+});
+
+it("projects the settled turn when a prior tool call never got a result", () => {
+  const prior = [
+    ...exchange("prior", "unanswered-call").slice(0, 2),
+    ...exchange("later", "later-call"),
+  ];
+
+  expect(() => project(prior)).not.toThrow();
 });

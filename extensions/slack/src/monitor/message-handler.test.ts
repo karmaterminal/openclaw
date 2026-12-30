@@ -441,6 +441,49 @@ describe("createSlackMessageHandler", () => {
     });
   });
 
+  it("redelivers a message refused at a full protected cap, spending no attempt", async () => {
+    let clockOffset = 0;
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, "now").mockImplementation(() => realNow() + clockOffset);
+    await withDurableDms(async ({ flush, ingress, receiveDm, queue }) => {
+      const adopted: string[] = [];
+      const refuse = async ({ turnAdoptionLifecycle }: PreparedSlackMessage) => {
+        await (turnAdoptionLifecycle?.onBackpressure ?? turnAdoptionLifecycle?.onAbandoned)?.();
+      };
+      dispatchMock
+        .mockImplementationOnce(refuse)
+        .mockImplementationOnce(async (turn) => {
+          turn.turnAdoptionLifecycle?.onDeferred?.();
+          await refuse(turn);
+        })
+        .mockImplementation(async ({ turnAdoptionLifecycle }) => {
+          adopted.push("owner");
+          await turnAdoptionLifecycle?.onAdopted();
+        });
+      prepareMock.mockResolvedValue({ ctxPayload: {}, route: { sessionKey: "shared" } });
+      await receiveDm("owner", "5.0");
+      for (const refusal of [1, 2]) {
+        await flush("5.0");
+        await vi.waitFor(async () =>
+          expect(await queue.listPending()).toMatchObject([
+            { id: "owner", attempts: 0, lastError: expect.stringContaining("backpressure") },
+          ]),
+        );
+        await ingress.waitForIdle();
+        expect(dispatchMock).toHaveBeenCalledTimes(refusal);
+        expect(adopted).toEqual([]);
+        clockOffset += 10_000;
+        await receiveDm("owner", "5.0");
+      }
+      await flush("5.0");
+      await ingress.waitForIdle();
+      expect(adopted).toEqual(["owner"]);
+      expect(dispatchMock).toHaveBeenCalledTimes(3);
+      expect([await queue.listClaims(), await queue.listPending()]).toEqual([[], []]);
+      expect(await queue.listFailed?.()).toEqual([]);
+    });
+  });
+
   it("keeps native and relay DMs independently replayable after deferred turns are abandoned", async () => {
     await withDurableDms(async ({ flush, handler, ingress, receiveDm, queue, waitForBuffered }) => {
       ingress.attachRelayDispatch(async (raw, turnAdoptionLifecycle) => {

@@ -17,6 +17,7 @@ import {
   markCancellationRequested,
   type ProcessSession,
 } from "./bash-process-registry.js";
+import { recordExecCleanup } from "./bash-tools.exec-cleanup-receipt.js";
 
 const MAX_SERVICES_PER_SESSION = 16;
 const MAX_SERVICES_PER_GATEWAY = 64;
@@ -115,6 +116,7 @@ function adoptSurvivor(
     signal?.removeEventListener("abort", cancel);
     releaseEgress();
     session.cleanupUncertain = false;
+    recordExecCleanup(session, null, { status: "unavailable" });
     markExited(
       session,
       null,
@@ -135,6 +137,7 @@ function adoptSurvivor(
         const outcome = await adopted.stop();
         if (outcome.status === "uncertain") {
           session.cleanupUncertain = true;
+          recordExecCleanup(session, null, { status: "uncertain", reason: outcome.reason });
           appendOutput(
             session,
             "stderr",
@@ -158,6 +161,7 @@ export function adoptExecSurvivors(
   parent: ProcessSession,
   survivors: readonly ReleasedProcess[],
   revokeEgress?: () => void,
+  onAdopted?: (survivor: ReleasedProcess, sessionId: string) => void,
 ): string[] {
   const egressHolders = new Set(survivors);
   const adopted = survivors.flatMap((survivor) => {
@@ -166,7 +170,11 @@ export function adoptExecSurvivors(
         revokeEgress?.();
       }
     });
-    return session ? [`${formatProcess(survivor)} as session ${session.id}`] : [];
+    if (!session) {
+      return [];
+    }
+    onAdopted?.(survivor, session.id);
+    return [`${formatProcess(survivor)} as session ${session.id}`];
   });
   return adopted.length > 0
     ? [

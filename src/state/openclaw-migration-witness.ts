@@ -23,10 +23,7 @@ import {
   MEDIA_ROWS_MIGRATION_META_KEY,
   OPENCLAW_AGENT_SCHEMA_VERSION,
 } from "./openclaw-agent-db-contract.js";
-import {
-  assertOpenClawAgentSchemaContains,
-  getOpenClawAgentMigrationSchema,
-} from "./openclaw-agent-db-schema-helpers.js";
+import { assertOpenClawAgentSchemaContains } from "./openclaw-agent-db-schema-helpers.js";
 import { AGENT_JSON_PREDICATE_COLUMNS } from "./openclaw-agent-json-predicate-schema.js";
 import { LEGACY_MEMORY_REVISION_TRIGGER_NAMES } from "./openclaw-agent-memory-revision-migration.js";
 import { withoutOutboxEnqueueSequence } from "./openclaw-agent-outbox-sequence-migration.js";
@@ -48,6 +45,7 @@ import {
   AGENT_TRAJECTORY_ARCHIVE_SCHEMA_VERSION,
   AGENT_TRANSCRIPT_REPORT_RUNS_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
+import { getAgentOriginSchema } from "./openclaw-seat-lineage-bridge.js";
 import { OPENCLAW_STATE_SCHEMA_VERSION } from "./openclaw-state-db-contract.js";
 import { assertCurrentStateRuntimeSchema } from "./openclaw-state-db-fast-path.js";
 import { readStateSchemaContentVersion } from "./openclaw-state-db-schema-version.js";
@@ -445,7 +443,7 @@ export function captureOpenClawMigrationWitness(
         assertOpenClawAgentSchemaContains(
           database,
           "migration witness",
-          getOpenClawAgentMigrationSchema(schemaVersion),
+          getAgentOriginSchema(database, schemaVersion),
         );
       } else {
         if (schemaVersion !== OPENCLAW_STATE_SCHEMA_VERSION) {

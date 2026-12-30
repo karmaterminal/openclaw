@@ -1,9 +1,11 @@
+import path from "node:path";
 import { isControlUiClient } from "../../../packages/gateway-protocol/src/client-info.js";
 import { prepareCommandOwnerAuthority } from "../../auto-reply/command-owner-facts.js";
 import { formatRecoveryCommand } from "../../cli/command-format.js";
 import { UpdatePreMutationError } from "../../cli/update-cli/shared.js";
 import { formatCommandOwnerHint } from "../../commands/doctor-command-owner.js";
 import { isRestartEnabled } from "../../config/commands.flags.js";
+import { resolveStateDir } from "../../config/paths.js";
 import { compareSemverStrings } from "../../infra/npm-registry-spec.js";
 import { resolveGatewayUpdateRefusal } from "../../infra/process-respawn.js";
 import { beginGatewayUpdatePreparation } from "../../infra/restart-pending.js";
@@ -23,6 +25,7 @@ import {
   recordUpdateRunPhaseAsync,
 } from "../../infra/update-run-write.async.js";
 import { resolveUnmanagedUpdateInstallReason } from "../../infra/update-runner-install-surface.js";
+import { inspectPendingHistoricalUpgradePlanHold } from "../../state/state-upgrade-replay.js";
 import { prepareUpdate } from "../../update/run.js";
 import {
   INTERNAL_MESSAGE_CHANNEL,
@@ -41,6 +44,19 @@ import { updateStatusHandlers } from "./update-status.js";
 
 export const updateRunHandler: GatewayRequestHandler = async (request) => {
   const { respond, client, context } = request;
+  const historicalHold = inspectPendingHistoricalUpgradePlanHold(
+    path.resolve(resolveStateDir(process.env)),
+  );
+  if (historicalHold) {
+    respond(true, {
+      runId: null,
+      ok: false,
+      code: "historical-upgrade-plan-hold",
+      message: historicalHold,
+      result: { status: "failed", reason: "historical-upgrade-plan-hold" },
+    });
+    return;
+  }
   using _ = beginGatewayUpdatePreparation(currentUpdateCheckLifecycle().signal);
   const installed = await readInstallStatus();
   const params = await admitGatewayUpdateRequest(request, installed.root ?? installed.status.root);

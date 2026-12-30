@@ -83,6 +83,53 @@ function clock(now = 10_000) {
 }
 const rootResult = { code: 0, signal: null };
 
+it.each([
+  { platform: "linux", backend: "linux-subreaper", settled: "descendants" },
+  { platform: "darwin", backend: "process-group", settled: "process-group" },
+] as const)(
+  "reports what the $platform owner settled only after its closing receipt",
+  async ({ platform, backend, settled }) => {
+    const stub = mockWritableRelay(platform);
+    const starting = startRelay();
+    const { emit } = relayPeer(stub);
+    emit({ type: "ready", commandPid: 1234, anchorPid: 1235 });
+    const adapter = await starting;
+    emit({ type: "root-result", ...rootResult });
+    await nextTurn();
+    expect(adapter.cleanupEvidence?.()).toEqual({ backend });
+    if (platform === "darwin") {
+      vi.spyOn(process, "kill").mockImplementation(failGroup("ESRCH"));
+    }
+    emit({ type: "closing", reason: "lineage-closed" });
+    stub.stdout.end();
+    stub.stderr.end();
+    stub.lineage.end();
+    stub.control.destroy();
+    stub.disconnectMock();
+    stub.emitExit(0);
+    await expect(adapter.waitForExtinction()).resolves.toBeUndefined();
+    expect(adapter.cleanupEvidence?.()).toEqual({ backend, settled });
+    adapter.dispose();
+  },
+);
+
+it("does not report a release as settled descendants", async () => {
+  const stub = mockWritableRelay("linux");
+  stub.child.unref = vi.fn();
+  const starting = startRelay({ releaseOnRootExit: true });
+  const { emit } = relayPeer(stub);
+  emit({ type: "ready", commandPid: 1234, anchorPid: 1235 });
+  const adapter = await starting;
+  emit({ type: "root-result", ...rootResult });
+  emit({ type: "released", survivors: [{ pid: 1236 }] });
+  await expect(adapter.waitForExtinction()).resolves.toEqual({
+    status: "released",
+    survivors: [{ pid: 1236 }],
+  });
+  expect(adapter.cleanupEvidence?.()).toEqual({ backend: "linux-subreaper" });
+  adapter.dispose();
+});
+
 it("cannot replace strict Linux custody with an inner anchor receipt", async () => {
   const stub = mockWritableRelay("linux");
   const starting = startRelay({ retainNativeCustody: true });

@@ -23,6 +23,7 @@ import {
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
 import { runUpdateSqliteMigration } from "../infra/update-doctor-migration-context.js";
 import { VERSION } from "../version.js";
+import { assertSeatOriginsBeforeStateUpgrade } from "./openclaw-seat-lineage-bridge.js";
 import {
   getStateRuntimeSchemaAdmission,
   getStateSchemaVersionAdmission,
@@ -532,6 +533,7 @@ export function migrateBoundedStateSchema(
   previousVersion: number,
   options: cronIdentity.StateCronIdentityMigrationOptions & { versionMigrationOnly?: boolean },
 ): string[] | undefined {
+  assertSeatOriginsBeforeStateUpgrade(db, previousVersion);
   const migrations = [
     statePredicateColumnMigration,
     statePortableIdentityMigration,

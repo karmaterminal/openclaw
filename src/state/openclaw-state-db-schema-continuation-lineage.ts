@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
-import { ensureColumn, tableExists } from "./openclaw-state-db-schema-helpers.js";
+import { ensureColumn, tableExists, tableHasColumn } from "./openclaw-state-db-schema-helpers.js";
+import { stateIndexRetirementMigration } from "./openclaw-state-db-schema-v43-indexes.js";
 import { OPENCLAW_STATE_SCHEMA_SQL } from "./openclaw-state-schema.js";
 
 const BEGIN_MARKER = "-- BEGIN CONTINUATION LINEAGE STATE\n";
@@ -26,6 +27,31 @@ export const STATE_CONTINUATION_LINEAGE_TABLES = [
   "continuation_payload_transfers",
 ] as const;
 
+const STATE_LINEAGE_COLUMNS = [
+  ["delivery_queue_entries", "owner_lineage_id"],
+  ["subagent_runs", "owner_lineage_id"],
+  ["continuation_records", "owner_lineage_id"],
+  ["continuation_records", "obligation_state"],
+] as const;
+
+export type LineagePresence = "none" | "partial" | "all";
+
+export function summarizePresence(marks: readonly boolean[]): LineagePresence {
+  if (marks.every(Boolean)) {
+    return "all";
+  }
+  return marks.some(Boolean) ? "partial" : "none";
+}
+
+export function readStateLineagePresence(db: DatabaseSync): LineagePresence {
+  return summarizePresence([
+    ...STATE_CONTINUATION_LINEAGE_TABLES.map((table) => tableExists(db, table)),
+    ...STATE_LINEAGE_COLUMNS.filter(([table]) => tableExists(db, table)).map(([table, column]) =>
+      tableHasColumn(db, table, column),
+    ),
+  ]);
+}
+
 export const stateContinuationLineageMigration = {
   version: STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION,
   tables: [
@@ -43,6 +69,10 @@ export const stateContinuationLineageMigration = {
   migrate(db: DatabaseSync, previousVersion: number): boolean {
     if (previousVersion >= STATE_CONTINUATION_LINEAGE_SCHEMA_VERSION) {
       return false;
+    }
+    if (previousVersion === 43 && readStateLineagePresence(db) === "all") {
+      stateIndexRetirementMigration.migrate(db, 42);
+      return true;
     }
     if (tableExists(db, "delivery_queue_entries")) {
       ensureColumn(db, "delivery_queue_entries", "owner_lineage_id TEXT");

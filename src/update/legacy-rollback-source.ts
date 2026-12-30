@@ -54,15 +54,6 @@ function retirePlans(stateDir, generation, since = 0) {
     if (!entry.startsWith(".upgrade-" + generation + "-")) continue;
     const dir = path.join(stateDir, entry);
     if (fs.lstatSync(dir).ctimeMs < since) continue;
-    let plan;
-    try {
-      plan = JSON.parse(fs.readFileSync(path.join(dir, "plan.json"), "utf8"));
-    } catch {}
-    for (const op of plan?.ops ?? []) {
-      if (op.kind === "add" && op.next && !fs.existsSync(op.next)) {
-        fs.rmSync(op.live, { force: true });
-      }
-    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }

@@ -524,6 +524,10 @@ export async function buildTelegramInboundContextPayload(
       name: senderName,
       username: senderUsername || undefined,
       isBot: msg.from?.is_bot,
+      accountVerified:
+        msg.from?.is_bot === false && !msg.sender_chat && !msg.sender_business_bot
+          ? true
+          : undefined,
     },
     conversation: {
       avatar: params.conversationAvatar,

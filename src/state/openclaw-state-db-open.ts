@@ -53,6 +53,7 @@ import {
 } from "../infra/update-doctor-migration-context.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { getAsyncWorkSignal } from "../shared/async-work-scope.js";
+import { assertSeatOriginsBeforeStateUpgrade } from "./openclaw-seat-lineage-bridge.js";
 import { openClawStateDatabaseCache } from "./openclaw-state-db-cache.js";
 import {
   OPENCLAW_STATE_SCHEMA_VERSION,
@@ -344,6 +345,7 @@ function* openNativeStateDatabase(
             busyTimeoutMs,
             () => {
               assertSupportedStateSchemaVersion(db, params.pathname);
+              assertSeatOriginsBeforeStateUpgrade(db, readStateSchemaContentVersion(db));
               configureSqlitePreSchemaPragmas(db, { busyTimeoutMs });
               walMaintenance = configureStateSqliteConnectionPragmas(db, {
                 busyTimeoutMs,

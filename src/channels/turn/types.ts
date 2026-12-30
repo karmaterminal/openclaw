@@ -74,6 +74,7 @@ export type SenderFacts = {
   roles?: string[];
   isBot?: boolean;
   isSelf?: boolean;
+  accountVerified?: true;
   displayLabel?: string;
 };
 

@@ -27,7 +27,6 @@ import { admitOpenClawAgentDatabaseSchema } from "../state/openclaw-agent-db-sch
 import {
   assertOpenClawAgentSchemaContains,
   assertSupportedAgentSchemaVersion,
-  getOpenClawAgentMigrationSchema,
   hasPendingCurrentVersionAgentDatabaseMigration,
 } from "../state/openclaw-agent-db-schema-helpers.js";
 import {
@@ -43,6 +42,7 @@ import {
 import { AGENT_FTS_SCHEMAS } from "../state/openclaw-agent-fts-schema.js";
 import { repairSessionWindowOrphans } from "../state/openclaw-agent-session-window-repair.js";
 import { readOpenClawDatabaseQuarantineFailure } from "../state/openclaw-quarantine-store.js";
+import { getAgentOriginSchema } from "../state/openclaw-seat-lineage-bridge.js";
 import { getOpenClawDatabaseMaintenanceScope } from "../state/openclaw-state-db-async-lifecycle.js";
 import { OPENCLAW_SQLITE_BUSY_TIMEOUT_MS } from "../state/openclaw-state-db.js";
 import type { OpenClawStateLeaseContext } from "../state/openclaw-state-lease.js";
@@ -325,7 +325,7 @@ async function migrateAgentDatabase(params: {
     };
     assertMediaSchemaMigration();
     const schemaMode = userVersion < OPENCLAW_AGENT_SCHEMA_VERSION ? "legacy" : "current";
-    const schemaSql = getOpenClawAgentMigrationSchema(userVersion);
+    const schemaSql = getAgentOriginSchema(database, userVersion);
     if (userVersion === PREVIOUS_MEDIA_SCHEMA_VERSION) {
       repairCanonicalSqliteIndexes(database, params.pathname, schemaSql, {
         integrity: params.integrityCheck ? { check: params.integrityCheck } : undefined,

@@ -716,6 +716,7 @@ export async function createChildAdapter(
     },
     ...(process.platform === "win32" && {
       waitForExtinction: () => windowsCleanup ?? cleanup.promise.then(() => windowsFallback),
+      cleanupEvidence: () => (windowsJob ? { backend: "windows-job" as const } : undefined),
     }),
     kill,
     dispose,

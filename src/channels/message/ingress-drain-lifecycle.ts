@@ -1,4 +1,8 @@
-import type { FollowupQueueDisposition } from "../../auto-reply/get-reply-options.types.js";
+import type {
+  FollowupQueueDisposition,
+  TurnAdoptionLifecycle,
+} from "../../auto-reply/get-reply-options.types.js";
+import { IngressQueueBackpressureError } from "./ingress-queue-cap-drop.js";
 import type { ChannelIngressQueueRecord } from "./ingress-queue.types.js";
 
 export type ChannelIngressDispatchLifecycle = {
@@ -21,7 +25,10 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
   turnAdoptionLifecycle: Omit<
     ChannelIngressDispatchLifecycle,
     "onAdoptionFinalizing" | "onFailed" | "onCancelled" | "readLaneBacklog"
-  > & { admission: "exclusive" };
+  > &
+    Pick<TurnAdoptionLifecycle, "onBackpressure"> & {
+      admission: "exclusive";
+    };
 } {
   return {
     turnAdoptionLifecycle: {
@@ -32,6 +39,9 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
       deferredHeartbeatIntervalMs: lifecycle.deferredHeartbeatIntervalMs,
       onAbandoned: lifecycle.onAbandoned,
       onDropped: lifecycle.onDropped,
+      ...(lifecycle.onFailed
+        ? { onBackpressure: () => lifecycle.onFailed?.(new IngressQueueBackpressureError()) }
+        : {}),
       abortSignal: lifecycle.abortSignal,
     },
   };

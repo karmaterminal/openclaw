@@ -1,5 +1,8 @@
 import { GrammyError } from "grammy";
-import { createChannelPartialDeliveryError } from "openclaw/plugin-sdk/channel-inbound";
+import {
+  buildChannelInboundEventContext,
+  createChannelPartialDeliveryError,
+} from "openclaw/plugin-sdk/channel-inbound";
 import {
   closeOpenClawStateDatabaseForTest,
   createChannelIngressQueueForTests,
@@ -10,6 +13,7 @@ import { PlatformMessageNotDispatchedError } from "openclaw/plugin-sdk/error-run
 import { closeOpenClawStateDatabaseAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
 import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTelegramMessageProcessor } from "./bot-message.js";
 import {
   createTelegramSpooledReplayDeferredParticipant,
   recordTelegramMessageProcessingResult,
@@ -30,6 +34,15 @@ import {
 } from "./telegram-ingress-spool.payload.js";
 import { telegramSpooledUpdateLaneKey } from "./telegram-ingress-spool.test-support.js";
 
+const buildTelegramMessageContext = vi.hoisted(() => vi.fn());
+const dispatchTelegramMessage = vi.hoisted(() => vi.fn());
+// mock-isolation: The refusal test drives turn adoption without a real agent run or Telegram send.
+vi.mock("./bot-message-context.js", () => ({ buildTelegramMessageContext }));
+vi.mock("./bot-message-dispatch.js", () => ({ dispatchTelegramMessage }));
+
+type TelegramDispatch = Parameters<
+  typeof import("./bot-message-dispatch.js").dispatchTelegramMessage
+>[0];
 type MonitorOptions = Parameters<typeof createTelegramIngressMonitor>[0];
 type Queue = MonitorOptions["queue"];
 type MakeMonitor = (
@@ -1176,6 +1189,76 @@ describe("createTelegramIngressMonitor", () => {
 
       await waitPending(queue, [{ id: eventId, attempts: 1, lastError: error.message }]);
       await monitor.stop();
+    });
+  });
+
+  it("redelivers a message refused at a full protected cap, spending no attempt", async () => {
+    await withTempState(async ({ queue, monitor: makeMonitor, enqueue }) => {
+      const { eventId } = await enqueue(8);
+      const deliveries: Array<{ attempts?: number; lastError?: string }> = [];
+      const adopted: string[] = [];
+      const recordDelivery = async () => {
+        const [claim] = await queue.listClaims();
+        deliveries.push({ attempts: claim?.attempts, lastError: claim?.lastError });
+      };
+      const refuse = async ({ turnAdoptionLifecycle: turn }: TelegramDispatch) => {
+        await recordDelivery();
+        await (turn?.onBackpressure ?? turn?.onAbandoned)?.();
+        return { kind: "completed" };
+      };
+      buildTelegramMessageContext.mockResolvedValue({
+        cfg,
+        chatId: 111,
+        ctxPayload: { From: "telegram:111", To: "telegram:111", ChatType: "direct" },
+        primaryCtx: { me: { username: "openclaw_bot" } },
+        route: { sessionKey: "agent:main:main" },
+        sendTyping: vi.fn(async () => undefined),
+      });
+      dispatchTelegramMessage
+        .mockImplementationOnce(refuse)
+        .mockImplementationOnce(async (turn: TelegramDispatch) => {
+          turn.turnAdoptionLifecycle?.onDeferred?.();
+          return await refuse(turn);
+        })
+        .mockImplementation(async ({ turnAdoptionLifecycle: turn }: TelegramDispatch) => {
+          await recordDelivery();
+          adopted.push(eventId);
+          await turn?.onAdopted();
+          return { kind: "completed" };
+        });
+      const processMessage = createTelegramMessageProcessor({
+        buildContext: buildChannelInboundEventContext,
+        bot: {},
+        account: {},
+        runtime: {},
+        opts: {},
+      } as unknown as Parameters<typeof createTelegramMessageProcessor>[0]);
+      const monitor = makeMonitor({
+        pollIntervalMs: 20,
+        dispatch: async (update) =>
+          await processMessage({
+            ctx: {
+              update,
+              message: { chat: { id: 111, type: "private" }, message_id: 8 },
+            } as unknown as Parameters<typeof processMessage>[0]["ctx"],
+            allMedia: [],
+            storeAllowFrom: [],
+            turnContext: { cfg, telegramCfg: {} },
+            options: {},
+          }),
+      });
+      monitor.start();
+      try {
+        await vi.waitFor(() => expect(adopted).toEqual([eventId]), { timeout: 10_000 });
+        const refused = { attempts: 0, lastError: expect.stringContaining("backpressure") };
+        expect(deliveries).toEqual([{ attempts: 0, lastError: undefined }, refused, refused]);
+        await monitor.waitForIdle();
+        expect(dispatchTelegramMessage).toHaveBeenCalledTimes(3);
+        expect([await queue.listClaims(), await queue.listPending()]).toEqual([[], []]);
+        expect(await queue.listFailed?.({ limit: "all" })).toEqual([]);
+      } finally {
+        await monitor.stop();
+      }
     });
   });
 

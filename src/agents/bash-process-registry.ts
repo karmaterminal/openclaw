@@ -33,6 +33,7 @@ import {
 } from "./bash-process-output.js";
 import type { ExecOutputTrimPlan } from "./bash-tools.exec-output-trim.js";
 import { canWakeOnExit, hasExitWake } from "./bash-tools.exec-output.js";
+import type { ExecCleanupReceipt } from "./bash-tools.exec-result.types.js";
 import { clampWithDefault, readEnvInt } from "./bash-tools.shared.js";
 import type { PrivateTempFileStream } from "./sessions/tools/private-temp-file.js";
 import { isSuccessfulExecExit } from "./tool-error-summary.js";
@@ -155,6 +156,7 @@ export interface ProcessSession {
   requestCancelled?: boolean;
   cleanupUncertain?: boolean;
   finalizationFailed?: boolean;
+  cleanupReceipt?: ExecCleanupReceipt;
   terminalStatus?: Exclude<ProcessStatus, "running">;
   noOutputTimedOut?: boolean;
   exited: boolean;

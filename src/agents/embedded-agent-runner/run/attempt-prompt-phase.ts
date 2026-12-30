@@ -1,6 +1,7 @@
 import { resolveCompactionThreshold } from "@openclaw/ai/internal/shared";
 import { resolveMaxTokensParam } from "@openclaw/ai/transports";
 import { estimateStringTokenPressure } from "@openclaw/normalization-core/cjk-chars";
+import { renewSessionSourceScope } from "../../../config/sessions/session-source-authority.js";
 import { scheduledNoticePrompt } from "../../../infra/scheduled-notice.js";
 import { readRunOperatorAuthority } from "../../admitted-run-context.js";
 import {
@@ -382,7 +383,9 @@ export async function runEmbeddedAttemptPromptPhase(
       return { promptStartedAt, transcriptLeafId };
     }
 
-    if (!skipPromptSubmission) {
+    // The Google prompt cache sends the stable prompt in its own request and drops it from
+    // generateContent, outside the provider request check, so a sovereign run never uses it.
+    if (!skipPromptSubmission && !prepared.systemPrompt.sovereignSpans?.()) {
       const { resolvedApiKey } = attempt;
       const googlePromptCacheStreamFn = await prepareGooglePromptCacheStreamFn({
         apiKey: await resolveEmbeddedAgentApiKey({
@@ -638,6 +641,7 @@ export async function runEmbeddedAttemptPromptPhase(
                   runAbortController.signal.throwIfAborted();
                   promptAssembly.assertHostActive?.();
                 },
+                renewSource: () => renewSessionSourceScope(promptAssembly.assertHostActive),
                 withTranscriptWrite,
                 onCompacted: () => {
                   requestBoundaryCompacted = true;
@@ -714,7 +718,10 @@ export async function runEmbeddedAttemptPromptPhase(
                 (customType, data) => sessionManager.appendCustomEntryAsync(customType, data),
               );
               await persistSessionSystemPrompt(sessionPromptState, (customType, data) =>
-                sessionManager.appendCustomEntryAsync(customType, data),
+                sessionManager.appendCustomEntryAsync(
+                  customType,
+                  sessionRuntime.sovereignSeries?.toSaved(data) ?? data,
+                ),
               );
             });
           }

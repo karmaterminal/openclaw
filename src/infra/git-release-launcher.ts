@@ -89,6 +89,10 @@ function linked(target) {
   return path.resolve(path.dirname(slot), target);
 }
 
+if (gatewayRun) {
+  refuseHistoricalPlans(path.dirname(prefix));
+}
+
 finishSwitch();
 
 let trial;
@@ -125,6 +129,7 @@ if (trial && counts) {
   if (linked(fs.readlinkSync(slot)) !== linked(trial.target)) {
     fs.rmSync(trialFile, { force: true });
   } else if (trial.attempts >= 2) {
+    refuseHistoricalPlans(path.dirname(prefix));
     // State first, link last: until the link moves, an interrupted rollback reruns here.
     // The trial's build names what it replaced; an older trial build used its version.
     // The inventory is recorded before any rename, so a retry still knows a family's

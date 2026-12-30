@@ -140,6 +140,7 @@ export type TurnAdoptionLifecycle = {
   deferredHeartbeatIntervalMs?: number;
   onAbandoned?: () => void | Promise<void>;
   onDropped?: (reason: FollowupQueueDisposition) => void | Promise<void>;
+  onBackpressure?: () => void | Promise<void>;
   onSettled?: () => void | Promise<void>;
   onCancellationRetired?: () => void;
   ownerKey?: string;

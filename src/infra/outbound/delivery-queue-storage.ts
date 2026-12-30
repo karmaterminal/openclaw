@@ -268,10 +268,18 @@ function deliveryFailureRecorder(
     expectedPlatformSendAttemptId?: string | null,
     context?: DeliveryQueueStateContext,
     ambiguousTransportError?: true,
+    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"],
   ): Promise<void> => {
     await executeDeliveryQueueOperation(context, stateDir, {
       type: "deliveryQueue.mutateOutbound",
-      input: { kind, id, error, expectedPlatformSendAttemptId, ambiguousTransportError },
+      input: {
+        kind,
+        id,
+        error,
+        expectedPlatformSendAttemptId,
+        ambiguousTransportError,
+        ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
+      },
     });
   };
 }
@@ -343,10 +351,16 @@ export async function markDeliveryPlatformOutcomeUnknown(
   stateDir?: string,
   expectedPlatformSendAttemptId?: string | null,
   context?: DeliveryQueueStateContext,
+  confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"],
 ): Promise<void> {
   await executeDeliveryQueueOperation(context, stateDir, {
     type: "deliveryQueue.mutateOutbound",
-    input: { kind: "unknown", id, expectedPlatformSendAttemptId },
+    input: {
+      kind: "unknown",
+      id,
+      expectedPlatformSendAttemptId,
+      ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
+    },
   });
 }
 

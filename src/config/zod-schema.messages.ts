@@ -18,11 +18,40 @@ export const MentionPatternsPolicySchema = z.strictObject({
   denyIn: z.array(z.string()).optional(),
 });
 
+const OwnerQueueProtectionAccountsSchema = z.array(z.string()).superRefine((accounts, ctx) => {
+  const seen = new Set<string>();
+  for (const [index, account] of accounts.entries()) {
+    const id = account.trim();
+    const separator = id.indexOf(":");
+    if (separator <= 0 || !id.slice(separator + 1).trim()) {
+      ctx.addIssue({
+        code: "custom",
+        message: 'Owner queue protection account needs a channel prefix, e.g. "discord:<id>"',
+        path: [index],
+      });
+    } else if (id.includes("*")) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Wildcard owner queue protection account",
+        path: [index],
+      });
+    } else if (seen.has(id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Duplicate owner queue protection account",
+        path: [index],
+      });
+    }
+    seen.add(id);
+  }
+});
+
 export const GroupChatSchema = z
   .strictObject({
     mentionPatterns: z.array(z.string()).optional(),
     historyLimit: z.number().int().min(0).optional(),
     unmentionedInbound: z.enum(["user_request", "room_event"]).optional(),
+    ownerQueueProtectionAccounts: OwnerQueueProtectionAccountsSchema.optional(),
     visibleReplies: VisibleRepliesSchema.optional(),
     providerErrorDetails: z.boolean().optional(),
   })
