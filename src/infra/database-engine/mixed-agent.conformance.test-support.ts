@@ -22,7 +22,12 @@ export const mixedAgentPairs = [
   { stateEngine: "sqlite", agentEngine: "postgres" },
 ] as const;
 
-export function useMixedAgentPair(stateEngine: DatabaseEngineId, agentEngine: DatabaseEngineId) {
+export function useMixedAgentPair(
+  stateEngine: DatabaseEngineId,
+  agentEngine: DatabaseEngineId,
+  /** Where the Gateway reaches PostgreSQL, when a test puts something in between. */
+  gatewayConnection: () => string | undefined = () => mixedAgentConnection,
+) {
   let root: string;
   const prefix = `mixed_agent_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   const dirs = useAutoCleanupTempDirTracker((cleanup) =>
@@ -65,7 +70,7 @@ export function useMixedAgentPair(stateEngine: DatabaseEngineId, agentEngine: Da
               database: {
                 engine: "sqlite",
                 families: { state: { engine: stateEngine }, agent: { engine: agentEngine } },
-                postgres: { connection: mixedAgentConnection!, schemaPrefix: prefix },
+                postgres: { connection: gatewayConnection()!, schemaPrefix: prefix },
               },
             }
           : {},

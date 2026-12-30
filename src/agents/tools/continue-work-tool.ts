@@ -4,6 +4,7 @@ import {
   clampDelayMs,
   resolveContinuationRuntimeConfig,
 } from "../../auto-reply/continuation/config.js";
+import { assertContinuationCustodyReachable } from "../../auto-reply/continuation/custody/custody-store.js";
 import type { ContinueWorkRequest } from "../../auto-reply/continuation/types.js";
 import { captureOperatorToolGatewayContinuationContext } from "../../gateway/server-plugin-in-process-authority.js";
 import { formatCurrentSpanContinuationTraceparent } from "../../infra/continuation-tracer.js";
@@ -76,6 +77,14 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
       log.debug(
         `[continue_work:request] session=${sessionKey} delaySeconds=${delaySeconds} reason=${reason.slice(0, 80)}`,
       );
+      try {
+        await assertContinuationCustodyReachable(sessionKey);
+      } catch (error) {
+        throw new Error(
+          "continue_work was not scheduled: the database that keeps the request is unavailable. No turn is coming; try again later.",
+          { cause: error },
+        );
+      }
       const preparation = captureOperatorToolGatewayContinuationContext({ sessionKey });
       const captured = preparation ? await preparation : undefined;
       // No operator source means the existing system-event wake, not a borrowed

@@ -111,8 +111,38 @@ function hedgeParamsFor(params: DelegateDispatchParams) {
  * Called by agent-runner.ts after the response finalizes.
  * Each delegate goes through chain/cost enforcement and is spawned via spawnSubagentDirect.
  */
+/**
+ * Dispatches a session's queued delegates. When custody stops answering, the delegates stay saved
+ * and a hedge tries again, resolving a claim whose answer was lost.
+ */
 export async function dispatchToolDelegates(
   params: DelegateDispatchParams,
+): Promise<DelegateDispatchResult> {
+  const custodyRead = { settled: false };
+  try {
+    return await dispatchToolDelegatesOnce(params, custodyRead);
+  } catch (error) {
+    if (!custodyRead.settled) {
+      armDelegateDispatchHedge(
+        params.sessionKey,
+        Date.now() + DELEGATE_DISPATCH_RETRY_MS,
+        {
+          ...hedgeParamsFor(params),
+          recoverRunningDelegates: true,
+          includeRunningUpdatedAtOrBefore: Date.now(),
+          queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore ?? Date.now(),
+          ...(params.queuedOriginRunIds ? { queuedOriginRunIds: params.queuedOriginRunIds } : {}),
+        },
+        dispatchToolDelegates,
+      );
+    }
+    throw error;
+  }
+}
+
+async function dispatchToolDelegatesOnce(
+  params: DelegateDispatchParams,
+  custodyRead: { settled: boolean },
 ): Promise<DelegateDispatchResult> {
   const { sessionKey, chainState, ctx } = params;
   const config = params.config ?? resolveContinuationRuntimeConfig();
@@ -196,6 +226,7 @@ export async function dispatchToolDelegates(
     clearDelegateDispatchHedge(sessionKey);
   }
 
+  custodyRead.settled = true;
   if (toolDelegates.length === 0 && unresolvedClaims.length === 0) {
     return { dispatched: 0, rejected: 0, chainState };
   }

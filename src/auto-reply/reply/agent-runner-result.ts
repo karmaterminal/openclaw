@@ -16,6 +16,7 @@ import { getCommandOwnerAuthority } from "../command-owner-authority.js";
 import { getReplyPayloadMetadata, setReplyPayloadMetadata } from "../reply-payload.js";
 import type { ReplyPayload } from "../types.js";
 import { withAgentTurnCompletion } from "./agent-runner-completion.js";
+import { withContinueWorkElectionNotice } from "./agent-runner-continuation-lost.js";
 import { scheduleReplyContinuation } from "./agent-runner-continuation-schedule.js";
 import {
   markBeforeAgentRunBlockedPayloads,
@@ -103,6 +104,15 @@ async function scheduleMaintenance(
 }
 
 export async function finalizeReplyAgentRun(
+  context: FinalizeReplyAgentRunInput,
+): Promise<ReplyPayload | ReplyPayload[] | undefined> {
+  return await withContinueWorkElectionNotice(
+    { sessionKey: context.sessionKey, requests: context.execution.continueWorkRequests },
+    () => settleReplyAgentRun(context),
+  );
+}
+
+async function settleReplyAgentRun(
   context: FinalizeReplyAgentRunInput,
 ): Promise<ReplyPayload | ReplyPayload[] | undefined> {
   markReplyRunStep(context.replyOperation, "terminal-accounting-admission");

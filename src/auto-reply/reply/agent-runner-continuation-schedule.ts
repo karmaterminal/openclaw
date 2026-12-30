@@ -2,6 +2,7 @@ import type { SessionEntry } from "../../config/sessions.js";
 import { resolveLiveContinuationRuntimeConfig } from "../continuation/config.js";
 import type { ContinuationSignalExtraction } from "../continuation/signal.js";
 import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
+import { markContinueWorkRequestsDecided } from "./agent-runner-continuation-lost.js";
 import { handleContinuationSignal } from "./agent-runner-continuation-signal.js";
 import type {
   PersistContinuationChainStateParams,
@@ -29,6 +30,7 @@ export async function scheduleReplyContinuation(context: {
   getActiveSessionEntry: () => SessionEntry | undefined;
 }): Promise<void> {
   const { cfg, sessionKey, followupRun, usage, continuation, getActiveSessionEntry } = context;
+  markContinueWorkRequestsDecided(context.effectiveContinueWorkRequests);
   const { activeSessionEntry: activeSessionEntryAfterSignal, bracketTokensAccumulated } =
     await handleContinuationSignal(context);
   let activeSessionEntry = activeSessionEntryAfterSignal;

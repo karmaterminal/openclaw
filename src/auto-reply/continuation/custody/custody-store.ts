@@ -1,12 +1,13 @@
+import { uuidv7 } from "../../../../packages/agent-core/src/harness/session/uuid.js";
+import { createSqliteWorkerWriteAdmission } from "../../../infra/sqlite-worker-store.js";
+import { registerOpenClawStateDatabaseAsyncResource } from "../../../state/openclaw-state-db-cache.js";
 // Continuation custody store API (RFC docs/design/continue-work-signal-v2.md
 // §5.4). Every operation is one shared-state worker command, and so one state
 // write transaction serialized through the worker broker's FIFO. After a
 // commit this module installs the reported live sets into the hot-path
 // projection and releases the payload files whose references the commit
 // scrubbed. Nothing else reads or writes `continuation_records`.
-import { uuidv7 } from "../../../../packages/agent-core/src/harness/session/uuid.js";
-import { createSqliteWorkerWriteAdmission } from "../../../infra/sqlite-worker-store.js";
-import { registerOpenClawStateDatabaseAsyncResource } from "../../../state/openclaw-state-db-cache.js";
+import { stateEngineInput } from "../../../state/openclaw-state-db-engine-input.js";
 import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import type { OpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.types.js";
 import { runOpenClawStateWorkerOperation } from "../../../state/openclaw-state-worker-store.js";
@@ -616,6 +617,16 @@ export function listContinuationRecords(
   options?: ContinuationCustodyStoreOptions,
 ): Promise<ContinuationRecord[]> {
   return execute(capture(options), "continuationCustody.list", { ...query }, []);
+}
+
+/**
+ * Fails when a networked state engine does not answer. A request saved only at the end of a turn
+ * is checked with this while the model can still act on a failure; SQLite is a local file.
+ */
+export async function assertContinuationCustodyReachable(ownerSessionKey: string): Promise<void> {
+  if (stateEngineInput()) {
+    await listContinuationRecords({ ownerSessionKey, kinds: ["work"], statuses: ["queued"] });
+  }
 }
 
 /**

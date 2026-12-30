@@ -248,7 +248,7 @@ export async function handleContinuationSignal(context: {
               : effectiveContinuationSignal.silent
                 ? "silent"
                 : "normal";
-            await enqueuePendingDelegate(
+            const saved = enqueuePendingDelegate(
               sessionKey,
               {
                 task: delegateTask,
@@ -272,6 +272,18 @@ export async function handleContinuationSignal(context: {
               },
               { electingOperatorAuthority: followupRun.operatorAuthority },
             );
+            try {
+              await saved;
+            } catch (err) {
+              defaultRuntime.log(
+                `[continuation] CONTINUE_DELEGATE could not be saved for session ${sessionKey}: ${String(err)}`,
+              );
+              enqueueSystemEvent(
+                "[continuation] The CONTINUE_DELEGATE handoff could not be confirmed as saved; do not count on this delegate.",
+                withContinuationOwner({ sessionKey, trusted: true }, followupRun.run.agentId),
+              );
+              throw err;
+            }
             await persistContinuationChainState({
               count: currentChainCount,
               startedAt: chainStartedAt,

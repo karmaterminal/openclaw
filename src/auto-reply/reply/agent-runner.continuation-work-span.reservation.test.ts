@@ -28,6 +28,7 @@ import {
   type StartSpanOptions,
   type Tracer,
 } from "../../infra/continuation-tracer.js";
+import { drainSystemEventEntries } from "../../infra/system-events.js";
 import { clearMemoryPluginState } from "../../plugins/memory-state.js";
 import { testing as sessionControllerTesting } from "../../sessions/session-controller.test-support.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../../state/openclaw-agent-db-lifecycle.js";
@@ -179,6 +180,26 @@ vi.mock("../../config/sessions/session-accessor.sqlite-entry.js", async (importO
   };
 });
 
+const settlement = vi.hoisted(() => ({ fails: false }));
+// The turn's settlement stays real unless a case arms its commit to fail.
+vi.mock("./agent-runner-completion.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./agent-runner-completion.js")>();
+  const withAgentTurnCompletion: typeof actual.withAgentTurnCompletion = (params, consume) =>
+    actual.withAgentTurnCompletion(params, (completion) =>
+      consume(
+        completion && settlement.fails
+          ? {
+              ...completion,
+              complete: async () => {
+                throw new Error("database unavailable");
+              },
+            }
+          : completion,
+      ),
+    );
+  return { ...actual, withAgentTurnCompletion };
+});
+
 // mock-isolation: Runtime errors are captured, and exit never reaches process.exit.
 vi.mock("../../runtime.js", () => ({
   defaultRuntime: {
@@ -303,6 +324,7 @@ beforeEach(() => {
   sessionControllerTesting.resetSessionControllerForTest();
   runEmbeddedAgentMock.mockClear();
   runCliAgentMock.mockClear();
+  settlement.fails = false;
   runWithModelFallbackMock.mockClear();
   runtimeErrorMock.mockClear();
   abortEmbeddedAgentRunMock.mockClear();
@@ -750,6 +772,35 @@ describe("runReplyAgent :: continuation.work span", () => {
 
     expect(await listCustodyRecordsForTest({ ownerSessionKey: run.sessionKey })).toHaveLength(1);
     expect(run.sessionEntry.continuationChainCount).toBe(1);
+  });
+
+  it("tells the session when the turn that asked for more work could not be saved", async () => {
+    const run = createContinuationRun({ sessionKey: "agent:main:continuation-unsaved-turn" });
+    runEmbeddedAgentMock.mockImplementationOnce(async (params: unknown) => {
+      const options = params as {
+        continueWorkOpts?: {
+          requestContinuation?: (request: { reason: string; delaySeconds: number }) => void;
+        };
+      };
+      options.continueWorkOpts?.requestContinuation?.({ reason: "more to do", delaySeconds: 1 });
+      return {
+        payloads: [{ text: "Done for now." }],
+        meta: { agentMeta: { usage: { input: 2, output: 3 } } },
+      };
+    });
+    settlement.fails = true;
+    await runWorkTurn(
+      run,
+      { [run.sessionKey]: run.sessionEntry },
+      "",
+      false,
+      testStorePath("unsaved-turn.json"),
+    ).catch(() => undefined);
+
+    expect(drainSystemEventEntries(run.sessionKey).map((event) => event.text)).toEqual([
+      expect.stringContaining("continue_work election(s) were not scheduled"),
+    ]);
+    expect(await listCustodyRecordsForTest({ ownerSessionKey: run.sessionKey })).toEqual([]);
   });
 
   it("reuses chain.id across consecutive accepted steps (mint-at-0→1, reuse-for-step-2)", async () => {

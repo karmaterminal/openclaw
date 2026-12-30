@@ -47,6 +47,7 @@ import { recordGatewaySessionRunFailure } from "../../sessions/session-run-error
 import { getReplyPayloadMetadata } from "../reply-payload.js";
 import type { ReplyPayload } from "../types.js";
 import { withAgentTurnCompletion } from "./agent-runner-completion.js";
+import { withContinueWorkElectionNotice } from "./agent-runner-continuation-lost.js";
 import type { AgentTurnExecutionResult } from "./agent-runner-execution.types.js";
 import { accountFollowupTurn } from "./agent-runner-result-accounting.js";
 import { deliverFollowupDecision, resolveFollowupDeliveryDecision } from "./followup-delivery.js";
@@ -332,35 +333,45 @@ export function createFollowupRunner(
         commentaryPayloadsEnabled: execution.commentaryPayloadsEnabled,
         onObservedReplyDelivery,
       };
-      const { decision, accounting: completedAccounting } = await withAgentTurnCompletion(
+      const { decision, accounting: completedAccounting } = await withContinueWorkElectionNotice(
         {
-          agentId: turn.queued.run.agentId,
-          storePath: turn.session.kind === "session" ? turn.session.storePath : undefined,
           sessionKey: turn.session.kind === "session" ? turn.session.key : undefined,
-          entry: turn.session.current(),
-          writer: execution.execution.outcome.sessionWriter,
-          operation: turn.operation,
-          activitySummaryCompletion,
-          publish: (entry) => turn.session.publish(entry),
+          requests:
+            execution.execution.outcome.kind === "settled"
+              ? execution.execution.outcome.continueWorkRequests
+              : undefined,
         },
-        async (turnCompletion) => {
-          const accounting = await accountFollowupTurn({
-            turn,
-            defaults,
-            execution,
-            admittedGoalBudget,
-            completion: turnCompletion,
-          });
-          const resolved = await resolveFollowupDeliveryDecision({
-            turn,
-            execution: execution.execution,
-            accounting,
-            opts: deliveryOpts,
-          });
-          await turnCompletion?.complete();
-          await accounting?.scheduleContinuation();
-          return { decision: resolved, accounting };
-        },
+        () =>
+          withAgentTurnCompletion(
+            {
+              agentId: turn.queued.run.agentId,
+              storePath: turn.session.kind === "session" ? turn.session.storePath : undefined,
+              sessionKey: turn.session.kind === "session" ? turn.session.key : undefined,
+              entry: turn.session.current(),
+              writer: execution.execution.outcome.sessionWriter,
+              operation: turn.operation,
+              activitySummaryCompletion,
+              publish: (entry) => turn.session.publish(entry),
+            },
+            async (turnCompletion) => {
+              const accounting = await accountFollowupTurn({
+                turn,
+                defaults,
+                execution,
+                admittedGoalBudget,
+                completion: turnCompletion,
+              });
+              const resolved = await resolveFollowupDeliveryDecision({
+                turn,
+                execution: execution.execution,
+                accounting,
+                opts: deliveryOpts,
+              });
+              await turnCompletion?.complete();
+              await accounting?.scheduleContinuation();
+              return { decision: resolved, accounting };
+            },
+          ),
       );
       if (decision.kind === "deliver") {
         for (const payload of decision.payloads) {

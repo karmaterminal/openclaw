@@ -21,6 +21,7 @@ import {
   hydrateContinuationCustody,
   listContinuationRecords,
 } from "../../auto-reply/continuation/custody/custody-store.js";
+import { ensureContinuationCustodySchema } from "../../auto-reply/continuation/custody/custody-store.worker.js";
 import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "../../auto-reply/continuation/custody/spawn-interrupted-notice.js";
 import {
   dispatchToolDelegates,
@@ -51,6 +52,8 @@ import { createLiveGatewayHolder } from "../../gateway/server-plugin-in-process-
 import { createEmptyPluginRegistry } from "../../plugins/registry-empty.js";
 import { resetPluginRuntimeStateForTest, setActivePluginRegistry } from "../../plugins/runtime.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import { tableExists } from "../../state/openclaw-state-db-schema-helpers.js";
+import { runOpenClawStateWriteTransaction } from "../../state/openclaw-state-db.js";
 import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
 import { loadPendingSessionDeliveries } from "../session-delivery-queue-storage.js";
 import { drainSystemEventEntries } from "../system-events.js";
@@ -240,6 +243,22 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
           request: { reason: "send the weekly report", delaySeconds },
           config: resolveContinuationRuntimeConfig(),
         });
+
+      it("installs the whole custody schema on first use, and keeps it on the next", () => {
+        const present = databaseAdmission.withEngineStoreAdmission(() =>
+          runOpenClawStateWriteTransaction(({ db }) => {
+            ensureContinuationCustodySchema(db);
+            ensureContinuationCustodySchema(db);
+            return [
+              "continuation_records",
+              "continuation_fold_cohorts",
+              "continuation_fold_cohort_members",
+              "continuation_fold_cohort_targets",
+            ].filter((table) => tableExists(db, table));
+          }),
+        );
+        expect(present).toHaveLength(4);
+      });
 
       it("holds a session synchronously through its own writes, until its head moves", async () => {
         const storePath = resolveSessionStorePathCore(undefined, { agentId: "main" });

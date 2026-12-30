@@ -421,12 +421,21 @@ function earlierDueAt(left: number | undefined, right: number | undefined): numb
 }
 
 async function armNextWorkTimer(sessionKey: string, dueAt: number): Promise<void> {
-  const soonestQueued = await peekSoonestQueuedWorkDueAt(sessionKey);
-  const runningRecoveryDueAt = await peekSoonestRunningWorkRecoveryDueAt(
-    sessionKey,
-    RUNNING_WORK_RECOVERY_STALE_MS,
-  );
-  const soonest = earlierDueAt(earlierDueAt(dueAt, soonestQueued), runningRecoveryDueAt);
+  let soonest: number | undefined;
+  try {
+    const soonestQueued = await peekSoonestQueuedWorkDueAt(sessionKey);
+    const runningRecoveryDueAt = await peekSoonestRunningWorkRecoveryDueAt(
+      sessionKey,
+      RUNNING_WORK_RECOVERY_STALE_MS,
+    );
+    soonest = earlierDueAt(earlierDueAt(dueAt, soonestQueued), runningRecoveryDueAt);
+  } catch (err) {
+    // The work itself is saved. The timer's dispatch reads custody again and re-arms from it.
+    log.warn(
+      `[continuation:work-hedge-read-failed] error=${formatErrorMessage(err)} session=${sessionKey}`,
+    );
+    soonest = Math.min(dueAt, Date.now() + HEDGE_DISPATCH_FAILURE_RETRY_MS);
+  }
   armWorkTimer(sessionKey, soonest ?? dueAt);
 }
 

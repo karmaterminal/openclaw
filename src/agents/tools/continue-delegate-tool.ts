@@ -28,6 +28,7 @@ import {
   type InlineAttachment,
   type InlineAttachmentMount,
 } from "../../shared/inline-attachments.js";
+import { stateEngineInput } from "../../state/openclaw-state-db-engine-input.js";
 import { optionalStringEnum } from "../schema/typebox.js";
 import { validateSubagentAttachments } from "../subagents/spawn/subagent-attachments.js";
 import type { AnyAgentTool } from "./common.js";
@@ -454,6 +455,12 @@ export function createContinueDelegateTool(opts: {
       } catch (error) {
         // Not durably accepted: give the slot back so a sibling call can use it.
         slot.release();
+        if (stateEngineInput()) {
+          throw new Error(
+            "continue_delegate could not be confirmed as saved: the database did not answer. Do not count on this delegate.",
+            { cause: error },
+          );
+        }
         throw error;
       }
     },
