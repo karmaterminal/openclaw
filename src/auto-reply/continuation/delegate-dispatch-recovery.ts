@@ -2,7 +2,7 @@
 
 import { getRuntimeConfig } from "../../config/config.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
-import { loadSessionEntry, updateSessionEntry } from "../../config/sessions/session-accessor.js";
+import { updateSessionEntry } from "../../config/sessions/session-accessor.js";
 import { isSameSessionOccurrence } from "../../config/sessions/session-archive-undo.js";
 import { readSessionEntryWithOwnerAbsenceInWorker } from "../../config/sessions/session-entry-read-runtime.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
@@ -11,6 +11,7 @@ import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
 import { deliveryContextFromSession } from "../../utils/delivery-context.read.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
+import { readContinuationSession } from "./continuation-session.js";
 import { DelegateTerminalChainStatePersistError } from "./delegate-dispatch-chain-state.js";
 import type { DelegateDispatchContext } from "./delegate-dispatch-contract.js";
 import { armDelegateDispatchHedge } from "./delegate-dispatch-hedge.js";
@@ -277,14 +278,11 @@ export async function recoverPendingContinuationDelegates(
   let recoveredSessions = 0;
   for (const sessionKey of sessionKeys) {
     const storePath = resolveStorePath(sessionKey);
-    let recoveredEntry: ReturnType<typeof loadSessionEntry>;
+    let recoveredEntry: SessionEntry | undefined;
     try {
-      recoveredEntry = loadSessionEntry({
-        hydrateSkillPromptRefs: false,
-        readConsistency: "latest",
-        sessionKey,
-        storePath,
-      });
+      const queueContext = captureContinuationQueueContext();
+      recoveredEntry = await readContinuationSession({ sessionKey, storePath });
+      queueContext.admission.assertCurrent();
     } catch (err) {
       log.warn(
         `[continuation:delegate-recovery-store-load-failed] path=${storePath} leaving queued/running delegates recoverable: ${formatErrorMessage(err)}`,

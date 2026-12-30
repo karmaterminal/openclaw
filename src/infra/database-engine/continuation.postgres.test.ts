@@ -5,6 +5,14 @@ import "../../test-utils/prepare-compiled-subprocesses.js";
 import fs from "node:fs";
 import { threadId } from "node:worker_threads";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { routeSubagentContinuationReturn } from "../../agents/subagent-announce.continuation-return.js";
+import { getSubagentRunByChildSessionKey } from "../../agents/subagents/registry/subagent-registry-read.js";
+import {
+  addSubagentRunForTests,
+  resetSubagentRegistryForTests,
+} from "../../agents/subagents/registry/subagent-registry.test-helpers.js";
+import type { SpawnSubagentContext } from "../../agents/subagents/spawn/subagent-spawn-contract.js";
+import type { SpawnSubagentParams } from "../../agents/subagents/spawn/subagent-spawn.js";
 import { resolveContinuationRuntimeConfig } from "../../auto-reply/continuation/config.js";
 import { holdContinuationSession } from "../../auto-reply/continuation/continuation-session.js";
 import { runContinuationCustodyBoot } from "../../auto-reply/continuation/custody-boot.js";
@@ -13,6 +21,13 @@ import {
   hydrateContinuationCustody,
   listContinuationRecords,
 } from "../../auto-reply/continuation/custody/custody-store.js";
+import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "../../auto-reply/continuation/custody/spawn-interrupted-notice.js";
+import {
+  dispatchToolDelegates,
+  resetDelegateDispatchHedgesForTests,
+} from "../../auto-reply/continuation/delegate-dispatch.js";
+import { enqueuePendingDelegate } from "../../auto-reply/continuation/delegate-store.js";
+import { resolveContinuationRecipientAgentIds } from "../../auto-reply/continuation/recipient-authority-binding.js";
 import {
   resetWorkDispatchCustodyHooks,
   workDispatchCustodyHooks,
@@ -23,6 +38,7 @@ import {
   scheduleContinuationWork,
 } from "../../auto-reply/continuation/work-dispatch.js";
 import type { GetReplyOptions } from "../../auto-reply/get-reply-options.types.js";
+import { getRuntimeConfig } from "../../config/config.js";
 import { captureRuntimeConfigAsyncReader } from "../../config/io.runtime.js";
 import {
   resetConfigRuntimeState,
@@ -49,6 +65,36 @@ const world = vi.hoisted(() => ({
   turns: [] as string[],
   /** Runs inside the next turn, once its effect is committed. */
   duringTurn: undefined as (() => Promise<void>) | undefined,
+  spawns: [] as string[],
+  /** The requesting session, as the real spawn records it on the run. */
+  requester: { completionRequesterSessionId: "", completionRequesterLifecycleRevision: "" },
+  /** Runs once the spawn owner is called, before it checks its admission. */
+  beforeSpawn: undefined as (() => Promise<void>) | undefined,
+  /** Runs once the child is registered, before the spawn answers. */
+  afterSpawn: undefined as (() => Promise<void>) | undefined,
+}));
+
+vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../agents/subagents/spawn/subagent-spawn.js")>()),
+  spawnSubagentDirect: async (params: SpawnSubagentParams, ctx: SpawnSubagentContext) => {
+    await world.beforeSpawn?.();
+    try {
+      ctx.continuationDelegateAdmission?.assertCurrent("gateway-dispatch");
+    } catch (error) {
+      return { status: "cancelled", failurePhase: "initialize", error: String(error) };
+    }
+    const runId = params.continuationChildRunId!;
+    const childSessionKey = `agent:main:subagent:${runId}`;
+    world.spawns.push(params.task);
+    await addSubagentRunForTests({
+      runId,
+      childSessionKey,
+      requesterSessionKey: ctx.agentSessionKey!,
+      ...world.requester,
+    });
+    await world.afterSpawn?.();
+    return { status: "accepted", childSessionKey, runId };
+  },
 }));
 
 vi.mock("../../auto-reply/reply/get-reply.js", async (importOriginal) => ({
@@ -116,24 +162,33 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
         sessionKey = `agent:main:continuation-${++sequence}`;
         await upsertSessionEntryCore(
           { agentId: "main", sessionKey },
-          { sessionId: `head-${sequence}`, updatedAt: Date.now() },
+          { sessionId: `head-${sequence}`, lifecycleRevision: "first", updatedAt: Date.now() },
         );
+        world.requester = {
+          completionRequesterSessionId: `head-${sequence}`,
+          completionRequesterLifecycleRevision: "first",
+        };
         await hydrateContinuationCustody();
       });
-      afterEach(() => {
+      afterEach(async () => {
         vi.useRealTimers();
+        await resetSubagentRegistryForTests({ persist: false });
         resetWorkDispatchCustodyHooks();
         restart();
         resetPluginRuntimeStateForTest();
         vi.restoreAllMocks();
         world.turns.length = 0;
         world.duringTurn = undefined;
+        world.spawns.length = 0;
+        world.beforeSpawn = undefined;
+        world.afterSpawn = undefined;
         refusedOpens.length = 0;
       });
 
       /** Drops process-local state; the databases stay. */
       function restart() {
         resetContinuationWorkDispatchForTests();
+        resetDelegateDispatchHedgesForTests();
         resetContinuationCustodyProjection();
         resetGatewayWorkAdmission();
         drainSystemEventEntries(sessionKey);
@@ -147,11 +202,32 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
       /** The Gateway comes back once the claims of the dead one are stale. */
       const bootAfterCrash = async () => {
         world.duringTurn = undefined;
+        world.beforeSpawn = undefined;
+        world.afterSpawn = undefined;
         resetWorkDispatchCustodyHooks();
         restart();
         vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + RUNNING_RECOVERY_STALE_MS + 1 });
         await boot();
       };
+      const notices = async () =>
+        (
+          await loadPendingSessionDeliveries(
+            captureOpenClawStateWorkerContext({ env: process.env }),
+          )
+        ).filter((entry) => entry.kind === "systemEvent" && entry.sessionKey === sessionKey);
+      const delegate = (delayMs = 0) =>
+        enqueuePendingDelegate(sessionKey, { task: "publish the release notes", delayMs });
+      const dispatchDelegates = () =>
+        dispatchToolDelegates({
+          sessionKey,
+          chainState: {
+            currentChainCount: 0,
+            chainStartedAt: Date.now(),
+            accumulatedChainTokens: 0,
+          },
+          ctx: { sessionKey },
+          maxChainLength: 10,
+        });
       const records = () => listContinuationRecords({ ownerSessionKey: sessionKey });
       const elect = (delaySeconds: number) =>
         scheduleContinuationWork({
@@ -242,14 +318,120 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
             { timeout: 10_000 },
           );
           expect(world.turns).toHaveLength(1);
-          const notices = (
-            await loadPendingSessionDeliveries(
-              captureOpenClawStateWorkerContext({ env: process.env }),
-            )
-          ).filter((entry) => entry.kind === "systemEvent" && entry.sessionKey === sessionKey);
-          expect(notices).toMatchObject([
+          expect(await notices()).toMatchObject([
             { text: expect.stringContaining("[continuation:work-turn-interrupted]") },
           ]);
+          expect(refusedOpens).toEqual([]);
+        });
+      });
+
+      describe("continue_delegate", () => {
+        it("spawns the promised delegate once", async () => {
+          await delegate();
+          expect(await dispatchDelegates()).toMatchObject({ dispatched: 1, rejected: 0 });
+          expect(await records()).toMatchObject([
+            { status: "succeeded", handoff: { target: "subagent_runs" } },
+          ]);
+          expect(world.spawns).toEqual([expect.stringContaining("publish the release notes")]);
+          expect(refusedOpens).toEqual([]);
+        });
+
+        it("spawns the promised delegate once after a restart", async () => {
+          await delegate();
+          restart();
+          await boot();
+          expect(await records()).toMatchObject([{ status: "succeeded" }]);
+          expect(world.spawns).toHaveLength(1);
+          expect(refusedOpens).toEqual([]);
+        });
+
+        it("says the spawn was interrupted when the Gateway died between claim and spawn", async () => {
+          await delegate();
+          const reachedSpawn = new Promise<void>((resolve) => {
+            world.beforeSpawn = () => {
+              resolve();
+              return new Promise(() => {});
+            };
+          });
+          void dispatchDelegates();
+          await reachedSpawn;
+          await bootAfterCrash();
+          expect(world.spawns).toEqual([]);
+          expect(await records()).toMatchObject([
+            { status: "failed", failureReason: "spawn-interrupted" },
+          ]);
+          expect(await notices()).toMatchObject([
+            { text: expect.stringContaining(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG) },
+          ]);
+          expect(refusedOpens).toEqual([]);
+        });
+
+        it("keeps the one child when the Gateway died after its admission", async () => {
+          world.afterSpawn = () => new Promise(() => {});
+          await delegate();
+          void dispatchDelegates();
+          await vi.waitFor(async () =>
+            expect(
+              (
+                await getSubagentRunByChildSessionKey(
+                  `agent:main:subagent:${(await records())[0]!.spawnAttempts[0]!.childRunId}`,
+                )
+              )?.runId,
+            ).toBeDefined(),
+          );
+          await bootAfterCrash();
+          expect(await records()).toMatchObject([
+            { status: "succeeded", handoff: { target: "subagent_runs" } },
+          ]);
+          expect(world.spawns).toHaveLength(1);
+          expect(await notices()).toEqual([]);
+          expect(refusedOpens).toEqual([]);
+        });
+
+        it("spawns nothing for a session whose head moved before the spawn", async () => {
+          world.beforeSpawn = async () => {
+            await upsertSessionEntryCore(
+              { agentId: "main", sessionKey },
+              { sessionId: "successor", updatedAt: Date.now() },
+            );
+          };
+          await delegate();
+          expect(await dispatchDelegates()).toMatchObject({ dispatched: 0, rejected: 1 });
+          expect(world.spawns).toEqual([]);
+          expect(refusedOpens).toEqual([]);
+        });
+
+        it("returns to every known session, an unscoped one included", async () => {
+          const unscoped = `legacy-${sequence}-${stateEngine}`;
+          await upsertSessionEntryCore(
+            { agentId: "main", sessionKey: unscoped },
+            { sessionId: "legacy", updatedAt: Date.now() },
+          );
+          const returned = {
+            cfg: getRuntimeConfig(),
+            continuationEnabled: true,
+            isContinuationChainDelegate: true,
+            maxChainLength: 10,
+            task: "report",
+            taskLabel: "report",
+            triggerMessage: "the report is done",
+            childSessionKey: "agent:main:subagent:reporter",
+            childAgentId: "main",
+            childRunId: "reporter-run",
+            targetRequesterSessionKey: sessionKey,
+            silentAnnounce: true,
+          };
+          expect(
+            await routeSubagentContinuationReturn({
+              ...returned,
+              announceId: `all-${sequence}`,
+              continuationFanoutMode: "all",
+            }),
+          ).toEqual({ handled: true });
+          expect(await notices()).toMatchObject([{ text: "the report is done" }]);
+          await expect(
+            resolveContinuationRecipientAgentIds(getRuntimeConfig(), [unscoped]),
+          ).resolves.toEqual(new Map([[unscoped, "main"]]));
           expect(refusedOpens).toEqual([]);
         });
       });
