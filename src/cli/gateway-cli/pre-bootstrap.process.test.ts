@@ -154,7 +154,9 @@ describe("Gateway config selection before migration admission", () => {
       // Load the state owner inside the isolated native process, not the Vitest module graph.
       const { openOpenClawStateDatabase, closeOpenClawStateDatabaseAsync } = await import("./src/state/openclaw-state-db.ts");
       const { OPENCLAW_STATE_SCHEMA_VERSION } = await import("./src/state/openclaw-schema-versions.ts");
+      const { removeStateLineageForFixture } = await import("./src/state/openclaw-seat-old-store.test-support.ts");
       const database = openOpenClawStateDatabase();
+      removeStateLineageForFixture(database.db);
       // Visit the reference first so refusal must roll back an already completed conversion.
       database.db.exec(\`
         CREATE TABLE legacy_references (

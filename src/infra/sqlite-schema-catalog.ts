@@ -81,6 +81,13 @@ export function replaceSqliteTableDefinition(
   }
 }
 
+export function sqliteIndexExists(database: DatabaseSync, name: string): boolean {
+  return (
+    database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?").get(name) !==
+    undefined
+  );
+}
+
 export function readSqlitePageHeader(database: DatabaseSync) {
   return {
     pages: database.prepare("PRAGMA page_count").get()?.page_count,

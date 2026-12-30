@@ -13,7 +13,6 @@ import {
   assertSeatAgentOrigin,
   assertSeatOrigins,
   assertSeatOriginsBeforeStateUpgrade,
-  assertSeatStateOrigin,
   readAgentOriginVersion,
 } from "./openclaw-seat-lineage-bridge.js";
 import { stateContinuationLineageMigration } from "./openclaw-state-db-schema-continuation-lineage.js";
@@ -58,8 +57,8 @@ afterEach(() => {
 
 describe("seat lineage bridge", () => {
   it("accepts both known shapes of state 43", () => {
-    expect(() => assertSeatStateOrigin(upstreamState(), "state", 43)).not.toThrow();
-    expect(() => assertSeatStateOrigin(seatState(), "state", 43)).not.toThrow();
+    expect(() => assertSeatOriginsBeforeStateUpgrade(upstreamState(), 43)).not.toThrow();
+    expect(() => assertSeatOriginsBeforeStateUpgrade(seatState(), 43)).not.toThrow();
   });
 
   it.each([
@@ -82,15 +81,15 @@ describe("seat lineage bridge", () => {
     ],
   ])("refuses %s", (_name, origin, change) => {
     const db = origin === "seat" ? seatState(change) : upstreamState(change);
-    expect(() => assertSeatStateOrigin(db, "state", 43)).toThrow(REFUSED);
+    expect(() => assertSeatOriginsBeforeStateUpgrade(db, 43)).toThrow(REFUSED);
   });
 
   it.each([39, 42])("refuses lineage state at version %i", (version) => {
-    expect(() => assertSeatStateOrigin(seatState(), "state", version)).toThrow(REFUSED);
+    expect(() => assertSeatOriginsBeforeStateUpgrade(seatState(), version)).toThrow(REFUSED);
   });
 
   it("leaves versions older than any seat to the ordinary upgrade", () => {
-    expect(() => assertSeatStateOrigin(seatState(), "state", 38)).not.toThrow();
+    expect(() => assertSeatOriginsBeforeStateUpgrade(seatState(), 38)).not.toThrow();
   });
 
   it("retires the index on a seat's 43 without touching its records", () => {

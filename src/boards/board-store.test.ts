@@ -17,6 +17,7 @@ import { persistAgentSchemaMetadata } from "../state/openclaw-agent-db-metadata-
 import { openOpenClawAgentDatabase } from "../state/openclaw-agent-db.js";
 import { removeCanonicalValidationFromHistoricalAgentFixture } from "../state/openclaw-agent-db.test-support.js";
 import { restoreEmptyV21StorageForHistoricalFixture } from "../state/openclaw-agent-schema-v21.test-support.js";
+import { removeLaterAgentTablesForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 import { BoardValidationError } from "./board-layout.js";
 import {
   boardFixture,
@@ -459,6 +460,7 @@ it("migrates board tables into an existing v14 database", async () => {
   const existingV14 = new DatabaseSync(databasePath);
   restoreEmptyV21StorageForHistoricalFixture(existingV14);
   removeCanonicalValidationFromHistoricalAgentFixture(existingV14);
+  removeLaterAgentTablesForFixture(existingV14, 14);
   existingV14.exec(`
       DROP TABLE board_widgets;
       DROP TABLE board_tabs;

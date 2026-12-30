@@ -33,6 +33,7 @@ import {
 } from "../state/openclaw-agent-db.js";
 import { removeCanonicalValidationFromHistoricalAgentFixture } from "../state/openclaw-agent-db.test-support.js";
 import { restoreEmptyV21StorageForHistoricalFixture } from "../state/openclaw-agent-schema-v21.test-support.js";
+import { removeLaterAgentTablesForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 import {
   closeOpenClawStateDatabaseAsync,
   closeOpenClawStateDatabaseForTest,
@@ -111,6 +112,7 @@ export function registerLegacyDriverTests(modes: readonly LegacyDriverMode[]) {
       using legacy = new DatabaseSync(agentPath);
       restoreEmptyV21StorageForHistoricalFixture(legacy);
       removeCanonicalValidationFromHistoricalAgentFixture(legacy);
+      removeLaterAgentTablesForFixture(legacy, 19);
       legacy.exec(`DROP TABLE session_transcript_cold_archives;
           PRAGMA user_version = 19;`);
       persistAgentSchemaMetadata(legacy, "main", 19);

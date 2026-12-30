@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeHookRelayBridgeRecord } from "../agents/harness/native-hook-relay-store.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { removeStateLineageForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 
 async function loadFixtureGraph() {
   return {
@@ -137,6 +138,7 @@ describe("Doctor maintenance with shared-state workers", () => {
           const version = api.version - (scenario === "resident-worker" ? 0 : 1);
           if (version < api.version) {
             api.legacyTables(db);
+            removeStateLineageForFixture(db);
           }
           db.exec(`
           PRAGMA user_version = ${version};

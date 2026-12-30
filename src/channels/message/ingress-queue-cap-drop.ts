@@ -16,8 +16,6 @@ export class IngressQueueCapDropError extends Error {
   }
 }
 
-export { INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE };
-
 export class IngressQueueBackpressureError extends Error {
   readonly code = INGRESS_QUEUE_BACKPRESSURE_ERROR_CODE;
   constructor() {

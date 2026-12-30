@@ -15,7 +15,10 @@ import * as backupCreate from "../infra/backup-create.js";
 import { withGatewayServiceInstallation } from "../infra/gateway-service-installation-context.js";
 import { acquireGatewayStateOwner } from "../infra/gateway-state-owner.js";
 import * as packageRoot from "../infra/openclaw-root.js";
-import { revokeSqliteDatabaseAdmissions } from "../infra/sqlite-database-admission.js";
+import {
+  retireSqliteDatabaseAdmissionForPath,
+  revokeSqliteDatabaseAdmissions,
+} from "../infra/sqlite-database-admission.js";
 import * as sqliteSnapshot from "../infra/sqlite-snapshot-source.js";
 import { resolveUpdateCaptureRoot } from "../infra/update-capture-paths.js";
 import { buildUpdateRehearsalPathEnv } from "../infra/update-rehearsal-paths.js";
@@ -34,6 +37,10 @@ import {
 import { removeCanonicalValidationFromHistoricalAgentFixture } from "../state/openclaw-agent-db.test-support.js";
 import { restoreEmptyV21StorageForHistoricalFixture } from "../state/openclaw-agent-schema-v21.test-support.js";
 import { OPENCLAW_AGENT_SCHEMA_V24_SQL } from "../state/openclaw-agent-schema-v24.test-support.js";
+import {
+  removeLaterAgentTablesForFixture,
+  removeStateLineageForFixture,
+} from "../state/openclaw-seat-old-store.test-support.js";
 import {
   createOpenClawDatabaseMaintenanceScope,
   getOpenClawDatabaseMaintenanceScope,
@@ -151,6 +158,7 @@ async function legacyAgentFixture(postCore: boolean, version = "2026.9.2") {
   withDatabase(pathname, false, (db) => {
     restoreEmptyV21StorageForHistoricalFixture(db);
     removeCanonicalValidationFromHistoricalAgentFixture(db);
+    removeLaterAgentTablesForFixture(db, 19);
     db.exec(`
       DROP TABLE session_transcript_cold_archives;
       PRAGMA user_version = 19;
@@ -161,6 +169,7 @@ async function legacyAgentFixture(postCore: boolean, version = "2026.9.2") {
         VALUES ('upgrade-proof','retained','{"keep":true}',NULL,7);
     `);
   });
+  retireSqliteDatabaseAdmissionForPath(pathname);
   return {
     runId: run.runId,
     pathname,
@@ -195,6 +204,7 @@ it.each(["ordinary", "flag-only", "candidate", "rehearsal"])(
       const f = await legacyAgentFixture(true, VERSION);
       const { db, path: pathname } = openOpenClawStateDatabase();
       if (mode !== "ordinary") {
+        removeStateLineageForFixture(db);
         db.exec(`PRAGMA user_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
           UPDATE schema_meta SET schema_version = ${OPENCLAW_STATE_SCHEMA_VERSION - 1};
           DELETE FROM config_machine_state WHERE state_key = 'state.schema.contentVersion';`);

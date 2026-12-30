@@ -12,6 +12,7 @@ import { OPENCLAW_AGENT_SCHEMA_VERSION } from "../state/openclaw-agent-db-contra
 import { openOpenClawAgentDatabase } from "../state/openclaw-agent-db.js";
 import { stampAgentSchemaForTest } from "../state/openclaw-agent-db.test-support.js";
 import { assertOpenClawDatabasesReady } from "../state/openclaw-database-preflight.js";
+import { removeLaterAgentTablesForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 import { runOpenClawStateWriteTransaction } from "../state/openclaw-state-db.js";
 import { resolveOpenClawStateSqlitePath } from "../state/openclaw-state-db.paths.js";
 import {
@@ -132,6 +133,7 @@ it.each(["recovery-hold", "retained-deletion"] as const)(
       database.exec(
         "DROP TABLE agent_tool_usage; DROP TABLE session_pending_inputs; DROP TABLE session_recipient_authority; ALTER TABLE session_nodes DROP COLUMN archive_undo_marker; ALTER TABLE session_members DROP COLUMN access;",
       );
+      removeLaterAgentTablesForFixture(database, 41);
       stampAgentSchemaForTest(database, agentId, 41);
     }
     const original = await fs.readFile(pathname);

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
+import { sqliteIndexExists } from "../infra/sqlite-schema-catalog.js";
 import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { readSqliteUserVersion } from "../infra/sqlite-user-version.js";
 import { AGENT_CONTINUATION_LINEAGE_TABLES } from "./openclaw-agent-continuation-lineage-schema.js";
@@ -30,14 +31,6 @@ const OLDEST_SEAT_STATE_VERSION = 39;
 /** The seats' builds gave this number to authority plus lineage; upstream gave it to report runs. */
 const SEAT_AGENT_VERSION = 50;
 
-function hasRetiredMeetingIndex(db: DatabaseSync): boolean {
-  return (
-    db
-      .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?")
-      .get(RETIRED_MEETING_INDEX) !== undefined
-  );
-}
-
 function refuse(pathname: string, version: number, detail: string): never {
   throw new SqliteSchemaMismatchError(
     `OpenClaw database ${pathname} is marked as schema version ${version} but ${detail}. Its origin cannot be told, so nothing was changed. Keep the Gateway stopped and restore the matching backup.`,
@@ -57,7 +50,7 @@ function isPresent(pathname: string): boolean {
   return false;
 }
 
-export function assertSeatStateOrigin(db: DatabaseSync, pathname: string, version: number): void {
+function assertSeatStateOrigin(db: DatabaseSync, pathname: string, version: number): void {
   if (version > 43 || version < OLDEST_SEAT_STATE_VERSION) {
     return;
   }
@@ -70,7 +63,7 @@ export function assertSeatStateOrigin(db: DatabaseSync, pathname: string, versio
       refuse(pathname, version, "holds only part of the continuation lineage state");
     }
     const indexExpected = lineage === "all" && tableExists(db, "meeting_transcript_sessions");
-    if (hasRetiredMeetingIndex(db) !== indexExpected) {
+    if (sqliteIndexExists(db, RETIRED_MEETING_INDEX) !== indexExpected) {
       refuse(
         pathname,
         version,

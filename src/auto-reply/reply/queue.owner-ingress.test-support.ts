@@ -33,7 +33,7 @@ export type Row = {
 };
 export type Harness = Awaited<ReturnType<typeof openRoomIngress>>;
 
-export function textOf(row: Row): string {
+function textOf(row: Row): string {
   return `${row.kind === "user_request" ? "mention" : "room"} message ${row.id}`;
 }
 
@@ -217,7 +217,7 @@ export async function expectSettledOnce(
   expect(await harness.queue.listClaims()).toEqual([]);
 }
 
-export const ROOM_ORIGIN = {
+const ROOM_ORIGIN = {
   sessionKey: "agent:main:discord:channel:room",
   messageProvider: "discord",
   accountId: "default",

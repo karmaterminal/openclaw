@@ -42,6 +42,7 @@ import {
   type ScopedMigrationInspection,
 } from "../infra/sqlite-migration-scoped-snapshot.js";
 import { resolveSqliteInspectionSignal } from "../infra/sqlite-readonly-worker-context.js";
+import { SqliteSchemaMismatchError } from "../infra/sqlite-schema-issues.js";
 import { hashPublishedFileSync } from "../infra/sqlite-snapshot-file.js";
 import { prepareSqliteReadOnlyLocation } from "../infra/sqlite-snapshot-source.js";
 import type { PublishedSqliteFileGuard } from "../infra/sqlite-snapshot.types.js";
@@ -200,13 +201,10 @@ export async function backupDoctorMigrationDatabases(params: {
     }),
   );
   if (postgresPaths.size === 0) {
-    await withPreservedReadLocations((resolveReadLocation) =>
-      assertSeatOrigins(
-        sharedPath,
-        [...params.pendingDatabasePaths, ...params.databasePaths],
-        resolveReadLocation,
-      ),
-    );
+    await assertDoctorSeatOrigins(sharedPath, [
+      ...params.pendingDatabasePaths,
+      ...params.databasePaths,
+    ]);
   }
   if (postgresPaths.size === 0 && params.sqliteAuthority) {
     return backupDoctorSqliteDatabases({
@@ -476,7 +474,28 @@ function hasUnappliedSqliteSidecar(pathname: string): boolean {
   );
 }
 
-export async function withPreservedReadLocations<T>(
+/** The updater keeps the Gateway stopped only for a refusal that carries this mark. */
+export async function assertDoctorSeatOrigins(
+  statePath: string,
+  agentPaths: Iterable<string>,
+): Promise<void> {
+  try {
+    await withPreservedReadLocations((resolveReadLocation) =>
+      assertSeatOrigins(statePath, agentPaths, resolveReadLocation),
+    );
+  } catch (error) {
+    if (error instanceof SqliteSchemaMismatchError) {
+      throw new DoctorMaintenanceRefusalError(
+        error.message,
+        { kind: "data-at-risk", reason: "incomplete-migration" },
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+async function withPreservedReadLocations<T>(
   read: (resolveReadLocation: (pathname: string) => Promise<string>) => Promise<T>,
 ): Promise<T> {
   const prepared = new Map<string, Awaited<ReturnType<typeof prepareSqliteReadOnlyLocation>>>();

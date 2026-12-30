@@ -27,6 +27,7 @@ import {
   OPENCLAW_STATE_SCHEMA_VERSION,
   agentReaderFloor,
 } from "./openclaw-schema-versions.js";
+import { removeLaterAgentTablesForFixture } from "./openclaw-seat-old-store.test-support.js";
 import { closeOpenClawStateDatabaseAsync } from "./openclaw-state-db-cache.js";
 import { getOpenClawStatePredecessorSchema } from "./openclaw-state-schema-runtime.js";
 import {
@@ -193,6 +194,7 @@ describe("startup canonical ownership", () => {
     {
       using agent = new DatabaseSync(agentPath);
       // Continuation (karmaterminal): the fork's previous version published its own strict floor.
+      removeLaterAgentTablesForFixture(agent, OPENCLAW_AGENT_SCHEMA_VERSION - 1);
       agent.exec(`PRAGMA user_version = ${OPENCLAW_AGENT_SCHEMA_VERSION - 1};
         UPDATE schema_meta SET schema_version = ${OPENCLAW_AGENT_SCHEMA_VERSION - 1},
           min_reader = ${OPENCLAW_AGENT_SCHEMA_VERSION - 1};
@@ -224,8 +226,8 @@ describe("startup canonical ownership", () => {
     {
       // Model the v47 file, including its reader floor and the absence of the authority table.
       using agent = new DatabaseSync(agentPath);
-      agent.exec(`DROP TABLE session_recipient_authority;
-        PRAGMA user_version = ${AGENT_SEARCH_CASE_SCHEMA_VERSION};
+      removeLaterAgentTablesForFixture(agent, AGENT_SEARCH_CASE_SCHEMA_VERSION);
+      agent.exec(`PRAGMA user_version = ${AGENT_SEARCH_CASE_SCHEMA_VERSION};
         UPDATE schema_meta SET schema_version = ${AGENT_SEARCH_CASE_SCHEMA_VERSION},
           min_reader = ${agentReaderFloor(undefined, AGENT_SEARCH_CASE_SCHEMA_VERSION)};
         PRAGMA wal_checkpoint(TRUNCATE);`);

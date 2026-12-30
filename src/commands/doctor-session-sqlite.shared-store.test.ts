@@ -26,6 +26,7 @@ import {
 import { removeCanonicalValidationFromHistoricalAgentFixture } from "../state/openclaw-agent-db.test-support.js";
 import { LEGACY_PARTICIPANTS_SCHEMA } from "../state/openclaw-agent-schema-history.js";
 import { restoreEmptyV21StorageForHistoricalFixture } from "../state/openclaw-agent-schema-v21.test-support.js";
+import { removeLaterAgentTablesForFixture } from "../state/openclaw-seat-old-store.test-support.js";
 import {
   cleanupSessionStateForTest,
   useSessionStoreTempDirs,
@@ -77,6 +78,7 @@ async function createHistoricalSharedStore() {
   const sql = sessionSqlFixture(database);
   restoreEmptyV21StorageForHistoricalFixture(database);
   removeCanonicalValidationFromHistoricalAgentFixture(database);
+  removeLaterAgentTablesForFixture(database, 17);
   database.exec("DROP TABLE session_participants;");
   database.exec(LEGACY_PARTICIPANTS_SCHEMA);
   sql`INSERT INTO session_participants VALUES (${store.scope.sessionKey}, 'human', 'person', 'profile', 3, 10, 20)`.run();

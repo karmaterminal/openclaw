@@ -38,6 +38,7 @@ const buildTelegramMessageContext = vi.hoisted(() => vi.fn());
 const dispatchTelegramMessage = vi.hoisted(() => vi.fn());
 // mock-isolation: The refusal test drives turn adoption without a real agent run or Telegram send.
 vi.mock("./bot-message-context.js", () => ({ buildTelegramMessageContext }));
+// mock-isolation: The same test observes the dispatch call; the real one would reach Telegram.
 vi.mock("./bot-message-dispatch.js", () => ({ dispatchTelegramMessage }));
 
 type TelegramDispatch = Parameters<
