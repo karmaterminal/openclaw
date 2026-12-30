@@ -11,7 +11,9 @@
 // The recipient-authority capture and checks read the real agent database the
 // same way, so suites count them with `wrapWorkRecipientAuthorityForWorkDispatch`.
 import path from "node:path";
+import type { SessionEntry } from "../../config/sessions/types.js";
 import { resolveStateDir } from "../../config/state-dir.js";
+import type * as ContinuationSession from "./continuation-session.js";
 import type * as CustodyStore from "./custody/custody-store.js";
 import type {
   ContinuationRecord,
@@ -212,6 +214,39 @@ export function wrapWorkRecipientAuthorityForWorkDispatch(
   );
   // SAFETY: every export is async and keeps its signature; it only gains in-flight accounting.
   return wrapped as typeof WorkRecipientAuthority;
+}
+
+/** Counts the wake's session reads, so a settle waits for the worker round trip. */
+export function countContinuationSessionReads(
+  actual: typeof ContinuationSession,
+): typeof ContinuationSession {
+  return {
+    ...actual,
+    readContinuationSession: countInFlight(
+      "readContinuationSession",
+      actual.readContinuationSession,
+    ),
+    holdContinuationSession: countInFlight(
+      "holdContinuationSession",
+      actual.holdContinuationSession,
+    ),
+  };
+}
+
+/** Session rows scripted by the suite: every read asks `load`, and a held row never moves. */
+export function scriptContinuationSessions(
+  load: (scope: { sessionKey: string }) => unknown,
+): typeof ContinuationSession {
+  // SAFETY: suites script only the row fields their scenario reads.
+  const read = async (scope: { sessionKey: string }) => load(scope) as SessionEntry | undefined;
+  return {
+    readContinuationSession: read,
+    holdContinuationSession: async (scope) => ({
+      entry: await read(scope),
+      isCurrent: () => true,
+      release: () => {},
+    }),
+  };
 }
 
 /** Commit a revision bump on every live work record, as a concurrent writer would. */

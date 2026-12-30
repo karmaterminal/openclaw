@@ -146,10 +146,11 @@ vi.mock("../../config/sessions/paths.js", () => ({
   resolveSessionStorePathCore: () => mockStorePath,
 }));
 
-vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
-  loadSessionEntry: (scope: { sessionKey: string }) => loadSessionEntryMock(scope),
-}));
+vi.mock("./continuation-session.js", async () =>
+  (await import("./work-dispatch-flow-mock.test-support.js")).scriptContinuationSessions((scope) =>
+    loadSessionEntryMock(scope),
+  ),
+);
 
 vi.mock("../../sessions/session-key-utils.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../sessions/session-key-utils.js")>()),
@@ -1006,9 +1007,7 @@ describe("durable continuation_work dispatch", () => {
 
     expect(result).toEqual({ dispatched: 1, failed: 0, reaped: 0 });
     expect(loadSessionEntryMock).toHaveBeenCalledWith({
-      clone: false,
-      hydrateSkillPromptRefs: false,
-      readConsistency: "latest",
+      agentId: "main",
       sessionKey: queuedSessionKey,
       storePath: WORK_DISPATCH_STORE_PATH,
     });

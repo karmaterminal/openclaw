@@ -143,10 +143,11 @@ vi.mock("../../config/sessions/paths.js", () => ({
   resolveSessionStorePathCore: () => mockStorePath,
 }));
 
-vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
-  loadSessionEntry: (scope: { sessionKey: string }) => loadSessionEntryMock(scope),
-}));
+vi.mock("./continuation-session.js", async () =>
+  (await import("./work-dispatch-flow-mock.test-support.js")).scriptContinuationSessions((scope) =>
+    loadSessionEntryMock(scope),
+  ),
+);
 
 vi.mock("../../sessions/session-key-utils.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../sessions/session-key-utils.js")>()),

@@ -2,9 +2,9 @@
 // "Reset at any boundary"): /new and /reset replace the conversational head and keep the
 // elections it has not driven yet; delete ends the session and terminalizes all of its custody;
 // the owner's explicit cancel ends exactly the records it names.
-import { loadSessionEntry } from "../../config/sessions/session-accessor.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
 import { abortContinuationDispatchClaim } from "./continuation-dispatch-claims.js";
+import { readContinuationSession } from "./continuation-session.js";
 import { listContinuationRecords, updateContinuationRecords } from "./custody/custody-store.js";
 import type { ContinuationRecord, ContinuationRecordPatch } from "./custody/custody-store.types.js";
 import { releaseWorkOperatorContinuation } from "./work-operator-continuation.js";
@@ -221,9 +221,7 @@ export async function rearmKeptContinuations(params: {
   if (kept.length === 0) {
     return;
   }
-  const entry = loadSessionEntry({
-    hydrateSkillPromptRefs: false,
-    readConsistency: "latest",
+  const entry = await readContinuationSession({
     sessionKey: params.sessionKey,
     storePath: params.storePath,
   });

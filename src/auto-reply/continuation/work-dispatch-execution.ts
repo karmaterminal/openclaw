@@ -192,7 +192,8 @@ async function driveContinuationTurn(
   const [
     { getRuntimeConfig },
     { resolveSessionStorePathCore },
-    { loadSessionEntry },
+    { holdContinuationSession, readContinuationSession },
+    { resolveDefaultAgentId },
     { parseAgentSessionKey, isSubagentSessionKey },
     { AGENT_LANE_SUBAGENT },
     { getReplyFromConfig },
@@ -201,7 +202,8 @@ async function driveContinuationTurn(
   ] = await Promise.all([
     import("../../config/config.js"),
     import("../../config/sessions/paths.js"),
-    import("../../config/sessions/session-accessor.js"),
+    import("./continuation-session.js"),
+    import("../../agents/agent-scope.js"),
     import("../../sessions/session-key-utils.js"),
     import("../../agents/lanes.js"),
     import("../reply/get-reply.js"),
@@ -209,99 +211,110 @@ async function driveContinuationTurn(
     import("../../process/command-queue.js"),
   ]);
 
-  // Direct continuation grants bypass heartbeat policy, but still respect
-  // gateway drain, the session's active reply, and queued main-lane work.
-  if (isGatewayDraining()) {
-    return { status: "skipped", reason: CONTINUATION_TURN_DRAINING_REASON };
-  }
-  if (replyRunRegistry.isActive(work.sessionKey)) {
-    return {
-      status: "skipped",
-      reason: CONTINUATION_TURN_BUSY_REASON,
-      retryTrigger: { kind: "reply-run-ended" },
-    };
-  }
   // Since #175837 runs serialize per session in its controller; a subagent's continuation
   // turn takes the subagent lane its own runs use instead of queueing behind main.
   const continuationLane = isSubagentSessionKey(work.sessionKey) ? AGENT_LANE_SUBAGENT : undefined;
-  if (continuationLane === undefined && getQueueSize(mainCommandLane) > 0) {
-    return {
-      status: "skipped",
-      reason: CONTINUATION_TURN_COMMAND_QUEUE_BUSY_REASON,
-      retryTrigger: { kind: "command-lane-idle", lane: mainCommandLane },
-    };
+  // Direct continuation grants bypass heartbeat policy, but still respect
+  // gateway drain, the session's active reply, and queued main-lane work.
+  const readBusySkip = ():
+    | Extract<ContinuationTurnGrantResult, { status: "skipped" }>
+    | undefined => {
+    if (isGatewayDraining()) {
+      return { status: "skipped", reason: CONTINUATION_TURN_DRAINING_REASON };
+    }
+    if (replyRunRegistry.isActive(work.sessionKey)) {
+      return {
+        status: "skipped",
+        reason: CONTINUATION_TURN_BUSY_REASON,
+        retryTrigger: { kind: "reply-run-ended" },
+      };
+    }
+    if (continuationLane === undefined && getQueueSize(mainCommandLane) > 0) {
+      return {
+        status: "skipped",
+        reason: CONTINUATION_TURN_COMMAND_QUEUE_BUSY_REASON,
+        retryTrigger: { kind: "command-lane-idle", lane: mainCommandLane },
+      };
+    }
+    return undefined;
+  };
+  const busyBeforeRead = readBusySkip();
+  if (busyBeforeRead) {
+    return busyBeforeRead;
   }
 
   const cfg = getRuntimeConfig();
   const agentId = parseAgentSessionKey(work.sessionKey)?.agentId;
-  const storePath = resolveSessionStorePathCore(cfg.session?.store, { agentId });
-  const agentSessionEntry = loadSessionEntry({
-    clone: false,
-    hydrateSkillPromptRefs: false,
-    readConsistency: "latest",
+  const sessionScope = {
+    agentId: agentId ?? resolveDefaultAgentId(cfg),
     sessionKey: work.sessionKey,
-    storePath,
-  });
-  if (!agentSessionEntry) {
-    return { status: "skipped", reason: "missing-session" };
-  }
-  const admittedSessionIdentity = {
-    sessionId: agentSessionEntry.sessionId,
-    lifecycleRevision: agentSessionEntry.lifecycleRevision,
+    storePath: resolveSessionStorePathCore(cfg.session?.store, { agentId }),
   };
-
-  const admission = evaluateNoOpRearmAdmission({
-    sessionKey: work.sessionKey,
-    isContinuationWake: true,
-    ...(work.parentRunId ? { parentRunId: work.parentRunId } : {}),
-  });
-  if (!admission.admit) {
-    emitNoOpRearmBlockedDiagnostic(admission);
-    return { status: "skipped", reason: CONTINUATION_TURN_NOOP_REARM_BLOCKED_REASON };
-  }
-
-  if (signal.aborted) {
-    return { status: "skipped", reason: CONTINUATION_TURN_RESET_REASON };
-  }
-  // The adoption boundary, before the final fence: never run the turn for a moved recipient.
-  if ((await refuseStaleContinuationWork([work], "adoption")).length === 0) {
-    return { status: "skipped", reason: CONTINUATION_TURN_RECIPIENT_REFUSED_REASON };
-  }
-  // The durable turn-start fence is the final admission boundary (RFC §5.4.2): it commits before
-  // getReplyFromConfig, under the run id the turn runs with. The run reports its start only through
-  // onPreparedAgentRunStart, a synchronous observer it never awaits that fires at its first
-  // execution phase, and an inline tool command can run without firing it: no later point precedes
-  // every effect.
   const turnRunId = randomUUID();
-  const turnFence = await markPendingWorkTurnStarted(work, turnRunId);
-  // The fence write yielded; a reset or lifecycle rotation in that window aborted this claim.
-  // Accepted edge (see session-reset.ts): its committed fence makes recovery interrupt a turn that
-  // never ran.
-  if (signal.aborted) {
-    return { status: "skipped", reason: CONTINUATION_TURN_RESET_REASON };
-  }
-  if (!turnFence.allowed) {
-    return {
-      status: "skipped",
-      reason:
-        turnFence.reason === "cancelled"
-          ? CONTINUATION_TURN_RESET_REASON
-          : CONTINUATION_TURN_STALE_CLAIM_REASON,
-    };
-  }
-  claim.work = turnFence.work;
-  const currentSessionEntry = loadSessionEntry({
-    clone: false,
-    hydrateSkillPromptRefs: false,
-    readConsistency: "latest",
-    sessionKey: work.sessionKey,
-    storePath,
-  });
-  if (
-    currentSessionEntry?.sessionId !== admittedSessionIdentity.sessionId ||
-    currentSessionEntry?.lifecycleRevision !== admittedSessionIdentity.lifecycleRevision
-  ) {
-    return { status: "skipped", reason: CONTINUATION_TURN_LIFECYCLE_CHANGED_REASON };
+  const admittedSession = await holdContinuationSession(sessionScope);
+  try {
+    if (!admittedSession.entry) {
+      return { status: "skipped", reason: "missing-session" };
+    }
+    // The read yielded: a turn may have started, or a drain begun, while it ran.
+    const busyAfterRead = readBusySkip();
+    if (busyAfterRead) {
+      return busyAfterRead;
+    }
+
+    const admission = evaluateNoOpRearmAdmission({
+      sessionKey: work.sessionKey,
+      isContinuationWake: true,
+      ...(work.parentRunId ? { parentRunId: work.parentRunId } : {}),
+    });
+    if (!admission.admit) {
+      emitNoOpRearmBlockedDiagnostic(admission);
+      return { status: "skipped", reason: CONTINUATION_TURN_NOOP_REARM_BLOCKED_REASON };
+    }
+
+    if (signal.aborted) {
+      return { status: "skipped", reason: CONTINUATION_TURN_RESET_REASON };
+    }
+    // The adoption boundary, before the final fence: never run the turn for a moved recipient.
+    if ((await refuseStaleContinuationWork([work], "adoption")).length === 0) {
+      return { status: "skipped", reason: CONTINUATION_TURN_RECIPIENT_REFUSED_REASON };
+    }
+    // The durable turn-start fence is the final admission boundary (RFC §5.4.2): it commits before
+    // getReplyFromConfig, under the run id the turn runs with. The run reports its start only
+    // through onPreparedAgentRunStart, a synchronous observer it never awaits that fires at its
+    // first execution phase, and an inline tool command can run without firing it: no later point
+    // precedes every effect.
+    const turnFence = await markPendingWorkTurnStarted(work, turnRunId);
+    // The fence write yielded; a reset or lifecycle rotation in that window aborted this claim.
+    // Accepted edge (see session-reset.ts): its committed fence makes recovery interrupt a turn
+    // that never ran.
+    if (signal.aborted) {
+      return { status: "skipped", reason: CONTINUATION_TURN_RESET_REASON };
+    }
+    if (!turnFence.allowed) {
+      return {
+        status: "skipped",
+        reason:
+          turnFence.reason === "cancelled"
+            ? CONTINUATION_TURN_RESET_REASON
+            : CONTINUATION_TURN_STALE_CLAIM_REASON,
+      };
+    }
+    claim.work = turnFence.work;
+    const currentSessionEntry = await readContinuationSession(sessionScope);
+    // This read yielded too. Nothing yields between these checks and getReplyFromConfig.
+    if (signal.aborted) {
+      return { status: "skipped", reason: CONTINUATION_TURN_RESET_REASON };
+    }
+    if (
+      currentSessionEntry?.sessionId !== admittedSession.entry.sessionId ||
+      currentSessionEntry?.lifecycleRevision !== admittedSession.entry.lifecycleRevision ||
+      !admittedSession.isCurrent()
+    ) {
+      return { status: "skipped", reason: CONTINUATION_TURN_LIFECYCLE_CHANGED_REASON };
+    }
+  } finally {
+    admittedSession.release();
   }
   let replyRunId: string | undefined;
   let replyRunTerminalOutcome: "completed" | "failed" | "aborted" | undefined;
