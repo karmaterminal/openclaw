@@ -42,6 +42,12 @@ vi.mock("../../infra/system-events.js", () => ({
   enqueueSystemEventRaw: vi.fn(),
 }));
 
+vi.mock("./continuation-session.js", async () =>
+  (
+    await import("./continuation-session.test-support.js")
+  ).continuationSessionsFromScriptedAccessor(),
+);
+
 vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../config/sessions/session-accessor.js")>();
   return {
@@ -3506,7 +3512,7 @@ describe("fold payment across the state and agent databases", () => {
       await import("../../config/sessions/session-accessor.sqlite-message-cut.js");
     const { prepareSubagentContinuationAccounting } =
       await import("../../agents/subagent-announce.continuation.accounting.js");
-    const { subagentTerminalTransition } =
+    const { readChainHopChildSession, subagentTerminalTransition } =
       await import("../../agents/subagents/completion/subagent-terminal-transition.js");
     const { createSubagentRegistrationRecord } =
       await import("../../agents/subagents/registry/subagent-registry-run-launch-record.js");
@@ -3642,6 +3648,7 @@ describe("fold payment across the state and agent databases", () => {
         suppressSessionEffects: false,
         structuredOutput: undefined,
         capture: undefined,
+        chainHopChildSession: await readChainHopChildSession(preRunRecord, {}),
       },
     );
     const preRecordedUsage = expectDefined(
@@ -4229,7 +4236,7 @@ describe("fold payment across the state and agent databases", () => {
       await import("../../config/sessions/session-accessor.sqlite-message-cut.js");
     const { prepareSubagentContinuationAccounting } =
       await import("../../agents/subagent-announce.continuation.accounting.js");
-    const { subagentTerminalTransition } =
+    const { readChainHopChildSession, subagentTerminalTransition } =
       await import("../../agents/subagents/completion/subagent-terminal-transition.js");
     const { createSubagentRegistrationRecord } =
       await import("../../agents/subagents/registry/subagent-registry-run-launch-record.js");
@@ -4297,7 +4304,7 @@ describe("fold payment across the state and agent databases", () => {
     );
     await seedChild(sameReq);
 
-    const completeOrdinary = (
+    const completeOrdinary = async (
       runId: string,
       childSessionKey: string,
       requesterSessionKey: string,
@@ -4341,11 +4348,17 @@ describe("fold payment across the state and agent databases", () => {
           completionSnapshot: { resultText: "done", capturedAt: now },
         },
         rec,
-        { now, suppressSessionEffects: false, structuredOutput: undefined, capture: undefined },
+        {
+          now,
+          suppressSessionEffects: false,
+          structuredOutput: undefined,
+          capture: undefined,
+          chainHopChildSession: await readChainHopChildSession(rec, {}),
+        },
       );
     };
 
-    const rewPlanned = completeOrdinary(
+    const rewPlanned = await completeOrdinary(
       rewRun,
       rewChild,
       rewReq,
@@ -4353,7 +4366,7 @@ describe("fold payment across the state and agent databases", () => {
       "chain-r13-rew",
       expectDefined(entry(rewChild)?.lifecycleRevision, "rew rev"),
     );
-    const samePlanned = completeOrdinary(
+    const samePlanned = await completeOrdinary(
       sameRun,
       sameChild,
       sameReq,

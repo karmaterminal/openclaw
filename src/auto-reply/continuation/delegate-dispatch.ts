@@ -240,7 +240,7 @@ export async function dispatchToolDelegates(
     );
   };
   const liveOwnerEntryForRecovery = params.persistBeforeTerminalCommit
-    ? ownerSession.load()
+    ? await ownerSession.load()
     : undefined;
   const recoveryQueueContext = captureContinuationQueueContext();
   const liveRequesterForRecovery = params.persistBeforeTerminalCommit
@@ -702,7 +702,7 @@ export async function dispatchToolDelegates(
     let spawnAttempted = false;
     let rollbackAcceptedSpawn: (() => Promise<void>) | undefined;
     let releaseAcceptedSpawnHold: (() => void) | undefined;
-    const activeDispatch = registerContinuationDelegateDispatchClaim({
+    const activeDispatch = await registerContinuationDelegateDispatchClaim({
       controller: "pending",
       delegate,
       ownerSession,

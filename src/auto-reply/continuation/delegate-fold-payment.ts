@@ -5,11 +5,12 @@
 // exact receipt, never by the token count.
 import crypto from "node:crypto";
 import { SessionStoreAgentIdRequiredError } from "../../config/sessions/paths.js";
-import { loadSessionEntry, updateSessionEntry } from "../../config/sessions/session-accessor.js";
+import { updateSessionEntry } from "../../config/sessions/session-accessor.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
+import { readContinuationSession } from "./continuation-session.js";
 import {
   claimContinuationFoldPayment,
   listContinuationFoldCohorts,
@@ -120,10 +121,8 @@ export function continuationFoldReceiptId(params: {
   return `${params.cohortId}#${binding}`;
 }
 
-function readEntry(scope: ContinuationChainChargeScope): SessionEntry | undefined {
-  return loadSessionEntry({
-    hydrateSkillPromptRefs: false,
-    readConsistency: "latest",
+async function readEntry(scope: ContinuationChainChargeScope): Promise<SessionEntry | undefined> {
+  return await readContinuationSession({
     sessionKey: scope.sessionKey,
     storePath: scope.storePath,
   });
@@ -520,7 +519,7 @@ export async function payContinuationFoldCohorts(params: {
   }
   let currentEntry: SessionEntry | undefined;
   try {
-    currentEntry = readEntry(scope);
+    currentEntry = await readEntry(scope);
   } catch (error) {
     if (!params.expectedTarget) {
       // Re-throw so callers (e.g. dispatchToolDelegates) run their distinct fallback instead of
@@ -616,7 +615,7 @@ async function payClaimedCohorts(params: {
   );
   if (settledAfterRead.length > 0) {
     try {
-      sampledEntry = readEntry(scope) ?? sampledEntry;
+      sampledEntry = (await readEntry(scope)) ?? sampledEntry;
     } catch {
       // Keep prior sampledEntry; any still-unreceipted settled cohort is counted below.
     }
@@ -737,7 +736,7 @@ async function payClaimedCohorts(params: {
         `[continuation:fold-charge-failed] session=${scope.sessionKey} cohorts=${list.length} error=${formatErrorMessage(error)}`,
       );
       try {
-        entry = readEntry(scope);
+        entry = await readEntry(scope);
       } catch (readError) {
         log.warn(
           `[continuation:fold-charge-unknown] session=${scope.sessionKey} cohorts=${list.map((cohort) => cohort.cohortId).join(",")} error=${formatErrorMessage(readError)}: kept for reconciliation`,
@@ -845,7 +844,7 @@ export async function reconcileContinuationFoldPayments(params: {
     let entry: SessionEntry | undefined;
     try {
       scope = params.resolveScope(owner, targetAgentId);
-      entry = readEntry(scope);
+      entry = await readEntry(scope);
     } catch (error) {
       if (error instanceof SessionStoreAgentIdRequiredError) {
         await releaseContinuationFoldPayment({

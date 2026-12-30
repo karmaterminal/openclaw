@@ -184,7 +184,7 @@ function createDeps(storePath: string, spawn: PostCompactionDelegateSpawn) {
   const deps: PostCompactionDelegateDeliveryDeps = {
     enqueueSystemEvent: vi.fn(),
     getRuntimeConfig: vi.fn(() => ({})),
-    loadSessionEntry: ({ storePath: target, sessionKey }) =>
+    loadSessionEntry: async ({ storePath: target, sessionKey }) =>
       sessionAccessorModule.loadSessionEntry({ storePath: target, sessionKey }),
     log: vi.fn(),
     now: vi.fn(() => NOW),

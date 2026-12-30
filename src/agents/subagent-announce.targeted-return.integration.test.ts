@@ -57,8 +57,6 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../config/sessions/session-accessor.js")>();
   return {
     ...actual,
-    listSessionEntriesCore: () =>
-      allSessionKeysMock().map((sessionKey: string) => ({ sessionKey, entry: {} })),
     findTranscriptEvent: (
       scope: unknown,
       match:
@@ -68,9 +66,15 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => {
   };
 });
 
+vi.mock("../config/sessions/session-entry-read-runtime.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/sessions/session-entry-read-runtime.js")>()),
+  readSessionEntrySummariesInWorker: async () =>
+    allSessionKeysMock().map((sessionKey: string) => ({ sessionKey, entry: {} })),
+}));
+
 // mock-isolation: Session store targets are fixed test paths, never the operator's state dir.
-vi.mock("../config/sessions/targets.js", () => ({
-  resolveAllAgentSessionStoreTargetsSync: () => [
+vi.mock("../config/sessions/targets-runtime.js", () => ({
+  resolveAllAgentSessionStoreTargetsAsync: async () => [
     { agentId: "main", storePath: "/tmp/targeted-return-all.sqlite" },
   ],
 }));

@@ -66,6 +66,12 @@ vi.mock("../../infra/system-event-managed-delivery-queue.js", () => ({
   removeSystemEvents: vi.fn(),
 }));
 
+vi.mock("./continuation-session.js", async () =>
+  (
+    await import("./continuation-session.test-support.js")
+  ).continuationSessionsFromScriptedAccessor(),
+);
+
 vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
   captureSessionRecipientAuthority: async (

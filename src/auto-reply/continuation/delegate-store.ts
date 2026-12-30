@@ -6,10 +6,10 @@
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import { getRuntimeConfig } from "../../config/config.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
-import { loadSessionEntry } from "../../config/sessions/session-accessor.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
+import { readContinuationSession } from "./continuation-session.js";
 import { readContinuationLiveWork } from "./custody/custody-projection.js";
 import {
   BRACKET_DELEGATE_RECORD_PREFIX,
@@ -779,12 +779,7 @@ export async function annotateQueuedDelegatesChainTokensFold(
       const storePath = resolveSessionStorePathCore(getRuntimeConfig().session?.store, {
         agentId: parseAgentSessionKey(sessionKey)?.agentId,
       });
-      const currentEntry = loadSessionEntry({
-        hydrateSkillPromptRefs: false,
-        readConsistency: "latest",
-        sessionKey,
-        storePath,
-      });
+      const currentEntry = await readContinuationSession({ sessionKey, storePath });
       targetSessionId = currentEntry?.sessionId;
       targetChainId = currentEntry?.continuationChainId;
       targetLifecycleRevision = currentEntry?.lifecycleRevision;

@@ -2,7 +2,7 @@ import { resolveContinuationRuntimeConfig } from "../../../auto-reply/continuati
 import { emitPersistedContextPressure } from "../../../auto-reply/continuation/context-pressure.js";
 import { resolveBuiltInCompactionTrigger } from "../../../auto-reply/reply/memory-flush-plan.js";
 import { SESSION_TOTAL_TOKENS_VERSION, type SessionEntry } from "../../../config/sessions.js";
-import { loadExactSessionEntryReadOnly } from "../../../config/sessions/session-accessor.js";
+import { readSessionEntryReadOnlyInWorker } from "../../../config/sessions/session-entry-read-runtime.js";
 import { log } from "../logger.js";
 import type { EmbeddedRunCompactionRecoveryInput } from "./compaction-runtime.js";
 
@@ -35,11 +35,7 @@ export async function emitRecoveryContextPressure(
   }
   let sessionEntry: SessionEntry | undefined;
   try {
-    sessionEntry = loadExactSessionEntryReadOnly({
-      agentId,
-      sessionKey,
-      storePath,
-    })?.entry;
+    sessionEntry = await readSessionEntryReadOnlyInWorker({ agentId, sessionKey, storePath });
   } catch (error) {
     log.warn(
       `[context-pressure] recovery event skipped because session state could not be read for ${sessionKey}: ${String(error)}`,

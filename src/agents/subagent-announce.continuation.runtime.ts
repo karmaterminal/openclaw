@@ -740,7 +740,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
       const mode = delegate.mode ?? "normal";
       const toolSilent = mode === "silent" || mode === "silent-wake" || parentWasSilent;
       const toolWake = mode === "silent-wake" || (parentWasSilent && params.wakeOnReturn === true);
-      const activeDispatch = registerContinuationDelegateDispatchClaim({
+      const activeDispatch = await registerContinuationDelegateDispatchClaim({
         controller: "pending",
         delegate,
         ownerSession: createContinuationOwnerSessionLoader(

@@ -8,7 +8,10 @@ import { createLazyImportLoader } from "../../../shared/lazy-promise.js";
 import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import { peekSwarmStructuredOutput } from "../../tools/structured-output-tool.js";
 import { readSubagentRunFinalAnswer } from "../announce/subagent-announce-output.js";
-import { subagentTerminalTransition } from "../completion/subagent-terminal-transition.js";
+import {
+  readChainHopChildSession,
+  subagentTerminalTransition,
+} from "../completion/subagent-terminal-transition.js";
 import { clearPublishedSwarmCollectorOutput } from "../swarm/swarm-collector.js";
 import { resolveSubagentChildAuthority } from "./subagent-child-owner-match.js";
 import { resolveSubagentChildSessionOwner } from "./subagent-child-session-owner.js";
@@ -119,6 +122,7 @@ export async function completeSubagentRunAttempt(
           ? await readSubagentRunFinalAnswer(selected).catch(() => undefined)
           : undefined,
       collectorSession,
+      chainHopChildSession: await readChainHopChildSession(selected, params.getRuntimeConfig()),
     };
     assertCurrent();
     let settled: ReturnType<typeof subagentTerminalTransition.complete>;

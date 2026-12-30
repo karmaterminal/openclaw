@@ -307,8 +307,8 @@ vi.mock("../auto-reply/continuation/config.js", () => ({
 vi.mock("../auto-reply/continuation/targeting.js", () => continuationTargetingMock);
 
 // mock-isolation: Session store targets are fixed test paths, never the operator's state dir.
-vi.mock("../config/sessions/targets.js", () => ({
-  resolveAllAgentSessionStoreTargetsSync: () => [{ storePath: "/tmp/sessions.json" }],
+vi.mock("../config/sessions/targets-runtime.js", () => ({
+  resolveAllAgentSessionStoreTargetsAsync: async () => [{ storePath: "/tmp/sessions.json" }],
 }));
 
 vi.mock("../config/sessions/session-history.js", async (importOriginal) => ({

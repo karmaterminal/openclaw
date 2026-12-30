@@ -138,7 +138,7 @@ function createDeliveryDeps(params: {
           ...(params.spawnFailurePhase ? { failurePhase: params.spawnFailurePhase } : {}),
         };
   });
-  const loadSessionEntry = vi.fn(({ storePath, sessionKey }) =>
+  const loadSessionEntry = vi.fn(async ({ storePath, sessionKey }) =>
     sessionAccessorModule.loadSessionEntry({ storePath, sessionKey }),
   );
   const markPendingDelegateSpawnAccepted = vi.fn(async () => true);

@@ -97,6 +97,12 @@ vi.mock("../../infra/system-events.js", () => ({
 
 // Fold charges land on these entries; an owner without one reads as its lifecycle identity.
 const chargedEntries = new Map<string, Record<string, unknown>>();
+vi.mock("./continuation-session.js", async () =>
+  (
+    await import("./continuation-session.test-support.js")
+  ).continuationSessionsFromScriptedAccessor(),
+);
+
 vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
   loadSessionEntry: ({ sessionKey }: { sessionKey: string }) =>

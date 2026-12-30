@@ -280,7 +280,7 @@ function createDeliveryDeps(params: {
   const deps: PostCompactionDelegateDeliveryDeps = {
     enqueueSystemEvent,
     getRuntimeConfig: vi.fn(() => cfg),
-    loadSessionEntry: vi.fn(({ storePath, sessionKey }) =>
+    loadSessionEntry: vi.fn(async ({ storePath, sessionKey }) =>
       sessionAccessorModule.loadSessionEntry({ storePath, sessionKey }),
     ),
     log,

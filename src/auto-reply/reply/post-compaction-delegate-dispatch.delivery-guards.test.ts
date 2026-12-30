@@ -283,7 +283,7 @@ function createDeliveryDeps(params: {
       ? { status, context: "isolated" as const, rollbackAccepted }
       : { status, rollbackAccepted };
   });
-  const loadSessionEntry = vi.fn(({ storePath, sessionKey }) =>
+  const loadSessionEntry = vi.fn(async ({ storePath, sessionKey }) =>
     sessionAccessorModule.loadSessionEntry({ storePath, sessionKey }),
   );
   const markPendingDelegateSpawnAccepted = vi.fn(async () => true);

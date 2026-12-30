@@ -1,15 +1,14 @@
 import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { getRuntimeConfig } from "../../config/config.js";
-import {
-  captureSessionRecipientAuthority,
-  loadSessionEntry,
-} from "../../config/sessions/session-accessor.js";
+import { captureSessionRecipientAuthority } from "../../config/sessions/session-accessor.js";
+import { readSessionEntryReadOnlyInWorker } from "../../config/sessions/session-entry-read-runtime.js";
 import {
   ContinuationRecipientAuthorityBindingSchema,
   type ContinuationRecipientAuthorityBinding,
   type SessionRecipientAuthority,
 } from "../../config/sessions/session-recipient-authority-types.js";
-import { resolveAllAgentSessionStoreTargetsSync } from "../../config/sessions/targets.js";
+import { resolveAllAgentSessionStoreTargetsAsync } from "../../config/sessions/targets-runtime.js";
+import type { SessionStoreTarget } from "../../config/sessions/targets.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
 import {
@@ -166,15 +165,15 @@ function resolveScopedContinuationRecipientAgentId(sessionKey: string): string |
   return sessionKey.startsWith("agent:") ? resolveAgentIdFromSessionKey(sessionKey) : undefined;
 }
 
-function resolveUnscopedContinuationRecipientAgentId(params: {
+async function resolveUnscopedContinuationRecipientAgentId(params: {
   sessionKey: string;
-  targets: ReturnType<typeof resolveAllAgentSessionStoreTargetsSync>;
+  targets: readonly SessionStoreTarget[];
   env: NodeJS.ProcessEnv;
-}): string {
+}): Promise<string> {
   let ownerAgentId: string | undefined;
 
   for (const target of params.targets) {
-    const entry = loadSessionEntry({
+    const entry = await readSessionEntryReadOnlyInWorker({
       agentId: target.agentId,
       env: params.env,
       sessionKey: params.sessionKey,
@@ -195,29 +194,26 @@ function resolveUnscopedContinuationRecipientAgentId(params: {
   return ownerAgentId;
 }
 
-export function resolveContinuationRecipientAgentIds(
+export async function resolveContinuationRecipientAgentIds(
   cfg: OpenClawConfig,
   sessionKeys: readonly string[],
   env: NodeJS.ProcessEnv = process.env,
-): ReadonlyMap<string, string> {
-  let targets: ReturnType<typeof resolveAllAgentSessionStoreTargetsSync> | undefined;
-  return new Map(
-    normalizeContinuationTargetKeys(sessionKeys).map((sessionKey) => {
-      const scopedAgentId = resolveScopedContinuationRecipientAgentId(sessionKey);
-      if (scopedAgentId) {
-        return [sessionKey, scopedAgentId] as const;
-      }
-      // Explicit agent keys stay allocation-free; only legacy/global aliases need
-      // durable store discovery to prove one recipient owner.
-      targets ??= resolveAllAgentSessionStoreTargetsSync(cfg, { env });
-      return [
-        sessionKey,
-        resolveUnscopedContinuationRecipientAgentId({
-          sessionKey,
-          targets,
-          env,
-        }),
-      ] as const;
-    }),
-  );
+): Promise<ReadonlyMap<string, string>> {
+  let targets: readonly SessionStoreTarget[] | undefined;
+  const agentIds = new Map<string, string>();
+  for (const sessionKey of normalizeContinuationTargetKeys(sessionKeys)) {
+    const scopedAgentId = resolveScopedContinuationRecipientAgentId(sessionKey);
+    if (scopedAgentId) {
+      agentIds.set(sessionKey, scopedAgentId);
+      continue;
+    }
+    // Explicit agent keys stay allocation-free; only legacy/global aliases need
+    // durable store discovery to prove one recipient owner.
+    targets ??= await resolveAllAgentSessionStoreTargetsAsync(cfg, { env });
+    agentIds.set(
+      sessionKey,
+      await resolveUnscopedContinuationRecipientAgentId({ sessionKey, targets, env }),
+    );
+  }
+  return agentIds;
 }

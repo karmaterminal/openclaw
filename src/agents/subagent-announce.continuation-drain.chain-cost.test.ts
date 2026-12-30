@@ -289,8 +289,14 @@ vi.mock("../auto-reply/continuation/config.js", () => ({
 vi.mock("../auto-reply/continuation/targeting.js", () => continuationTargetingMock);
 
 // mock-isolation: Session store targets are fixed test paths, never the operator's state dir.
-vi.mock("../config/sessions/targets.js", () => ({
-  resolveAllAgentSessionStoreTargetsSync: () => [
+vi.mock("../config/sessions/session-entry-read-runtime.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/sessions/session-entry-read-runtime.js")>()),
+  readSessionEntrySummariesInWorker: async (scope: { agentId?: string; storePath?: string }) =>
+    listSessionEntriesMock(scope),
+}));
+
+vi.mock("../config/sessions/targets-runtime.js", () => ({
+  resolveAllAgentSessionStoreTargetsAsync: async () => [
     { agentId: "main", storePath: "/tmp/sessions.json" },
   ],
 }));
@@ -299,6 +305,12 @@ vi.mock("../config/sessions/session-history.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../config/sessions/session-history.js")>()),
   findSessionTranscriptArchiveEventReadOnly: async () => undefined,
 }));
+
+vi.mock("../auto-reply/continuation/continuation-session.js", async () =>
+  (
+    await import("../auto-reply/continuation/continuation-session.test-support.js")
+  ).continuationSessionsFromScriptedAccessor(),
+);
 
 vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../config/sessions/session-accessor.js")>()),

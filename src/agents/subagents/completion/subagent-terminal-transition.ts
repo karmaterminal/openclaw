@@ -3,7 +3,8 @@ import { SILENT_REPLY_TOKEN } from "../../../auto-reply/tokens.js";
 import { getRuntimeConfigSnapshot } from "../../../config/runtime-snapshot.js";
 import { isInternalSessionEffectsKey } from "../../../config/sessions/internal-session-key.js";
 import { resolveSessionStorePathCore } from "../../../config/sessions/paths.js";
-import { loadSessionEntry } from "../../../config/sessions/session-accessor.js";
+import { readSessionEntryReadOnlyInWorker } from "../../../config/sessions/session-entry-read-runtime.js";
+import type { SessionEntry } from "../../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { isAgentEventLifecycleGenerationCurrent } from "../../../infra/agent-events.js";
 import { isCronRunSessionKey } from "../../../sessions/session-key-utils.js";
@@ -64,6 +65,7 @@ import { updateSwarmCollectorCompletion } from "../swarm/swarm-collector.js";
 import { isSwarmRunActive } from "../swarm/swarm-scheduler.js";
 import { readJoinedSubagentReplyText } from "./subagent-completion-result.js";
 
+const CONTINUATION_CHAIN_HOP_TASK = /\[continuation:chain-hop:\d+\]/;
 const MISSING_REQUIRED_FINAL_REPLY_ERROR = "subagent run ended before producing a final reply";
 
 function resolveTerminalRequest(
@@ -187,6 +189,33 @@ function recordTerminalExecution(
   return executionOutcome;
 }
 
+/**
+ * A continuation chain hop's cost is charged from its child's token counts. They are read before the
+ * registry transition, which is synchronous; undefined when the hop has no readable row.
+ */
+export async function readChainHopChildSession(
+  entry: SubagentRunRecord,
+  cfg: OpenClawConfig,
+): Promise<SessionEntry | undefined> {
+  if (entry.collect || !CONTINUATION_CHAIN_HOP_TASK.test(entry.task)) {
+    return undefined;
+  }
+  try {
+    const agentId = resolveSubagentChildAgentId(entry);
+    return await readSessionEntryReadOnlyInWorker({
+      ...(agentId ? { agentId } : {}),
+      sessionKey: entry.childSessionKey,
+      storePath: resolveSessionStorePathCore(
+        typeof cfg.session?.store === "string" ? cfg.session.store : undefined,
+        { agentId },
+      ),
+    });
+  } catch {
+    // The transition records the usage as absent.
+    return undefined;
+  }
+}
+
 function planTerminalCompletion(
   context: SubagentLifecycleCompletionContext,
   completeParams: SubagentCompletionRequest,
@@ -198,6 +227,7 @@ function planTerminalCompletion(
     capture: Awaited<ReturnType<typeof captureSubagentRunResult>>;
     finalAnswer?: string;
     collectorSession?: SubagentKillSession;
+    chainHopChildSession?: SessionEntry;
   },
 ) {
   const params = context.options;
@@ -470,35 +500,19 @@ function planTerminalCompletion(
       !sessionSuperseded &&
       completion.usage === undefined &&
       completion.usageAbsentAtTerminal !== true &&
-      /\[continuation:chain-hop:\d+\]/.test(entry.task)
+      CONTINUATION_CHAIN_HOP_TASK.test(entry.task)
     ) {
-      try {
-        const cfg = params.getRuntimeConfig();
-        const childAgentId = resolveSubagentChildAgentId(entry);
-        const storePath = resolveSessionStorePathCore(
-          typeof cfg.session?.store === "string" ? cfg.session.store : undefined,
-          { agentId: childAgentId },
-        );
-        const childEntry = loadSessionEntry({
-          hydrateSkillPromptRefs: false,
-          readConsistency: "latest",
-          sessionKey: entry.childSessionKey,
-          storePath,
-        });
-        if (
-          childEntry &&
-          matchesSubagentChildSessionIdentity(entry, childEntry) &&
-          (typeof childEntry.inputTokens === "number" ||
-            typeof childEntry.outputTokens === "number")
-        ) {
-          completion.usage = {
-            inputTokens: typeof childEntry.inputTokens === "number" ? childEntry.inputTokens : 0,
-            outputTokens: typeof childEntry.outputTokens === "number" ? childEntry.outputTokens : 0,
-          };
-        } else {
-          completion.usageAbsentAtTerminal = true;
-        }
-      } catch {
+      const childEntry = prepared.chainHopChildSession;
+      if (
+        childEntry &&
+        matchesSubagentChildSessionIdentity(entry, childEntry) &&
+        (typeof childEntry.inputTokens === "number" || typeof childEntry.outputTokens === "number")
+      ) {
+        completion.usage = {
+          inputTokens: typeof childEntry.inputTokens === "number" ? childEntry.inputTokens : 0,
+          outputTokens: typeof childEntry.outputTokens === "number" ? childEntry.outputTokens : 0,
+        };
+      } else {
         completion.usageAbsentAtTerminal = true;
       }
     }

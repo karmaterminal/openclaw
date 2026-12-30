@@ -5,7 +5,6 @@ import { spawnSubagentDirect } from "../../agents/subagents/spawn/subagent-spawn
 import { getRuntimeConfig } from "../../config/config.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import {
-  loadSessionEntry,
   patchSessionEntryCore,
   resolveSessionEntryFromStore,
 } from "../../config/sessions/session-accessor.js";
@@ -27,6 +26,10 @@ import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-
 import { defaultRuntime } from "../../runtime.js";
 import type { OpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.types.js";
 import { resolveContinuationRuntimeConfig } from "../continuation/config.js";
+import {
+  holdContinuationSession,
+  readContinuationSession,
+} from "../continuation/continuation-session.js";
 import {
   readDelegateAdmissionEvidence,
   type DelegateAdmissionEvidence,
@@ -67,7 +70,7 @@ import { assertPostCompactionSourceLifecycle } from "./post-compaction-source-li
 const defaultPostCompactionDelegateDeliveryDeps: PostCompactionDelegateDeliveryDeps = {
   enqueueSystemEvent,
   getRuntimeConfig,
-  loadSessionEntry,
+  loadSessionEntry: readContinuationSession,
   log: (message) => defaultRuntime.log(message),
   now: () => Date.now(),
   patchSessionEntryCore,
@@ -372,7 +375,7 @@ export async function deliverQueuedPostCompactionDelegate(
       "post-compaction delegate delivery deferred while continuation is disabled",
     );
   }
-  const sessionEntry = deps.loadSessionEntry({
+  const sessionEntry = await deps.loadSessionEntry({
     storePath,
     sessionKey: params.entry.sessionKey,
   });
@@ -464,7 +467,7 @@ export async function deliverQueuedPostCompactionDelegate(
   const delegateWakeOnReturn = params.entry.silentWake ?? true;
   const delegateSilentAnnounce = params.entry.silent ?? delegateWakeOnReturn;
 
-  const activeDispatch = registerContinuationDelegateDispatchClaim({
+  const activeDispatch = await registerContinuationDelegateDispatchClaim({
     controller: "post-compaction",
     delegate: {
       flowId: params.entry.sourceFlowId,
@@ -473,7 +476,8 @@ export async function deliverQueuedPostCompactionDelegate(
     },
     ownerSession: {
       agentId,
-      load: () => deps.loadSessionEntry({ storePath, sessionKey: params.entry.sessionKey }),
+      hold: async () =>
+        await holdContinuationSession({ agentId, storePath, sessionKey: params.entry.sessionKey }),
     },
     ownerSessionKey: params.entry.sessionKey,
   });
@@ -495,6 +499,8 @@ export async function deliverQueuedPostCompactionDelegate(
   let rollbackAcceptedSpawn: (() => Promise<void>) | undefined;
   let releaseAcceptedSpawnHold: (() => void) | undefined;
   try {
+    // The owner was read above, before the claim; the held one must still be the staging session.
+    assertPostCompactionSourceLifecycle(params.entry, activeDispatch.owner);
     const spawnFence = await deps.revalidatePendingDelegateForSpawn(
       {
         flowId: params.entry.sourceFlowId,
@@ -636,8 +642,9 @@ export async function deliverQueuedPostCompactionDelegate(
     activeDispatch.authority.assertCurrent("final-acceptance", null);
     assertPostCompactionSourceLifecycle(
       params.entry,
-      deps.loadSessionEntry({ storePath, sessionKey: params.entry.sessionKey }),
+      await deps.loadSessionEntry({ storePath, sessionKey: params.entry.sessionKey }),
     );
+    activeDispatch.assertOwnerCurrent();
     if (params.entry.sourceFlowId && params.entry.sourceExpectedRevision !== undefined) {
       const spawnedChildSessionKey = spawnResult.childSessionKey ?? acceptedChildSessionKey;
       const committed = await deps.markPendingDelegateSpawnAccepted(
@@ -657,8 +664,9 @@ export async function deliverQueuedPostCompactionDelegate(
 
     assertPostCompactionSourceLifecycle(
       params.entry,
-      deps.loadSessionEntry({ storePath, sessionKey: params.entry.sessionKey }),
+      await deps.loadSessionEntry({ storePath, sessionKey: params.entry.sessionKey }),
     );
+    activeDispatch.assertOwnerCurrent();
     deps.enqueueSystemEvent(
       `[continuation:compaction-delegate-spawned] Delegate dispatched after compaction. Task: ${params.entry.task}`,
       ownerEventOptions({

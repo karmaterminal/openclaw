@@ -10,9 +10,9 @@ import {
   resolveContinuationReturnTargetSessionKeys,
 } from "../auto-reply/continuation/targeting.js";
 import type { ContinuationTrigger } from "../auto-reply/get-reply-options.types.js";
-import { listSessionEntriesCore } from "../config/sessions/session-accessor.js";
+import { readSessionEntrySummariesInWorker } from "../config/sessions/session-entry-read-runtime.js";
 import type { ContinuationRecipientAuthorityBinding } from "../config/sessions/session-recipient-authority-types.js";
-import { resolveAllAgentSessionStoreTargetsSync } from "../config/sessions/targets.js";
+import { resolveAllAgentSessionStoreTargetsAsync } from "../config/sessions/targets-runtime.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { defaultRuntime } from "../runtime.js";
@@ -28,8 +28,8 @@ type RegistryReturnRuntime = {
 
 async function listKnownSessionKeysOnHost(cfg: OpenClawConfig): Promise<string[]> {
   const keys = new Set<string>();
-  for (const target of resolveAllAgentSessionStoreTargetsSync(cfg)) {
-    for (const { sessionKey } of listSessionEntriesCore({
+  for (const target of await resolveAllAgentSessionStoreTargetsAsync(cfg)) {
+    for (const { sessionKey } of await readSessionEntrySummariesInWorker({
       agentId: target.agentId,
       storePath: target.storePath,
     })) {
@@ -144,7 +144,10 @@ export async function routeSubagentContinuationReturn(params: {
         targetSessionKeys.push(sessionKey);
       }
     }
-    const recipientAgentIds = resolveContinuationRecipientAgentIds(params.cfg, targetSessionKeys);
+    const recipientAgentIds = await resolveContinuationRecipientAgentIds(
+      params.cfg,
+      targetSessionKeys,
+    );
     if (
       recipientAuthorityBinding?.selection === "pending" &&
       recipientAuthorityBinding.fanoutMode === "tree"

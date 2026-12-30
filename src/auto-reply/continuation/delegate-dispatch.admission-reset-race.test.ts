@@ -7,6 +7,12 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", () => ({
   spawnSubagentDirect: (...args: unknown[]) => spawnSubagentDirectMock(...args),
 }));
 
+vi.mock("./continuation-session.js", async () =>
+  (
+    await import("./continuation-session.test-support.js")
+  ).continuationSessionsFromScriptedAccessor(),
+);
+
 vi.mock("../../config/sessions/session-accessor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/sessions/session-accessor.js")>()),
   // Dispatch revalidates the owner session before and after the spawn fence; the

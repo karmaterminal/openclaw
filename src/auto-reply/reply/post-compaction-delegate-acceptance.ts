@@ -257,10 +257,10 @@ export async function maybeFinalizePreviouslyAcceptedDelivery(params: {
     return false;
   }
   const acceptedChildSessionKey = evidence.childSessionKey;
-  const sourceEntry = deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey });
+  const sourceEntry = await deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey });
   assertPostCompactionSourceLifecycle(entry, sourceEntry);
   if (entry.sourceFlowId && entry.sourceExpectedRevision !== undefined) {
-    const sessionEntry = deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey });
+    const sessionEntry = await deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey });
     const { expectedRevision } = await commitAcceptedPostCompactionChainCharge({
       deps,
       entry,
@@ -275,7 +275,7 @@ export async function maybeFinalizePreviouslyAcceptedDelivery(params: {
     });
     assertPostCompactionSourceLifecycle(
       entry,
-      deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey }),
+      await deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey }),
     );
     const committed = await deps.markPendingDelegateSpawnAccepted(
       {
@@ -300,7 +300,7 @@ export async function maybeFinalizePreviouslyAcceptedDelivery(params: {
   const entryTraceparent = resolveQueuedPostCompactionTraceparent(entry);
   assertPostCompactionSourceLifecycle(
     entry,
-    deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey }),
+    await deps.loadSessionEntry({ storePath, sessionKey: entry.sessionKey }),
   );
   deps.enqueueSystemEvent(
     `[continuation:compaction-delegate-spawned] Recovered delegate admission after compaction. Task: ${entry.task}`,

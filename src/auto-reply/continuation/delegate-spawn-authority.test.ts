@@ -7,9 +7,11 @@ import {
 } from "../../config/runtime-snapshot.js";
 import { replaceSessionEntrySync } from "../../config/sessions/session-accessor.js";
 import { resolveSqliteTargetFromSessionStorePath } from "../../config/sessions/session-sqlite-target.js";
+import type { SessionEntry } from "../../config/sessions/types.js";
 import { closeOpenClawAgentDatabasesForTest } from "../../state/openclaw-agent-db.js";
 import { withTestDir } from "../../test-helpers/temp-dir.js";
 import { abortContinuationDispatchClaims } from "./continuation-dispatch-claims.js";
+import type { ContinuationSessionHold } from "./continuation-session.js";
 import {
   createContinuationOwnerSessionLoader,
   registerContinuationDelegateDispatchClaim,
@@ -21,6 +23,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
+
+/** A held owner whose head is whatever `current` says now. */
+function heldOwner(current: () => SessionEntry | undefined): ContinuationSessionHold {
+  const entry = current();
+  return {
+    entry,
+    isCurrent: () => entry !== undefined && current()?.sessionId === entry.sessionId,
+    release: () => {},
+  };
+}
 
 describe("continuation delegate claim construction", () => {
   it("loads a non-main global owner from its resolved SQLite partition", async () => {
@@ -64,7 +76,7 @@ describe("continuation delegate claim construction", () => {
       const ownerSession = createContinuationOwnerSessionLoader(sessionKey, "research");
 
       expect(ownerSession.agentId).toBe("research");
-      expect(ownerSession.load()).toMatchObject({
+      expect(await ownerSession.load()).toMatchObject({
         sessionId: "research-session",
         lifecycleRevision: "research-revision",
       });
@@ -72,40 +84,40 @@ describe("continuation delegate claim construction", () => {
     });
   });
 
-  it("does not register a claim when loading owner identity throws", () => {
+  it("does not leave a claim registered when loading owner identity throws", async () => {
     const abortSpy = vi.spyOn(AbortController.prototype, "abort");
     const ownerSessionKey = "agent:main:owner-load-throws";
 
-    expect(() =>
+    await expect(
       registerContinuationDelegateDispatchClaim({
         controller: "pending",
         delegate: { task: "must not leak a claim" },
         ownerSession: {
           agentId: "main",
-          load: () => {
+          hold: async () => {
             throw new Error("owner store unavailable");
           },
         },
         ownerSessionKey,
       }),
-    ).toThrow("owner store unavailable");
+    ).rejects.toThrow("owner store unavailable");
 
     abortContinuationDispatchClaims(ownerSessionKey);
     expect(abortSpy).not.toHaveBeenCalled();
   });
 
-  it("rejects a missing source owner before registering a claim", () => {
+  it("rejects a missing source owner without leaving a claim registered", async () => {
     const abortSpy = vi.spyOn(AbortController.prototype, "abort");
     const ownerSessionKey = "agent:main:missing-owner";
 
-    expect(() =>
+    await expect(
       registerContinuationDelegateDispatchClaim({
         controller: "pending",
         delegate: { task: "must not register" },
-        ownerSession: { agentId: "main", load: () => undefined },
+        ownerSession: { agentId: "main", hold: async () => heldOwner(() => undefined) },
         ownerSessionKey,
       }),
-    ).toThrow("Continuation delegate source session owner is unavailable.");
+    ).rejects.toThrow("Continuation delegate source session owner is unavailable.");
 
     abortContinuationDispatchClaims(ownerSessionKey);
     expect(abortSpy).not.toHaveBeenCalled();
@@ -113,7 +125,7 @@ describe("continuation delegate claim construction", () => {
 
   it.each(["gateway-dispatch", "final-acceptance"] as const)(
     "rejects an owner deleted before %s",
-    (boundary) => {
+    async (boundary) => {
       const ownerSessionKey = `agent:main:deleted-${boundary}`;
       let current: { sessionId: string; lifecycleRevision: string; updatedAt: number } | undefined =
         {
@@ -121,10 +133,10 @@ describe("continuation delegate claim construction", () => {
           lifecycleRevision: "revision-1",
           updatedAt: 1,
         };
-      const claim = registerContinuationDelegateDispatchClaim({
+      const claim = await registerContinuationDelegateDispatchClaim({
         controller: "pending",
         delegate: { task: "owned delegate" },
-        ownerSession: { agentId: "main", load: () => current },
+        ownerSession: { agentId: "main", hold: async () => heldOwner(() => current) },
         ownerSessionKey,
       });
       current = undefined;
@@ -136,19 +148,19 @@ describe("continuation delegate claim construction", () => {
     },
   );
 
-  it("returns the persisted owner and rejects a replaced lifecycle", () => {
+  it("returns the persisted owner and rejects a replaced lifecycle", async () => {
     const ownerSessionKey = "agent:main:owner";
     let current = {
       sessionId: "session-1",
       lifecycleRevision: "revision-1",
       updatedAt: 1,
     };
-    const claim = registerContinuationDelegateDispatchClaim({
+    const claim = await registerContinuationDelegateDispatchClaim({
       controller: "pending",
       delegate: { task: "owned delegate" },
       ownerSession: {
         agentId: "main",
-        load: () => current,
+        hold: async () => heldOwner(() => current),
       },
       ownerSessionKey,
     });
@@ -162,6 +174,32 @@ describe("continuation delegate claim construction", () => {
     };
     expect(() => claim.authority.assertCurrent("registry-acceptance")).toThrow(
       "Continuation delegate source session lifecycle changed.",
+    );
+    claim.release();
+  });
+
+  it("sees a reset that lands while the owner is being read", async () => {
+    const ownerSessionKey = "agent:main:reset-during-read";
+    let finishRead = () => {};
+    const read = new Promise<void>((resolve) => (finishRead = resolve));
+    const registering = registerContinuationDelegateDispatchClaim({
+      controller: "pending",
+      delegate: { task: "owned delegate" },
+      ownerSession: {
+        agentId: "main",
+        hold: async () => {
+          await read;
+          return heldOwner(() => ({ sessionId: "session-1", updatedAt: 1 }));
+        },
+      },
+      ownerSessionKey,
+    });
+    abortContinuationDispatchClaims(ownerSessionKey);
+    finishRead();
+    const claim = await registering;
+
+    expect(() => claim.authority.assertCurrent("gateway-dispatch", null)).toThrow(
+      "Continuation delegate admission closed.",
     );
     claim.release();
   });

@@ -23,11 +23,14 @@ export type ContinuationSessionHold = Readonly<{
 
 const MAX_HOLD_READS = 8;
 
-/** One session row, read by the agent worker: PostgreSQL has no main-thread reads. */
+/**
+ * One session row, read by the agent worker: PostgreSQL has no main-thread reads. The caller owns
+ * the copy; a prepared worker row is frozen, and chain-state callers update theirs in place.
+ */
 export async function readContinuationSession(
   scope: Omit<ContinuationSessionScope, "agentId"> & { agentId?: string },
 ): Promise<SessionEntry | undefined> {
-  return await readSessionEntryReadOnlyInWorker(scope);
+  return structuredClone(await readSessionEntryReadOnlyInWorker(scope));
 }
 
 /**

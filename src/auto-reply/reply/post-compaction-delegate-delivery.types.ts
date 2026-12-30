@@ -32,7 +32,10 @@ export type PostCompactionDelegateDeliveryDeps = {
     options: { sessionKey: string; traceparent?: string; trusted?: boolean },
   ): void;
   getRuntimeConfig(): OpenClawConfig;
-  loadSessionEntry(params: { storePath: string; sessionKey: string }): SessionEntry | undefined;
+  loadSessionEntry(params: {
+    storePath: string;
+    sessionKey: string;
+  }): Promise<SessionEntry | undefined>;
   log(message: string): void;
   now(): number;
   patchSessionEntryCore: typeof patchSessionEntryCore;

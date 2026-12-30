@@ -88,7 +88,7 @@ describe("continuation cross-session targeting", () => {
       );
 
       expect(
-        resolveContinuationRecipientAgentIds(
+        await resolveContinuationRecipientAgentIds(
           { agents: { entries: { main: {}, helper: {} } } },
           [sessionKey],
           env,
