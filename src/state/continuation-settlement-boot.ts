@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import zlib from "node:zlib";
+import { safeParseJsonRecord } from "@openclaw/normalization-core/json-coercion";
+import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
 import { upsertBoundDeliveryQueueEntryInDatabase } from "../infra/delivery-queue-sqlite-bound.js";
 import { prepareSessionDeliveryEnqueue } from "../infra/session-delivery-queue-storage.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
@@ -689,6 +691,35 @@ export function enqueueTransferredNotSentEntries(
   ).length;
 }
 
+/**
+ * Whether the session still holds every given return as an input that has not reached its history.
+ * Appending an input to the history takes it out of this table, so its model was never shown it.
+ */
+function areReturnsUnread(
+  db: EngineConnection,
+  sessionKey: string,
+  returns: ReadonlyArray<{ entry_id: string; source_record_id: string | null }>,
+): boolean {
+  const inputs = db
+    .prepare(
+      `SELECT message_json FROM session_pending_inputs
+       WHERE session_key = ? AND state = 'queued' AND consumed_event_id IS NULL`,
+    )
+    // SAFETY: SQLite prepared statement projection matches the declared column list.
+    .all(sessionKey) as Array<{ message_json: string }>;
+  const unread = new Set(
+    inputs.flatMap(({ message_json }) => {
+      const metadata = asOptionalRecord(safeParseJsonRecord(message_json)?.["__openclaw"]);
+      const deliveries = metadata?.inputDeliveries;
+      return Array.isArray(deliveries)
+        ? deliveries.map((delivery) => asOptionalRecord(delivery)?.deliveryId)
+        : [];
+    }),
+  );
+  // The input names the queue row that brought the return to this turn.
+  return returns.every((row) => unread.has(row.source_record_id ?? row.entry_id));
+}
+
 export function runAgentContinuationCustodyBoot(
   db: EngineConnection,
   params: {
@@ -761,6 +792,23 @@ export function runAgentContinuationCustodyBoot(
           .prepare(`SELECT 1 FROM agent_effect_operations WHERE turn_run_id = ? LIMIT 1`)
           .get(oldExecTurnId),
       );
+      const uncertain = rows.filter((r) => r.dispatch_state === "uncertain");
+      if (
+        uncertain.length > 0 &&
+        !hasInvOrOps &&
+        areReturnsUnread(db, firstRow.session_key, uncertain)
+      ) {
+        // The process died between recording the dispatch and giving the turn its input. Nothing in
+        // the session shows these returns, so they go back like the ones never dispatched.
+        db.prepare(
+          `UPDATE agent_delivery_adoptions SET dispatch_state = 'not_sent', updated_at = ?
+           WHERE execution_turn_run_id = ? AND execution_boot_epoch < ?
+             AND dispatch_state = 'uncertain'`,
+        ).run(now, oldExecTurnId, params.currentBootEpoch);
+        for (const row of uncertain) {
+          row.dispatch_state = "not_sent";
+        }
+      }
       const anyUncertain = rows.some((r) => r.dispatch_state === "uncertain");
       const isPossiblyDispatched = anyUncertain || hasInvOrOps;
 

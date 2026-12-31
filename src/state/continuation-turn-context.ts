@@ -151,8 +151,8 @@ function hasAdoptedEntryOrLiveInventoryWithoutContext(
 }
 
 /**
- * Queue rows that a turn of this process set out to take and has not acknowledged. A row that a dead
- * process left is not among them: it is handed out again, since nobody else has its return.
+ * Queue rows that a turn of this process set out to take and has not acknowledged. While the model
+ * has not been started on a return, this tells a live turn from one that died with its process.
  */
 const unacknowledgedReturns = new Set<string>();
 
@@ -170,7 +170,10 @@ export function resetContinuationReturnAdoptionsForTest(): void {
   unacknowledgedReturns.clear();
 }
 
-/** Whether the return of this queue row is in other hands, so handing it out would repeat it. */
+/**
+ * Whether the return of this queue row is in other hands, so handing it out would repeat it. A return
+ * whose turn was cut off counts too: the session's history holds it, and the start resumes that run.
+ */
 export async function isContinuationReturnTaken(
   owner: { agentId: string; env?: NodeJS.ProcessEnv },
   delivery: { sessionKey: string; deliveryId: string },
@@ -183,7 +186,9 @@ export async function isContinuationReturnTaken(
     holder = db ? readContinuationDeliveryHolder(db, delivery) : null;
   }
   return (
-    holder === "carry" || (holder === "turn" && unacknowledgedReturns.has(delivery.deliveryId))
+    holder === "carry" ||
+    holder === "dispatched" ||
+    (holder === "undispatched" && unacknowledgedReturns.has(delivery.deliveryId))
   );
 }
 

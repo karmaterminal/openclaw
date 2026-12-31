@@ -393,11 +393,14 @@ export function adoptWakeDeliveriesInAgentDatabase(
           now,
           entryId,
         );
-      if (bound.changes === 1) {
-        db.prepare(
-          `UPDATE agent_staged_delivery_inputs SET turn_run_id = ? WHERE entry_id = ?`,
-        ).run(turnRunId, entryId);
+      if (bound.changes !== 1) {
+        // Another turn's model was started on it, so this turn does not take it.
+        continue;
       }
+      db.prepare(`UPDATE agent_staged_delivery_inputs SET turn_run_id = ? WHERE entry_id = ?`).run(
+        turnRunId,
+        entryId,
+      );
     }
     onAdopted(entryId, delivery.entryId);
   }

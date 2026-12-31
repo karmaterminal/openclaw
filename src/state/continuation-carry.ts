@@ -21,8 +21,11 @@ export function continuationCarryKey(delivery: HandedBackDelivery): string {
     : `carry:${delivery.entry_id}:${lastTurn}`;
 }
 
-/** Who has the return of a queue row: a turn took it, or it comes back under a row of its own. */
-export type ContinuationDeliveryHolder = "turn" | "carry";
+/**
+ * Who has the return of a queue row: it comes back under a row of its own, a turn took it and has
+ * not shown it to the model yet, or the model was started on it, however that turn ended.
+ */
+export type ContinuationDeliveryHolder = "carry" | "undispatched" | "dispatched";
 
 export function readContinuationDeliveryHolder(
   db: EngineConnection,
@@ -40,10 +43,10 @@ export function readContinuationDeliveryHolder(
   if (!adopted) {
     return null;
   }
-  return adopted.dispatch_state === "not_sent" &&
-    HANDED_BACK_TURN.test(adopted.execution_turn_run_id)
-    ? "carry"
-    : "turn";
+  if (adopted.dispatch_state !== "not_sent") {
+    return "dispatched";
+  }
+  return HANDED_BACK_TURN.test(adopted.execution_turn_run_id) ? "carry" : "undispatched";
 }
 
 /** The adopted return a queue row carries back, or undefined for a row of its own. */

@@ -28,9 +28,13 @@ import {
 } from "../../config/runtime-snapshot.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { replaceSessionEntry } from "../../config/sessions/session-accessor.js";
+import { readSessionEntryInWorker } from "../../config/sessions/session-entry-read-writable.js";
+import { readSessionHistoryPageInWorker } from "../../config/sessions/session-history-worker-runtime.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
 import { createLiveGatewayHolder } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
 import { deliverQueuedSessionDeliveryCore } from "../../gateway/server-restart-sentinel-delivery.js";
+import { persistGatewaySessionLifecycleEvent } from "../../gateway/session-lifecycle-state.js";
+import { resolveStartupRestartMarker } from "../../gateway/session-restart-resume-discovery.js";
 import { prepareBundledDiscoveryMode } from "../../plugins/bundled-discovery-state.js";
 import { setGatewayPluginMetadataSnapshot } from "../../plugins/current-plugin-metadata-snapshot.js";
 import { createEmptyPluginMetadataSnapshot } from "../../plugins/plugin-metadata-empty.test-support.js";
@@ -42,6 +46,7 @@ import {
   continuationLedgerNeedsWorker,
   reelectInterruptedObligationInWorker,
 } from "../../state/continuation-ledger-store.js";
+import { adoptWakeDeliveriesInAgentDatabase } from "../../state/continuation-lineage-adoption.js";
 import { hasContinuationRouteBlock } from "../../state/continuation-route-block.js";
 import { beginContinuationBootFenceGate } from "../../state/continuation-settlement-boot.js";
 import {
@@ -58,6 +63,7 @@ import {
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
 import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
+import { resetAgentRunRegistryForTest } from "../agent-run-registry.js";
 import { loadPendingSessionDeliveries } from "../session-delivery-queue-storage.js";
 import { resetSystemEventsForTest } from "../system-events.js";
 import * as databaseAdmission from "./admission-scope.js";
@@ -72,6 +78,7 @@ const lost = vi.hoisted(() => ({
   read: 0,
   adopt: 0,
   ack: 0,
+  onAck: undefined as (() => void) | undefined,
   promote: [] as Array<"before" | "after">,
 }));
 const SETTLED = { timeout: 8_000, interval: 50 };
@@ -91,6 +98,7 @@ vi.mock("../session-delivery-queue-storage.js", async (importOriginal) => {
     ackSessionDelivery: async (...args: Parameters<typeof actual.ackSessionDelivery>) => {
       if (lost.ack > 0) {
         lost.ack -= 1;
+        lost.onAck?.();
         throw new Error(NO_ANSWER);
       }
       await actual.ackSessionDelivery(...args);
@@ -187,6 +195,8 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
       /** The scripted turn itself, without the reply handling around it. */
       let turn: ContinuationTurnExecutionContext | undefined;
       let modelTurn: Promise<unknown> | undefined;
+      /** Ends the scripted turns that still wait. */
+      const openTurns: Array<() => void> = [];
       /** The side effects that really happened. */
       const effects: string[] = [];
 
@@ -236,6 +246,8 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         await boot();
       });
       afterEach(() => {
+        // A failed test must not leave its turn running into the next one.
+        openTurns.splice(0).forEach((end) => end());
         restart();
         resetPluginRuntimeStateForTest();
         runEmbeddedAgentMock.mockReset();
@@ -244,6 +256,7 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         lost.read = 0;
         lost.adopt = 0;
         lost.ack = 0;
+        lost.onAck = undefined;
         lost.promote = [];
         refusedOpens.length = 0;
         runId = "";
@@ -278,6 +291,16 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
           "SELECT entry_id FROM agent_interrupted_obligations WHERE session_key = ?",
           sessionKey,
         );
+      /** Inputs the session accepted that have not reached its history. */
+      const unreadInputs = () =>
+        agentRows(
+          "SELECT message_json FROM session_pending_inputs WHERE session_key = ? AND state = 'queued'",
+          sessionKey,
+        ).map((row) => {
+          // SAFETY: The statement above selects this text column.
+          const { message_json } = row as { message_json: string };
+          return JSON.parse(message_json)["__openclaw"].inputDeliveries;
+        });
       const receipts = (id: string) =>
         observe(() =>
           openOpenClawStateDatabase()
@@ -304,10 +327,16 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         ).execute(id, { report: id });
 
       /** Runs the woken turn as the runner does, with `model` in place of the model. */
-      function scriptTurn(steps: { promote: boolean; model: () => Promise<unknown> }) {
+      function scriptTurn(steps: {
+        promote: boolean;
+        persist?: false;
+        model: () => Promise<unknown>;
+      }) {
         runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
           runId = params.runId;
-          await admitModelTurn(params);
+          if (steps.persist !== false) {
+            await admitModelTurn(params);
+          }
           const run = runWithAdoptedContinuationTurnContext(
             { agentId: "main", sessionKey, turnRunId: params.runId },
             async () => {
@@ -315,8 +344,10 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
               turn = adopted;
               if (steps.promote) {
                 await promoteActiveContinuationTurn(adopted);
-                params.userTurnTranscriptRecorder?.markSentToProvider?.();
-                markUserTurnInputDispatched(params.userTurnTranscriptRecorder);
+                if (steps.persist !== false) {
+                  params.userTurnTranscriptRecorder?.markSentToProvider?.();
+                  markUserTurnInputDispatched(params.userTurnTranscriptRecorder);
+                }
               }
               await steps.model();
               await settleActiveContinuationTurn(adopted, { runTerminal: true });
@@ -413,6 +444,7 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
               resolve();
               return new Promise<void>((_resolve, reject) => {
                 end = () => reject(new Error("the old Gateway is gone"));
+                openTurns.push(end);
               });
             },
           });
@@ -561,6 +593,7 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
               resolve();
               return new Promise<void>((_resolve, reject) => {
                 end = () => reject(new Error("the old Gateway is gone"));
+                openTurns.push(end);
               });
             },
           });
@@ -575,8 +608,9 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         await oldWake;
         // The dead Gateway's own row is still there beside the one that carries the return back.
         expect(
-          (await pending()).map((row) => row.idempotencyKey === `carry:${id}`).toSorted(),
-        ).toEqual([false, true]);
+          (await pending()).filter((row) => row.idempotencyKey === `carry:${id}`),
+        ).toHaveLength(1);
+        expect(await pending()).toHaveLength(2);
         runEmbeddedAgentMock.mockClear();
         runTurns(() => send("weekly"));
         const outcomes = await Promise.allSettled(
@@ -596,6 +630,224 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         expect(outcomes.map(({ status }) => status).toSorted()).toEqual(["fulfilled", "rejected"]);
         expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]);
         expect(refusedOpens).toEqual([]);
+      });
+
+      it.each([
+        { ended: "finished", state: "sent_completed" },
+        { ended: "was cut off", state: "interrupted_open" },
+      ])(
+        "shows a return once when its turn $ended and the Gateway died before its row was settled",
+        async ({ state }) => {
+          let end: (() => void) | undefined;
+          const reached = new Promise<void>((resolve) => {
+            runTurns(async () => {
+              await send("weekly");
+              if (state === "interrupted_open") {
+                const cutOff = new Promise<void>((_resolve, reject) => {
+                  end = () => reject(new Error("the old Gateway is gone"));
+                  openTurns.push(end);
+                });
+                resolve();
+                await cutOff;
+              }
+              resolve();
+            });
+          });
+          const readEntry = async () =>
+            expectDefined(await readSessionEntryInWorker({ agentId: "main", sessionKey }), "entry");
+          const savedReturns = async () => {
+            const entry = await readEntry();
+            const messages = await readSessionHistoryPageInWorker({
+              kind: "recent",
+              params: {
+                target: {
+                  agentId: "main",
+                  sessionEntry: entry,
+                  sessionId: entry.sessionId,
+                  sessionKey,
+                  storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+                },
+                maxMessages: 50,
+                maxLines: 1_000,
+              },
+            });
+            return JSON.stringify(messages).split("the report is ready").length - 1;
+          };
+          lost.ack = 1;
+          let heldAtAdoption: unknown[] = [];
+          lost.onAck = () => {
+            heldAtAdoption = unreadInputs();
+          };
+          const id = await wake("the report is ready");
+          const oldWake = settleContinuationWakesForTest();
+          await reached;
+          if (!end) {
+            await oldWake;
+          }
+          // The session itself holds the return from before the turn owns it: as its waiting input,
+          // then in its history.
+          expect(heldAtAdoption).toEqual([[expect.objectContaining({ deliveryId: id })]]);
+          expect(unreadInputs()).toEqual([]);
+          expect(await savedReturns()).toBe(1);
+          if (end) {
+            // What the Gateway saves when it hears the run start.
+            const ts = Date.now();
+            await persistGatewaySessionLifecycleEvent({
+              agentId: "main",
+              sessionKey,
+              event: { runId, ts, data: { phase: "start", startedAt: ts } },
+            });
+          }
+          const atDeath = await readEntry();
+          restart();
+          resetAgentRunRegistryForTest();
+          await boot();
+          if (end) {
+            // The start takes the session's cut-off run up again, on that history.
+            expect(
+              resolveStartupRestartMarker(atDeath, true, {
+                parked: undefined,
+                skip: undefined,
+                windows: [{ startedAt: 0, endedAt: Date.now() + 1 }],
+              }).marker,
+            ).toMatchObject({ sourceRunId: runId });
+          }
+          end?.();
+          await oldWake;
+          expect(adoption()).toMatchObject([{ dispatch_state: state }]);
+          expect(interruptions()).toHaveLength(end ? 1 : 0);
+
+          runEmbeddedAgentMock.mockClear();
+          runTurns(() => send("again"));
+          const [row, ...others] = await pending();
+          expect(others).toEqual([]);
+          const answer = await deliverQueuedSessionDeliveryCore({
+            deps: {},
+            entry: expectDefined(row, "queued return"),
+            queueContext: captureOpenClawStateWorkerContext(),
+          }).then(
+            () => "settled",
+            (error: unknown) => String(error),
+          );
+          await settleContinuationWakesForTest();
+          expect(runEmbeddedAgentMock.mock.calls.map(([params]) => params.prompt)).toEqual([]);
+          expect(answer).toBe("settled");
+          expect(effects).toEqual(["weekly"]);
+          expect(await savedReturns()).toBe(1);
+          expect(refusedOpens).toEqual([]);
+        },
+      );
+
+      it.each([{ row: "settled" }, { row: "waiting" }])(
+        "brings a return back once when the Gateway died before the dispatched turn reached its session, its row $row",
+        async ({ row }) => {
+          const reached = new Promise<void>((resolve) => {
+            scriptTurn({
+              promote: true,
+              persist: false,
+              model: () => {
+                resolve();
+                return new Promise<void>((_resolve, reject) => {
+                  openTurns.push(() => reject(new Error("the old Gateway is gone")));
+                });
+              },
+            });
+          });
+          lost.ack = row === "waiting" ? 1 : 0;
+          const id = await wake("the report is ready");
+          const oldWake = settleContinuationWakesForTest();
+          await reached;
+          expect(adoption()).toMatchObject([{ dispatch_state: "uncertain" }]);
+          expect(unreadInputs()).toEqual([[expect.objectContaining({ deliveryId: id })]]);
+          restart();
+          await boot();
+          expect(adoption()).toMatchObject([{ dispatch_state: "not_sent" }]);
+          expect(interruptions()).toEqual([]);
+          openTurns.splice(0).forEach((stop) => stop());
+          await oldWake;
+          // A dead process cancels nothing: its input is still there.
+          observe(() =>
+            openOpenClawAgentDatabase({ agentId: "main" })
+              .db.prepare(
+                "UPDATE session_pending_inputs SET state = 'queued', end_cause = NULL WHERE session_key = ?",
+              )
+              .run(sessionKey),
+          );
+          expect(unreadInputs()).toHaveLength(1);
+          expect((await pending()).map(({ idempotencyKey }) => idempotencyKey)).toContain(
+            `carry:${id}`,
+          );
+          runEmbeddedAgentMock.mockClear();
+          const shownAgain = new Promise<void>((resolve) => {
+            runTurns(async () => {
+              resolve();
+              await new Promise<void>((_resolve, reject) => {
+                openTurns.push(() => reject(new Error("the second Gateway is gone")));
+              });
+            });
+          });
+          await Promise.allSettled(
+            (await pending()).map((entry) =>
+              deliverQueuedSessionDeliveryCore({
+                deps: {},
+                entry,
+                queueContext: captureOpenClawStateWorkerContext(),
+              }),
+            ),
+          );
+          const secondWake = settleContinuationWakesForTest();
+          await shownAgain;
+          const shown = runEmbeddedAgentMock.mock.calls.map(([params]) => params.prompt).join("\n");
+          expect(shown.split("the report is ready")).toHaveLength(2);
+          // This turn's input did reach the history; the first turn's still waits beside it.
+          expect(unreadInputs()).toHaveLength(1);
+          restart();
+          await boot();
+          openTurns.splice(0).forEach((stop) => stop());
+          await secondWake;
+          expect(adoption()).toMatchObject([{ dispatch_state: "interrupted_open" }]);
+          expect((await pending()).map(({ idempotencyKey }) => idempotencyKey)).not.toContain(
+            `carry:${id}:${runId}`,
+          );
+          expect(refusedOpens).toEqual([]);
+        },
+      );
+
+      it("adopts a return for no second turn once a turn was shown it", async () => {
+        runTurns(() => send("weekly"));
+        const id = await wake("the report is ready");
+        await settleContinuationWakesForTest();
+        const adopted = observe(() => {
+          const { db } = openOpenClawAgentDatabase({ agentId: "main" });
+          const ids: string[] = [];
+          adoptWakeDeliveriesInAgentDatabase(
+            db,
+            {
+              agentId: "main",
+              sessionKey,
+              sessionId: `wake-${sequence}`,
+              lifecycleRevision: "original",
+              turnRunId: "second-turn",
+              bootEpoch: 1,
+              ownerHead: undefined,
+              deliveries: [
+                {
+                  entryId: id,
+                  text: "the report is ready",
+                  recoveryPrincipalId: null,
+                  recipientEpoch: null,
+                },
+              ],
+              now: Date.now(),
+            },
+            (_entryId, deliveryId) => ids.push(deliveryId),
+          );
+          return ids;
+        });
+        expect(adopted).toEqual([]);
+        expect(adoption()).toEqual([
+          { adopted_turn_run_id: runId, dispatch_state: "sent_completed" },
+        ]);
       });
 
       it("starts no wake's turn before the Gateway's start has fenced the last one's", async () => {
