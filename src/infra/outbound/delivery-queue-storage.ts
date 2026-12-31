@@ -444,6 +444,18 @@ export async function stageDeliveryFailureSettlement(
   return staged && decodeOutboundDeliverySnapshot(staged);
 }
 
+export async function holdInterruptedOutboundSettlement(
+  entry: QueuedDelivery,
+  reason: string,
+  stateDir: string | undefined,
+  context: DeliveryQueueStateContext,
+): Promise<boolean> {
+  return await executeDeliveryQueueOperation(context, stateDir, {
+    type: "deliveryQueue.holdInterruptedSettlement",
+    input: { entry: encodeOutboundDeliverySnapshot(entry), reason },
+  });
+}
+
 export async function finalizeDeliveryFailureSettlement(
   entry: QueuedDelivery,
   stateDir?: string,

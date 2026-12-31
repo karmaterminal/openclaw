@@ -243,6 +243,52 @@ export function pruneDeliveryQueueTombstoneAges(db: EngineConnection, now: numbe
   });
 }
 
+export function holdInterruptedDeliverySettlement(
+  database: OpenClawStateDatabase,
+  queueName: string,
+  expected: DeliveryQueueEntryState,
+  replacement: DeliveryQueueEntryState,
+): boolean {
+  const { db } = database;
+  const queueDb = getNodeSqliteKysely<DeliveryQueueDatabase>(db);
+  const matching = {
+    queue_name: queueName,
+    id: expected.id,
+    status: "failed",
+    recovery_state: "settlement_pending",
+  } as const;
+  const [row] = executeSqliteQuerySync(
+    db,
+    queueDb
+      .selectFrom("delivery_queue_entries")
+      .select(deliveryQueueRowColumns)
+      .where((eb) => eb.and(matching)),
+  ).rows;
+  if (!row || JSON.stringify(inflateDeliveryQueueRow(row)) !== JSON.stringify(expected)) {
+    return false;
+  }
+  const changed =
+    executeSqliteQuerySync(
+      db,
+      queueDb
+        .updateTable("delivery_queue_entries")
+        .where((eb) => eb.and({ ...matching, entry_json: row.entry_json }))
+        .set({
+          status: "held",
+          entry_json: JSON.stringify(replacement),
+          recovery_state: replacement.recoveryState ?? null,
+          last_error: replacement.lastError ?? null,
+          failed_at: null,
+          updated_at: Date.now(),
+        }),
+    ).numAffectedRows === 1n;
+  if (changed) {
+    publishSqliteDatabaseAdmission(db, failedDeliveryQueueHealthAdmission, undefined);
+    publishSqliteDatabaseAdmission(db, nextDeliveryQueueTombstoneExpiryAdmission, undefined);
+  }
+  return changed;
+}
+
 export function terminalizeBoundDeliveryQueueEntry(
   db: EngineConnection,
   queueName: string,

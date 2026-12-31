@@ -89,6 +89,7 @@ import {
   claimDeliveryPlatformSendAttempt,
   failDelivery,
   failDeliveryAfterPlatformSend,
+  holdInterruptedOutboundSettlement,
   holdUnresolvedOutboundDelivery,
   failDeliveryBeforePlatformSend,
   finalizeDeliveryFailureSettlement,
@@ -326,17 +327,20 @@ async function holdUnresolvedSend(
       stateContext,
     );
   }
-  const held = await holdUnresolvedOutboundDelivery(
-    {
-      id: entry.id,
-      platformSendAttemptId: owner?.claimId ?? entry.platformSendAttemptId ?? null,
-      owned: owner !== undefined,
-      reason,
-      confirmedPayloadIds,
-    },
-    stateDir,
-    stateContext,
-  );
+  const held =
+    entry.settlement?.outcome === "unknown"
+      ? await holdInterruptedOutboundSettlement(entry, reason, stateDir, stateContext)
+      : await holdUnresolvedOutboundDelivery(
+          {
+            id: entry.id,
+            platformSendAttemptId: owner?.claimId ?? entry.platformSendAttemptId ?? null,
+            owned: owner !== undefined,
+            reason,
+            confirmedPayloadIds,
+          },
+          stateDir,
+          stateContext,
+        );
   if (!held) {
     return "already-gone";
   }
@@ -1248,6 +1252,14 @@ async function processQueuedRecovery(
   const label =
     context.kind === "startup" ? `Delivery ${entry.id}` : `${context.logLabel}: entry ${entry.id}`;
   if (entry.settlement) {
+    if (entry.settlement.outcome === "unknown") {
+      await holdUnresolvedSend(
+        opts,
+        stateContext,
+        "uncertain platform send: interrupted settlement",
+      );
+      return "continue";
+    }
     await settleQueuedFailure({ ...opts, error: entry.settlement.error }, stateContext);
     return "continue";
   }

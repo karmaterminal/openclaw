@@ -31,6 +31,7 @@ import {
   loadUnfinishedDeliveries,
   markDeliveryPlatformSendAttemptStarted,
   reserveDeliveryAttempt,
+  stageDeliveryFailureSettlement,
 } from "./delivery-queue-storage.js";
 import {
   createQueueMedia,
@@ -291,6 +292,40 @@ describe("durable custody when platform arrival is uncertain", () => {
     expect(reconcileUnknownSend).toHaveBeenCalledOnce();
     expect(deliver).not.toHaveBeenCalled();
     expect(readStoredDelivery(stateDir, id)).toBeUndefined();
+  });
+
+  it("retains an unknown settlement interrupted on the old build", async () => {
+    const stateDir = tmpDir();
+    const { id, claim } = await enqueueStarted(stateDir, attachmentPayloads);
+    const [entry] = await loadUnfinishedDeliveries(stateDir);
+    assert(entry);
+    assert(
+      await stageDeliveryFailureSettlement(
+        entry,
+        { outcome: "unknown", error: "old interrupted send", unknownSendCleanup: true },
+        stateDir,
+        claim,
+        captureDeliveryQueueStateContext(stateDir),
+      ),
+    );
+    expect(readStoredDelivery(stateDir, id)?.disposition).toBe("failed");
+    await closeStateDatabaseForTest();
+    const deliver = vi.fn<DeliverFn>();
+    const recover = () =>
+      recoverPendingDeliveries({ stateDir, cfg: {}, deliver, log: createRecoveryLog() });
+    expect(await recover()).toMatchObject({ recovered: 0, failed: 0 });
+    await pruneExpiredDeliveryQueueTombstones(stateDir);
+    await closeStateDatabaseForTest();
+    await recover();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(readStoredDelivery(stateDir, id)).toMatchObject({
+      id,
+      ...route,
+      disposition: "unresolved",
+      payloads: attachmentPayloads,
+      reason: expect.stringContaining("interrupted settlement"),
+      unresolvedAt: expect.any(Number),
+    });
   });
 
   it("does not retry an ambiguous final in the same process", async () => {

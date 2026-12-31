@@ -5,7 +5,10 @@ import type {
   WorkerOperationContext,
   WorkerOperationHandlers,
 } from "../state/worker-operation-registry.js";
-import { loadDeliveryQueueEntryInDatabase } from "./delivery-queue-sqlite-bound.js";
+import {
+  holdInterruptedDeliverySettlement,
+  loadDeliveryQueueEntryInDatabase,
+} from "./delivery-queue-sqlite-bound.js";
 import {
   claimDeliveryQueueEntryPlatformSendInDatabase,
   renewDeliveryQueueEntryPlatformSendLeaseInDatabase,
@@ -465,6 +468,31 @@ export const deliveryQueueOperations = {
         claimedAttemptId: input.claimedAttemptId,
       });
       return staged && encodeOutboundDeliverySnapshot(staged);
+    },
+  ),
+  "deliveryQueue.holdInterruptedSettlement": writeOperation(
+    "deliveryQueue.holdInterruptedSettlement",
+    (database, input: { entry: OutboundDeliverySnapshot; reason: string }) => {
+      const entry = decodeOutboundDeliverySnapshot(input.entry);
+      if (entry.recoveryState !== "settlement_pending" || entry.settlement?.outcome !== "unknown") {
+        return false;
+      }
+      const { settlement: _settlement, ...rest } = entry;
+      const unresolved: QueuedDelivery = {
+        ...rest,
+        availableAt: undefined,
+        producerClaimId: undefined,
+        connectionRetryAt: undefined,
+        recoveryState: "unknown_after_send",
+        lastError: input.reason,
+        unresolvedAt: Date.now(),
+      };
+      return holdInterruptedDeliverySettlement(
+        database,
+        outboundDeliveryQueueName(entry),
+        entry,
+        unresolved,
+      );
     },
   ),
   "deliveryQueue.finalizeFailure": writeOperation(
