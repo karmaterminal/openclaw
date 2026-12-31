@@ -444,14 +444,18 @@ async function scanCompletedRunsForPersistedLateBracketsDetailed(
     // Read the durable row so a warm-registry cache never misses a
     // prune-time continuationBracketResolvedAt backfill committed directly in state.db.
     const durableResolvedAt = await readDurableSubagentBracketResolvedAt(cachedChild.runId);
+    // The registry may have replaced or dropped the row during that read.
+    const child = subagentRuns.get(cachedChild.runId);
+    if (!child) {
+      continue;
+    }
     if (durableResolvedAt !== undefined) {
-      subagentRuns.set(cachedChild.runId, {
-        ...cachedChild,
+      subagentRuns.set(child.runId, {
+        ...child,
         continuationBracketResolvedAt: durableResolvedAt,
       });
       continue;
     }
-    const child = cachedChild;
     if (
       child.cleanupCompletedAt === undefined ||
       child.continuationBracketResolvedAt !== undefined
