@@ -88,6 +88,7 @@ import {
 import {
   claimDeliveryPlatformSendAttempt,
   failDelivery,
+  deferDeliveryReconciliation,
   failDeliveryAfterPlatformSend,
   holdInterruptedOutboundSettlement,
   holdUnresolvedOutboundDelivery,
@@ -723,6 +724,10 @@ async function drainQueuedEntry(
         opts.onFailed?.(entry, errMsg);
         return await recordRecoveryFailure(owner, errMsg, failDeliveryAfterPlatformSend);
       }
+    }
+    if (decision.status === "defer-lookup") {
+      opts.onFailed?.(entry, decision.reason);
+      return recordRecoveryFailure(owner, decision.reason, deferDeliveryReconciliation);
     }
     if (decision.status === "unresolved") {
       return holdUnresolvedSend(opts, stateContext, decision.reason);

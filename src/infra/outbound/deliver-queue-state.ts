@@ -22,6 +22,7 @@ import { retireUnsentDelivery } from "./delivery-queue-ack.js";
 import { collectEntrySpoolPaths, releaseSpoolArtifacts } from "./delivery-queue-media-spool.js";
 import {
   ackDelivery,
+  deferDeliveryReconciliation,
   failDelivery,
   failDeliveryAfterPlatformSend,
   failDeliveryBeforePlatformSend,
@@ -143,6 +144,7 @@ export function createQueuedDeliveryOwner(
     ): Promise<void> {
       owner.signal?.throwIfAborted();
       const recordInState = [
+        deferDeliveryReconciliation,
         failDelivery,
         failDeliveryAfterPlatformSend,
         failDeliveryBeforePlatformSend,

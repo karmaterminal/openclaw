@@ -33,6 +33,7 @@ import {
   updateDeliveryQueueEntryInDatabase,
   upsertDeliveryQueueEntryInDatabase,
 } from "./delivery-queue-sqlite.kernel.js";
+import { resolveDeliveryQueueAttemptCount } from "./delivery-queue-sqlite.types.js";
 import {
   ackDeliveryInDatabase,
   retireUnsentDeliveryInDatabase,
@@ -88,6 +89,7 @@ type OutboundDeliveryMutation = {
       ambiguousTransportError?: true;
       confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
     }
+  | { kind: "retry-reconciliation"; error: string }
   | { kind: "start" | "dispatch"; route?: { replyToId?: string | null } }
   | { kind: "unknown"; confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"] }
 );
@@ -167,6 +169,15 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
         : stored;
     const now = Date.now();
     switch (input.kind) {
+      case "retry-reconciliation":
+        // A lookup is not a send attempt; retain its original state and evidence.
+        return {
+          ...entry,
+          retryCount: resolveDeliveryQueueAttemptCount(entry) + 1,
+          availableAt: undefined,
+          lastAttemptAt: now,
+          lastError: input.error,
+        };
       case "fail":
       case "fail-before-send":
       case "fail-partial":

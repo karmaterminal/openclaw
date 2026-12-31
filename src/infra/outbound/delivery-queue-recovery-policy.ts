@@ -35,6 +35,7 @@ export function isOrdinaryFinalText(
 type UnknownSendRecovery =
   | Extract<ChannelMessageUnknownSendReconciliationResult, { status: "sent" }>
   | { status: "replay" }
+  | { status: "defer-lookup"; reason: string }
   | { status: "unresolved"; reason: string };
 
 export function resolveUnknownSendRecovery(
@@ -51,10 +52,18 @@ export function resolveUnknownSendRecovery(
   ) {
     return { status: "replay" };
   }
-  return {
-    status: "unresolved",
-    reason: "uncertain platform send: no conclusive channel receipt",
-  };
+  const reason =
+    reconciliation?.status === "unresolved" && reconciliation.error
+      ? `uncertain platform send: reconciliation unresolved: ${reconciliation.error}`
+      : "uncertain platform send: no conclusive channel receipt";
+  if (
+    reconciliation?.status === "unresolved" &&
+    reconciliation.retryable === true &&
+    resolveDeliveryQueueAttemptCount(entry) < resolveMaxRetries(entry)
+  ) {
+    return { status: "defer-lookup", reason };
+  }
+  return { status: "unresolved", reason };
 }
 
 export function shouldInspectQueuedDelivery(entry: QueuedDelivery, now: number): boolean {

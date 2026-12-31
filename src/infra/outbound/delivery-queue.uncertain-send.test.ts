@@ -294,6 +294,78 @@ describe("durable custody when platform arrival is uncertain", () => {
     expect(readStoredDelivery(stateDir, id)).toBeUndefined();
   });
 
+  it.each(["confirm", "exhaust", "hold"] as const)(
+    "handles receipt lookup retries without sending: %s",
+    async (outcome) => {
+      const stateDir = tmpDir();
+      const { id } = await enqueueStarted(stateDir, attachmentPayloads);
+      expireProducerLease(stateDir, id);
+      await closeStateDatabaseForTest();
+      const reconcileUnknownSend = vi.fn().mockResolvedValue({
+        status: "unresolved",
+        retryable: outcome !== "hold",
+        error: "provider lookup unavailable",
+      });
+      if (outcome === "confirm") {
+        reconcileUnknownSend.mockResolvedValueOnce({
+          status: "unresolved",
+          retryable: true,
+          error: "provider lookup unavailable",
+        });
+        reconcileUnknownSend.mockResolvedValueOnce({
+          status: "sent",
+          receipt: createMessageReceiptFromOutboundResults({
+            results: [{ messageId: "existing-platform-message" }],
+          }),
+        });
+      }
+      resolveAdapter.mockReturnValue({
+        durableFinal: { capabilities: { reconcileUnknownSend: true }, reconcileUnknownSend },
+      });
+      const deliver = vi.fn<DeliverFn>();
+      const recover = () =>
+        recoverPendingDeliveries({ stateDir, cfg: {}, deliver, log: createRecoveryLog() });
+      let now = Date.now();
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+      try {
+        await recover();
+        expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+        if (outcome !== "hold") {
+          expect(readStoredDelivery(stateDir, id)).toMatchObject({
+            disposition: "pending",
+            payloads: attachmentPayloads,
+          });
+          await closeStateDatabaseForTest();
+          await recover();
+          expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+          const totalLookups = outcome === "confirm" ? 2 : 5;
+          for (let lookup = 2; lookup <= totalLookups; lookup++) {
+            now += 601_000;
+            await recover();
+            expect(reconcileUnknownSend).toHaveBeenCalledTimes(lookup);
+          }
+        }
+        if (outcome === "confirm") {
+          expect(readStoredDelivery(stateDir, id)).toBeUndefined();
+        } else {
+          await pruneExpiredDeliveryQueueTombstones(stateDir);
+          await closeStateDatabaseForTest();
+          expect(readStoredDelivery(stateDir, id)).toMatchObject({
+            disposition: "unresolved",
+            payloads: attachmentPayloads,
+            reason: expect.stringContaining("provider lookup unavailable"),
+          });
+          now += 601_000;
+          await recover();
+          expect(reconcileUnknownSend).toHaveBeenCalledTimes(outcome === "hold" ? 1 : 5);
+        }
+        expect(deliver).not.toHaveBeenCalled();
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
+
   it("retains an unknown settlement interrupted on the old build", async () => {
     const stateDir = tmpDir();
     const { id, claim } = await enqueueStarted(stateDir, attachmentPayloads);
