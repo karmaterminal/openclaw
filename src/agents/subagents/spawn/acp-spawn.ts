@@ -37,8 +37,8 @@ import { recordSessionCreated } from "../../../sessions/session-created.js";
 import { waitForSessionParticipantRecording } from "../../../sessions/session-participant-recording.js";
 import { recordSubagentSpawned } from "../../../sessions/session-state-events.js";
 import {
-  claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  openContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
 } from "../../../state/continuation-turn-context.js";
 import { resolveConfiguredAcpSubagentTargetIds } from "../../agent-roster.js";
@@ -508,21 +508,24 @@ export async function spawnAcpDirect(
           }
         : {};
       ctx.assertActive?.();
-      const continuationClaim = claimActiveContinuationEffect({
-        effectKind: "child_spawn",
-        conflictScopeKey: `acp:${sessionKey}`,
-        payload: {
-          sessionKey,
-          ownerAgentId,
-          targetAgentId,
-          spawnMode,
-          task: params.task,
+      const continuationClaim = await openContinuationEffect(
+        {
+          effectKind: "child_spawn",
+          conflictScopeKey: `acp:${sessionKey}`,
+          payload: {
+            sessionKey,
+            ownerAgentId,
+            targetAgentId,
+            spawnMode,
+            task: params.task,
+          },
+          routeHint: {
+            agentId: ownerAgentId,
+            sessionKey: requesterInternalKey,
+          },
         },
-        routeHint: {
-          agentId: ownerAgentId,
-          sessionKey: requesterInternalKey,
-        },
-      });
+        ctx.assertActive,
+      );
       try {
         childCreationEntry =
           (await upsertSessionEntryCore(
@@ -592,10 +595,10 @@ export async function spawnAcpDirect(
               });
             })
           : null;
-        completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
+        await completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
         return { initializedSession, binding };
       } catch (err) {
-        recordActiveContinuationTimeoutBarrier(continuationClaim);
+        await recordActiveContinuationTimeoutBarrier(continuationClaim);
         throw err;
       }
     },

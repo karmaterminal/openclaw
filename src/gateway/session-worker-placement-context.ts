@@ -4,6 +4,7 @@ import {
   registerOpenClawStateDatabaseLifecycleListener,
   requireOpenClawStateDatabaseIdentity,
 } from "../state/openclaw-state-db-cache.js";
+import { stateEngineInput } from "../state/openclaw-state-db-engine-input.js";
 import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import type { GatewayRequestContext } from "./server-methods/types.js";
 import { createWorkerSessionPlacementStore } from "./worker-environments/placement-store.js";
@@ -43,6 +44,11 @@ export function resolveSessionWorkerPlacementContext(
   const gatewayContext = getPluginRuntimeGatewayRequestScope()?.context ?? owner;
   if (gatewayContext?.workerSessionPlacementService) {
     return gatewayContext;
+  }
+  if (stateEngineInput()) {
+    // A reply turn's scope can carry only a resolver, so a Gateway gets here too. Its main thread
+    // may not open PostgreSQL, and this store needs no open database.
+    return { workerSessionPlacementService: createWorkerSessionPlacementStore() };
   }
   if (!localPlacementState.placement) {
     const database = openOpenClawStateDatabase();

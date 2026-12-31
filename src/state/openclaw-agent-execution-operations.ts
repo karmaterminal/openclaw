@@ -606,11 +606,30 @@ async function loadSessionRowBackfillOperations() {
   } satisfies Handlers;
 }
 
+// Continuation (karmaterminal): the effect ledger, for a database engine the Gateway thread may
+// not open.
+async function loadContinuationLedgerOperations() {
+  return (await import("./continuation-ledger-agent.worker.js")).continuationLedgerAgentOperations;
+}
+
 export function createAgentWorkerOperationLoaders(
   maintenance: ReturnType<typeof createAgentDatabaseMaintenanceOwner>["operations"],
 ) {
   const loadMaintenanceOperations = async () => maintenance;
   return {
+    "continuation.turn.read": loadContinuationLedgerOperations,
+    "continuation.turn.promote": loadContinuationLedgerOperations,
+    "continuation.turn.settle": loadContinuationLedgerOperations,
+    "continuation.route.read": loadContinuationLedgerOperations,
+    "continuation.effect.claim": loadContinuationLedgerOperations,
+    "continuation.effect.finish": loadContinuationLedgerOperations,
+    "continuation.wake.adopt": loadContinuationLedgerOperations,
+    "continuation.boot.fence": loadContinuationLedgerOperations,
+    "continuation.obligation.reelect": loadContinuationLedgerOperations,
+    "continuation.operation.dispose": loadContinuationLedgerOperations,
+    "continuation.pendingActions.list": loadContinuationLedgerOperations,
+    "continuation.transition.begin": loadContinuationLedgerOperations,
+    "continuation.transition.finish": loadContinuationLedgerOperations,
     "authProfiles.read": loadAgentAuthProfileOperations,
     "session.entry.read": loadAgentEntryReadOperations,
     "session.entry.readOwnerAbsence": loadAgentEntryReadOperations,

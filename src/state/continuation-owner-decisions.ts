@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import {
   claimContinuationEffectOperation,
@@ -30,7 +30,7 @@ function assertContinuationOwnerAuthorized(
 }
 
 export function reelectInterruptedObligation(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     entryId: string;
     auth: OwnerAuthContext;
@@ -101,7 +101,7 @@ export function reelectInterruptedObligation(
 }
 
 export function disposeContinuationOperation(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     opId: string;
     decision: "accepted_risk" | "abandoned";
@@ -186,7 +186,7 @@ export function disposeContinuationOperation(
 }
 
 export function reenterApprovedPendingAction(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     pendingActionId: string;
     /** Optional caller turn_run_id; must match the pending action's owning turn (dead runner's approval never transfers!). */
@@ -249,4 +249,93 @@ export function reenterApprovedPendingAction(
     pendingActionId: frozen.pending_action_id,
     now: params.now,
   });
+}
+
+export type ContinuationTurnEffectClaim = {
+  turnRunId: string;
+  entryIds: readonly string[];
+  rootEntryIds: readonly string[];
+  frozenContextEntryIds?: readonly string[];
+  /** An approved proposal the caller names; otherwise the turn's own identical proposal is used. */
+  pendingActionId?: string | null;
+  effectKind: ContinuationEffectKind;
+  conflictScopeKey: string;
+  payloadJson: string;
+  egressIdempotencyKey?: string | null;
+  existingInvocationKey?: string | null;
+  now: number;
+};
+
+/**
+ * One turn's claim on an effect. Proposal-first re-entry for the same live runner: an identical
+ * frozen pending blocked action for this exact (turn_run_id, effect_kind, conflict_scope_key,
+ * payload_digest_sha256) routes through reenterApprovedPendingAction.
+ */
+export function claimContinuationTurnEffect(
+  db: EngineConnection,
+  params: ContinuationTurnEffectClaim,
+): ClaimContinuationEffectResult {
+  const { pendingActionId, ...claim } = params;
+  const payloadDigestSha256 = computeEffectPayloadDigest(params.payloadJson);
+  const matchedProposal = pendingActionId
+    ? undefined
+    : (db
+        .prepare(
+          `SELECT pending_action_id
+           FROM agent_pending_blocked_actions
+           WHERE turn_run_id = ?
+             AND effect_kind = ?
+             AND conflict_scope_key = ?
+             AND payload_digest_sha256 = ?
+           ORDER BY created_at ASC
+           LIMIT 1`,
+        )
+        // SAFETY: SQLite prepared statement projection matches the declared column list.
+        .get(params.turnRunId, params.effectKind, params.conflictScopeKey, payloadDigestSha256) as
+        | { pending_action_id: string }
+        | undefined);
+  const resolvedPendingActionId = pendingActionId || matchedProposal?.pending_action_id;
+  return resolvedPendingActionId
+    ? reenterApprovedPendingAction(db, {
+        pendingActionId: resolvedPendingActionId,
+        expectedTurnRunId: params.turnRunId,
+        rootEntryIds: params.rootEntryIds,
+        now: params.now,
+      })
+    : claimContinuationEffectOperation(db, {
+        ...claim,
+        payloadDigestSha256,
+        pendingActionId: null,
+      });
+}
+
+export type PendingBlockedAction = {
+  pending_action_id: string;
+  effect_kind: string;
+  conflict_scope_key: string;
+};
+
+/** Proposals of one session that nothing has claimed yet; a null principal reads all of them. */
+export function listPendingBlockedActions(
+  db: EngineConnection,
+  params: { sessionKey: string; recoveryPrincipalId: string | null },
+): PendingBlockedAction[] {
+  const byPrincipal = params.recoveryPrincipalId === null ? "" : "AND a.recovery_principal_id = ?";
+  // SAFETY: SQLite prepared statement projection matches the declared column list.
+  return db
+    .prepare(
+      `SELECT p.pending_action_id, p.effect_kind, p.conflict_scope_key
+       FROM agent_pending_blocked_actions p
+       JOIN agent_delivery_adoptions a ON a.entry_id = p.entry_id
+       WHERE a.session_key = ?
+         ${byPrincipal}
+         AND p.pending_action_id NOT IN (
+           SELECT pending_action_id FROM agent_effect_operations WHERE pending_action_id IS NOT NULL
+         )
+       ORDER BY p.created_at ASC`,
+    )
+    .all(
+      params.sessionKey,
+      ...(params.recoveryPrincipalId === null ? [] : [params.recoveryPrincipalId]),
+    ) as PendingBlockedAction[];
 }

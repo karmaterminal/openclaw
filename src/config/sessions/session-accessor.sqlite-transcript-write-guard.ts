@@ -1,6 +1,5 @@
 import { redactIdentifier } from "@openclaw/normalization-core/node-crypto";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
-import { isPostgresSqlConnection } from "../../infra/sql-connection.js";
 import { ContinuationEffectBlockedError } from "../../state/continuation-effect-blocked-error.js";
 import { hasContinuationRouteBlock } from "../../state/continuation-route-block.js";
 import type { OpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
@@ -104,8 +103,7 @@ export function assertTranscriptContinuationWriteAllowed(
   scope: Pick<SessionTranscriptWriteScope, "agentId" | "continuationTurnState" | "sessionKey">,
 ): void {
   const state = scope.continuationTurnState;
-  // Adoption is only ever recorded in a SQLite agent store.
-  if (!state || isPostgresSqlConnection(database.db)) {
+  if (!state) {
     return;
   }
   if (!database.db.isTransaction) {

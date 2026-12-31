@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
 import zlib from "node:zlib";
 import { upsertBoundDeliveryQueueEntryInDatabase } from "../infra/delivery-queue-sqlite-bound.js";
 import { prepareSessionDeliveryEnqueue } from "../infra/session-delivery-queue-storage.js";
+import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { updateConfigMachineStateInDatabase } from "./config-machine-state-write.js";
 import { computeEffectPayloadDigest } from "./continuation-effect-ledger.js";
@@ -73,7 +73,7 @@ export function deriveEmbeddedRunTerminalOutcome(result: {
 }
 
 export function promoteAdoptedTurnStagedInputsToUncertain(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: { turnRunId: string; now?: number },
 ): number {
   const now = params.now ?? Date.now();
@@ -99,7 +99,7 @@ export function promoteAdoptedTurnStagedInputsToUncertain(
 }
 
 export function settleAdoptedContinuationTurnOnFinish(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     turnRunId: string;
     runTerminal: boolean;
@@ -220,10 +220,21 @@ export function getActiveGatewayContinuationBootEpoch(): number | undefined {
 }
 
 export function allocateGatewayContinuationBootEpoch(
-  stateDb: DatabaseSync,
+  stateDb: EngineConnection,
   now = Date.now(),
 ): number {
-  const allocated = runSqliteImmediateTransactionSync(stateDb, () => {
+  const allocated = nextGatewayContinuationBootEpoch(stateDb, now);
+  activeGatewayContinuationBootEpoch = allocated;
+  return allocated;
+}
+
+/** Publishes the epoch a state worker allocated for this Gateway start. */
+export function setActiveGatewayContinuationBootEpoch(epoch: number): void {
+  activeGatewayContinuationBootEpoch = epoch;
+}
+
+export function nextGatewayContinuationBootEpoch(stateDb: EngineConnection, now: number): number {
+  return runSqliteImmediateTransactionSync(stateDb, () => {
     const updated = updateConfigMachineStateInDatabase<{ bootEpoch?: number }>(
       stateDb,
       BOOT_EPOCH_STATE_KEY,
@@ -238,13 +249,11 @@ export function allocateGatewayContinuationBootEpoch(
     );
     return updated.bootEpoch ?? 1;
   });
-  activeGatewayContinuationBootEpoch = allocated;
-  return allocated;
 }
 
 /** @internal Directly tested; production calls via settleAdoptedContinuationTurnOnFinish. */
 export function sealContinuationTurnInventory(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     turnRunId: string;
     expectedOpCount?: number;
@@ -317,7 +326,7 @@ export function sealContinuationTurnInventory(
  */
 /** @internal Directly tested; production calls via settleAdoptedContinuationTurnOnFinish and boot. */
 export function decideContinuationMemberTerminalState(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     turnRunId: string;
     entryId: string;
@@ -390,7 +399,7 @@ const MAX_TERMINAL_EVIDENCE_SCAN_ROWS = 512;
 
 /** @internal Directly tested; production calls via runAgentContinuationCustodyBoot. */
 export function readDurableRunTerminalEvidence(
-  db: DatabaseSync,
+  db: EngineConnection,
   turnRunId: string,
   options?: { maxScanRows?: number },
 ): { runTerminal: boolean; terminalError: boolean; scannedRows: number; capHit: boolean } {
@@ -490,50 +499,20 @@ function extractStagedDeliveryText(payloadJson: string | undefined, fallback: st
   return fallback;
 }
 
-export function enqueueReelectedReplacementDelivery(
-  agentDb: DatabaseSync,
-  stateDb: DatabaseSync,
-  params: { entryId: string; replacementEntryId: string; now?: number },
+/** A staged input that goes back to its session's queue; the key makes repeating it harmless. */
+export type ContinuationReplayDelivery = {
+  sessionKey: string;
+  text: string;
+  idempotencyKey: string;
+};
+
+function enqueueReplayDelivery(
+  stateDb: EngineConnection,
+  delivery: ContinuationReplayDelivery,
+  now: number,
 ): boolean {
-  const now = params.now ?? Date.now();
-  const oblig = agentDb
-    .prepare(
-      `SELECT entry_id, agent_id, session_key, owner_lineage_id, recovery_principal_id,
-              disposition, replacement_entry_id
-       FROM agent_interrupted_obligations
-       WHERE entry_id = ? AND disposition = 're_elected_new_entry'`,
-    )
-    // SAFETY: SQLite prepared statement projection matches the declared column list.
-    .get(params.entryId) as
-    | {
-        entry_id: string;
-        agent_id: string;
-        session_key: string;
-        owner_lineage_id: string;
-        recovery_principal_id: string | null;
-        disposition: string;
-        replacement_entry_id: string | null;
-      }
-    | undefined;
-  if (!oblig || !oblig.replacement_entry_id) {
-    return false;
-  }
-  const staged = agentDb
-    .prepare(`SELECT payload_json FROM agent_staged_delivery_inputs WHERE entry_id = ?`)
-    // SAFETY: SQLite prepared statement projection matches the declared column list.
-    .get(params.entryId) as { payload_json: string } | undefined;
-  const text = extractStagedDeliveryText(
-    staged?.payload_json,
-    `[continuation:re-elected] ${params.replacementEntryId}`,
-  );
   const { bound } = prepareSessionDeliveryEnqueue(
-    {
-      kind: "systemEvent",
-      sessionKey: oblig.session_key,
-      text,
-      idempotencyKey: params.replacementEntryId,
-      awaitPromptAdoption: true,
-    },
+    { kind: "systemEvent", ...delivery, awaitPromptAdoption: true },
     now,
   );
   return runSqliteImmediateTransactionSync(stateDb, () =>
@@ -544,106 +523,124 @@ export function enqueueReelectedReplacementDelivery(
   );
 }
 
-export function reconcilePendingReelectedReplacements(
-  agentDb: DatabaseSync,
-  stateDb: DatabaseSync,
-  now = Date.now(),
-): number {
+export function readReelectedReplacementDelivery(
+  agentDb: EngineConnection,
+  entryId: string,
+): ContinuationReplayDelivery | undefined {
+  const obligation = agentDb
+    .prepare(
+      `SELECT session_key, replacement_entry_id
+       FROM agent_interrupted_obligations
+       WHERE entry_id = ? AND disposition = 're_elected_new_entry'`,
+    )
+    // SAFETY: SQLite prepared statement projection matches the declared column list.
+    .get(entryId) as { session_key: string; replacement_entry_id: string | null } | undefined;
+  if (!obligation?.replacement_entry_id) {
+    return undefined;
+  }
+  return {
+    sessionKey: obligation.session_key,
+    text: readStagedDeliveryText(
+      agentDb,
+      entryId,
+      `[continuation:re-elected] ${obligation.replacement_entry_id}`,
+    ),
+    idempotencyKey: obligation.replacement_entry_id,
+  };
+}
+
+function readStagedDeliveryText(
+  agentDb: EngineConnection,
+  entryId: string,
+  fallback: string,
+): string {
+  const staged = agentDb
+    .prepare(`SELECT payload_json FROM agent_staged_delivery_inputs WHERE entry_id = ?`)
+    // SAFETY: SQLite prepared statement projection matches the declared column list.
+    .get(entryId) as { payload_json: string } | undefined;
+  return extractStagedDeliveryText(staged?.payload_json, fallback);
+}
+
+export function enqueueReelectedReplacementDelivery(
+  agentDb: EngineConnection,
+  stateDb: EngineConnection,
+  params: { entryId: string; now?: number },
+): boolean {
+  const delivery = readReelectedReplacementDelivery(agentDb, params.entryId);
+  return delivery !== undefined
+    ? enqueueReplayDelivery(stateDb, delivery, params.now ?? Date.now())
+    : false;
+}
+
+export function readReelectedReplacementDeliveries(
+  agentDb: EngineConnection,
+): ContinuationReplayDelivery[] {
   const rows = agentDb
     .prepare(
-      `SELECT entry_id, replacement_entry_id
+      `SELECT entry_id
        FROM agent_interrupted_obligations
        WHERE disposition = 're_elected_new_entry'
          AND replacement_entry_id IS NOT NULL`,
     )
     // SAFETY: SQLite prepared statement projection matches the declared column list.
-    .all() as Array<{ entry_id: string; replacement_entry_id: string }>;
-  let enqueued = 0;
-  for (const row of rows) {
-    if (
-      enqueueReelectedReplacementDelivery(agentDb, stateDb, {
-        entryId: row.entry_id,
-        replacementEntryId: row.replacement_entry_id,
-        now,
-      })
-    ) {
-      enqueued += 1;
-    }
-  }
-  return enqueued;
+    .all() as Array<{ entry_id: string }>;
+  return rows.flatMap((row) => readReelectedReplacementDelivery(agentDb, row.entry_id) ?? []);
 }
 
-export function enqueueTransferredNotSentEntries(
-  agentDb: DatabaseSync,
-  stateDb: DatabaseSync,
-  transferredEntries: ReadonlyArray<{
-    entryId: string;
-    fromTurnRunId: string;
-    toTurnRunId: string;
-    generation: number;
-  }>,
+export function reconcilePendingReelectedReplacements(
+  agentDb: EngineConnection,
+  stateDb: EngineConnection,
   now = Date.now(),
 ): number {
-  let enqueued = 0;
-  for (const item of transferredEntries) {
+  return readReelectedReplacementDeliveries(agentDb).filter((delivery) =>
+    enqueueReplayDelivery(stateDb, delivery, now),
+  ).length;
+}
+
+export function readTransferredNotSentDeliveries(
+  agentDb: EngineConnection,
+  transferredEntries: Readonly<AgentCustodyBootResult["transferredEntries"]>,
+): ContinuationReplayDelivery[] {
+  return transferredEntries.flatMap(({ entryId }) => {
     const adoption = agentDb
       .prepare(
-        `SELECT entry_id, root_entry_id, agent_id, session_key, owner_lineage_id, recovery_principal_id
+        `SELECT session_key
          FROM agent_delivery_adoptions
          WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
       )
       // SAFETY: SQLite prepared statement projection matches the declared column list.
-      .get(item.entryId) as
-      | {
-          entry_id: string;
-          root_entry_id: string;
-          agent_id: string;
-          session_key: string;
-          owner_lineage_id: string;
-          recovery_principal_id: string | null;
-        }
-      | undefined;
-    if (!adoption) {
-      continue;
-    }
-    const staged = agentDb
-      .prepare(`SELECT payload_json FROM agent_staged_delivery_inputs WHERE entry_id = ?`)
-      // SAFETY: SQLite prepared statement projection matches the declared column list.
-      .get(item.entryId) as { payload_json: string } | undefined;
-    const carryKey = `carry:${item.entryId}`;
-    const text = extractStagedDeliveryText(
-      staged?.payload_json,
-      `[continuation:carry] ${item.entryId}`,
-    );
-    const { bound } = prepareSessionDeliveryEnqueue(
-      {
-        kind: "systemEvent",
-        sessionKey: adoption.session_key,
-        text,
-        idempotencyKey: carryKey,
-        awaitPromptAdoption: true,
-      },
-      now,
-    );
-    const inserted = runSqliteImmediateTransactionSync(stateDb, () =>
-      upsertBoundDeliveryQueueEntryInDatabase(bound, {
-        db: stateDb,
-        // SAFETY: State database handle satisfies the bound delivery-queue upsert context.
-      } as Parameters<typeof upsertBoundDeliveryQueueEntryInDatabase>[1]),
-    );
-    if (inserted) {
-      enqueued += 1;
-    }
-  }
-  return enqueued;
+      .get(entryId) as { session_key: string } | undefined;
+    return adoption
+      ? [
+          {
+            sessionKey: adoption.session_key,
+            text: readStagedDeliveryText(agentDb, entryId, `[continuation:carry] ${entryId}`),
+            idempotencyKey: `carry:${entryId}`,
+          },
+        ]
+      : [];
+  });
+}
+
+export function enqueueTransferredNotSentEntries(
+  agentDb: EngineConnection,
+  stateDb: EngineConnection,
+  transferredEntries: Readonly<AgentCustodyBootResult["transferredEntries"]>,
+  now = Date.now(),
+): number {
+  return readTransferredNotSentDeliveries(agentDb, transferredEntries).filter((delivery) =>
+    enqueueReplayDelivery(stateDb, delivery, now),
+  ).length;
 }
 
 export function runAgentContinuationCustodyBoot(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     currentBootEpoch: number;
     createFreshTurnRunId?: (oldTurnRunId: string) => string;
     hasRunTerminalMarker?: (turnRunId: string) => boolean;
+    /** Transitions still open on the Gateway thread, when this runs on another one. */
+    openTransitionIntents?: readonly string[];
     now?: number;
   },
 ): AgentCustodyBootResult {
@@ -658,7 +655,7 @@ export function runAgentContinuationCustodyBoot(
     : (turnRunId: string) => readDurableRunTerminalEvidence(db, turnRunId);
 
   return runSqliteImmediateTransactionSync(db, () => {
-    abortAbandonedSessionTransitions(db);
+    abortAbandonedSessionTransitions(db, params.openTransitionIntents);
     const fencedTurns: string[] = [];
     const transferredEntries: AgentCustodyBootResult["transferredEntries"] = [];
     const reconciledEntries: AgentCustodyBootResult["reconciledEntries"] = [];

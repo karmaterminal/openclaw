@@ -5,9 +5,10 @@ import type {
 } from "../../channels/message/types.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import {
-  claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  openContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
+  type ContinuationEffectClaim,
 } from "../../state/continuation-turn-context.js";
 import { sleep } from "../../utils/sleep.js";
 import {
@@ -836,8 +837,7 @@ async function drainQueuedEntry(
     );
     releaseWriterAuthority = release;
     let dispatchAdmitted = false;
-    type ActiveContinuationClaim = NonNullable<ReturnType<typeof claimActiveContinuationEffect>>;
-    const pendingContinuationClaims: ActiveContinuationClaim[] = [];
+    const pendingContinuationClaims: ContinuationEffectClaim[] = [];
     let settledViaResultCallback = 0;
     let result: unknown;
     try {
@@ -856,7 +856,7 @@ async function drainQueuedEntry(
         onDeliveryResult: async (deliveryResult) => {
           const completedClaim = pendingContinuationClaims.shift();
           if (completedClaim) {
-            completeActiveContinuationEffect(completedClaim, "confirmed_succeeded");
+            await completeActiveContinuationEffect(completedClaim, "confirmed_succeeded");
             settledViaResultCallback += 1;
           }
           if (!deliveredResults.includes(deliveryResult)) {
@@ -867,20 +867,23 @@ async function drainQueuedEntry(
         onPlatformSendDispatch: async () => {
           await deliveryParams.onPlatformSendDispatch?.();
           generation?.assertCurrent();
-          const claimed = claimActiveContinuationEffect({
-            effectKind: "channel_egress",
-            conflictScopeKey: `queue-recovery:${entry.channel}:${entry.to}`,
-            payload: {
-              entryId: entry.id,
-              channel: entry.channel,
-              to: entry.to,
-              partIndex: deliveredResults.length + pendingContinuationClaims.length,
+          const claimed = await openContinuationEffect(
+            {
+              effectKind: "channel_egress",
+              conflictScopeKey: `queue-recovery:${entry.channel}:${entry.to}`,
+              payload: {
+                entryId: entry.id,
+                channel: entry.channel,
+                to: entry.to,
+                partIndex: deliveredResults.length + pendingContinuationClaims.length,
+              },
+              routeHint: {
+                agentId: entry.mirror?.agentId,
+                sessionKey: entry.mirror?.sessionKey,
+              },
             },
-            routeHint: {
-              agentId: entry.mirror?.agentId,
-              sessionKey: entry.mirror?.sessionKey,
-            },
-          });
+            () => generation?.assertCurrent(),
+          );
           if (claimed) {
             pendingContinuationClaims.push(claimed);
           }
@@ -900,9 +903,9 @@ async function drainQueuedEntry(
       while (pendingContinuationClaims.length > 0) {
         const failedClaim = pendingContinuationClaims.shift();
         if (definitePreSendFailure) {
-          completeActiveContinuationEffect(failedClaim, "confirmed_failed");
+          await completeActiveContinuationEffect(failedClaim, "confirmed_failed");
         } else {
-          recordActiveContinuationTimeoutBarrier(failedClaim);
+          await recordActiveContinuationTimeoutBarrier(failedClaim);
         }
       }
       throw err;
@@ -940,12 +943,12 @@ async function drainQueuedEntry(
     while (pendingContinuationClaims.length > 0) {
       const claim = pendingContinuationClaims.shift();
       if (remainingProvenSucceeded > 0) {
-        completeActiveContinuationEffect(claim, "confirmed_succeeded");
+        await completeActiveContinuationEffect(claim, "confirmed_succeeded");
         remainingProvenSucceeded -= 1;
       } else if (allFailedOutcomesPreSend) {
-        completeActiveContinuationEffect(claim, "confirmed_failed");
+        await completeActiveContinuationEffect(claim, "confirmed_failed");
       } else {
-        recordActiveContinuationTimeoutBarrier(claim);
+        await recordActiveContinuationTimeoutBarrier(claim);
       }
     }
     const emptyResend = replay === "blind" && results.length === 0 && failedOutcomes.length === 0;

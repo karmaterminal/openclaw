@@ -1,6 +1,10 @@
 // Continuation (karmaterminal): /continuations lists the session's live continuation elections and
 // cancels the ones the owner names: the explicit "stop the search" that /new and /reset never
 // perform implicitly.
+import type {
+  disposeContinuationOperation,
+  reelectInterruptedObligation,
+} from "../../state/continuation-owner-decisions.js";
 import type { RequesterOccurrenceEntry } from "../continuation/requester-occurrence.types.js";
 import { commandReply, defineAuthorizedTextCommand, matchCommandPrefix } from "./command-gates.js";
 import { resolveCommandSourceSessionKey } from "./command-source-session-key.js";
@@ -220,6 +224,88 @@ async function listLiveElections(
   ].join("\n");
 }
 
+async function readPendingBlockedActions(
+  agentId: string,
+  query: { sessionKey: string; recoveryPrincipalId: string | null },
+) {
+  const { continuationLedgerNeedsWorker, listPendingBlockedActionsInWorker } =
+    await import("../../state/continuation-ledger-store.js");
+  if (continuationLedgerNeedsWorker()) {
+    return await listPendingBlockedActionsInWorker({ agentId, env: process.env }, query);
+  }
+  const [
+    fs,
+    { listPendingBlockedActions },
+    { openOpenClawAgentDatabase },
+    { resolveOpenClawAgentSqlitePath },
+  ] = await Promise.all([
+    import("node:fs"),
+    import("../../state/continuation-owner-decisions.js"),
+    import("../../state/openclaw-agent-db.js"),
+    import("../../state/openclaw-agent-db.paths.js"),
+  ]);
+  if (!fs.existsSync(resolveOpenClawAgentSqlitePath({ agentId, env: process.env }))) {
+    return [];
+  }
+  return listPendingBlockedActions(
+    openOpenClawAgentDatabase({ agentId, env: process.env }).db,
+    query,
+  );
+}
+
+/** Re-elects one interrupted obligation and queues its replacement. */
+async function reelectObligation(
+  agentId: string,
+  input: Parameters<typeof reelectInterruptedObligation>[1],
+) {
+  const { continuationLedgerNeedsWorker, reelectInterruptedObligationInWorker } =
+    await import("../../state/continuation-ledger-store.js");
+  if (continuationLedgerNeedsWorker()) {
+    return await reelectInterruptedObligationInWorker({ agentId, env: process.env }, input);
+  }
+  const [
+    { reelectInterruptedObligation: reelect },
+    { enqueueReelectedReplacementDelivery },
+    { openOpenClawAgentDatabase },
+    { openOpenClawStateDatabase },
+  ] = await Promise.all([
+    import("../../state/continuation-owner-decisions.js"),
+    import("../../state/continuation-settlement-boot.js"),
+    import("../../state/openclaw-agent-db.js"),
+    import("../../state/openclaw-state-db.js"),
+  ]);
+  const { db } = openOpenClawAgentDatabase({ agentId, env: process.env });
+  const result = reelect(db, input);
+  if (
+    (result.status === "re_elected" || result.status === "already_re_elected") &&
+    result.replacementEntryId
+  ) {
+    enqueueReelectedReplacementDelivery(
+      db,
+      openOpenClawStateDatabase({ env: process.env }).db,
+      input,
+    );
+  }
+  return result;
+}
+
+async function disposeOperation(
+  agentId: string,
+  input: Parameters<typeof disposeContinuationOperation>[1],
+) {
+  const { continuationLedgerNeedsWorker, disposeContinuationOperationInWorker } =
+    await import("../../state/continuation-ledger-store.js");
+  if (continuationLedgerNeedsWorker()) {
+    return await disposeContinuationOperationInWorker({ agentId, env: process.env }, input);
+  }
+  const [{ disposeContinuationOperation: dispose }, { openOpenClawAgentDatabase }] =
+    await Promise.all([
+      import("../../state/continuation-owner-decisions.js"),
+      import("../../state/openclaw-agent-db.js"),
+    ]);
+  return dispose(openOpenClawAgentDatabase({ agentId, env: process.env }).db, input);
+}
+
 async function listPendingBlockedActionsLines(
   agentId: string,
   sessionKey: string,
@@ -227,53 +313,12 @@ async function listPendingBlockedActionsLines(
   isOperatorAdmin: boolean,
 ): Promise<string[]> {
   try {
-    const [fs, { openOpenClawAgentDatabase }, { resolveOpenClawAgentSqlitePath }] =
-      await Promise.all([
-        import("node:fs"),
-        import("../../state/openclaw-agent-db.js"),
-        import("../../state/openclaw-agent-db.paths.js"),
-      ]);
-    const dbPath = resolveOpenClawAgentSqlitePath({ agentId, env: process.env });
-    if (!fs.existsSync(dbPath)) {
-      return [];
-    }
-    const db = openOpenClawAgentDatabase({ agentId, env: process.env })
-      // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-      .db as import("node:sqlite").DatabaseSync;
-    const rawRows = isOperatorAdmin
-      ? db
-          .prepare(
-            `SELECT p.pending_action_id, p.effect_kind, p.conflict_scope_key
-             FROM agent_pending_blocked_actions p
-             JOIN agent_delivery_adoptions a ON a.entry_id = p.entry_id
-             WHERE a.session_key = ?
-               AND p.pending_action_id NOT IN (
-                 SELECT pending_action_id FROM agent_effect_operations WHERE pending_action_id IS NOT NULL
-               )
-             ORDER BY p.created_at ASC`,
-          )
-          .all(sessionKey)
-      : callerPrincipalId
-        ? db
-            .prepare(
-              `SELECT p.pending_action_id, p.effect_kind, p.conflict_scope_key
-               FROM agent_pending_blocked_actions p
-               JOIN agent_delivery_adoptions a ON a.entry_id = p.entry_id
-               WHERE a.session_key = ?
-                 AND a.recovery_principal_id = ?
-                 AND p.pending_action_id NOT IN (
-                   SELECT pending_action_id FROM agent_effect_operations WHERE pending_action_id IS NOT NULL
-                 )
-               ORDER BY p.created_at ASC`,
-            )
-            .all(sessionKey, callerPrincipalId)
-        : [];
-    // SAFETY: SQLite prepared statement projection matches the declared column list.
-    const rows = rawRows as Array<{
-      pending_action_id: string;
-      effect_kind: string;
-      conflict_scope_key: string;
-    }>;
+    const query = {
+      sessionKey,
+      recoveryPrincipalId: isOperatorAdmin ? null : callerPrincipalId,
+    };
+    const rows =
+      isOperatorAdmin || callerPrincipalId ? await readPendingBlockedActions(agentId, query) : [];
     if (rows.length === 0) {
       return [];
     }
@@ -376,42 +421,11 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
       );
     }
     if (action === "re-elect" && recordIds.length === 1) {
-      const [
-        { reelectInterruptedObligation },
-        { enqueueReelectedReplacementDelivery },
-        { openOpenClawAgentDatabase },
-        { openOpenClawStateDatabase },
-      ] = await Promise.all([
-        import("../../state/continuation-owner-decisions.js"),
-        import("../../state/continuation-settlement-boot.js"),
-        import("../../state/openclaw-agent-db.js"),
-        import("../../state/openclaw-state-db.js"),
-      ]);
-      const db = openOpenClawAgentDatabase({ agentId: params.agentId, env: process.env })
-        // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-        .db as import("node:sqlite").DatabaseSync;
-      const now = Date.now();
-      const result = reelectInterruptedObligation(db, {
+      const result = await reelectObligation(params.agentId, {
         entryId: recordIds[0]!,
-        auth: {
-          callerPrincipalId,
-          isOperatorAdmin,
-        },
-        now,
+        auth: { callerPrincipalId, isOperatorAdmin },
+        now: Date.now(),
       });
-      if (
-        (result.status === "re_elected" || result.status === "already_re_elected") &&
-        result.replacementEntryId
-      ) {
-        const stateDb = openOpenClawStateDatabase({ env: process.env })
-          // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-          .db as import("node:sqlite").DatabaseSync;
-        enqueueReelectedReplacementDelivery(db, stateDb, {
-          entryId: recordIds[0]!,
-          replacementEntryId: result.replacementEntryId,
-          now,
-        });
-      }
       return commandReply(
         `Continuation re-elect receipt: ${recordIds[0]} → ${result.status}${result.replacementEntryId ? ` (${result.replacementEntryId})` : ""}`,
       );
@@ -429,21 +443,11 @@ export const handleContinuationsCommand: CommandHandler = defineAuthorizedTextCo
       }
       const forActionIdx = restArgs.indexOf("--for-action");
       const forPendingActionId = forActionIdx >= 0 ? restArgs[forActionIdx + 1] : undefined;
-      const [{ disposeContinuationOperation }, { openOpenClawAgentDatabase }] = await Promise.all([
-        import("../../state/continuation-owner-decisions.js"),
-        import("../../state/openclaw-agent-db.js"),
-      ]);
-      const db = openOpenClawAgentDatabase({ agentId: params.agentId, env: process.env })
-        // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-        .db as import("node:sqlite").DatabaseSync;
-      const result = disposeContinuationOperation(db, {
+      const result = await disposeOperation(params.agentId, {
         opId,
         decision,
         forPendingActionId,
-        auth: {
-          callerPrincipalId,
-          isOperatorAdmin,
-        },
+        auth: { callerPrincipalId, isOperatorAdmin },
         now: Date.now(),
       });
       return commandReply(

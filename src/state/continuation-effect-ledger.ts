@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 
 export type ContinuationEffectKind = "tool" | "child_spawn" | "channel_egress";
@@ -73,7 +73,7 @@ export type ClaimContinuationEffectResult =
     };
 
 export function claimContinuationEffectOperation(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: ClaimContinuationEffectParams,
 ): ClaimContinuationEffectResult {
   return runSqliteImmediateTransactionSync(db, () => {
@@ -323,7 +323,7 @@ export function claimContinuationEffectOperation(
 }
 
 export function recordContinuationEffectOutcome(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     opId: string;
     outcome: Exclude<ContinuationEffectOutcome, "registered_unknown">;
@@ -380,7 +380,7 @@ export function buildContinuationActionContributors(params: {
 }
 
 export function recordContinuationEffectTimeoutBarrier(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     opId: string;
     turnRunId?: string;
@@ -416,7 +416,7 @@ export function recordContinuationEffectTimeoutBarrier(
 
 /** @internal Directly tested wrapper around claim/complete/barrier. */
 export async function executeGuardedContinuationEffect<T>(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     opId?: string;
     turnRunId: string;

@@ -23,7 +23,9 @@ import { createLazyRuntimeModule } from "../../shared/lazy-runtime.js";
 import {
   claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  prepareActiveContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
+  releaseUnstartedContinuationEffect,
 } from "../../state/continuation-turn-context.js";
 import { formatErrorMessage } from "../errors.js";
 import type {
@@ -228,40 +230,60 @@ function createPluginHandler(
     } catch (error) {
       preparationFailure = { error };
     }
+    const continuationEffect = {
+      effectKind: "channel_egress" as const,
+      conflictScopeKey: `channel:${params.channel}:${params.to}`,
+      payload: {
+        channel: params.channel,
+        to: params.to,
+        kind: "kind" in route ? route.kind : undefined,
+        text: "text" in route ? route.text : undefined,
+        mediaUrl: "mediaUrl" in route ? route.mediaUrl : undefined,
+      },
+      routeHint: {
+        agentId: params.agentId,
+        sessionKey: params.sessionKey,
+      },
+    };
+    // A worker commits the claim before the handoff boundary, which `initiate` then checks again.
+    const preparedContinuationEffect = preparationFailure
+      ? undefined
+      : await prepareActiveContinuationEffect(continuationEffect);
     const initiate = () => {
       assertOutboundHandoffCurrent(params.assertDirectAdapterHandoff);
       if (preparationFailure) {
         throw preparationFailure.error;
       }
       const continuationClaim = claimActiveContinuationEffect({
-        effectKind: "channel_egress",
-        conflictScopeKey: `channel:${params.channel}:${params.to}`,
-        payload: {
-          channel: params.channel,
-          to: params.to,
-          kind: "kind" in route ? route.kind : undefined,
-          text: "text" in route ? route.text : undefined,
-          mediaUrl: "mediaUrl" in route ? route.mediaUrl : undefined,
-        },
-        routeHint: {
-          agentId: params.agentId,
-          sessionKey: params.sessionKey,
-        },
+        ...continuationEffect,
+        prepared: preparedContinuationEffect,
       });
       return send().then(
         (result) => {
-          completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
-          return result;
+          const settled = completeActiveContinuationEffect(
+            continuationClaim,
+            "confirmed_succeeded",
+          );
+          return settled ? settled.then(() => result) : result;
         },
         (err: unknown) => {
-          recordActiveContinuationTimeoutBarrier(continuationClaim);
+          const settled = recordActiveContinuationTimeoutBarrier(continuationClaim);
+          if (settled) {
+            return settled.then(() => {
+              throw err;
+            });
+          }
           throw err;
         },
       );
     };
-    return params.withDirectAdapterHandoff
-      ? await params.withDirectAdapterHandoff(initiate)
-      : await initiate();
+    try {
+      return params.withDirectAdapterHandoff
+        ? await params.withDirectAdapterHandoff(initiate)
+        : await initiate();
+    } finally {
+      await releaseUnstartedContinuationEffect(preparedContinuationEffect);
+    }
   };
   const chunker = baseCtx.preparedMessageId ? null : (outbound?.chunker ?? null);
   const chunkerMode = outbound?.chunkerMode;

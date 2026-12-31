@@ -1,0 +1,356 @@
+// What a wake's turn has committed when its Gateway dies, and what the next Gateway does with it.
+// Databases, workers, main-thread guard, wake handoff, reply admission and the ledger are real;
+// only the model is scripted. The SQLite pair runs the same scenarios.
+import "../../test-utils/prepare-compiled-subprocesses.js";
+import fs from "node:fs";
+import path from "node:path";
+import { threadId } from "node:worker_threads";
+import { expectDefined } from "@openclaw/normalization-core/expect";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { wrapToolWithBeforeToolCallHook } from "../../agents/agent-tools.before-tool-call.wrapper.js";
+import {
+  admitModelTurn,
+  completionConfig,
+} from "../../agents/bash-tools.lifecycle.test-support.js";
+import type { RunEmbeddedAgentParams } from "../../agents/embedded-agent-runner/run/params.js";
+import { runEmbeddedAgent } from "../../agents/embedded-agent.js";
+import { appendSessionTranscriptNote } from "../../agents/sessions/session-manager-write-admission.js";
+import {
+  resetContinuationWakesForTest,
+  settleContinuationWakesForTest,
+} from "../../auto-reply/continuation/continuation-wake.js";
+import { runContinuationCustodyBoot } from "../../auto-reply/continuation/custody-boot.js";
+import { enqueueContinuationReturnDeliveries } from "../../auto-reply/continuation/targeting.js";
+import { captureRuntimeConfigAsyncReader } from "../../config/io.runtime.js";
+import {
+  resetConfigRuntimeState,
+  setRuntimeConfigSnapshot,
+} from "../../config/runtime-snapshot.js";
+import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
+import { replaceSessionEntry } from "../../config/sessions/session-accessor.js";
+import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
+import { createLiveGatewayHolder } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { prepareBundledDiscoveryMode } from "../../plugins/bundled-discovery-state.js";
+import { setGatewayPluginMetadataSnapshot } from "../../plugins/current-plugin-metadata-snapshot.js";
+import { createEmptyPluginMetadataSnapshot } from "../../plugins/plugin-metadata-empty.test-support.js";
+import { createEmptyPluginRegistry } from "../../plugins/registry-empty.js";
+import { resetPluginRuntimeStateForTest, setActivePluginRegistry } from "../../plugins/runtime.js";
+import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import { markUserTurnInputDispatched } from "../../sessions/user-turn-transcript-input-run.js";
+import {
+  continuationLedgerNeedsWorker,
+  reelectInterruptedObligationInWorker,
+} from "../../state/continuation-ledger-store.js";
+import {
+  getActiveContinuationTurnContext,
+  runWithContinuationTurnContext,
+  type ContinuationTurnExecutionContext,
+} from "../../state/continuation-turn-context-store.js";
+import {
+  promoteActiveContinuationTurn,
+  runWithAdoptedContinuationTurnContext,
+  settleActiveContinuationTurn,
+} from "../../state/continuation-turn-context.js";
+import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
+import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
+import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
+import { loadPendingSessionDeliveries } from "../session-delivery-queue-storage.js";
+import { resetSystemEventsForTest } from "../system-events.js";
+import * as databaseAdmission from "./admission-scope.js";
+import {
+  mixedAgentConnection,
+  mixedAgentPairs,
+  useMixedAgentPair,
+} from "./mixed-agent.conformance.test-support.js";
+
+// mock-isolation: Synthetic model decisions; admission, queue, handoff and the ledger stay real.
+vi.mock("../../agents/embedded-agent-runner/run.js", () => ({ runEmbeddedAgent: vi.fn() }));
+const runEmbeddedAgentMock = vi.mocked(runEmbeddedAgent);
+
+const assertAllowed = databaseAdmission.assertEngineStoreExecutionAllowed;
+expect(threadId).toBe(0);
+databaseAdmission.installDatabaseProcessRole("gateway");
+
+await Promise.all([
+  import("../../auto-reply/dispatch.js"),
+  import("../../auto-reply/reply/get-reply-from-config.runtime.js").then((runtime) =>
+    runtime.prewarmConfigDrivenReplyRuntime(),
+  ),
+]);
+
+describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
+  for (const { stateEngine, agentEngine } of mixedAgentPairs) {
+    describe(`${stateEngine} state, ${agentEngine} agent`, () => {
+      const pair = useMixedAgentPair(stateEngine, agentEngine);
+      const refusedOpens: string[] = [];
+      let sequence = 0;
+      let sessionKey = "";
+      let runId = "";
+      /** The scripted turn itself, without the reply handling around it. */
+      let turn: ContinuationTurnExecutionContext | undefined;
+      let modelTurn: Promise<unknown> | undefined;
+      /** The side effects that really happened. */
+      const effects: string[] = [];
+
+      beforeAll(async () => {
+        const configPath = process.env.OPENCLAW_CONFIG_PATH!;
+        const config = completionConfig(path.join(pair.root, "workspace"));
+        fs.writeFileSync(
+          configPath,
+          JSON.stringify({
+            ...JSON.parse(fs.readFileSync(configPath, "utf8")),
+            ...config,
+            agents: {
+              ...config.agents,
+              defaults: { ...config.agents?.defaults, continuation: { enabled: true } },
+            },
+          }),
+        );
+        resetConfigRuntimeState();
+      });
+      beforeEach(async () => {
+        vi.stubEnv("OPENCLAW_TEST_FAST", "0");
+        vi.spyOn(databaseAdmission, "assertEngineStoreExecutionAllowed").mockImplementation(() => {
+          try {
+            assertAllowed();
+          } catch (error) {
+            refusedOpens.push(new Error("main-thread open", { cause: error }).stack ?? "");
+            throw error;
+          }
+        });
+        setActivePluginRegistry(createEmptyPluginRegistry());
+        const config = await captureRuntimeConfigAsyncReader()();
+        // A Gateway publishes both once, at boot; the reset below drops them between tests.
+        (await prepareBundledDiscoveryMode())();
+        setGatewayPluginMetadataSnapshot(createEmptyPluginMetadataSnapshot(), { config });
+        publishSystemEventStoreConfig(config);
+        setRuntimeConfigSnapshot(config);
+        sessionKey = `agent:main:wake-${++sequence}`;
+        await replaceSessionEntry(
+          { agentId: "main", sessionKey },
+          {
+            sessionId: `wake-${sequence}`,
+            lifecycleRevision: "original",
+            permissionMode: "full",
+            updatedAt: Date.now(),
+          },
+        );
+        await boot();
+      });
+      afterEach(() => {
+        restart();
+        resetPluginRuntimeStateForTest();
+        runEmbeddedAgentMock.mockReset();
+        vi.restoreAllMocks();
+        effects.length = 0;
+        refusedOpens.length = 0;
+        runId = "";
+      });
+
+      function restart() {
+        resetContinuationWakesForTest();
+        resetSystemEventsForTest();
+        resetGatewayWorkAdmission();
+      }
+      const boot = () =>
+        runContinuationCustodyBoot({
+          armedAt: Date.now(),
+          resolveGatewayContext: createLiveGatewayHolder(),
+          whenSubagentRegistryActivated: async () => {},
+        });
+      const observe = <T>(read: () => T) => databaseAdmission.withEngineStoreAdmission(read);
+      const agentRows = (sql: string, ...values: string[]) =>
+        observe(() =>
+          openOpenClawAgentDatabase({ agentId: "main" })
+            .db.prepare(sql)
+            .all(...values),
+        );
+      const adoption = () =>
+        agentRows(
+          "SELECT adopted_turn_run_id, dispatch_state FROM agent_delivery_adoptions WHERE session_key = ?",
+          sessionKey,
+        );
+      const interruptions = () =>
+        agentRows(
+          "SELECT entry_id FROM agent_interrupted_obligations WHERE session_key = ?",
+          sessionKey,
+        );
+      const receipts = (id: string) =>
+        observe(() =>
+          openOpenClawStateDatabase()
+            .db.prepare("SELECT entry_id FROM delivery_adoption_receipts WHERE entry_id = ?")
+            .all(id),
+        );
+      const pending = async () =>
+        (await loadPendingSessionDeliveries(captureOpenClawStateWorkerContext())).filter(
+          (entry) => entry.sessionKey === sessionKey,
+        );
+      const send = (id: string) =>
+        wrapToolWithBeforeToolCallHook(
+          {
+            name: "send_report",
+            label: "send_report",
+            description: "Sends the report",
+            parameters: {},
+            execute: async () => {
+              effects.push(id);
+              return { content: [{ type: "text", text: "sent" }], details: {} };
+            },
+          },
+          { agentId: "main", sessionKey, runId },
+        ).execute(id, { report: id });
+
+      /** Runs the woken turn as the runner does, with `model` in place of the model. */
+      function scriptTurn(steps: { promote: boolean; model: () => Promise<unknown> }) {
+        runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
+          runId = params.runId;
+          await admitModelTurn(params);
+          const run = runWithAdoptedContinuationTurnContext(
+            { agentId: "main", sessionKey, turnRunId: params.runId },
+            async () => {
+              const adopted = expectDefined(getActiveContinuationTurnContext(), "adopted turn");
+              turn = adopted;
+              if (steps.promote) {
+                await promoteActiveContinuationTurn(adopted);
+                params.userTurnTranscriptRecorder?.markSentToProvider?.();
+                markUserTurnInputDispatched(params.userTurnTranscriptRecorder);
+              }
+              await steps.model();
+              await settleActiveContinuationTurn(adopted, { runTerminal: true });
+              return {
+                payloads: [],
+                meta: { durationMs: 1, terminalReply: { disposition: "silent" as const } },
+              };
+            },
+          );
+          modelTurn = Promise.resolve(run);
+          return await run;
+        });
+      }
+
+      async function wake(text: string): Promise<string> {
+        const { deliveryIds } = await enqueueContinuationReturnDeliveries({
+          targetSessionKeys: [sessionKey],
+          text,
+          idempotencyKeyBase: `continuation-return:${sessionKey}`,
+          wakeRecipients: true,
+          childRunId: `child-${sequence}`,
+          recipientAgentIds: new Map([[sessionKey, "main"]]),
+          ownerAgentId: "main",
+        });
+        return expectDefined(deliveryIds[0], "durable return row");
+      }
+
+      it("records the wake's owner, runs its effect once and settles it", async () => {
+        scriptTurn({ promote: true, model: () => send("weekly") });
+        const id = await wake("the report is ready");
+        await settleContinuationWakesForTest();
+        expect(effects).toEqual(["weekly"]);
+        expect(adoption()).toEqual([
+          { adopted_turn_run_id: runId, dispatch_state: "sent_completed" },
+        ]);
+        expect(receipts(id)).toHaveLength(1);
+        expect(await pending()).toEqual([]);
+        restart();
+        await boot();
+        expect(await pending()).toEqual([]);
+        expect(interruptions()).toEqual([]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("hands the wake on once when the Gateway died before the model saw it", async () => {
+        let end: (() => void) | undefined;
+        const reached = new Promise<void>((resolve) => {
+          scriptTurn({
+            promote: false,
+            model: () => {
+              resolve();
+              return new Promise<void>((_resolve, reject) => {
+                end = () => reject(new Error("the old Gateway is gone"));
+              });
+            },
+          });
+        });
+        const id = await wake("the report is ready");
+        const oldWake = settleContinuationWakesForTest();
+        await reached;
+        expect(adoption()).toEqual([{ adopted_turn_run_id: runId, dispatch_state: "not_sent" }]);
+        restart();
+        await boot();
+        restart();
+        await boot();
+        expect(await pending()).toMatchObject([
+          { idempotencyKey: `carry:${id}`, text: "the report is ready" },
+        ]);
+        expect(interruptions()).toEqual([]);
+        // This process outlives the crash it plays, so let the old turn go before the next test.
+        end?.();
+        await oldWake;
+        expect(effects).toEqual([]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("never repeats a turn the model saw, and stops what is left of it", async () => {
+        let late: (() => void) | undefined;
+        const reached = new Promise<void>((resolve) => {
+          scriptTurn({
+            promote: true,
+            model: async () => {
+              await send("first");
+              await new Promise<void>((resume) => {
+                late = resume;
+                resolve();
+              });
+              await send("second");
+            },
+          });
+        });
+        const id = await wake("the report is ready");
+        const oldWake = settleContinuationWakesForTest();
+        await reached;
+        restart();
+        await boot();
+        expect(await pending()).toEqual([]);
+        expect(interruptions()).toHaveLength(1);
+        expect(adoption()).toMatchObject([{ dispatch_state: "interrupted_open" }]);
+
+        late?.();
+        await expect(modelTurn).rejects.toThrow("turn_fenced");
+        expect(effects).toEqual(["first"]);
+        await expect(
+          runWithContinuationTurnContext(expectDefined(turn, "adopted turn"), () =>
+            appendSessionTranscriptNote(
+              {
+                agentId: "main",
+                sessionKey,
+                sessionId: `wake-${sequence}`,
+                storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+              },
+              {
+                role: "user",
+                content: [{ type: "text", text: "late" }],
+                timestamp: Date.now(),
+              },
+            ),
+          ),
+        ).rejects.toThrow("turn_fenced");
+
+        // The owner may still ask for it again: one replacement, however often they ask.
+        if (continuationLedgerNeedsWorker()) {
+          const auth = { callerPrincipalId: null, isOperatorAdmin: true };
+          for (const status of ["re_elected", "already_re_elected"]) {
+            await expect(
+              reelectInterruptedObligationInWorker(
+                { agentId: "main" },
+                { entryId: id, auth, now: Date.now() },
+              ),
+            ).resolves.toMatchObject({ status });
+          }
+          expect(await pending()).toMatchObject([{ idempotencyKey: `reelect:${id}` }]);
+        }
+        await oldWake;
+        expect(refusedOpens).toEqual([]);
+      });
+    });
+  }
+});

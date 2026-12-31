@@ -32,15 +32,17 @@ import {
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
 import {
-  acquireAgentDeliveryLease,
-  commitDeliveryAdoptionInAgentDatabase,
+  adoptContinuationWakesInWorker,
+  continuationLedgerNeedsWorker,
+} from "../../state/continuation-ledger-store.js";
+import {
+  adoptWakeDeliveriesInAgentDatabase,
   projectDeliveryAdoptionToStateDatabase,
+  readSessionOwnerHead,
 } from "../../state/continuation-lineage-adoption.js";
 import { getActiveGatewayContinuationBootEpoch } from "../../state/continuation-settlement-boot.js";
-import { agentEngineInput } from "../../state/openclaw-agent-db-engine.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
-import { stateEngineInput } from "../../state/openclaw-state-db-engine-input.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
 import { resolveOpenClawStateSqlitePath } from "../../state/openclaw-state-db.paths.js";
 import type { ContinuationTrigger } from "../get-reply-options.types.js";
@@ -337,7 +339,7 @@ async function handOffContinuationWake(wake: PendingWake): Promise<"settled" | "
                 traceparent: occurrences.find((event) => event.traceparent)?.traceparent,
                 log: (message) => log.warn(message),
               });
-              const adoptedIds = recordWakeAdoptionReceipts({
+              const adoptedIds = await recordWakeAdoptionReceipts({
                 agentId: wake.agentId,
                 sessionKey: wake.sessionKey,
                 sessionId: admitted?.sessionId ?? entry?.sessionId,
@@ -390,113 +392,79 @@ async function handOffContinuationWake(wake: PendingWake): Promise<"settled" | "
 
 /**
  * Record canonical single-agent-DB adoption receipts for wakes when an agent store exists.
- * Returns null when no SQLite store can hold a receipt (PostgreSQL, or tests); otherwise returns the
- * exact set of ackIds whose canonical adoption committed under the RECEIVING runId.
- * Any refused lease, missing receivingRunId, adopted:false, or write error excludes the row
- * so it is NEVER acknowledged.
+ * Returns null when no store can hold a receipt (tests); otherwise returns the exact set of ackIds
+ * whose canonical adoption committed under the RECEIVING runId. Any refused lease, missing
+ * receivingRunId, adopted:false, or write error excludes the row so it is NEVER acknowledged.
  */
-function recordWakeAdoptionReceipts(params: {
+async function recordWakeAdoptionReceipts(params: {
   agentId: string;
   sessionKey: string;
   sessionId?: string;
   lifecycleRevision?: string;
   receivingRunId?: string;
   occurrences: readonly SystemEvent[];
-}): Set<string> | null {
-  const dbPath = resolveOpenClawAgentSqlitePath({ agentId: params.agentId, env: process.env });
-  if (agentEngineInput() || stateEngineInput() || !fs.existsSync(dbPath)) {
+}): Promise<Set<string> | null> {
+  const { agentId, sessionKey, sessionId, receivingRunId } = params;
+  const usesWorkers = continuationLedgerNeedsWorker();
+  if (
+    !usesWorkers &&
+    !fs.existsSync(resolveOpenClawAgentSqlitePath({ agentId, env: process.env }))
+  ) {
     return null;
   }
   const adoptedIds = new Set<string>();
-  if (!params.sessionId || !params.receivingRunId) {
+  if (!sessionId || !receivingRunId) {
     log.warn(
-      `[continuation:wake-adoption-missing-receiving-run] session=${params.sessionKey} sessionId=${params.sessionId ?? "none"} runId=${params.receivingRunId ?? "none"}`,
+      `[continuation:wake-adoption-missing-receiving-run] session=${sessionKey} sessionId=${sessionId ?? "none"} runId=${receivingRunId ?? "none"}`,
     );
     return adoptedIds;
   }
+  const adoption = {
+    agentId,
+    sessionKey,
+    sessionId,
+    lifecycleRevision: params.lifecycleRevision ?? "v0",
+    turnRunId: receivingRunId,
+    bootEpoch: getActiveGatewayContinuationBootEpoch() ?? 1,
+    deliveries: params.occurrences.flatMap((event) =>
+      event.sessionDeliveryAckId
+        ? [
+            {
+              entryId: event.sessionDeliveryAckId,
+              text: event.text,
+              recoveryPrincipalId: event.recipientAuthority?.recoveryPrincipalId ?? null,
+              recipientEpoch: event.recipientAuthority?.epoch ?? null,
+            },
+          ]
+        : [],
+    ),
+    now: Date.now(),
+  };
   try {
-    const db = openOpenClawAgentDatabase({ agentId: params.agentId, env: process.env })
-      // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-      .db as DatabaseSync;
-    const stateDbPath = resolveOpenClawStateSqlitePath(process.env);
-    const stateDb = fs.existsSync(stateDbPath)
+    if (usesWorkers) {
+      return await adoptContinuationWakesInWorker({ agentId, env: process.env }, adoption);
+    }
+    // SAFETY: SQLite continuation custody operates only on SQLite database connections.
+    const db = openOpenClawAgentDatabase({ agentId, env: process.env }).db as DatabaseSync;
+    const stateDb = fs.existsSync(resolveOpenClawStateSqlitePath(process.env))
       ? (openOpenClawStateDatabase({ env: process.env }).db as DatabaseSync) // SAFETY: SQLite continuation custody operates only on SQLite database connections.
       : undefined;
-    const headRow = stateDb
-      ? (stateDb
-          .prepare(
-            `SELECT owner_lineage_id, authority_epoch
-             FROM session_owner_heads
-             WHERE agent_id = ? AND session_key = ?`,
-          )
-          // SAFETY: SQLite prepared statement projection matches the declared column list.
-          .get(params.agentId, params.sessionKey) as
-          | { owner_lineage_id: string; authority_epoch: number }
-          | undefined)
-      : undefined;
-    const nodeRow = db
-      .prepare(`SELECT owner_lineage_id FROM session_nodes WHERE session_key = ?`)
-      // SAFETY: SQLite prepared statement projection matches the declared column list.
-      .get(params.sessionKey) as { owner_lineage_id?: string | null } | undefined;
-    const ownerLineageId =
-      headRow?.owner_lineage_id ?? nodeRow?.owner_lineage_id ?? params.sessionId;
-    const authorityEpoch = headRow?.authority_epoch ?? 1;
-    const bootEpoch = getActiveGatewayContinuationBootEpoch() ?? 1;
-    const now = Date.now();
-    const turnRunId = params.receivingRunId;
-
-    for (const event of params.occurrences) {
-      const ackId = event.sessionDeliveryAckId;
-      if (!ackId) {
-        continue;
-      }
-      const lease = acquireAgentDeliveryLease(db, {
-        entryId: ackId,
-        turnRunId,
-        leaseTtlMs: 30_000,
-        now,
-      });
-      if (!lease.acquired) {
-        continue;
-      }
-      const committed = commitDeliveryAdoptionInAgentDatabase(db, {
-        entryId: ackId,
-        rootEntryId: ackId,
-        sourceRecordId: null,
-        originSummaryJson: JSON.stringify({ sessionKey: params.sessionKey }),
-        turnRunId,
-        fencingGeneration: lease.fencingGeneration,
-        bootEpoch,
-        agentId: params.agentId,
-        sessionKey: params.sessionKey,
-        ownerLineageId,
-        recoveryPrincipalId: event.recipientAuthority?.recoveryPrincipalId ?? null,
-        authorityEpoch,
-        adoptedSessionId: params.sessionId,
-        adoptedLifecycleRevision: params.lifecycleRevision ?? "v0",
-        expectedRecipientEpoch: event.recipientAuthority?.epoch ?? null,
-        payloadJson: JSON.stringify({ text: event.text }),
-        now,
-      });
-      if (committed.adopted || committed.reason === "already_adopted") {
-        if (!committed.adopted && committed.reason === "already_adopted") {
-          // Carried not_sent row: bind receiving run as the execution turn of that SAME adoption row
-          // (no second adoption row, no new obligation).
-          db.prepare(
-            `UPDATE agent_delivery_adoptions
-             SET execution_turn_run_id = ?, updated_at = ?
-             WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
-          ).run(turnRunId, now, ackId);
-        }
+    adoptWakeDeliveriesInAgentDatabase(
+      db,
+      {
+        ...adoption,
+        ownerHead: stateDb ? readSessionOwnerHead(stateDb, { agentId, sessionKey }) : undefined,
+      },
+      (entryId) => {
         if (stateDb) {
-          projectDeliveryAdoptionToStateDatabase(db, stateDb, ackId, now);
+          projectDeliveryAdoptionToStateDatabase(db, stateDb, entryId, adoption.now);
         }
-        adoptedIds.add(ackId);
-      }
-    }
+        adoptedIds.add(entryId);
+      },
+    );
   } catch (error) {
     log.warn(
-      `[continuation:wake-adoption-receipt-failed] session=${params.sessionKey} error=${error instanceof Error ? error.message : String(error)}`,
+      `[continuation:wake-adoption-receipt-failed] session=${sessionKey} error=${error instanceof Error ? error.message : String(error)}`,
     );
   }
   return adoptedIds;

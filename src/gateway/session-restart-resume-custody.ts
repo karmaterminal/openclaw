@@ -21,6 +21,7 @@ import {
   subagentRuns,
 } from "../agents/subagents/registry/subagent-registry-memory.js";
 import { mutateSubagentRuns } from "../agents/subagents/registry/subagent-registry-persistence.js";
+import { readStoredSubagentRun } from "../agents/subagents/registry/subagent-registry-read-cache.js";
 import { hasRequesterWakeForRun } from "../agents/subagents/registry/subagent-registry-read.js";
 import { resumeSubagentRun } from "../agents/subagents/registry/subagent-registry.js";
 import type { SubagentRunRecord } from "../agents/subagents/registry/subagent-registry.types.js";
@@ -76,7 +77,6 @@ import {
 } from "../process/gateway-work-admission.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
 import { chatRef } from "../sessions/chat-ref.js";
-import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import { UserProfileNotFoundError } from "../state/user-profiles-schema.js";
 import { GatewayOperatorAccessDeniedError } from "./operator-access-policy.js";
 import { OperatorRefusalError, operatorRefusalText } from "./operator-refusal.js";
@@ -387,31 +387,14 @@ function schedulePersistedLateBracketFollowUpScan(
   timer.unref?.();
 }
 
-function readDurableSubagentBracketResolvedAt(runId: string): number | undefined {
+async function readDurableSubagentBracketResolvedAt(runId: string): Promise<number | undefined> {
   try {
-    const row: unknown = openOpenClawStateDatabase()
-      .db.prepare("SELECT payload_json FROM subagent_runs WHERE run_id = ?")
-      .get(runId);
-    if (!isRecord(row) || typeof row.payload_json !== "string") {
-      return undefined;
-    }
-    const parsed: unknown = JSON.parse(row.payload_json);
-    if (!isRecord(parsed)) {
-      return undefined;
-    }
-    if (typeof parsed.continuationBracketResolvedAt === "number") {
-      return parsed.continuationBracketResolvedAt;
-    }
-    if (
-      isRecord(parsed.parentCompletion) &&
-      typeof parsed.parentCompletion.continuationBracketResolvedAt === "number"
-    ) {
-      return parsed.parentCompletion.continuationBracketResolvedAt;
-    }
+    const run = await readStoredSubagentRun(runId);
+    return run?.continuationBracketResolvedAt;
   } catch {
     // State DB unavailable or subagent_runs missing.
+    return undefined;
   }
-  return undefined;
 }
 
 async function scanCompletedRunsForPersistedLateBracketsDetailed(
@@ -458,9 +441,9 @@ async function scanCompletedRunsForPersistedLateBracketsDetailed(
     }
     inspected += 1;
     lastInspectedRunId = cachedChild.runId;
-    // Read the durable row from SQLite so a warm-registry cache never misses a
+    // Read the durable row so a warm-registry cache never misses a
     // prune-time continuationBracketResolvedAt backfill committed directly in state.db.
-    const durableResolvedAt = readDurableSubagentBracketResolvedAt(cachedChild.runId);
+    const durableResolvedAt = await readDurableSubagentBracketResolvedAt(cachedChild.runId);
     if (durableResolvedAt !== undefined) {
       subagentRuns.set(cachedChild.runId, {
         ...cachedChild,

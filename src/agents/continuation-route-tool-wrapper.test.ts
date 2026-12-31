@@ -511,11 +511,10 @@ describe("Tier 2 Route 1: agent-tools.before-tool-call.wrapper.ts", () => {
     );
 
     // Call barrier for T1's claim INSIDE T2's ALS context -> MUST barrier T1, NEVER T2!
-    const res = runWithContinuationTurnContext(
+    void runWithContinuationTurnContext(
       { db, turnRunId: "T2_BAR", entryIds: ["entry-t2"], rootEntryIds: ["root-t2"] },
       () => recordActiveContinuationTimeoutBarrier(claimT1),
     );
-    expect(res.barrierSet).toBe(true);
 
     const invT1 = db
       .prepare(

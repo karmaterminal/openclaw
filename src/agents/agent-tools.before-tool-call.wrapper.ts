@@ -28,7 +28,9 @@ import { isProvenReadOnlyTool } from "../state/continuation-effect-ledger.js";
 import {
   claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  prepareActiveContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
+  releaseUnstartedContinuationEffect,
 } from "../state/continuation-turn-context.js";
 import { copyBeforeToolCallWrapperMetadata } from "./agent-tool-metadata.js";
 import {
@@ -502,6 +504,16 @@ export function wrapToolWithBeforeToolCallHook(
           const routeClearance = isProvenReadOnlyTool(claimToolName)
             ? undefined
             : await prepareContinuationRouteClearance(routeHint, signal);
+          const continuationEffect = {
+            effectKind: "tool" as const,
+            conflictScopeKey: `tool:${claimToolName}`,
+            payload: { toolName: claimToolName, args: executeParams },
+            routeHint,
+            routeClearance,
+          };
+          const preparedContinuationEffect = isProvenReadOnlyTool(claimToolName)
+            ? undefined
+            : await prepareActiveContinuationEffect(continuationEffect);
           const invoke = () =>
             runWithBoundAgentToolSourceExecutionScope(tool, () => {
               signal?.throwIfAborted();
@@ -522,11 +534,8 @@ export function wrapToolWithBeforeToolCallHook(
               const continuationClaim = isProvenReadOnlyTool(claimToolName)
                 ? undefined
                 : claimActiveContinuationEffect({
-                    effectKind: "tool",
-                    conflictScopeKey: `tool:${claimToolName}`,
-                    payload: { toolName: claimToolName, args: executeParams },
-                    routeHint,
-                    routeClearance,
+                    ...continuationEffect,
+                    prepared: preparedContinuationEffect,
                   });
               recordToolExecutionStarted(toolCallId, ctx?.runId);
               liveness = startToolExecutionLiveness(
@@ -561,20 +570,32 @@ export function wrapToolWithBeforeToolCallHook(
                     : forwardedExecute(...args);
                   return Promise.resolve(runProm).then(
                     (res) => {
-                      completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
-                      return res;
+                      const settled = completeActiveContinuationEffect(
+                        continuationClaim,
+                        "confirmed_succeeded",
+                      );
+                      return settled ? settled.then(() => res) : res;
                     },
                     (err: unknown) => {
-                      recordActiveContinuationTimeoutBarrier(continuationClaim);
+                      const settled = recordActiveContinuationTimeoutBarrier(continuationClaim);
+                      if (settled) {
+                        return settled.then(() => {
+                          throw err;
+                        });
+                      }
                       throw err;
                     },
                   );
                 });
               });
             });
-          result = outcome.ownerDecision
-            ? await invoke()
-            : await runWithGenericToolActionDecision(tool, toolCallId, invoke);
+          try {
+            result = outcome.ownerDecision
+              ? await invoke()
+              : await runWithGenericToolActionDecision(tool, toolCallId, invoke);
+          } finally {
+            await releaseUnstartedContinuationEffect(preparedContinuationEffect);
+          }
         } catch (error) {
           throw hookOptions.protectNetworkErrors !== false &&
             tool.resultContentSource === "network" &&

@@ -35,13 +35,13 @@ import {
 } from "../../shared/async-work-scope.js";
 import { createDeferredCore } from "../../shared/deferred.js";
 import { createStageTimingTracker } from "../../shared/stage-timing.js";
-import {
-  deriveEmbeddedRunTerminalOutcome,
-  promoteAdoptedTurnStagedInputsToUncertain,
-  settleAdoptedContinuationTurnOnFinish,
-} from "../../state/continuation-settlement-boot.js";
+import { deriveEmbeddedRunTerminalOutcome } from "../../state/continuation-settlement-boot.js";
 import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
-import { runWithAdoptedContinuationTurnContext } from "../../state/continuation-turn-context.js";
+import {
+  promoteActiveContinuationTurn,
+  runWithAdoptedContinuationTurnContext,
+  settleActiveContinuationTurn,
+} from "../../state/continuation-turn-context.js";
 import { resolveUserPath } from "../../utils.js";
 import { readRunExecutionGrant } from "../admitted-run-context.js";
 import { narrowToolsAllowToSenderCeiling } from "../agent-command-execution-identity.js";
@@ -168,9 +168,7 @@ export function runEmbeddedAgent(
                 const activeCtx = getActiveContinuationTurnContext();
                 try {
                   if (activeCtx) {
-                    promoteAdoptedTurnStagedInputsToUncertain(activeCtx.db, {
-                      turnRunId: activeCtx.turnRunId,
-                    });
+                    await promoteActiveContinuationTurn(activeCtx);
                   }
                   const res = await runEmbeddedAgentForSession(
                     prepared,
@@ -178,19 +176,12 @@ export function runEmbeddedAgent(
                   );
                   if (activeCtx) {
                     const outcome = deriveEmbeddedRunTerminalOutcome(res);
-                    settleAdoptedContinuationTurnOnFinish(activeCtx.db, {
-                      turnRunId: activeCtx.turnRunId,
-                      runTerminal: outcome.runTerminal,
-                      terminalError: outcome.terminalError,
-                    });
+                    await settleActiveContinuationTurn(activeCtx, outcome);
                   }
                   return res;
                 } catch (err) {
                   if (activeCtx) {
-                    settleAdoptedContinuationTurnOnFinish(activeCtx.db, {
-                      turnRunId: activeCtx.turnRunId,
-                      runTerminal: false,
-                    });
+                    await settleActiveContinuationTurn(activeCtx, { runTerminal: false });
                   }
                   throw err;
                 }

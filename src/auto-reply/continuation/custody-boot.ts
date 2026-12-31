@@ -15,6 +15,12 @@ import type { GatewayContextResolver } from "../../gateway/server-methods/types.
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
+import {
+  continuationLedgerNeedsWorker,
+  fenceContinuationAgentAtBootInWorker,
+  listContinuationLedgerOwners,
+  nextContinuationBootEpochInWorker,
+} from "../../state/continuation-ledger-store.js";
 import { abortAbandonedSessionTransitions } from "../../state/continuation-lineage-adoption.js";
 import {
   allocateGatewayContinuationBootEpoch,
@@ -23,8 +29,8 @@ import {
   failContinuationBootFenceGate,
   reconcilePendingReelectedReplacements,
   runAgentContinuationCustodyBoot,
+  setActiveGatewayContinuationBootEpoch,
 } from "../../state/continuation-settlement-boot.js";
-import { agentEngineInput } from "../../state/openclaw-agent-db-engine.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
 import { runOpenClawAgentWriteAdmissions } from "../../state/openclaw-agent-write-admission.js";
@@ -211,15 +217,14 @@ function hasSqliteStateStore(env: NodeJS.ProcessEnv): boolean {
 }
 
 /**
- * Boots the agent stores under their writer admissions. Adoption is only recorded in SQLite agent
- * stores, so a Gateway with PostgreSQL agent stores has nothing to fence and releases its handoffs. Opening a store on the Gateway thread
+ * Boots the agent stores under their writer admissions. Opening a store on the Gateway thread
  * replaces the handle that an admitted session read pins, so an unadmitted boot fails that turn.
  */
 async function runAdmittedGatewayAgentContinuationCustodyBoot(
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
-  if (agentEngineInput()) {
-    completeContinuationBootFenceGate();
+  if (continuationLedgerNeedsWorker()) {
+    await runWorkerContinuationCustodyBoot(env);
     return;
   }
   let stateDb: DatabaseSync | undefined;
@@ -232,6 +237,16 @@ async function runAdmittedGatewayAgentContinuationCustodyBoot(
     stores.map(({ agentId, dbPath }) => ({ agentId, path: dbPath, env })),
     () => void runGatewayAgentContinuationCustodyBoot(env, stores),
   );
+}
+
+/** The same boot through the workers. The gate opens once every agent database is fenced. */
+async function runWorkerContinuationCustodyBoot(env: NodeJS.ProcessEnv): Promise<void> {
+  const bootEpoch = await nextContinuationBootEpochInWorker(env);
+  setActiveGatewayContinuationBootEpoch(bootEpoch);
+  for (const owner of await listContinuationLedgerOwners(env)) {
+    await fenceContinuationAgentAtBootInWorker(owner, bootEpoch);
+  }
+  completeContinuationBootFenceGate();
 }
 
 /** @internal Directly tested; production calls via runContinuationCustodyBoot. */

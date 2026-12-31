@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { EngineConnection } from "../infra/sql-connection.js";
 
 export type ContinuationRouteBlockKey = {
   agentId: string;
@@ -7,7 +7,7 @@ export type ContinuationRouteBlockKey = {
 };
 
 export function hasContinuationRouteBlock(
-  db: DatabaseSync,
+  db: EngineConnection,
   { agentId, sessionKey, turnRunId }: ContinuationRouteBlockKey,
 ): boolean {
   if (turnRunId) {

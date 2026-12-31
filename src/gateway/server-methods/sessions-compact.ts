@@ -41,12 +41,16 @@ import {
 import { isAcpSessionKey, resolveSessionDispatchKind } from "../../sessions/session-key-utils.js";
 import { recordSessionCompacted } from "../../sessions/session-state-events.js";
 import {
+  beginSessionTransitionInWorker,
+  continuationLedgerNeedsWorker,
+  finishSessionTransitionInWorker,
+} from "../../state/continuation-ledger-store.js";
+import {
   abortSessionTransitionJournal,
   beginSessionTransitionJournal,
   commitSessionTransitionJournal,
   trackOpenSessionTransition,
 } from "../../state/continuation-lineage-adoption.js";
-import { agentEngineInput } from "../../state/openclaw-agent-db-engine.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
 import { deliveryContextFromSession } from "../../utils/delivery-context.read.js";
@@ -399,8 +403,11 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
             agentId: compactAgentId,
             env: process.env,
           });
+          const compactTransitionOwner = continuationLedgerNeedsWorker()
+            ? { agentId: compactAgentId, env: process.env }
+            : undefined;
           const compactTransitionDb =
-            !agentEngineInput() && fs.existsSync(compactAgentDbPath)
+            !compactTransitionOwner && fs.existsSync(compactAgentDbPath)
               ? (openOpenClawAgentDatabase({
                   agentId: compactAgentId,
                   env: process.env,
@@ -410,42 +417,63 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
           let transitionOpen = false;
           let transcriptTrimmed = false;
           const releaseOpenTransition = trackOpenSessionTransition(operationId);
-          if (compactTransitionDb) {
+          const transition = {
+            intentId: operationId,
+            agentId: compactAgentId,
+            sessionKey: target.canonicalKey,
+            kind: "compaction" as const,
+            predecessorSessionId: sessionId,
+            predecessorLifecycleRevision: lifecycleRevision ?? "v0",
+            predecessorRecipientEpoch: null,
+            now: Date.now(),
+          };
+          if (compactTransitionOwner) {
+            try {
+              await beginSessionTransitionInWorker(compactTransitionOwner, transition);
+              transitionOpen = true;
+            } catch {
+              transitionOpen = false;
+            }
+          } else if (compactTransitionDb) {
             try {
               withSqliteDatabaseWriteScope(compactTransitionDb, [target.canonicalKey], () =>
-                beginSessionTransitionJournal(compactTransitionDb, {
-                  intentId: operationId,
-                  agentId: compactAgentId,
-                  sessionKey: target.canonicalKey,
-                  kind: "compaction",
-                  predecessorSessionId: sessionId,
-                  predecessorLifecycleRevision: lifecycleRevision ?? "v0",
-                  predecessorRecipientEpoch: null,
-                  now: Date.now(),
-                }),
+                beginSessionTransitionJournal(compactTransitionDb, transition),
               );
               transitionOpen = true;
             } catch {
               transitionOpen = false;
             }
           }
-          const finishTransitionJournal = (
+          const finishTransitionJournal = async (
             committed: boolean,
             nextSessionId?: string,
             nextLifecycleRevision?: string,
-          ) => {
-            if (!transitionOpen || !compactTransitionDb) {
+          ): Promise<void> => {
+            if (!transitionOpen) {
               return;
             }
             transitionOpen = false;
+            const journal = {
+              intentId: operationId,
+              committedSessionId: nextSessionId ?? sessionId,
+              committedLifecycleRevision: nextLifecycleRevision ?? lifecycleRevision ?? "v0",
+              committedRecipientEpoch: null,
+            };
+            if (compactTransitionOwner) {
+              await finishSessionTransitionInWorker(
+                compactTransitionOwner,
+                committed
+                  ? { committed: true, journal }
+                  : { committed: false, intentId: operationId },
+              );
+              return;
+            }
+            if (!compactTransitionDb) {
+              return;
+            }
             withSqliteDatabaseWriteScope(compactTransitionDb, [target.canonicalKey], () => {
               if (committed) {
-                commitSessionTransitionJournal(compactTransitionDb, {
-                  intentId: operationId,
-                  committedSessionId: nextSessionId ?? sessionId,
-                  committedLifecycleRevision: nextLifecycleRevision ?? lifecycleRevision ?? "v0",
-                  committedRecipientEpoch: null,
-                });
+                commitSessionTransitionJournal(compactTransitionDb, journal);
               } else {
                 abortSessionTransitionJournal(compactTransitionDb, operationId);
               }
@@ -708,17 +736,17 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
             if (result.ok) {
               emitCompacted(result.compacted);
             }
-            finishTransitionJournal(
+            await finishTransitionJournal(
               result.ok && result.compacted,
               expectedEntry.sessionId,
               expectedEntry.lifecycleRevision,
             );
           } catch (compactErr) {
-            finishTransitionJournal(false);
+            await finishTransitionJournal(false);
             throw compactErr;
           } finally {
             try {
-              finishTransitionJournal(transcriptTrimmed);
+              await finishTransitionJournal(transcriptTrimmed);
             } finally {
               releaseOpenTransition();
             }

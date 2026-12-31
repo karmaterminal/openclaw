@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 
 export type InterruptedObligationDimension =
@@ -17,7 +17,7 @@ export type AcquireLeaseResult = {
 };
 
 export function acquireAgentDeliveryLease(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     entryId: string;
     turnRunId: string;
@@ -100,7 +100,7 @@ export type CommitDeliveryAdoptionResult =
     };
 
 export function commitDeliveryAdoptionInAgentDatabase(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: CommitDeliveryAdoptionParams,
 ): CommitDeliveryAdoptionResult {
   return runSqliteImmediateTransactionSync(db, () => {
@@ -219,36 +219,55 @@ export function commitDeliveryAdoptionInAgentDatabase(
   });
 }
 
+export type DeliveryAdoptionReceipt = {
+  entry_id: string;
+  agent_id: string;
+  session_key: string;
+  owner_lineage_id: string;
+  authority_epoch: number;
+  adopted_session_id: string;
+  adopted_lifecycle_revision: string;
+  adopted_turn_run_id: string;
+  adopted_at: number;
+};
+
 export function projectDeliveryAdoptionToStateDatabase(
-  agentDb: DatabaseSync,
-  stateDb: DatabaseSync,
+  agentDb: EngineConnection,
+  stateDb: EngineConnection,
   entryId: string,
   now: number,
 ): boolean {
-  const row = agentDb
-    .prepare(
-      `SELECT entry_id, agent_id, session_key, owner_lineage_id, authority_epoch,
-              adopted_session_id, adopted_lifecycle_revision, adopted_turn_run_id, adopted_at
-       FROM agent_delivery_adoptions
-       WHERE entry_id = ?`,
-    )
-    // SAFETY: SQLite prepared statement projection matches the declared column list.
-    .get(entryId) as
-    | {
-        entry_id: string;
-        agent_id: string;
-        session_key: string;
-        owner_lineage_id: string;
-        authority_epoch: number;
-        adopted_session_id: string;
-        adopted_lifecycle_revision: string;
-        adopted_turn_run_id: string;
-        adopted_at: number;
-      }
-    | undefined;
+  const row = readDeliveryAdoption(agentDb, entryId);
   if (!row) {
     return false;
   }
+  writeDeliveryAdoptionReceipt(stateDb, row, now);
+  return true;
+}
+
+export function readDeliveryAdoption(
+  agentDb: EngineConnection,
+  entryId: string,
+): DeliveryAdoptionReceipt | undefined {
+  return (
+    agentDb
+      .prepare(
+        `SELECT entry_id, agent_id, session_key, owner_lineage_id, authority_epoch,
+              adopted_session_id, adopted_lifecycle_revision, adopted_turn_run_id, adopted_at
+       FROM agent_delivery_adoptions
+       WHERE entry_id = ?`,
+      )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(entryId) as DeliveryAdoptionReceipt | undefined
+  );
+}
+
+/** The first receipt wins; writing it again changes nothing. */
+export function writeDeliveryAdoptionReceipt(
+  stateDb: EngineConnection,
+  row: DeliveryAdoptionReceipt,
+  now: number,
+): void {
   runSqliteImmediateTransactionSync(stateDb, () => {
     stateDb
       .prepare(
@@ -270,11 +289,99 @@ export function projectDeliveryAdoptionToStateDatabase(
         row.adopted_at || now,
       );
   });
-  return true;
+}
+
+export type SessionOwnerHead = { owner_lineage_id: string; authority_epoch: number };
+
+export function readSessionOwnerHead(
+  stateDb: EngineConnection,
+  params: { agentId: string; sessionKey: string },
+): SessionOwnerHead | undefined {
+  return (
+    stateDb
+      .prepare(
+        `SELECT owner_lineage_id, authority_epoch
+         FROM session_owner_heads
+         WHERE agent_id = ? AND session_key = ?`,
+      )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(params.agentId, params.sessionKey) as SessionOwnerHead | undefined
+  );
+}
+
+export type WakeDeliveryAdoption = {
+  agentId: string;
+  sessionKey: string;
+  sessionId: string;
+  lifecycleRevision: string;
+  turnRunId: string;
+  bootEpoch: number;
+  ownerHead: SessionOwnerHead | undefined;
+  deliveries: ReadonlyArray<{
+    entryId: string;
+    text: string;
+    recoveryPrincipalId: string | null;
+    recipientEpoch: string | null;
+  }>;
+  now: number;
+};
+
+/**
+ * Adopts each wake under its RECEIVING turn and reports the ones that turn now owns. A refused
+ * lease or head excludes the wake, so its row is never acknowledged.
+ */
+export function adoptWakeDeliveriesInAgentDatabase(
+  db: EngineConnection,
+  params: WakeDeliveryAdoption,
+  onAdopted: (entryId: string) => void,
+): void {
+  const { agentId, sessionKey, sessionId, turnRunId, ownerHead, now } = params;
+  const nodeRow = db
+    .prepare(`SELECT owner_lineage_id FROM session_nodes WHERE session_key = ?`)
+    // SAFETY: SQLite prepared statement projection matches the declared column list.
+    .get(sessionKey) as { owner_lineage_id?: string | null } | undefined;
+  for (const { entryId, text, recoveryPrincipalId, recipientEpoch } of params.deliveries) {
+    const lease = acquireAgentDeliveryLease(db, { entryId, turnRunId, leaseTtlMs: 30_000, now });
+    if (!lease.acquired) {
+      continue;
+    }
+    const committed = commitDeliveryAdoptionInAgentDatabase(db, {
+      entryId,
+      rootEntryId: entryId,
+      sourceRecordId: null,
+      originSummaryJson: JSON.stringify({ sessionKey }),
+      turnRunId,
+      fencingGeneration: lease.fencingGeneration,
+      bootEpoch: params.bootEpoch,
+      agentId,
+      sessionKey,
+      ownerLineageId: ownerHead?.owner_lineage_id ?? nodeRow?.owner_lineage_id ?? sessionId,
+      recoveryPrincipalId,
+      authorityEpoch: ownerHead?.authority_epoch ?? 1,
+      adoptedSessionId: sessionId,
+      adoptedLifecycleRevision: params.lifecycleRevision,
+      expectedRecipientEpoch: recipientEpoch,
+      payloadJson: JSON.stringify({ text }),
+      now,
+    });
+    if (!committed.adopted && committed.reason !== "already_adopted") {
+      continue;
+    }
+    if (!committed.adopted) {
+      // Carried not_sent row: bind receiving run as the execution turn of that SAME adoption row
+      // (no second adoption row, no new obligation).
+      db.prepare(
+        `UPDATE agent_delivery_adoptions
+         SET execution_turn_run_id = ?, updated_at = ?
+         WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
+      ).run(turnRunId, now, entryId);
+    }
+    onAdopted(entryId);
+  }
 }
 
 export function recordInterruptedObligationWithDimensions(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     entryId: string;
     sourceRecordId: string | null;
@@ -370,14 +477,22 @@ export function trackOpenSessionTransition(intentId: string): () => void {
   return () => void openTransitionIntents.delete(intentId);
 }
 
-export function abortAbandonedSessionTransitions(db: DatabaseSync): void {
+export function listOpenSessionTransitions(): string[] {
+  return [...openTransitionIntents];
+}
+
+/** Only the Gateway thread knows which transitions are open, so a worker is told. */
+export function abortAbandonedSessionTransitions(
+  db: EngineConnection,
+  openIntents: readonly string[] = listOpenSessionTransitions(),
+): void {
   runSqliteImmediateTransactionSync(db, () => {
     const pending = db
       .prepare(`SELECT intent_id FROM session_transition_journal WHERE status = 'pending'`)
       // SAFETY: SQLite prepared statement projection matches the declared column list.
       .all() as Array<{ intent_id: string }>;
     for (const { intent_id: intentId } of pending) {
-      if (!openTransitionIntents.has(intentId)) {
+      if (!openIntents.includes(intentId)) {
         abortSessionTransitionJournal(db, intentId);
       }
     }
@@ -385,7 +500,7 @@ export function abortAbandonedSessionTransitions(db: DatabaseSync): void {
 }
 
 export function beginSessionTransitionJournal(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     intentId: string;
     agentId: string;
@@ -418,7 +533,7 @@ export function beginSessionTransitionJournal(
 }
 
 export function commitSessionTransitionJournal(
-  db: DatabaseSync,
+  db: EngineConnection,
   params: {
     intentId: string;
     committedSessionId: string;
@@ -446,7 +561,7 @@ export function commitSessionTransitionJournal(
   });
 }
 
-export function abortSessionTransitionJournal(db: DatabaseSync, intentId: string): boolean {
+export function abortSessionTransitionJournal(db: EngineConnection, intentId: string): boolean {
   return runSqliteImmediateTransactionSync(db, () => {
     const res = db
       .prepare(

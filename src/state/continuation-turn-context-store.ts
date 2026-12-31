@@ -1,8 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { DatabaseSync } from "node:sqlite";
+import type { ContinuationLedgerOwner } from "./continuation-ledger-store.js";
 
 export type ContinuationTurnExecutionContext = {
-  db: DatabaseSync;
+  /** The agent's SQLite store. Absent when the ledger is reached through the agent's worker. */
+  db?: DatabaseSync;
+  /** Set instead of `db`: whose worker owns the ledger, and what this Gateway knows of the turn. */
+  worker?: { owner: ContinuationLedgerOwner; fenced: boolean };
   turnRunId: string;
   entryIds: readonly string[];
   rootEntryIds: readonly string[];

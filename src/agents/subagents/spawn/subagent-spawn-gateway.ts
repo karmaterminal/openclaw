@@ -20,8 +20,8 @@ import { getActiveAgentRunDelegatedAuthority } from "../../../infra/agent-run-re
 import { getPluginRuntimeGatewayRequestScope } from "../../../plugins/runtime/gateway-request-scope.js";
 import { monotonicNow } from "../../../shared/monotonic-time.js";
 import {
-  claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  openContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
 } from "../../../state/continuation-turn-context.js";
 import { captureRequesterOrigin, requesterCreatorProfileId } from "../../requester-origin.js";
@@ -126,7 +126,7 @@ async function dispatchSubagentGateway(
   const gatewayCaller = getGatewayToolCallerIdentity();
   const continuationClaim =
     params.method === "agent"
-      ? claimActiveContinuationEffect({
+      ? await openContinuationEffect({
           effectKind: "child_spawn",
           conflictScopeKey: `subagent:${typeof params.params.sessionKey === "string" ? params.params.sessionKey : ""}`,
           payload: {
@@ -151,12 +151,12 @@ async function dispatchSubagentGateway(
       leastPrivilegeScopes,
       allowModelOverride,
       gatewayCaller,
-    }).then((result) => {
-      completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
+    }).then(async (result) => {
+      await completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
       return result;
     });
   } catch (err) {
-    recordActiveContinuationTimeoutBarrier(continuationClaim);
+    await recordActiveContinuationTimeoutBarrier(continuationClaim);
     throw err;
   }
 }

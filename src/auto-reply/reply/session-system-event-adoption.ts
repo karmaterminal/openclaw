@@ -10,9 +10,10 @@ import {
 import { resolveSystemEventQueueKey } from "../../infra/system-event-ownership.js";
 import { consumeSelectedSystemEventEntries, type SystemEvent } from "../../infra/system-events.js";
 import {
-  claimActiveContinuationEffect,
   completeActiveContinuationEffect,
+  openContinuationEffect,
   recordActiveContinuationTimeoutBarrier,
+  type ContinuationEffectClaim,
 } from "../../state/continuation-turn-context.js";
 import { captureContinuationQueueContext } from "../continuation/queue-context.js";
 import {
@@ -97,19 +98,19 @@ async function acknowledgePersistedManagedSystemEvents(params: {
     if (!delivery.adoptedWithoutReceipt && !adoptedIds.has(delivery.id)) {
       continue;
     }
-    let continuationClaim: ReturnType<typeof claimActiveContinuationEffect>;
+    let continuationClaim: ContinuationEffectClaim | undefined;
     try {
       if (delivery.adoptedWithoutReceipt) {
-        continuationClaim = claimActiveContinuationEffect({
+        continuationClaim = await openContinuationEffect({
           effectKind: "channel_egress",
           conflictScopeKey: `adopted-without-receipt:${delivery.id}`,
           payload: { deliveryId: delivery.id, adoptedWithoutReceipt: true },
         });
       }
       await delivery.acknowledge();
-      completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
+      await completeActiveContinuationEffect(continuationClaim, "confirmed_succeeded");
     } catch (error) {
-      recordActiveContinuationTimeoutBarrier(continuationClaim);
+      await recordActiveContinuationTimeoutBarrier(continuationClaim);
       firstError ??= toErrorObject(error, "Managed session delivery acknowledgement failed");
     }
   }

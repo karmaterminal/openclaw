@@ -16,6 +16,7 @@ import {
 } from "../../../state/openclaw-state-db-readonly.js";
 import { resolveOpenClawStateSqlitePath } from "../../../state/openclaw-state-db.paths.js";
 import type { OpenClawStateReadCommand } from "../../../state/openclaw-state-read.types.js";
+import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import {
   captureOpenClawStateReadContext,
   type OpenClawStateReadContext,
@@ -331,6 +332,16 @@ export async function readFullSubagentRuns(
     throw new Error("Unexpected subagent registry read result");
   }
   return reply.runs;
+}
+
+/** One run as its stored row has it now, past every cache. Undefined when it has none. */
+export async function readStoredSubagentRun(runId: string): Promise<SubagentRunRecord | undefined> {
+  const runs = await readFullSubagentRuns(
+    captureOpenClawStateWorkerContext(),
+    { kind: "ids", runIds: [runId] },
+    { current: true },
+  );
+  return runs.get(runId);
 }
 
 export async function prepareSubagentRunsCache<T extends SubagentRunReadRecord>(
