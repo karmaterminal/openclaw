@@ -169,6 +169,7 @@ export async function holdUnmarkedQueuedDelivery(params: {
     task: entry.task,
     sessionKey: entry.sessionKey,
     ...(agentId ? { agentId } : {}),
+    files: { kept: entry.attachments?.length ?? 0 },
   });
   const enqueued = await enqueueSessionDeliveryWithStatus(notice, queueContext);
   await holdSessionDeliveryNotice(entry.id, queueContext);

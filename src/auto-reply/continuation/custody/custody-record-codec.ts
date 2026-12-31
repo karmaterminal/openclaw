@@ -66,6 +66,24 @@ export function isHeldContinuationQuarantine(record: ContinuationRecord): boolea
   );
 }
 
+/**
+ * The attachment a held record still owns. The table lets only a live row name one in its own
+ * column, so a hold names it in its state; the file stays until the hold ends.
+ */
+export function readHeldAttachmentId(record: ContinuationRecord): string | undefined {
+  if (!isHeldContinuationQuarantine(record)) {
+    return undefined;
+  }
+  try {
+    const state: unknown = JSON.parse(record.stateJson);
+    return isRecord(state) && typeof state.attachmentId === "string"
+      ? state.attachmentId
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isTerminalContinuationStatus(status: ContinuationRecordStatus): boolean {
   return status === "succeeded" || status === "failed" || status === "cancelled";
 }

@@ -37,6 +37,42 @@ export function hasOperatorToolGatewayAuthority(): boolean {
   return Boolean(admitted || hasOperatorToolSource(direct) || scopedOperator);
 }
 
+/**
+ * Whether this invocation is provably the Gateway's own work, with no person signed in behind it.
+ * No authority is not that proof: a revoked or closed sign-in yields none either. Only the Gateway
+ * makes synthetic clients, and it copies a person's facts onto the ones it derives from theirs, so
+ * a synthetic client with none of them is its own. Any other client is somebody's connection.
+ */
+export function isGatewayOwnInvocation(): boolean {
+  const caller = getGatewayToolCallerIdentity();
+  const direct = readOperatorToolGatewayAuthority();
+  if (
+    caller?.operatorAuthority ||
+    caller?.requesterOrigin?.operatorProfileId ||
+    direct?.authenticatedUserProfile ||
+    hasOperatorToolSource(direct)
+  ) {
+    return false;
+  }
+  const client = getPluginRuntimeGatewayRequestScope()?.client;
+  if (!client) {
+    return true;
+  }
+  const { internal } = client;
+  return (
+    internal?.syntheticClient === true &&
+    internal.operatorRoleActor?.kind !== "operator" &&
+    internal.authenticatedOperator !== true &&
+    !internal.operatorRunAuthority &&
+    !internal.operatorAccessAuthority &&
+    !internal.openclawIdPrincipal &&
+    !internal.remoteIngressPrincipal &&
+    !internal.scheduledRequesterCeiling &&
+    !client.authenticatedUserProfile &&
+    !client.authenticatedUserId
+  );
+}
+
 export function readOperatorToolRunAuthority(): AdmittedRunOperatorAuthority | undefined {
   return (
     getGatewayToolCallerIdentity()?.operatorAuthority ??

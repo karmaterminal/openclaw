@@ -49,6 +49,7 @@ type PostCompactionStageOptions = {
   recordId?: string;
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+  electingOperatorProfileId?: string;
   /** Staging an earlier election again: it keeps what that record was accepted under. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
 };
@@ -83,6 +84,7 @@ export async function stagePostCompactionCustodyDelegate(
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
     ...(options.recordId ? { recordId: options.recordId } : {}),
     electingOperatorAuthority: options.electingOperatorAuthority,
+    electingOperatorProfileId: options.electingOperatorProfileId,
     ...(options.replaces ? { replaces: options.replaces } : {}),
   });
 }
@@ -190,12 +192,12 @@ export async function claimStagedPostCompactionDelegates(
 ): Promise<PendingContinuationDelegate[]> {
   const delegates: PendingContinuationDelegate[] = [];
   for (const record of await listQueuedPostCompactionFlows(sessionKey)) {
-    if (!(await decodeDelegateFlow(record))) {
-      await rejectCorruptDelegateFlow(record, { kind: "post-compaction", sessionKey });
-      continue;
-    }
     if (isUnmarkedDelegateRecord(record)) {
       await holdUnmarkedDelegate(record);
+      continue;
+    }
+    if (!(await decodeDelegateFlow(record))) {
+      await rejectCorruptDelegateFlow(record, { kind: "post-compaction", sessionKey });
       continue;
     }
     const releasedAt = Date.now();
@@ -248,6 +250,10 @@ export async function listRecoverableStagedPostCompactionDelegates(options?: {
     ) {
       continue;
     }
+    if (isUnmarkedDelegateRecord(record) && !isAwaitingNextCompactionDelegateFlow(record)) {
+      await holdUnmarkedDelegate(record);
+      continue;
+    }
     const delegate = await decodeDelegateFlow(record);
     if (!delegate) {
       await rejectCorruptDelegateFlow(record, {
@@ -257,10 +263,6 @@ export async function listRecoverableStagedPostCompactionDelegates(options?: {
       continue;
     }
     if (isAwaitingNextCompactionDelegateFlow(record)) {
-      continue;
-    }
-    if (isUnmarkedDelegateRecord(record)) {
-      await holdUnmarkedDelegate(record);
       continue;
     }
     recoverable.push({ sessionKey: record.ownerSessionKey, delegate });

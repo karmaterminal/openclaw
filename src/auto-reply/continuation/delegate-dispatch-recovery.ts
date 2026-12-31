@@ -1,5 +1,6 @@
 /** Stateless startup recovery for continuation delegates (RFC §5.4.4, §4.4). */
 
+import { getGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";
 import { getRuntimeConfig } from "../../config/config.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { updateSessionEntry } from "../../config/sessions/session-accessor.js";
@@ -8,6 +9,7 @@ import { readSessionEntryWithOwnerAbsenceInWorker } from "../../config/sessions/
 import type { SessionEntry } from "../../config/sessions/types.js";
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-events.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { getPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../sessions/session-key-utils.js";
 import { deliveryContextFromSession } from "../../utils/delivery-context.read.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
@@ -35,6 +37,7 @@ import {
   reconcileContinuationDelegateAttachmentCustody,
 } from "./delegate-store.js";
 import { formatDelegateTaskForSystemEvent } from "./delegate-system-event.js";
+import { listUnmarkedQueuedDelegates } from "./delegate-unmarked-hold.js";
 import { rejectPostCompactionDelegate } from "./post-compaction-rejection.js";
 import {
   classifyPostCompactionDelegateAge,
@@ -172,9 +175,13 @@ export async function rearmPendingContinuationDelegates(params: {
         includeLive: true,
       })
     ).length > 0;
-  const fireAt = claimed
-    ? Math.min(earliestQueuedDueAt ?? Infinity, Date.now() + ABORTED_CLAIM_REARM_MS)
-    : earliestQueuedDueAt;
+  // A dispatch holds what cannot say whose authority it was accepted under, due or not.
+  const unmarked = (await listUnmarkedQueuedDelegates(sessionKey)).length > 0;
+  const fireAt = unmarked
+    ? Date.now()
+    : claimed
+      ? Math.min(earliestQueuedDueAt ?? Infinity, Date.now() + ABORTED_CLAIM_REARM_MS)
+      : earliestQueuedDueAt;
   if (fireAt === undefined) {
     return;
   }
@@ -183,7 +190,12 @@ export async function rearmPendingContinuationDelegates(params: {
     fireAt,
     {
       chainState: loadContinuationChainState(entry),
-      ctx: { sessionKey },
+      ctx: {
+        sessionKey,
+        resolveGatewayContext:
+          getPluginRuntimeGatewayRequestScope()?.resolveGatewayContext ??
+          getGatewayToolCallerIdentity()?.gatewayContextResolver,
+      },
       maxChainLength: resolveContinuationRuntimeConfig().maxChainLength,
       applyDelegateChainTokensFold: true,
       ...sessionRowChainState(sessionKey, storePath, entry),

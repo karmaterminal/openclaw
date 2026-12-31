@@ -80,6 +80,12 @@ export async function handleContinuationSignal(context: {
   // re-applied at release time inside dispatchPostCompactionDelegates, and
   // the tool form also skips the bracket cap-gate.
   const continuationRuntimeConfig = resolveLiveContinuationRuntimeConfig(cfg);
+  // The run remembers whose it was even when their authority did not come with it.
+  const elector = {
+    electingOperatorAuthority: followupRun.operatorAuthority,
+    electingOperatorProfileId:
+      followupRun.run.requesterOrigin?.operatorProfileId ?? followupRun.run.operatorProfileId,
+  };
   if (
     continuationRuntimeConfig.enabled &&
     effectiveContinuationSignal &&
@@ -109,9 +115,7 @@ export async function handleContinuationSignal(context: {
         : {}),
       ...(effectiveContinuationSignal.model ? { model: effectiveContinuationSignal.model } : {}),
     };
-    await stagePostCompactionDelegate(sessionKey, stagedDelegate, {
-      electingOperatorAuthority: followupRun.operatorAuthority,
-    });
+    await stagePostCompactionDelegate(sessionKey, stagedDelegate, elector);
     const taskEcho = formatDelegateEchoForSystemEvent(effectiveContinuationSignal.task);
     enqueueSystemEvent(
       `[continuation:delegate-staged-post-compaction] Bracket delegate staged for post-compaction release: ${taskEcho}`,
@@ -276,7 +280,7 @@ export async function handleContinuationSignal(context: {
                   ? { model: effectiveContinuationSignal.model }
                   : {}),
               },
-              { electingOperatorAuthority: followupRun.operatorAuthority },
+              elector,
             );
             try {
               await saved;

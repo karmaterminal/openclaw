@@ -10,31 +10,33 @@
  *
  * Every new record says under what it was accepted, in the same stored value:
  *   - a Gateway operator's source: restored as above;
- *   - `ordinary`: no person's authority was involved, so it dispatches under the agent's policy;
+ *   - `ordinary`: provably no person was behind it, so it dispatches under the agent's policy;
  *   - `owner-bound`: accepted on a person's authority that only this process can vouch for (a
  *     channel command owner, for one). It dispatches while that authority is held here and is
- *     refused once it is gone; no part of it is saved.
+ *     refused once it is gone; no part of it is saved. A person whose authority came back empty
+ *     (revoked, closed, or never bound) is saved like this too, with nothing held.
  * A record with no value predates the distinction. It is held, never guessed to be ordinary
  * (delegate-unmarked-hold.ts).
  *
  * A Gateway that cannot answer yet has not refused anything: the same delegate stays queued
- * and retries on the dispatch hedge, and the grant's expiry is what ends that wait.
+ * and retries on the dispatch hedge, and the grant's expiry is what ends that wait. That holds
+ * for a Gateway that is not there, one that was replaced meanwhile, and one that says to retry.
  */
 
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
-import { captureAmbientGatewayOperatorAuthority } from "../../gateway/operator-invocation-authority.js";
+import {
+  captureAmbientGatewayOperatorAuthority,
+  isGatewayOwnInvocation,
+} from "../../gateway/operator-invocation-authority.js";
 import { decodeQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 import { captureQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
 import { restoreGatewayQueuedOperatorRecovery } from "../../gateway/operator-run-recovery.js";
 import type { GatewayContextResolver } from "../../gateway/server-methods/types.js";
 import { GatewayDispatchUnavailableError } from "../../infra/restart-recovery-errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
-import {
-  getInProcessGatewayRequestContext,
-  getPluginRuntimeGatewayRequestScope,
-} from "../../plugins/runtime/gateway-request-scope.js";
+import { getPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
@@ -86,6 +88,11 @@ export function isRetryableDelegateGrantFailure(error: unknown): boolean {
   return error instanceof GatewayDispatchUnavailableError && error.retryable;
 }
 
+/** No answer about the grant either way, so the delegate waits for one. */
+function gatewayNotReady(): Error {
+  return new GatewayDispatchUnavailableError("a continuation delegate's grant", true);
+}
+
 function grantRefused(reason: string, cause?: unknown): Error {
   const detail = cause instanceof Error ? `: ${cause.message}` : "";
   return new Error(`Continuation delegate operator dispatch grant ${reason}${detail}.`, {
@@ -108,6 +115,8 @@ export async function captureContinuationDelegateDispatchGrant(params: {
   dueAt: number;
   controller: "pending" | "post-compaction";
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+  /** The person the electing run was admitted for, whether or not their authority is still there. */
+  electingOperatorProfileId?: string;
   /** The electing run; a finished child answers for its requester when no authority is live. */
   originRunId?: string;
 }): Promise<CapturedDelegateDispatchGrant> {
@@ -134,10 +143,10 @@ export async function captureContinuationDelegateDispatchGrant(params: {
       : params.originRunId
         ? subagentRuns.get(params.originRunId)?.requesterOperatorSource
         : undefined;
-    if (!source) {
+    if (!source && !params.electingOperatorProfileId && isGatewayOwnInvocation()) {
       return { grant: mark("ordinary") };
     }
-    if (source.kind === "gateway") {
+    if (source?.kind === "gateway") {
       // A staged delegate has no due time to bound a grant with, so its operator is recorded but
       // not restored; it is released as it was before records carried a basis.
       return {
@@ -153,7 +162,8 @@ export async function captureContinuationDelegateDispatchGrant(params: {
     }
     // Channel principals are bound to their channel turn, not to a Gateway connection, and a
     // source the recovery owner cannot retain cannot be checked again. Neither outlives this
-    // process.
+    // process. A person with no authority left has nothing to hold: the election is saved, so its
+    // session is told once when it comes due, and it never starts.
     log.info(
       `[continuation:delegate-owner-bound] session=${params.ownerSessionKey} dispatches only while its authority is held by this process`,
     );
@@ -208,11 +218,14 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
   if (Date.now() > grant.expiresAt) {
     throw grantRefused("expired");
   }
-  const resolveGatewayContext =
-    getPluginRuntimeGatewayRequestScope()?.resolveGatewayContext ?? params.resolveGatewayContext;
-  const context = getInProcessGatewayRequestContext(resolveGatewayContext);
+  // A timer keeps the scope it was armed in, whose Gateway may since have been replaced.
+  const resolveGatewayContext = [
+    getPluginRuntimeGatewayRequestScope()?.resolveGatewayContext,
+    params.resolveGatewayContext,
+  ].find((resolve) => resolve?.());
+  const context = resolveGatewayContext?.();
   if (!resolveGatewayContext || !context) {
-    throw grantRefused("has no Gateway to restore it");
+    throw gatewayNotReady();
   }
   let restored: Awaited<ReturnType<typeof restoreGatewayQueuedOperatorRecovery>>;
   try {
@@ -223,7 +236,7 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
       context,
       assertCurrent: () => {
         if (resolveGatewayContext() !== context) {
-          throw new Error("the Gateway instance changed");
+          throw gatewayNotReady();
         }
       },
     });

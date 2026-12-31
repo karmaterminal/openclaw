@@ -10,6 +10,7 @@ import type { OpenClawStateDatabase } from "../../../state/openclaw-state-db-con
 import {
   CONTINUATION_QUARANTINE_HOLD_ENDED_AT,
   isHeldContinuationQuarantine,
+  readHeldAttachmentId,
 } from "./custody-record-codec.js";
 import {
   casCheck,
@@ -132,7 +133,8 @@ export function quarantineContinuationRecordInDatabase(
 
 /**
  * Hold a delegate that never started: it leaves the live set, so it takes no slot and dispatches
- * nowhere, and it keeps its task until someone reconciles it. Its notice commits with it.
+ * nowhere, and it keeps its task, and any files its state names, until someone reconciles it. Its
+ * notice commits with it.
  */
 export function holdContinuationRecordInDatabase(
   database: OpenClawStateDatabase,
@@ -172,7 +174,9 @@ export function holdContinuationRecordInDatabase(
   }
   upsertBoundDeliveryQueueEntryInDatabase(input.receipt, database);
   const entryId = input.receipt.row.id;
-  const facts = writePlanned(database.db, [plan]);
+  const { released, ...held } = plan;
+  const keepsFiles = released !== undefined && readHeldAttachmentId(plan.next) === released;
+  const facts = writePlanned(database.db, [keepsFiles ? held : plan]);
   return {
     outcome: "held",
     record: plan.next,
@@ -195,6 +199,7 @@ export function reconcileContinuationQuarantineInDatabase(
   if (current.ownerSessionKey !== input.ownerSessionKey || !isHeldContinuationQuarantine(current)) {
     return { outcome: "not_held", recordId: input.recordId };
   }
+  const heldAttachmentId = readHeldAttachmentId(current);
   const plan = planPatch(
     current,
     { status: "cancelled", phase: input.phase, endedAt: input.now, terminalNoticePending: null },
@@ -205,7 +210,9 @@ export function reconcileContinuationQuarantineInDatabase(
   }
   upsertBoundDeliveryQueueEntryInDatabase(input.receipt, database);
   const entryId = input.receipt.row.id;
-  const facts = writePlanned(database.db, [plan]);
+  const facts = writePlanned(database.db, [
+    heldAttachmentId === undefined ? plan : { ...plan, released: heldAttachmentId },
+  ]);
   return {
     outcome: "reconciled",
     record: plan.next,

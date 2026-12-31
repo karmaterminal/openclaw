@@ -37,6 +37,7 @@ import {
   revalidatePendingDelegateForSpawn,
   spawnResultNeverDispatched,
 } from "../auto-reply/continuation/delegate-store.js";
+import { formatDelegateTaskForSystemEvent } from "../auto-reply/continuation/delegate-system-event.js";
 import { runOnCurrentPluginGeneration } from "../auto-reply/continuation/detached-generation.js";
 import { stripContinuationSignal } from "../auto-reply/continuation/signal.js";
 import {
@@ -52,11 +53,16 @@ import { resolveAgentIdFromSessionKey, resolveSessionStorePathCore } from "../co
 import { updateSessionEntry } from "../config/sessions/session-accessor.js";
 import { isSameSessionOccurrence } from "../config/sessions/session-archive-undo.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import type { GatewayContextResolver } from "../gateway/server-methods/types.js";
 import {
   formatCurrentSpanContinuationTraceparent,
   resolveContinuationTraceparent,
 } from "../infra/continuation-tracer.js";
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../infra/system-events.js";
+import {
+  getGatewayContextResolver,
+  getPluginRuntimeGatewayRequestScope,
+} from "../plugins/runtime/gateway-request-scope.js";
 import {
   runWithGatewayDetachedWorkAdmission,
   runWithGatewayDetachedWorkContinuation,
@@ -99,6 +105,7 @@ type ChildContinuationDrainParams = {
   childSessionKey: string;
   childAgentId?: string;
   requesterOrigin?: DeliveryContext;
+  resolveGatewayContext?: GatewayContextResolver;
   fold?: SubagentChildChainFold;
   dispatchRegardlessOfDelay?: boolean;
   inheritedSilent?: boolean;
@@ -220,6 +227,7 @@ async function drainChildContinuationQueue(
         agentAccountId: params.requesterOrigin?.accountId,
         agentTo: params.requesterOrigin?.to,
         agentThreadId: params.requesterOrigin?.threadId,
+        resolveGatewayContext: params.resolveGatewayContext,
       },
       maxChainLength: config.maxChainLength,
       config,
@@ -388,6 +396,8 @@ async function coordinateSubagentContinuationInOwnedWork(
     >;
     invalidateSessionEntry: (sessionKey: string) => void;
     onBracketElectionUnresolved?: () => MaybePromise<void>;
+    /** The completed run's Gateway, which restores the grants of the delegates it leaves. */
+    resolveGatewayContext?: GatewayContextResolver;
   },
   claims: DelegateClaimHold,
 ): Promise<{
@@ -417,6 +427,10 @@ async function coordinateSubagentContinuationInOwnedWork(
     params.cfg,
   );
   const childOwnerAgentId = ownerSession.agentId;
+  const resolveGatewayContext =
+    params.resolveGatewayContext ??
+    getPluginRuntimeGatewayRequestScope()?.resolveGatewayContext ??
+    getGatewayContextResolver(subagentRuns);
   const continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
   const ownQueue = childQueueCutoff(params);
   let originRun = subagentRuns.get(params.childRunId);
@@ -549,6 +563,7 @@ async function coordinateSubagentContinuationInOwnedWork(
       cfg: params.cfg,
       childSessionKey: params.childSessionKey,
       childAgentId: childOwnerAgentId,
+      resolveGatewayContext,
       requesterOrigin: params.targetRequesterOrigin,
       ...(accounting.childChainFold ? { fold: accounting.childChainFold } : {}),
       dispatchRegardlessOfDelay: accounting.childChainTokensToFold > 0,
@@ -799,6 +814,7 @@ async function coordinateSubagentContinuationInOwnedWork(
               cfg: params.cfg,
               childSessionKey: params.childSessionKey,
               childAgentId: childOwnerAgentId,
+              resolveGatewayContext,
               requesterOrigin: params.targetRequesterOrigin,
               ...(accounting.childChainTokensToFold > 0 ? { dispatchRegardlessOfDelay: true } : {}),
               chainStateOverride: {
@@ -911,6 +927,7 @@ async function coordinateSubagentContinuationInOwnedWork(
             grant: delegate.dispatchGrant,
             recordId: delegate.flowId,
             ownerSessionKey: params.childSessionKey,
+            resolveGatewayContext,
           },
           async () => {
             spawnAttempted = true;
@@ -1028,7 +1045,16 @@ async function coordinateSubagentContinuationInOwnedWork(
         } else if (error instanceof DelegateOwnerAuthorityUnavailableError) {
           await refuseOwnerBoundDelegate(delegate, { ownerAgentId: activeDispatch.ownerAgentId });
         } else {
-          await markPendingDelegateFailed(delegate, `Tool delegate spawn failed: ${String(error)}`);
+          const summary = `Tool delegate spawn failed: ${String(error)}`;
+          if (await markPendingDelegateFailed(delegate, summary)) {
+            enqueueSystemEvent(
+              `[continuation] ${summary} Task: ${formatDelegateTaskForSystemEvent(delegate.task)}`,
+              withContinuationOwner(
+                { sessionKey: params.targetRequesterSessionKey, trusted: true },
+                activeDispatch.ownerAgentId,
+              ),
+            );
+          }
         }
         defaultRuntime.log(
           `[subagent-chain-hop] Tool delegate spawn failed from ${params.childSessionKey}: ${String(error)}`,
@@ -1047,6 +1073,7 @@ async function coordinateSubagentContinuationInOwnedWork(
         cfg: params.cfg,
         childSessionKey: params.childSessionKey,
         childAgentId: childOwnerAgentId,
+        resolveGatewayContext,
         requesterOrigin: params.targetRequesterOrigin,
         chainStateOverride: {
           currentChainCount: state.count,
@@ -1070,6 +1097,7 @@ async function coordinateSubagentContinuationInOwnedWork(
       cfg: params.cfg,
       childSessionKey: params.childSessionKey,
       childAgentId: childOwnerAgentId,
+      resolveGatewayContext,
       requesterOrigin: params.targetRequesterOrigin,
       chainStateOverride: {
         currentChainCount: state.count,

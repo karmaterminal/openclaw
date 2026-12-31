@@ -5,7 +5,9 @@
 import "../../test-utils/prepare-compiled-subprocesses.js";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GATEWAY_OWNER_PROFILE_ID } from "../../../packages/gateway-protocol/src/schema/users.js";
 import { readRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import {
@@ -14,6 +16,8 @@ import {
 } from "../../agents/bash-tools.lifecycle.test-support.js";
 import type { RunEmbeddedAgentParams } from "../../agents/embedded-agent-runner/run/params.js";
 import { runEmbeddedAgent } from "../../agents/embedded-agent.js";
+import { coordinateSubagentContinuation } from "../../agents/subagent-announce.continuation.runtime.js";
+import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
 import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
 import { withGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";
 import {
@@ -31,6 +35,8 @@ import {
   updateContinuationRecords,
 } from "../../auto-reply/continuation/custody/custody-store.js";
 import { CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG } from "../../auto-reply/continuation/custody/spawn-interrupted-notice.js";
+import { readDelegateDispatchBasis } from "../../auto-reply/continuation/delegate-dispatch-grant.js";
+import { clearDelegateDispatchHedge } from "../../auto-reply/continuation/delegate-dispatch-hedge.js";
 import { recoverPendingContinuationDelegates } from "../../auto-reply/continuation/delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "../../auto-reply/continuation/delegate-dispatch.js";
 import { getContinuationDelegateQueueDepths } from "../../auto-reply/continuation/delegate-flow-store.js";
@@ -46,9 +52,14 @@ import {
 import {
   annotateQueuedDelegatesChainTokensFold,
   consumePendingDelegates,
+  enqueuePendingDelegate,
 } from "../../auto-reply/continuation/delegate-store.js";
 import { resetContinueDelegateTurnAdmissionForTests } from "../../auto-reply/continuation/delegate-turn-admission.js";
-import { UNMARKED_DELEGATE_HELD_TAG } from "../../auto-reply/continuation/delegate-unmarked-hold.js";
+import {
+  describeHeldRecordFiles,
+  UNMARKED_DELEGATE_HELD_TAG,
+} from "../../auto-reply/continuation/delegate-unmarked-hold.js";
+import { rearmKeptContinuations } from "../../auto-reply/continuation/session-reset.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
 import {
   createHostIngressFixture,
@@ -60,18 +71,37 @@ import {
   resetConfigRuntimeState,
   setRuntimeConfigSnapshot,
 } from "../../config/runtime-snapshot.js";
+import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
-import type { GatewayRequestContext } from "../../gateway/server-methods/types.js";
-import { createContext } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { captureAgentTurnPrincipal } from "../../gateway/agent-turn/principal.js";
+import { captureGatewayAuthPolicy } from "../../gateway/auth-policy.js";
+import { prepareGatewayOperatorRunAuthority } from "../../gateway/operator-run-authority.js";
+import {
+  pairedOperator,
+  persistDevices,
+} from "../../gateway/operator-run-recovery.test-support.js";
+import { runWithOperatorToolGatewayAuthority } from "../../gateway/operator-tool-gateway-authority.js";
+import type { GatewayClient, GatewayRequestContext } from "../../gateway/server-methods/types.js";
+import {
+  createContext,
+  createOperatorClient,
+} from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { createSyntheticPluginRuntimeClient } from "../../gateway/server-plugin-runtime-client.js";
 import { deliverQueuedSessionDelivery } from "../../gateway/server-restart-sentinel.js";
 import { prepareBundledDiscoveryMode } from "../../plugins/bundled-discovery-state.js";
 import { setGatewayPluginMetadataSnapshot } from "../../plugins/current-plugin-metadata-snapshot.js";
 import { createEmptyPluginMetadataSnapshot } from "../../plugins/plugin-metadata-empty.test-support.js";
 import { createEmptyPluginRegistry } from "../../plugins/registry-empty.js";
 import { resetPluginRuntimeStateForTest, setActivePluginRegistry } from "../../plugins/runtime.js";
-import { getPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
+import {
+  bindGatewayContextResolver,
+  clearGatewayContextResolver,
+  getPluginRuntimeGatewayRequestScope,
+  withPluginRuntimeGatewayContextResolver,
+  withPluginRuntimeGatewayRequestScope,
+} from "../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
 import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
 import {
@@ -80,7 +110,11 @@ import {
   settleActiveContinuationTurn,
 } from "../../state/continuation-turn-context.js";
 import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
+import { ensureProfileForEmail } from "../../state/user-profiles.js";
 import { normalizeSessionDeliveryState } from "../../utils/delivery-context.shared.js";
+import { resolveAuthenticatedDeviceTokenIdentity } from "../device-pairing-identity.js";
+import { loadPairedDevicePairingStoreRecordReadOnly } from "../device-pairing-store-readonly.js";
+import { removePairedDevice } from "../device-pairing.js";
 import { recoverPendingSessionDeliveries } from "../session-delivery-queue-recovery.js";
 import { loadPendingSessionDeliveries } from "../session-delivery-queue-storage.js";
 import { resetSystemEventsForTest } from "../system-events.js";
@@ -105,6 +139,14 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal)
 // mock-isolation: Synthetic model decisions; admission, queue, custody and the notice stay real.
 vi.mock("../../agents/embedded-agent-runner/run.js", () => ({ runEmbeddedAgent: vi.fn() }));
 const runEmbeddedAgentMock = vi.mocked(runEmbeddedAgent);
+
+// mock-isolation: The real hedge asks again, on a test-sized interval.
+vi.mock("../../auto-reply/continuation/delegate-dispatch-hedge.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../auto-reply/continuation/delegate-dispatch-hedge.js")
+  >()),
+  DELEGATE_DISPATCH_RETRY_MS: 200,
+}));
 
 installDatabaseProcessRole("gateway");
 
@@ -142,6 +184,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           JSON.stringify({
             ...JSON.parse(fs.readFileSync(configPath, "utf8")),
             ...base,
+            tools: { ...base.tools, sessions_spawn: { attachments: { enabled: true } } },
             agents: {
               ...base.agents,
               defaults: {
@@ -189,9 +232,13 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             },
           );
         });
-        sessionKey = `agent:main:delegate-authority-${++sequence}`;
+        sessionKey = await freshSession();
+        await startGateway();
+      });
+      async function freshSession() {
+        const key = `agent:main:delegate-authority-${++sequence}`;
         await replaceSessionEntry(
-          { agentId: "main", sessionKey },
+          { agentId: "main", sessionKey: key },
           {
             sessionId: `delegate-authority-${sequence}`,
             lifecycleRevision: "original",
@@ -201,8 +248,8 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             }),
           },
         );
-        await startGateway();
-      });
+        return key;
+      }
       afterEach(() => {
         killGateway();
         resetPluginRuntimeStateForTest();
@@ -362,7 +409,21 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       const entry = () =>
         withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey }));
       /** The same process looks at its due delegates, as its timer does. */
-      const dispatchDue = () => recoverPendingContinuationDelegates();
+      const dispatchDue = () =>
+        recoverPendingContinuationDelegates({ ctx: { resolveGatewayContext: () => gateway } });
+      /** Long enough for the hedge to have asked again, more than once. */
+      const askedAgain = () => sleep(700);
+      /** Between two questions the delegate is back in the queue, without a refusal. */
+      const expectWaiting = () =>
+        vi.waitFor(
+          async () => {
+            const waiting = (await record(TASK))!;
+            expect(waiting.status).toBe("queued");
+            expect(waiting.failureReason).toBeUndefined();
+            expect(world.starts).toEqual([]);
+          },
+          { timeout: 5_000 },
+        );
 
       it("refuses a command owner's delegate after a restart, and says so once", async () => {
         await ownerTurn({ task: TASK, delaySeconds: LATER });
@@ -393,6 +454,382 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         await restartTwice();
         expect(world.starts).toEqual([ORDINARY]);
         expect(await record(ORDINARY)).toMatchObject({ status: "succeeded" });
+      });
+
+      /** The Gateway's owner, signed in; `change` is why no authority comes back for them. */
+      const signedIn = (change: Partial<GatewayClient>): GatewayClient => {
+        const client = createOperatorClient({
+          profileId: GATEWAY_OWNER_PROFILE_ID,
+          scopes: ["operator.admin"],
+        });
+        return { ...client, internal: { authenticatedOperator: true }, ...change };
+      };
+      /** The tool, in a turn whose request came in on `client`. */
+      const electOn = (client: GatewayClient, args: Record<string, unknown>) =>
+        withPluginRuntimeGatewayRequestScope(
+          {
+            client,
+            context: gateway!,
+            resolveGatewayContext: gateway!.resolveGatewayContext,
+            isWebchatConnect: () => false,
+          },
+          () => elect(args),
+        );
+      const systemClient = () =>
+        createSyntheticPluginRuntimeClient({ operatorRoleActor: { kind: "system" } });
+
+      it.for([
+        ["whose sign-in was invalidated", { invalidated: true }],
+        ["whose connection has closed", { connectionSignal: AbortSignal.abort() }],
+        [
+          "on a shared token of no known generation",
+          {
+            authenticatedUserId: undefined,
+            authenticatedUserProfile: undefined,
+            usesSharedGatewayAuth: true,
+            internal: { authenticatedOperator: true, operatorRoleActor: { kind: "system" } },
+          },
+        ],
+      ] satisfies Array<[string, Partial<GatewayClient>]>)(
+        "never takes a delegate for ordinary from a person %s",
+        async ([, change]) => {
+          await electOn(signedIn(change), { task: TASK, delaySeconds: LATER });
+          await electOn(systemClient(), { task: ORDINARY, delaySeconds: LATER });
+          await makeDue(TASK);
+          await makeDue(ORDINARY);
+          await dispatchDue();
+          await restartTwice();
+          expect(world.starts).toEqual([ORDINARY]);
+          expect(await record(TASK)).toMatchObject({
+            status: "failed",
+            failureReason: "owner-authority-unavailable",
+          });
+          await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+        },
+      );
+
+      it("never takes a delegate for ordinary from a tool source without its authority", async () => {
+        await runWithOperatorToolGatewayAuthority(
+          {
+            authenticatedUserProfile: signedIn({}).authenticatedUserProfile,
+            scopes: ["operator.admin"],
+            signal: new AbortController().signal,
+          },
+          () => electOn(systemClient(), { task: TASK, delaySeconds: LATER }),
+        );
+        await makeDue(TASK);
+        await restartTwice();
+        expect(world.starts).toEqual([]);
+        await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+      });
+
+      /** A person signed in to this Gateway with a paired device; it can check them again later. */
+      async function pairedPerson() {
+        const device = pairedOperator();
+        const profile = withEngineStoreAdmission(() => {
+          persistDevices(pair.root, [device], "both");
+          return ensureProfileForEmail(`person-${sequence}@example.test`);
+        });
+        const client = createOperatorClient({ profileId: profile.id, scopes: ["operator.admin"] });
+        client.connect.device = {
+          id: device.deviceId,
+          publicKey: device.publicKey,
+          signature: "fixture-signature",
+          signedAt: 1,
+          nonce: "fixture-nonce",
+        };
+        client.internal = {
+          authenticatedOperator: true,
+          operatorDeviceScopeCeiling: ["operator.admin"],
+          operatorDeviceTokenIdentity: resolveAuthenticatedDeviceTokenIdentity(
+            await loadPairedDevicePairingStoreRecordReadOnly(device.deviceId),
+            {
+              role: "operator",
+              publicKey: device.publicKey,
+              token: device.tokens!.operator!.token,
+              scopes: ["operator.admin"],
+            },
+          )!,
+        };
+        client.authPolicy = captureGatewayAuthPolicy(config, {
+          role: "operator",
+          authMethod: "token",
+        });
+        const captured = await prepareGatewayOperatorRunAuthority({
+          client: captureAgentTurnPrincipal(client)!,
+          context: gateway!,
+          sourceAuthority: null,
+        });
+        return { device, authority: captured!.authority };
+      }
+      async function electAsPerson(delaySeconds = LATER) {
+        const person = await pairedPerson();
+        await elect({ task: TASK, delaySeconds }, person.authority);
+        expect((await record(TASK))!.stateJson).toContain('"kind":"gateway"');
+        return person;
+      }
+      /** The refusal is one line of the session's next turn, and of no later one. */
+      async function expectRefusalToldOnce(reason: string) {
+        const before = prompts.length;
+        await say("are you there?");
+        await say("and now?");
+        expect(shown(reason).slice(before)).toEqual([1, 0]);
+      }
+
+      it("waits for a Gateway that is not there and starts the delegate once it answers", async () => {
+        await electAsPerson();
+        await makeDue(TASK);
+        const instance = gateway;
+        gateway = undefined;
+        await dispatchDue();
+        await askedAgain();
+        await expectWaiting();
+        gateway = instance;
+        await vi.waitFor(() => expect(world.starts).toEqual([TASK]), { timeout: 10_000 });
+        await askedAgain();
+        await dispatchDue();
+        expect(world.starts).toEqual([TASK]);
+        expect(await record(TASK)).toMatchObject({ status: "succeeded" });
+        await say("are you there?");
+        expect(prompts.at(-1)).not.toMatch(/revoked|expired|\[continuation\]/u);
+      });
+
+      it("starts the delegate once when its Gateway is replaced while it is asked", async () => {
+        await electAsPerson();
+        await makeDue(TASK);
+        const next = gateway!;
+        let asked = 0;
+        const leaving = createContext([], () => {
+          asked += 1;
+          gateway = next;
+          return config;
+        });
+        leaving.resolveGatewayContext = () => (gateway === leaving ? leaving : undefined);
+        gateway = leaving;
+        await dispatchDue();
+        expect(asked).toBeGreaterThan(0);
+        expect(world.starts).toEqual([]);
+        expect(await record(TASK)).toMatchObject({ status: "queued" });
+        await vi.waitFor(() => expect(world.starts).toEqual([TASK]), { timeout: 10_000 });
+        await askedAgain();
+        expect(world.starts).toEqual([TASK]);
+      });
+
+      it("ends the wait at the grant's expiry, and says so once", async () => {
+        await electAsPerson();
+        await makeDue(TASK);
+        const instance = gateway;
+        gateway = undefined;
+        await dispatchDue();
+        await expectWaiting();
+        clearDelegateDispatchHedge(sessionKey);
+        await rewrite(TASK, (state) => ({
+          ...state,
+          dispatchGrant: { ...(state.dispatchGrant as object), expiresAt: Date.now() - 1 },
+        }));
+        await dispatchDue();
+        await askedAgain();
+        gateway = instance;
+        await dispatchDue();
+        expect(world.starts).toEqual([]);
+        const ended = await record(TASK);
+        expect(ended).toMatchObject({ status: "failed" });
+        expect(ended!.failureReason).toMatch(/grant expired/u);
+        await expectRefusalToldOnce("grant expired");
+      });
+
+      it("refuses the delegate of a person whose device was removed, and says so once", async () => {
+        const { device } = await electAsPerson();
+        await removePairedDevice(device.deviceId);
+        await makeDue(TASK);
+        await dispatchDue();
+        await askedAgain();
+        expect(world.starts).toEqual([]);
+        const ended = await record(TASK);
+        expect(ended).toMatchObject({ status: "failed" });
+        expect(ended!.failureReason).toMatch(/grant was revoked/u);
+        await expectRefusalToldOnce("grant was revoked");
+      });
+
+      const BASES = ["owner-bound", "ordinary", "unmarked", "operator"] as const;
+      /** A due delegate of this session, accepted under `basis`, with no authority left here. */
+      async function dueDelegate(basis: (typeof BASES)[number]) {
+        const args = { task: TASK, delaySeconds: LATER };
+        if (basis === "owner-bound") {
+          await ownerTurn(args);
+        } else if (basis === "operator") {
+          await electAsPerson();
+        } else {
+          await elect(args);
+        }
+        clearDelegateDispatchHedge(sessionKey);
+        resetLiveDelegateAuthoritiesForTests();
+        await makeDue(TASK);
+        if (basis === "unmarked") {
+          await unmark(TASK);
+        }
+      }
+      async function expectDecidedBy(basis: (typeof BASES)[number]) {
+        const starts = basis === "ordinary" || basis === "operator";
+        await vi.waitFor(
+          async () => expect((await record(TASK))?.status).toBe(starts ? "succeeded" : "failed"),
+          { timeout: 10_000 },
+        );
+        await askedAgain();
+        expect(world.starts).toEqual(starts ? [TASK] : []);
+        expect((await record(TASK))!.endedAt === Number.MAX_SAFE_INTEGER).toBe(
+          basis === "unmarked",
+        );
+        if (starts) {
+          expect(await notices("[continuation:")).toEqual([]);
+        } else {
+          await expectToldOnce(
+            basis === "unmarked"
+              ? UNMARKED_DELEGATE_HELD_TAG
+              : CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG,
+          );
+        }
+      }
+
+      it.for(BASES)("decides a delegate kept over a reset by its own record: %s", async (basis) => {
+        await dueDelegate(basis);
+        await withPluginRuntimeGatewayContextResolver(
+          () => gateway,
+          () =>
+            rearmKeptContinuations({
+              sessionKey,
+              storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+            }),
+        );
+        await expectDecidedBy(basis);
+      });
+
+      /** This session was a sub-agent of `requester`; it is done, and its queue is looked at. */
+      const complete = (task: string, requester = "agent:main:main", bound = true) =>
+        coordinateSubagentContinuation({
+          cfg: config,
+          childSessionKey: sessionKey,
+          childAgentId: "main",
+          childRunId: `child-${sequence}`,
+          targetRequesterSessionKey: requester,
+          targetRequesterAgentId: "main",
+          task,
+          findings: "done",
+          skipAnnounceDelivery: true,
+          loadEntry: (key) =>
+            withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey: key })),
+          invalidateSessionEntry: () => {},
+          ...(bound ? { resolveGatewayContext: () => gateway } : {}),
+        });
+
+      it.for(["prepare the notes", "[continuation:chain-hop:1] prepare the notes"])(
+        "finds the process's Gateway for a finished run that is bound to none: %s",
+        async (task) => {
+          await dueDelegate("operator");
+          bindGatewayContextResolver(subagentRuns, () => gateway);
+          try {
+            await complete(task, undefined, false);
+            await expectDecidedBy("operator");
+          } finally {
+            clearGatewayContextResolver(subagentRuns);
+          }
+        },
+      );
+
+      it.for([
+        ["a sub-agent's completion", "prepare the notes"],
+        ["a chain hop", "[continuation:chain-hop:1] prepare the notes"],
+      ] as const)("decides a delegate by its own record at %s", async ([, task]) => {
+        for (const basis of BASES) {
+          sessionKey = await freshSession();
+          world.starts.length = 0;
+          await dueDelegate(basis);
+          await complete(task);
+          await expectDecidedBy(basis);
+        }
+      });
+
+      it("keeps a chain hop's delegate until its Gateway answers", async () => {
+        await dueDelegate("operator");
+        const instance = gateway;
+        gateway = undefined;
+        await complete("[continuation:chain-hop:1] prepare the notes");
+        await askedAgain();
+        await expectWaiting();
+        gateway = instance;
+        await expectDecidedBy("operator");
+      });
+
+      it("tells the requester once why a chain hop's delegate was refused", async () => {
+        const { device } = await electAsPerson();
+        await removePairedDevice(device.deviceId);
+        await makeDue(TASK);
+        await complete("[continuation:chain-hop:1] prepare the notes", sessionKey);
+        expect(world.starts).toEqual([]);
+        expect(await record(TASK)).toMatchObject({ status: "failed" });
+        await expectRefusalToldOnce("grant was revoked");
+      });
+
+      it("keeps a held delegate's files until the hold is ended", async () => {
+        const root = path.join(pair.root, "attachments", "continuation-custody");
+        const stored = (id: string) => fs.existsSync(path.join(root, id, "payload.json"));
+        await elect({
+          task: TASK,
+          delaySeconds: LATER,
+          attachments: [{ name: "notes.txt", content: "the notes" }],
+        });
+        const { attachmentId } = (await record(TASK))!;
+        expect(stored(attachmentId!)).toBe(true);
+        await unmark(TASK);
+        await restartTwice();
+        const held = (await record(TASK))!;
+        expect(held).toMatchObject({ endedAt: Number.MAX_SAFE_INTEGER });
+        expect(held.attachmentId).toBeUndefined();
+        expect(stored(attachmentId!)).toBe(true);
+        expect(await describeHeldRecordFiles(held)).toBe(" · 1 attached file kept");
+        const [notice] = await notices(UNMARKED_DELEGATE_HELD_TAG);
+        expect(notice?.kind === "systemEvent" && notice.text).toContain("attached file is kept");
+        await expect(
+          reconcileBracketElection({
+            recordId: held.recordId,
+            requester: { sessionKey, agentId: "main" },
+          }),
+        ).resolves.toBe("reconciled");
+        expect(stored(attachmentId!)).toBe(false);
+      });
+
+      it("keeps a held delegate's file that could not be read when it was held", async () => {
+        const root = path.join(pair.root, "attachments", "continuation-custody");
+        await elect({
+          task: TASK,
+          delaySeconds: LATER,
+          attachments: [{ name: "notes.txt", content: "the notes" }],
+        });
+        const file = path.join(root, (await record(TASK))!.attachmentId!, "payload.json");
+        fs.chmodSync(file, 0o000);
+        await unmark(TASK);
+        await restartTwice();
+        const held = (await record(TASK))!;
+        expect(await describeHeldRecordFiles(held)).toBe(" · attached files missing or unreadable");
+        expect(fs.existsSync(file)).toBe(true);
+        fs.chmodSync(file, 0o600);
+        expect(await describeHeldRecordFiles(held)).toBe(" · 1 attached file kept");
+        const [notice] = await notices(UNMARKED_DELEGATE_HELD_TAG);
+        expect(notice?.kind === "systemEvent" && notice.text).toContain("could not be read");
+      });
+
+      it("never takes a bracket's delegate for ordinary from a run that has lost its person", async () => {
+        const saved = await enqueuePendingDelegate(
+          sessionKey,
+          { task: TASK },
+          { electingOperatorProfileId: "someone" },
+        );
+        expect(readDelegateDispatchBasis(JSON.parse(saved.stateJson).dispatchGrant)).toBe(
+          "owner-bound",
+        );
+        await dispatchDue();
+        expect(world.starts).toEqual([]);
+        await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
       });
 
       it("starts a command owner's delegate in the process that accepted it", async () => {

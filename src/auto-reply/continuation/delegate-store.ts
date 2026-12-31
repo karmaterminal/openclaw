@@ -287,6 +287,7 @@ export async function enqueuePendingDelegate(
   options: {
     attachmentConfig?: OpenClawConfig;
     electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+    electingOperatorProfileId?: string;
     recordId?: string;
   } = {},
 ): Promise<DelegateCustodyRecord> {
@@ -300,6 +301,7 @@ export async function enqueuePendingDelegate(
       : "Queued for continuation dispatch",
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
     electingOperatorAuthority: options.electingOperatorAuthority,
+    electingOperatorProfileId: options.electingOperatorProfileId,
     ...(options.recordId ? { recordId: options.recordId } : {}),
   });
 }
@@ -316,6 +318,11 @@ async function listCutoffEligibleDelegateRecords(
   );
 }
 
+/** It will be held, task and all, even when its files are missing or no longer allowed. */
+function awaitsUnmarkedHold(record: DelegateCustodyRecord): boolean {
+  return record.status === "queued" && isUnmarkedDelegateRecord(record);
+}
+
 export async function listPendingDelegateSessionKeysForRecovery(
   options: Omit<PendingDelegateCutoffOptions, "includeRunning"> = {},
 ): Promise<string[]> {
@@ -323,7 +330,7 @@ export async function listPendingDelegateSessionKeysForRecovery(
   for (const record of await listCutoffEligibleDelegateRecords(options)) {
     // Validate before the recovery dispatcher loads the owning session: a
     // missing session must not leave malformed state recoverable forever.
-    if (!(await decodeDelegateFlow(record))) {
+    if (!awaitsUnmarkedHold(record) && !(await decodeDelegateFlow(record))) {
       await rejectCorruptDelegateFlow(record, {
         kind: "pending",
         sessionKey: record.ownerSessionKey,
@@ -340,7 +347,7 @@ export async function classifyRecoverablePendingDelegates(
   options: Omit<PendingDelegateCutoffOptions, "includeRunning"> = {},
 ): Promise<void> {
   for (const record of await listCutoffEligibleDelegateRecords(options)) {
-    if (!(await decodeDelegateFlow(record))) {
+    if (!awaitsUnmarkedHold(record) && !(await decodeDelegateFlow(record))) {
       await rejectCorruptDelegateFlow(record, {
         kind: "pending",
         sessionKey: record.ownerSessionKey,
@@ -412,15 +419,15 @@ export async function consumePendingDelegates(
     if (!isQueuedDelegateWithinCutoff(record, options)) {
       continue;
     }
-    const delegate = await decodeDelegateFlow(record);
-    if (!delegate) {
-      await rejectCorruptDelegateFlow(record, { kind: "pending", sessionKey });
-      continue;
-    }
     // Held from `queued`, never claimed first: a claim would take a slot of this dispatch, and a
     // crash after it would report a spawn that cannot have begun.
     if (isUnmarkedDelegateRecord(record)) {
       await holdUnmarkedDelegate(record, { ownerAgentId: options.ownerAgentId });
+      continue;
+    }
+    const delegate = await decodeDelegateFlow(record);
+    if (!delegate) {
+      await rejectCorruptDelegateFlow(record, { kind: "pending", sessionKey });
       continue;
     }
     if (!options.ignoreDelay && now < delegateDueAt(record, delegate)) {
@@ -765,13 +772,13 @@ export async function peekEarliestQueuedDelegateDueAt(
     if (!isQueuedDelegateWithinCutoff(record, options)) {
       continue;
     }
+    // Nothing will dispatch it, so it arms no hedge.
+    if (isUnmarkedDelegateRecord(record)) {
+      continue;
+    }
     const delegate = await decodeDelegateFlow(record);
     if (!delegate) {
       await rejectCorruptDelegateFlow(record, { kind: "pending", sessionKey });
-      continue;
-    }
-    // Nothing will dispatch it, so it arms no hedge.
-    if (isUnmarkedDelegateRecord(record)) {
       continue;
     }
     const dueAt = delegateDueAt(record, delegate);

@@ -19,6 +19,7 @@ import {
   readContinuationCustodySnapshot,
   readContinuationLiveWork,
 } from "./custody/custody-projection.js";
+import { readHeldAttachmentId } from "./custody/custody-record-codec.js";
 import {
   createContinuationRecord,
   deleteContinuationRecord,
@@ -482,6 +483,7 @@ type CreateDelegateRecordParams = {
   attachmentConfig?: OpenClawConfig;
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+  electingOperatorProfileId?: string;
   recordId?: string;
   /** The record this one replaces: it keeps what that one was accepted under, known or not. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
@@ -501,6 +503,7 @@ export async function createDelegateRecord(
         dueAt: createdAt + (params.delegate.delayMs ?? 0),
         controller: params.controller,
         electingOperatorAuthority: params.electingOperatorAuthority,
+        electingOperatorProfileId: params.electingOperatorProfileId,
         ...(params.delegate.originRunId ? { originRunId: params.delegate.originRunId } : {}),
       });
   const recordId = params.recordId ?? newContinuationRecordId();
@@ -630,7 +633,7 @@ export async function rejectCorruptDelegateFlow(
 }
 
 /**
- * Startup payload reconcile: remove payload files that no live record
+ * Startup payload reconcile: remove payload files that no live or held record
  * references (§5.4.4 crash boundary 0).
  */
 export async function reconcileDelegateAttachmentCustody(
@@ -642,6 +645,13 @@ export async function reconcileDelegateAttachmentCustody(
   for (const record of await listLiveDelegateRecords()) {
     if (record.attachmentId) {
       retainedAttachmentIds.add(record.attachmentId);
+    }
+  }
+  // Read after the live rows, so a row that is held in between is in one of the two.
+  for (const record of await listDelegateRecords({ statuses: ["failed"] })) {
+    const heldAttachmentId = readHeldAttachmentId(record);
+    if (heldAttachmentId) {
+      retainedAttachmentIds.add(heldAttachmentId);
     }
   }
   return await reconcileContinuationCustodyPayloads({ retainedAttachmentIds, orphanedBefore });

@@ -36,7 +36,7 @@ async function listLiveElections(
     { decodeWorkState },
     { listHeldBracketElections },
     { DELEGATE_OWNER_REFUSED_REASON },
-    { isUnmarkedDelegateHold },
+    { describeHeldRecordFiles, isUnmarkedDelegateHold },
     { RESET_RELEASED_CLAIM_PHASE },
     { subagentRuns },
     { getRuntimeConfig },
@@ -189,12 +189,14 @@ async function listLiveElections(
   const heldClaimLines = heldClaims.map(
     ({ record, reason }) => `• ${record.recordId} · ${record.kind} · ${reason}`,
   );
-  const heldDelegateLines = heldBrackets
-    .filter(isUnmarkedDelegateHold)
-    .map(
-      (record) =>
-        `• ${record.recordId} · ${record.kind} · held: ${record.failureReason ?? "unknown reason"}${preview(decodeDelegateState(record)?.task)}`,
-    );
+  const heldDelegateLines = await Promise.all(
+    heldBrackets
+      .filter(isUnmarkedDelegateHold)
+      .map(
+        async (record) =>
+          `• ${record.recordId} · ${record.kind} · held: ${record.failureReason ?? "unknown reason"}${await describeHeldRecordFiles(record)}${preview(decodeDelegateState(record)?.task)}`,
+      ),
+  );
   const unprovenBrackets = heldBrackets.filter((record) => !isUnmarkedDelegateHold(record));
   const heldBracketLines = unprovenBrackets.map((record) => {
     const state = decodeDelegateState(record);
@@ -231,7 +233,7 @@ async function listLiveElections(
       ? [
           `Held delegates (${heldDelegateLines.length}), not started and holding no slot:`,
           ...heldDelegateLines,
-          "Reconcile with /continuations reconcile <id> [id...]; that cancels it without dispatch.",
+          "Reconcile with /continuations reconcile <id> [id...]; that cancels it without dispatch and deletes any files kept with it.",
         ]
       : []),
     ...(unprovenBrackets.length > 0
