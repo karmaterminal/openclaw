@@ -130,6 +130,11 @@ export async function runContinuationCustodyBoot(params: {
   resolveGatewayContext?: GatewayContextResolver;
   whenSubagentRegistryActivated: () => Promise<void>;
   /**
+   * Set once the fence is committed. A retry of the same start passes it back: another fence
+   * would take the returns of turns that started since.
+   */
+  fence?: { committed: boolean };
+  /**
    * Runs one custody step under the caller's work admission. The registry
    * activation wait is deliberately outside it, so an activation that never
    * comes cannot hold an admission open.
@@ -144,9 +149,16 @@ export async function runContinuationCustodyBoot(params: {
     // 1b. Allocate ONE durable shared boot epoch for this Gateway start and fence/transfer
     //     pre-restart custody across EVERY agent store BEFORE releasing recovered outbound handoff.
     //     Fail CLOSED on any boot error or missing state DB when agent adoptions exist!
-    await runAdmittedGatewayAgentContinuationCustodyBoot(process.env);
+    if (params.fence?.committed !== true) {
+      await runAdmittedGatewayAgentContinuationCustodyBoot(process.env);
+      if (params.fence) {
+        params.fence.committed = true;
+      }
+    }
   } catch (err) {
-    failContinuationBootFenceGate(err);
+    if (params.fence?.committed !== true) {
+      failContinuationBootFenceGate(err);
+    }
     throw err;
   }
   // 2. Registry activation settles delegates an earlier lifecycle left running first.

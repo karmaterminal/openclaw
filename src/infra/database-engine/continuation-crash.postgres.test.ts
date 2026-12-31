@@ -43,6 +43,7 @@ import {
   reelectInterruptedObligationInWorker,
 } from "../../state/continuation-ledger-store.js";
 import { hasContinuationRouteBlock } from "../../state/continuation-route-block.js";
+import { beginContinuationBootFenceGate } from "../../state/continuation-settlement-boot.js";
 import {
   getActiveContinuationTurnContext,
   runWithContinuationTurnContext,
@@ -233,9 +234,10 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         resetSystemEventsForTest();
         resetGatewayWorkAdmission();
       }
-      const boot = () =>
+      const boot = (fence = { committed: false }) =>
         runContinuationCustodyBoot({
           armedAt: Date.now(),
+          fence,
           resolveGatewayContext: createLiveGatewayHolder(),
           whenSubagentRegistryActivated: async () => {},
         });
@@ -526,6 +528,37 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         ).resolves.toBeUndefined();
         await settleContinuationWakesForTest();
         expect(effects).toEqual(["weekly"]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("starts no wake's turn before the Gateway's start has fenced the last one's", async () => {
+        let resume: (() => void) | undefined;
+        const started = vi.fn();
+        runTurns(async () => {
+          started();
+          await new Promise<void>((resolve) => {
+            resume = resolve;
+          });
+          await send("weekly");
+        });
+        restart();
+        beginContinuationBootFenceGate();
+        await wake("the report is ready");
+        const handedOff = settleContinuationWakesForTest();
+        await new Promise((resolve) => {
+          setTimeout(resolve, 1_500);
+        });
+        const startedBeforeTheFence = started.mock.calls.length;
+        const fence = { committed: false };
+        await boot(fence);
+        await vi.waitFor(() => expect(started).toHaveBeenCalledOnce(), { timeout: 20_000 });
+        // A second attempt of the same start must not take the return away from the turn it woke.
+        await boot(fence);
+        resume?.();
+        await handedOff;
+        expect(effects).toEqual(["weekly"]);
+        expect(startedBeforeTheFence).toBe(0);
+        expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]);
         expect(refusedOpens).toEqual([]);
       });
 

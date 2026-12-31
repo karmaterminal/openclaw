@@ -40,7 +40,10 @@ import {
   projectDeliveryAdoptionToStateDatabase,
   readSessionOwnerHead,
 } from "../../state/continuation-lineage-adoption.js";
-import { getActiveGatewayContinuationBootEpoch } from "../../state/continuation-settlement-boot.js";
+import {
+  getActiveGatewayContinuationBootEpoch,
+  waitForContinuationBootFenceReady,
+} from "../../state/continuation-settlement-boot.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
@@ -194,6 +197,9 @@ function scheduleWakeRetry(key: string, wake: PendingWake): void {
 }
 
 async function handOffContinuationWake(wake: PendingWake): Promise<"settled" | "retry"> {
+  // The start's fence takes back every return adopted under an older epoch, so no turn adopts one
+  // before it is through.
+  await waitForContinuationBootFenceReady();
   const queueKey = resolveSystemEventQueueKey(wake.sessionKey, wake.agentId);
   const pending = peekDeliverableSystemEventEntries(queueKey).filter(
     (event) =>

@@ -522,6 +522,8 @@ function startPendingSessionDeliveryRuntime(params: {
  * interval (RFC §5.4.6, #1469).
  */
 const CONTINUATION_CUSTODY_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const CONTINUATION_RECOVERY_RETRY_MIN_MS = 5_000;
+const CONTINUATION_RECOVERY_RETRY_MAX_MS = 5 * 60_000;
 
 function startPendingContinuationRecovery(params: {
   log: GatewayRuntimeServiceLogger;
@@ -534,18 +536,18 @@ function startPendingContinuationRecovery(params: {
   const recoveryArmedAt = Date.now();
   let stopped = false;
   let recovery: Promise<void> | undefined;
+  let recovering = false;
   let stopPromise: Promise<void> | undefined;
+  const fence = { committed: false };
   let pruneTimer: ReturnType<typeof setInterval> | undefined;
   let releaseStopWait: () => void = () => {};
   const stopWait = new Promise<void>((resolve) => {
     releaseStopWait = resolve;
   });
   beginContinuationBootFenceGate();
-  const timer = setTimeout(() => {
-    if (stopped) {
-      completeContinuationBootFenceGate();
-      return;
-    }
+  let timer: ReturnType<typeof setTimeout>;
+  const recover = (retryMs: number) => {
+    recovering = true;
     recovery = (async () => {
       const [{ runContinuationCustodyBoot, maintainContinuationCustody }, registry] =
         await Promise.all([
@@ -557,6 +559,7 @@ function startPendingContinuationRecovery(params: {
       // Only the custody steps run admitted; the activation wait does not.
       const summary = await runContinuationCustodyBoot({
         armedAt: recoveryArmedAt,
+        fence,
         resolveGatewayContext: params.resolveGatewayContext,
         admit: (step) =>
           runWithGatewayIndependentRootWorkAdmission(step, "runtime:continuation-recovery"),
@@ -609,18 +612,34 @@ function startPendingContinuationRecovery(params: {
         );
       }, CONTINUATION_CUSTODY_PRUNE_INTERVAL_MS);
       pruneTimer.unref?.();
-    })().catch((err: unknown) => {
-      if (!stopped) {
-        params.log.error(`Continuation recovery failed: ${String(err)}`);
-      }
-    });
-  }, 1_400);
-  timer.unref?.();
+    })()
+      .catch((err: unknown) => {
+        if (stopped) {
+          return;
+        }
+        params.log.error(
+          `Continuation recovery failed; trying again in ${retryMs / 1000}s: ${String(err)}`,
+        );
+        if (!fence.committed) {
+          // Wakes and recovered deliveries wait for the next attempt instead of failing.
+          beginContinuationBootFenceGate();
+        }
+        schedule(retryMs, Math.min(retryMs * 2, CONTINUATION_RECOVERY_RETRY_MAX_MS));
+      })
+      .finally(() => {
+        recovering = false;
+      });
+  };
+  const schedule = (delayMs: number, retryMs: number) => {
+    timer = setTimeout(() => recover(retryMs), delayMs);
+    timer.unref?.();
+  };
+  schedule(1_400, CONTINUATION_RECOVERY_RETRY_MIN_MS);
   return () => {
     stopped = true;
     releaseStopWait();
     clearTimeout(timer);
-    if (!recovery) {
+    if (!recovering) {
       completeContinuationBootFenceGate();
     }
     if (pruneTimer) {

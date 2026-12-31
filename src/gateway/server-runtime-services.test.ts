@@ -461,12 +461,52 @@ describe("server-runtime-services", () => {
       const heldPasses = () => log.error.mock.calls.filter(([message]) => message === held).length;
       await waitForFast(() => expect(heldPasses()).toBe(1));
       await vi.advanceTimersByTimeAsync(5_000);
-      await waitForFast(() => expect(heldPasses()).toBe(2));
-      expect(hoisted.waitForContinuationBootFenceReady).toHaveBeenCalledTimes(2);
+      await waitForFast(() =>
+        expect(hoisted.waitForContinuationBootFenceReady).toHaveBeenCalledTimes(2),
+      );
       expect(hoisted.recoverPendingDeliveries).not.toHaveBeenCalled();
       expect(hoisted.drainPendingDeliveries).not.toHaveBeenCalled();
+      // A later attempt of the boot succeeds, and the waiting pass goes on.
+      hoisted.whenContinuationCustodyReady.mockResolvedValue(undefined);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await waitForFast(() => expect(hoisted.recoverPendingDeliveries).toHaveBeenCalled());
     },
   );
+
+  it.each([
+    ["the custody read", "whenContinuationCustodyReady"],
+    ["the delegate recovery", "recoverPendingContinuationDelegates"],
+  ] as const)("tries the continuation recovery again when %s fails", async (_what, step) => {
+    vi.useFakeTimers();
+    vi.doMock("../agents/subagents/registry/subagent-registry.js", () => ({
+      whenSubagentRegistryActivated: async () => {},
+    }));
+    hoisted.recoverPendingContinuationWork.mockClear();
+    hoisted[step].mockClear().mockRejectedValueOnce(new Error("database busy"));
+    const { services } = activateScheduledServicesForTest();
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(1_400);
+    await waitForFast(() => expect(hoisted[step]).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hoisted.recoverPendingContinuationWork).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await waitForFast(() => expect(hoisted.recoverPendingContinuationWork).toHaveBeenCalledOnce());
+    vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
+    await services.stopScheduledServices();
+  });
+
+  it("stops trying the continuation recovery once the Gateway stops", async () => {
+    vi.useFakeTimers();
+    hoisted.whenContinuationCustodyReady.mockRejectedValue(new Error("database busy"));
+    const { services } = activateScheduledServicesForTest();
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(1_400);
+    await waitForFast(() => expect(hoisted.whenContinuationCustodyReady).toHaveBeenCalled());
+    await services.stopScheduledServices();
+    const attempts = hoisted.whenContinuationCustodyReady.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hoisted.whenContinuationCustodyReady).toHaveBeenCalledTimes(attempts);
+  });
 
   it("diagnoses legacy state once and leaves an empty outbound queue idle until enqueue", async () => {
     vi.useFakeTimers();
