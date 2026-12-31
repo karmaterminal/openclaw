@@ -90,6 +90,7 @@ vi.mock("../config/sessions/session-accessor.js", async (importOriginal) => ({
 import { useContinuationCustodyTestState } from "../auto-reply/continuation/custody/custody.test-support.js";
 import { stagePostCompactionDelegate } from "../auto-reply/continuation/delegate-store-post-compaction.js";
 import * as delegateStore from "../auto-reply/continuation/delegate-store.js";
+import { registerContinuationTimerHandle } from "../auto-reply/continuation/state.js";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
@@ -120,6 +121,12 @@ beforeEach(() => {
 
 afterEach(() => {
   delegateStore.resetDelegateStoreForTests();
+  // A drain that failed tries again after 30 s, which would be inside a later test.
+  const registerTimer = vi.mocked(registerContinuationTimerHandle);
+  for (const [, handle] of registerTimer.mock.calls) {
+    clearTimeout(handle);
+  }
+  registerTimer.mockClear();
 });
 
 function makeConfig(

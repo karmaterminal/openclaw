@@ -310,8 +310,9 @@ export async function coordinateSubagentContinuation(
     const unfinished = claims.holdsAny();
     claims.abandon();
     if (unfinished) {
-      // The completion may be coordinated again, but it never takes a claimed delegate twice.
-      recoverChildContinuationQueue({
+      // The completion may be coordinated again, but it never takes a claimed delegate twice. Its
+      // own retry goes first: a child spawned now would hold back an election it left unresolved.
+      retryChildContinuationDrain({
         cfg: params.cfg,
         childSessionKey: params.childSessionKey,
         childAgentId: createContinuationOwnerSessionLoader(
@@ -323,7 +324,6 @@ export async function coordinateSubagentContinuation(
         inheritedSilent: params.silentAnnounce === true,
         inheritedWake: params.wakeOnReturn === true,
         queueCutoff: childQueueCutoff(params),
-        recover: { retryMs: DELEGATE_DISPATCH_RETRY_MS },
       });
     }
     throw error;
