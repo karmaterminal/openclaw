@@ -20,6 +20,7 @@ import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
 import { annotateContinuationFoldCohort } from "./custody/custody-store.js";
+import { holdDelegateClaims, type DelegateClaimHold } from "./delegate-claim-holds.js";
 import {
   partitionDelegateClaimsByAdmission,
   type ClaimedDelegate,
@@ -66,6 +67,7 @@ import {
   peekEarliestQueuedDelegateDueAt,
   revalidatePendingDelegateForSpawn,
   requeuePendingDelegate,
+  requeueUnspawnedDelegateClaims,
   spawnResultNeverDispatched,
 } from "./delegate-store.js";
 import { formatDelegateTaskForSystemEvent } from "./delegate-system-event.js";
@@ -110,32 +112,44 @@ function hedgeParamsFor(params: DelegateDispatchParams) {
  *
  * Called by agent-runner.ts after the response finalizes.
  * Each delegate goes through chain/cost enforcement and is spawned via spawnSubagentDirect.
- */
-/**
- * Dispatches a session's queued delegates. When custody stops answering, the delegates stay saved
- * and a hedge tries again, resolving a claim whose answer was lost.
+ *
+ * When the database stops answering, before a claim or after it, the delegates stay saved and a
+ * hedge tries again: what was never spawned runs then, and any other claim is resolved.
  */
 export async function dispatchToolDelegates(
   params: DelegateDispatchParams,
 ): Promise<DelegateDispatchResult> {
+  const { sessionKey } = params;
   const custodyRead = { settled: false };
+  const claims = holdDelegateClaims();
+  const armClaimRecovery = () => {
+    armDelegateDispatchHedge(
+      sessionKey,
+      Date.now() + DELEGATE_DISPATCH_RETRY_MS,
+      {
+        ...hedgeParamsFor(params),
+        recoverRunningDelegates: true,
+        // Claims this process still works on are held, whatever this cutoff says.
+        includeRunningUpdatedAtOrBefore: Date.now(),
+        queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore ?? Date.now(),
+        ...(params.queuedOriginRunIds ? { queuedOriginRunIds: params.queuedOriginRunIds } : {}),
+      },
+      dispatchToolDelegates,
+    );
+  };
   try {
-    return await dispatchToolDelegatesOnce(params, custodyRead);
-  } catch (error) {
-    if (!custodyRead.settled) {
-      armDelegateDispatchHedge(
-        params.sessionKey,
-        Date.now() + DELEGATE_DISPATCH_RETRY_MS,
-        {
-          ...hedgeParamsFor(params),
-          recoverRunningDelegates: true,
-          includeRunningUpdatedAtOrBefore: Date.now(),
-          queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore ?? Date.now(),
-          ...(params.queuedOriginRunIds ? { queuedOriginRunIds: params.queuedOriginRunIds } : {}),
-        },
-        dispatchToolDelegates,
-      );
+    const result = await dispatchToolDelegatesOnce(params, custodyRead, claims);
+    const unsettled = claims.leftForRecovery();
+    claims.settle();
+    if (unsettled) {
+      armClaimRecovery();
     }
+    return result;
+  } catch (error) {
+    if (!custodyRead.settled || claims.holdsAny()) {
+      armClaimRecovery();
+    }
+    claims.abandon();
     throw error;
   }
 }
@@ -143,6 +157,7 @@ export async function dispatchToolDelegates(
 async function dispatchToolDelegatesOnce(
   params: DelegateDispatchParams,
   custodyRead: { settled: boolean },
+  claims: DelegateClaimHold,
 ): Promise<DelegateDispatchResult> {
   const { sessionKey, chainState, ctx } = params;
   const config = params.config ?? resolveContinuationRuntimeConfig();
@@ -161,14 +176,22 @@ async function dispatchToolDelegatesOnce(
   const foldWithoutPersist = params.applyDelegateChainTokensFold && !params.persistChainState;
   const ignoreDelay = params.dispatchQueuedRegardlessOfDelay === true || foldWithoutPersist;
   // Recovery resolves claims left `running` by a dead dispatch before it
-  // claims anything new. The cutoff is the boot time, so a claim this process
-  // made can never be mistaken for an abandoned one.
+  // claims anything new. A claim this process is still working on is held, so it
+  // can never be mistaken for an abandoned one.
+  if (params.recoverRunningDelegates === true) {
+    await requeueUnspawnedDelegateClaims(sessionKey);
+  }
   const unresolvedClaims =
     params.recoverRunningDelegates === true && params.includeRunningUpdatedAtOrBefore !== undefined
       ? await listUnresolvedDelegateClaims(sessionKey, {
           updatedAtOrBefore: params.includeRunningUpdatedAtOrBefore,
         })
       : [];
+  for (const { flowId } of unresolvedClaims) {
+    if (flowId) {
+      claims.resolving(flowId);
+    }
+  }
   const claimRequesterOccurrence =
     params.freshSpawnRequesterOccurrence?.sessionId &&
     params.freshSpawnRequesterOccurrence?.lifecycleRevision
@@ -190,6 +213,7 @@ async function dispatchToolDelegatesOnce(
     onRequesterUnreadable: () => {
       requesterUnreadable = true;
     },
+    claims,
   });
 
   // Arm (or re-arm) a hedge timer for any remaining queued delegates so a
@@ -246,10 +270,12 @@ async function dispatchToolDelegatesOnce(
     unresolvedClaims,
     claimed: toolDelegates,
     ownerSessionKey: sessionKey,
-    onUnavailable: (delegate, err) =>
+    onUnavailable: (delegate, err) => {
+      claims.leaveForRecovery(delegate.flowId);
       log.warn(
         `[continuation:delegate-admission-evidence-unavailable] flowId=${delegate.flowId ?? "unknown"} session=${sessionKey} error=${formatErrorMessage(err)}`,
-      ),
+      );
+    },
   });
   const readSubagentRunDurableWithRetry = async (runId: string) => {
     const cached = subagentRuns.get(runId);
@@ -796,6 +822,7 @@ async function dispatchToolDelegatesOnce(
           log.warn(
             `[continuation:delegate-accept-finalize-failed] flowId=${delegate.flowId ?? "unknown"} session=${sessionKey} leaving row recoverable: ${errorMessage}`,
           );
+          claims.leaveForRecovery(delegate.flowId);
           dispatchSpan.setStatus("ERROR", errorMessage);
           rejected++;
           continue;
@@ -826,6 +853,9 @@ async function dispatchToolDelegatesOnce(
         },
         () => {
           spawnAttempted = true;
+          if (delegate.flowId) {
+            claims.spawning(delegate.flowId);
+          }
           return spawnSubagentDirect(
             buildDelegateSpawnRequest({
               delegate,
@@ -913,6 +943,7 @@ async function dispatchToolDelegatesOnce(
             log.warn(
               `[continuation:delegate-accept-finalize-failed] flowId=${delegate.flowId ?? "unknown"} session=${sessionKey} accepted child rolled back: ${errorMessage}`,
             );
+            claims.leaveForRecovery(delegate.flowId);
             dispatchSpan.setStatus("ERROR", errorMessage);
             rejected++;
             continue;

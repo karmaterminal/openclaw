@@ -36,7 +36,33 @@ import { installDatabaseProcessRole } from "./admission-scope.js";
 import { mixedAgentConnection, useMixedAgentPair } from "./mixed-agent.conformance.test-support.js";
 import { startPostgresOutageProxy } from "./postgres-outage.test-support.js";
 
-const world = vi.hoisted(() => ({ turns: [] as string[], spawns: [] as string[] }));
+const world = vi.hoisted(() => ({
+  turns: [] as string[],
+  spawns: [] as string[],
+  afterClaim: undefined as (() => Promise<void>) | undefined,
+}));
+
+// mock-isolation: Only the moment the server goes away is chosen here; the read after it is real.
+vi.mock(
+  "../../auto-reply/continuation/delegate-dispatch-accepted-children.js",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../auto-reply/continuation/delegate-dispatch-accepted-children.js")
+      >();
+    return {
+      ...actual,
+      partitionDelegateClaimsByAdmission: async (
+        params: Parameters<typeof actual.partitionDelegateClaimsByAdmission>[0],
+      ) => {
+        const afterClaim = world.afterClaim;
+        world.afterClaim = undefined;
+        await afterClaim?.();
+        return await actual.partitionDelegateClaimsByAdmission(params);
+      },
+    };
+  },
+);
 
 vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../agents/subagents/spawn/subagent-spawn.js")>()),
@@ -111,6 +137,7 @@ describe.skipIf(!mixedAgentConnection)("continuation while PostgreSQL does not a
     resetPluginRuntimeStateForTest();
     world.turns.length = 0;
     world.spawns.length = 0;
+    world.afterClaim = undefined;
   });
 
   const chainState = () => ({
@@ -186,6 +213,33 @@ describe.skipIf(!mixedAgentConnection)("continuation while PostgreSQL does not a
       expect(world.spawns).toEqual([]);
       await proxy.restore();
       await vi.waitFor(() => expect(world.spawns).toHaveLength(1), RETRIED);
+      await vi.waitFor(
+        async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
+        RETRIED,
+      );
+      expect(world.spawns).toHaveLength(1);
+    },
+  );
+
+  it(
+    "spawns a delegate once when the outage starts after its claim",
+    { timeout: 120_000 },
+    async () => {
+      await createContinueDelegateTool({ agentSessionKey: sessionKey }).execute("saved", {
+        task: "publish the notes",
+      });
+      world.afterClaim = () => proxy.cut();
+      await expect(
+        dispatchToolDelegates({
+          sessionKey,
+          chainState: chainState(),
+          ctx: { sessionKey },
+          maxChainLength: 10,
+        }),
+      ).rejects.toThrow();
+      expect(world.spawns).toEqual([]);
+      await proxy.restore();
+      expect(await records()).toMatchObject([{ status: "running" }]);
       await vi.waitFor(
         async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
         RETRIED,

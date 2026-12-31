@@ -68,6 +68,28 @@ const ALLOWLIST = [
       "Lost on process restart; the custody queue remains and the next dispatch/finalize cycle can arm a fresh hedge.",
   },
   {
+    file: "src/auto-reply/continuation/delegate-claim-holds.ts",
+    symbol: "liveClaims",
+    owner: "continuation delegate dispatcher",
+    purpose:
+      "Names the claims a dispatch of this process is working on, so a recovery beside it does not take one for abandoned.",
+    safeVolatileClassification:
+      "Only a dispatch of this process can be at work on a claim; the claim itself is in continuation custody.",
+    restartContract:
+      "Lost on process restart together with every dispatch it names; boot recovery then resolves each running claim by its admission evidence.",
+  },
+  {
+    file: "src/auto-reply/continuation/delegate-claim-holds.ts",
+    symbol: "unspawnedClaims",
+    owner: "continuation delegate dispatcher",
+    purpose:
+      "Remembers the claims whose dispatch failed before it called the spawn owner, so the next dispatch may run them.",
+    safeVolatileClassification:
+      "It is this process's own knowledge that nothing was spawned; custody cannot prove that for a claim.",
+    restartContract:
+      "Lost on process restart; such a claim then counts as one whose spawn cannot be proven and ends with the interrupted notice.",
+  },
+  {
     file: "src/auto-reply/continuation/work-dispatch.ts",
     symbol: "workTimers",
     owner: "continuation work dispatcher",

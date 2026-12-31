@@ -24,6 +24,12 @@ import {
 } from "./custody/custody-store.js";
 import type { ContinuationRecordPatch } from "./custody/custody-store.types.js";
 import {
+  type DelegateClaimHold,
+  forgetUnspawnedDelegateClaim,
+  isDelegateClaimLive,
+  isDelegateClaimUnspawned,
+} from "./delegate-claim-holds.js";
+import {
   countQueuedPendingDelegates,
   createDelegateRecord,
   decodeDelegateFlow,
@@ -359,6 +365,8 @@ export async function consumePendingDelegates(
     requesterSessionId?: string;
     /** Called when the requester could not be read and nothing was claimed. */
     onRequesterUnreadable?: () => void;
+    /** Holds each claim before it is written, so no recovery takes it for an abandoned one. */
+    claims?: Pick<DelegateClaimHold, "claiming">;
   } = {},
 ): Promise<PendingContinuationDelegate[]> {
   const delegates: PendingContinuationDelegate[] = [];
@@ -424,6 +432,7 @@ export async function consumePendingDelegates(
         claimStateJson = JSON.stringify(rest);
       }
     }
+    options.claims?.claiming(record.recordId);
     const claimed = await claimContinuationSpawnAttempt({
       recordId: record.recordId,
       ownerSessionKey: sessionKey,
@@ -463,7 +472,11 @@ export async function listUnresolvedDelegateClaims(
     kinds: ["delegate"],
     statuses: ["running"],
   })) {
-    if (record.cancelRequestedAt !== undefined || record.updatedAt > options.updatedAtOrBefore) {
+    if (
+      record.cancelRequestedAt !== undefined ||
+      record.updatedAt > options.updatedAtOrBefore ||
+      isDelegateClaimLive(record.recordId)
+    ) {
       continue;
     }
     const delegate = await decodeDelegateFlowMetadata(record);
@@ -474,6 +487,33 @@ export async function listUnresolvedDelegateClaims(
     unresolved.push(delegate);
   }
   return unresolved;
+}
+
+/**
+ * Puts back the claims of a dispatch in this process that failed before it called the spawn owner.
+ * Unlike a claim a dead process left, nothing can have been spawned for them.
+ */
+export async function requeueUnspawnedDelegateClaims(sessionKey: string): Promise<void> {
+  for (const record of await listDelegateRecords({
+    ownerSessionKey: sessionKey,
+    kinds: ["delegate"],
+    statuses: ["running"],
+  })) {
+    const { recordId } = record;
+    if (record.cancelRequestedAt !== undefined || !isDelegateClaimUnspawned(recordId)) {
+      continue;
+    }
+    const delegate = await decodeDelegateFlowMetadata(record);
+    if (delegate) {
+      await requeuePendingDelegate(
+        delegate,
+        "Claimed again: its dispatch failed before the spawn",
+        undefined,
+        { failurePhase: "initialize" },
+      );
+    }
+    forgetUnspawnedDelegateClaim(recordId);
+  }
 }
 
 async function currentRecordFor(delegate: DelegateRef): Promise<DelegateCustodyRecord | undefined> {

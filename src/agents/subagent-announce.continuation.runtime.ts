@@ -1,9 +1,14 @@
 import { quarantineBracketElection } from "../auto-reply/continuation/bracket-election-quarantine.js";
 import {
+  type DelegateClaimHold,
+  holdDelegateClaims,
+} from "../auto-reply/continuation/delegate-claim-holds.js";
+import {
   DELEGATE_GRANT_RESTORE_RETRY_PHASE,
   isRetryableDelegateGrantFailure,
   runUnderContinuationDelegateDispatchGrant,
 } from "../auto-reply/continuation/delegate-dispatch-grant.js";
+import { DELEGATE_DISPATCH_RETRY_MS } from "../auto-reply/continuation/delegate-dispatch-hedge.js";
 import { dispatchToolDelegates } from "../auto-reply/continuation/delegate-dispatch.js";
 import {
   type DelegateCustodyRecord,
@@ -28,10 +33,14 @@ import {
   revalidatePendingDelegateForSpawn,
   spawnResultNeverDispatched,
 } from "../auto-reply/continuation/delegate-store.js";
+import { runOnCurrentPluginGeneration } from "../auto-reply/continuation/detached-generation.js";
 import { stripContinuationSignal } from "../auto-reply/continuation/signal.js";
 import {
   committedContinuationChainTokens,
   loadContinuationChainState,
+  registerContinuationTimerHandle,
+  retainContinuationTimerRef,
+  unregisterContinuationTimerHandle,
 } from "../auto-reply/continuation/state.js";
 import { withContinuationOwner } from "../auto-reply/continuation/system-event-ownership.js";
 import type { PendingContinuationDelegate } from "../auto-reply/continuation/types.js";
@@ -44,7 +53,10 @@ import {
   resolveContinuationTraceparent,
 } from "../infra/continuation-tracer.js";
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../infra/system-events.js";
-import { runWithGatewayDetachedWorkContinuation } from "../process/gateway-work-admission.js";
+import {
+  runWithGatewayDetachedWorkAdmission,
+  runWithGatewayDetachedWorkContinuation,
+} from "../process/gateway-work-admission.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 import type { DeliveryContext } from "../utils/delivery-context.types.js";
@@ -78,7 +90,7 @@ export { routeSubagentContinuationReturn } from "./subagent-announce.continuatio
 type OriginDelegateFlowStatus = DelegateCustodyRecord["status"];
 type ChildContinuationDrainResult = Awaited<ReturnType<typeof dispatchToolDelegates>>;
 
-async function drainChildContinuationQueue(params: {
+type ChildContinuationDrainParams = {
   cfg: OpenClawConfig;
   childSessionKey: string;
   childAgentId?: string;
@@ -89,10 +101,17 @@ async function drainChildContinuationQueue(params: {
   inheritedWake?: boolean;
   chainStateOverride?: ContinuationChainState;
   queueCutoff: QueuedDelegateCutoff;
-}): Promise<ChildContinuationDrainResult | undefined> {
+  /** Take up what an earlier attempt of this process left unfinished. */
+  recover?: { retryMs: number };
+};
+
+async function drainChildContinuationQueue(
+  params: ChildContinuationDrainParams,
+): Promise<ChildContinuationDrainResult | undefined> {
   if (params.cfg.agents?.defaults?.continuation?.enabled !== true) {
     return undefined;
   }
+  let dispatching = false;
   try {
     // An override was built from the entry before this charge, with any owed cost added.
     await params.fold?.charge();
@@ -104,7 +123,12 @@ async function drainChildContinuationQueue(params: {
     const config = resolveContinuationRuntimeConfig(params.cfg);
     const agentId = resolveAgentIdFromSessionKey(params.childSessionKey);
     const storePath = resolveSessionStorePathCore(params.cfg.session?.store, { agentId });
-    const baseChainState = params.chainStateOverride ?? loadContinuationChainState(childEntry);
+    const storedChainState = loadContinuationChainState(childEntry);
+    // The chain may have moved on since the attempt that built the override.
+    const baseChainState =
+      params.chainStateOverride && params.recover
+        ? mergeContinuationChainStateFloor(storedChainState, params.chainStateOverride)
+        : (params.chainStateOverride ?? storedChainState);
     const chainState =
       owed > 0
         ? {
@@ -181,6 +205,7 @@ async function drainChildContinuationQueue(params: {
     if (params.chainStateOverride) {
       forceDispatch ||= !(await persistAdvancedChainState(chainState));
     }
+    dispatching = true;
     const dispatchResult = await dispatchToolDelegates({
       sessionKey: params.childSessionKey,
       chainState,
@@ -211,6 +236,13 @@ async function drainChildContinuationQueue(params: {
       ...(params.inheritedSilent ? { inheritedSilent: true } : {}),
       ...(params.inheritedWake ? { inheritedWake: true } : {}),
       ...params.queueCutoff,
+      ...(params.recover
+        ? {
+            recoverRunningDelegates: true,
+            includeRunningUpdatedAtOrBefore: Date.now(),
+            persistBeforeTerminalCommit: true,
+          }
+        : {}),
     });
     if (dispatchResult.dispatched > 0) {
       await persistAdvancedChainState(dispatchResult.chainState);
@@ -220,8 +252,40 @@ async function drainChildContinuationQueue(params: {
     defaultRuntime.error?.(
       `Subagent continuation delegate drain failed for ${params.childSessionKey}: ${String(error)}`,
     );
+    // A dispatch that failed has armed its own hedge; before it, nothing else would try again.
+    if (!dispatching) {
+      retryChildContinuationDrain(params);
+    }
     return undefined;
   }
+}
+
+const DRAIN_RETRY_MAX_MS = 10 * 60_000;
+
+function retryChildContinuationDrain(params: ChildContinuationDrainParams): void {
+  const retryMs = params.recover?.retryMs ?? DELEGATE_DISPATCH_RETRY_MS;
+  const { childSessionKey } = params;
+  retainContinuationTimerRef(childSessionKey);
+  const handle = setTimeout(() => {
+    unregisterContinuationTimerHandle(childSessionKey, handle);
+    recoverChildContinuationQueue({
+      ...params,
+      recover: { retryMs: Math.min(retryMs * 2, DRAIN_RETRY_MAX_MS) },
+    });
+  }, retryMs);
+  registerContinuationTimerHandle(childSessionKey, handle);
+  handle.unref();
+}
+
+function recoverChildContinuationQueue(params: ChildContinuationDrainParams): void {
+  void runWithGatewayDetachedWorkAdmission(() =>
+    runOnCurrentPluginGeneration(() => drainChildContinuationQueue(params)),
+  ).catch((error: unknown) => {
+    defaultRuntime.error?.(
+      `Subagent continuation delegate recovery failed for ${params.childSessionKey}: ${String(error)}`,
+    );
+    retryChildContinuationDrain(params);
+  });
 }
 
 /**
@@ -234,52 +298,95 @@ async function drainChildContinuationQueue(params: {
 export async function coordinateSubagentContinuation(
   params: Parameters<typeof coordinateSubagentContinuationInOwnedWork>[0],
 ): ReturnType<typeof coordinateSubagentContinuationInOwnedWork> {
-  return await runWithGatewayDetachedWorkContinuation(
-    () => coordinateSubagentContinuationInOwnedWork(params),
-    "continuation:subagent-coordination",
-  );
+  const claims = holdDelegateClaims();
+  try {
+    const result = await runWithGatewayDetachedWorkContinuation(
+      () => coordinateSubagentContinuationInOwnedWork(params, claims),
+      "continuation:subagent-coordination",
+    );
+    claims.settle();
+    return result;
+  } catch (error) {
+    const unfinished = claims.holdsAny();
+    claims.abandon();
+    if (unfinished) {
+      // The completion may be coordinated again, but it never takes a claimed delegate twice.
+      recoverChildContinuationQueue({
+        cfg: params.cfg,
+        childSessionKey: params.childSessionKey,
+        childAgentId: createContinuationOwnerSessionLoader(
+          params.childSessionKey,
+          params.childAgentId,
+          params.cfg,
+        ).agentId,
+        requesterOrigin: params.targetRequesterOrigin,
+        inheritedSilent: params.silentAnnounce === true,
+        inheritedWake: params.wakeOnReturn === true,
+        queueCutoff: childQueueCutoff(params),
+        recover: { retryMs: DELEGATE_DISPATCH_RETRY_MS },
+      });
+    }
+    throw error;
+  }
 }
 
-async function coordinateSubagentContinuationInOwnedWork(params: {
-  cfg: OpenClawConfig;
-  childSessionKey: string;
-  childAgentId?: string;
+/** A child that goes on with another turn keeps what that turn queues. */
+function childQueueCutoff(params: {
   childRunId: string;
-  childSessionIdentity?: {
-    sessionId?: string;
-    lifecycleRevision?: string;
-    continuationChainId?: string;
-  };
-  childUsageTokens?: number;
-  childUsageAbsentAtTerminal?: boolean;
   childRunEndedAt?: number;
   followUpActive?: boolean;
-  targetRequesterSessionKey: string;
-  targetRequesterAgentId?: string;
-  targetRequesterOrigin?: DeliveryContext;
-  task: string;
-  findings: string;
-  /** Raw recorded answer items behind rendered findings; rendering drops continuation brackets. */
-  continuationParts?: string[];
-  skipAnnounceDelivery: boolean;
-  silentAnnounce?: boolean;
-  wakeOnReturn?: boolean;
-  traceparent?: string;
-  loadEntry: (
-    sessionKey: string,
-    options?: { refresh?: boolean },
-  ) => MaybePromise<
-    | (ContinuationChainSource & {
-        sessionId?: string;
-        lifecycleRevision?: string;
-        inputTokens?: number;
-        outputTokens?: number;
-      })
-    | undefined
-  >;
-  invalidateSessionEntry: (sessionKey: string) => void;
-  onBracketElectionUnresolved?: () => MaybePromise<void>;
-}): Promise<{
+}): QueuedDelegateCutoff {
+  return params.followUpActive
+    ? {
+        queuedCreatedAtOrBefore: params.childRunEndedAt ?? 0,
+        queuedOriginRunIds: [params.childRunId],
+      }
+    : {};
+}
+
+async function coordinateSubagentContinuationInOwnedWork(
+  params: {
+    cfg: OpenClawConfig;
+    childSessionKey: string;
+    childAgentId?: string;
+    childRunId: string;
+    childSessionIdentity?: {
+      sessionId?: string;
+      lifecycleRevision?: string;
+      continuationChainId?: string;
+    };
+    childUsageTokens?: number;
+    childUsageAbsentAtTerminal?: boolean;
+    childRunEndedAt?: number;
+    followUpActive?: boolean;
+    targetRequesterSessionKey: string;
+    targetRequesterAgentId?: string;
+    targetRequesterOrigin?: DeliveryContext;
+    task: string;
+    findings: string;
+    /** Raw recorded answer items behind rendered findings; rendering drops continuation brackets. */
+    continuationParts?: string[];
+    skipAnnounceDelivery: boolean;
+    silentAnnounce?: boolean;
+    wakeOnReturn?: boolean;
+    traceparent?: string;
+    loadEntry: (
+      sessionKey: string,
+      options?: { refresh?: boolean },
+    ) => MaybePromise<
+      | (ContinuationChainSource & {
+          sessionId?: string;
+          lifecycleRevision?: string;
+          inputTokens?: number;
+          outputTokens?: number;
+        })
+      | undefined
+    >;
+    invalidateSessionEntry: (sessionKey: string) => void;
+    onBracketElectionUnresolved?: () => MaybePromise<void>;
+  },
+  claims: DelegateClaimHold,
+): Promise<{
   findings: string;
   skipAnnounceDelivery: boolean;
   continuationEnabled: boolean;
@@ -307,12 +414,7 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
   );
   const childOwnerAgentId = ownerSession.agentId;
   const continuationEnabled = params.cfg.agents?.defaults?.continuation?.enabled === true;
-  const ownQueue: QueuedDelegateCutoff = params.followUpActive
-    ? {
-        queuedCreatedAtOrBefore: params.childRunEndedAt ?? 0,
-        queuedOriginRunIds: [params.childRunId],
-      }
-    : {};
+  const ownQueue = childQueueCutoff(params);
   let originRun = subagentRuns.get(params.childRunId);
   if (!originRun) {
     let resolved = false;
@@ -459,13 +561,17 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
         onRequesterUnreadable: () => {
           toolClaimHeld = true;
         },
+        claims,
       })
     : [];
   if (!isChain) {
     // Only due rows are claimed here. A delegate not yet due keeps the hedge the
     // drain above armed, which dispatches it at its due time in this process; a
     // restart drops that hedge and the orphan reaper fails the row instead.
-    const orphaned = await consumePendingDelegates(params.childSessionKey, ownQueue);
+    const orphaned = await consumePendingDelegates(params.childSessionKey, {
+      ...ownQueue,
+      claims,
+    });
     if (orphaned.length > 0) {
       defaultRuntime.log(
         `[subagent-chain-hop] WARNING: ${orphaned.length} tool delegate(s) orphaned from non-chain-hop subagent ${params.childSessionKey} — drainsContinuationDelegateQueue was set but task has no chain-hop prefix`,
@@ -800,6 +906,9 @@ async function coordinateSubagentContinuationInOwnedWork(params: {
           { grant: delegate.dispatchGrant, ownerSessionKey: params.childSessionKey },
           async () => {
             spawnAttempted = true;
+            if (delegate.flowId) {
+              claims.spawning(delegate.flowId);
+            }
             return await spawnSubagentDirect(
               {
                 task: `[continuation:chain-hop:${nextHop}] Tool-delegated from sub-agent (depth ${childDepth}): ${delegate.task}`,
