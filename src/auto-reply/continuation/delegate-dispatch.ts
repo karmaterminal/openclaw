@@ -181,17 +181,13 @@ async function dispatchToolDelegatesOnce(
   if (params.recoverRunningDelegates === true) {
     await requeueUnspawnedDelegateClaims(sessionKey);
   }
-  const unresolvedClaims =
+  const unresolvedClaims = (
     params.recoverRunningDelegates === true && params.includeRunningUpdatedAtOrBefore !== undefined
       ? await listUnresolvedDelegateClaims(sessionKey, {
           updatedAtOrBefore: params.includeRunningUpdatedAtOrBefore,
         })
-      : [];
-  for (const { flowId } of unresolvedClaims) {
-    if (flowId) {
-      claims.resolving(flowId);
-    }
-  }
+      : []
+  ).filter(({ flowId }) => !flowId || claims.resolving(flowId));
   const claimRequesterOccurrence =
     params.freshSpawnRequesterOccurrence?.sessionId &&
     params.freshSpawnRequesterOccurrence?.lifecycleRevision

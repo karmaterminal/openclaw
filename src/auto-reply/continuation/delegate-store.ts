@@ -366,7 +366,7 @@ export async function consumePendingDelegates(
     /** Called when the requester could not be read and nothing was claimed. */
     onRequesterUnreadable?: () => void;
     /** Holds each claim before it is written, so no recovery takes it for an abandoned one. */
-    claims?: Pick<DelegateClaimHold, "claiming">;
+    claims?: Pick<DelegateClaimHold, "claiming" | "notClaimed">;
   } = {},
 ): Promise<PendingContinuationDelegate[]> {
   const delegates: PendingContinuationDelegate[] = [];
@@ -432,7 +432,9 @@ export async function consumePendingDelegates(
         claimStateJson = JSON.stringify(rest);
       }
     }
-    options.claims?.claiming(record.recordId);
+    if (options.claims?.claiming(record.recordId) === false) {
+      continue;
+    }
     const claimed = await claimContinuationSpawnAttempt({
       recordId: record.recordId,
       ownerSessionKey: sessionKey,
@@ -441,6 +443,7 @@ export async function consumePendingDelegates(
       ...(claimStateJson !== undefined ? { stateJson: claimStateJson } : {}),
     });
     if (claimed.outcome !== "claimed") {
+      options.claims?.notClaimed(record.recordId);
       continue;
     }
     const claimedDelegate = await decodeDelegateFlow(claimed.record);

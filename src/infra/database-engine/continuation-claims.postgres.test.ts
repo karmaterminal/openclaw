@@ -13,6 +13,7 @@ import {
   hydrateContinuationCustody,
   listContinuationRecords,
 } from "../../auto-reply/continuation/custody/custody-store.js";
+import { holdDelegateClaims } from "../../auto-reply/continuation/delegate-claim-holds.js";
 import {
   clearDelegateDispatchHedge,
   hasDelegateDispatchHedge,
@@ -22,6 +23,7 @@ import {
   dispatchToolDelegates,
   resetDelegateDispatchHedgesForTests,
 } from "../../auto-reply/continuation/delegate-dispatch.js";
+import { consumePendingDelegates } from "../../auto-reply/continuation/delegate-store.js";
 import { resetContinueDelegateTurnAdmissionForTests } from "../../auto-reply/continuation/delegate-turn-admission.js";
 import { getRuntimeConfig } from "../../config/config.js";
 import { captureRuntimeConfigAsyncReader } from "../../config/io.runtime.js";
@@ -54,6 +56,9 @@ const world = vi.hoisted(() => ({
   failBeforeSpawn: 0,
   evidenceUnreadable: 0,
   failOutcome: 0,
+  /** How many dispatches must reach a claim before the first is written. */
+  claimBarrier: 0,
+  claimWaiters: [] as Array<() => void>,
 }));
 
 // mock-isolation: No child runs; the test only counts what was asked for.
@@ -130,6 +135,29 @@ vi.mock("../../auto-reply/continuation/delegate-spawn-interrupted.js", async (im
     },
   };
 });
+// mock-isolation: Only the order of two claims is chosen here; both are real.
+vi.mock("../../auto-reply/continuation/delegate-flow-store.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../auto-reply/continuation/delegate-flow-store.js")>();
+  return {
+    ...actual,
+    decodeDelegateFlow: async (...args: Parameters<typeof actual.decodeDelegateFlow>) => {
+      const decoded = await actual.decodeDelegateFlow(...args);
+      if (world.claimBarrier > 0) {
+        await new Promise<void>((resolve) => {
+          world.claimWaiters.push(resolve);
+          if (world.claimWaiters.length >= world.claimBarrier) {
+            world.claimBarrier = 0;
+            for (const go of world.claimWaiters.splice(0)) {
+              go();
+            }
+          }
+        });
+      }
+      return decoded;
+    },
+  };
+});
 // mock-isolation: The same retry, without its 30 s.
 vi.mock("../../auto-reply/continuation/delegate-dispatch-hedge.js", async (importOriginal) => ({
   ...(await importOriginal<
@@ -189,6 +217,8 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
           failBeforeSpawn: 0,
           evidenceUnreadable: 0,
           failOutcome: 0,
+          claimBarrier: 0,
+          claimWaiters: [],
         });
       });
 
@@ -259,6 +289,33 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
         const during = await statuses();
         answer?.();
         await live;
+        expect(during).toEqual(["running"]);
+        expect(await statuses()).toEqual(["succeeded"]);
+        expect(world.spawns).toHaveLength(1);
+      });
+
+      it("stays held when another dispatch reached for it too late and then fails", async () => {
+        let answer: (() => void) | undefined;
+        world.spawnGate = new Promise((resolve) => {
+          answer = resolve;
+        });
+        await elect();
+        // Both have read the queued row before either claims it; the dispatch goes first.
+        world.claimBarrier = 2;
+        const live = dispatch();
+        await vi.waitFor(() => expect(world.claimWaiters).toHaveLength(1), RETRIED);
+        const late = holdDelegateClaims();
+        const taken = await consumePendingDelegates(sessionKey, { claims: late });
+        await vi.waitFor(() => expect(world.spawns).toHaveLength(1), RETRIED);
+        late.abandon();
+        await dispatch({
+          recoverRunningDelegates: true,
+          includeRunningUpdatedAtOrBefore: Date.now() + 1_000,
+        });
+        const during = await statuses();
+        answer?.();
+        await live;
+        expect(taken).toEqual([]);
         expect(during).toEqual(["running"]);
         expect(await statuses()).toEqual(["succeeded"]);
         expect(world.spawns).toHaveLength(1);
