@@ -30,9 +30,11 @@ export async function scheduleReplyContinuation(context: {
   getActiveSessionEntry: () => SessionEntry | undefined;
 }): Promise<void> {
   const { cfg, sessionKey, followupRun, usage, continuation, getActiveSessionEntry } = context;
-  markContinueWorkRequestsDecided(context.effectiveContinueWorkRequests);
+  // Admission marks the requests itself once it has answered them; a failure before that
+  // leaves them open, so the session is told that no turn is coming.
   const { activeSessionEntry: activeSessionEntryAfterSignal, bracketTokensAccumulated } =
     await handleContinuationSignal(context);
+  markContinueWorkRequestsDecided(context.effectiveContinueWorkRequests);
   let activeSessionEntry = activeSessionEntryAfterSignal;
   const persistContinuationChainState = async (
     params: PersistContinuationChainStateParams,

@@ -20,6 +20,7 @@ import { withContinuationOwner } from "../continuation/system-event-ownership.js
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
 import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
 import { emitBracketContinuationRejected } from "./agent-runner-continuation-diag.js";
+import { markContinueWorkRequestsDecided } from "./agent-runner-continuation-lost.js";
 import type {
   PersistContinuationChainStateParams,
   ReplyContinuationController,
@@ -142,6 +143,7 @@ export async function handleContinuationSignal(context: {
         logMessage: `Continuation chain capped at ${maxChainLength} for session ${sessionKey}`,
         systemEventMessage: `[continuation] Bracket continuation rejected: chain length ${maxChainLength} reached.`,
       });
+      markContinueWorkRequestsDecided(effectiveContinueWorkRequests);
     } else {
       // Accumulate token usage for cost cap (input + output only, excludes
       // cache reads/writes which inflate with inherited system prompt context).
@@ -160,6 +162,7 @@ export async function handleContinuationSignal(context: {
           logMessage: `Continuation cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}) for session ${sessionKey}`,
           systemEventMessage: `[continuation] Bracket continuation rejected: cost cap exceeded (${accumulatedChainTokens} > ${costCapTokens}).`,
         });
+        markContinueWorkRequestsDecided(effectiveContinueWorkRequests);
       } else {
         bracketTokensAccumulated = true;
         const nextChainCount = currentChainCount + 1;
@@ -311,6 +314,8 @@ export async function handleContinuationSignal(context: {
           const workChainId = activeSessionEntry?.continuationChainId ?? generateChainId();
           const { scheduleContinuationWorkBatch } = await import("../continuation/lazy.runtime.js");
           const schedulingConfig = resolveLiveContinuationRuntimeConfig(cfg);
+          // From here every way out reports its own outcome.
+          markContinueWorkRequestsDecided(effectiveContinueWorkRequests);
           if (!schedulingConfig.enabled) {
             defaultRuntime.log(
               `[continuation] Ignoring continue_work election(s) disabled before scheduling for session ${sessionKey}`,
