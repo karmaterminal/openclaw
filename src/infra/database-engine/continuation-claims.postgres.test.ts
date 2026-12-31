@@ -13,6 +13,11 @@ import {
   listContinuationRecords,
 } from "../../auto-reply/continuation/custody/custody-store.js";
 import {
+  clearDelegateDispatchHedge,
+  hasDelegateDispatchHedge,
+} from "../../auto-reply/continuation/delegate-dispatch-hedge.js";
+import { rearmPendingContinuationDelegates } from "../../auto-reply/continuation/delegate-dispatch-recovery.js";
+import {
   dispatchToolDelegates,
   resetDelegateDispatchHedgesForTests,
 } from "../../auto-reply/continuation/delegate-dispatch.js";
@@ -23,6 +28,7 @@ import {
   resetConfigRuntimeState,
   setRuntimeConfigSnapshot,
 } from "../../config/runtime-snapshot.js";
+import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import {
   loadSessionEntry,
   upsertSessionEntryCore,
@@ -255,6 +261,26 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
         expect(during).toEqual(["running"]);
         expect(await statuses()).toEqual(["succeeded"]);
         expect(world.spawns).toHaveLength(1);
+      });
+
+      it("gets another look after a reset while its own dispatch goes on", async () => {
+        let answer: (() => void) | undefined;
+        world.spawnGate = new Promise((resolve) => {
+          answer = resolve;
+        });
+        await elect();
+        const live = dispatch();
+        await vi.waitFor(() => expect(world.spawns).toHaveLength(1), RETRIED);
+        clearDelegateDispatchHedge(sessionKey);
+        await rearmPendingContinuationDelegates({
+          sessionKey,
+          storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+          entry: withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey }))!,
+        });
+        const armed = hasDelegateDispatchHedge(sessionKey);
+        answer?.();
+        await live;
+        expect(armed).toBe(true);
       });
 
       it("runs a chain hop's delegate once when its completion fails before the spawn", async () => {

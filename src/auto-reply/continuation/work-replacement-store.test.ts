@@ -527,6 +527,48 @@ describe("continuation work recipient-authority codec", () => {
     expect(decodeWorkState(legacy)).toEqual(oldShape("agent:main:codec-old", now));
   });
 
+  it("keeps whose wake it is when a requeue finds its state unreadable", async () => {
+    const now = Date.now();
+    const operatorGrant = { saved: "for a fresh decision" };
+    const queued = await enqueuePendingWork({
+      ...createWork({
+        sessionKey: "agent:main:codec-operator",
+        reason: "a person's wake",
+        electedAt: now,
+        parked: false,
+      }),
+      operatorAuthorityRequired: true,
+      operatorGrant,
+    });
+    const record = (await readCustodyRecordForTest(queued!.flowId!))!;
+    const spoiled = await updateContinuationRecords(
+      [
+        {
+          recordId: record.recordId,
+          ownerSessionKey: record.ownerSessionKey,
+          expectedRevision: record.revision,
+          patch: { stateJson: JSON.stringify({ kind: "continuation_work" }) },
+        },
+      ],
+      { now },
+    );
+    if (spoiled.outcome !== "applied") {
+      throw new Error("expected the state to be overwritten");
+    }
+    const expectedRevision = spoiled.records[0]!.revision;
+    expect(
+      await requeuePendingWork(
+        { ...queued!, expectedRevision },
+        { dueAt: now + 5_000, summary: "retry" },
+      ),
+    ).toBe(true);
+    const rewritten = (await readCustodyRecordForTest(record.recordId))!;
+    expect(decodeWorkState(rewritten)).toMatchObject({
+      operatorAuthorityRequired: true,
+      operatorGrant,
+    });
+  });
+
   it("fails a malformed binding closed instead of reading the record as unbound", async () => {
     const now = Date.now() - 1;
     const record = await writeRaw("agent:main:codec-malformed", {
