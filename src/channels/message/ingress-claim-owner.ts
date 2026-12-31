@@ -140,14 +140,20 @@ export function hasExitedIngressClaimOwner({
   const { ownerId } = claim;
   const pid = processPidFromOwnerId(ownerId);
   const instanceId = processInstanceIdFromOwnerId(ownerId);
-  return (
-    pid > 0 &&
-    pid !== process.pid &&
-    instanceId !== null &&
-    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(instanceId) &&
-    parseOwnerStartToken(ownerId) !== undefined &&
-    !isClaimOwnerProcessInstanceLive(ownerId, pid)
-  );
+  const startToken = parseOwnerStartToken(ownerId);
+  if (
+    pid <= 0 ||
+    instanceId === null ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(instanceId) ||
+    startToken === undefined
+  ) {
+    return false;
+  }
+  if (pid === process.pid) {
+    const actualStart = readProcessStartTime(pid);
+    return typeof startToken === "number" && actualStart !== null && actualStart !== startToken;
+  }
+  return !isClaimOwnerProcessInstanceLive(ownerId, pid);
 }
 
 export function isIngressClaimOwnedByOtherLiveProcess(

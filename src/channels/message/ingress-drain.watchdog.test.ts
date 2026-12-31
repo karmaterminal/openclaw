@@ -127,6 +127,64 @@ describe("channel ingress drain watchdog", () => {
     });
   });
 
+  it("unblocks another conversation after the watchdog releases a silent crash replay", async () => {
+    await withTempState(async (stateDir) => {
+      let clock = 10_000;
+      const now = () => clock;
+      const queue = createTestIngressQueue(stateDir, { now });
+      await queue.enqueue("interrupted", { text: "held handler" }, { laneKey: "first" });
+      await expect(
+        queue.claim("interrupted", {
+          ownerId: "2147483647:1:00000000-0000-4000-8000-000000000001",
+        }),
+      ).resolves.not.toBeNull();
+      await queue.enqueue("unrelated", { text: "new work" }, { laneKey: "second" });
+
+      const finishReplay = createDeferredCore();
+      const dispatched: string[] = [];
+      const release = vi.spyOn(queue, "release");
+      let replayLifecycle: ChannelIngressDispatchLifecycle | undefined;
+      const drain = createChannelIngressDrain<Payload>({
+        queue,
+        now,
+        adoptionStallTimeoutMs: 5_000,
+        retryPolicy: { baseMs: 1_000, maxMs: 1_000 },
+        dispatchClaimedEvent: async (event, lifecycle) => {
+          dispatched.push(event.id);
+          if (event.id === "interrupted") {
+            replayLifecycle = lifecycle;
+            await finishReplay.promise;
+            return;
+          }
+          await lifecycle.onAdopted();
+        },
+      });
+      try {
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        expect(await drain.drainOnce()).toEqual({ started: 0 });
+        expect(dispatched).toEqual(["interrupted"]);
+        clock += 5_000;
+        await vi.advanceTimersByTimeAsync(5_000);
+        await expect(
+          expectDefined(release.mock.results[0]?.value, "watchdog release"),
+        ).resolves.toBe(true);
+        await expect(replayLifecycle?.onAdopted()).rejects.toSatisfy(isIngressAdoptionLostError);
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await drain.waitForIdle();
+        expect(dispatched).toEqual(["interrupted", "unrelated"]);
+        expect(await queue.listPending()).toMatchObject([
+          { id: "interrupted", attempts: 2, lastError: expect.stringContaining("handler-timeout") },
+        ]);
+      } finally {
+        const idle = drain.waitForIdle();
+        finishReplay.resolve();
+        await idle;
+        drain.dispose();
+        release.mockRestore();
+      }
+    });
+  });
+
   it("keeps adoption finalization paused across deferred heartbeats", async () => {
     await withTempState(async (stateDir) => {
       const queue = createTestIngressQueue(stateDir);

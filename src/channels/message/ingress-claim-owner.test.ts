@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as pidAlive from "../../shared/pid-alive.ts";
 import {
+  hasExitedIngressClaimOwner,
   INGRESS_CLAIM_LEASE_MS,
   INGRESS_CLAIM_PROCESS_ID,
   isIngressClaimOwnedByOtherLiveProcess,
@@ -19,6 +20,23 @@ describe("ingress claim owner", () => {
     expect(processPidFromOwnerId("4242:1000:dead-owner")).toBe(4242);
     expect(processPidFromOwnerId("not-a-pid:x:uuid")).toBe(-1);
     expect(processPidFromOwnerId("")).toBe(-1);
+  });
+
+  it("distinguishes a reused local PID only when the start tokens prove it", () => {
+    vi.spyOn(process, "kill").mockReturnValue(true);
+    const linuxStart = vi.spyOn(pidAlive, "getProcessStartTime").mockReturnValue(5555);
+    const darwinStart = vi.spyOn(pidAlive, "getFileLockProcessStartTime").mockReturnValue(5555);
+    const samePid = (start: string) =>
+      hasExitedIngressClaimOwner(
+        claim(`${process.pid}:${start}:00000000-0000-4000-8000-000000000001`),
+      );
+
+    expect(samePid("5554")).toBe(true);
+    expect(samePid("5555")).toBe(false);
+    expect(samePid("x")).toBe(false);
+    linuxStart.mockReturnValue(null);
+    darwinStart.mockReturnValue(null);
+    expect(samePid("5554")).toBe(false);
   });
 
   it("does not treat expired claims from live foreign processes as live-owned", () => {
