@@ -618,6 +618,7 @@ export function createAgentWorkerOperationLoaders(
   const loadMaintenanceOperations = async () => maintenance;
   return {
     "continuation.turn.read": loadContinuationLedgerOperations,
+    "continuation.turn.handBack": loadContinuationLedgerOperations,
     "continuation.turn.promote": loadContinuationLedgerOperations,
     "continuation.turn.settle": loadContinuationLedgerOperations,
     "continuation.route.read": loadContinuationLedgerOperations,

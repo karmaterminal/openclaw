@@ -13,7 +13,9 @@ import {
 import {
   claimContinuationEffectInWorker,
   continuationLedgerNeedsWorker,
+  enqueueContinuationReplayDelivery,
   finishContinuationEffectInWorker,
+  handBackContinuationTurnInWorker,
   hasContinuationRouteBlockInWorker,
   promoteContinuationTurnInWorker,
   readContinuationTurn,
@@ -25,6 +27,7 @@ import {
 } from "./continuation-owner-decisions.js";
 import { hasContinuationRouteBlock } from "./continuation-route-block.js";
 import {
+  handBackUndispatchedContinuationTurn,
   promoteAdoptedTurnStagedInputsToUncertain,
   settleAdoptedContinuationTurnOnFinish,
 } from "./continuation-settlement-boot.js";
@@ -160,6 +163,56 @@ export function runWithAdoptedContinuationTurnContext<T>(
     return fn();
   }
   return runWithContinuationTurnContext(resolved, fn);
+}
+
+/**
+ * What this process knows of a turn that holds returns: the model saw them and the ledger has not
+ * settled them yet, or the turn gave them back.
+ */
+const adoptedTurns = new Map<string, "dispatched" | "handed_back">();
+
+/**
+ * Runs a turn under what it adopted. The model must not see those returns before the ledger says
+ * they were dispatched, so a turn that cannot read or record it ends here and gives them back.
+ */
+export async function runAdoptedContinuationTurn<T>(
+  hint: ContinuationRouteHint,
+  run: () => Promise<T>,
+  readOutcome: (result: T) => ContinuationTurnOutcome,
+): Promise<T> {
+  const { turnRunId } = hint;
+  if (turnRunId && adoptedTurns.get(turnRunId) === "handed_back") {
+    // Another attempt of the same run would show the model a return that comes again.
+    throw new Error("This turn gave its continuation returns back and cannot run again");
+  }
+  let started = false;
+  try {
+    return await runWithAdoptedContinuationTurnContext(hint, async () => {
+      const ctx = getActiveContinuationTurnContext();
+      if (!ctx) {
+        started = true;
+        return await run();
+      }
+      await promoteActiveContinuationTurn(ctx);
+      adoptedTurns.set(ctx.turnRunId, "dispatched");
+      started = true;
+      try {
+        const result = await run();
+        await settleActiveContinuationTurn(ctx, readOutcome(result));
+        return result;
+      } catch (error) {
+        await settleActiveContinuationTurn(ctx, { runTerminal: false });
+        throw error;
+      }
+    });
+  } catch (error) {
+    // An earlier attempt of the run may have shown them to the model; its settlement decides then.
+    if (!started && turnRunId && !adoptedTurns.has(turnRunId)) {
+      adoptedTurns.set(turnRunId, "handed_back");
+      await handBackContinuationTurn(hint);
+    }
+    throw error;
+  }
 }
 
 type ContinuationEffectParams = {
@@ -404,6 +457,7 @@ export async function settleActiveContinuationTurn(
     return;
   }
   settleAdoptedContinuationTurnOnFinish(requireTurnDatabase(ctx), settlement);
+  adoptedTurns.delete(ctx.turnRunId);
 }
 
 const SETTLEMENT_RETRY_MIN_MS = 1_000;
@@ -420,6 +474,7 @@ async function settleWorkerTurn(
 ): Promise<void> {
   try {
     await settleContinuationTurnInWorker(worker.owner, settlement);
+    adoptedTurns.delete(settlement.turnRunId);
   } catch (error) {
     worker.fenced = true;
     log.warn(
@@ -432,6 +487,47 @@ async function settleWorkerTurn(
     );
     retry.unref?.();
   }
+}
+
+/**
+ * The turn ended before the model saw what it adopted, so those returns are due again. Without an
+ * answer from the database this keeps trying; a restart hands them back at boot.
+ */
+async function handBackContinuationTurn(
+  hint: ContinuationRouteHint,
+  retryMs = SETTLEMENT_RETRY_MIN_MS,
+): Promise<void> {
+  const { agentId, turnRunId, env } = hint;
+  if (!agentId || !turnRunId) {
+    return;
+  }
+  try {
+    const deliveries = continuationLedgerNeedsWorker()
+      ? await handBackContinuationTurnInWorker({ agentId, env }, turnRunId)
+      : handBackTurnInSqlite(agentId, turnRunId, env);
+    for (const delivery of deliveries) {
+      await enqueueContinuationReplayDelivery(delivery, env);
+    }
+    if (deliveries.length > 0) {
+      log.info(
+        `[continuation:turn-handed-back] run=${turnRunId} returns=${deliveries.length}: the turn ended before the model saw them`,
+      );
+    }
+  } catch (error) {
+    log.warn(
+      `[continuation:turn-hand-back-failed] run=${turnRunId} retryMs=${retryMs} error=${formatErrorMessage(error)}`,
+    );
+    const retry = setTimeout(
+      () => void handBackContinuationTurn(hint, Math.min(retryMs * 2, SETTLEMENT_RETRY_MAX_MS)),
+      retryMs,
+    );
+    retry.unref?.();
+  }
+}
+
+function handBackTurnInSqlite(agentId: string, turnRunId: string, env?: NodeJS.ProcessEnv) {
+  const db = tryOpenExistingAgentDb(agentId, env);
+  return db ? handBackUndispatchedContinuationTurn(db, { turnRunId, now: Date.now() }) : [];
 }
 
 /**

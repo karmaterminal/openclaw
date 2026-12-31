@@ -5,6 +5,7 @@ import { prepareSessionDeliveryEnqueue } from "../infra/session-delivery-queue-s
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
 import { updateConfigMachineStateInDatabase } from "./config-machine-state-write.js";
+import { continuationCarryKey, type HandedBackDelivery } from "./continuation-carry.js";
 import { computeEffectPayloadDigest } from "./continuation-effect-ledger.js";
 import {
   abortAbandonedSessionTransitions,
@@ -195,6 +196,61 @@ export function settleAdoptedContinuationTurnOnFinish(
       settled.push({ entryId: r.entry_id, nextState });
     }
     return settled;
+  });
+}
+
+/**
+ * Gives back what a turn adopted when that turn ended before the model could see it. The caller
+ * knows it never dispatched: a promotion that committed without an answer is undone here. Asking
+ * again returns the same deliveries until another turn adopts them.
+ */
+export function handBackUndispatchedContinuationTurn(
+  db: EngineConnection,
+  params: { turnRunId: string; now: number },
+): ContinuationReplayDelivery[] {
+  const { turnRunId, now } = params;
+  const handedBackTurn = `${turnRunId}:retry`;
+  return runSqliteImmediateTransactionSync(db, () => {
+    const held = db
+      .prepare(
+        `SELECT agent_id, session_key FROM agent_delivery_adoptions
+         WHERE execution_turn_run_id = ? AND dispatch_state IN ('not_sent', 'uncertain') LIMIT 1`,
+      )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .get(turnRunId) as { agent_id: string; session_key: string } | undefined;
+    if (held) {
+      db.prepare(
+        `INSERT INTO agent_fenced_turns(turn_run_id, agent_id, session_key, fenced_reason, fenced_at)
+         VALUES (?, ?, ?, 'ended_before_dispatch', ?)
+         ON CONFLICT(turn_run_id) DO NOTHING`,
+      ).run(turnRunId, held.agent_id, held.session_key, now);
+    }
+    const moved = db
+      .prepare(
+        `UPDATE agent_delivery_adoptions
+         SET dispatch_state = 'not_sent',
+             execution_turn_run_id = ?,
+             execution_turn_generation = execution_turn_generation + 1,
+             updated_at = ?
+         WHERE execution_turn_run_id = ? AND dispatch_state IN ('not_sent', 'uncertain')`,
+      )
+      .run(handedBackTurn, now, turnRunId);
+    if (moved.changes > 0) {
+      db.prepare(
+        `UPDATE agent_staged_delivery_inputs SET turn_run_id = ? WHERE turn_run_id = ?`,
+      ).run(handedBackTurn, turnRunId);
+    }
+    const waiting = db
+      .prepare(
+        `SELECT entry_id FROM agent_delivery_adoptions
+         WHERE execution_turn_run_id = ? AND dispatch_state = 'not_sent'`,
+      )
+      // SAFETY: SQLite prepared statement projection matches the declared column list.
+      .all(handedBackTurn) as Array<{ entry_id: string }>;
+    return readTransferredNotSentDeliveries(
+      db,
+      waiting.map((row) => ({ entryId: row.entry_id })),
+    );
   });
 }
 
@@ -599,23 +655,23 @@ export function reconcilePendingReelectedReplacements(
 
 export function readTransferredNotSentDeliveries(
   agentDb: EngineConnection,
-  transferredEntries: Readonly<AgentCustodyBootResult["transferredEntries"]>,
+  transferredEntries: ReadonlyArray<{ entryId: string }>,
 ): ContinuationReplayDelivery[] {
   return transferredEntries.flatMap(({ entryId }) => {
     const adoption = agentDb
       .prepare(
-        `SELECT session_key
+        `SELECT entry_id, session_key, adopted_turn_run_id, execution_turn_run_id
          FROM agent_delivery_adoptions
          WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
       )
       // SAFETY: SQLite prepared statement projection matches the declared column list.
-      .get(entryId) as { session_key: string } | undefined;
+      .get(entryId) as HandedBackDelivery | undefined;
     return adoption
       ? [
           {
             sessionKey: adoption.session_key,
             text: readStagedDeliveryText(agentDb, entryId, `[continuation:carry] ${entryId}`),
-            idempotencyKey: `carry:${entryId}`,
+            idempotencyKey: continuationCarryKey(adoption),
           },
         ]
       : [];

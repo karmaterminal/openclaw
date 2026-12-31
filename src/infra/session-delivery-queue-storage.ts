@@ -278,9 +278,11 @@ function prepareClaimedSessionDelivery(
 }
 
 function buildEntryId(idempotencyKey?: string): string {
-  if (!idempotencyKey) {
-    return generateSecureUuid();
-  }
+  return idempotencyKey ? resolveSessionDeliveryId(idempotencyKey) : generateSecureUuid();
+}
+
+/** The row id a delivery queued under this key gets. */
+export function resolveSessionDeliveryId(idempotencyKey: string): string {
   return sha256Hex(canonicalizeIdempotencyKey(idempotencyKey));
 }
 

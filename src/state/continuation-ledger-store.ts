@@ -1,6 +1,7 @@
 // The Gateway thread's way to the continuation ledger when a database engine refuses that thread.
 // SQLite keeps its synchronous path; everything here goes through the agent and state workers.
 import { createSessionWorkerExecutionSource } from "../config/sessions/session-worker-execution-source.js";
+import { scheduleSessionDelivery } from "../infra/session-delivery-queue-runtime.js";
 import { enqueueSessionDelivery } from "../infra/session-delivery-queue-storage.js";
 import type { ContinuationLedgerAgentOperations } from "./continuation-ledger-agent.worker.js";
 import type { ContinuationLedgerStateOperations } from "./continuation-ledger-state.worker.js";
@@ -136,8 +137,16 @@ export function settleContinuationTurnInWorker(
   return requireAgent(owner, "continuation.turn.settle", input);
 }
 
+export async function handBackContinuationTurnInWorker(
+  owner: ContinuationLedgerOwner,
+  turnRunId: string,
+): Promise<ContinuationReplayDelivery[]> {
+  const input = { turnRunId, now: Date.now() };
+  return (await executeAgent(owner, "continuation.turn.handBack", input))?.output ?? [];
+}
+
 /**
- * Records that a turn owns these wakes and returns the entries it now owns. The agent database
+ * Records that a turn owns these wakes and returns the queue rows it now owns. The agent database
  * decides; the shared receipt follows, and a crash in between is repaired when the wake replays.
  */
 export async function adoptContinuationWakesInWorker(
@@ -148,11 +157,12 @@ export async function adoptContinuationWakesInWorker(
   const { agentId, sessionKey, now } = adoption;
   const ownerHead = await executeState("continuation.ownerHead.read", { agentId, sessionKey }, env);
   const adopted = await executeAgent(owner, "continuation.wake.adopt", { ...adoption, ownerHead });
-  const receipts = adopted?.output ?? [];
-  if (receipts.length > 0) {
+  const rows = adopted?.output ?? [];
+  if (rows.length > 0) {
+    const receipts = rows.map(({ receipt }) => receipt);
     await executeState("continuation.adoption.project", { receipts, now }, env);
   }
-  return new Set(receipts.map((receipt) => receipt.entry_id));
+  return new Set(rows.map(({ deliveryId }) => deliveryId));
 }
 
 export async function nextContinuationBootEpochInWorker(env: NodeJS.ProcessEnv): Promise<number> {
@@ -188,14 +198,17 @@ export async function fenceContinuationAgentAtBootInWorker(
   }
 }
 
-async function enqueueContinuationReplayDelivery(
+/** A running Gateway delivers the row now; before that runtime starts, its recovery does. */
+export async function enqueueContinuationReplayDelivery(
   delivery: ContinuationReplayDelivery,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  await enqueueSessionDelivery(
+  const context = captureOpenClawStateWorkerContext({ env });
+  const id = await enqueueSessionDelivery(
     { kind: "systemEvent", ...delivery, awaitPromptAdoption: true },
-    captureOpenClawStateWorkerContext({ env }),
+    context,
   );
+  await scheduleSessionDelivery(id, context);
 }
 
 export async function reelectInterruptedObligationInWorker(

@@ -36,12 +36,7 @@ import {
 import { createDeferredCore } from "../../shared/deferred.js";
 import { createStageTimingTracker } from "../../shared/stage-timing.js";
 import { deriveEmbeddedRunTerminalOutcome } from "../../state/continuation-settlement-boot.js";
-import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
-import {
-  promoteActiveContinuationTurn,
-  runWithAdoptedContinuationTurnContext,
-  settleActiveContinuationTurn,
-} from "../../state/continuation-turn-context.js";
+import { runAdoptedContinuationTurn } from "../../state/continuation-turn-context.js";
 import { resolveUserPath } from "../../utils.js";
 import { readRunExecutionGrant } from "../admitted-run-context.js";
 import { narrowToolsAllowToSenderCeiling } from "../agent-command-execution-identity.js";
@@ -158,34 +153,18 @@ export function runEmbeddedAgent(
             signal: prepared.params.abortSignal,
           },
           () =>
-            runWithAdoptedContinuationTurnContext(
+            runAdoptedContinuationTurn(
               {
                 agentId: prepared.contextEngineAgentId,
                 sessionKey: prepared.params.sessionKey,
                 turnRunId: prepared.params.runId,
               },
-              async () => {
-                const activeCtx = getActiveContinuationTurnContext();
-                try {
-                  if (activeCtx) {
-                    await promoteActiveContinuationTurn(activeCtx);
-                  }
-                  const res = await runEmbeddedAgentForSession(
-                    prepared,
-                    internalParamsInput.pluginGeneration ? undefined : pluginGeneration,
-                  );
-                  if (activeCtx) {
-                    const outcome = deriveEmbeddedRunTerminalOutcome(res);
-                    await settleActiveContinuationTurn(activeCtx, outcome);
-                  }
-                  return res;
-                } catch (err) {
-                  if (activeCtx) {
-                    await settleActiveContinuationTurn(activeCtx, { runTerminal: false });
-                  }
-                  throw err;
-                }
-              },
+              () =>
+                runEmbeddedAgentForSession(
+                  prepared,
+                  internalParamsInput.pluginGeneration ? undefined : pluginGeneration,
+                ),
+              deriveEmbeddedRunTerminalOutcome,
             ),
         );
       }),

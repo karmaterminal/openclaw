@@ -455,11 +455,11 @@ async function recordWakeAdoptionReceipts(params: {
         ...adoption,
         ownerHead: stateDb ? readSessionOwnerHead(stateDb, { agentId, sessionKey }) : undefined,
       },
-      (entryId) => {
+      (entryId, deliveryId) => {
         if (stateDb) {
           projectDeliveryAdoptionToStateDatabase(db, stateDb, entryId, adoption.now);
         }
-        adoptedIds.add(entryId);
+        adoptedIds.add(deliveryId);
       },
     );
   } catch (error) {

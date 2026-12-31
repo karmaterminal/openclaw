@@ -26,6 +26,7 @@ import {
   type ContinuationRouteBlockKey,
 } from "./continuation-route-block.js";
 import {
+  handBackUndispatchedContinuationTurn,
   promoteAdoptedTurnStagedInputsToUncertain,
   readReelectedReplacementDelivery,
   readReelectedReplacementDeliveries,
@@ -70,6 +71,13 @@ export const continuationLedgerAgentOperations = {
     write(context, "continuation.turn.settle", (db) =>
       settleAdoptedContinuationTurnOnFinish(db, input),
     ),
+  "continuation.turn.handBack": (
+    input: Parameters<typeof handBackUndispatchedContinuationTurn>[1],
+    context,
+  ) =>
+    write(context, "continuation.turn.handBack", (db) =>
+      handBackUndispatchedContinuationTurn(db, input),
+    ),
   "continuation.route.read": (input: ContinuationRouteBlockKey, { open }) =>
     hasContinuationRouteBlock(open().db, input),
   "continuation.effect.claim": (input: ContinuationTurnEffectClaim, context) =>
@@ -90,16 +98,19 @@ export const continuationLedgerAgentOperations = {
       }
       return recordContinuationEffectOutcome(db, { opId, outcome, now });
     }),
-  "continuation.wake.adopt": (input: WakeDeliveryAdoption, context): DeliveryAdoptionReceipt[] =>
+  "continuation.wake.adopt": (
+    input: WakeDeliveryAdoption,
+    context,
+  ): Array<{ deliveryId: string; receipt: DeliveryAdoptionReceipt }> =>
     write(context, "continuation.wake.adopt", (db) => {
-      const receipts: DeliveryAdoptionReceipt[] = [];
-      adoptWakeDeliveriesInAgentDatabase(db, input, (entryId) => {
+      const adopted: Array<{ deliveryId: string; receipt: DeliveryAdoptionReceipt }> = [];
+      adoptWakeDeliveriesInAgentDatabase(db, input, (entryId, deliveryId) => {
         const receipt = readDeliveryAdoption(db, entryId);
         if (receipt) {
-          receipts.push(receipt);
+          adopted.push({ deliveryId, receipt });
         }
       });
-      return receipts;
+      return adopted;
     }),
   "continuation.boot.fence": (
     input: { currentBootEpoch: number; openTransitionIntents: string[]; now: number },

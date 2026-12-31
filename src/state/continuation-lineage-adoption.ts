@@ -1,5 +1,6 @@
 import type { EngineConnection } from "../infra/sql-connection.js";
 import { runSqliteImmediateTransactionSync } from "../infra/sqlite-transaction.js";
+import { findCarriedContinuationEntry } from "./continuation-carry.js";
 
 export type InterruptedObligationDimension =
   | "model_dispatch"
@@ -328,19 +329,23 @@ export type WakeDeliveryAdoption = {
 
 /**
  * Adopts each wake under its RECEIVING turn and reports the ones that turn now owns. A refused
- * lease or head excludes the wake, so its row is never acknowledged.
+ * lease or head excludes the wake, so its row is never acknowledged. A row that carries a return
+ * back belongs to the adoption it already has: the turn takes that one over.
  */
 export function adoptWakeDeliveriesInAgentDatabase(
   db: EngineConnection,
   params: WakeDeliveryAdoption,
-  onAdopted: (entryId: string) => void,
+  onAdopted: (entryId: string, deliveryId: string) => void,
 ): void {
   const { agentId, sessionKey, sessionId, turnRunId, ownerHead, now } = params;
   const nodeRow = db
     .prepare(`SELECT owner_lineage_id FROM session_nodes WHERE session_key = ?`)
     // SAFETY: SQLite prepared statement projection matches the declared column list.
     .get(sessionKey) as { owner_lineage_id?: string | null } | undefined;
-  for (const { entryId, text, recoveryPrincipalId, recipientEpoch } of params.deliveries) {
+  for (const delivery of params.deliveries) {
+    const { text, recoveryPrincipalId, recipientEpoch } = delivery;
+    const entryId =
+      findCarriedContinuationEntry(db, sessionKey, delivery.entryId) ?? delivery.entryId;
     const lease = acquireAgentDeliveryLease(db, { entryId, turnRunId, leaseTtlMs: 30_000, now });
     if (!lease.acquired) {
       continue;
@@ -370,13 +375,21 @@ export function adoptWakeDeliveriesInAgentDatabase(
     if (!committed.adopted) {
       // Carried not_sent row: bind receiving run as the execution turn of that SAME adoption row
       // (no second adoption row, no new obligation).
-      db.prepare(
-        `UPDATE agent_delivery_adoptions
-         SET execution_turn_run_id = ?, updated_at = ?
-         WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
-      ).run(turnRunId, now, entryId);
+      const bound = db
+        .prepare(
+          `UPDATE agent_delivery_adoptions
+           SET execution_turn_run_id = ?, execution_boot_epoch = ?,
+               dispatch_target_session_id = ?, dispatch_target_lifecycle_revision = ?, updated_at = ?
+           WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
+        )
+        .run(turnRunId, params.bootEpoch, sessionId, params.lifecycleRevision, now, entryId);
+      if (bound.changes === 1) {
+        db.prepare(
+          `UPDATE agent_staged_delivery_inputs SET turn_run_id = ? WHERE entry_id = ?`,
+        ).run(turnRunId, entryId);
+      }
     }
-    onAdopted(entryId);
+    onAdopted(entryId, delivery.entryId);
   }
 }
 

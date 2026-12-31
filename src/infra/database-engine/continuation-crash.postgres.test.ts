@@ -30,6 +30,7 @@ import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { replaceSessionEntry } from "../../config/sessions/session-accessor.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
 import { createLiveGatewayHolder } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { deliverQueuedSessionDeliveryCore } from "../../gateway/server-restart-sentinel-delivery.js";
 import { prepareBundledDiscoveryMode } from "../../plugins/bundled-discovery-state.js";
 import { setGatewayPluginMetadataSnapshot } from "../../plugins/current-plugin-metadata-snapshot.js";
 import { createEmptyPluginMetadataSnapshot } from "../../plugins/plugin-metadata-empty.test-support.js";
@@ -41,6 +42,7 @@ import {
   continuationLedgerNeedsWorker,
   reelectInterruptedObligationInWorker,
 } from "../../state/continuation-ledger-store.js";
+import { hasContinuationRouteBlock } from "../../state/continuation-route-block.js";
 import {
   getActiveContinuationTurnContext,
   runWithContinuationTurnContext,
@@ -48,6 +50,7 @@ import {
 } from "../../state/continuation-turn-context-store.js";
 import {
   promoteActiveContinuationTurn,
+  runAdoptedContinuationTurn,
   runWithAdoptedContinuationTurnContext,
   settleActiveContinuationTurn,
 } from "../../state/continuation-turn-context.js";
@@ -62,6 +65,63 @@ import {
   mixedAgentPairs,
   useMixedAgentPair,
 } from "./mixed-agent.conformance.test-support.js";
+
+/** Answers the database does not give, in order: before its write, or after it. */
+const lost = vi.hoisted(() => ({ read: 0, promote: [] as Array<"before" | "after"> }));
+const SETTLED = { timeout: 20_000, interval: 50 };
+const NO_ANSWER = "the database does not answer";
+const readTurn = <T>(read: () => T): T => {
+  if (lost.read > 0) {
+    lost.read -= 1;
+    throw new Error(NO_ANSWER);
+  }
+  return read();
+};
+// mock-isolation: The two answers a turn waits for before its model runs; the writes stay real.
+vi.mock("../../state/continuation-ledger-store.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../state/continuation-ledger-store.js")>();
+  return {
+    ...actual,
+    readContinuationTurn: async (...args: Parameters<typeof actual.readContinuationTurn>) =>
+      await readTurn(() => actual.readContinuationTurn(...args)),
+    promoteContinuationTurnInWorker: async (
+      ...args: Parameters<typeof actual.promoteContinuationTurnInWorker>
+    ) => {
+      const when = lost.promote.shift();
+      const promoted =
+        when === "before" ? 0 : await actual.promoteContinuationTurnInWorker(...args);
+      if (when) {
+        throw new Error(NO_ANSWER);
+      }
+      return promoted;
+    },
+  };
+});
+vi.mock("../../state/continuation-turn-read.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../state/continuation-turn-read.js")>();
+  return {
+    readAdoptedContinuationTurn: (...args: Parameters<typeof actual.readAdoptedContinuationTurn>) =>
+      readTurn(() => actual.readAdoptedContinuationTurn(...args)),
+  };
+});
+vi.mock("../../state/continuation-settlement-boot.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../state/continuation-settlement-boot.js")>();
+  return {
+    ...actual,
+    promoteAdoptedTurnStagedInputsToUncertain: (
+      ...args: Parameters<typeof actual.promoteAdoptedTurnStagedInputsToUncertain>
+    ) => {
+      const when = lost.promote.shift();
+      const promoted =
+        when === "before" ? 0 : actual.promoteAdoptedTurnStagedInputsToUncertain(...args);
+      if (when) {
+        throw new Error(NO_ANSWER);
+      }
+      return promoted;
+    },
+  };
+});
 
 // mock-isolation: Synthetic model decisions; admission, queue, handoff and the ledger stay real.
 vi.mock("../../agents/embedded-agent-runner/run.js", () => ({ runEmbeddedAgent: vi.fn() }));
@@ -143,6 +203,8 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         runEmbeddedAgentMock.mockReset();
         vi.restoreAllMocks();
         effects.length = 0;
+        lost.read = 0;
+        lost.promote = [];
         refusedOpens.length = 0;
         runId = "";
       });
@@ -228,6 +290,49 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         });
       }
 
+      /** The runner's own turn: read what it adopted, record the dispatch, run, settle. */
+      function runTurns(model: () => Promise<unknown>) {
+        runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
+          runId = params.runId;
+          await admitModelTurn(params);
+          return await runAdoptedContinuationTurn(
+            { agentId: "main", sessionKey, turnRunId: params.runId },
+            async () => {
+              params.userTurnTranscriptRecorder?.markSentToProvider?.();
+              markUserTurnInputDispatched(params.userTurnTranscriptRecorder);
+              await model();
+              return {
+                payloads: [],
+                meta: { durationMs: 1, terminalReply: { disposition: "silent" as const } },
+              };
+            },
+            () => ({ runTerminal: true }),
+          );
+        });
+      }
+
+      /** What the delivery runtime does with the session's waiting rows. */
+      async function deliverPending() {
+        for (const entry of await pending()) {
+          await expect(
+            deliverQueuedSessionDeliveryCore({
+              deps: {},
+              entry,
+              queueContext: captureOpenClawStateWorkerContext(),
+            }),
+          ).rejects.toThrow("awaiting durable prompt adoption");
+        }
+        await settleContinuationWakesForTest();
+      }
+
+      const holdsOtherTurns = () =>
+        observe(() =>
+          hasContinuationRouteBlock(openOpenClawAgentDatabase({ agentId: "main" }).db, {
+            agentId: "main",
+            sessionKey,
+          }),
+        );
+
       async function wake(text: string): Promise<string> {
         const { deliveryIds } = await enqueueContinuationReturnDeliveries({
           targetSessionKeys: [sessionKey],
@@ -287,6 +392,69 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         end?.();
         await oldWake;
         expect(effects).toEqual([]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("runs a carried wake as the return it carries, and never again", async () => {
+        runTurns(() => send("weekly"));
+        lost.read = 1;
+        const id = await wake("the report is ready");
+        await settleContinuationWakesForTest();
+        restart();
+        await boot();
+        await deliverPending();
+        expect(effects).toEqual(["weekly"]);
+        expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]);
+        expect(receipts(id)).toHaveLength(1);
+        expect(holdsOtherTurns()).toBe(false);
+        restart();
+        await boot();
+        expect(await pending()).toEqual([]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it.each([
+        ["what it adopted cannot be read", { read: 1, promote: [] }],
+        ["its dispatch cannot be recorded", { read: 0, promote: ["before" as const] }],
+        ["the record of its dispatch gives no answer", { read: 0, promote: ["after" as const] }],
+        ["it fails twice", { read: 0, promote: ["before" as const, "after" as const] }],
+      ])("gives the wake back when %s", async (_when, answers) => {
+        runTurns(() => send("weekly"));
+        lost.read = answers.read;
+        lost.promote = [...answers.promote];
+        const id = await wake("the report is ready");
+        await settleContinuationWakesForTest();
+        expect(effects).toEqual([]);
+        // The same Gateway delivers it again; the session is not left waiting for a restart.
+        const handedOut = new Set([id]);
+        for (let failures = answers.read + answers.promote.length; failures > 0; failures -= 1) {
+          await vi.waitFor(async () => {
+            const [row, ...others] = await pending();
+            expect(row).toMatchObject({ text: "the report is ready" });
+            expect(handedOut).not.toContain(row?.id);
+            expect(others).toEqual([]);
+          }, SETTLED);
+          for (const row of await pending()) {
+            handedOut.add(row.id);
+          }
+          // A second attempt of the same run would show the model what comes again.
+          await expect(
+            runAdoptedContinuationTurn(
+              { agentId: "main", sessionKey, turnRunId: runId },
+              () => send("again"),
+              () => ({ runTerminal: true }),
+            ),
+          ).rejects.toThrow("cannot run again");
+          await deliverPending();
+        }
+        await vi.waitFor(() => expect(effects).toEqual(["weekly"]), SETTLED);
+        expect(interruptions()).toEqual([]);
+        expect(await pending()).toEqual([]);
+        await vi.waitFor(
+          () => expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]),
+          SETTLED,
+        );
+        expect(holdsOtherTurns()).toBe(false);
         expect(refusedOpens).toEqual([]);
       });
 
