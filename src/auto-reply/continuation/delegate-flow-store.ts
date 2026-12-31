@@ -35,15 +35,27 @@ import type {
   ContinuationRecordStatus,
   ContinuationUpdateResult,
 } from "./custody/custody-store.types.js";
-import { captureContinuationDelegateDispatchGrant } from "./delegate-dispatch-grant.js";
+import {
+  captureContinuationDelegateDispatchGrant,
+  type CapturedDelegateDispatchGrant,
+} from "./delegate-dispatch-grant.js";
 import * as delegateFlowDiagnostics from "./delegate-flow-diagnostics.js";
 import {
   decodeDelegateStateJson,
   encodeDelegateState,
   type PendingDelegateState,
 } from "./delegate-flow-state.js";
+import {
+  moveLiveDelegateAuthority,
+  releaseLiveDelegateAuthority,
+  retainLiveDelegateAuthority,
+} from "./delegate-live-authority.js";
 import { createContinuationRecipientAuthorityBinding } from "./recipient-authority-binding.js";
-import type { ChainState, PendingContinuationDelegate } from "./types.js";
+import type {
+  ChainState,
+  ContinuationDelegateDispatchGrant,
+  PendingContinuationDelegate,
+} from "./types.js";
 
 const log = createSubsystemLogger("continuation/delegate-store");
 
@@ -415,6 +427,9 @@ async function writeDelegateRecord(
   if (result.outcome === "applied") {
     const next = result.records[0];
     if (next && isContinuationDelegateRecord(next)) {
+      if (isTerminalDelegateFlow(next)) {
+        releaseLiveDelegateAuthority(next.recordId);
+      }
       return { applied: true, record: next };
     }
   }
@@ -458,7 +473,7 @@ export async function updateDelegateRecord(params: {
   );
 }
 
-export async function createDelegateRecord(params: {
+type CreateDelegateRecordParams = {
   ownerKey: string;
   controller: "pending" | "post-compaction";
   delegate: PendingContinuationDelegate;
@@ -468,9 +483,58 @@ export async function createDelegateRecord(params: {
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
   recordId?: string;
+  /** The record this one replaces: it keeps what that one was accepted under, known or not. */
+  replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
   now?: number;
-}): Promise<DelegateCustodyRecord> {
+};
+
+export async function createDelegateRecord(
+  params: CreateDelegateRecordParams,
+): Promise<DelegateCustodyRecord> {
   const createdAt = params.now ?? Date.now();
+  // Only the electing request grants; a caller-supplied grant is persisted only when the record
+  // replaces one that already carries it.
+  const captured: CapturedDelegateDispatchGrant | undefined = params.replaces
+    ? undefined
+    : await captureContinuationDelegateDispatchGrant({
+        ownerSessionKey: params.ownerKey,
+        dueAt: createdAt + (params.delegate.delayMs ?? 0),
+        controller: params.controller,
+        electingOperatorAuthority: params.electingOperatorAuthority,
+        ...(params.delegate.originRunId ? { originRunId: params.delegate.originRunId } : {}),
+      });
+  const recordId = params.recordId ?? newContinuationRecordId();
+  if (captured?.live) {
+    try {
+      retainLiveDelegateAuthority(recordId, captured.live);
+    } catch (error) {
+      captured.live.release?.();
+      throw error;
+    }
+  } else if (params.replaces) {
+    moveLiveDelegateAuthority(params.replaces.recordId, recordId);
+  }
+  try {
+    return await commitDelegateRecord(
+      { ...params, recordId },
+      createdAt,
+      captured ? captured.grant : params.replaces?.dispatchGrant,
+    );
+  } catch (error) {
+    if (captured?.live) {
+      releaseLiveDelegateAuthority(recordId);
+    } else if (params.replaces) {
+      moveLiveDelegateAuthority(recordId, params.replaces.recordId);
+    }
+    throw error;
+  }
+}
+
+async function commitDelegateRecord(
+  params: CreateDelegateRecordParams & { recordId: string },
+  createdAt: number,
+  dispatchGrant: ContinuationDelegateDispatchGrant | undefined,
+): Promise<DelegateCustodyRecord> {
   const delegate = {
     ...params.delegate,
     // Bound before the record exists: a failed capture commits no record, never an unbound one.
@@ -482,18 +546,10 @@ export async function createDelegateRecord(params: {
         targetSessionKeys: params.delegate.targetSessionKeys,
         fanoutMode: params.delegate.fanoutMode,
       })),
-    // Only the electing request grants; a caller-supplied grant is never persisted.
-    dispatchGrant:
-      params.controller === "pending"
-        ? await captureContinuationDelegateDispatchGrant({
-            ownerSessionKey: params.ownerKey,
-            dueAt: createdAt + (params.delegate.delayMs ?? 0),
-            electingOperatorAuthority: params.electingOperatorAuthority,
-          })
-        : undefined,
+    dispatchGrant,
   };
   const state = encodeDelegateState(delegate, params.attachmentConfig);
-  const recordId = params.recordId ?? newContinuationRecordId();
+  const { recordId } = params;
   const attachmentId = state.attachments ? crypto.randomUUID() : undefined;
   const kind = params.controller === "post-compaction" ? "post_compaction" : "delegate";
   const result = await createContinuationRecord(
@@ -533,7 +589,11 @@ export async function deleteDelegateRecord(record: DelegateCustodyRecord): Promi
     ownerSessionKey: record.ownerSessionKey,
     expectedRevision: record.revision,
   });
-  return result.outcome === "deleted";
+  if (result.outcome === "deleted") {
+    releaseLiveDelegateAuthority(record.recordId);
+    return true;
+  }
+  return false;
 }
 
 export async function rejectCorruptDelegateFlow(

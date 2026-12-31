@@ -91,6 +91,7 @@ import { useContinuationCustodyTestState } from "../auto-reply/continuation/cust
 import { stagePostCompactionDelegate } from "../auto-reply/continuation/delegate-store-post-compaction.js";
 import * as delegateStore from "../auto-reply/continuation/delegate-store.js";
 import { registerContinuationTimerHandle } from "../auto-reply/continuation/state.js";
+import type { PendingContinuationDelegate } from "../auto-reply/continuation/types.js";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
@@ -426,6 +427,17 @@ async function buildToolDelegateParams(hopIndex: number): Promise<AnnounceFlowPa
 
 const consumePendingDelegates = delegateStore.consumePendingDelegates;
 const markPendingDelegateFailed = delegateStore.markPendingDelegateFailed;
+/** Fed delegates accepted under the agent's own policy, as their stored records would say. */
+const accepted = (delegates: PendingContinuationDelegate[]) =>
+  delegates.map((delegate) =>
+    Object.assign(delegate, {
+      dispatchGrant: {
+        source: { kind: "ordinary" },
+        ownerSessionKey: "agent:main:child",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      },
+    }),
+  );
 const mockedConsumePendingDelegates = vi
   .spyOn(delegateStore, "consumePendingDelegates")
   .mockImplementation(consumePendingDelegates);
@@ -456,9 +468,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
 
   it("allows tool delegate at maxChainLength-1 (next hop = maxChainLength)", async () => {
     // childChainHop=9, bracketConsumedHop=0, toolHopBase=9, nextToolHop=10 = maxChainLength → allowed
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "tool task at boundary minus one" },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task at boundary minus one" }]),
+    );
 
     const params = await buildToolDelegateParams(9);
     await runSubagentAnnounceFlow(params);
@@ -473,9 +485,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   });
 
   it("rejects child tool-delegate fanout=all when cross-session targeting is disabled", async () => {
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "tool task for all", fanoutMode: "all" },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task for all", fanoutMode: "all" }]),
+    );
     const params = await buildToolDelegateParams(1);
     drainSystemEventEntries(params.childSessionKey);
 
@@ -493,9 +505,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   });
 
   it("allows child tool-delegate fanout=tree when cross-session targeting is disabled", async () => {
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "tool task for tree", fanoutMode: "tree" },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task for tree", fanoutMode: "tree" }]),
+    );
     const params = await buildToolDelegateParams(1);
 
     await runSubagentAnnounceFlow(params);
@@ -511,9 +523,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   it("allows tool delegate at maxChainLength (next hop = maxChainLength, off-by-one fix)", async () => {
     // With maxChainLength=5: childChainHop=4, nextToolHop=5 = maxChainLength → allowed (> not >=)
     setRuntimeConfigSnapshot(makeConfig({ maxChainLength: 5 }));
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "tool task exactly at boundary" },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task exactly at boundary" }]),
+    );
 
     const params = await buildToolDelegateParams(4);
     await runSubagentAnnounceFlow(params);
@@ -527,9 +539,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   });
 
   it("dispatches matured delayed tool delegates without charging a second delay", async () => {
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "matured delayed tool task", delayMs: 60_000 },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "matured delayed tool task", delayMs: 60_000 }]),
+    );
 
     const params = await buildToolDelegateParams(1);
     await runSubagentAnnounceFlow(params);
@@ -544,7 +556,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
 
   it("rejects tool delegate at maxChainLength+1 (next hop exceeds max)", async () => {
     // childChainHop=10, nextToolHop=11 > maxChainLength(10) → rejected
-    mockedConsumePendingDelegates.mockResolvedValueOnce([{ task: "tool task beyond boundary" }]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task beyond boundary" }]),
+    );
 
     const params = await buildToolDelegateParams(10);
     await runSubagentAnnounceFlow(params);
@@ -560,9 +574,9 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   });
 
   it("rejects tool delegate well beyond maxChainLength", async () => {
-    mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "tool task way beyond boundary" },
-    ]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task way beyond boundary" }]),
+    );
 
     const params = await buildToolDelegateParams(15);
     await runSubagentAnnounceFlow(params);
@@ -576,7 +590,7 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   it("marks every over-cap consumed tool delegate failed", async () => {
     const first = { task: "first over-cap delegate", flowId: "flow-1", expectedRevision: 2 };
     const second = { task: "second over-cap delegate", flowId: "flow-2", expectedRevision: 4 };
-    mockedConsumePendingDelegates.mockResolvedValueOnce([first, second]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(accepted([first, second]));
 
     const params = await buildToolDelegateParams(10);
     await runSubagentAnnounceFlow(params);
@@ -597,7 +611,7 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
 
   it("marks forbidden consumed tool delegate spawn failed as rejected", async () => {
     const delegate = { task: "forbidden spawned delegate" };
-    mockedConsumePendingDelegates.mockResolvedValueOnce([delegate]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(accepted([delegate]));
     spawnSpy.mockResolvedValue({
       status: "forbidden",
       error: "policy denied",
@@ -619,7 +633,7 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
   it("respects custom maxChainLength for tool delegates", async () => {
     setRuntimeConfigSnapshot(makeConfig({ maxChainLength: 3 }));
     const delegate = { task: "tool task at custom boundary" };
-    mockedConsumePendingDelegates.mockResolvedValueOnce([delegate]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(accepted([delegate]));
 
     // hop 2 → next=3 = maxChainLength → allowed
     const paramsAllow = await buildToolDelegateParams(2);
@@ -630,7 +644,7 @@ describe("tool-delegate chain guard (nextToolHop > toolMaxChainLength)", () => {
     expect(spawnSpy).toHaveBeenCalledTimes(1);
 
     spawnSpy.mockClear();
-    mockedConsumePendingDelegates.mockResolvedValueOnce([delegate]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(accepted([delegate]));
 
     // hop 3 → next=4 > maxChainLength → rejected
     const paramsReject = await buildToolDelegateParams(3);

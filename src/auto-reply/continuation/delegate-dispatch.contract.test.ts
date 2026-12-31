@@ -662,6 +662,11 @@ describe("tool delegate dispatch contract", () => {
       stateJson: JSON.stringify({
         kind: "continuation_delegate",
         task: "delayed bracket with requester context",
+        dispatchGrant: {
+          source: { kind: "ordinary" },
+          ownerSessionKey: sessionKey,
+          expiresAt: Number.MAX_SAFE_INTEGER,
+        },
         spawnRequesterSessionKey: "agent:main:main",
         spawnRequesterChannel: "discord",
         spawnRequesterAccountId: "acct",

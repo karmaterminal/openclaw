@@ -87,7 +87,7 @@ export async function handleContinuationSignal(context: {
     effectiveContinuationSignal.kind === "delegate" &&
     effectiveContinuationSignal.postCompaction
   ) {
-    await stagePostCompactionDelegate(sessionKey, {
+    const stagedDelegate = {
       task: effectiveContinuationSignal.task,
       createdAt: Date.now(),
       originRunId: runId,
@@ -108,6 +108,9 @@ export async function handleContinuationSignal(context: {
           }
         : {}),
       ...(effectiveContinuationSignal.model ? { model: effectiveContinuationSignal.model } : {}),
+    };
+    await stagePostCompactionDelegate(sessionKey, stagedDelegate, {
+      electingOperatorAuthority: followupRun.operatorAuthority,
     });
     const taskEcho = formatDelegateEchoForSystemEvent(effectiveContinuationSignal.task);
     enqueueSystemEvent(

@@ -274,10 +274,12 @@ async function operatorConnection(
 }
 
 async function electDelegate(delaySeconds: number): Promise<string> {
+  const saved = () => listContinuationRecords({ ownerSessionKey: OWNER, kinds: ["delegate"] });
+  const before = new Set((await saved()).map((record) => record.recordId));
   const tool = createContinueDelegateTool({ agentSessionKey: OWNER, runId: "electing-run" });
   const accepted = await tool.execute("call-1", { task: "fold the next crane", delaySeconds });
   expect(accepted.details).toMatchObject({ status: "scheduled" });
-  const [record] = await listContinuationRecords({ ownerSessionKey: OWNER, kinds: ["delegate"] });
+  const record = (await saved()).find((candidate) => !before.has(candidate.recordId));
   await dispatchQueued(OWNER);
   return expectDefined(record, "elected delegate record").recordId;
 }
@@ -754,10 +756,10 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
       "succeeded",
       "succeeded",
     ]);
-    expect([internal, live].map((record) => record.stateJson.includes("dispatchGrant"))).toEqual([
-      false,
-      false,
-    ]);
+    // Neither is restorable; the record says which kind it is, and nothing of whose.
+    expect(
+      [internal, live].map((record) => JSON.parse(record.stateJson).dispatchGrant.source),
+    ).toEqual([{ kind: "ordinary" }, { kind: "owner-bound" }]);
     expect(gateway.launches).toHaveLength(3);
     expect(gateway.launches[0]!.client.internal?.operatorRunAuthority).toBeUndefined();
     expect(gateway.launches[1]!.client.internal?.operatorRunAuthority?.profileId).toBe(

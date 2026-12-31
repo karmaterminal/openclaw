@@ -18,6 +18,8 @@ import type {
   ContinuationPostCompactionReleaseInput,
   ContinuationPostCompactionReleaseResult,
   ContinuationPruneResult,
+  ContinuationHoldInput,
+  ContinuationHoldResult,
   ContinuationQuarantineInput,
   ContinuationQuarantineReconcileInput,
   ContinuationQuarantineReconcileResult,
@@ -66,6 +68,10 @@ export type ContinuationCustodyWorkerOperations = {
   "continuationCustody.quarantine": {
     input: ContinuationQuarantineInput;
     output: ContinuationQuarantineResult;
+  };
+  "continuationCustody.hold": {
+    input: ContinuationHoldInput;
+    output: ContinuationHoldResult;
   };
   "continuationCustody.reconcileQuarantine": {
     input: ContinuationQuarantineReconcileInput;

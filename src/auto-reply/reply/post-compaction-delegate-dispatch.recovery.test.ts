@@ -358,6 +358,8 @@ function createDeliveryDeps(params: {
     readAdmissionEvidence,
     markAttemptStarted,
     enqueueInterruptedNotice,
+    readDispatchBasis: async () => "startable",
+    holdUnmarkedDelivery: async () => {},
   };
   return {
     deps,

@@ -30,6 +30,7 @@ import {
   updateDelegateRecord,
 } from "./delegate-flow-store.js";
 import { formatDelegateTaskForSystemEvent } from "./delegate-system-event.js";
+import { holdUnmarkedDelegate, isUnmarkedDelegateRecord } from "./delegate-unmarked-hold.js";
 import {
   classifyPostCompactionDelegateAge,
   formatPostCompactionStaleRejection,
@@ -334,6 +335,21 @@ export async function reapOrphanedContinuationCustody(options: {
     const owner = await factsFor(record.ownerSessionKey);
     const reason = orphanReason(record, owner.state, now, options.aliveSince);
     if (!reason) {
+      continue;
+    }
+    // Nothing will dispatch it either way, but a delegate that cannot say what it was accepted
+    // under is held for someone to decide, not failed and later pruned.
+    if (isUnmarkedDelegateRecord(record)) {
+      try {
+        await holdUnmarkedDelegate(
+          record,
+          owner.noticeTarget ? { noticeSessionKey: owner.noticeTarget } : {},
+        );
+      } catch (err) {
+        log.warn(
+          `[continuation:orphan-reap-record-failed] flowId=${record.recordId} session=${record.ownerSessionKey} error=${formatErrorMessage(err)}`,
+        );
+      }
       continue;
     }
     // The write is fenced on the listed revision, so it applies only the

@@ -7,14 +7,23 @@
  * durable source (principal and scope ceiling) with the record; dispatch restores it through
  * the shared operator-recovery owner, which still fails closed on device revocation and a
  * changed profile, and refuses a source whose current scopes no longer cover the grant.
- * Delegates elected without a Gateway operator (channel and internal turns) carry no grant and
- * dispatch as before.
+ *
+ * Every new record says under what it was accepted, in the same stored value:
+ *   - a Gateway operator's source: restored as above;
+ *   - `ordinary`: no person's authority was involved, so it dispatches under the agent's policy;
+ *   - `owner-bound`: accepted on a person's authority that only this process can vouch for (a
+ *     channel command owner, for one). It dispatches while that authority is held here and is
+ *     refused once it is gone; no part of it is saved.
+ * A record with no value predates the distinction. It is held, never guessed to be ordinary
+ * (delegate-unmarked-hold.ts).
  *
  * A Gateway that cannot answer yet has not refused anything: the same delegate stays queued
  * and retries on the dispatch hedge, and the grant's expiry is what ends that wait.
  */
 
+import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
+import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
 import { captureAmbientGatewayOperatorAuthority } from "../../gateway/operator-invocation-authority.js";
 import { decodeQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 import { captureQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
@@ -29,6 +38,7 @@ import {
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
+import { isLiveDelegateAuthorityHeld } from "./delegate-live-authority.js";
 import type { ContinuationDelegateDispatchGrant } from "./types.js";
 
 const log = createSubsystemLogger("continuation/delegate-dispatch");
@@ -40,6 +50,36 @@ const log = createSubsystemLogger("continuation/delegate-dispatch");
 const CONTINUATION_DELEGATE_GRANT_SLACK_MS = 60 * 60 * 1000;
 
 export const DELEGATE_GRANT_RESTORE_RETRY_PHASE = "Waiting for the Gateway to restore its grant";
+
+/** How a record says it was accepted; `unmarked` is a record from before the distinction. */
+export type DelegateDispatchBasis =
+  | "unmarked"
+  | "ordinary"
+  | "owner-bound"
+  | "operator-staged"
+  | "operator";
+
+const MARKED_BASES = new Set<unknown>(["ordinary", "owner-bound", "operator-staged"]);
+
+export function readDelegateDispatchBasis(
+  grant: ContinuationDelegateDispatchGrant | undefined,
+): DelegateDispatchBasis {
+  if (!grant) {
+    return "unmarked";
+  }
+  const { source } = grant;
+  const kind = isRecord(source) ? source.kind : undefined;
+  // SAFETY: the set holds only marked bases; any other source is the restore owner's to decode.
+  return MARKED_BASES.has(kind) ? (kind as DelegateDispatchBasis) : "operator";
+}
+
+/** The delegate's owner authority is gone from this process; it carries no detail of it. */
+export class DelegateOwnerAuthorityUnavailableError extends Error {
+  override name = "DelegateOwnerAuthorityUnavailableError";
+  constructor() {
+    super("The authority this delegate was accepted under is no longer available.");
+  }
+}
 
 /** The grant's Gateway is briefly unavailable; only definitive authority loss refuses it. */
 export function isRetryableDelegateGrantFailure(error: unknown): boolean {
@@ -53,40 +93,86 @@ function grantRefused(reason: string, cause?: unknown): Error {
   });
 }
 
+export type CapturedDelegateDispatchGrant = {
+  grant: ContinuationDelegateDispatchGrant;
+  /** An owner-bound election's authority, for this process alone; the record's creator holds it. */
+  live?: { signal: AdmittedRunOperatorAuthority["signal"]; release?: () => void };
+};
+
 /**
- * The electing run's Gateway operator, or nothing when no operator elected. A run's admitted
- * authority outlives its request's connection, so callers outside a tool pass it explicitly.
+ * What the electing run lets this delegate start under. A run's admitted authority outlives its
+ * request's connection, so callers outside a tool pass it explicitly.
  */
 export async function captureContinuationDelegateDispatchGrant(params: {
   ownerSessionKey: string;
   dueAt: number;
+  controller: "pending" | "post-compaction";
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
-}): Promise<ContinuationDelegateDispatchGrant | undefined> {
-  const ambient = params.electingOperatorAuthority
-    ? { authority: params.electingOperatorAuthority, release: undefined }
+  /** The electing run; a finished child answers for its requester when no authority is live. */
+  originRunId?: string;
+}): Promise<CapturedDelegateDispatchGrant> {
+  const mark = (
+    kind: Exclude<DelegateDispatchBasis, "unmarked" | "operator">,
+  ): ContinuationDelegateDispatchGrant => ({
+    source: { kind },
+    ownerSessionKey: params.ownerSessionKey,
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  });
+  const explicit = params.electingOperatorAuthority;
+  const ambient = explicit
+    ? { authority: explicit, release: explicit.retain?.() }
     : await captureAmbientGatewayOperatorAuthority({
         missingBindingError: () =>
           new Error("Continuation delegate election requires the operator's Gateway binding."),
+        retainInherited: true,
       });
+  let held = false;
   try {
-    const source = captureQueuedOperatorRecoverySource(ambient.authority);
-    // Channel principals are bound to their channel turn, not to a Gateway connection. A source
-    // the recovery owner cannot retain keeps its live authority, as before (accepted edge).
-    if (source?.kind !== "gateway") {
-      if (source?.kind === "unavailable") {
-        log.info(
-          `[continuation:delegate-grant-unavailable] session=${params.ownerSessionKey} dispatches under its arming request`,
-        );
-      }
-      return undefined;
+    const { authority } = ambient;
+    const source = authority
+      ? captureQueuedOperatorRecoverySource(authority)
+      : params.originRunId
+        ? subagentRuns.get(params.originRunId)?.requesterOperatorSource
+        : undefined;
+    if (!source) {
+      return { grant: mark("ordinary") };
     }
+    if (source.kind === "gateway") {
+      // A staged delegate has no due time to bound a grant with, so its operator is recorded but
+      // not restored; it is released as it was before records carried a basis.
+      return {
+        grant:
+          params.controller === "post-compaction"
+            ? mark("operator-staged")
+            : {
+                source,
+                ownerSessionKey: params.ownerSessionKey,
+                expiresAt: params.dueAt + CONTINUATION_DELEGATE_GRANT_SLACK_MS,
+              },
+      };
+    }
+    // Channel principals are bound to their channel turn, not to a Gateway connection, and a
+    // source the recovery owner cannot retain cannot be checked again. Neither outlives this
+    // process.
+    log.info(
+      `[continuation:delegate-owner-bound] session=${params.ownerSessionKey} dispatches only while its authority is held by this process`,
+    );
+    held = authority !== undefined;
     return {
-      source,
-      ownerSessionKey: params.ownerSessionKey,
-      expiresAt: params.dueAt + CONTINUATION_DELEGATE_GRANT_SLACK_MS,
+      grant: mark("owner-bound"),
+      ...(authority
+        ? {
+            live: {
+              signal: authority.signal,
+              ...(ambient.release ? { release: ambient.release } : {}),
+            },
+          }
+        : {}),
     };
   } finally {
-    ambient.release?.();
+    if (!held) {
+      ambient.release?.();
+    }
   }
 }
 
@@ -97,14 +183,24 @@ export async function captureContinuationDelegateDispatchGrant(params: {
 export async function runUnderContinuationDelegateDispatchGrant<T>(
   params: {
     grant: ContinuationDelegateDispatchGrant | undefined;
+    /** The record an owner-bound election's live authority is held for. */
+    recordId: string | undefined;
     ownerSessionKey: string;
     resolveGatewayContext?: GatewayContextResolver;
   },
   run: () => Promise<T>,
 ): Promise<T> {
   const { grant } = params;
-  if (!grant) {
+  const basis = readDelegateDispatchBasis(grant);
+  if (basis === "ordinary" || basis === "operator-staged") {
     return await run();
+  }
+  if (basis === "owner-bound" && isLiveDelegateAuthorityHeld(params.recordId)) {
+    return await run();
+  }
+  // Claims skip a record with no basis; one that got here anyway is refused like a lost owner.
+  if (!grant || basis === "owner-bound") {
+    throw new DelegateOwnerAuthorityUnavailableError();
   }
   if (grant.ownerSessionKey !== params.ownerSessionKey) {
     throw grantRefused("belongs to another session");

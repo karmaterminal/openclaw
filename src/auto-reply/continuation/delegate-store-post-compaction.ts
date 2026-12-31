@@ -8,6 +8,7 @@
  * to staged, or a terminal rejection. The queue drain alone spawns the child.
  */
 
+import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { SessionPostCompactionDelegate } from "../../config/sessions.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import {
@@ -21,6 +22,7 @@ import {
   countStagedPostCompactionDelegates,
   createDelegateRecord,
   decodeDelegateFlow,
+  decodeDelegateState,
   delegateStateJsonWithChanges,
   getDelegateRecord,
   isAwaitingNextCompactionDelegateFlow,
@@ -31,17 +33,31 @@ import {
   updateDelegateRecord,
   type DelegateCustodyRecord,
 } from "./delegate-flow-store.js";
-import type { PendingContinuationDelegate, StagedPostCompactionDelegate } from "./types.js";
+import { holdUnmarkedDelegate, isUnmarkedDelegateRecord } from "./delegate-unmarked-hold.js";
+import type {
+  ContinuationDelegateDispatchGrant,
+  PendingContinuationDelegate,
+  StagedPostCompactionDelegate,
+} from "./types.js";
 
 export type PostCompactionDelegateRequeueResult = "requeued" | "authoritative" | "missing";
 
 const STAGED_PHASE = "Staged for release after compaction";
 
+type PostCompactionStageOptions = {
+  attachmentConfig?: OpenClawConfig;
+  recordId?: string;
+  /** The electing run's admitted operator, for elections made outside a tool call. */
+  electingOperatorAuthority?: AdmittedRunOperatorAuthority;
+  /** Staging an earlier election again: it keeps what that record was accepted under. */
+  replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
+};
+
 /** Stage the custody value used by the tool and the token grammar. */
 export async function stagePostCompactionCustodyDelegate(
   sessionKey: string,
   delegate: StagedPostCompactionDelegate,
-  options: { attachmentConfig?: OpenClawConfig; recordId?: string } = {},
+  options: PostCompactionStageOptions = {},
 ): Promise<DelegateCustodyRecord> {
   const pendingDelegate: PendingContinuationDelegate = {
     task: delegate.task,
@@ -66,6 +82,8 @@ export async function stagePostCompactionCustodyDelegate(
     phase: STAGED_PHASE,
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
     ...(options.recordId ? { recordId: options.recordId } : {}),
+    electingOperatorAuthority: options.electingOperatorAuthority,
+    ...(options.replaces ? { replaces: options.replaces } : {}),
   });
 }
 
@@ -176,6 +194,10 @@ export async function claimStagedPostCompactionDelegates(
       await rejectCorruptDelegateFlow(record, { kind: "post-compaction", sessionKey });
       continue;
     }
+    if (isUnmarkedDelegateRecord(record)) {
+      await holdUnmarkedDelegate(record);
+      continue;
+    }
     const releasedAt = Date.now();
     const claimForNextSeamPersist = options.claimFor === "next-seam-persist";
     const claimed = await updateDelegateRecord({
@@ -235,6 +257,10 @@ export async function listRecoverableStagedPostCompactionDelegates(options?: {
       continue;
     }
     if (isAwaitingNextCompactionDelegateFlow(record)) {
+      continue;
+    }
+    if (isUnmarkedDelegateRecord(record)) {
+      await holdUnmarkedDelegate(record);
       continue;
     }
     recoverable.push({ sessionKey: record.ownerSessionKey, delegate });
@@ -305,7 +331,7 @@ export async function releaseStagedPostCompactionDelegateToQueue(params: {
 export async function stagePostCompactionDelegate(
   sessionKey: string,
   delegate: SessionPostCompactionDelegate & { originRunId?: string },
-  options: { recordId?: string } = {},
+  options: PostCompactionStageOptions = {},
 ): Promise<DelegateCustodyRecord> {
   const stagedAt = delegate.createdAt ?? Date.now();
   return await stagePostCompactionCustodyDelegate(
@@ -330,6 +356,24 @@ export async function stagePostCompactionDelegate(
     },
     options,
   );
+}
+
+/**
+ * Stage a delegate a release could not finish. It is not a new election: whoever runs this now
+ * gives it nothing, and a source record that is gone leaves its basis unknown.
+ */
+export async function restagePostCompactionDelegate(
+  sessionKey: string,
+  delegate: SessionPostCompactionDelegate,
+): Promise<DelegateCustodyRecord> {
+  const source = delegate.flowId ? await getDelegateRecord(delegate.flowId) : undefined;
+  const dispatchGrant = source && decodeDelegateState(source)?.dispatchGrant;
+  return await stagePostCompactionDelegate(sessionKey, delegate, {
+    replaces: {
+      recordId: delegate.flowId ?? "",
+      ...(dispatchGrant ? { dispatchGrant } : {}),
+    },
+  });
 }
 
 /** Project a claimed custody delegate onto the session-persistence shape. */

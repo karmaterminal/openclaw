@@ -7,6 +7,7 @@ import { abortContinuationDispatchClaim } from "./continuation-dispatch-claims.j
 import { readContinuationSession } from "./continuation-session.js";
 import { listContinuationRecords, updateContinuationRecords } from "./custody/custody-store.js";
 import type { ContinuationRecord, ContinuationRecordPatch } from "./custody/custody-store.types.js";
+import { releaseLiveDelegateAuthority } from "./delegate-live-authority.js";
 import { releaseWorkOperatorContinuation } from "./work-operator-continuation.js";
 
 const MAX_SESSION_RESET_CANCELLATION_ATTEMPTS = 8;
@@ -303,6 +304,7 @@ async function terminalizeRecord(
     }
     if (result.outcome === "applied") {
       releaseWorkOperatorContinuation(current.recordId);
+      releaseLiveDelegateAuthority(current.recordId);
       return { applied: true, record: current, patch };
     }
     if (result.outcome === "not_found") {

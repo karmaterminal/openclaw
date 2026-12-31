@@ -137,13 +137,16 @@ export type PendingContinuationDelegate = {
   spawnAttempt?: { attemptId: number; childRunId: string };
   /** Every child run ID recorded on the record, for the registry handoff check. */
   recordedChildRunIds?: readonly string[];
-  /** The electing Gateway operator's bounded authority; dispatch restores it (#1271). */
+  /** What the delegate was accepted under; dispatch decides from it (#1271). */
   dispatchGrant?: ContinuationDelegateDispatchGrant;
 };
 
-/** Captured when a Gateway operator elects a delegate; see delegate-dispatch-grant.ts. */
+/** What a delegate was accepted under; see delegate-dispatch-grant.ts. */
 export type ContinuationDelegateDispatchGrant = {
-  /** Durable operator source: principal and scope ceiling, decoded by its restore owner. */
+  /**
+   * Durable operator source (principal and scope ceiling, decoded by its restore owner), or a bare
+   * `{ kind }` for a delegate with no saved grant. A build that predates the bare kinds refuses it.
+   */
   source: unknown;
   /** The owner session the elector authorized the spawn under. */
   ownerSessionKey: string;

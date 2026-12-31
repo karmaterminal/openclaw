@@ -17,6 +17,9 @@ import type { RequesterOccurrence } from "../requester-occurrence.types.js";
 export const CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG =
   "[continuation:delegate-spawn-interrupted]";
 
+/** @internal Tests find the notice by this tag; production emits it in this module. */
+export const CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG = "[continuation:delegate-refused]";
+
 /** What owed the notice: a custody record, or a session-queue entry with no record. */
 export type ContinuationSpawnInterruptedSource =
   | { kind: "record"; recordId: string; childRunIds: readonly string[] }
@@ -46,6 +49,8 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   task: string;
   expectedRequesterOccurrence?: RequesterOccurrence;
   recipientAuthority?: SessionRecipientAuthority;
+  /** It was refused before its spawn; the notice names no person, scope or cause. */
+  refused?: boolean;
 }): Extract<QueuedSessionDeliveryPayload, { kind: "systemEvent" }> {
   const parsed = SessionRecipientAuthoritySchema.safeParse(params.recipientAuthority);
   const authority = parsed.success ? parsed.data : undefined;
@@ -53,13 +58,23 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   return {
     kind: "systemEvent",
     sessionKey: params.sessionKey,
-    text: [
-      CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG,
-      describeSource(params.source),
-      "Its admission could not be proven, so it was not started again.",
-      `Task: ${formatDelegateTaskForSystemEvent(params.task)}`,
-      "Issue a new continue_delegate if the work is still needed.",
-    ].join("\n"),
+    text: (params.refused
+      ? [
+          CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG,
+          `Delegate ${params.source.kind === "record" ? params.source.recordId : params.source.entryId} did not start and will not start: the access it was requested under could not be confirmed when it was due.`,
+          `Task: ${formatDelegateTaskForSystemEvent(params.task)}`,
+          "Do not redo that work on your own; ask for it to be requested again if it is still needed.",
+        ]
+      : [
+          CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG,
+          describeSource(params.source),
+          "Its admission could not be proven, so it was not started again.",
+          `Task: ${formatDelegateTaskForSystemEvent(params.task)}`,
+          "Issue a new continue_delegate if the work is still needed.",
+        ]
+    ).join("\n"),
+    // A wake of its own would run the model on the refused request without the requester's access.
+    ...(params.refused ? { returnWake: false as const } : {}),
     idempotencyKey: sourceIdempotencyKey(params.source),
     // The row must outlive the in-memory event until the prompt adopts it.
     awaitPromptAdoption: true,

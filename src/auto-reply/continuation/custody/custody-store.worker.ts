@@ -71,6 +71,7 @@ import type {
 } from "./custody-store.types.js";
 import type { ContinuationCustodyWorkerOperations } from "./custody-store.worker-contract.js";
 import {
+  holdContinuationRecordInDatabase,
   quarantineContinuationRecordInDatabase,
   reconcileContinuationQuarantineInDatabase,
   releaseContinuationPostCompactionInDatabase,
@@ -622,6 +623,10 @@ export const continuationCustodyOperations: ContinuationCustodyOperationHandlers
   "continuationCustody.quarantine": (input, context) =>
     runCustodyCommand("continuationCustody.quarantine", context, (database) =>
       quarantineContinuationRecordInDatabase(database, input),
+    ),
+  "continuationCustody.hold": (input, context) =>
+    runCustodyCommand("continuationCustody.hold", context, (database) =>
+      holdContinuationRecordInDatabase(database, input),
     ),
   "continuationCustody.reconcileQuarantine": (input, context) =>
     runCustodyCommand("continuationCustody.reconcileQuarantine", context, (database) =>

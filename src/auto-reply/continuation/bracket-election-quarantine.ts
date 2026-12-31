@@ -24,6 +24,10 @@ import {
   isBracketElectionQuarantine,
 } from "./delegate-store.js";
 import { formatDelegateTaskForSystemEvent } from "./delegate-system-event.js";
+import {
+  isUnmarkedDelegateHold,
+  UNMARKED_DELEGATE_RECONCILED_PHASE,
+} from "./delegate-unmarked-hold.js";
 import type { PendingContinuationDelegate } from "./types.js";
 
 const log = createSubsystemLogger("continuation/bracket-election");
@@ -138,7 +142,11 @@ function isLegacyR25BracketQuarantine(record: DelegateCustodyRecord): boolean {
 }
 
 function isRecognizedBracketQuarantine(record: DelegateCustodyRecord): boolean {
-  return isBracketElectionQuarantine(record) || isLegacyR25BracketQuarantine(record);
+  return (
+    isBracketElectionQuarantine(record) ||
+    isLegacyR25BracketQuarantine(record) ||
+    isUnmarkedDelegateHold(record)
+  );
 }
 
 async function resolveHeldBracketRequesterKey(
@@ -223,7 +231,11 @@ export type BracketElectionReconcileOutcome =
   | "not-found";
 
 function isReconciledBracketElection(record: DelegateCustodyRecord): boolean {
-  return record.status === "cancelled" && record.phase === BRACKET_ELECTION_RECONCILED_PHASE;
+  return (
+    record.status === "cancelled" &&
+    (record.phase === BRACKET_ELECTION_RECONCILED_PHASE ||
+      record.phase === UNMARKED_DELEGATE_RECONCILED_PHASE)
+  );
 }
 
 export async function reconcileBracketElection(params: {
@@ -247,9 +259,12 @@ export async function reconcileBracketElection(params: {
     if (!isHeldContinuationQuarantine(record)) {
       return "not-held";
     }
+    const unmarked = isUnmarkedDelegateHold(record);
     const text = [
       RECONCILED_TAG,
-      `The held bracket election ${recordId} of run ${state.originRunId} was reconciled: cancelled without dispatch.`,
+      unmarked
+        ? `The held delegate ${recordId} was reconciled: cancelled without dispatch.`
+        : `The held bracket election ${recordId} of run ${state.originRunId} was reconciled: cancelled without dispatch.`,
       `Task: ${formatDelegateTaskForSystemEvent(state.task)}`,
     ].join("\n");
     const { bound } = prepareSessionDeliveryEnqueue({
@@ -264,7 +279,7 @@ export async function reconcileBracketElection(params: {
       recordId,
       ownerSessionKey: record.ownerSessionKey,
       expectedRevision: record.revision,
-      phase: BRACKET_ELECTION_RECONCILED_PHASE,
+      phase: unmarked ? UNMARKED_DELEGATE_RECONCILED_PHASE : BRACKET_ELECTION_RECONCILED_PHASE,
       receipt: bound,
       now: Date.now(),
     });

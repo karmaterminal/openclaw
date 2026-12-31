@@ -36,6 +36,7 @@ import type {
 } from "./delegate-dispatch-contract.js";
 import {
   DELEGATE_GRANT_RESTORE_RETRY_PHASE,
+  DelegateOwnerAuthorityUnavailableError,
   isRetryableDelegateGrantFailure,
   runUnderContinuationDelegateDispatchGrant,
 } from "./delegate-dispatch-grant.js";
@@ -58,7 +59,10 @@ import {
   createContinuationOwnerSessionLoader,
   registerContinuationDelegateDispatchClaim,
 } from "./delegate-spawn-authority.js";
-import { terminalizeInterruptedDelegateClaim } from "./delegate-spawn-interrupted.js";
+import {
+  refuseOwnerBoundDelegate,
+  terminalizeInterruptedDelegateClaim,
+} from "./delegate-spawn-interrupted.js";
 import {
   annotateQueuedDelegatesInheritedPolicy,
   consumePendingDelegates,
@@ -71,6 +75,7 @@ import {
   spawnResultNeverDispatched,
 } from "./delegate-store.js";
 import { formatDelegateTaskForSystemEvent } from "./delegate-system-event.js";
+import { holdUnmarkedDelegate, listUnmarkedQueuedDelegates } from "./delegate-unmarked-hold.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import {
   loadRequesterSessionEntryInWorker,
@@ -154,12 +159,45 @@ export async function dispatchToolDelegates(
   }
 }
 
+/**
+ * Hold the session's delegates that cannot say what they were accepted under, before this dispatch
+ * claims any other. The turns they already cost are charged first, as for a delegate that starts:
+ * holding one refunds nothing. A charge that fails stays owed on the record for the next start.
+ */
+async function holdUnmarkedDelegates(
+  params: DelegateDispatchParams,
+): Promise<{ addedTokens: number; committedEntryTokens?: number } | undefined> {
+  const unmarked = await listUnmarkedQueuedDelegates(params.sessionKey);
+  if (unmarked.length === 0) {
+    return undefined;
+  }
+  let charged: { addedTokens: number; committedEntryTokens?: number } | undefined;
+  if (params.applyDelegateChainTokensFold && params.chainTokensFoldScope) {
+    try {
+      charged = await payContinuationFoldCohorts({
+        scope: params.chainTokensFoldScope,
+        recordIds: unmarked.map((record) => record.recordId),
+        excludeCohortIds: params.chainTokensFoldCountedCohortIds ?? [],
+      });
+    } catch (error) {
+      log.warn(
+        `[continuation:fold-payment-failed] session=${params.sessionKey} held delegates keep their unpaid turns: ${formatErrorMessage(error)}`,
+      );
+    }
+  }
+  // A charge rewrites the records that carried it, so hold what is there now.
+  for (const record of await listUnmarkedQueuedDelegates(params.sessionKey)) {
+    await holdUnmarkedDelegate(record, { ownerAgentId: params.ctx.ownerAgentId });
+  }
+  return charged;
+}
+
 async function dispatchToolDelegatesOnce(
   params: DelegateDispatchParams,
   custodyRead: { settled: boolean },
   claims: DelegateClaimHold,
 ): Promise<DelegateDispatchResult> {
-  const { sessionKey, chainState, ctx } = params;
+  const { sessionKey, ctx } = params;
   const config = params.config ?? resolveContinuationRuntimeConfig();
   // A hedge may consume only rows this dispatch could have annotated with its
   // inherited policy. Rows queued later belong to their own turn's dispatch.
@@ -196,6 +234,17 @@ async function dispatchToolDelegatesOnce(
           lifecycleRevision: params.freshSpawnRequesterOccurrence.lifecycleRevision,
         }
       : undefined;
+  const heldFold = await holdUnmarkedDelegates(params);
+  const chainState =
+    heldFold === undefined
+      ? params.chainState
+      : {
+          ...params.chainState,
+          accumulatedChainTokens: Math.max(
+            params.chainState.accumulatedChainTokens + heldFold.addedTokens,
+            heldFold.committedEntryTokens ?? 0,
+          ),
+        };
   let requesterUnreadable = false;
   const toolDelegates = await consumePendingDelegates(sessionKey, {
     queuedCreatedAtOrBefore: params.queuedCreatedAtOrBefore,
@@ -844,6 +893,7 @@ async function dispatchToolDelegatesOnce(
       const result = await runUnderContinuationDelegateDispatchGrant(
         {
           grant: delegate.dispatchGrant,
+          recordId: delegate.flowId,
           ownerSessionKey: sessionKey,
           resolveGatewayContext: ctx.resolveGatewayContext,
         },
@@ -1039,6 +1089,11 @@ async function dispatchToolDelegatesOnce(
         continue;
       }
       const failedDelegate = await persistTerminalFailure(delegate);
+      if (err instanceof DelegateOwnerAuthorityUnavailableError) {
+        await refuseOwnerBoundDelegate(failedDelegate, { ownerAgentId: ownerSession.agentId });
+        rejected++;
+        continue;
+      }
       await markPendingDelegateFailed(failedDelegate, summary);
       notifyOwner(
         `[continuation] ${summary}. Task: ${formatDelegateTaskForSystemEvent(delegate.task)}`,

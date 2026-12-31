@@ -5,6 +5,7 @@ import {
 } from "../auto-reply/continuation/delegate-claim-holds.js";
 import {
   DELEGATE_GRANT_RESTORE_RETRY_PHASE,
+  DelegateOwnerAuthorityUnavailableError,
   isRetryableDelegateGrantFailure,
   runUnderContinuationDelegateDispatchGrant,
 } from "../auto-reply/continuation/delegate-dispatch-grant.js";
@@ -20,7 +21,10 @@ import {
   createContinuationOwnerSessionLoader,
   registerContinuationDelegateDispatchClaim,
 } from "../auto-reply/continuation/delegate-spawn-authority.js";
-import { terminalizeInterruptedDelegateClaim } from "../auto-reply/continuation/delegate-spawn-interrupted.js";
+import {
+  refuseOwnerBoundDelegate,
+  terminalizeInterruptedDelegateClaim,
+} from "../auto-reply/continuation/delegate-spawn-interrupted.js";
 import { stagePostCompactionDelegate } from "../auto-reply/continuation/delegate-store-post-compaction.js";
 import {
   consumePendingDelegates,
@@ -903,7 +907,11 @@ async function coordinateSubagentContinuationInOwnedWork(
           continue;
         }
         const spawnResult = await runUnderContinuationDelegateDispatchGrant(
-          { grant: delegate.dispatchGrant, ownerSessionKey: params.childSessionKey },
+          {
+            grant: delegate.dispatchGrant,
+            recordId: delegate.flowId,
+            ownerSessionKey: params.childSessionKey,
+          },
           async () => {
             spawnAttempted = true;
             if (delegate.flowId) {
@@ -1017,6 +1025,8 @@ async function coordinateSubagentContinuationInOwnedWork(
           }))
         ) {
           grantRestorePending = true;
+        } else if (error instanceof DelegateOwnerAuthorityUnavailableError) {
+          await refuseOwnerBoundDelegate(delegate, { ownerAgentId: activeDispatch.ownerAgentId });
         } else {
           await markPendingDelegateFailed(delegate, `Tool delegate spawn failed: ${String(error)}`);
         }

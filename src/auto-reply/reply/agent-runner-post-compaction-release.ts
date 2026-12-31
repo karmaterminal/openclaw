@@ -10,7 +10,7 @@ import { resolveSessionEntryFromStore } from "../../config/sessions/session-acce
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { logVerbose } from "../../globals.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
-import { stagePostCompactionDelegate } from "../continuation/delegate-store-post-compaction.js";
+import { restagePostCompactionDelegate } from "../continuation/delegate-store-post-compaction.js";
 import { isFollowupRunAborted, type FollowupRun } from "./queue/types.js";
 
 // A skipped release leaves staged post-compaction delegates waiting for a
@@ -121,7 +121,7 @@ export async function releasePostCompactionDelegatesAfterCompaction(params: {
     storePath: params.storePath,
   });
   for (const delegate of delegatesToPreserve) {
-    await stagePostCompactionDelegate(params.sessionKey, delegate);
+    await restagePostCompactionDelegate(params.sessionKey, delegate);
   }
 
   const { emitContinuationCompactionReleasedSpan } =

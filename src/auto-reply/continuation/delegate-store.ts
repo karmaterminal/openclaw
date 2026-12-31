@@ -61,6 +61,7 @@ import {
   resolveQueuedDelegateCounts,
   updateDelegateRecord,
 } from "./delegate-flow-store.js";
+import { holdUnmarkedDelegate, isUnmarkedDelegateRecord } from "./delegate-unmarked-hold.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
 import {
   captureRequesterOccurrence,
@@ -416,6 +417,12 @@ export async function consumePendingDelegates(
       await rejectCorruptDelegateFlow(record, { kind: "pending", sessionKey });
       continue;
     }
+    // Held from `queued`, never claimed first: a claim would take a slot of this dispatch, and a
+    // crash after it would report a spawn that cannot have begun.
+    if (isUnmarkedDelegateRecord(record)) {
+      await holdUnmarkedDelegate(record, { ownerAgentId: options.ownerAgentId });
+      continue;
+    }
     if (!options.ignoreDelay && now < delegateDueAt(record, delegate)) {
       continue;
     }
@@ -761,6 +768,10 @@ export async function peekEarliestQueuedDelegateDueAt(
     const delegate = await decodeDelegateFlow(record);
     if (!delegate) {
       await rejectCorruptDelegateFlow(record, { kind: "pending", sessionKey });
+      continue;
+    }
+    // Nothing will dispatch it, so it arms no hedge.
+    if (isUnmarkedDelegateRecord(record)) {
       continue;
     }
     const dueAt = delegateDueAt(record, delegate);

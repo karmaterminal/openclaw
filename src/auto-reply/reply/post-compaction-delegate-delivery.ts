@@ -35,6 +35,7 @@ import {
   type DelegateAdmissionEvidence,
 } from "../continuation/delegate-dispatch-accepted-children.js";
 import { registerContinuationDelegateDispatchClaim } from "../continuation/delegate-spawn-authority.js";
+import { DELEGATE_OWNER_REFUSED_REASON } from "../continuation/delegate-spawn-interrupted.js";
 import {
   markPendingDelegateSpawnAccepted,
   revalidatePendingDelegateForSpawn,
@@ -52,6 +53,8 @@ import { withContinuationOwner } from "../continuation/system-event-ownership.js
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
 import {
   enqueueQueueEntryInterruptedNotice,
+  holdUnmarkedQueuedDelivery,
+  readQueuedDelegateDispatchBasis,
   commitAcceptedPostCompactionChainCharge,
   maybeFinalizePreviouslyAcceptedDelivery,
   queuedAttemptRunIds,
@@ -85,6 +88,8 @@ const defaultPostCompactionDelegateDeliveryDeps: PostCompactionDelegateDeliveryD
   readAdmissionEvidence: readDelegateAdmissionEvidence,
   markAttemptStarted: markSessionDeliveryAttemptStarted,
   enqueueInterruptedNotice: enqueueQueueEntryInterruptedNotice,
+  readDispatchBasis: readQueuedDelegateDispatchBasis,
+  holdUnmarkedDelivery: holdUnmarkedQueuedDelivery,
 };
 
 function syncPendingPostCompactionDelegates(params: {
@@ -350,6 +355,18 @@ export async function deliverQueuedPostCompactionDelegate(
       reason: evidence.kind === "collision" ? "registry-collision" : "unproven-started-attempt",
     });
   }
+  // An entry nobody can vouch for is neither started nor dropped, however old it is.
+  const basis = await deps.readDispatchBasis(params.entry);
+  if (basis === "unmarked") {
+    deps.log(
+      `[continuation:delegate-held] entryId=${params.entry.id} flowId=${params.entry.sourceFlowId ?? "none"} session=${params.entry.sessionKey}`,
+    );
+    await deps.holdUnmarkedDelivery({ entry: params.entry, ...queueContextOption });
+    throw new SessionDeliveryDeferredError(
+      "post-compaction delegate held: its record does not say what it was accepted under",
+      { heldByOwner: true },
+    );
+  }
   // RFC §4.4 stale work dies before every other gate, including the disabled
   // deferral, so a released row cannot outlive the staged row it came from and
   // cannot be revived by a later retry, restart, or config flip. This must stay
@@ -448,6 +465,19 @@ export async function deliverQueuedPostCompactionDelegate(
       params.entry,
       "Post-compaction delegate rejected: cross-session targeting was disabled at delivery time.",
     );
+    return;
+  }
+
+  if (basis === "owner-gone") {
+    deps.log(
+      `[continuation:delegate-owner-refused] entryId=${params.entry.id} flowId=${params.entry.sourceFlowId ?? "none"} session=${params.entry.sessionKey}`,
+    );
+    await deps.enqueueInterruptedNotice({
+      entry: params.entry,
+      ...queueContextOption,
+      refused: true,
+    });
+    await failSourceBackedPostCompactionDelivery(deps, params.entry, DELEGATE_OWNER_REFUSED_REASON);
     return;
   }
 

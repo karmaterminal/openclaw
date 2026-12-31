@@ -272,7 +272,17 @@ vi.mock("../auto-reply/continuation/delegate-dispatch.js", () => ({
 // queries exercise the same owner as production.
 vi.mock("../auto-reply/continuation/delegate-store.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../auto-reply/continuation/delegate-store.js")>()),
-  consumePendingDelegates: (sessionKey: string) => consumePendingDelegatesMock(sessionKey),
+  consumePendingDelegates: (sessionKey: string) =>
+    consumePendingDelegatesMock(sessionKey).map((delegate) =>
+      // Accepted under the agent's own policy, as a stored record would say.
+      Object.assign(delegate, {
+        dispatchGrant: {
+          source: { kind: "ordinary" },
+          ownerSessionKey: sessionKey,
+          expiresAt: Number.MAX_SAFE_INTEGER,
+        },
+      }),
+    ),
   markPendingDelegateFailed: (...args: unknown[]) => markPendingDelegateFailedMock(...args),
   markPendingDelegateSpawnAccepted: (delegate: ConsumedToolDelegate, childSessionKey: string) =>
     markPendingDelegateSpawnAcceptedMock(delegate, childSessionKey),

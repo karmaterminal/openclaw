@@ -48,6 +48,8 @@ import type {
   ContinuationPostCompactionReleaseInput,
   ContinuationPostCompactionReleaseResult,
   ContinuationPruneResult,
+  ContinuationHoldInput,
+  ContinuationHoldResult,
   ContinuationQuarantineInput,
   ContinuationQuarantineReconcileInput,
   ContinuationQuarantineReconcileResult,
@@ -514,6 +516,14 @@ export function quarantineContinuationRecord(
   return execute(capture(options), "continuationCustody.quarantine", input, [
     input.record.ownerSessionKey,
   ]);
+}
+
+/** Hold a delegate that never started, with its notice, in one commit. */
+export function holdContinuationRecord(
+  input: ContinuationHoldInput,
+  options?: ContinuationCustodyStoreOptions,
+): Promise<ContinuationHoldResult> {
+  return execute(capture(options), "continuationCustody.hold", input, [input.ownerSessionKey]);
 }
 
 export function reconcileContinuationQuarantine(

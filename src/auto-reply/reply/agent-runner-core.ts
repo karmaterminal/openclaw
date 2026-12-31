@@ -30,7 +30,7 @@ import {
   type DeliveryContext,
   normalizeDeliveryContext,
 } from "../../utils/delivery-context.shared.js";
-import { stagePostCompactionDelegate } from "../continuation/delegate-store-post-compaction.js";
+import { restagePostCompactionDelegate } from "../continuation/delegate-store-post-compaction.js";
 import { resolveFallbackTransition } from "../fallback-state.js";
 import {
   getReplyPayloadMetadata,
@@ -458,7 +458,7 @@ export async function cleanupReplyAgentRun(context: {
   if (sessionKey && postCompactionDelegatesToPreserve.length > 0) {
     try {
       for (const delegate of postCompactionDelegatesToPreserve) {
-        await stagePostCompactionDelegate(sessionKey, delegate);
+        await restagePostCompactionDelegate(sessionKey, delegate);
       }
     } catch (drainError) {
       logVerbose(

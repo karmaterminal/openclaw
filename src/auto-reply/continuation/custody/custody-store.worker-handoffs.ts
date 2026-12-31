@@ -21,6 +21,8 @@ import {
   writePlanned,
 } from "./custody-store.kernel.js";
 import type {
+  ContinuationHoldInput,
+  ContinuationHoldResult,
   ContinuationNoticeSettlementInput,
   ContinuationNoticeSettlementResult,
   ContinuationPostCompactionReleaseInput,
@@ -125,6 +127,58 @@ export function quarantineContinuationRecordInDatabase(
     entryId,
     entryStatus: readQueueEntryStatus(database, entryId),
     ...commitFacts(database.db, [record.ownerSessionKey], []),
+  };
+}
+
+/**
+ * Hold a delegate that never started: it leaves the live set, so it takes no slot and dispatches
+ * nowhere, and it keeps its task until someone reconciles it. Its notice commits with it.
+ */
+export function holdContinuationRecordInDatabase(
+  database: OpenClawStateDatabase,
+  input: ContinuationHoldInput,
+): ContinuationHoldResult {
+  assertSessionQueueEntry(input.receipt);
+  const current = readRecord(database.db, input.recordId);
+  const failure = casCheck(current, input.recordId, input.expectedRevision);
+  if (failure || !current) {
+    return failure ?? { outcome: "not_found", recordId: input.recordId };
+  }
+  // A claimed `delegate` may already have a child; a claimed staged one has no queue entry yet.
+  const neverStarted =
+    (current.kind !== "work" && current.status === "queued") ||
+    (current.kind === "post_compaction" && current.status === "running");
+  if (
+    current.ownerSessionKey !== input.ownerSessionKey ||
+    current.cancelRequestedAt !== undefined ||
+    !neverStarted
+  ) {
+    return { outcome: "not_holdable", recordId: input.recordId };
+  }
+  const plan = planPatch(
+    current,
+    {
+      status: "failed",
+      phase: input.phase,
+      failureReason: input.failureReason,
+      stateJson: input.stateJson,
+      endedAt: CONTINUATION_QUARANTINE_HOLD_ENDED_AT,
+      terminalNoticePending: null,
+    },
+    input.now,
+  );
+  if ("invalid" in plan) {
+    return { outcome: "not_holdable", recordId: input.recordId };
+  }
+  upsertBoundDeliveryQueueEntryInDatabase(input.receipt, database);
+  const entryId = input.receipt.row.id;
+  const facts = writePlanned(database.db, [plan]);
+  return {
+    outcome: "held",
+    record: plan.next,
+    entryId,
+    entryStatus: readQueueEntryStatus(database, entryId),
+    ...facts,
   };
 }
 

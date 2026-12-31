@@ -272,6 +272,28 @@ export type ContinuationQuarantineResult =
     } & ContinuationCommitFacts)
   | { outcome: "exists"; recordId: string };
 
+/** Turn a queued or staged delegate whose child cannot have started into a quarantine hold. */
+export type ContinuationHoldInput = {
+  recordId: string;
+  ownerSessionKey: string;
+  expectedRevision: number;
+  phase: string;
+  failureReason: string;
+  stateJson: string;
+  receipt: ContinuationBoundQueueEntry;
+  now: number;
+};
+
+export type ContinuationHoldResult =
+  | ({
+      outcome: "held";
+      record: ContinuationRecord;
+      entryId: string;
+      entryStatus: ContinuationQueueEntryStatus;
+    } & ContinuationCommitFacts)
+  | ContinuationCasFailure
+  | { outcome: "not_holdable"; recordId: string };
+
 export type ContinuationQuarantineReconcileInput = {
   recordId: string;
   ownerSessionKey: string;

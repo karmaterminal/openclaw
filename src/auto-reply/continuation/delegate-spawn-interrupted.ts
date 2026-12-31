@@ -70,6 +70,40 @@ export async function terminalizeInterruptedDelegateClaim(
   return true;
 }
 
+/** Why an owner-bound delegate ended unstarted; its notice is chosen by it. */
+export const DELEGATE_OWNER_REFUSED_REASON = "owner-authority-unavailable";
+
+/**
+ * End a claimed delegate whose owner's authority is gone, before anything was spawned for it. It
+ * owes its one notice in the same commit; see {@link deliverOwedDelegateNotice}.
+ */
+export async function refuseOwnerBoundDelegate(
+  delegate: Pick<PendingContinuationDelegate, "flowId" | "expectedRevision">,
+  options: { ownerAgentId?: string } = {},
+): Promise<boolean> {
+  const current = delegate.flowId ? await getDelegateRecord(delegate.flowId) : undefined;
+  if (!current || current.revision !== delegate.expectedRevision) {
+    return false;
+  }
+  const failed = await updateDelegateRecord({
+    record: current,
+    patch: {
+      status: "failed",
+      phase: "Delegate refused before its spawn",
+      failureReason: DELEGATE_OWNER_REFUSED_REASON,
+      terminalNoticePending: "delegate-spawn-interrupted",
+    },
+  });
+  if (!failed.applied) {
+    return false;
+  }
+  log.warn(
+    `[continuation:delegate-owner-refused] flowId=${current.recordId} session=${current.ownerSessionKey}`,
+  );
+  await deliverOwedDelegateNotice(failed.record, options);
+  return true;
+}
+
 function interruptedNoticeSource(
   record: DelegateCustodyRecord,
 ): ContinuationSpawnInterruptedSource {
@@ -92,6 +126,7 @@ export async function deliverOwedDelegateNotice(
   if (record.terminalNoticePending !== "delegate-spawn-interrupted") {
     return undefined;
   }
+  const refused = record.failureReason === DELEGATE_OWNER_REFUSED_REASON;
   const state = decodeDelegateState(record);
   const capturedOccurrence = resolveClaimedRequesterOccurrence(state);
   const recipientAuthority = capturedOccurrence
@@ -128,6 +163,7 @@ export async function deliverOwedDelegateNotice(
     task: state?.task ?? "",
     recipientAuthority,
     expectedRequesterOccurrence: ownerlessRequester === "current" ? ownerless : undefined,
+    refused,
   });
   const now = Date.now();
   const { bound } = prepareSessionDeliveryEnqueue(
@@ -165,6 +201,7 @@ export async function deliverOwedDelegateNotice(
         ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
         text: notice.text,
         reason: "continuation-delegate-spawn-interrupted",
+        wake: !refused,
         ownerlessAuthority,
       });
     } else if (settled.entryStatus === "pending") {
@@ -179,6 +216,7 @@ export async function deliverOwedDelegateNotice(
     ...(options.ownerAgentId ? { ownerAgentId: options.ownerAgentId } : {}),
     text: notice.text,
     reason: "continuation-delegate-spawn-interrupted",
+    wake: !refused,
     interruption: { authority: notice.recipientAuthority, inserted: settled.inserted },
   });
   return { entryId: settled.entryId, entryStatus: settled.entryStatus };

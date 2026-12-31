@@ -520,6 +520,27 @@ async function runCommand(body: string, owner = true, senderId?: string) {
   return (await handleContinuationsCommand(params, true))?.reply?.text ?? "";
 }
 
+it("lists a delegate held for saying nothing about its authority, with its task and its way out", async () => {
+  const saved = await enqueuePendingDelegate(sessionKey, { task: "search the attic" });
+  const { dispatchGrant: _basis, ...state } = JSON.parse(saved.stateJson) as Record<
+    string,
+    unknown
+  >;
+  const { updateDelegateRecord } = await import("../continuation/delegate-flow-store.js");
+  await updateDelegateRecord({ record: saved, patch: { stateJson: JSON.stringify(state) } });
+  expect(await consumePendingDelegates(sessionKey)).toEqual([]);
+  const listing = await runCommand("/continuations");
+  expect(listing).toContain("Held delegates (1), not started and holding no slot:");
+  expect(listing).toContain("search the attic");
+  expect(listing).not.toContain("Held bracket elections");
+  expect(await runCommand(`/continuations reconcile ${saved.recordId}`)).toContain(
+    `${saved.recordId} → reconciled: cancelled without dispatch`,
+  );
+  expect(await runCommand("/continuations")).toBe(
+    "No live continuation elections for this session.",
+  );
+});
+
 it("cancels exactly the named records and replies with a receipt for each", async () => {
   const keep = await enqueuePendingDelegate(sessionKey, {
     task: "keep searching the east wing",

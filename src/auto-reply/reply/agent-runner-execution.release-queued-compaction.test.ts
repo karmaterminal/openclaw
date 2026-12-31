@@ -36,7 +36,7 @@ const state = vi.hoisted(() => ({
 
 // mock-isolation: Delegate staging is recorded without the custody store.
 vi.mock("../continuation/delegate-store-post-compaction.js", () => ({
-  stagePostCompactionDelegate: (sessionKey: string, delegate: unknown) =>
+  restagePostCompactionDelegate: (sessionKey: string, delegate: unknown) =>
     state.stagePostCompactionDelegateMock(sessionKey, delegate),
 }));
 

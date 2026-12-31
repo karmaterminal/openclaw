@@ -19,7 +19,7 @@ import {
   type PostCompactionDelegateRequeueResult,
   releaseStagedPostCompactionDelegateToQueue,
   requeueReleasedPostCompactionDelegate,
-  stagePostCompactionDelegate,
+  restagePostCompactionDelegate,
 } from "../continuation/delegate-store-post-compaction.js";
 import { rejectPostCompactionDelegate } from "../continuation/post-compaction-rejection.js";
 import {
@@ -123,7 +123,7 @@ const defaultPostCompactionDelegateDispatchDeps: PostCompactionDelegateDispatchD
   consumeStagedPostCompactionDelegates,
   rejectPostCompactionDelegate,
   requeueReleasedPostCompactionDelegate,
-  stagePostCompactionDelegate,
+  stagePostCompactionDelegate: restagePostCompactionDelegate,
   releasePostCompactionDelegateToQueue: releaseStagedPostCompactionDelegateToQueue,
   drainPostCompactionDelegateDeliveries,
   enqueuePostCompactionDelegateDelivery: (params) =>

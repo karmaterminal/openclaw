@@ -90,10 +90,19 @@ vi.mock("../auto-reply/continuation/delegate-store.js", async (importOriginal) =
   ...(await importOriginal<typeof import("../auto-reply/continuation/delegate-store.js")>()),
   annotateQueuedDelegatesChainTokensFold: vi.fn(() => []),
   clearQueuedDelegatesChainTokensFold: vi.fn(() => 0),
-  consumePendingDelegates: vi.fn(() => {
+  consumePendingDelegates: vi.fn((sessionKey: string) => {
     const due = delegateStoreMock.pending.filter((delegate) => !delegate.delayMs);
     delegateStoreMock.pending = delegateStoreMock.pending.filter((delegate) => delegate.delayMs);
-    return due;
+    return due.map((delegate) =>
+      // Accepted under the agent's own policy, as a stored record would say.
+      Object.assign(delegate, {
+        dispatchGrant: {
+          source: { kind: "ordinary" },
+          ownerSessionKey: sessionKey,
+          expiresAt: Number.MAX_SAFE_INTEGER,
+        },
+      }),
+    );
   }),
   enqueuePendingDelegate: vi.fn((_sessionKey: string, delegate: Record<string, unknown>) => {
     delegateStoreMock.pending.push(delegate);

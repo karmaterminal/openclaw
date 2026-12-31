@@ -997,6 +997,11 @@ describe("delegate store — continuation custody", () => {
     await queueRawRecord("session-1", {
       kind: "continuation_delegate",
       task: "attacker traced task",
+      dispatchGrant: {
+        source: { kind: "ordinary" },
+        ownerSessionKey: "session-1",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      },
       traceparent: VALID_TRACEPARENT,
     });
 
@@ -1037,6 +1042,11 @@ describe("delegate store — continuation custody", () => {
     const recordId = await queueRawRecord("session-1", {
       kind: "continuation_delegate",
       task: "legacy silent wake task",
+      dispatchGrant: {
+        source: { kind: "ordinary" },
+        ownerSessionKey: "session-1",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      },
       silent: true,
       silentWake: true,
     });

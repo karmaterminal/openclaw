@@ -200,6 +200,12 @@ function buildToolDelegateParams(): AnnounceFlowParams {
   };
 }
 
+// Accepted under the agent's own policy, as a stored record would say.
+const ORDINARY = {
+  source: { kind: "ordinary" },
+  ownerSessionKey: "agent:main:child",
+  expiresAt: Number.MAX_SAFE_INTEGER,
+};
 const mockedConsumePendingDelegates = vi.mocked(consumePendingDelegates);
 const mockedMarkPendingDelegateFailed = vi.mocked(markPendingDelegateFailed);
 const mockedMarkPendingDelegateSpawnAccepted = vi.mocked(markPendingDelegateSpawnAccepted);
@@ -247,6 +253,7 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
   it("threads continuationDelegateFlowId and commits the flow via markPendingDelegateSpawnAccepted", async () => {
     mockedConsumePendingDelegates.mockResolvedValueOnce([
       {
+        dispatchGrant: ORDINARY,
         task: "continue next step",
         flowId: "flow-tool-c2",
         expectedRevision: 3,
@@ -291,6 +298,7 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
     ];
     mockedConsumePendingDelegates.mockResolvedValueOnce([
       {
+        dispatchGrant: ORDINARY,
         task: "continue with recovered inputs",
         delayMs: 30_000,
         attachments,
@@ -314,7 +322,12 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
 
   it("does not commit the flow when the spawn is rejected", async () => {
     mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "continue next step", flowId: "flow-tool-c2-reject", expectedRevision: 1 },
+      {
+        dispatchGrant: ORDINARY,
+        task: "continue next step",
+        flowId: "flow-tool-c2-reject",
+        expectedRevision: 1,
+      },
     ]);
     failSharedDelegateDispatchOnce();
     spawnSpy.mockResolvedValue({ status: "forbidden", error: "depth exceeded" });
@@ -337,7 +350,12 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
     async ({ retryable, requeues, fails, drains }) => {
       vi.mocked(requeuePendingDelegate).mockReset().mockResolvedValue(true);
       mockedConsumePendingDelegates.mockResolvedValueOnce([
-        { task: "continue next step", flowId: "flow-tool-c2-grant", expectedRevision: 1 },
+        {
+          dispatchGrant: ORDINARY,
+          task: "continue next step",
+          flowId: "flow-tool-c2-grant",
+          expectedRevision: 1,
+        },
       ]);
       failSharedDelegateDispatchOnce();
       runUnderGrantMock.mockRejectedValueOnce(
@@ -356,7 +374,7 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
   it("retries a grant restore from the hop the turn already spent", async () => {
     vi.mocked(requeuePendingDelegate).mockReset().mockResolvedValue(true);
     mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "first", flowId: "flow-tool-c2-spent", expectedRevision: 1 },
+      { dispatchGrant: ORDINARY, task: "first", flowId: "flow-tool-c2-spent", expectedRevision: 1 },
       { task: "second", flowId: "flow-tool-c2-retry", expectedRevision: 1 },
     ]);
     failSharedDelegateDispatchOnce();
@@ -374,7 +392,12 @@ describe("announce tool-delegate accepted spawn commits the custody record (C2)"
   it("rolls back an accepted child and preserves the hop when source acceptance is stale", async () => {
     const rollbackAccepted = vi.fn(async () => undefined);
     mockedConsumePendingDelegates.mockResolvedValueOnce([
-      { task: "continue stale step", flowId: "flow-tool-stale", expectedRevision: 2 },
+      {
+        dispatchGrant: ORDINARY,
+        task: "continue stale step",
+        flowId: "flow-tool-stale",
+        expectedRevision: 2,
+      },
     ]);
     failSharedDelegateDispatchOnce();
     spawnSpy.mockResolvedValue({

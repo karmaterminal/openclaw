@@ -35,6 +35,8 @@ async function listLiveElections(
     { decodeDelegateState },
     { decodeWorkState },
     { listHeldBracketElections },
+    { DELEGATE_OWNER_REFUSED_REASON },
+    { isUnmarkedDelegateHold },
     { RESET_RELEASED_CLAIM_PHASE },
     { subagentRuns },
     { getRuntimeConfig },
@@ -50,6 +52,8 @@ async function listLiveElections(
     import("../continuation/delegate-flow-store.js"),
     import("../continuation/work-flow-state.js"),
     import("../continuation/bracket-election-quarantine.js"),
+    import("../continuation/delegate-spawn-interrupted.js"),
+    import("../continuation/delegate-unmarked-hold.js"),
     import("../continuation/session-reset.js"),
     import("../../agents/subagents/registry/subagent-registry-memory.js"),
     import("../../config/config.js"),
@@ -103,7 +107,10 @@ async function listLiveElections(
   const heldRecordIds = new Set<string>();
   if (
     owedFailed.some(
-      (record) => record.failureReason === "spawn-interrupted" && !record.terminalNoticePending,
+      (record) =>
+        (record.failureReason === "spawn-interrupted" ||
+          record.failureReason === DELEGATE_OWNER_REFUSED_REASON) &&
+        !record.terminalNoticePending,
     )
   ) {
     const { runOpenClawStateWorkerOperation } =
@@ -182,7 +189,14 @@ async function listLiveElections(
   const heldClaimLines = heldClaims.map(
     ({ record, reason }) => `• ${record.recordId} · ${record.kind} · ${reason}`,
   );
-  const heldBracketLines = heldBrackets.map((record) => {
+  const heldDelegateLines = heldBrackets
+    .filter(isUnmarkedDelegateHold)
+    .map(
+      (record) =>
+        `• ${record.recordId} · ${record.kind} · held: ${record.failureReason ?? "unknown reason"}${preview(decodeDelegateState(record)?.task)}`,
+    );
+  const unprovenBrackets = heldBrackets.filter((record) => !isUnmarkedDelegateHold(record));
+  const heldBracketLines = unprovenBrackets.map((record) => {
     const state = decodeDelegateState(record);
     return `• ${record.recordId} · ${record.kind} · held: bracket election of run ${state?.originRunId ?? "unknown"} in ${record.ownerSessionKey}${preview(state?.task)}`;
   });
@@ -213,9 +227,16 @@ async function listLiveElections(
           ...heldRefusedLines,
         ]
       : []),
-    ...(heldBrackets.length > 0
+    ...(heldDelegateLines.length > 0
       ? [
-          `Held bracket elections (${heldBrackets.length}), each unproven, neither dispatched nor counted as elected:`,
+          `Held delegates (${heldDelegateLines.length}), not started and holding no slot:`,
+          ...heldDelegateLines,
+          "Reconcile with /continuations reconcile <id> [id...]; that cancels it without dispatch.",
+        ]
+      : []),
+    ...(unprovenBrackets.length > 0
+      ? [
+          `Held bracket elections (${unprovenBrackets.length}), each unproven, neither dispatched nor counted as elected:`,
           ...heldBracketLines,
           "Reconcile with /continuations reconcile <id> [id...]; that cancels it without dispatch.",
         ]

@@ -241,12 +241,20 @@ describe("restart recovery of queued continuation deliveries", () => {
     mocks.loadSessionEntry.mockImplementation(() => {
       throw new Error("generic session store must not be loaded");
     });
+    // The record is what says it may start at all; an entry without one is held.
+    const { stagePostCompactionDelegate } =
+      await import("../auto-reply/continuation/delegate-store-post-compaction.js");
+    const { recordId } = await stagePostCompactionDelegate("agent:main:main", {
+      task: "remain pending while continuation is disabled",
+      createdAt: Date.now(),
+    });
 
     await expect(
       deliverQueuedSessionDelivery({
         deps: {} as never,
         entry: {
           id: "post-compaction-disabled-before-generic-load",
+          sourceFlowId: recordId,
           kind: "postCompactionDelegate",
           sessionKey: "agent:main:main",
           task: "remain pending while continuation is disabled",

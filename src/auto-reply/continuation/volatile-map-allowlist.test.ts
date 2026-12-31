@@ -145,6 +145,17 @@ const ALLOWLIST = [
       "Lost on process restart, which is the correct post-restart state: the next turn starts at a zero admission count and the durable delegate queue is unaffected.",
   },
   {
+    file: "src/auto-reply/continuation/delegate-live-authority.ts",
+    symbol: "live",
+    owner: "continuation delegate owner custody",
+    purpose:
+      "Holds the live authority a delegate was accepted on when no saved grant can restore it, per delegate record, until that record ends.",
+    safeVolatileClassification:
+      "A live authority with a release handle; persisting it would let a restarted process claim access nobody holds. The record keeps only the mark that it was owner-bound.",
+    restartContract:
+      "Lost on process restart; the delegate is then refused before its spawn, with one notice, and never runs as ordinary or Gateway-authorized work.",
+  },
+  {
     file: "src/auto-reply/continuation/work-operator-continuation.ts",
     symbol: "retained",
     owner: "continuation work operator custody",

@@ -51,6 +51,7 @@ import {
   releaseStagedPostCompactionDelegateToQueue,
   requeueReleasedPostCompactionDelegate as requeueSessionPostCompactionDelegate,
   stagePostCompactionCustodyDelegate,
+  restagePostCompactionDelegate,
   stagePostCompactionDelegate as stageSessionPostCompactionDelegate,
   stagedPostCompactionDelegateCount,
   toSessionPostCompactionDelegate,
@@ -384,6 +385,11 @@ describe("session post-compaction delegate contract", () => {
     expect(custodyStateForTest(record)).toEqual({
       kind: "continuation_delegate",
       task: "rehydrate exact state",
+      dispatchGrant: {
+        source: { kind: "ordinary" },
+        ownerSessionKey: "session-adapter-json",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      },
       postCompaction: true,
       firstArmedAt: 10_000,
       targetSessionKey: "agent:main:root",
@@ -400,6 +406,24 @@ describe("session post-compaction delegate contract", () => {
       traceparent: VALID_TRACEPARENT,
       traceparentProvenance: "internal",
       model: "github-copilot/claude-sonnet-4.6",
+    });
+  });
+
+  it("stages a delegate again on what its first record said, and never on nothing", async () => {
+    await stageSessionPostCompactionDelegate("session-restage", { task: "again", createdAt: 1 });
+    const first = await onlyRecordFor("session-restage");
+    const [claimed] = await consumeSessionPostCompactionDelegates("session-restage");
+    const again = await restagePostCompactionDelegate("session-restage", claimed!);
+    expect(custodyStateForTest(again).dispatchGrant).toEqual(
+      custodyStateForTest(first).dispatchGrant,
+    );
+    // Its source is gone: nobody can say what it was accepted under, so it is held, not released.
+    const { flowId: _source, ...orphan } = claimed!;
+    await restagePostCompactionDelegate("session-restage-orphan", orphan);
+    expect(await consumeSessionPostCompactionDelegates("session-restage-orphan")).toEqual([]);
+    expect(await onlyRecordFor("session-restage-orphan")).toMatchObject({
+      status: "failed",
+      endedAt: Number.MAX_SAFE_INTEGER,
     });
   });
 

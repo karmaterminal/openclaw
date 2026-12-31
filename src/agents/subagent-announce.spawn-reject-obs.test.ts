@@ -130,6 +130,7 @@ import {
   consumePendingDelegates,
   markPendingDelegateFailed,
 } from "../auto-reply/continuation/delegate-store.js";
+import type { PendingContinuationDelegate } from "../auto-reply/continuation/types.js";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
@@ -222,6 +223,17 @@ function buildToolDelegateParams(): AnnounceFlowParams {
   };
 }
 
+/** Fed delegates accepted under the agent's own policy, as their stored records would say. */
+const accepted = (delegates: PendingContinuationDelegate[]) =>
+  delegates.map((delegate) =>
+    Object.assign(delegate, {
+      dispatchGrant: {
+        source: { kind: "ordinary" },
+        ownerSessionKey: "agent:main:child",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      },
+    }),
+  );
 const mockedConsumePendingDelegates = vi.mocked(consumePendingDelegates);
 const mockedMarkPendingDelegateFailed = vi.mocked(markPendingDelegateFailed);
 const mockedTerminalizeInterruptedDelegateClaim = vi.mocked(terminalizeInterruptedDelegateClaim);
@@ -266,7 +278,9 @@ describe("subagent-announce tool-delegate rejection observability", () => {
 
   it("surfaces spawnResult.error in `reason=...` log + markPendingDelegateFailed summary when present", async () => {
     const REASON = "tool-delegate depth cap exceeded";
-    mockedConsumePendingDelegates.mockResolvedValueOnce([{ task: "tool task to reject" }]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task to reject" }]),
+    );
     failSharedDelegateDispatchOnce();
     spawnSpy.mockResolvedValue({ status: "forbidden", error: REASON });
 
@@ -303,7 +317,9 @@ describe("subagent-announce tool-delegate rejection observability", () => {
   });
 
   it("falls back to `delegation was not accepted.` when spawnResult.error is absent", async () => {
-    mockedConsumePendingDelegates.mockResolvedValueOnce([{ task: "tool task no reason" }]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(
+      accepted([{ task: "tool task no reason" }]),
+    );
     failSharedDelegateDispatchOnce();
     spawnSpy.mockResolvedValue({ status: "forbidden" });
 
@@ -338,7 +354,7 @@ describe("subagent-announce tool-delegate rejection observability", () => {
     // RFC §5.4.4 (Q3): a spawn that may have dispatched is never replayed or
     // reported as a rejection; the claim ends with one interrupted notice.
     const delegate = { task: "tool task with unproven admission" };
-    mockedConsumePendingDelegates.mockResolvedValueOnce([delegate]);
+    mockedConsumePendingDelegates.mockResolvedValueOnce(accepted([delegate]));
     failSharedDelegateDispatchOnce();
     spawnSpy.mockResolvedValue({
       status: "error",

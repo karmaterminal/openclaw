@@ -208,6 +208,8 @@ function createDeps(storePath: string, spawn: PostCompactionDelegateSpawn) {
     readAdmissionEvidence: vi.fn(async () => ({ kind: "none" }) as const),
     markAttemptStarted: vi.fn(async () => undefined),
     enqueueInterruptedNotice: vi.fn(async () => undefined),
+    readDispatchBasis: async () => "startable",
+    holdUnmarkedDelivery: async () => {},
   };
   return { deps, markPendingDelegateSpawnAccepted };
 }

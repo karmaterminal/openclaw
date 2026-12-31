@@ -8,10 +8,12 @@ import { resolveContinuationTraceparent } from "../../infra/continuation-tracer.
 import { generateChainId } from "../../infra/secure-random.js";
 import {
   enqueueSessionDeliveryWithStatus,
+  holdSessionDeliveryNotice,
   SessionDeliveryDeadLetteredError,
   SessionDeliveryDeferredError,
 } from "../../infra/session-delivery-queue-storage.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { parseAgentSessionKey } from "../../routing/session-key.js";
 import {
   formatContinuationChildRunId,
   parseContinuationChildRunId,
@@ -23,6 +25,10 @@ import {
 } from "../continuation/continuation-notice-surface.js";
 import { buildContinuationSpawnInterruptedNotice } from "../continuation/custody/spawn-interrupted-notice.js";
 import type { DelegateAdmissionEvidence } from "../continuation/delegate-dispatch-accepted-children.js";
+import { readDelegateDispatchBasis } from "../continuation/delegate-dispatch-grant.js";
+import { decodeDelegateState, getDelegateRecord } from "../continuation/delegate-flow-store.js";
+import { isLiveDelegateAuthorityHeld } from "../continuation/delegate-live-authority.js";
+import { buildUnmarkedDelegateHeldNotice } from "../continuation/delegate-unmarked-hold.js";
 import { captureContinuationQueueContext } from "../continuation/queue-context.js";
 import {
   captureOwnerlessNoticeAuthority,
@@ -43,6 +49,7 @@ const log = createSubsystemLogger("continuation/delegate-interrupted");
 export async function enqueueQueueEntryInterruptedNotice(params: {
   entry: QueuedPostCompactionDelegateDelivery;
   queueContext?: OpenClawStateWorkerContext;
+  refused?: boolean;
 }): Promise<void> {
   const { sourceSessionId, sourceLifecycleRevision, sourceOwnerAbsent } = params.entry;
   const recipientAuthority = params.entry.recipientAuthorityBinding?.interruptionRequester;
@@ -81,6 +88,7 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
     task: params.entry.task,
     recipientAuthority,
     expectedRequesterOccurrence: ownerlessCurrent ? ownerless : undefined,
+    refused: params.refused === true,
   });
   const enqueued = await enqueueSessionDeliveryWithStatus(notice, queueContext);
   if (notice.expectedRequesterOccurrence) {
@@ -112,6 +120,7 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
       sessionKey: params.entry.sessionKey,
       text: notice.text,
       reason: "continuation-delegate-spawn-interrupted",
+      wake: params.refused !== true,
       ownerlessAuthority,
       ...(params.queueContext ? { queueContext: params.queueContext } : {}),
     });
@@ -124,10 +133,55 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
       sessionKey: params.entry.sessionKey,
       text: notice.text,
       reason: "continuation-delegate-spawn-interrupted",
+      wake: params.refused !== true,
       interruption: { authority: notice.recipientAuthority, inserted: enqueued.inserted },
       ...(params.queueContext ? { queueContext: params.queueContext } : {}),
     });
   }
+}
+
+/**
+ * A released entry starts only on what its custody record says. The entry itself carries nothing
+ * of the kind, so one with no record, or a record from before the distinction, is unknown.
+ */
+export async function readQueuedDelegateDispatchBasis(
+  entry: QueuedPostCompactionDelegateDelivery,
+): Promise<"startable" | "owner-gone" | "unmarked"> {
+  const record = entry.sourceFlowId ? await getDelegateRecord(entry.sourceFlowId) : undefined;
+  const basis = readDelegateDispatchBasis(record && decodeDelegateState(record)?.dispatchGrant);
+  if (basis === "owner-bound") {
+    return isLiveDelegateAuthorityHeld(entry.sourceFlowId) ? "startable" : "owner-gone";
+  }
+  return basis === "unmarked" ? "unmarked" : "startable";
+}
+
+/** The notice goes first and is keyed by the entry, so a crash before the hold repeats neither. */
+export async function holdUnmarkedQueuedDelivery(params: {
+  entry: QueuedPostCompactionDelegateDelivery;
+  queueContext?: OpenClawStateWorkerContext;
+}): Promise<void> {
+  const { entry } = params;
+  const queueContext = params.queueContext ?? captureContinuationQueueContext();
+  const agentId = parseAgentSessionKey(entry.sessionKey)?.agentId;
+  const notice = buildUnmarkedDelegateHeldNotice({
+    source: { kind: "queue-entry", id: entry.id },
+    ownerSessionKey: entry.sessionKey,
+    task: entry.task,
+    sessionKey: entry.sessionKey,
+    ...(agentId ? { agentId } : {}),
+  });
+  const enqueued = await enqueueSessionDeliveryWithStatus(notice, queueContext);
+  await holdSessionDeliveryNotice(entry.id, queueContext);
+  await surfaceDurableContinuationNotice({
+    entryId: enqueued.id,
+    entryStatus: enqueued.status,
+    sessionKey: entry.sessionKey,
+    ...(agentId ? { ownerAgentId: agentId } : {}),
+    text: notice.text,
+    reason: "continuation-delegate-held",
+    wake: false,
+    queueContext,
+  });
 }
 
 /**
