@@ -364,6 +364,17 @@ export async function markDeliveryPlatformOutcomeUnknown(
   });
 }
 
+export async function holdUnresolvedOutboundDelivery(
+  input: DeliveryQueueWorkerOperations["deliveryQueue.holdUnresolvedOutbound"]["input"],
+  stateDir: string | undefined,
+  context: DeliveryQueueStateContext,
+): Promise<boolean> {
+  return await executeDeliveryQueueOperation(context, stateDir, {
+    type: "deliveryQueue.holdUnresolvedOutbound",
+    input,
+  });
+}
+
 async function readOutboundDeliveries(
   input: { id?: string; mode: "pending" | "unfinished" },
   stateDir?: string,

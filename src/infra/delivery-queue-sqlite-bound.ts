@@ -29,7 +29,7 @@ import { coerceRequiredSqliteNumber as sqliteNumber } from "./sqlite-number.js";
 import { runSqliteSingleStatementSync } from "./sqlite-transaction.js";
 
 type QueueStatus = "pending" | "failed" | "completed";
-export type DeliveryQueueReadMode = "pending" | "unfinished" | "all";
+export type DeliveryQueueReadMode = "pending" | "unfinished" | "media-custody" | "all";
 type DeliveryQueueTable = OpenClawStateKyselyDatabase["delivery_queue_entries"];
 // Ordinary receipts carry no producer policy: a completed tombstone, or a failed receipt its caller
 // opted into. Both fence their exact id against a second write for 30 days. One window for both, so
@@ -486,6 +486,14 @@ export function deliveryQueueEntriesQuery(
           ? eb("status", "=", "pending")
           : eb.or([
               eb("status", "=", "pending"),
+              ...(mode === "media-custody"
+                ? [
+                    eb.and([
+                      eb("status", "=", "held"),
+                      eb("recovery_state", "=", "unknown_after_send"),
+                    ]),
+                  ]
+                : []),
               eb.and([
                 eb("status", "=", "failed"),
                 eb("recovery_state", "=", "settlement_pending"),

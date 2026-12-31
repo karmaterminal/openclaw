@@ -80,6 +80,7 @@ export type QueuedDeliveryPayload = Pick<DeliveryQueueEntryState, "cronRunReceip
   requireUnknownSendReconciliation?: boolean;
   retryAmbiguousFinalText?: true;
   ambiguousTransportError?: true;
+  unresolvedAt?: number;
   requiresProducerClaim?: boolean;
   preparedBatch?: PreparedOutboundBatch;
   payloads?: ReplyPayload[];

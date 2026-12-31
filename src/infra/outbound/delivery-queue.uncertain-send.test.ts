@@ -1,22 +1,41 @@
-import { assert, beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs/promises";
+import { getEnvironmentData } from "node:worker_threads";
+import { afterAll, assert, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReplyPayload } from "../../auto-reply/reply-payload.js";
-import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
+import { createMessageReceiptFromOutboundResults } from "../../channels/message/receipt.js";
+import {
+  openOpenClawStateDatabase,
+  runOpenClawStateWriteTransaction,
+} from "../../state/openclaw-state-db.js";
+import { installPostgresStateFixture } from "../../state/openclaw-state-db.postgres-fixture.test-support.js";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
-import { pruneExpiredDeliveryQueueTombstones } from "../delivery-queue-sqlite.js";
+import { withEngineStoreAdmission } from "../database-engine/admission-scope.js";
+import { resetDatabaseEngineSelectionForTest } from "../database-engine/context.test-support.js";
+import {
+  captureDeliveryQueueStateContext,
+  pruneExpiredDeliveryQueueTombstones,
+} from "../delivery-queue-sqlite.js";
+import { updateDeliveryQueueEntryInDatabase } from "../delivery-queue-sqlite.kernel.js";
 import { pruneOrphanedDeliveryQueueMedia } from "./delivery-queue-media-spool.js";
 import { OUTBOUND_DELIVERY_QUEUE_NAME } from "./delivery-queue-media-staging.js";
-import { recoverPendingDeliveries, type DeliverFn } from "./delivery-queue-recovery.js";
+import {
+  recoverLiveFinalDelivery,
+  recoverPendingDeliveries,
+  type DeliverFn,
+} from "./delivery-queue-recovery.js";
 import {
   claimDeliveryPlatformSendAttempt,
   enqueueDelivery,
+  failDeliveryAfterPlatformSend,
+  holdUnresolvedOutboundDelivery,
+  loadUnfinishedDeliveries,
   markDeliveryPlatformSendAttemptStarted,
   reserveDeliveryAttempt,
 } from "./delivery-queue-storage.js";
 import {
+  createQueueMedia,
   createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
-  loadPendingDeliveries,
-  setQueuedEntryState,
 } from "./delivery-queue.test-helpers.js";
 import type { PreparedOutboundBatch } from "./prepared-batch.js";
 import { preparedOutboundPayloads } from "./prepared-batch.js";
@@ -32,50 +51,82 @@ const attachmentPayloads = [
   { text: "Synthetic message with attachment", mediaUrls: ["https://example.invalid/proof.ogg"] },
 ];
 
-function readStoredDelivery(stateDir: string, id: string) {
-  const { db } = openOpenClawStateDatabase({
-    env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+function expireProducerLease(stateDir: string, id: string) {
+  const options = { env: { ...process.env, OPENCLAW_STATE_DIR: stateDir } };
+  withEngineStoreAdmission(() => {
+    const database = openOpenClawStateDatabase(options);
+    runOpenClawStateWriteTransaction(
+      (database) =>
+        updateDeliveryQueueEntryInDatabase(database, OUTBOUND_DELIVERY_QUEUE_NAME, id, (entry) => ({
+          ...entry,
+          availableAt: Date.now() - 1,
+        })),
+      { ...options, database },
+      { operationLabel: "simulate expired delivery producer in test" },
+    );
   });
-  const row = db
-    .prepare(
-      `SELECT id, status, channel, target, last_error, recovery_state, entry_json
+}
+
+function readStoredDelivery(stateDir: string, id: string) {
+  return withEngineStoreAdmission(() => {
+    const { db } = openOpenClawStateDatabase({
+      env: { ...process.env, OPENCLAW_STATE_DIR: stateDir },
+    });
+    const row = db
+      .prepare(
+        `SELECT id, status, channel, target, account_id, session_key, last_error, recovery_state, entry_json
        FROM delivery_queue_entries WHERE queue_name = ? AND id = ?`,
-    )
-    .get(OUTBOUND_DELIVERY_QUEUE_NAME, id) as
-    | {
-        id: string;
-        status: string;
-        channel: string | null;
-        target: string | null;
-        last_error: string | null;
-        recovery_state: string | null;
-        entry_json: string;
-      }
-    | undefined;
-  if (!row) {
-    return undefined;
-  }
-  const entry: {
-    preparedBatch?: PreparedOutboundBatch;
-    lastError?: string;
-    settlement?: { error?: string };
-  } = JSON.parse(row.entry_json);
-  return {
-    id: row.id,
-    channel: row.channel,
-    to: row.target,
-    payloads: entry.preparedBatch && preparedOutboundPayloads(entry.preparedBatch),
-    reason: row.last_error ?? entry.lastError ?? entry.settlement?.error,
-    disposition:
-      row.status === "pending" && row.recovery_state === "unknown_after_send"
-        ? "unresolved"
-        : row.status,
-  };
+      )
+      .get(OUTBOUND_DELIVERY_QUEUE_NAME, id) as
+      | {
+          id: string;
+          status: string;
+          channel: string | null;
+          target: string | null;
+          account_id: string | null;
+          session_key: string | null;
+          last_error: string | null;
+          recovery_state: string | null;
+          entry_json: string;
+        }
+      | undefined;
+    if (!row) {
+      return undefined;
+    }
+    const entry: {
+      preparedBatch?: PreparedOutboundBatch;
+      lastError?: string;
+      settlement?: { error?: string };
+      unresolvedAt?: number;
+    } = JSON.parse(row.entry_json);
+    return {
+      id: row.id,
+      channel: row.channel,
+      to: row.target,
+      accountId: row.account_id,
+      sessionKey: row.session_key,
+      unresolvedAt: entry.unresolvedAt,
+      payloads: entry.preparedBatch && preparedOutboundPayloads(entry.preparedBatch),
+      reason: row.last_error ?? entry.lastError ?? entry.settlement?.error,
+      disposition:
+        row.status === "held" && row.recovery_state === "unknown_after_send"
+          ? "unresolved"
+          : row.status,
+    };
+  });
 }
 
 describe("durable custody when platform arrival is uncertain", () => {
   const { tmpDir } = installDeliveryQueueTmpDirHooks();
   beforeEach(() => resolveAdapter.mockReset());
+  const connection: unknown = getEnvironmentData("openclaw.test.state.conformance.connection");
+  if (typeof connection === "string") {
+    beforeAll(() => installPostgresStateFixture(connection, "uncertain_send_1735"));
+    afterAll(async () => {
+      await closeStateDatabaseForTest();
+      resetDatabaseEngineSelectionForTest();
+    });
+  }
 
   it.each([
     {
@@ -106,6 +157,8 @@ describe("durable custody when platform arrival is uncertain", () => {
     const stateDir = tmpDir();
     const payloads = ordinary ? finalPayloads : attachmentPayloads;
     const expectedArrival = { ...route, payloads };
+    const accountId = "synthetic-account";
+    const sessionKey = "agent:main:synthetic-session";
     const arrivals: { channel: string; to: string; payloads: ReplyPayload[] }[] = [];
     const receive = (message: (typeof arrivals)[number]) => {
       arrivals.push(structuredClone(message));
@@ -123,6 +176,8 @@ describe("durable custody when platform arrival is uncertain", () => {
     const id = await enqueueDelivery(
       {
         ...expectedArrival,
+        accountId,
+        session: { key: sessionKey },
         retryAmbiguousFinalText: ordinary ? true : undefined,
         requiresProducerClaim: true,
       },
@@ -135,10 +190,10 @@ describe("durable custody when platform arrival is uncertain", () => {
     if (firstArrival) {
       receive(expectedArrival);
     }
-    setQueuedEntryState(stateDir, id, { retryCount: 0, availableAt: Date.now() - 1 });
+    expireProducerLease(stateDir, id);
 
     await closeStateDatabaseForTest();
-    expect(await loadPendingDeliveries(stateDir)).toMatchObject([
+    expect(await loadUnfinishedDeliveries(stateDir)).toMatchObject([
       { id, ...route, recoveryState: "send_attempt_started", attemptCount: 1 },
     ]);
     expect(readStoredDelivery(stateDir, id)?.payloads).toEqual(payloads);
@@ -163,6 +218,9 @@ describe("durable custody when platform arrival is uncertain", () => {
       payloads,
       reason: expect.stringMatching(/unknown|uncertain|send_attempt_started|no receipt/i),
       disposition: "unresolved",
+      accountId,
+      sessionKey,
+      unresolvedAt: expect.any(Number),
     };
 
     await recover();
@@ -195,5 +253,123 @@ describe("durable custody when platform arrival is uncertain", () => {
         .soft(readStoredDelivery(stateDir, id), "unresolved record after second recovery")
         .toEqual(expectedRecord);
     }
+  });
+
+  async function enqueueStarted(stateDir: string, payloads: ReplyPayload[] = finalPayloads) {
+    const id = await enqueueDelivery(
+      { ...route, payloads, requiresProducerClaim: true, retryAmbiguousFinalText: true },
+      stateDir,
+    );
+    const claim = await claimDeliveryPlatformSendAttempt(id, stateDir);
+    assert(claim);
+    await reserveDeliveryAttempt(id, 5, stateDir, claim);
+    await markDeliveryPlatformSendAttemptStarted(id, stateDir, undefined, claim);
+    return { id, claim };
+  }
+
+  it("settles a confirmed platform receipt without sending again", async () => {
+    const stateDir = tmpDir();
+    const { id } = await enqueueStarted(stateDir);
+    expireProducerLease(stateDir, id);
+    await closeStateDatabaseForTest();
+    const messageId = "prior-platform-receipt";
+    const reconcileUnknownSend = vi.fn().mockResolvedValue({
+      status: "sent",
+      receipt: createMessageReceiptFromOutboundResults({ results: [{ messageId }] }),
+    });
+    resolveAdapter.mockReturnValue({
+      durableFinal: { capabilities: { reconcileUnknownSend: true }, reconcileUnknownSend },
+    });
+    const deliver = vi.fn<DeliverFn>();
+    const result = await recoverPendingDeliveries({
+      stateDir,
+      cfg: {},
+      deliver,
+      log: createRecoveryLog(),
+    });
+    expect(result).toMatchObject({ recovered: 1, failed: 0 });
+    expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(readStoredDelivery(stateDir, id)).toBeUndefined();
+  });
+
+  it("does not retry an ambiguous final in the same process", async () => {
+    const stateDir = tmpDir();
+    const { id, claim } = await enqueueStarted(stateDir);
+    await failDeliveryAfterPlatformSend(id, "transport failure", stateDir, claim, undefined, true);
+    const deliver = vi.fn<DeliverFn>();
+    const log = createRecoveryLog();
+    await recoverLiveFinalDelivery(
+      { entryId: id, stateDir, cfg: {}, deliver, log },
+      captureDeliveryQueueStateContext(stateDir),
+    );
+    expect(deliver).not.toHaveBeenCalled();
+    expect(readStoredDelivery(stateDir, id)).toMatchObject({
+      disposition: "unresolved",
+      reason: expect.stringContaining("uncertain"),
+    });
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining(id));
+    expect(log.warn.mock.calls.flat().join(" ")).not.toContain(finalPayloads[0].text);
+  });
+
+  it("reopens directly from the durable hold and retains an old referenced attachment", async () => {
+    const stateDir = tmpDir();
+    const attached = await createQueueMedia(stateDir, "000000000001", "synthetic attachment");
+    const orphan = await createQueueMedia(stateDir, "000000000002", "synthetic orphan");
+    const old = new Date(Date.now() - 2 * 24 * 60 * 60_000);
+    await Promise.all([fs.utimes(attached, old, old), fs.utimes(orphan, old, old)]);
+    const payloads = [{ text: "held media", mediaUrl: attached }];
+    const { id, claim } = await enqueueStarted(stateDir, payloads);
+    expect(
+      await holdUnresolvedOutboundDelivery(
+        { id, platformSendAttemptId: claim, owned: true, reason: "uncertain platform send" },
+        stateDir,
+        captureDeliveryQueueStateContext(stateDir),
+      ),
+    ).toBe(true);
+    await closeStateDatabaseForTest();
+
+    const deliver = vi.fn<DeliverFn>();
+    await recoverPendingDeliveries({ stateDir, cfg: {}, deliver, log: createRecoveryLog() });
+    await pruneOrphanedDeliveryQueueMedia({ stateDir });
+    await closeStateDatabaseForTest();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(await fs.readFile(attached, "utf8")).toBe("synthetic attachment");
+    await expect(fs.stat(orphan)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(readStoredDelivery(stateDir, id)).toMatchObject({
+      id,
+      disposition: "unresolved",
+      payloads,
+    });
+  });
+
+  it("delivers new work at the same target past fifty unresolved rows", async () => {
+    const stateDir = tmpDir();
+    const context = captureDeliveryQueueStateContext(stateDir);
+    const ids: string[] = [];
+    for (let n = 0; n < 50; n++) {
+      const { id, claim } = await enqueueStarted(stateDir);
+      assert(
+        await holdUnresolvedOutboundDelivery(
+          { id, platformSendAttemptId: claim, owned: true, reason: "uncertain platform send" },
+          stateDir,
+          context,
+        ),
+      );
+      ids.push(id);
+    }
+    const payloads = [{ text: "new work" }];
+    await enqueueDelivery({ ...route, payloads }, stateDir);
+    await closeStateDatabaseForTest();
+    const deliver = vi.fn<DeliverFn>(async () => [
+      { channel: route.channel, messageId: "new-work" },
+    ]);
+    await recoverPendingDeliveries({ stateDir, cfg: {}, deliver, log: createRecoveryLog() });
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ...route, payloads }),
+    );
+    expect(ids.map((id) => readStoredDelivery(stateDir, id)?.disposition)).toEqual(
+      Array.from({ length: 50 }, () => "unresolved"),
+    );
   });
 });

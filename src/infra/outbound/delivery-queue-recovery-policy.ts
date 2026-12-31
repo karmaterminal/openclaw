@@ -1,11 +1,7 @@
 import type { ReplyPayload } from "../../auto-reply/reply-payload.js";
 import type { ChannelMessageUnknownSendReconciliationResult } from "../../channels/message/types.js";
 import { resolveDeliveryQueueAttemptCount } from "../delivery-queue-sqlite.types.js";
-import {
-  FINAL_TEXT_RECOVERY_MAX_ATTEMPTS,
-  hasActiveDeliveryOwner,
-  type QueuedDelivery,
-} from "./delivery-queue-types.js";
+import { hasActiveDeliveryOwner, type QueuedDelivery } from "./delivery-queue-types.js";
 
 const DEFAULT_MAX_RETRIES = 5;
 const PROVEN_UNSENT_MAX_AGE_MS = 3 * 60 * 60_000;
@@ -36,53 +32,29 @@ export function isOrdinaryFinalText(
   );
 }
 
-export function isAmbiguousFinalTextCandidate(entry: QueuedDelivery): boolean {
-  return (
-    entry.retryAmbiguousFinalText === true &&
-    (entry.ambiguousTransportError === true || entry.recoveryState === "send_attempt_started") &&
-    resolveDeliveryQueueAttemptCount(entry) <
-      Math.min(FINAL_TEXT_RECOVERY_MAX_ATTEMPTS, resolveMaxRetries(entry))
-  );
-}
-
-export type UnknownSendReplay = "blind" | "proven";
-
 type UnknownSendRecovery =
   | Extract<ChannelMessageUnknownSendReconciliationResult, { status: "sent" }>
-  | { status: "replay"; mode: UnknownSendReplay }
-  | { status: "defer"; error: string }
-  | { status: "terminal"; error: string };
+  | { status: "replay" }
+  | { status: "unresolved"; reason: string };
 
 export function resolveUnknownSendRecovery(
   entry: QueuedDelivery,
   reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
 ): UnknownSendRecovery {
-  const state = `delivery state is ${entry.recoveryState}`;
-  let error = `${state}; refusing blind replay without adapter reconciliation`;
-  switch (reconciliation?.status) {
-    case "sent":
-      return reconciliation;
-    case "not_sent":
-      return entry.recoveryState === "send_attempt_started"
-        ? { status: "replay", mode: "proven" }
-        : { status: "terminal", error: `${state}; refusing full replay after post-send evidence` };
-    case "unresolved":
-      if (reconciliation.error) {
-        error = `${state} and reconciliation is unresolved: ${reconciliation.error}`;
-      }
-      if (reconciliation.retryable === true) {
-        const exhausted = resolveDeliveryQueueAttemptCount(entry) >= resolveMaxRetries(entry);
-        return { status: exhausted ? "terminal" : "defer", error };
-      }
-      break;
-    case undefined:
-      break;
-    default:
-      reconciliation satisfies never;
+  if (reconciliation?.status === "sent") {
+    return reconciliation;
   }
-  return isAmbiguousFinalTextCandidate(entry)
-    ? { status: "replay", mode: "blind" }
-    : { status: "terminal", error };
+  if (
+    reconciliation?.status === "not_sent" &&
+    (entry.recoveryState === "send_attempt_started" ||
+      (entry.ambiguousTransportError === true && !entry.confirmedPayloadIds))
+  ) {
+    return { status: "replay" };
+  }
+  return {
+    status: "unresolved",
+    reason: "uncertain platform send: no conclusive channel receipt",
+  };
 }
 
 export function shouldInspectQueuedDelivery(entry: QueuedDelivery, now: number): boolean {

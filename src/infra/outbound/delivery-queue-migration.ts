@@ -115,11 +115,24 @@ async function prepareLegacyEntryCheckpoint(params: {
     (legacyUnknownSendReconciliation == null ||
       legacyUnknownSendReconciliation.status === "unresolved")
   ) {
-    await failInterruptedLegacyPreparation({
-      entry: params.entry,
-      log: params.log,
-      stateDir: params.stateDir,
-    });
+    const reason = "uncertain platform send: no conclusive channel receipt";
+    const held: LegacyQueuedDeliveryPreparation = {
+      ...params.entry,
+      recoveryState: "unknown_after_send",
+      lastError: reason,
+      unresolvedAt: Date.now(),
+    };
+    if (
+      replacePendingDeliveryQueueEntry({
+        queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+        expectedEntry: params.entry,
+        replacementEntry: held,
+        status: "held",
+        stateDir: params.stateDir,
+      })
+    ) {
+      params.log.warn(`Legacy delivery ${params.entry.id} held unresolved: ${reason}`);
+    }
     return "skipped";
   }
   const prepareForReplay =

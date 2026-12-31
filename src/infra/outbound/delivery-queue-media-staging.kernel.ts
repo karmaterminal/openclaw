@@ -125,7 +125,7 @@ export function loadDeliveryQueueMediaRetentionSnapshotInDatabase(
       const stagedArtifacts: string[] = [];
       let cursor: { enqueued_at: number; id: string; queue_name: string } | undefined;
       while (true) {
-        const base = deliveryQueueEntriesQuery(database, allQueueNames, "unfinished")
+        const base = deliveryQueueEntriesQuery(database, allQueueNames, "media-custody")
           .clearSelect()
           .select(["queue_name", "id", "entry_json", "enqueued_at"])
           .orderBy("enqueued_at", "asc")

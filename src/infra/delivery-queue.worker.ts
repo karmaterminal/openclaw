@@ -260,6 +260,48 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
   }
 }
 
+function holdUnresolvedOutbound(
+  database: OpenClawStateDatabase,
+  input: {
+    id: string;
+    platformSendAttemptId: string | null;
+    owned: boolean;
+    reason: string;
+    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
+  },
+): boolean {
+  const queueName = resolveOutboundDeliveryQueueNameInDatabase(database, input.id);
+  let held = false;
+  transitionOwnedDeliveryQueueEntryInDatabase(
+    database,
+    { queueName, id: input.id, platformSendAttemptId: input.platformSendAttemptId },
+    (row) => {
+      const now = Date.now();
+      if (!input.owned && hasActiveDeliveryOwner(row, now)) {
+        return;
+      }
+      const entry = projectOutboundDelivery(queueName, row);
+      const unresolved: QueuedDelivery = {
+        ...entry,
+        availableAt: undefined,
+        producerClaimId: undefined,
+        connectionRetryAt: undefined,
+        recoveryState: "unknown_after_send",
+        lastError: input.reason,
+        unresolvedAt: now,
+        ...(input.confirmedPayloadIds
+          ? { confirmedPayloadIds: { ...input.confirmedPayloadIds, ...entry.confirmedPayloadIds } }
+          : {}),
+      };
+      held = upsertDeliveryQueueEntryInDatabase(
+        { queueName, status: "held", updatePendingOnly: true, entry: unresolved },
+        database,
+      );
+    },
+  );
+  return held;
+}
+
 function stageFailure(
   database: OpenClawStateDatabase,
   input: {
@@ -366,6 +408,10 @@ export const deliveryQueueOperations = {
     },
   ),
   "deliveryQueue.mutateOutbound": writeOperation("deliveryQueue.mutateOutbound", mutateOutbound),
+  "deliveryQueue.holdUnresolvedOutbound": writeOperation(
+    "deliveryQueue.holdUnresolvedOutbound",
+    holdUnresolvedOutbound,
+  ),
   "deliveryQueue.reserveOutbound": writeOperation(
     "deliveryQueue.reserveOutbound",
     (
