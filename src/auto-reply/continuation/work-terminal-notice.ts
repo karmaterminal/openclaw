@@ -48,12 +48,19 @@ export const CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE =
 
 const CONTINUATION_WORK_TURN_INTERRUPTED_NOTICE_TAG = "[continuation:work-turn-interrupted]";
 
+/** Names no person, scope or refusal cause: the reader may not be the one the wake belonged to. */
+export const CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE =
+  "[system:continuation-warning] A scheduled continue_work turn did not run and will not run: the access it was requested under could not be confirmed when it was due. Do not redo that work on your own; ask for it to be requested again if it is still needed.";
+
 /**
  * The notice a record owes. A wake whose turn started but whose delivery was never confirmed is
  * interrupted, never run again (RFC §5.4.2); its notice names the record and the run, in the
  * delegate interrupted-spawn notice's shape, so the agent can check what the run did.
  */
 function terminalNoticeText(work: PendingContinuationWork): string {
+  if (work.terminalNoticePending === "operator-refused") {
+    return CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE;
+  }
   if (work.terminalNoticePending !== "turn-interrupted") {
     return CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE;
   }
@@ -66,6 +73,14 @@ function terminalNoticeText(work: PendingContinuationWork): string {
     "Its effects may already have happened, so it was not run again.",
     "Check what that run did, then reissue continue_work if the work is still needed.",
   ].join("\n");
+}
+
+/**
+ * A refusal notice waits for the session's next turn. A wake of its own would run the model on the
+ * refused request with the Gateway's authority instead of the requester's.
+ */
+function wakesSession(work: PendingContinuationWork): boolean {
+  return work.terminalNoticePending !== "operator-refused";
 }
 
 /** Record-stable so a replayed handoff reuses one durable row instead of adding another. */
@@ -86,19 +101,20 @@ const defaultDeps: ContinuationWorkTerminalNoticeDeps = {
 
 function prepareTerminalNoticeEntry(
   flowId: string,
-  sessionKey: string,
+  work: PendingContinuationWork,
   text: string,
   now = Date.now(),
 ) {
   return prepareSessionDeliveryEnqueue(
     {
       kind: "systemEvent",
-      sessionKey,
+      sessionKey: work.sessionKey,
       text,
       idempotencyKey: continuationWorkTerminalNoticeIdempotencyKey(flowId),
       // The row must outlive the in-memory event and survive until the prompt
       // adopts it; see the delivery path's plain-event deferral.
       awaitPromptAdoption: true,
+      ...(wakesSession(work) ? {} : { returnWake: false as const }),
     },
     now,
   );
@@ -121,7 +137,7 @@ export async function settlePendingTerminalNotice(
   }
   const now = Date.now();
   const text = terminalNoticeText(pending);
-  const { bound } = prepareTerminalNoticeEntry(pending.flowId, pending.sessionKey, text, now);
+  const { bound } = prepareTerminalNoticeEntry(pending.flowId, pending, text, now);
   const settled = await deps.settleContinuationNotice({
     recordId: pending.flowId,
     ownerSessionKey: pending.sessionKey,
@@ -161,6 +177,7 @@ export async function deliverPendingTerminalNotice(
       sessionKey: pending.sessionKey,
       text,
       reason: "continuation-terminal-notice",
+      wake: wakesSession(pending),
       ...(deps.queueContext ? { queueContext: deps.queueContext } : {}),
       ...(deps.stateDir ? { stateDir: deps.stateDir } : {}),
     },
@@ -217,7 +234,7 @@ function armTerminalNoticeRetry(
           // The failed attempt's settle may have committed behind its error:
           // nothing is owed, but its row still needs a delivery timer.
           await scheduleCommittedContinuationNotice(
-            prepareTerminalNoticeEntry(flowId, work.sessionKey, terminalNoticeText(work)).id,
+            prepareTerminalNoticeEntry(flowId, work, terminalNoticeText(work)).id,
             deps,
             deps,
           );

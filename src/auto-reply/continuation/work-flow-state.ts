@@ -127,7 +127,7 @@ export type PendingContinuationWork = {
   // F1: durable pending-notice obligation. PRESENT means the record
   // terminalized but the agent has not yet been told; the value names the
   // notice owed (see work-store `toNoticeWork`).
-  terminalNoticePending?: "retry-exhausted" | "turn-interrupted";
+  terminalNoticePending?: "retry-exhausted" | "turn-interrupted" | "operator-refused";
   /** Custody record ID (RFC §5.4.5 keeps `record_id = flow_id`). */
   flowId?: string;
   expectedRevision?: number;

@@ -371,7 +371,9 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     sessionDeliveryAckStateDir: stateDir,
     recipientAuthority,
     awaitsTurnAdoption,
-    ...(isContinuationReturn && params.entry.returnWake !== undefined
+    // Any row may ask for no wake at all; only a return names a wake of its own.
+    ...(params.entry.returnWake === false ||
+    (isContinuationReturn && params.entry.returnWake !== undefined)
       ? { returnWake: params.entry.returnWake }
       : {}),
   };

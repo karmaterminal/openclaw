@@ -45,7 +45,7 @@ const observed = vi.hoisted(() => ({
     scopes: readonly string[] | undefined;
     admin: string;
   }>,
-  failed: [] as Array<{ summary: string; options: unknown[] }>,
+  refused: [] as string[],
 }));
 vi.mock("./work-dispatch-execution.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./work-dispatch-execution.js")>()),
@@ -66,20 +66,17 @@ vi.mock("./work-dispatch-execution.js", async (importOriginal) => ({
 }));
 vi.mock("./work-store.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./work-store.js")>()),
-  markPendingWorkFailed: async (
-    _work: PendingContinuationWork,
-    summary: string,
-    ...options: unknown[]
-  ) => {
-    observed.failed.push({ summary, options });
-    return true;
+  // Records the refusal; `false` leaves the notice, which has its own proof, to its owner.
+  refuseOperatorWork: async (_work: PendingContinuationWork, detail: string) => {
+    observed.refused.push(detail);
+    return false;
   },
 }));
 
 afterEach(() => {
   resetWorkOperatorContinuationsForTests();
   observed.turns.length = 0;
-  observed.failed.length = 0;
+  observed.refused.length = 0;
 });
 
 const ADMIN: OperatorScope[] = ["operator.admin"];
@@ -143,21 +140,14 @@ function expectWake(
   expected: Expected,
 ) {
   if ("refused" in expected) {
-    // Refused before a turn starts: no execution, no tool dispatch, and no notice owed.
+    // Refused before a turn starts: no execution and no tool dispatch.
     expect(result).toEqual({ kind: "failed" });
     expect(observed.turns).toEqual([]);
-    expect(observed.failed).toEqual([
-      {
-        summary: expect.stringContaining(
-          `Retained operator authority revoked: ${expected.refused}`,
-        ),
-        options: [],
-      },
-    ]);
+    expect(observed.refused).toEqual([expect.stringContaining(`revoked: ${expected.refused}`)]);
     return;
   }
   expect(result).toEqual({ kind: "dispatched" });
-  expect(observed.failed).toEqual([]);
+  expect(observed.refused).toEqual([]);
   expect(observed.turns).toHaveLength(1);
   const turn = expectDefined(observed.turns[0], "the wake's turn");
   const authority = expectDefined(turn.authority, "the wake's admitted operator authority");

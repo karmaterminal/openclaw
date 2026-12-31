@@ -394,6 +394,7 @@ import {
   deleteSubagentSessionForCleanup,
   resetSubagentSessionCleanupForTests,
 } from "../../agents/subagents/registry/subagent-session-cleanup.js";
+import { loadPendingSessionDeliveries } from "../../infra/session-delivery-queue-storage.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
 import { runWithGatewayRootWorkAdmissionForTest as runWithGatewayRootWorkAdmission } from "../../process/gateway-work-admission.test-helpers.js";
 import { getReplyFromConfig } from "../reply/get-reply.js";
@@ -420,6 +421,7 @@ import {
   inheritArmingContextInFakeTimers,
   type ObservedPluginGeneration,
 } from "./plugin-generation-reload.test-support.js";
+import { captureContinuationQueueContext } from "./queue-context.js";
 import type { ContinuationRuntimeConfig } from "./types.js";
 import {
   runDetachedAuthorityFossil,
@@ -452,6 +454,7 @@ import {
   requeuePendingWork,
 } from "./work-store.js";
 import { enqueuePendingWork } from "./work-store.test-support.js";
+import { CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE } from "./work-terminal-notice.js";
 
 const getReplyFromConfigMock = vi.mocked(getReplyFromConfig);
 
@@ -1000,6 +1003,19 @@ describe("durable continuation_work dispatch", () => {
     expect(custody.release).toHaveBeenCalledOnce();
   });
 
+  /** The wake ended with `reason`, and its session has one notice that neither names nor repeats it. */
+  async function expectOneRefusalNotice(sessionKey: string, reason: string) {
+    const [record] = await custodyRecords(sessionKey);
+    expect(record).toMatchObject({ status: "failed", failureReason: reason });
+    expect(record?.terminalNoticePending).toBeUndefined();
+    const notices = (await loadPendingSessionDeliveries(captureContinuationQueueContext())).filter(
+      (entry) => entry.sessionKey === sessionKey,
+    );
+    expect(notices).toMatchObject([
+      { text: CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE, returnWake: false },
+    ]);
+  }
+
   it("refuses a revoked or lost retained operator source without running the model", async () => {
     const sessionKey = "agent:main:revoked-operator-wake";
     mockSessionStore[sessionKey] = { sessionKey };
@@ -1024,7 +1040,10 @@ describe("durable continuation_work dispatch", () => {
     const result = await dispatchPendingContinuationWork({ sessionKey });
     expect(result.failed).toBe(1);
     expect(turnGrants).toHaveLength(0);
-    expect((await custodyRecords())[0]?.status).toBe("failed");
+    await expectOneRefusalNotice(
+      sessionKey,
+      "Retained operator authority revoked: operator revoked",
+    );
     expect(custody.release).toHaveBeenCalledOnce();
   });
 
@@ -1047,7 +1066,10 @@ describe("durable continuation_work dispatch", () => {
     const result = await dispatchPendingContinuationWork({ sessionKey });
     expect(result.failed).toBe(1);
     expect(turnGrants).toHaveLength(0);
-    expect((await custodyRecords(sessionKey))[0]?.status).toBe("failed");
+    await expectOneRefusalNotice(
+      sessionKey,
+      "Retained operator authority unavailable; wake refused.",
+    );
     expect(custody.release).toHaveBeenCalledOnce();
   });
 });

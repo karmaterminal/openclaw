@@ -7,7 +7,8 @@ import type { ContinueWorkRequest } from "./types.js";
 import { executePendingContinuationWork } from "./work-dispatch-execution.js";
 import type { PendingContinuationWork } from "./work-flow-state.js";
 import { captureContinuationWorkRecipientAuthority } from "./work-recipient-authority.js";
-import { markPendingWorkFailed } from "./work-store.js";
+import { refuseOperatorWork } from "./work-store.js";
+import { deliverPendingTerminalNoticeWithRetry } from "./work-terminal-notice.js";
 
 type OperatorContinuation = NonNullable<ContinueWorkRequest["operatorContinuation"]>;
 const retained = new Map<string, { sessionKey: string; custody: OperatorContinuation }>();
@@ -77,6 +78,13 @@ export function resetWorkOperatorContinuationsForTests(): void {
   }
 }
 
+/** End the wake unrun and tell its session once. */
+async function refuseWork(work: PendingContinuationWork, detail: string): Promise<void> {
+  if (await refuseOperatorWork(work, detail)) {
+    await deliverPendingTerminalNoticeWithRetry(work);
+  }
+}
+
 /** Refuse missing/revoked policy custody; never retry an operator wake as system work. */
 async function runWithWorkOperatorContinuation<T>(
   work: PendingContinuationWork,
@@ -84,7 +92,7 @@ async function runWithWorkOperatorContinuation<T>(
 ): Promise<T | undefined> {
   const custody = work.flowId ? retained.get(work.flowId)?.custody : undefined;
   if (work.operatorAuthorityRequired && !custody) {
-    await markPendingWorkFailed(work, "Retained operator authority unavailable; wake refused.");
+    await refuseWork(work, "unavailable; wake refused.");
     return undefined;
   }
   if (!custody) {
@@ -109,10 +117,7 @@ async function runWithWorkOperatorContinuation<T>(
       throw error;
     }
     if (!started) {
-      await markPendingWorkFailed(
-        work,
-        `Retained operator authority revoked: ${formatErrorMessage(error)}`,
-      );
+      await refuseWork(work, `revoked: ${formatErrorMessage(error)}`);
       return undefined;
     }
     // A product/provider failure inside a valid operator run is not a policy
@@ -120,10 +125,7 @@ async function runWithWorkOperatorContinuation<T>(
     try {
       custody.assertCurrent();
     } catch {
-      await markPendingWorkFailed(
-        work,
-        `Retained operator authority revoked: ${formatErrorMessage(error)}`,
-      );
+      await refuseWork(work, `revoked: ${formatErrorMessage(error)}`);
       return undefined;
     }
     throw error;

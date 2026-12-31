@@ -51,6 +51,8 @@ export async function surfaceDurableContinuationNotice(
     ownerAgentId?: string;
     text: string;
     reason: string;
+    /** False leaves the notice to the session's next turn; its row must replay the same way. */
+    wake?: boolean;
     queueContext?: OpenClawStateWorkerContext;
     stateDir?: string;
     interruption?: { authority?: SessionRecipientAuthority; inserted: boolean };
@@ -136,6 +138,9 @@ export async function surfaceDurableContinuationNotice(
   // Startup scans the delivery queue before continuation recovery runs, so a
   // row created now would otherwise wait for unrelated traffic.
   await scheduleCommittedContinuationNotice(params.entryId, params, deps);
+  if (params.wake === false) {
+    return true;
+  }
   deps.requestContinuationWake({
     sessionKey: params.sessionKey,
     ...(ownerAgentId ? { agentId: ownerAgentId } : {}),

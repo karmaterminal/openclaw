@@ -49,6 +49,24 @@ type ContinuationWorkTurnFenceResult =
 /** The stable failure reason of a wake whose turn started but whose delivery was never confirmed. */
 const WORK_TURN_INTERRUPTED_REASON = "turn-started-delivery-unconfirmed";
 
+/**
+ * How every refusal of an operator-owned wake starts its failure reason. The rest is for the log and
+ * the record; the session's notice never repeats it.
+ */
+const WORK_OPERATOR_REFUSED_REASON_PREFIX = "Retained operator authority ";
+
+/** The notice a failed record owes, named by its failure reason (the column admits one value). */
+function owedNotice(
+  failureReason: string | undefined,
+): NonNullable<PendingContinuationWork["terminalNoticePending"]> {
+  if (failureReason === WORK_TURN_INTERRUPTED_REASON) {
+    return "turn-interrupted";
+  }
+  return failureReason?.startsWith(WORK_OPERATOR_REFUSED_REASON_PREFIX)
+    ? "operator-refused"
+    : "retry-exhausted";
+}
+
 async function readWorkRecord(recordId: string): Promise<ContinuationRecord | undefined> {
   const record = (await listContinuationRecords({ recordIds: [recordId], kinds: ["work"] }))[0];
   return record && isContinuationWorkFlow(record) ? record : undefined;
@@ -655,6 +673,19 @@ export async function markPendingWorkFailed(
   return result.outcome === "applied";
 }
 
+/**
+ * Fail an operator-owned wake that may not run. The same CAS records the one notice its session is
+ * owed; the caller hands it off when this returns true.
+ */
+export async function refuseOperatorWork(
+  work: PendingContinuationWork,
+  detail: string,
+): Promise<boolean> {
+  return await markPendingWorkFailed(work, `${WORK_OPERATOR_REFUSED_REASON_PREFIX}${detail}`, {
+    terminalNoticePending: "retry-exhausted",
+  });
+}
+
 /** A failed record's outstanding notice obligation, or undefined when nothing is owed. */
 export function toNoticeWork(record: ContinuationRecord): PendingContinuationWork | undefined {
   if (!isContinuationWorkFlow(record) || record.status !== "failed") {
@@ -667,10 +698,7 @@ export function toNoticeWork(record: ContinuationRecord): PendingContinuationWor
   return state
     ? {
         ...workToRuntime(record, state, "running"),
-        terminalNoticePending:
-          record.failureReason === WORK_TURN_INTERRUPTED_REASON
-            ? "turn-interrupted"
-            : "retry-exhausted",
+        terminalNoticePending: owedNotice(record.failureReason),
       }
     : undefined;
 }

@@ -129,8 +129,8 @@ type QueuedSessionDeliveryGenericPayload =
        */
       awaitPromptAdoption?: boolean;
       /**
-       * Continuation returns only. Absent on rows written before it existed,
-       * which keep the generic restart-sentinel wake on replay.
+       * Continuation returns; `false` also marks a notice that wakes nothing. Absent on rows
+       * written before it existed, which keep the generic restart-sentinel wake on replay.
        */
       returnWake?: ContinuationReturnWake;
       /**
