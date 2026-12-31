@@ -1,3 +1,4 @@
+import { raceWithTimeout } from "../../../packages/retry/src/index.js";
 import { formatErrorMessage, toErrorObject } from "../../infra/errors.js";
 import {
   GatewayDrainingError,
@@ -44,6 +45,8 @@ export type {
 } from "./ingress-monitor-types.js";
 
 export { CHANNEL_INGRESS_RETENTION_DEFAULTS } from "./ingress-monitor-owner.js";
+
+const STOP_CLAIM_RELEASE_GRACE_MS = 1_000;
 
 export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetadata = unknown>(
   params: CreateChannelIngressMonitorOptions<TRaw, TBody, TStoredPayload, TMetadata>,
@@ -655,19 +658,23 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
       publishActivity();
       await admissionTail;
       shutdown.abort(createStoppedError());
-      await waitForPumpIdle().catch(reportError);
-      await waitForPending(() => activeInspections);
-      if (options.waitForDeliveryIdleOnStop !== false) {
-        await waitForActiveDeliveries();
-        await drain?.waitForIdle();
-      }
-      if (options.deferredClaims && options.deferredClaims !== "manual") {
-        await waitForDeferredClaims();
-      }
-      await waitForPending(() => directDeliveries);
-      // The channel may own its delivery grace. Fence callbacks that remain
-      // before adoption and return their claims while we still have custody.
+      const finishDeliveries = (async () => {
+        await waitForPumpIdle().catch(reportError);
+        await waitForPending(() => activeInspections);
+        if (options.waitForDeliveryIdleOnStop !== false) {
+          await waitForActiveDeliveries();
+          await drain?.waitForIdle();
+        }
+        if (options.deferredClaims && options.deferredClaims !== "manual") {
+          await waitForDeferredClaims();
+        }
+        await waitForPending(() => directDeliveries);
+      })();
+      // Preserve normal completion briefly, but release before Gateway revokes
+      // channel custody at its five-second shutdown cutoff.
+      await raceWithTimeout(finishDeliveries, STOP_CLAIM_RELEASE_GRACE_MS, () => undefined);
       await drain?.releaseStoppedClaims().catch(reportError);
+      await finishDeliveries;
       await drain?.dispose({ waitForSettlements: true }).catch(reportError);
       monitorOwner.release();
     })();

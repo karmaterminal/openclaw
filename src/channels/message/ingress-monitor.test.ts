@@ -768,9 +768,14 @@ describe("channel ingress monitor shutdown", () => {
     vi.useFakeTimers();
   });
 
-  it.each([false, true])(
-    "releases an ignored cancellation without spending a crash attempt (crash between stops: %s)",
-    async (crashBetweenStops) => {
+  it.each([
+    { crashBetweenStops: false, waitForDeliveryIdleOnStop: false },
+    { crashBetweenStops: true, waitForDeliveryIdleOnStop: false },
+    { crashBetweenStops: false, waitForDeliveryIdleOnStop: true },
+    { crashBetweenStops: true, waitForDeliveryIdleOnStop: true },
+  ])(
+    "releases an ignored cancellation without spending a crash attempt (crash between stops: $crashBetweenStops, wait on stop: $waitForDeliveryIdleOnStop)",
+    async ({ crashBetweenStops, waitForDeliveryIdleOnStop }) => {
       await withQueue(async (queue) => {
         const raw = { id: "stopped", lane: "a", text: "keep me" };
         const delivered = vi.fn();
@@ -790,15 +795,19 @@ describe("channel ingress monitor shutdown", () => {
               entered.resolve(lifecycle);
               await finish.promise; // Ignores cancellation.
             },
-            { waitForDeliveryIdleOnStop: false },
+            { waitForDeliveryIdleOnStop },
           );
           if (stop === 0) {
             await nextMonitor.admit(raw);
           }
           nextMonitor.start();
           const lifecycle = await entered.promise;
-          await nextMonitor.stop();
+          const stopping = nextMonitor.stop();
           try {
+            await vi.waitFor(async () => expect(await queue.listClaims()).toEqual([]), {
+              timeout: 4_000,
+              interval: 50,
+            });
             await expect(Promise.resolve(lifecycle.onAdopted())).rejects.toThrow("guillotined");
             expect(await queue.listClaims()).toEqual([]);
             expect(await queue.listPending()).toMatchObject([
@@ -806,6 +815,7 @@ describe("channel ingress monitor shutdown", () => {
             ]);
           } finally {
             finish.resolve();
+            await stopping;
             await nextMonitor.waitForIdle();
           }
         }
