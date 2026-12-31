@@ -380,10 +380,13 @@ admission, such as chat turns, scheduled jobs, and the recovery of saved work. T
 holds after every restart and crash; it never expires. While on hold, `/healthz`
 succeeds, `/readyz` reports `gateway-draining`, and chat requests do not run.
 
-It does not hold back everything a start does. Channels and plugin services still
-start and connect, and channels can store new messages. It is not a fence for
-outgoing traffic, so a closed record alone does not make it safe to go back to an
-older version. Older versions ignore the record.
+Channel accounts connect only after you open it. If the Gateway ended uncleanly three
+times within five minutes, its crash protection keeps channels off for a while longer.
+
+It does not hold back everything a start does. Plugin code and plugin services still
+run and can connect to other systems. It is not a fence for outgoing traffic, so a
+closed record alone does not make it safe to go back to an older version. Older
+versions ignore the record.
 
 Open it with the record's `id`:
 
@@ -394,8 +397,11 @@ openclaw gateway resume update-1
 This needs the `operator.admin` scope. The Gateway saves the record as `open` before
 it admits any work, so later starts are normal.
 
-- If the command fails or gives no answer, do not assume that the next start is still
-  on hold. Read the record: only `closed` means that. Then run the same command again.
+- If the command fails or gives no answer, the next start may already be open. Do not
+  restart the Gateway or go back to an older version. Run the same command again until
+  it succeeds, or read the record: only `closed` means that the next start is on hold.
+- `the gateway start is not held` can mean that an earlier try worked and only its answer
+  was lost. Check that the record is `open` for your `id` and that `/readyz` succeeds.
 - An unreadable or invalid record keeps the start closed. Stop the Gateway and write
   a valid one to recover.
 - Set `OPENCLAW_START_HOLD_FILE` in the service environment to keep the record
