@@ -768,6 +768,128 @@ describe("channel ingress monitor shutdown", () => {
     vi.useFakeTimers();
   });
 
+  it.each([false, true])(
+    "releases an ignored cancellation without spending a crash attempt (crash between stops: %s)",
+    async (crashBetweenStops) => {
+      await withQueue(async (queue) => {
+        const raw = { id: "stopped", lane: "a", text: "keep me" };
+        const delivered = vi.fn();
+        for (const stop of [0, 1]) {
+          if (stop === 1 && crashBetweenStops) {
+            const abandoned = await queue.claim(raw.id, {
+              ownerId: "2147483647:1:00000000-0000-4000-8000-000000000001",
+            });
+            expect(abandoned).not.toBeNull();
+            vi.setSystemTime(abandoned!.claim.claimedAt + 1);
+          }
+          const entered = createDeferred<ChannelIngressMonitorLifecycle>();
+          const finish = createDeferredCore();
+          const nextMonitor = createMonitor(
+            queue,
+            async (_event, lifecycle) => {
+              entered.resolve(lifecycle);
+              await finish.promise; // Ignores cancellation.
+            },
+            { waitForDeliveryIdleOnStop: false },
+          );
+          if (stop === 0) {
+            await nextMonitor.admit(raw);
+          }
+          nextMonitor.start();
+          const lifecycle = await entered.promise;
+          await nextMonitor.stop();
+          try {
+            await expect(Promise.resolve(lifecycle.onAdopted())).rejects.toThrow("guillotined");
+            expect(await queue.listClaims()).toEqual([]);
+            expect(await queue.listPending()).toMatchObject([
+              { id: raw.id, attempts: stop === 1 && crashBetweenStops ? 1 : 0 },
+            ]);
+          } finally {
+            finish.resolve();
+            await nextMonitor.waitForIdle();
+          }
+        }
+        const resumed = createMonitor(queue, delivered);
+        resumed.start();
+        try {
+          await resumed.waitForIdle();
+          expect(delivered).toHaveBeenCalledTimes(1);
+          expect(await queue.listFailed?.()).toEqual([]);
+          expect(await queue.listPending()).toEqual([]);
+        } finally {
+          await resumed.stop();
+        }
+      });
+    },
+  );
+
+  it.each([false, true])(
+    "fences an uncooperative replay after 30 seconds (idle-before-repump: %s)",
+    async (waitForDeliveryIdleBeforeRepump) => {
+      await withQueue(async (queue) => {
+        const replay = { id: "replay", lane: "one", text: "stuck" };
+        const follower = { id: "same-lane", lane: "one", text: "wait" };
+        const innocent = { id: "unrelated", lane: "two", text: "go" };
+        const entered = createDeferred<ChannelIngressMonitorLifecycle>();
+        const finish = createDeferredCore();
+        const seen: string[] = [];
+        const monitor = createMonitor(
+          queue,
+          async (raw, lifecycle, claim) => {
+            seen.push(raw.id);
+            if (raw.id === replay.id) {
+              entered.resolve(lifecycle);
+              await finish.promise;
+              return;
+            }
+            expect(claim.claim.ownerId).not.toMatch(/:isolated-replay$/u);
+            await lifecycle.onAdopted();
+          },
+          {
+            adoptionStallTimeoutMs: 300_000,
+            startLimit: 1,
+            waitForDeliveryIdleBeforeRepump,
+            deferredLaneOccupancy: "release",
+            waitForDeliveryIdleOnStop: false,
+          },
+        );
+        try {
+          await monitor.admit(replay);
+          const abandoned = await queue.claim(replay.id, {
+            ownerId: "2147483647:1:00000000-0000-4000-8000-000000000001",
+          });
+          expect(abandoned).not.toBeNull();
+          vi.setSystemTime(abandoned!.claim.claimedAt + 1);
+          await monitor.admit(follower);
+          await monitor.admit(innocent);
+          monitor.start();
+          const lifecycle = await entered.promise;
+          const initial = Date.now();
+          await vi.advanceTimersByTimeAsync(29_999);
+          lifecycle.onDeferredHeartbeat?.();
+          lifecycle.onAdoptionFinalizing();
+          expect(seen).toEqual([replay.id]);
+          expect(lifecycle.abortSignal.aborted).toBe(false);
+          await vi.advanceTimersByTimeAsync(1);
+          expect(Date.now() - initial).toBe(30_000);
+          expect(lifecycle.abortSignal.aborted).toBe(true);
+          await expect(Promise.resolve(lifecycle.onAdopted())).rejects.toThrow("guillotined");
+          await monitor.waitForIdle();
+          expect(seen).toEqual([replay.id, innocent.id]);
+          expect(await queue.listClaims()).toEqual([]);
+          expect((await queue.listPending()).map((row) => row.id)).toEqual([
+            replay.id,
+            follower.id,
+          ]);
+        } finally {
+          const stopped = monitor.stop();
+          finish.resolve();
+          await stopped;
+        }
+      });
+    },
+  );
+
   it.each(["cancel", "adopt", "completed", "failed"] as const)(
     "joins the %s write before disposal with channel-owned delivery waiting",
     async (settlementKind) => {

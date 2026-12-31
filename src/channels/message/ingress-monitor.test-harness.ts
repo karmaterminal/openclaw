@@ -22,7 +22,11 @@ export function createMonitor(
     | (Partial<Omit<MonitorOptions, "queue" | "deliver" | "payload" | "drain">> &
         Pick<
           NonNullable<MonitorOptions["drain"]>,
-          "retryPolicy" | "deferredLaneOccupancy" | "deriveLaneKey"
+          | "retryPolicy"
+          | "deferredLaneOccupancy"
+          | "deriveLaneKey"
+          | "startLimit"
+          | "adoptionStallTimeoutMs"
         >),
   onError?: (error: unknown) => void,
   abortSignal?: AbortSignal,
@@ -33,8 +37,15 @@ export function createMonitor(
     typeof activityOrMonitorOptions === "function" ? activityOrMonitorOptions : undefined;
   const monitorOptions =
     typeof activityOrMonitorOptions === "object" ? activityOrMonitorOptions : {};
-  const { inspect, retryPolicy, deferredLaneOccupancy, deriveLaneKey, ...baseMonitorOptions } =
-    monitorOptions;
+  const {
+    inspect,
+    retryPolicy,
+    deferredLaneOccupancy,
+    deriveLaneKey,
+    startLimit,
+    adoptionStallTimeoutMs = 5_000,
+    ...baseMonitorOptions
+  } = monitorOptions;
   return createChannelIngressMonitor<RawEvent, string, StoredEvent>({
     queue,
     inspect: inspect ?? ((raw) => ({ eventId: raw.id, laneKey: `lane:${raw.lane}` })),
@@ -50,7 +61,8 @@ export function createMonitor(
     retention: { pruneIntervalMs: 60_000 },
     ...baseMonitorOptions,
     drain: {
-      adoptionStallTimeoutMs: 5_000,
+      adoptionStallTimeoutMs,
+      startLimit,
       deriveLaneKey,
       retryPolicy: retryPolicy ?? { baseMs: retryBaseMs, maxMs: retryBaseMs },
       ...(deferredLaneOccupancy ? { deferredLaneOccupancy } : {}),

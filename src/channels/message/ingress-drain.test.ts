@@ -131,6 +131,61 @@ describe("channel ingress drain", () => {
     });
   });
 
+  it("does not attribute a crash after replay timeout to a newly claimed conversation", async () => {
+    await withTempState(async (stateDir) => {
+      const now = () => Date.now();
+      const queue = createTestIngressQueue(stateDir, { now });
+      const crashed = "2147483647:1:00000000-0000-4000-8000-000000000001";
+      const successor = "2147483646:1:00000000-0000-4000-8000-000000000002";
+      const finish = createDeferredCore();
+      const innocentStarted = createDeferredCore();
+      const drain = createChannelIngressDrain<Payload>({
+        queue,
+        now,
+        ownerId: successor,
+        dispatchClaimedEvent: async (event) => {
+          if (event.id === "innocent") {
+            innocentStarted.resolve();
+          }
+          await finish.promise;
+        },
+      });
+      const recovered = createChannelIngressDrain<Payload>({
+        queue,
+        now,
+        dispatchClaimedEvent: vi.fn(),
+      });
+      try {
+        await queue.enqueue("replay", { text: "stuck" }, { laneKey: "one" });
+        await queue.enqueue("innocent", { text: "keep" }, { laneKey: "two" });
+        const old = expectDefined(await queue.claim("replay", { ownerId: crashed }), "old claim");
+        vi.setSystemTime(old.claim.claimedAt + 1);
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.waitFor(async () => expect(await queue.listClaims()).toEqual([]));
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await innocentStarted.promise;
+        const [inFlight] = await queue.listClaims();
+        expect(inFlight).toMatchObject({ id: "innocent", claim: { ownerId: successor } });
+        vi.setSystemTime(inFlight!.claim.claimedAt + 1);
+        // Unregister without joining or releasing, as a process loss would.
+        drain.dispose();
+        expect(await recovered.recoverStaleClaims()).toBe(1);
+        expect(await queue.listFailed?.()).toEqual([]);
+        expect(await queue.listPending()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: "innocent", attempts: 1, payload: { text: "keep" } }),
+          ]),
+        );
+      } finally {
+        finish.resolve();
+        await drain.waitForIdle();
+        drain.dispose();
+        recovered.dispose();
+      }
+    });
+  });
+
   it("keeps the lane owned until a dead-letter write commits", async () => {
     await withTempState(async (stateDir) => {
       const queue = createTestIngressQueue(stateDir);

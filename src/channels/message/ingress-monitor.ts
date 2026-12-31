@@ -9,6 +9,7 @@ import {
   waitForGatewayRestartFenceSettlement,
 } from "../../process/gateway-work-admission.js";
 import { createDeferredCore } from "../../shared/deferred.js";
+import { IngressReplayTimeoutError } from "./ingress-drain-state.js";
 import {
   createChannelIngressDrainOwner,
   DEFAULT_INGRESS_START_LIMIT,
@@ -26,6 +27,7 @@ import type {
   ChannelIngressMonitorLifecycle,
   CreateChannelIngressMonitorOptions,
 } from "./ingress-monitor-types.js";
+import { ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX } from "./ingress-queue.codec.js";
 import {
   DEFAULT_INGRESS_RETRY_DEAD_LETTER_MIN_AGE_MS,
   DEFAULT_INGRESS_RETRY_MAX_ATTEMPTS,
@@ -188,13 +190,34 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
             }
             return { raw };
           })();
-          activeInspections.add(inspection);
+          const isReplay = claim.claim.ownerId.endsWith(ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX);
+          const inspectionDetached = isReplay ? createDeferredCore() : undefined;
+          const trackedInspection = inspectionDetached
+            ? Promise.race([
+                inspection.then(
+                  () => {},
+                  () => {},
+                ),
+                inspectionDetached.promise,
+              ])
+            : inspection;
+          const detachInspection = () => {
+            if (lifecycle.abortSignal.reason instanceof IngressReplayTimeoutError) {
+              activeInspections.delete(trackedInspection);
+              inspectionDetached?.resolve();
+            }
+          };
+          if (isReplay) {
+            lifecycle.abortSignal.addEventListener("abort", detachInspection, { once: true });
+          }
+          activeInspections.add(trackedInspection);
           publishActivity();
           let prepared: Awaited<typeof inspection>;
           try {
             prepared = await inspection;
           } finally {
-            activeInspections.delete(inspection);
+            lifecycle.abortSignal.removeEventListener("abort", detachInspection);
+            activeInspections.delete(trackedInspection);
             if (!prepared) {
               publishActivity();
             }
@@ -277,6 +300,23 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
             onDropped: (reason) => settleLifecycle(() => lifecycle.onDropped?.(reason)),
           };
 
+          const deliveryDetached = isReplay ? createDeferredCore() : undefined;
+          const detachDelivery = () => {
+            if (!(lifecycle.abortSignal.reason instanceof IngressReplayTimeoutError)) {
+              return;
+            }
+            // Keep the callback fenced but do not require it to return before
+            // another conversation can use the monitor's limited capacity.
+            activeDeliveries.delete(trackedDelivery);
+            deliveryDetached?.resolve();
+            if (releasedStartCapacity) {
+              releasedStartCapacity = false;
+              deferredStartCapacity -= 1;
+            }
+            deliverySettled = true;
+            settleDeferredClaim();
+            publishActivity();
+          };
           const delivery = Promise.resolve()
             .then(() => {
               if (shouldStopDispatch() || lifecycle.abortSignal.aborted) {
@@ -285,8 +325,9 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
               return options.deliver(raw, wrappedLifecycle, claim);
             })
             .finally(() => {
+              lifecycle.abortSignal.removeEventListener("abort", detachDelivery);
               deliverySettled = true;
-              activeDeliveries.delete(delivery);
+              activeDeliveries.delete(trackedDelivery);
               if (releasedStartCapacity) {
                 releasedStartCapacity = false;
                 deferredStartCapacity -= 1;
@@ -295,7 +336,19 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
               }
               publishActivity();
             });
-          activeDeliveries.add(delivery);
+          const trackedDelivery = deliveryDetached
+            ? Promise.race([
+                delivery.then(
+                  () => {},
+                  () => {},
+                ),
+                deliveryDetached.promise,
+              ])
+            : delivery;
+          if (isReplay) {
+            lifecycle.abortSignal.addEventListener("abort", detachDelivery, { once: true });
+          }
+          activeDeliveries.add(trackedDelivery);
           publishActivity();
           let result: ChannelIngressMonitorDeliveryResult | void;
           try {
@@ -612,6 +665,9 @@ export function createChannelIngressMonitor<TRaw, TBody, TStoredPayload, TMetada
         await waitForDeferredClaims();
       }
       await waitForPending(() => directDeliveries);
+      // The channel may own its delivery grace. Fence callbacks that remain
+      // before adoption and return their claims while we still have custody.
+      await drain?.releaseStoppedClaims().catch(reportError);
       await drain?.dispose({ waitForSettlements: true }).catch(reportError);
       monitorOwner.release();
     })();

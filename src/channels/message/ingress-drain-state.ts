@@ -15,6 +15,10 @@ export class IngressAdoptionLostError extends Error {
   }
 }
 
+// A fenced replay no longer spends a monitor delivery slot, even if its
+// adapter ignores cancellation. Its own conversation remains blocked locally.
+export class IngressReplayTimeoutError extends Error {}
+
 export function isIngressAdoptionLostError(error: unknown): error is IngressAdoptionLostError {
   return error instanceof IngressAdoptionLostError;
 }
@@ -34,6 +38,8 @@ export type ActiveHandlerState<TPayload, TMetadata> = {
   startedAt: number;
   phase: "dispatching" | "deferred" | "adopted" | "failed" | "settled";
   occupiesLane: boolean;
+  isolatedReplay: boolean;
+  handlerFinished?: boolean;
   task: Promise<void>;
   settlement?: Promise<void>;
   settlementFailure?: { error: unknown };
