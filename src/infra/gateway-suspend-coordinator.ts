@@ -9,6 +9,7 @@ import type {
 } from "../../packages/gateway-protocol/src/index.js";
 import {
   getGatewayRestartDrainSignal,
+  getGatewayStartHold,
   getGatewaySuspendAdmissionPhase,
   isGatewayRestartDraining,
   tryBeginGatewaySuspendAdmission,
@@ -570,7 +571,7 @@ export function resumeGatewaySuspend(suspensionId: string): GatewaySuspendResume
     };
   }
   const held = currentSuspension();
-  if (held && held.suspensionId !== suspensionId) {
+  if (held ? held.suspensionId !== suspensionId : getGatewayStartHold()) {
     return { ok: false, reason: "suspension-mismatch" };
   }
   if (held) {

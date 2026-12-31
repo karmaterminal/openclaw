@@ -26,6 +26,9 @@ export type GatewayRootWorkAdmission = {
   releaseObservers?: Set<(reason: "settled" | "reset") => void>;
 };
 
+/** A start held from outside the process. No timer, suspension or runtime reset lifts it. */
+export type GatewayStartHold = { file: string; id?: string; problem?: string };
+
 export const currentRootWork = new AsyncContext<GatewayRootWorkAdmission>(
   Symbol.for("openclaw.gatewayWorkAdmissionState"),
 );
@@ -48,6 +51,7 @@ export const GATEWAY_WORK_ADMISSION_STATE = resolveGlobalSingleton(
     shutdownCleanupController: AbortController;
     restartSignalPending: boolean;
     restartSignalGeneration: number;
+    startHold?: GatewayStartHold;
     suspendPhase: GatewaySuspendAdmissionPhase;
     suspendGeneration: number;
     suspendAttribution?: string;

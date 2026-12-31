@@ -6,6 +6,7 @@ import {
   validateGatewaySuspendStatusParams,
   validateGatewaySuspendHandoffParams,
 } from "../../../packages/gateway-protocol/src/index.js";
+import { openGatewayStartHold } from "../../infra/gateway-start-hold.js";
 import {
   requestGatewaySuspendHandoff,
   getGatewaySuspendStatus,
@@ -13,6 +14,7 @@ import {
   resumeGatewaySuspend,
 } from "../../infra/gateway-suspend-coordinator.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { getGatewayStartHold } from "../../process/gateway-work-admission.js";
 import { getGatewayProcessInstanceId } from "../process-instance.js";
 import { createGatewayServerActiveWorkInspectors } from "../server-active-work.js";
 import { respondError } from "./response.js";
@@ -122,6 +124,10 @@ export const suspendHandlers: GatewayRequestHandlers = {
       return;
     }
     const suspensionId = params.suspensionId.trim();
+    if (getGatewayStartHold()) {
+      respondError(respond, ErrorCodes.UNAVAILABLE, "gateway start is on hold");
+      return;
+    }
     const result = getGatewaySuspendStatus(suspensionId, params.includeLifecycle === true);
     respondSuspendStatus(result, context, respond, "a different gateway suspension is prepared");
   },
@@ -131,6 +137,22 @@ export const suspendHandlers: GatewayRequestHandlers = {
       return;
     }
     const suspensionId = params.suspensionId.trim();
+    if (getGatewayStartHold()) {
+      const opened = openGatewayStartHold(suspensionId);
+      suspendLog.info(
+        `gateway start hold open id=${JSON.stringify(suspensionId)} caller=${callerDescription(client)} result=${opened.ok ? "opened" : opened.error.reason}`,
+      );
+      if (opened.ok) {
+        respond(true, { ok: true, status: "running", resumed: true });
+      } else {
+        respondError(
+          respond,
+          ErrorCodes.UNAVAILABLE,
+          `gateway start stays on hold: ${opened.error.reason}`,
+        );
+      }
+      return;
+    }
     const result = resumeGatewaySuspend(suspensionId);
     if (!result.ok) {
       if (result.reason === "gateway-restarting") {

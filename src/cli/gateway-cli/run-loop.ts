@@ -8,6 +8,7 @@ import { startDiagnosticsTimeline } from "../../infra/diagnostics-timeline.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createGatewayActiveWorkSnapshot } from "../../infra/gateway-active-work.js";
 import type { GatewayBootLifecycleCompletion } from "../../infra/gateway-boot-lifecycle.js";
+import { applyGatewayStartHold } from "../../infra/gateway-start-hold.js";
 import { consumeGatewaySuspendHandoff } from "../../infra/gateway-suspend-coordinator.js";
 import type { GatewayRestartIntent } from "../../infra/restart-intent.js";
 import { findStartupMaintenanceRequiredError } from "../../infra/startup-maintenance-required.js";
@@ -1121,6 +1122,7 @@ export async function runGatewayLoop(params: GatewayRunLoopParams): Promise<numb
       isFirstIteration = false;
       try {
         cleanup.beginIteration();
+        applyGatewayStartHold();
         if (pendingRestartCompletion) {
           completeBoot(pendingRestartCompletion);
         }

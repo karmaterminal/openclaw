@@ -13,6 +13,7 @@ import {
   subscriptionRootWork,
   type GatewayDrainReason,
   type GatewayRootWorkAdmission,
+  type GatewayStartHold,
   type GatewaySuspendAdmissionPhase,
 } from "./gateway-work-admission-state.js";
 
@@ -49,6 +50,9 @@ function gatewayWorkAdmissionMessage(): string {
   }
   if (isGatewayRestartDraining()) {
     return "Gateway is restarting. Please try again shortly.";
+  }
+  if (GATEWAY_WORK_ADMISSION_STATE.startHold) {
+    return "Gateway start is on hold until it is opened explicitly.";
   }
   if (GATEWAY_WORK_ADMISSION_STATE.suspendPhase !== "accepting") {
     return "Gateway is temporarily paused. Please try again shortly.";
@@ -259,7 +263,7 @@ function resolveSuspendOpenWaiters(): void {
 }
 
 export function isGatewayWorkAdmissionClosed(): boolean {
-  return isGatewayRestartDraining() || GATEWAY_WORK_ADMISSION_STATE.suspendPhase !== "accepting";
+  return isGatewayRestartDraining() || getGatewaySuspendAdmissionPhase() !== "accepting";
 }
 
 export function isGatewaySubordinateWorkAdmissionClosed(): boolean {
@@ -270,11 +274,35 @@ export function isGatewaySubordinateWorkAdmissionClosed(): boolean {
   if (current) {
     return current.released;
   }
-  return GATEWAY_WORK_ADMISSION_STATE.suspendPhase !== "accepting";
+  return getGatewaySuspendAdmissionPhase() !== "accepting";
 }
 
 export function getGatewaySuspendAdmissionPhase(): GatewaySuspendAdmissionPhase {
-  return GATEWAY_WORK_ADMISSION_STATE.suspendPhase;
+  return GATEWAY_WORK_ADMISSION_STATE.startHold
+    ? "prepared"
+    : GATEWAY_WORK_ADMISSION_STATE.suspendPhase;
+}
+
+export function getGatewayStartHold(): Readonly<GatewayStartHold> | undefined {
+  return GATEWAY_WORK_ADMISSION_STATE.startHold;
+}
+
+export function holdGatewayStartAdmission(hold: GatewayStartHold): void {
+  GATEWAY_WORK_ADMISSION_STATE.startHold = hold;
+  admissionLog.warn(
+    `admission closed: start hold ${JSON.stringify(hold)}; no work starts until it is opened explicitly`,
+  );
+  notifyGatewaySuspendAdmission();
+}
+
+export function releaseGatewayStartAdmission(hold: Readonly<GatewayStartHold>): void {
+  if (GATEWAY_WORK_ADMISSION_STATE.startHold !== hold) {
+    return;
+  }
+  GATEWAY_WORK_ADMISSION_STATE.startHold = undefined;
+  admissionLog.info("admission reopened: start hold opened");
+  resolveSuspendOpenWaiters();
+  notifyGatewaySuspendAdmission();
 }
 
 export function onGatewaySuspendAdmissionChange(
@@ -386,7 +414,7 @@ export function tryBeginGatewayRootWorkAdmission(
 }
 
 export function tryBeginGatewayRestartStartupRootWorkAdmission(): GatewayRootWorkAdmissionLease | null {
-  if (!isGatewayRestartDraining() || GATEWAY_WORK_ADMISSION_STATE.suspendPhase !== "accepting") {
+  if (!isGatewayRestartDraining() || getGatewaySuspendAdmissionPhase() !== "accepting") {
     return null;
   }
   return createGatewayRootWorkAdmission("restart-startup");
