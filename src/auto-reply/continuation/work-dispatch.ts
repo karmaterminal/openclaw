@@ -22,6 +22,7 @@ import {
   registerContinuationDispatchClaim,
   resetContinuationDispatchClaimsForTests,
 } from "./continuation-dispatch-claims.js";
+import { newContinuationRecordId } from "./custody/custody-store.js";
 // Continuation (karmaterminal): detached re-entries re-admit on the current plugin generation.
 import { runOnCurrentPluginGeneration } from "./detached-generation.js";
 import { checkContinuationBudget } from "./scheduler.js";
@@ -50,6 +51,7 @@ import {
   retainWorkOperatorContinuation,
   executePendingWorkWithOperatorContinuation,
 } from "./work-operator-continuation.js";
+import { captureWorkOperatorGrant } from "./work-operator-grant.js";
 import { refuseStaleContinuationWork } from "./work-recipient-authority.js";
 import { scheduleContinuationWorkBatchWith } from "./work-scheduling-batch.js";
 import { enqueueContinuationWorkForSchedule } from "./work-scheduling-replacement.js";
@@ -676,6 +678,12 @@ export async function scheduleContinuationWork(
     params.request,
     params.sessionKey,
   );
+  const recordId = newContinuationRecordId();
+  const operatorGrant = captureWorkOperatorGrant({
+    recordId,
+    sessionKey: params.sessionKey,
+    custody: operatorContinuation,
+  });
   // After the capture: a capture that first records the session's authority precedes the election.
   const electedAt = Date.now();
   const dueAt = electedAt + delayMs;
@@ -705,7 +713,9 @@ export async function scheduleContinuationWork(
     ...(params.request.traceparent ? { traceparent: params.request.traceparent } : {}),
     ...(params.originRunId ? { originRunId: params.originRunId } : {}),
     ...(params.originTurnId ? { originTurnId: params.originTurnId } : {}),
+    flowId: recordId,
     ...(operatorContinuation?.operatorAuthority ? { operatorAuthorityRequired: true } : {}),
+    ...(operatorGrant ? { operatorGrant } : {}),
     recipientAuthority,
     ...(electingTurnActive ? { anchorPending: true } : { anchorFinalizedAt: electedAt }),
     ...(idleRetry ? { idleRetry } : {}),

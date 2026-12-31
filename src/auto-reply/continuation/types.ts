@@ -247,6 +247,10 @@ export type ContinueWorkRequest = {
   operatorContinuation?: {
     /** Present for a host-issued operator source, which each wake re-admits once. */
     operatorAuthority?: object;
+    /** The scopes the electing turn's tools held; with the authority's own, a wake's ceiling. */
+    scopes?: readonly string[];
+    /** True once the Gateway that issued this custody stopped, which revokes nothing. */
+    hasGatewayEnded?: () => boolean;
     assertCurrent: () => void;
     runWithRequester: <T>(
       run: () => Promise<T>,

@@ -76,6 +76,16 @@ export async function restoreGatewayQueuedOperatorRecovery(
   );
 }
 
+/**
+ * Admits a saved continue_work wake. Like a live wake it starts a turn of its own, so its source
+ * needs the full start grant, not an in-run continuation's.
+ */
+export async function restoreGatewayOperatorWake(params: QueuedRecoveryParams) {
+  return admitStart(params, "operator.sessions.write", "run your queued request", {
+    requireFullStartGrant: true,
+  });
+}
+
 export async function restoreTalkConsultOperator(params: QueuedRecoveryParams) {
   return admitStart(params, "operator.talk", "run your queued Talk request");
 }

@@ -609,6 +609,9 @@ export async function requeuePendingWork(
     electedAt: work.electedAt,
     dueAt: work.dueAt,
     maxChainLength: work.maxChainLength,
+    // Whose wake it is outlives an unreadable state: without these it would run as system work.
+    ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
   };
   // Only a turn that never started is requeued, so the requeue clears its turn-start fence.

@@ -129,9 +129,9 @@ const ALLOWLIST = [
     purpose:
       "Holds the live operator policy custody captured when continue_work was accepted, per work flow, until that flow's wake re-enters it.",
     safeVolatileClassification:
-      "The custody is a live Gateway operator authority with a release handle; persisting it would let a restarted process claim authority it no longer holds.",
+      "The custody is a live Gateway operator authority with a release handle; persisting it would let a restarted process claim authority it no longer holds. The record keeps only who asked, for which wake and session, and the scope ceiling (work-operator-grant.ts), which is not authority.",
     restartContract:
-      "Lost on process restart; the flow's durable operatorAuthorityRequired marker makes its wake fail ('Retained operator authority unavailable; wake refused.') instead of running as system work.",
+      "Lost on process restart; the next Gateway decides the wake afresh from its saved operatorGrant and current policy, retries while it cannot answer yet, and refuses it with one notice otherwise. A record marked operatorAuthorityRequired without a grant fails ('Retained operator authority unavailable; wake refused.'). Neither ever runs as system work.",
   },
   {
     file: "src/auto-reply/continuation/work-dispatch-flow-mock.test-support.ts",

@@ -25,6 +25,10 @@ const PendingWorkStateSchema = z.object({
   traceparent: z.string().optional(),
   traceparentProvenance: z.literal("internal").optional(),
   operatorAuthorityRequired: z.boolean().optional(),
+  // The record a restarted Gateway decides an operator's wake from (see work-operator-grant.ts).
+  // Its own codec reads it strictly, so an unreadable grant refuses the wake with its notice.
+  // An older build strips it on decode and refuses the wake after a restart, as it always did.
+  operatorGrant: z.unknown().optional(),
   // The session's recipient-authority epoch captured when the work was elected; every wake
   // boundary refuses the work once it is stale. Absent on records elected before the binding
   // existed (work-recipient-authority.ts). An older build strips it on its next write.
@@ -109,6 +113,7 @@ export type PendingContinuationWork = {
   originRunId?: string;
   originTurnId?: string;
   operatorAuthorityRequired?: boolean;
+  operatorGrant?: unknown;
   recipientAuthority?: SessionRecipientAuthority;
   deliveredAt?: number;
   foldedAt?: number;
@@ -193,6 +198,7 @@ export function encodeWorkState(work: PendingContinuationWork): PendingWorkState
     ...(work.originRunId ? { originRunId: work.originRunId } : {}),
     ...(work.originTurnId ? { originTurnId: work.originTurnId } : {}),
     ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
     // a continue_work captured during an active turn parks on the
     // end-of-turn lifecycle event from the moment it is enqueued, so the marker
@@ -221,6 +227,7 @@ export function buildFallbackWorkState(work: PendingContinuationWork): PendingWo
     ...(work.originRunId ? { originRunId: work.originRunId } : {}),
     ...(work.originTurnId ? { originTurnId: work.originTurnId } : {}),
     ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
     ...(work.turnStart ? { turnStart: work.turnStart } : {}),
   };
@@ -256,6 +263,7 @@ export function workToRuntime(
     ...(state.originRunId ? { originRunId: state.originRunId } : {}),
     ...(state.originTurnId ? { originTurnId: state.originTurnId } : {}),
     ...(state.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(state.operatorGrant !== undefined ? { operatorGrant: state.operatorGrant } : {}),
     ...(state.recipientAuthority ? { recipientAuthority: state.recipientAuthority } : {}),
     ...(state.deliveredAt !== undefined ? { deliveredAt: state.deliveredAt } : {}),
     ...(state.foldedAt !== undefined ? { foldedAt: state.foldedAt } : {}),

@@ -106,7 +106,8 @@ export async function enqueuePendingWorkReplacing(params: {
 }): Promise<PendingWorkReplacementResult> {
   const sessionKey = params.work.sessionKey;
   const state = encodeWorkState(params.work);
-  const recordId = newContinuationRecordId();
+  // A person's wake names its record in its grant, so its election mints the id first.
+  const recordId = params.work.flowId ?? newContinuationRecordId();
   let priorRecords: readonly ContinuationRecord[] = [];
   const result = await electContinuationWork<ElectionRejection>({
     ownerSessionKey: sessionKey,

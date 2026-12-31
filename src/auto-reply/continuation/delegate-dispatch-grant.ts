@@ -15,23 +15,20 @@
  */
 
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
-import { withoutGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";
 import { captureAmbientGatewayOperatorAuthority } from "../../gateway/operator-invocation-authority.js";
 import { decodeQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 import { captureQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
 import { restoreGatewayQueuedOperatorRecovery } from "../../gateway/operator-run-recovery.js";
-import { runOutsideOperatorToolGatewayAuthority } from "../../gateway/operator-tool-gateway-authority.js";
 import type { GatewayContextResolver } from "../../gateway/server-methods/types.js";
-import { createSyntheticPluginRuntimeClient } from "../../gateway/server-plugin-runtime-client.js";
 import { GatewayDispatchUnavailableError } from "../../infra/restart-recovery-errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import {
   getInProcessGatewayRequestContext,
   getPluginRuntimeGatewayRequestScope,
-  withPluginRuntimeGatewayRequestScope,
 } from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
+import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
 import type { ContinuationDelegateDispatchGrant } from "./types.js";
 
 const log = createSubsystemLogger("continuation/delegate-dispatch");
@@ -154,19 +151,7 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
     ) {
       throw grantRefused("was revoked", new Error("its operator scopes narrowed below the grant"));
     }
-    const client = createSyntheticPluginRuntimeClient({
-      operatorRoleActor: { kind: "operator", profileId: authority.profileId },
-      operatorRunAuthority: authority,
-      scopes: [...authority.scopes],
-    });
-    return await withoutGatewayToolCallerIdentity(() =>
-      runOutsideOperatorToolGatewayAuthority(() =>
-        withPluginRuntimeGatewayRequestScope(
-          { context, resolveGatewayContext, client, isWebchatConnect: () => false },
-          run,
-        ),
-      ),
-    );
+    return await runInRestoredOperatorScope({ authority, context, resolveGatewayContext }, run);
   } finally {
     restored.release();
   }

@@ -195,10 +195,10 @@ export function captureOperatorToolGatewayContinuationContextInternal(
       }));
       const ownerResolver = resolved.context.resolveGatewayContext ?? resolveGatewayContext;
       const gatewayOwner = ownerResolver && getCanonicalGatewayContextResolver(ownerResolver);
-      const signals = [
-        captured?.authority.signal,
-        gatewayOwner && getGatewayContextLifetime(gatewayOwner).signal,
-      ].filter((signal): signal is AbortSignal => Boolean(signal));
+      const gatewaySignal = gatewayOwner && getGatewayContextLifetime(gatewayOwner).signal;
+      const signals = [captured?.authority.signal, gatewaySignal].filter(
+        (signal): signal is AbortSignal => Boolean(signal),
+      );
       const lifetime = createSessionContinuationLifetime(target, gatewayOwner);
       const release = () => {
         if (lifetime.signal.aborted) {
@@ -236,6 +236,7 @@ export function captureOperatorToolGatewayContinuationContextInternal(
       return {
         assertCurrent,
         operatorAuthority: captured?.authority,
+        ...(gatewaySignal ? { hasGatewayEnded: () => gatewaySignal.aborted } : {}),
         scopes: resolved.client.connect.scopes,
         requesterOrigin: requester?.origin,
         ...(requester?.cwd ? { requesterCwd: requester.cwd } : {}),
