@@ -20,6 +20,7 @@ import {
 } from "./ingress-drain.js";
 import {
   createTestIngressQueue,
+  observeChannelIngressQueueWrite,
   type IngressDrainTestPayload as Payload,
   withTempState,
 } from "./ingress-drain.test-helpers.js";
@@ -184,6 +185,79 @@ describe("channel ingress drain watchdog", () => {
       }
     });
   });
+
+  it.each([0, 3])(
+    "shares one isolation window when %i recovered conversations finish early",
+    async (finishedEarly) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+      await withTempState(async (stateDir) => {
+        const queue = createTestIngressQueue(stateDir);
+        const formerOwner = "2147483647:1:00000000-0000-4000-8000-000000000001";
+        const waiting = new Map<string, ChannelIngressDispatchLifecycle>();
+        const drain = createChannelIngressDrain({
+          queue,
+          startLimit: 1,
+          dispatchClaimedEvent: async (event, lifecycle) => {
+            if (event.id === "fresh") {
+              await lifecycle.onAdopted();
+              return;
+            }
+            waiting.set(event.id, lifecycle);
+            return { kind: "deferred" };
+          },
+        });
+        try {
+          for (let i = 0; i < 4; i++) {
+            await queue.enqueue(
+              `replay-${i}`,
+              { text: "recovered" },
+              { laneKey: `lane-${i}`, receivedAt: i },
+            );
+            const claim = expectDefined(
+              await queue.claim(`replay-${i}`, { ownerId: formerOwner }),
+              "old claim",
+            );
+            vi.setSystemTime(claim.claim.claimedAt + 1);
+          }
+          await queue.enqueue("fresh", { text: "new work" }, { laneKey: "other" });
+          const start = performance.now();
+          for (let i = 0; i < finishedEarly; i++) {
+            expect(await drain.drainOnce()).toEqual({ started: 1 });
+            const lifecycle = expectDefined(waiting.get(`replay-${i}`), "replay lifecycle");
+            expect(await drain.drainOnce()).toEqual({ started: 0 });
+            await vi.advanceTimersByTimeAsync(8_000);
+            await lifecycle.onAdopted();
+          }
+          expect(await drain.drainOnce()).toEqual({ started: 1 });
+          const stalled = expectDefined(
+            waiting.get(`replay-${finishedEarly}`),
+            "stalled replay lifecycle",
+          );
+          await vi.advanceTimersByTimeAsync(29_999 - finishedEarly * 8_000);
+          stalled.onDeferredHeartbeat?.();
+          expect(await drain.drainOnce()).toEqual({ started: 0 });
+          const release = observeChannelIngressQueueWrite(queue, "release");
+          await vi.advanceTimersByTimeAsync(1);
+          expect(performance.now() - start).toBe(30_000);
+          expect(stalled.abortSignal.aborted).toBe(true);
+          await expect(release).resolves.toBe(true);
+          await expect(stalled.onAdopted()).rejects.toSatisfy(isIngressAdoptionLostError);
+          expect(await drain.drainOnce()).toEqual({ started: 1 });
+          await drain.waitForIdle();
+          expect((await queue.enqueue("fresh", { text: "duplicate" })).kind).toBe("completed");
+          if (finishedEarly === 0) {
+            expect(await drain.drainOnce()).toEqual({ started: 1 });
+            const [claim] = await queue.listClaims();
+            expect(claim).toMatchObject({ id: "replay-1", attempts: 1 });
+            expect(claim?.claim.ownerId).not.toMatch(/:isolated-replay$/u);
+            await expectDefined(waiting.get("replay-1"), "ordinary replay lifecycle").onAdopted();
+          }
+        } finally {
+          drain.dispose();
+        }
+      });
+    },
+  );
 
   it("keeps adoption finalization paused across deferred heartbeats", async () => {
     await withTempState(async (stateDir) => {

@@ -173,6 +173,11 @@ export function createChannelIngressDrainOwner<
   const laneKeyFor = (record: ChannelIngressQueueRecord<TPayload, TMetadata>) =>
     resolveLaneKey(record, options.deriveLaneKey, options.reconcileStoredLaneKey);
   let disposed = false;
+  let recoveryIsolationDeadline: number | undefined;
+  const isolationBudgetRemaining = () =>
+    recoveryIsolationDeadline === undefined
+      ? INGRESS_ISOLATED_REPLAY_MAX_MS
+      : Math.max(0, recoveryIsolationDeadline - performance.now());
 
   const log = (message: string) => options.onLog?.(message);
   const reportFailure = createIngressFailureReporter(options.onDeadLetter, log, formatError);
@@ -301,7 +306,7 @@ export function createChannelIngressDrainOwner<
           });
       },
       state.isolatedReplay
-        ? Math.min(adoptionStallTimeoutMs, INGRESS_ISOLATED_REPLAY_MAX_MS)
+        ? Math.min(adoptionStallTimeoutMs, isolationBudgetRemaining())
         : adoptionStallTimeoutMs,
     );
     state.stallTimer.unref?.();
@@ -629,8 +634,14 @@ export function createChannelIngressDrainOwner<
     ) {
       return { started: 0 };
     }
+    const abandonedLaneKeys = new Set(listed.filter(isAbandoned).map(laneKeyFor));
+    if (!abandonedLaneKeys.size && !claims.some(isAbandoned) && !fencedReplayLanes.size) {
+      recoveryIsolationDeadline = undefined;
+    }
     const canReplayAlone = !activeByClaim.size && !claims.length && !fencedReplayLanes.size;
-    const preferReplay = canReplayAlone && listed.some(isAbandoned);
+    const isolateReplays = isolationBudgetRemaining() > 0;
+    const preferReplay = isolateReplays && canReplayAlone && abandonedLaneKeys.size > 0;
+    const preferUnrelated = !isolateReplays && abandonedLaneKeys.size > 0;
     const receiveOrder = options.receiveOrder;
     const pending =
       receiveOrder && orderBy === "received" && listed.length > 1
@@ -672,6 +683,14 @@ export function createChannelIngressDrainOwner<
       }
       pendingLaneKeys.add(laneKey);
     }
+    if (
+      isolateReplays &&
+      !canReplayAlone &&
+      abandonedLaneKeys.size &&
+      recoveryIsolationDeadline !== undefined
+    ) {
+      retryAt = Math.min(retryAt ?? Infinity, currentTime + isolationBudgetRemaining());
+    }
     options.onRetryAt?.(retryAt);
 
     const blockedLaneKeys = new Set<string>([
@@ -679,7 +698,7 @@ export function createChannelIngressDrainOwner<
       ...fencedReplayLanes,
       ...claimedLaneKeys,
       ...retryDelayedLaneKeys,
-      ...(!canReplayAlone ? listed.filter(isAbandoned).map(laneKeyFor) : []),
+      ...(isolateReplays && !canReplayAlone ? abandonedLaneKeys : []),
     ]);
 
     for (const event of pending) {
@@ -693,14 +712,17 @@ export function createChannelIngressDrainOwner<
     }
 
     const candidates =
-      preferReplay || prioritizePending
+      preferReplay || preferUnrelated || prioritizePending
         ? pending
             .map(
               (event, index) =>
                 [
                   index,
                   event,
-                  Number(preferReplay && isAbandoned(event)),
+                  Number(
+                    (preferReplay && isAbandoned(event)) ||
+                      (preferUnrelated && !abandonedLaneKeys.has(laneKeyFor(event))),
+                  ),
                   Number(prioritizePending?.(event) ?? false),
                 ] as const,
             )
@@ -711,7 +733,7 @@ export function createChannelIngressDrainOwner<
       if (shouldStop() || started >= startLimit) {
         break;
       }
-      const replay = isAbandoned(event);
+      const replay = isAbandoned(event) && isolationBudgetRemaining() > 0;
       if (replay && (!canReplayAlone || started > 0)) {
         continue;
       }
@@ -725,6 +747,7 @@ export function createChannelIngressDrainOwner<
           : options.reconcileStoredLaneKey
             ? selectedLaneKey
             : event.laneKey;
+      const claimStartedAt = performance.now();
       const claimed = await queue.claim(event.id, {
         ownerId: replay ? ownerId + ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX : ownerId,
         laneKey: claimLaneKey,
@@ -746,6 +769,15 @@ export function createChannelIngressDrainOwner<
         if (laneOwnerByKey.has(laneKey)) {
           await queue.release(claimed, { recordAttempt: false });
           blockedLaneKeys.add(laneKey);
+          continue;
+        }
+      }
+      if (replay) {
+        recoveryIsolationDeadline ??= claimStartedAt + INGRESS_ISOLATED_REPLAY_MAX_MS;
+        if (isolationBudgetRemaining() === 0) {
+          await queue.release(claimed, { recordAttempt: false });
+          blockedLaneKeys.add(laneKey);
+          options.onClaimSettled?.();
           continue;
         }
       }

@@ -219,6 +219,7 @@ describe("LINE webhook spool", () => {
         await first.accept(callback(event));
         lateLifecycle = await deliveryStarted.promise;
         expect(firstDeliver).toHaveBeenCalledTimes(1);
+        const released = observeChannelIngressQueueWrite(queue, "release");
         grace = observeActiveDeliveryStopGrace(first);
         const stop = grace;
         await stop.armed;
@@ -234,9 +235,13 @@ describe("LINE webhook spool", () => {
         grace.restore();
         grace = undefined;
         vi.useRealTimers();
-        const released = observeChannelIngressQueueWrite(queue, "release");
-        lateLifecycle.onDeferred();
         await expect(released).resolves.toBe(true);
+        expect(await queue.listPending()).toMatchObject([
+          { id: "message:message-event-stop-timeout", attempts: 0 },
+        ]);
+        await expect(lateLifecycle.onAdopted()).rejects.toThrow(
+          "ingress adoption lost: guillotined",
+        );
         expect(await queue.listClaims()).toEqual([]);
         const replayCompleted = observeChannelIngressQueueWrite(queue, "complete");
         const restartedDeliver = vi.fn(adopt);
