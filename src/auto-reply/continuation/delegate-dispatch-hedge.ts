@@ -2,6 +2,7 @@ import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { runWithGatewayDetachedWorkAdmission } from "../../process/gateway-work-admission.js";
 import { resolveContinuationRuntimeConfig } from "./config.js";
+import { resetDelegateClaimHoldsForTests } from "./delegate-claim-holds.js";
 import type {
   DelegateDispatchParams,
   DelegateDispatchResult,
@@ -289,11 +290,12 @@ export function armDelegateDispatchHedge(
   });
 }
 
-/** Test-only: cancel pending hedge timers and clear the registry. */
+/** Test-only: drop what dies with the process: hedge timers and claim holds. */
 export function resetDelegateDispatchHedgesForTests(): void {
   for (const [sessionKey, timer] of hedgeTimers) {
     clearTimeout(timer.handle);
     unregisterContinuationTimerHandle(sessionKey, timer.handle);
   }
   hedgeTimers.clear();
+  resetDelegateClaimHoldsForTests();
 }
