@@ -68,6 +68,67 @@ describe("channel ingress drain", () => {
     },
   );
 
+  it("bounds abandoned claims without discarding the event or blocking its lane", async () => {
+    await withTempState(async (stateDir) => {
+      let clock = 1_000;
+      const now = () => clock;
+      const payload = { text: "retained", attachments: [{ id: "attachment-1" }] };
+      const openQueue = () => createTestIngressQueue(stateDir, { now });
+      const queue = openQueue();
+      await queue.enqueue("interrupted", payload, { laneKey: "shared" });
+      await queue.enqueue("next", { text: "unrelated" }, { laneKey: "shared" });
+      const dispatch = vi.fn(
+        async (_event: unknown, lifecycle: ChannelIngressDispatchLifecycle) => {
+          await lifecycle.onAdopted();
+        },
+      );
+
+      for (const attempt of [1, 2]) {
+        const ownerId = `2147483647:1:former-drain-${attempt}`;
+        expect(await queue.claim("interrupted", { ownerId })).not.toBeNull();
+        clock++;
+        const reopened = openQueue();
+        const drain = createChannelIngressDrain<Payload>({
+          queue: reopened,
+          now,
+          dispatchClaimedEvent: dispatch,
+        });
+        try {
+          expect(await drain.recoverStaleClaims()).toBe(1);
+          expect(await drain.recoverStaleClaims()).toBe(0);
+          if (attempt === 1) {
+            expect(await reopened.listPending()).toMatchObject([
+              { id: "interrupted", attempts: 1, payload },
+              { id: "next", attempts: 0 },
+            ]);
+            const clean = expectDefined(await reopened.claim("interrupted"), "clean claim");
+            expect(await reopened.release(clean, { recordAttempt: false })).toBe(true);
+            expect(await reopened.listPending()).toMatchObject([
+              { id: "interrupted", attempts: 1 },
+              { id: "next", attempts: 0 },
+            ]);
+          } else {
+            expect(await reopened.listFailed?.()).toMatchObject([
+              { id: "interrupted", attempts: 2, payload },
+            ]);
+            expect(await drain.drainOnce()).toEqual({ started: 1 });
+            await drain.waitForIdle();
+            expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+              expect.objectContaining({ id: "next", attempts: 0 }),
+              expect.anything(),
+            );
+            expect(await reopened.resubmit?.("interrupted")).toMatchObject({
+              kind: "resubmitted",
+              record: { id: "interrupted", attempts: 0, payload },
+            });
+          }
+        } finally {
+          drain.dispose();
+        }
+      }
+    });
+  });
+
   it("keeps the lane owned until a dead-letter write commits", async () => {
     await withTempState(async (stateDir) => {
       const queue = createTestIngressQueue(stateDir);
