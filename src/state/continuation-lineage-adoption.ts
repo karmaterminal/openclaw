@@ -379,10 +379,20 @@ export function adoptWakeDeliveriesInAgentDatabase(
         .prepare(
           `UPDATE agent_delivery_adoptions
            SET execution_turn_run_id = ?, execution_boot_epoch = ?,
-               dispatch_target_session_id = ?, dispatch_target_lifecycle_revision = ?, updated_at = ?
+               dispatch_target_session_id = ?, dispatch_target_lifecycle_revision = ?,
+               source_record_id = ?, updated_at = ?
            WHERE entry_id = ? AND dispatch_state = 'not_sent'`,
         )
-        .run(turnRunId, params.bootEpoch, sessionId, params.lifecycleRevision, now, entryId);
+        .run(
+          turnRunId,
+          params.bootEpoch,
+          sessionId,
+          params.lifecycleRevision,
+          // The queue row that brought the return back, so that row is never handed out again.
+          entryId === delivery.entryId ? null : delivery.entryId,
+          now,
+          entryId,
+        );
       if (bound.changes === 1) {
         db.prepare(
           `UPDATE agent_staged_delivery_inputs SET turn_run_id = ? WHERE entry_id = ?`,

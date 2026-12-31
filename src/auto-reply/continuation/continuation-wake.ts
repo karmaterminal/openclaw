@@ -456,10 +456,18 @@ async function recordWakeAdoptionReceipts(params: {
         ownerHead: stateDb ? readSessionOwnerHead(stateDb, { agentId, sessionKey }) : undefined,
       },
       (entryId, deliveryId) => {
-        if (stateDb) {
-          projectDeliveryAdoptionToStateDatabase(db, stateDb, entryId, adoption.now);
-        }
+        // The agent database has decided; the shared receipt is a copy and decides nothing.
         adoptedIds.add(deliveryId);
+        if (!stateDb) {
+          return;
+        }
+        try {
+          projectDeliveryAdoptionToStateDatabase(db, stateDb, entryId, adoption.now);
+        } catch (error) {
+          log.warn(
+            `[continuation:wake-adoption-copy-failed] session=${sessionKey} run=${receivingRunId} error=${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
       },
     );
   } catch (error) {
@@ -470,7 +478,7 @@ async function recordWakeAdoptionReceipts(params: {
   return adoptedIds;
 }
 
-/** The adopted turn owns the returns now; a failed ack leaves its row to replay after the lease. */
+/** The adopted turn owns the returns now; a row whose ack fails is settled when it is due again. */
 async function acknowledgeAdoptedReturns(occurrences: readonly SystemEvent[]): Promise<void> {
   for (const event of occurrences) {
     const ackId = event.sessionDeliveryAckId;

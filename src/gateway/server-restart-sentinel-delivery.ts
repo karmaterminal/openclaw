@@ -31,6 +31,7 @@ import { enqueueSystemEvent } from "../infra/system-events.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { normalizeAgentId, parseAgentSessionKey } from "../routing/session-key.js";
 import { isSubagentSessionKey } from "../sessions/session-key-utils.js";
+import { isContinuationDeliveryAdopted } from "../state/continuation-turn-context.js";
 import type { OpenClawStateWorkerContext } from "../state/openclaw-state-worker-context.types.js";
 import { findCanonicalStoreMatch } from "./session-utils-store-selection.js";
 import { resolveGatewaySessionStoreTargetInWorker } from "./session-utils-store-worker.js";
@@ -357,6 +358,20 @@ export async function deliverQueuedSessionDeliveryCore(params: {
       "adoption-scoped delivery targets a subagent session that no longer exists",
     );
   }
+  // A turn that took this row over but could not settle it still owns the return: settle it here
+  // instead of handing the same return to a second turn.
+  if (
+    await isContinuationDeliveryAdopted(
+      { agentId, env: params.queueContext.environment },
+      { sessionKey: canonicalKey, deliveryId: params.entry.id },
+    )
+  ) {
+    log.info(
+      `[continuation:return-already-adopted] session=${canonicalKey} row=${params.entry.id}`,
+    );
+    return;
+  }
+  params.queueContext.admission.assertCurrent();
   // Continuation-owned rows keep adoption-scoped custody: the queued event
   // carries the row's ack id, recipient authority and return wake, and the
   // row settles only when a prompt adopts it.

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { formatErrorMessage } from "../infra/errors.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { hasAdoptedContinuationDelivery } from "./continuation-carry.js";
 import { ContinuationEffectBlockedError } from "./continuation-effect-blocked-error.js";
 import {
   recordContinuationEffectOutcome,
@@ -17,6 +18,7 @@ import {
   finishContinuationEffectInWorker,
   handBackContinuationTurnInWorker,
   hasContinuationRouteBlockInWorker,
+  isContinuationDeliveryAdoptedInWorker,
   promoteContinuationTurnInWorker,
   readContinuationTurn,
   settleContinuationTurnInWorker,
@@ -143,6 +145,18 @@ function hasAdoptedEntryOrLiveInventoryWithoutContext(
     }
   }
   return false;
+}
+
+/** Whether a turn already took this queue row over, so handing it out again would repeat it. */
+export async function isContinuationDeliveryAdopted(
+  owner: { agentId: string; env?: NodeJS.ProcessEnv },
+  delivery: { sessionKey: string; deliveryId: string },
+): Promise<boolean> {
+  if (continuationLedgerNeedsWorker()) {
+    return await isContinuationDeliveryAdoptedInWorker(owner, delivery);
+  }
+  const db = tryOpenExistingAgentDb(owner.agentId, owner.env);
+  return db !== undefined && hasAdoptedContinuationDelivery(db, delivery);
 }
 
 /** Answers with a promise when the turn has to be read by the agent's worker. */

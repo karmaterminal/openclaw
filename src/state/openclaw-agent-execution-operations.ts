@@ -619,6 +619,7 @@ export function createAgentWorkerOperationLoaders(
   return {
     "continuation.turn.read": loadContinuationLedgerOperations,
     "continuation.turn.handBack": loadContinuationLedgerOperations,
+    "continuation.delivery.adopted": loadContinuationLedgerOperations,
     "continuation.turn.promote": loadContinuationLedgerOperations,
     "continuation.turn.settle": loadContinuationLedgerOperations,
     "continuation.route.read": loadContinuationLedgerOperations,

@@ -1,8 +1,10 @@
 // The Gateway thread's way to the continuation ledger when a database engine refuses that thread.
 // SQLite keeps its synchronous path; everything here goes through the agent and state workers.
 import { createSessionWorkerExecutionSource } from "../config/sessions/session-worker-execution-source.js";
+import { formatErrorMessage } from "../infra/errors.js";
 import { scheduleSessionDelivery } from "../infra/session-delivery-queue-runtime.js";
 import { enqueueSessionDelivery } from "../infra/session-delivery-queue-storage.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
 import type { ContinuationLedgerAgentOperations } from "./continuation-ledger-agent.worker.js";
 import type { ContinuationLedgerStateOperations } from "./continuation-ledger-state.worker.js";
 import { listOpenSessionTransitions } from "./continuation-lineage-adoption.js";
@@ -15,6 +17,8 @@ import { runOpenClawAgentWorkerWrite } from "./openclaw-agent-write-admission.js
 import { stateEngineInput } from "./openclaw-state-db-engine-input.js";
 import { captureOpenClawStateWorkerContext } from "./openclaw-state-worker-context.js";
 import { runOpenClawStateWorkerOperation } from "./openclaw-state-worker-store.js";
+
+const log = createSubsystemLogger("continuation/ledger");
 
 export type ContinuationLedgerOwner = {
   agentId: string;
@@ -34,6 +38,7 @@ const READS = new Set<keyof ContinuationLedgerAgentOperations>([
   "continuation.turn.read",
   "continuation.route.read",
   "continuation.pendingActions.list",
+  "continuation.delivery.adopted",
 ]);
 
 /** Undefined when the agent has no database. */
@@ -145,9 +150,19 @@ export async function handBackContinuationTurnInWorker(
   return (await executeAgent(owner, "continuation.turn.handBack", input))?.output ?? [];
 }
 
+export async function isContinuationDeliveryAdoptedInWorker(
+  owner: ContinuationLedgerOwner,
+  input: ContinuationLedgerAgentOperations["continuation.delivery.adopted"]["input"],
+): Promise<boolean> {
+  return (await executeAgent(owner, "continuation.delivery.adopted", input))?.output ?? false;
+}
+
+/** A turn waits for its adoption, so these pauses stay short. */
+const ADOPTION_RETRY_PAUSES_MS = [100, 500];
+
 /**
  * Records that a turn owns these wakes and returns the queue rows it now owns. The agent database
- * decides; the shared receipt follows, and a crash in between is repaired when the wake replays.
+ * decides. A commit whose answer was lost is asked again: the same turn gets the same answer.
  */
 export async function adoptContinuationWakesInWorker(
   owner: ContinuationLedgerOwner,
@@ -156,11 +171,28 @@ export async function adoptContinuationWakesInWorker(
   const env = owner.env ?? process.env;
   const { agentId, sessionKey, now } = adoption;
   const ownerHead = await executeState("continuation.ownerHead.read", { agentId, sessionKey }, env);
-  const adopted = await executeAgent(owner, "continuation.wake.adopt", { ...adoption, ownerHead });
+  const adopt = () => executeAgent(owner, "continuation.wake.adopt", { ...adoption, ownerHead });
+  let answer = adopt();
+  for (const pauseMs of ADOPTION_RETRY_PAUSES_MS) {
+    answer = answer.catch(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, pauseMs);
+      });
+      return await adopt();
+    });
+  }
+  const adopted = await answer;
   const rows = adopted?.output ?? [];
   if (rows.length > 0) {
     const receipts = rows.map(({ receipt }) => receipt);
-    await executeState("continuation.adoption.project", { receipts, now }, env);
+    try {
+      await executeState("continuation.adoption.project", { receipts, now }, env);
+    } catch (error) {
+      // Only a copy for the shared database failed. The turn owns these returns all the same.
+      log.warn(
+        `[continuation:wake-adoption-copy-failed] session=${sessionKey} run=${adoption.turnRunId} error=${formatErrorMessage(error)}`,
+      );
+    }
   }
   return new Set(rows.map(({ deliveryId }) => deliveryId));
 }

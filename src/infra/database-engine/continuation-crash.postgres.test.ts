@@ -67,8 +67,8 @@ import {
 } from "./mixed-agent.conformance.test-support.js";
 
 /** Answers the database does not give, in order: before its write, or after it. */
-const lost = vi.hoisted(() => ({ read: 0, promote: [] as Array<"before" | "after"> }));
-const SETTLED = { timeout: 20_000, interval: 50 };
+const lost = vi.hoisted(() => ({ read: 0, adopt: 0, promote: [] as Array<"before" | "after"> }));
+const SETTLED = { timeout: 8_000, interval: 50 };
 const NO_ANSWER = "the database does not answer";
 const readTurn = <T>(read: () => T): T => {
   if (lost.read > 0) {
@@ -94,6 +94,24 @@ vi.mock("../../state/continuation-ledger-store.js", async (importOriginal) => {
         throw new Error(NO_ANSWER);
       }
       return promoted;
+    },
+  };
+});
+vi.mock("../../state/openclaw-agent-write-admission.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../state/openclaw-agent-write-admission.js")>();
+  return {
+    ...actual,
+    runOpenClawAgentWorkerWrite: async <T>(
+      options: Parameters<typeof actual.runOpenClawAgentWorkerWrite>[0],
+      run: () => Promise<T>,
+    ) => {
+      const answer = await actual.runOpenClawAgentWorkerWrite(options, run);
+      if (lost.adopt > 0 && JSON.stringify(answer)?.includes('"adopted_turn_run_id"')) {
+        lost.adopt -= 1;
+        throw new Error(NO_ANSWER);
+      }
+      return answer;
     },
   };
 });
@@ -204,6 +222,7 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         vi.restoreAllMocks();
         effects.length = 0;
         lost.read = 0;
+        lost.adopt = 0;
         lost.promote = [];
         refusedOpens.length = 0;
         runId = "";
@@ -455,6 +474,58 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
           SETTLED,
         );
         expect(holdsOtherTurns()).toBe(false);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("runs a wake once when only the shared copy of its adoption fails", async () => {
+        const rename = (from: string, to: string) =>
+          observe(() => openOpenClawStateDatabase().db.exec(`ALTER TABLE ${from} RENAME TO ${to}`));
+        runTurns(() => send("weekly"));
+        rename("delivery_adoption_receipts", "away_receipts");
+        try {
+          const id = await wake("the report is ready");
+          await settleContinuationWakesForTest();
+          expect(effects).toEqual(["weekly"]);
+          expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]);
+          expect(await pending(), id).toEqual([]);
+        } finally {
+          rename("away_receipts", "delivery_adoption_receipts");
+        }
+        expect(refusedOpens).toEqual([]);
+      });
+
+      // Only a worker can commit and lose the answer.
+      const throughWorker = stateEngine === "postgres" || agentEngine === "postgres";
+      it.runIf(throughWorker)(
+        "runs a wake once when the answer to its adoption is lost",
+        async () => {
+          runTurns(() => send("weekly"));
+          lost.adopt = 1;
+          await wake("the report is ready");
+          await settleContinuationWakesForTest();
+          expect(lost.adopt).toBe(0);
+          expect(effects).toEqual(["weekly"]);
+          expect(await pending()).toEqual([]);
+          expect(refusedOpens).toEqual([]);
+        },
+      );
+
+      it("settles a row its turn could not settle, without a second turn", async () => {
+        runTurns(() => send("weekly"));
+        await wake("the report is ready");
+        const [row] = await pending();
+        await settleContinuationWakesForTest();
+        expect(effects).toEqual(["weekly"]);
+        // The queue hands the row out again because its acknowledgement never arrived.
+        await expect(
+          deliverQueuedSessionDeliveryCore({
+            deps: {},
+            entry: expectDefined(row, "queued return"),
+            queueContext: captureOpenClawStateWorkerContext(),
+          }),
+        ).resolves.toBeUndefined();
+        await settleContinuationWakesForTest();
+        expect(effects).toEqual(["weekly"]);
         expect(refusedOpens).toEqual([]);
       });
 
