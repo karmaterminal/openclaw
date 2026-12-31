@@ -301,6 +301,14 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
           const { message_json } = row as { message_json: string };
           return JSON.parse(message_json)["__openclaw"].inputDeliveries;
         });
+      const endInputs = (state: "queued" | "cancelled", cause: string | null) =>
+        observe(() =>
+          openOpenClawAgentDatabase({ agentId: "main" })
+            .db.prepare(
+              "UPDATE session_pending_inputs SET state = ?, end_cause = ? WHERE session_key = ?",
+            )
+            .run(state, cause, sessionKey),
+        );
       const receipts = (id: string) =>
         observe(() =>
           openOpenClawStateDatabase()
@@ -738,9 +746,14 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         },
       );
 
-      it.each([{ row: "settled" }, { row: "waiting" }])(
-        "brings a return back once when the Gateway died before the dispatched turn reached its session, its row $row",
-        async ({ row }) => {
+      it.each([
+        { row: "settled", input: "queued" },
+        { row: "waiting", input: "queued" },
+        { row: "settled", input: "restart-unrecoverable" },
+        { row: "settled", input: "user-stop" },
+      ])(
+        "brings a return back once when the Gateway died before the dispatched turn reached its session, its row $row and its input $input",
+        async ({ row, input }) => {
           const reached = new Promise<void>((resolve) => {
             scriptTurn({
               promote: true,
@@ -760,19 +773,23 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
           expect(adoption()).toMatchObject([{ dispatch_state: "uncertain" }]);
           expect(unreadInputs()).toEqual([[expect.objectContaining({ deliveryId: id })]]);
           restart();
+          if (input !== "queued") {
+            endInputs("cancelled", input);
+          }
           await boot();
+          if (input === "user-stop") {
+            expect(adoption()).toMatchObject([{ dispatch_state: "interrupted_open" }]);
+            expect(await pending()).toEqual([]);
+            openTurns.splice(0).forEach((stop) => stop());
+            await oldWake;
+            return;
+          }
           expect(adoption()).toMatchObject([{ dispatch_state: "not_sent" }]);
           expect(interruptions()).toEqual([]);
           openTurns.splice(0).forEach((stop) => stop());
           await oldWake;
           // A dead process cancels nothing: its input is still there.
-          observe(() =>
-            openOpenClawAgentDatabase({ agentId: "main" })
-              .db.prepare(
-                "UPDATE session_pending_inputs SET state = 'queued', end_cause = NULL WHERE session_key = ?",
-              )
-              .run(sessionKey),
-          );
+          endInputs("queued", null);
           expect(unreadInputs()).toHaveLength(1);
           expect((await pending()).map(({ idempotencyKey }) => idempotencyKey)).toContain(
             `carry:${id}`,

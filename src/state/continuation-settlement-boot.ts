@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { safeParseJsonRecord } from "@openclaw/normalization-core/json-coercion";
 import { asOptionalRecord } from "@openclaw/normalization-core/record-coerce";
+import { isRetryableSessionPendingInputEndCause } from "../config/sessions/session-pending-input-value.js";
 import { upsertBoundDeliveryQueueEntryInDatabase } from "../infra/delivery-queue-sqlite-bound.js";
 import { prepareSessionDeliveryEnqueue } from "../infra/session-delivery-queue-storage.js";
 import type { EngineConnection } from "../infra/sql-connection.js";
@@ -694,6 +695,8 @@ export function enqueueTransferredNotSentEntries(
 /**
  * Whether the session still holds every given return as an input that has not reached its history.
  * Appending an input to the history takes it out of this table, so its model was never shown it.
+ * The session's own recovery may have dropped the input before this start's fence; one that was
+ * stopped, revoked or reset stays closed.
  */
 function areReturnsUnread(
   db: EngineConnection,
@@ -702,13 +705,19 @@ function areReturnsUnread(
 ): boolean {
   const inputs = db
     .prepare(
-      `SELECT message_json FROM session_pending_inputs
-       WHERE session_key = ? AND state = 'queued' AND consumed_event_id IS NULL`,
+      `SELECT message_json, end_cause FROM session_pending_inputs
+       WHERE session_key = ? AND consumed_event_id IS NULL`,
     )
     // SAFETY: SQLite prepared statement projection matches the declared column list.
-    .all(sessionKey) as Array<{ message_json: string }>;
+    .all(sessionKey) as Array<{
+    message_json: string;
+    end_cause: Parameters<typeof isRetryableSessionPendingInputEndCause>[0];
+  }>;
   const unread = new Set(
-    inputs.flatMap(({ message_json }) => {
+    inputs.flatMap(({ message_json, end_cause }) => {
+      if (!isRetryableSessionPendingInputEndCause(end_cause)) {
+        return [];
+      }
       const metadata = asOptionalRecord(safeParseJsonRecord(message_json)?.["__openclaw"]);
       const deliveries = metadata?.inputDeliveries;
       return Array.isArray(deliveries)
