@@ -166,7 +166,12 @@ export async function rearmPendingContinuationDelegates(params: {
   const { sessionKey, storePath, entry } = params;
   const earliestQueuedDueAt = await peekEarliestQueuedDelegateDueAt(sessionKey);
   const claimed =
-    (await listUnresolvedDelegateClaims(sessionKey, { updatedAtOrBefore: Date.now() })).length > 0;
+    (
+      await listUnresolvedDelegateClaims(sessionKey, {
+        updatedAtOrBefore: Date.now(),
+        includeLive: true,
+      })
+    ).length > 0;
   const fireAt = claimed
     ? Math.min(earliestQueuedDueAt ?? Infinity, Date.now() + ABORTED_CLAIM_REARM_MS)
     : earliestQueuedDueAt;

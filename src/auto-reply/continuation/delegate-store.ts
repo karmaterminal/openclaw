@@ -460,11 +460,12 @@ export async function consumePendingDelegates(
 /**
  * Claimed delegates whose dispatch did not finish (RFC §5.4.4 boundaries 2-4):
  * `running` records last touched at or before the cutoff. The caller decides
- * each one from `subagent_runs` and never spawns it again (Q3).
+ * each one from `subagent_runs` and never spawns it again (Q3). A claim that a
+ * dispatch of this process still holds is that dispatch's to settle.
  */
 export async function listUnresolvedDelegateClaims(
   sessionKey: string,
-  options: { updatedAtOrBefore: number },
+  options: { updatedAtOrBefore: number; includeLive?: boolean },
 ): Promise<PendingContinuationDelegate[]> {
   const unresolved: PendingContinuationDelegate[] = [];
   for (const record of await listDelegateRecords({
@@ -475,7 +476,7 @@ export async function listUnresolvedDelegateClaims(
     if (
       record.cancelRequestedAt !== undefined ||
       record.updatedAt > options.updatedAtOrBefore ||
-      isDelegateClaimLive(record.recordId)
+      (options.includeLive !== true && isDelegateClaimLive(record.recordId))
     ) {
       continue;
     }
