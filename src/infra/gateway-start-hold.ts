@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { extractErrorCode } from "@openclaw/normalization-core/error-coercion";
+import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { err as resultError, ok, type Result } from "@openclaw/normalization-core/result";
 import { resolveStateDir } from "../config/paths.js";
 import {
@@ -21,7 +23,7 @@ type StartHoldRead =
   | { status: "record"; record: StartHoldRecord }
   | { status: "unusable"; reason: string };
 
-export function resolveGatewayStartHoldPath(env: NodeJS.ProcessEnv = process.env): string {
+function resolveGatewayStartHoldPath(env: NodeJS.ProcessEnv = process.env): string {
   const explicit = env[START_HOLD_FILE_ENV]?.trim();
   return explicit ? path.resolve(explicit) : path.join(resolveStateDir(env), START_HOLD_FILE_NAME);
 }
@@ -33,10 +35,10 @@ function parseStartHold(raw: string): StartHoldRecord | undefined {
   } catch {
     return undefined;
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const { version, state, id, ...rest } = value as Record<string, unknown>;
+  const { version, state, id, ...rest } = value;
   return version === 1 &&
     (state === "closed" || state === "open") &&
     typeof id === "string" &&
@@ -63,7 +65,7 @@ function readStartHold(file: string, required: boolean): StartHoldRead {
       ? { status: "record", record }
       : { status: "unusable", reason: "the record is not valid" };
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    const code = extractErrorCode(error) ?? "unknown error";
     if (code === "ENOENT") {
       return required
         ? { status: "unusable", reason: `the record named by ${START_HOLD_FILE_ENV} is missing` }
@@ -145,7 +147,7 @@ export function openGatewayStartHold(id: string): Result<void, { reason: string 
     }
     syncDirectory(path.dirname(hold.file));
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    const code = extractErrorCode(error) ?? "unknown error";
     return resultError({ reason: `the open record could not be saved (${code})` });
   }
   releaseGatewayStartAdmission(hold);
