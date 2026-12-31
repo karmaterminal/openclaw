@@ -167,23 +167,40 @@ describe("gateway start hold", () => {
     });
   });
 
-  it.each(["renameSync", "fsyncSync"] as const)(
-    "stays closed when %s fails, and the same command can be repeated",
-    async (call) => {
-      await withState(({ env, write }) => {
+  it.each([
+    { fails: "saving the record", call: "fsyncSync", passes: 0, nextStartHeld: true },
+    { fails: "putting it in place", call: "renameSync", passes: 0, nextStartHeld: true },
+    { fails: "confirming it", call: "fsyncSync", passes: 1, nextStartHeld: false },
+  ] as const)(
+    "stays closed when $fails fails, tells what the next start does, and can be repeated",
+    async ({ call, passes, nextStartHeld }) => {
+      await withState(({ env, write, read }) => {
         write(closed);
         applyGatewayStartHold(env);
+        let calls = 0;
         const failing = vi.spyOn(fs, call).mockImplementation(() => {
-          throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+          if (calls++ >= passes) {
+            throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+          }
         });
-        expect(openGatewayStartHold("update-1")).toMatchObject({
+        const opened = openGatewayStartHold("update-1");
+        expect(opened).toMatchObject({
           ok: false,
           error: { reason: expect.stringContaining("ENOSPC") },
         });
+        expect(!opened.ok && opened.error.reason.includes("next start may be open")).toBe(
+          !nextStartHeld,
+        );
         expect(isGatewayWorkAdmissionClosed()).toBe(true);
         failing.mockRestore();
+        const left = read();
         expect(openGatewayStartHold("update-1").ok).toBe(true);
         expect(isGatewayWorkAdmissionClosed()).toBe(false);
+        // A fresh process instead of the repeat: it knows only the record that was left.
+        letGo();
+        write(left);
+        applyGatewayStartHold(env);
+        expect(isGatewayWorkAdmissionClosed()).toBe(nextStartHeld);
       });
     },
   );

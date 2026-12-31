@@ -381,8 +381,9 @@ holds after every restart and crash; it never expires. While on hold, `/healthz`
 succeeds, `/readyz` reports `gateway-draining`, and chat requests do not run.
 
 It does not hold back everything a start does. Channels and plugin services still
-start and connect, and routine clean-up still runs. It is not a fence for outgoing
-messages. Older versions ignore the record.
+start and connect, and channels can store new messages. It is not a fence for
+outgoing traffic, so a closed record alone does not make it safe to go back to an
+older version. Older versions ignore the record.
 
 Open it with the record's `id`:
 
@@ -393,6 +394,8 @@ openclaw gateway resume update-1
 This needs the `operator.admin` scope. The Gateway saves the record as `open` before
 it admits any work, so later starts are normal.
 
+- If the command fails or gives no answer, do not assume that the next start is still
+  on hold. Read the record: only `closed` means that. Then run the same command again.
 - An unreadable or invalid record keeps the start closed. Stop the Gateway and write
   a valid one to recover.
 - Set `OPENCLAW_START_HOLD_FILE` in the service environment to keep the record

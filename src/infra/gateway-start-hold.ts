@@ -122,7 +122,8 @@ function writeOpenRecord(file: string, id: string): void {
 
 /**
  * Lifts the hold for one named record. The open record is durable before any work is admitted, so
- * a crash leaves the next start either closed or already opened by this same command.
+ * a crash leaves the next start either closed or already opened by this same command. A failure
+ * alone does not tell which: only a record read as closed does.
  */
 export function openGatewayStartHold(id: string): Result<void, { reason: string }> {
   const hold = getGatewayStartHold();
@@ -148,7 +149,15 @@ export function openGatewayStartHold(id: string): Result<void, { reason: string 
     syncDirectory(path.dirname(hold.file));
   } catch (error) {
     const code = extractErrorCode(error) ?? "unknown error";
-    return resultError({ reason: `the open record could not be saved (${code})` });
+    // Once the open record is in place, only its confirmation can fail: this process still holds,
+    // but a fresh start would already find it open. Say so, or the failure reads as "still closed".
+    const after = readStartHold(hold.file, true);
+    return resultError({
+      reason:
+        after.status === "record" && after.record.state === "closed"
+          ? `the open record could not be saved (${code})`
+          : `the open record is not confirmed (${code}). This Gateway still holds, but its next start may be open: do not restart it or go back to an older version. Run the same command again`,
+    });
   }
   releaseGatewayStartAdmission(hold);
   return ok(undefined);
