@@ -375,10 +375,16 @@ Gateway is stopped, as `gateway-start-hold.json` in the state directory:
 { "version": 1, "state": "closed", "id": "update-1" }
 ```
 
-`openclaw gateway run` then starts, but admits no turns, scheduled jobs, or
-recovery work. This holds after every restart and crash; it never expires. While on
-hold, `/healthz` succeeds, `/readyz` reports `gateway-draining`, and chat requests
-do not run. Open it with the record's `id`:
+`openclaw gateway run` then starts, but holds back work that goes through Gateway
+admission, such as chat turns, scheduled jobs, and the recovery of saved work. This
+holds after every restart and crash; it never expires. While on hold, `/healthz`
+succeeds, `/readyz` reports `gateway-draining`, and chat requests do not run.
+
+It does not hold back everything a start does. Channels and plugin services still
+start and connect, and routine clean-up still runs. It is not a fence for outgoing
+messages. Older versions ignore the record.
+
+Open it with the record's `id`:
 
 ```bash
 openclaw gateway resume update-1
@@ -391,8 +397,6 @@ it admits any work, so later starts are normal.
   a valid one to recover.
 - Set `OPENCLAW_START_HOLD_FILE` in the service environment to keep the record
   elsewhere. A missing record then keeps the start closed too.
-- Channels and plugin services still start and connect. Older versions ignore the
-  record.
 
 ## Related
 
