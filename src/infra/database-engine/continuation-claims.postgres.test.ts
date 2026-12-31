@@ -3,6 +3,7 @@
 // another dispatch is still working on. Custody is real on each engine; only the spawn is scripted.
 import "../../test-utils/prepare-compiled-subprocesses.js";
 import fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { threadId } from "node:worker_threads";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { coordinateSubagentContinuation } from "../../agents/subagent-announce.continuation.runtime.js";
@@ -211,7 +212,7 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
         (await listContinuationRecords({ ownerSessionKey: sessionKey })).map(
           (record) => record.status,
         );
-      const rested = () => new Promise((resolve) => setTimeout(resolve, 1_200));
+      const rested = () => sleep(1_200);
 
       it("runs it once when the dispatch fails before the spawn", async () => {
         await elect();

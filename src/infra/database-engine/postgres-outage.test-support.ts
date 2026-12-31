@@ -47,6 +47,7 @@ export async function startPostgresOutageProxy(connection: string) {
   url.port = String(port);
   const setDown = async (down: boolean) => {
     const applied = once(worker, "message");
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- A Node worker has no target origin.
     worker.postMessage(down);
     await applied;
   };

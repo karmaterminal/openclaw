@@ -181,7 +181,9 @@ describe("continuation delegate claim construction", () => {
   it("sees a reset that lands while the owner is being read", async () => {
     const ownerSessionKey = "agent:main:reset-during-read";
     let finishRead = () => {};
-    const read = new Promise<void>((resolve) => (finishRead = resolve));
+    const read = new Promise<void>((resolve) => {
+      finishRead = resolve;
+    });
     const registering = registerContinuationDelegateDispatchClaim({
       controller: "pending",
       delegate: { task: "owned delegate" },

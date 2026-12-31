@@ -2,6 +2,7 @@
 // so instead of promising one, and what was saved before must still come exactly once.
 import "../../test-utils/prepare-compiled-subprocesses.js";
 import fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { threadId } from "node:worker_threads";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
@@ -182,7 +183,7 @@ describe.skipIf(!mixedAgentConnection)("continuation while PostgreSQL does not a
       }),
     ).toMatchObject({ scheduled: true });
     await proxy.cut();
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await sleep(3_000);
     expect(world.turns).toEqual([]);
     await proxy.restore();
     await vi.waitFor(

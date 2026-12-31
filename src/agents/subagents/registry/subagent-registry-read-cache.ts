@@ -16,8 +16,8 @@ import {
 } from "../../../state/openclaw-state-db-readonly.js";
 import { resolveOpenClawStateSqlitePath } from "../../../state/openclaw-state-db.paths.js";
 import type { OpenClawStateReadCommand } from "../../../state/openclaw-state-read.types.js";
-import { captureOpenClawStateWorkerContext } from "../../../state/openclaw-state-worker-context.js";
 import {
+  captureOpenClawStateWorkerContext,
   captureOpenClawStateReadContext,
   type OpenClawStateReadContext,
 } from "../../../state/openclaw-state-worker-context.js";

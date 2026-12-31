@@ -446,7 +446,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         expect(shown(CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE).slice(expected.prompts)).toEqual([
           1, 0,
         ]);
-        expect(prompts.slice(expected.prompts).join()).not.toContain("finish the report");
+        expect(prompts.slice(expected.prompts).join("\n")).not.toContain("finish the report");
         expect(await owedNotices()).toEqual([]);
         expect(refusedOpens).toEqual([]);
       }
@@ -674,8 +674,8 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           await say("are you there?", where);
           await say("and now?", where);
           expect(shown(CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE)).toEqual([1, 0]);
-          expect(prompts.join()).not.toContain("finish the report");
-          expect(prompts.join()).not.toContain(CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE);
+          expect(prompts.join("\n")).not.toContain("finish the report");
+          expect(prompts.join("\n")).not.toContain(CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE);
           expect(await owedNotices()).toEqual([]);
           expect(refusedOpens).toEqual([]);
         },
