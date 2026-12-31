@@ -38,7 +38,7 @@ const READS = new Set<keyof ContinuationLedgerAgentOperations>([
   "continuation.turn.read",
   "continuation.route.read",
   "continuation.pendingActions.list",
-  "continuation.delivery.adopted",
+  "continuation.delivery.holder",
 ]);
 
 /** Undefined when the agent has no database. */
@@ -150,11 +150,11 @@ export async function handBackContinuationTurnInWorker(
   return (await executeAgent(owner, "continuation.turn.handBack", input))?.output ?? [];
 }
 
-export async function isContinuationDeliveryAdoptedInWorker(
+export async function readContinuationDeliveryHolderInWorker(
   owner: ContinuationLedgerOwner,
-  input: ContinuationLedgerAgentOperations["continuation.delivery.adopted"]["input"],
-): Promise<boolean> {
-  return (await executeAgent(owner, "continuation.delivery.adopted", input))?.output ?? false;
+  input: ContinuationLedgerAgentOperations["continuation.delivery.holder"]["input"],
+): Promise<ContinuationLedgerAgentOperations["continuation.delivery.holder"]["output"]> {
+  return (await executeAgent(owner, "continuation.delivery.holder", input))?.output ?? null;
 }
 
 /** A turn waits for its adoption, so these pauses stay short. */

@@ -3,7 +3,10 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { formatErrorMessage } from "../infra/errors.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
-import { hasAdoptedContinuationDelivery } from "./continuation-carry.js";
+import {
+  readContinuationDeliveryHolder,
+  type ContinuationDeliveryHolder,
+} from "./continuation-carry.js";
 import { ContinuationEffectBlockedError } from "./continuation-effect-blocked-error.js";
 import {
   recordContinuationEffectOutcome,
@@ -18,8 +21,8 @@ import {
   finishContinuationEffectInWorker,
   handBackContinuationTurnInWorker,
   hasContinuationRouteBlockInWorker,
-  isContinuationDeliveryAdoptedInWorker,
   promoteContinuationTurnInWorker,
+  readContinuationDeliveryHolderInWorker,
   readContinuationTurn,
   settleContinuationTurnInWorker,
 } from "./continuation-ledger-store.js";
@@ -147,16 +150,41 @@ function hasAdoptedEntryOrLiveInventoryWithoutContext(
   return false;
 }
 
-/** Whether a turn already took this queue row over, so handing it out again would repeat it. */
-export async function isContinuationDeliveryAdopted(
+/**
+ * Queue rows that a turn of this process set out to take and has not acknowledged. A row that a dead
+ * process left is not among them: it is handed out again, since nobody else has its return.
+ */
+const unacknowledgedReturns = new Set<string>();
+
+export function expectContinuationReturnAdoption(deliveryIds: readonly string[]): void {
+  for (const deliveryId of deliveryIds) {
+    unacknowledgedReturns.add(deliveryId);
+  }
+}
+
+export function forgetContinuationReturnAdoption(deliveryId: string): void {
+  unacknowledgedReturns.delete(deliveryId);
+}
+
+export function resetContinuationReturnAdoptionsForTest(): void {
+  unacknowledgedReturns.clear();
+}
+
+/** Whether the return of this queue row is in other hands, so handing it out would repeat it. */
+export async function isContinuationReturnTaken(
   owner: { agentId: string; env?: NodeJS.ProcessEnv },
   delivery: { sessionKey: string; deliveryId: string },
 ): Promise<boolean> {
+  let holder: ContinuationDeliveryHolder | null;
   if (continuationLedgerNeedsWorker()) {
-    return await isContinuationDeliveryAdoptedInWorker(owner, delivery);
+    holder = await readContinuationDeliveryHolderInWorker(owner, delivery);
+  } else {
+    const db = tryOpenExistingAgentDb(owner.agentId, owner.env);
+    holder = db ? readContinuationDeliveryHolder(db, delivery) : null;
   }
-  const db = tryOpenExistingAgentDb(owner.agentId, owner.env);
-  return db !== undefined && hasAdoptedContinuationDelivery(db, delivery);
+  return (
+    holder === "carry" || (holder === "turn" && unacknowledgedReturns.has(delivery.deliveryId))
+  );
 }
 
 /** Answers with a promise when the turn has to be read by the agent's worker. */

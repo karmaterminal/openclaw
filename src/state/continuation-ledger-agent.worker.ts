@@ -1,6 +1,6 @@
 // The continuation effect ledger as agent worker commands. The kernels are the ones the SQLite
 // Gateway runs on its own thread; PostgreSQL refuses that thread, so it runs them here.
-import { hasAdoptedContinuationDelivery } from "./continuation-carry.js";
+import { readContinuationDeliveryHolder } from "./continuation-carry.js";
 import {
   recordContinuationEffectOutcome,
   recordContinuationEffectTimeoutBarrier,
@@ -81,10 +81,10 @@ export const continuationLedgerAgentOperations = {
     ),
   "continuation.route.read": (input: ContinuationRouteBlockKey, { open }) =>
     hasContinuationRouteBlock(open().db, input),
-  "continuation.delivery.adopted": (
-    input: Parameters<typeof hasAdoptedContinuationDelivery>[1],
+  "continuation.delivery.holder": (
+    input: Parameters<typeof readContinuationDeliveryHolder>[1],
     { open },
-  ) => hasAdoptedContinuationDelivery(open().db, input),
+  ) => readContinuationDeliveryHolder(open().db, input),
   "continuation.effect.claim": (input: ContinuationTurnEffectClaim, context) =>
     write(context, "continuation.effect.claim", (db) => claimContinuationTurnEffect(db, input)),
   "continuation.effect.finish": (

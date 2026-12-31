@@ -21,19 +21,29 @@ export function continuationCarryKey(delivery: HandedBackDelivery): string {
     : `carry:${delivery.entry_id}:${lastTurn}`;
 }
 
-/** Whether a turn already took this queue row over, so handing it out again would repeat it. */
-export function hasAdoptedContinuationDelivery(
+/** Who has the return of a queue row: a turn took it, or it comes back under a row of its own. */
+export type ContinuationDeliveryHolder = "turn" | "carry";
+
+export function readContinuationDeliveryHolder(
   db: EngineConnection,
   { sessionKey, deliveryId }: { sessionKey: string; deliveryId: string },
-): boolean {
-  return (
-    db
-      .prepare(
-        `SELECT 1 FROM agent_delivery_adoptions
-         WHERE session_key = ? AND (entry_id = ? OR source_record_id = ?) LIMIT 1`,
-      )
-      .get(sessionKey, deliveryId, deliveryId) !== undefined
-  );
+): ContinuationDeliveryHolder | null {
+  const adopted = db
+    .prepare(
+      `SELECT dispatch_state, execution_turn_run_id FROM agent_delivery_adoptions
+       WHERE session_key = ? AND (entry_id = ? OR source_record_id = ?) LIMIT 1`,
+    )
+    // SAFETY: The prepared statement projection matches the declared column list.
+    .get(sessionKey, deliveryId, deliveryId) as
+    | { dispatch_state: string; execution_turn_run_id: string }
+    | undefined;
+  if (!adopted) {
+    return null;
+  }
+  return adopted.dispatch_state === "not_sent" &&
+    HANDED_BACK_TURN.test(adopted.execution_turn_run_id)
+    ? "carry"
+    : "turn";
 }
 
 /** The adopted return a queue row carries back, or undefined for a row of its own. */

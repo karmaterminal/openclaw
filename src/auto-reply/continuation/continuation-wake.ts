@@ -44,6 +44,11 @@ import {
   getActiveGatewayContinuationBootEpoch,
   waitForContinuationBootFenceReady,
 } from "../../state/continuation-settlement-boot.js";
+import {
+  expectContinuationReturnAdoption,
+  forgetContinuationReturnAdoption,
+  resetContinuationReturnAdoptionsForTest,
+} from "../../state/continuation-turn-context.js";
 import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
@@ -446,6 +451,8 @@ async function recordWakeAdoptionReceipts(params: {
     ),
     now: Date.now(),
   };
+  // Before the write: its answer may be lost.
+  expectContinuationReturnAdoption(adoption.deliveries.map(({ entryId }) => entryId));
   try {
     if (usesWorkers) {
       return await adoptContinuationWakesInWorker({ agentId, env: process.env }, adoption);
@@ -496,6 +503,7 @@ async function acknowledgeAdoptedReturns(occurrences: readonly SystemEvent[]): P
         ackId,
         captureContinuationQueueContext(event.sessionDeliveryAckStateDir),
       );
+      forgetContinuationReturnAdoption(ackId);
       releaseSystemEventDeliveryAdoption(event, { settled: true });
     } catch (error) {
       log.warn(
@@ -520,4 +528,5 @@ export function resetContinuationWakesForTest(): void {
     clearTimeout(wake.timer);
   }
   pendingWakes.clear();
+  resetContinuationReturnAdoptionsForTest();
 }

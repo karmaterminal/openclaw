@@ -68,7 +68,12 @@ import {
 } from "./mixed-agent.conformance.test-support.js";
 
 /** Answers the database does not give, in order: before its write, or after it. */
-const lost = vi.hoisted(() => ({ read: 0, adopt: 0, promote: [] as Array<"before" | "after"> }));
+const lost = vi.hoisted(() => ({
+  read: 0,
+  adopt: 0,
+  ack: 0,
+  promote: [] as Array<"before" | "after">,
+}));
 const SETTLED = { timeout: 8_000, interval: 50 };
 const NO_ANSWER = "the database does not answer";
 const readTurn = <T>(read: () => T): T => {
@@ -78,6 +83,20 @@ const readTurn = <T>(read: () => T): T => {
   }
   return read();
 };
+// mock-isolation: Only the acknowledgement of a taken row fails; the queue stays real.
+vi.mock("../session-delivery-queue-storage.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../session-delivery-queue-storage.js")>();
+  return {
+    ...actual,
+    ackSessionDelivery: async (...args: Parameters<typeof actual.ackSessionDelivery>) => {
+      if (lost.ack > 0) {
+        lost.ack -= 1;
+        throw new Error(NO_ANSWER);
+      }
+      await actual.ackSessionDelivery(...args);
+    },
+  };
+});
 // mock-isolation: The two answers a turn waits for before its model runs; the writes stay real.
 vi.mock("../../state/continuation-ledger-store.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../state/continuation-ledger-store.js")>();
@@ -224,6 +243,7 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         effects.length = 0;
         lost.read = 0;
         lost.adopt = 0;
+        lost.ack = 0;
         lost.promote = [];
         refusedOpens.length = 0;
         runId = "";
@@ -514,10 +534,11 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
 
       it("settles a row its turn could not settle, without a second turn", async () => {
         runTurns(() => send("weekly"));
+        lost.ack = 1;
         await wake("the report is ready");
-        const [row] = await pending();
         await settleContinuationWakesForTest();
         expect(effects).toEqual(["weekly"]);
+        const [row] = await pending();
         // The queue hands the row out again because its acknowledgement never arrived.
         await expect(
           deliverQueuedSessionDeliveryCore({
@@ -528,6 +549,52 @@ describe.skipIf(!mixedAgentConnection)("a wake's turn on each engine", () => {
         ).resolves.toBeUndefined();
         await settleContinuationWakesForTest();
         expect(effects).toEqual(["weekly"]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("brings a return back once when the Gateway died before its row was settled", async () => {
+        let end: (() => void) | undefined;
+        const reached = new Promise<void>((resolve) => {
+          scriptTurn({
+            promote: false,
+            model: () => {
+              resolve();
+              return new Promise<void>((_resolve, reject) => {
+                end = () => reject(new Error("the old Gateway is gone"));
+              });
+            },
+          });
+        });
+        lost.ack = 1;
+        const id = await wake("the report is ready");
+        const oldWake = settleContinuationWakesForTest();
+        await reached;
+        restart();
+        await boot();
+        end?.();
+        await oldWake;
+        // The dead Gateway's own row is still there beside the one that carries the return back.
+        expect(
+          (await pending()).map((row) => row.idempotencyKey === `carry:${id}`).toSorted(),
+        ).toEqual([false, true]);
+        runEmbeddedAgentMock.mockClear();
+        runTurns(() => send("weekly"));
+        const outcomes = await Promise.allSettled(
+          (await pending()).map((entry) =>
+            deliverQueuedSessionDeliveryCore({
+              deps: {},
+              entry,
+              queueContext: captureOpenClawStateWorkerContext(),
+            }),
+          ),
+        );
+        await settleContinuationWakesForTest();
+        expect(effects).toEqual(["weekly"]);
+        const shown = runEmbeddedAgentMock.mock.calls.map(([params]) => params.prompt).join("\n");
+        expect(shown.split("the report is ready")).toHaveLength(2);
+        // One is settled by the queue; the other waits for the turn that takes it.
+        expect(outcomes.map(({ status }) => status).toSorted()).toEqual(["fulfilled", "rejected"]);
+        expect(adoption()).toMatchObject([{ dispatch_state: "sent_completed" }]);
         expect(refusedOpens).toEqual([]);
       });
 
