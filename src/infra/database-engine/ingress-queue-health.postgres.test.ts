@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { INGRESS_CLAIM_LEASE_MS } from "../../channels/message/ingress-claim-owner.js";
+import { expectBoundedAbandonedClaimRecovery } from "../../channels/message/ingress-drain-crash-recovery.test-support.js";
 import { countChannelIngressQueueHealth } from "../../channels/message/ingress-queue-health.js";
 import { createChannelIngressQueue } from "../../channels/message/ingress-queue.js";
 import { openOpenClawStateDatabase } from "../../state/openclaw-state-db.js";
@@ -9,6 +10,12 @@ import { mixedAgentConnection, useMixedAgentPair } from "./mixed-agent.conforman
 
 describe.skipIf(!mixedAgentConnection)("PostgreSQL channel ingress health", () => {
   const state = useMixedAgentPair("postgres", "sqlite");
+
+  it("retains an isolated replay after repeated abandoned claims", async () => {
+    const database = withEngineStoreAdmission(() => openOpenClawStateDatabase());
+    expect(isPostgresSqlConnection(database.db)).toBe(true);
+    await expectBoundedAbandonedClaimRecovery(state.root);
+  });
 
   it("reports numeric counts for a blocked lane", async () => {
     const database = withEngineStoreAdmission(() => openOpenClawStateDatabase());

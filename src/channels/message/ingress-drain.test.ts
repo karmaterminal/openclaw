@@ -4,6 +4,7 @@ import { createDeferred } from "../../../test/helpers/promise.js";
 import { SqliteWorkerError } from "../../infra/sqlite-worker-contract.js";
 import { createDeferredCore } from "../../shared/deferred.js";
 import { closeOpenClawStateDatabaseForTest } from "../../state/openclaw-state-db.js";
+import { expectBoundedAbandonedClaimRecovery } from "./ingress-drain-crash-recovery.test-support.js";
 import type { ChannelIngressDispatchLifecycle } from "./ingress-drain-lifecycle.js";
 import { createChannelIngressDrain, isIngressAdoptionLostError } from "./ingress-drain.js";
 import {
@@ -68,66 +69,64 @@ describe("channel ingress drain", () => {
     },
   );
 
-  it("bounds abandoned claims without discarding the event or blocking its lane", async () => {
+  it("bounds abandoned claims without discarding the event or blocking its lane", () =>
+    withTempState(expectBoundedAbandonedClaimRecovery));
+
+  it("replays a cohort of unadopted claims one at a time without blaming its members", async () => {
     await withTempState(async (stateDir) => {
       let clock = 1_000;
       const now = () => clock;
-      const payload = { text: "retained", attachments: [{ id: "attachment-1" }] };
-      const openQueue = () => createTestIngressQueue(stateDir, { now });
-      const queue = openQueue();
-      await queue.enqueue("interrupted", payload, { laneKey: "shared" });
-      await queue.enqueue("next", { text: "unrelated" }, { laneKey: "shared" });
-      const dispatch = vi.fn(
-        async (_event: unknown, lifecycle: ChannelIngressDispatchLifecycle) => {
+      const queue = createTestIngressQueue(stateDir, { now });
+      const firstCanAdopt = createDeferred<void>();
+      const firstDispatched = createDeferred<void>();
+      const dispatched: string[] = [];
+      const drain = createChannelIngressDrain<Payload>({
+        queue,
+        now,
+        dispatchClaimedEvent: async (event, lifecycle) => {
+          dispatched.push(event.id);
+          if (event.id === "first") {
+            expect(event.claim.ownerId).toMatch(/:isolated-replay$/u);
+            firstDispatched.resolve();
+            await firstCanAdopt.promise;
+          }
           await lifecycle.onAdopted();
         },
-      );
-
-      for (const attempt of [1, 2]) {
-        const formerOwner = `2147483647:1:00000000-0000-4000-8000-00000000000${attempt}`;
-        const ownerId = attempt === 1 ? formerOwner : `${formerOwner}:isolated-replay`;
-        expect(await queue.claim("interrupted", { ownerId })).not.toBeNull();
-        clock++;
-        const reopened = openQueue();
-        const drain = createChannelIngressDrain<Payload>({
-          queue: reopened,
-          now,
-          dispatchClaimedEvent: dispatch,
-        });
-        try {
-          expect(await drain.recoverStaleClaims()).toBe(1);
-          expect(await drain.recoverStaleClaims()).toBe(0);
-          if (attempt === 1) {
-            expect(await reopened.listPending()).toMatchObject([
-              { id: "interrupted", attempts: 1, payload },
-              { id: "next", attempts: 0 },
-            ]);
-            const clean = expectDefined(await reopened.claim("interrupted"), "clean claim");
-            expect(await reopened.release(clean, { recordAttempt: false })).toBe(true);
-            expect(await reopened.listPending()).toMatchObject([
-              { id: "interrupted", attempts: 1 },
-              { id: "next", attempts: 0 },
-            ]);
-          } else {
-            expect(
-              await reopened.prune({ failedMaxEntries: 0, failedTtlMs: 0, now: clock + 1 }),
-            ).toBe(0);
-            expect(await reopened.listFailed?.()).toMatchObject([
-              { id: "interrupted", attempts: 2, payload },
-            ]);
-            expect(await drain.drainOnce()).toEqual({ started: 1 });
-            await drain.waitForIdle();
-            expect(dispatch.mock.calls.map(([event]) => event)).toMatchObject([
-              { id: "next", attempts: 0 },
-            ]);
-            expect(await reopened.resubmit?.("interrupted")).toMatchObject({
-              kind: "resubmitted",
-              record: { id: "interrupted", attempts: 0, payload },
-            });
-          }
-        } finally {
-          drain.dispose();
+      });
+      try {
+        await queue.enqueue("first", { text: "first" }, { laneKey: "one", receivedAt: 1 });
+        await queue.enqueue("second", { text: "second" }, { laneKey: "two", receivedAt: 2 });
+        const formerOwner = "2147483647:1:00000000-0000-4000-8000-000000000001";
+        for (const id of ["first", "second"]) {
+          expect(await queue.claim(id, { ownerId: formerOwner })).not.toBeNull();
         }
+        clock++;
+        expect(await drain.recoverStaleClaims()).toBe(2);
+        expect(await queue.listPending()).toMatchObject([
+          { id: "first", attempts: 1 },
+          { id: "second", attempts: 1 },
+        ]);
+
+        const laterOwner = "2147483647:1:00000000-0000-4000-8000-000000000002";
+        expect(
+          await queue.claim("first", { ownerId: `${laterOwner}:isolated-replay` }),
+        ).not.toBeNull();
+        expect(await queue.claim("second", { ownerId: laterOwner })).not.toBeNull();
+        clock++;
+        expect(await drain.recoverStaleClaims()).toBe(2);
+        expect(await queue.listFailed?.()).toEqual([]);
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await firstDispatched.promise;
+        expect(await drain.drainOnce()).toEqual({ started: 0 });
+        expect(dispatched).toEqual(["first"]);
+        firstCanAdopt.resolve();
+        await drain.waitForIdle();
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await drain.waitForIdle();
+        expect(dispatched).toEqual(["first", "second"]);
+      } finally {
+        firstCanAdopt.resolve();
+        drain.dispose();
       }
     });
   });

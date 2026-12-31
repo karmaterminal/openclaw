@@ -59,7 +59,11 @@ A quiet account can be healthy even if `openclaw sessions` shows no conversation
 
 ## Inbound dead letters
 
-A dead letter is an incoming message that OpenClaw could not process after several tries. `openclaw health` and `openclaw doctor` report them. Run these commands on the Gateway host:
+A dead letter is an incoming message that OpenClaw could not process. This includes an
+incoming message whose handler never adopted it after both an initial interrupted attempt
+and an isolated replay. Routine queue pruning does not remove these crash-recovery dead
+letters. `openclaw health` and `openclaw doctor` report dead letters. Run these commands on
+the Gateway host:
 
 ```bash
 openclaw channels dead-letters list --channel telegram --account default
