@@ -13,11 +13,13 @@ import {
 import type { EngineConnection } from "../../infra/sql-connection.js";
 import type { DB } from "../../state/openclaw-state-db.generated.js";
 import {
+  ABANDONED_INGRESS_CLAIM,
   baseRecord,
   CHANNEL_INGRESS_CORRUPT_REPAIR_LIMIT,
   claimedRecord,
   decodeClaimColumns,
   FAILED_NULL_PAYLOAD_SENTINEL,
+  ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX,
   parseFailedPayload,
 } from "./ingress-queue.codec.js";
 import type {
@@ -351,6 +353,7 @@ export function recoverChannelIngressClaimInDatabase(
     cutoff: number;
     now: number;
     omitMetadataKeys?: readonly string[];
+    abandoned?: "isolated" | "cohort";
   },
 ): boolean {
   const current = selectRow(db, input.row.queue_name, input.row.event_id);
@@ -368,15 +371,33 @@ export function recoverChannelIngressClaimInDatabase(
     );
     return true;
   }
+  const failed =
+    input.abandoned === "isolated" &&
+    current.last_error === ABANDONED_INGRESS_CLAIM &&
+    claim.ownerId.endsWith(ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX);
   return executeMutation(
     db,
     getQueue(db)
       .updateTable("channel_ingress_events")
-      .set({
-        status: "pending",
+      .set((eb) => ({
+        status: failed ? "failed" : "pending",
         ...CLEARED_CLAIM_COLUMNS,
+        ...(input.abandoned
+          ? {
+              attempts: eb("attempts", "+", 1),
+              last_attempt_at: input.now,
+              last_error: ABANDONED_INGRESS_CLAIM,
+            }
+          : {}),
+        ...(failed
+          ? {
+              failed_at: input.now,
+              failed_reason: ABANDONED_INGRESS_CLAIM,
+              ...retainedFailureData(db, input.omitMetadataKeys),
+            }
+          : {}),
         updated_at: input.now,
-      })
+      }))
       .where("queue_name", "=", current.queue_name)
       .where("event_id", "=", current.event_id)
       .where("status", "=", "claimed")

@@ -209,10 +209,20 @@ export function createChannelIngressQueue<
     const context = capture();
     const shouldRecover = recoverOptions?.shouldRecover;
     const shouldRecoverCorrupt = recoverOptions?.shouldRecoverCorrupt;
+    const recordAbandonedAttempt = recoverOptions?.recordAbandonedAttempt;
     const omitMetadataKeys = recoverOptions?.omitMetadataKeysOnFailure?.slice();
     const current = recoverOptions?.now ?? now();
     const cutoff = current - Math.max(0, Math.floor(recoverOptions?.staleMs ?? 0));
     const rows = await execute("channelIngress.staleClaims", { queueName, cutoff }, context);
+    const abandonedEvents = new Set<string>();
+    if (recordAbandonedAttempt) {
+      for (const row of rows) {
+        const record = claimedRecord<TPayload, TMetadata>(row);
+        if (record && recordAbandonedAttempt(record)) {
+          abandonedEvents.add(row.event_id);
+        }
+      }
+    }
     let recovered = 0;
     for (const row of rows) {
       assertQueueCurrent(context);
@@ -238,7 +248,17 @@ export function createChannelIngressQueue<
         }
       }
       assertQueueCurrent(context);
-      const input = { row, cutoff, now: current, omitMetadataKeys };
+      const input = {
+        row,
+        cutoff,
+        now: current,
+        omitMetadataKeys,
+        abandoned: abandonedEvents.has(row.event_id)
+          ? abandonedEvents.size === 1
+            ? ("isolated" as const)
+            : ("cohort" as const)
+          : undefined,
+      };
       if (await execute("channelIngress.recover", input, context)) {
         recovered++;
       }

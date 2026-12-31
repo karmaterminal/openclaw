@@ -6,6 +6,7 @@ import { PreparedModelRuntimeRecoveryError } from "../../agents/prepared-model-r
 import { InboundDedupePendingError } from "../../auto-reply/reply/inbound-dedupe-error.js";
 import { computeBackoff } from "../../infra/backoff.js";
 import { pruneMapToMaxSize } from "../../infra/map-size.js";
+import { ABANDONED_INGRESS_CLAIM } from "./ingress-queue.codec.js";
 
 export const DEFAULT_INGRESS_RETRY_MAX_ATTEMPTS = 8;
 export const DEFAULT_INGRESS_RETRY_DEAD_LETTER_MIN_AGE_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +71,12 @@ export function resolveIngressRetryDelayMs(
   const baseMs = config?.baseMs ?? DEFAULT_INGRESS_RETRY_BASE_MS;
   const maxMs = config?.maxMs ?? DEFAULT_INGRESS_RETRY_MAX_MS;
   const attempts = event.attempts ?? 0;
-  if (!event.lastError || event.lastAttemptAt === undefined || attempts <= 0) {
+  if (
+    !event.lastError ||
+    event.lastError === ABANDONED_INGRESS_CLAIM ||
+    event.lastAttemptAt === undefined ||
+    attempts <= 0
+  ) {
     return 0;
   }
   const delayMs = computeBackoff(

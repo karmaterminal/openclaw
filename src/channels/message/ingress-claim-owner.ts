@@ -134,6 +134,22 @@ function isClaimOwnerProcessInstanceLive(
   return actualStart === null || actualStart === startToken;
 }
 
+export function hasExitedIngressClaimOwner({
+  claim,
+}: Pick<ChannelIngressQueueClaim<unknown>, "claim">): boolean {
+  const { ownerId } = claim;
+  const pid = processPidFromOwnerId(ownerId);
+  const instanceId = processInstanceIdFromOwnerId(ownerId);
+  return (
+    pid > 0 &&
+    pid !== process.pid &&
+    instanceId !== null &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(instanceId) &&
+    parseOwnerStartToken(ownerId) !== undefined &&
+    !isClaimOwnerProcessInstanceLive(ownerId, pid)
+  );
+}
+
 export function isIngressClaimOwnedByOtherLiveProcess(
   { claim }: Pick<ChannelIngressQueueClaim<unknown>, "claim">,
   options?: IngressClaimLivenessOptions,

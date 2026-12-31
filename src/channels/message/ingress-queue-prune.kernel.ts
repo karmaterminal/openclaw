@@ -8,6 +8,7 @@ import {
 import { isPostgresSqlConnection, type EngineConnection } from "../../infra/sql-connection.js";
 import type { DB } from "../../state/openclaw-state-db.generated.js";
 import { INGRESS_QUEUE_CAP_DROP_REASONS } from "./ingress-queue-cap-drop.js";
+import { ABANDONED_INGRESS_CLAIM } from "./ingress-queue.codec.js";
 import type { ChannelIngressQueuePruneOptions } from "./ingress-queue.types.js";
 
 type PruneInput = {
@@ -57,12 +58,20 @@ export function hasChannelIngressPruneCandidates(db: EngineConnection, input: Pr
     if (policy.status === "failed" && policy.policyDrops) {
       continue;
     }
-    const rows = kysely
+    let rows = kysely
       .selectFrom("channel_ingress_events")
       .select("status")
       .where("queue_name", "=", input.queueName)
       .where("status", "=", policy.status)
       .limit(1);
+    if (policy.status === "failed") {
+      rows = rows.where((eb) =>
+        eb.or([
+          eb("failed_reason", "is", null),
+          eb("failed_reason", "!=", ABANDONED_INGRESS_CLAIM),
+        ]),
+      );
+    }
     if (
       policy.max !== undefined &&
       executeSqliteQueryTakeFirstSync(db, rows.offset(Math.max(0, Math.floor(policy.max))))
@@ -91,6 +100,14 @@ export function pruneChannelIngressInDatabase(db: EngineConnection, input: Prune
         .where("queue_name", "=", input.queueName)
         .where("status", "=", policy.status)
         .where(policy.column, "<", input.now - policy.ttl);
+      if (policy.status === "failed") {
+        query = query.where((eb) =>
+          eb.or([
+            eb("failed_reason", "is", null),
+            eb("failed_reason", "!=", ABANDONED_INGRESS_CLAIM),
+          ]),
+        );
+      }
       if (protectedIds.length) {
         query = query.where("event_id", "not in", protectedIds);
       }
@@ -114,7 +131,10 @@ export function pruneChannelIngressInDatabase(db: EngineConnection, input: Prune
           ? eb("failed_reason", "in", INGRESS_QUEUE_CAP_DROP_REASONS)
           : eb.or([
               eb("failed_reason", "is", null),
-              eb("failed_reason", "not in", INGRESS_QUEUE_CAP_DROP_REASONS),
+              eb("failed_reason", "not in", [
+                ...INGRESS_QUEUE_CAP_DROP_REASONS,
+                ABANDONED_INGRESS_CLAIM,
+              ]),
             ]),
       );
     }

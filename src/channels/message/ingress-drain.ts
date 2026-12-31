@@ -9,6 +9,7 @@ import { runOutsideAsyncWorkScope } from "../../shared/async-work-scope.js";
 import {
   createIngressDrainOwnerId,
   deregisterLiveIngressDrainInstance,
+  hasExitedIngressClaimOwner,
   INGRESS_CLAIM_LEASE_MS,
   isIngressClaimOwnedByOtherLiveProcess,
   isIngressCorruptClaimOwnedByOtherLiveProcess,
@@ -38,6 +39,10 @@ import {
   type IngressDeadLetterNotice,
 } from "./ingress-failure-report.js";
 import { IngressQueueCapDropError, resolveQueueCapDropFailure } from "./ingress-queue-cap-drop.js";
+import {
+  ABANDONED_INGRESS_CLAIM,
+  ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX,
+} from "./ingress-queue.codec.js";
 import type {
   ChannelIngressQueue,
   ChannelIngressQueueClaim,
@@ -533,6 +538,7 @@ export function createChannelIngressDrainOwner<
     return await queue.recoverStaleClaims({
       staleMs: 0,
       now: now(),
+      recordAbandonedAttempt: hasExitedIngressClaimOwner,
       omitMetadataKeysOnFailure: options.omitMetadataKeysOnFailure,
       shouldRecover: (claim) => {
         if (activeByClaim.has(activeClaimKey(claim))) {
@@ -576,6 +582,13 @@ export function createChannelIngressDrainOwner<
     }
 
     const { pending: listed, claims } = await readUnsettled();
+    const replayingAbandonedClaims =
+      listed.some((event) => event.lastError === ABANDONED_INGRESS_CLAIM) ||
+      claims.some((event) => event.lastError === ABANDONED_INGRESS_CLAIM);
+    if (replayingAbandonedClaims && (activeByClaim.size || claims.length)) {
+      return { started: 0 };
+    }
+    const limit = replayingAbandonedClaims ? Math.min(1, startLimit) : startLimit;
     const receiveOrder = options.receiveOrder;
     const pending =
       receiveOrder && orderBy === "received" && listed.length > 1
@@ -642,7 +655,7 @@ export function createChannelIngressDrainOwner<
       : pending.entries();
     let started = 0;
     for (const [index, event] of candidates) {
-      if (shouldStop() || started >= startLimit) {
+      if (shouldStop() || started >= limit) {
         break;
       }
       const selectedLaneKey = laneKeyFor(event);
@@ -656,7 +669,10 @@ export function createChannelIngressDrainOwner<
             ? selectedLaneKey
             : event.laneKey;
       const claimed = await queue.claim(event.id, {
-        ownerId,
+        ownerId:
+          event.lastError === ABANDONED_INGRESS_CLAIM
+            ? ownerId + ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX
+            : ownerId,
         laneKey: claimLaneKey,
       });
       if (!claimed) {

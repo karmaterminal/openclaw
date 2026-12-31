@@ -10,6 +10,8 @@ import type {
   ChannelIngressQueueDeadLetterRecord,
 } from "./ingress-queue.types.js";
 
+export const ABANDONED_INGRESS_CLAIM = "channel_ingress_owner_exited";
+export const ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX = ":isolated-replay";
 export const FAILED_NULL_PAYLOAD_SENTINEL = "OPENCLAW_CHANNEL_INGRESS_FAILED_NULL_V1";
 
 type ParseJsonResult = { ok: true; value: unknown } | { ok: false };
