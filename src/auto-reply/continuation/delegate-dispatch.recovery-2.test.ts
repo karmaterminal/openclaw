@@ -331,71 +331,83 @@ describe("recoverPendingContinuationDelegates", () => {
     });
   });
 
-  it("does not reapply a folded cost-cap rejection after the first persist fails", async () => {
-    setRuntimeConfigSnapshot({
-      agents: {
-        defaults: {
-          continuation: {
-            enabled: true,
-            maxChainLength: 10,
-            maxDelegatesPerTurn: 5,
-            costCapTokens: 500_000,
+  it.each([
+    // Only a claim that a dead process left may already have a child, so it ends in the notice
+    // (RFC §5.4.4, Q3). The process that failed knows it started none and decides the cap again.
+    { retriedBy: "the next Gateway", failureReason: "spawn-interrupted", notices: 1 },
+    {
+      retriedBy: "the same process",
+      failureReason: "Tool delegate rejected: cost-capped.",
+      notices: 0,
+    },
+  ])(
+    "does not reapply a folded cost-cap rejection when $retriedBy retries its failed persist",
+    async ({ retriedBy, failureReason, notices }) => {
+      setRuntimeConfigSnapshot({
+        agents: {
+          defaults: {
+            continuation: {
+              enabled: true,
+              maxChainLength: 10,
+              maxDelegatesPerTurn: 5,
+              costCapTokens: 500_000,
+            },
           },
         },
-      },
-    });
-    const sessionKey = "agent:main:subagent:folded-rejection-persist-fail";
-    const delegate = await enqueuePendingDelegate(sessionKey, {
-      task: "folded rejection retry",
-      chainTokensFold: 250_000,
-      chainTokensFoldOrigin: {
-        sessionId: "session-child",
-        lifecycleRevision: "rev-session-child",
-        chainId: "chain-child",
-      },
-    });
-    loadSessionStoreForRecoveryMock.mockReturnValue({
-      [sessionKey]: {
-        sessionId: "session-child",
-        continuationChainId: "chain-child",
+      });
+      const sessionKey = "agent:main:subagent:folded-rejection-persist-fail";
+      const delegate = await enqueuePendingDelegate(sessionKey, {
+        task: "folded rejection retry",
+        chainTokensFold: 250_000,
+        chainTokensFoldOrigin: {
+          sessionId: "session-child",
+          lifecycleRevision: "rev-session-child",
+          chainId: "chain-child",
+        },
+      });
+      loadSessionStoreForRecoveryMock.mockReturnValue({
+        [sessionKey]: {
+          sessionId: "session-child",
+          continuationChainId: "chain-child",
+          continuationChainCount: 1,
+          continuationChainStartedAt: 1_700_000_000_000,
+          continuationChainTokens: 300_000,
+        },
+      });
+      updateSessionStoreForRecoveryShouldThrow = true;
+
+      const first = await recoverPendingContinuationDelegates({});
+
+      expect(first).toMatchObject({ sessions: 1, dispatched: 0, rejected: 0 });
+      expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+      const retryRecord = await readRecord(delegate.recordId);
+      expect(retryRecord).toMatchObject({ status: "running" });
+      const retryState = custodyStateForTest(retryRecord);
+      expect(retryState.chainTokensFold).toBe(undefined);
+      expect(retryState.persistedChainState).toMatchObject({
+        currentChainCount: 1,
+        accumulatedChainTokens: 550_000,
+      });
+
+      updateSessionStoreForRecoveryShouldThrow = false;
+      if (retriedBy === "the next Gateway") {
+        resetDelegateDispatchHedgesForTests();
+      }
+      const retried = await recoverPendingContinuationDelegates({});
+
+      expect(retried).toMatchObject({ sessions: 1, dispatched: 0, rejected: 1 });
+      expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+      expect(await readRecord(delegate.recordId)).toMatchObject({
+        status: "failed",
+        failureReason,
+      });
+      expect(interruptedNoticeEvents()).toHaveLength(notices);
+      expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
         continuationChainCount: 1,
-        continuationChainStartedAt: 1_700_000_000_000,
-        continuationChainTokens: 300_000,
-      },
-    });
-    updateSessionStoreForRecoveryShouldThrow = true;
-
-    const first = await recoverPendingContinuationDelegates({});
-
-    expect(first).toMatchObject({ sessions: 1, dispatched: 0, rejected: 0 });
-    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    const retryRecord = await readRecord(delegate.recordId);
-    expect(retryRecord).toMatchObject({ status: "running" });
-    const retryState = custodyStateForTest(retryRecord);
-    expect(retryState.chainTokensFold).toBe(undefined);
-    expect(retryState.persistedChainState).toMatchObject({
-      currentChainCount: 1,
-      accumulatedChainTokens: 550_000,
-    });
-
-    updateSessionStoreForRecoveryShouldThrow = false;
-    const retried = await recoverPendingContinuationDelegates({});
-
-    // The claim the failed pass left `running` is decided from subagent_runs
-    // and never re-driven (RFC §5.4.4, Q3): no child exists, so it ends in the
-    // interrupted notice while the durable cost from the planned marker holds.
-    expect(retried).toMatchObject({ sessions: 1, dispatched: 0, rejected: 1 });
-    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
-    expect(await readRecord(delegate.recordId)).toMatchObject({
-      status: "failed",
-      failureReason: "spawn-interrupted",
-    });
-    expect(interruptedNoticeEvents()).toHaveLength(1);
-    expect(findPersistedRecoveryEntry(sessionKey)).toMatchObject({
-      continuationChainCount: 1,
-      continuationChainTokens: 550_000,
-    });
-  });
+        continuationChainTokens: 550_000,
+      });
+    },
+  );
 
   it("clears persisted chain-token folds so later delayed hedges do not reapply them", async () => {
     setRuntimeConfigSnapshot({
