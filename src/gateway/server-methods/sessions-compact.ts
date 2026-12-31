@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
-import type { DatabaseSync } from "node:sqlite";
 import { normalizeOptionalString } from "@openclaw/normalization-core/string-coerce";
 import {
   ErrorCodes,
@@ -30,7 +28,6 @@ import type { InternalSessionEntry } from "../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { getSessionBindingService } from "../../infra/outbound/session-binding-service.js";
-import { withSqliteDatabaseWriteScope } from "../../infra/sqlite-database-admission.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { DEFAULT_ACCOUNT_ID } from "../../routing/account-id.js";
 import {
@@ -40,19 +37,6 @@ import {
 } from "../../sessions/session-controller.lifecycle.js";
 import { isAcpSessionKey, resolveSessionDispatchKind } from "../../sessions/session-key-utils.js";
 import { recordSessionCompacted } from "../../sessions/session-state-events.js";
-import {
-  beginSessionTransitionInWorker,
-  continuationLedgerNeedsWorker,
-  finishSessionTransitionInWorker,
-} from "../../state/continuation-ledger-store.js";
-import {
-  abortSessionTransitionJournal,
-  beginSessionTransitionJournal,
-  commitSessionTransitionJournal,
-  trackOpenSessionTransition,
-} from "../../state/continuation-lineage-adoption.js";
-import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
-import { resolveOpenClawAgentSqlitePath } from "../../state/openclaw-agent-db.paths.js";
 import { deliveryContextFromSession } from "../../utils/delivery-context.read.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../../utils/message-channel-constants.js";
 import { prepareGatewayOperatorRunAuthority } from "../operator-run-authority.js";
@@ -68,6 +52,7 @@ import { resolveVisibleActiveSessionRunState } from "./session-active-runs.js";
 import { emitSessionsChanged } from "./session-change-event.js";
 import { readGatewayRequestMutationAuthority } from "./session-mutation-guards.js";
 import { waitForTerminalSessionRunSettlement } from "./session-run-settlement.js";
+import { beginCompactionTransition } from "./sessions-compact-transition.js";
 import {
   prepareGatewaySessionCompaction,
   runGatewaySessionCompaction,
@@ -399,86 +384,14 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
           }
           const operationId = randomUUID();
           const compactAgentId = target.agentId ?? requestedAgentId;
-          const compactAgentDbPath = resolveOpenClawAgentSqlitePath({
-            agentId: compactAgentId,
-            env: process.env,
-          });
-          const compactTransitionOwner = continuationLedgerNeedsWorker()
-            ? { agentId: compactAgentId, env: process.env }
-            : undefined;
-          const compactTransitionDb =
-            !compactTransitionOwner && fs.existsSync(compactAgentDbPath)
-              ? (openOpenClawAgentDatabase({
-                  agentId: compactAgentId,
-                  env: process.env,
-                  // SAFETY: SQLite continuation custody operates only on SQLite database connections.
-                }).db as DatabaseSync)
-              : undefined;
-          let transitionOpen = false;
           let transcriptTrimmed = false;
-          const releaseOpenTransition = trackOpenSessionTransition(operationId);
-          const transition = {
-            intentId: operationId,
+          const transition = await beginCompactionTransition({
+            operationId,
             agentId: compactAgentId,
             sessionKey: target.canonicalKey,
-            kind: "compaction" as const,
-            predecessorSessionId: sessionId,
-            predecessorLifecycleRevision: lifecycleRevision ?? "v0",
-            predecessorRecipientEpoch: null,
-            now: Date.now(),
-          };
-          if (compactTransitionOwner) {
-            try {
-              await beginSessionTransitionInWorker(compactTransitionOwner, transition);
-              transitionOpen = true;
-            } catch {
-              transitionOpen = false;
-            }
-          } else if (compactTransitionDb) {
-            try {
-              withSqliteDatabaseWriteScope(compactTransitionDb, [target.canonicalKey], () =>
-                beginSessionTransitionJournal(compactTransitionDb, transition),
-              );
-              transitionOpen = true;
-            } catch {
-              transitionOpen = false;
-            }
-          }
-          const finishTransitionJournal = async (
-            committed: boolean,
-            nextSessionId?: string,
-            nextLifecycleRevision?: string,
-          ): Promise<void> => {
-            if (!transitionOpen) {
-              return;
-            }
-            transitionOpen = false;
-            const journal = {
-              intentId: operationId,
-              committedSessionId: nextSessionId ?? sessionId,
-              committedLifecycleRevision: nextLifecycleRevision ?? lifecycleRevision ?? "v0",
-              committedRecipientEpoch: null,
-            };
-            if (compactTransitionOwner) {
-              await finishSessionTransitionInWorker(
-                compactTransitionOwner,
-                committed
-                  ? { committed: true, journal }
-                  : { committed: false, intentId: operationId },
-              );
-              return;
-            }
-            if (!compactTransitionDb) {
-              return;
-            }
-            withSqliteDatabaseWriteScope(compactTransitionDb, [target.canonicalKey], () => {
-              if (committed) {
-                commitSessionTransitionJournal(compactTransitionDb, journal);
-              } else {
-                abortSessionTransitionJournal(compactTransitionDb, operationId);
-              }
-            });
-          };
+            sessionId,
+            lifecycleRevision: lifecycleRevision ?? "v0",
+          });
           const emitCompacted = (compacted: boolean) =>
             emitSessionsChanged(context, {
               sessionKey: target.canonicalKey,
@@ -736,20 +649,12 @@ export const sessionCompactHandlers: GatewayRequestHandlers = {
             if (result.ok) {
               emitCompacted(result.compacted);
             }
-            await finishTransitionJournal(
-              result.ok && result.compacted,
-              expectedEntry.sessionId,
-              expectedEntry.lifecycleRevision,
-            );
+            await transition.finish(result.ok && result.compacted, expectedEntry);
           } catch (compactErr) {
-            await finishTransitionJournal(false);
+            await transition.finish(false);
             throw compactErr;
           } finally {
-            try {
-              await finishTransitionJournal(transcriptTrimmed);
-            } finally {
-              releaseOpenTransition();
-            }
+            await transition.finish(transcriptTrimmed);
           }
         },
       });
