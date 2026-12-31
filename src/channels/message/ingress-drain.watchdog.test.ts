@@ -259,6 +259,48 @@ describe("channel ingress drain watchdog", () => {
     },
   );
 
+  it("does not let crash replay priority overtake the pending head of a conversation", async () => {
+    await withTempState(async (stateDir) => {
+      const queue = createTestIngressQueue(stateDir);
+      await queue.enqueue("first", { text: "earlier" }, { laneKey: "same", receivedAt: 1 });
+      await queue.enqueue("second", { text: "later" }, { laneKey: "same", receivedAt: 2 });
+      const claim = expectDefined(
+        await queue.claim("second", {
+          ownerId: "2147483647:1:00000000-0000-4000-8000-000000000001",
+        }),
+        "old claim",
+      );
+      vi.setSystemTime(claim.claim.claimedAt + 1);
+      const dispatched: string[] = [];
+      let deferredHead: ChannelIngressDispatchLifecycle | undefined;
+      const drain = createChannelIngressDrain({
+        queue,
+        startLimit: 1,
+        deferredLaneOccupancy: "release",
+        dispatchClaimedEvent: async (event, lifecycle) => {
+          dispatched.push(event.id);
+          if (event.id === "first") {
+            deferredHead = lifecycle;
+            return { kind: "deferred" };
+          }
+          await lifecycle.onAdopted();
+        },
+      });
+      try {
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await drain.waitForIdle();
+        expect(dispatched).toEqual(["first"]);
+        expect(await drain.drainOnce()).toEqual({ started: 0 });
+        await expectDefined(deferredHead, "deferred lane head").onAdopted();
+        expect(await drain.drainOnce()).toEqual({ started: 1 });
+        await drain.waitForIdle();
+        expect(dispatched).toEqual(["first", "second"]);
+      } finally {
+        drain.dispose();
+      }
+    });
+  });
+
   it("keeps adoption finalization paused across deferred heartbeats", async () => {
     await withTempState(async (stateDir) => {
       const queue = createTestIngressQueue(stateDir);

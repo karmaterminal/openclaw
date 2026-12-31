@@ -170,6 +170,9 @@ export function createChannelIngressDrainOwner<
   // Keep these lanes fenced until the actual dispatch callback returns. Do
   // not run another isolated replay while a fenced callback can still crash.
   const fencedReplayLanes = new Set<string>();
+  // Preserve FIFO through the recovery cohort, including a head retagged by
+  // the watchdog's retry policy. This does not change normal channel priority.
+  const orderedRecoveryLanes = new Set<string>();
   const laneKeyFor = (record: ChannelIngressQueueRecord<TPayload, TMetadata>) =>
     resolveLaneKey(record, options.deriveLaneKey, options.reconcileStoredLaneKey);
   let disposed = false;
@@ -396,7 +399,11 @@ export function createChannelIngressDrainOwner<
           return;
         }
         state.phase = "deferred";
-        if (!state.isolatedReplay && deferredLaneOccupancy === "release") {
+        if (
+          !state.isolatedReplay &&
+          !orderedRecoveryLanes.has(state.laneKey) &&
+          deferredLaneOccupancy === "release"
+        ) {
           if (laneOwnerByKey.get(state.laneKey) === state) {
             laneOwnerByKey.delete(state.laneKey);
           }
@@ -410,10 +417,13 @@ export function createChannelIngressDrainOwner<
       },
       deferredHeartbeatIntervalMs: Math.max(1, Math.floor(adoptionStallTimeoutMs / 3)),
       onAdoptionFinalizing: () => {
-        if (state.isolatedReplay || !isPreAdoptionState(state)) {
+        if (!isPreAdoptionState(state)) {
           return;
         }
-        clearStallTimer(state);
+        state.adoptionFinalizing = true;
+        if (!state.isolatedReplay) {
+          clearStallTimer(state);
+        }
       },
       onFailed,
       onCancelled: async () => {
@@ -635,6 +645,15 @@ export function createChannelIngressDrainOwner<
       return { started: 0 };
     }
     const abandonedLaneKeys = new Set(listed.filter(isAbandoned).map(laneKeyFor));
+    const unsettledLaneKeys = new Set([...listed, ...claims].map(laneKeyFor));
+    for (const laneKey of orderedRecoveryLanes) {
+      if (!unsettledLaneKeys.has(laneKey) && !fencedReplayLanes.has(laneKey)) {
+        orderedRecoveryLanes.delete(laneKey);
+      }
+    }
+    for (const laneKey of abandonedLaneKeys) {
+      orderedRecoveryLanes.add(laneKey);
+    }
     if (!abandonedLaneKeys.size && !claims.some(isAbandoned) && !fencedReplayLanes.size) {
       recoveryIsolationDeadline = undefined;
     }
@@ -667,7 +686,7 @@ export function createChannelIngressDrainOwner<
         .map(laneKeyFor),
     );
     const retryDelayedLaneKeys = new Set<string>();
-    const pendingLaneKeys = new Set<string>();
+    const firstPendingIndexByLane = new Map<string, number>();
     const retryDelayed = new Uint8Array(pending.length);
     const currentTime = now();
     let retryAt: number | undefined;
@@ -675,13 +694,15 @@ export function createChannelIngressDrainOwner<
       const laneKey = laneKeyFor(event);
       if (retry.delay(event, options.retryPolicy, now()) > 0) {
         retryDelayed[index] = 1;
-        if (!pendingLaneKeys.has(laneKey)) {
+        if (!firstPendingIndexByLane.has(laneKey)) {
           retryDelayedLaneKeys.add(laneKey);
           const delay = retry.delay(event, options.retryPolicy, currentTime);
           retryAt = Math.min(retryAt ?? Infinity, currentTime + delay);
         }
       }
-      pendingLaneKeys.add(laneKey);
+      if (!firstPendingIndexByLane.has(laneKey)) {
+        firstPendingIndexByLane.set(laneKey, index);
+      }
     }
     if (
       isolateReplays &&
@@ -738,7 +759,12 @@ export function createChannelIngressDrainOwner<
         continue;
       }
       const selectedLaneKey = laneKeyFor(event);
-      if (retryDelayed[index] === 1 || blockedLaneKeys.has(selectedLaneKey)) {
+      if (
+        retryDelayed[index] === 1 ||
+        blockedLaneKeys.has(selectedLaneKey) ||
+        (orderedRecoveryLanes.has(selectedLaneKey) &&
+          firstPendingIndexByLane.get(selectedLaneKey) !== index)
+      ) {
         continue;
       }
       const claimLaneKey =
@@ -798,6 +824,7 @@ export function createChannelIngressDrainOwner<
     const states = [...activeByClaim.values()].filter(
       (state) =>
         state.phase === "dispatching" &&
+        !state.adoptionFinalizing &&
         !state.settlement &&
         !state.superseded &&
         !hasSqliteWorkerOutcomeUnknown(state.settlementFailure?.error),

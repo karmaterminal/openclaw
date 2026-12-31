@@ -39,6 +39,7 @@ export type ActiveHandlerState<TPayload, TMetadata> = {
   phase: "dispatching" | "deferred" | "adopted" | "failed" | "settled";
   occupiesLane: boolean;
   isolatedReplay: boolean;
+  adoptionFinalizing?: boolean;
   handlerFinished?: boolean;
   task: Promise<void>;
   settlement?: Promise<void>;
