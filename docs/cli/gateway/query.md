@@ -366,6 +366,34 @@ Resuming an expired or already resumed suspension succeeds and does nothing. A
 different suspension ID is rejected. You cannot resume a Gateway that has started
 to shut down.
 
+### Start a Gateway on hold
+
+To check a replacement before it touches waiting work, write this record while the
+Gateway is stopped, as `gateway-start-hold.json` in the state directory:
+
+```json
+{ "version": 1, "state": "closed", "id": "update-1" }
+```
+
+`openclaw gateway run` then starts, but admits no turns, scheduled jobs, or
+recovery work. This holds after every restart and crash; it never expires. While on
+hold, `/healthz` succeeds, `/readyz` reports `gateway-draining`, and chat requests
+do not run. Open it with the record's `id`:
+
+```bash
+openclaw gateway resume update-1
+```
+
+This needs the `operator.admin` scope. The Gateway saves the record as `open` before
+it admits any work, so later starts are normal.
+
+- An unreadable or invalid record keeps the start closed. Stop the Gateway and write
+  a valid one to recover.
+- Set `OPENCLAW_START_HOLD_FILE` in the service environment to keep the record
+  elsewhere. A missing record then keeps the start closed too.
+- Channels and plugin services still start and connect. Older versions ignore the
+  record.
+
 ## Related
 
 - [`openclaw gateway`](/cli/gateway)
