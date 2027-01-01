@@ -10,6 +10,7 @@ import {
 } from "../../config/sessions/session-accessor.js";
 import type { SessionEntry, SessionPostCompactionDelegate } from "../../config/sessions/types.js";
 import { runDelegateStart } from "../../gateway/operator-invocation-authority.js";
+import type { GatewayContextResolver } from "../../gateway/server-methods/types.js";
 import {
   emitContinuationDelegateFireSpan,
   startContinuationDelegateSpan,
@@ -35,6 +36,7 @@ import {
   readDelegateAdmissionEvidence,
   type DelegateAdmissionEvidence,
 } from "../continuation/delegate-dispatch-accepted-children.js";
+import { isRetryableDelegateGrantFailure } from "../continuation/delegate-dispatch-grant.js";
 import { registerContinuationDelegateDispatchClaim } from "../continuation/delegate-spawn-authority.js";
 import { DELEGATE_OWNER_REFUSED_REASON } from "../continuation/delegate-spawn-interrupted.js";
 import {
@@ -61,6 +63,7 @@ import {
   queuedAttemptRunIds,
   resolveQueuedPostCompactionContinuationFlowId,
   resolveQueuedPostCompactionTraceparent,
+  runUnderQueuedOperatorGrant,
   settleInterruptedQueuedDelivery,
 } from "./post-compaction-delegate-acceptance.js";
 import type {
@@ -288,6 +291,7 @@ export async function deliverQueuedPostCompactionDelegate(
   params: {
     entry: QueuedPostCompactionDelegateDelivery;
     queueContext?: OpenClawStateWorkerContext;
+    resolveGatewayContext?: GatewayContextResolver;
   },
   deps: PostCompactionDelegateDeliveryDeps = defaultPostCompactionDelegateDeliveryDeps,
 ): Promise<void> {
@@ -469,7 +473,7 @@ export async function deliverQueuedPostCompactionDelegate(
     return;
   }
 
-  if (basis === "owner-gone") {
+  const refuse = async () => {
     deps.log(
       `[continuation:delegate-owner-refused] entryId=${params.entry.id} flowId=${params.entry.sourceFlowId ?? "none"} session=${params.entry.sessionKey}`,
     );
@@ -479,7 +483,9 @@ export async function deliverQueuedPostCompactionDelegate(
       refused: true,
     });
     await failSourceBackedPostCompactionDelivery(deps, params.entry, DELEGATE_OWNER_REFUSED_REASON);
-    return;
+  };
+  if (basis === "owner-gone") {
+    return await refuse();
   }
 
   const nextCompactionChainCount = currentCompactionChainCount + 1;
@@ -547,82 +553,100 @@ export async function deliverQueuedPostCompactionDelegate(
       throw new SessionDeliveryDeadLetteredError(spawnFence.summary);
     }
 
-    // Attempt ownership is durable before any spawn side effect: from here
-    // on, a restart finds `deliveryStartedAt` and never spawns again.
-    await deps.markAttemptStarted(
-      params.entry,
-      params.queueContext ?? captureContinuationQueueContext(),
-    );
-    emitContinuationDelegateFireSpan({
-      chainId: compactionChainId,
-      chainStepRemainingAtDispatch: chainStepRemaining,
-      delegateMode: "post-compaction",
-      delayMs: 0,
-      fireDeferredMs: deps.now() - (params.entry.firstArmedAt ?? params.entry.createdAt),
-      compactionId: readPostCompactionDelegateReleaseCount(params.entry),
-      reason: params.entry.task,
-      traceparent: spawnTraceparent,
-      log: (message) => deps.log(message),
-    });
     let spawnResult: Awaited<ReturnType<PostCompactionDelegateSpawn>>;
+    let phase: "authority" | "ownership" | "spawn" = "authority";
     try {
-      spawnResult = await runDelegateStart(
-        {
-          requesterSessionKey: params.entry.sessionKey,
-          electedForPerson: basis === "startable-for-person",
-        },
-        () =>
-          deps.spawnSubagentDirect(
-            {
-              task:
-                `[continuation:post-compaction] ` +
-                `[continuation:chain-hop:${nextCompactionChainCount}] ` +
-                `Compaction finished. Here is the handoff the sender staged. Return the requested result: ${params.entry.task}`,
-              ...(delegateSilentAnnounce ? { silentAnnounce: true } : {}),
-              ...(delegateWakeOnReturn ? { silentAnnounce: true, wakeOnReturn: true } : {}),
-              ...(params.entry.targetSessionKey
-                ? { continuationTargetSessionKey: params.entry.targetSessionKey }
-                : {}),
-              ...(params.entry.targetSessionKeys && params.entry.targetSessionKeys.length > 0
-                ? { continuationTargetSessionKeys: params.entry.targetSessionKeys }
-                : {}),
-              ...(params.entry.fanoutMode
-                ? { continuationFanoutMode: params.entry.fanoutMode }
-                : {}),
-              ...(params.entry.recipientAuthorityBinding
-                ? { continuationRecipientAuthorityBinding: params.entry.recipientAuthorityBinding }
-                : {}),
-              drainsContinuationDelegateQueue: true,
-              continuationDelegateFlowId: resolveQueuedPostCompactionContinuationFlowId(
-                params.entry,
-              ),
-              continuationChildRunId: attemptRunIds.at(-1),
-              continuationChainState: {
-                count: nextCompactionChainCount,
-                startedAt: compactionChainStartedAt,
-                tokens: compactionChainTokens,
-                chainId: compactionChainId,
+      const start = async () => {
+        phase = "ownership";
+        // Attempt ownership is durable before any spawn side effect: from here
+        // on, a restart finds `deliveryStartedAt` and never spawns again.
+        await deps.markAttemptStarted(
+          params.entry,
+          params.queueContext ?? captureContinuationQueueContext(),
+        );
+        emitContinuationDelegateFireSpan({
+          chainId: compactionChainId,
+          chainStepRemainingAtDispatch: chainStepRemaining,
+          delegateMode: "post-compaction",
+          delayMs: 0,
+          fireDeferredMs: deps.now() - (params.entry.firstArmedAt ?? params.entry.createdAt),
+          compactionId: readPostCompactionDelegateReleaseCount(params.entry),
+          reason: params.entry.task,
+          traceparent: spawnTraceparent,
+          log: (message) => deps.log(message),
+        });
+        phase = "spawn";
+        return await deps.spawnSubagentDirect(
+          {
+            task:
+              `[continuation:post-compaction] ` +
+              `[continuation:chain-hop:${nextCompactionChainCount}] ` +
+              `Compaction finished. Here is the handoff the sender staged. Return the requested result: ${params.entry.task}`,
+            ...(delegateSilentAnnounce ? { silentAnnounce: true } : {}),
+            ...(delegateWakeOnReturn ? { silentAnnounce: true, wakeOnReturn: true } : {}),
+            ...(params.entry.targetSessionKey
+              ? { continuationTargetSessionKey: params.entry.targetSessionKey }
+              : {}),
+            ...(params.entry.targetSessionKeys && params.entry.targetSessionKeys.length > 0
+              ? { continuationTargetSessionKeys: params.entry.targetSessionKeys }
+              : {}),
+            ...(params.entry.fanoutMode ? { continuationFanoutMode: params.entry.fanoutMode } : {}),
+            ...(params.entry.recipientAuthorityBinding
+              ? { continuationRecipientAuthorityBinding: params.entry.recipientAuthorityBinding }
+              : {}),
+            drainsContinuationDelegateQueue: true,
+            continuationDelegateFlowId: resolveQueuedPostCompactionContinuationFlowId(params.entry),
+            continuationChildRunId: attemptRunIds.at(-1),
+            continuationChainState: {
+              count: nextCompactionChainCount,
+              startedAt: compactionChainStartedAt,
+              tokens: compactionChainTokens,
+              chainId: compactionChainId,
+            },
+            ...(params.entry.model ? { model: params.entry.model } : {}),
+            ...(params.entry.attachments ? { attachments: params.entry.attachments } : {}),
+            ...(params.entry.attachAs?.mountPath
+              ? { attachMountPath: params.entry.attachAs.mountPath }
+              : {}),
+            ...(spawnTraceparent ? { traceparent: spawnTraceparent } : {}),
+          },
+          {
+            agentSessionKey: params.entry.sessionKey,
+            requesterAgentIdOverride: activeDispatch.ownerAgentId,
+            plannedRequesterChainId: compactionChainId,
+            agentChannel: params.entry.deliveryContext?.channel,
+            agentAccountId: params.entry.deliveryContext?.accountId,
+            agentTo: params.entry.deliveryContext?.to,
+            agentThreadId: params.entry.deliveryContext?.threadId,
+            continuationDelegateAdmission: activeDispatch.authority,
+          },
+        );
+      };
+      spawnResult =
+        basis === "operator"
+          ? await runUnderQueuedOperatorGrant(params, start)
+          : await runDelegateStart(
+              {
+                requesterSessionKey: params.entry.sessionKey,
+                electedForPerson: basis === "startable-for-person",
               },
-              ...(params.entry.model ? { model: params.entry.model } : {}),
-              ...(params.entry.attachments ? { attachments: params.entry.attachments } : {}),
-              ...(params.entry.attachAs?.mountPath
-                ? { attachMountPath: params.entry.attachAs.mountPath }
-                : {}),
-              ...(spawnTraceparent ? { traceparent: spawnTraceparent } : {}),
-            },
-            {
-              agentSessionKey: params.entry.sessionKey,
-              requesterAgentIdOverride: activeDispatch.ownerAgentId,
-              plannedRequesterChainId: compactionChainId,
-              agentChannel: params.entry.deliveryContext?.channel,
-              agentAccountId: params.entry.deliveryContext?.accountId,
-              agentTo: params.entry.deliveryContext?.to,
-              agentThreadId: params.entry.deliveryContext?.threadId,
-              continuationDelegateAdmission: activeDispatch.authority,
-            },
-          ),
-      );
+              start,
+            );
     } catch (error) {
+      if (phase === "authority") {
+        if (isRetryableDelegateGrantFailure(error)) {
+          // No answer is no refusal. The pending sweep asks again; nothing has started.
+          throw new SessionDeliveryDeferredError(
+            "post-compaction delegate waits for the Gateway to check its operator's access",
+            { heldByOwner: true },
+          );
+        }
+        dispatchSpan.setStatus("ERROR", DELEGATE_OWNER_REFUSED_REASON);
+        return await refuse();
+      }
+      if (phase === "ownership") {
+        throw error;
+      }
       // A thrown spawn has no phase: the child may have been admitted.
       return await settleInterruptedQueuedDelivery({
         deps,

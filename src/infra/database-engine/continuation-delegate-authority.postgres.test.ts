@@ -78,6 +78,7 @@ import {
   describeHeldRecordFiles,
   UNMARKED_DELEGATE_HELD_TAG,
 } from "../../auto-reply/continuation/delegate-unmarked-hold.js";
+import { POST_COMPACTION_DELEGATE_TTL_MS } from "../../auto-reply/continuation/post-compaction-staleness.js";
 import { rearmKeptContinuations } from "../../auto-reply/continuation/session-reset.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
 import type { MsgContext, RuntimeMsgContext } from "../../auto-reply/templating.js";
@@ -417,7 +418,12 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       }
       async function drainQueue() {
         await recoverPendingSessionDeliveries({
-          deliver: (entry) => deliverQueuedSessionDelivery({ deps: {} as never, entry }),
+          deliver: (entry) =>
+            deliverQueuedSessionDelivery({
+              deps: {} as never,
+              entry,
+              resolveGatewayContext: () => gateway,
+            }),
           queueContext: captureOpenClawStateWorkerContext(),
           log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
         });
@@ -1161,7 +1167,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         sessionKey = key;
         return (args, authority) => elect(args, authority, key);
       };
-      const enterChild = async (whose: "owner" | "operator", after: string): Promise<Elect> => {
+      const enterChild = async (whose: "owner", after: string): Promise<Elect> => {
         const runId = await enterChildOf(whose, after);
         return (args, authority) => elect(args, authority, runId);
       };
@@ -1198,10 +1204,6 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         [
           "a child of an owner-bound delegate released after compaction",
           () => enterChild("owner", "compaction"),
-        ],
-        [
-          "a child of an operator's delegate released after compaction",
-          () => enterChild("operator", "compaction"),
         ],
       ];
 
@@ -2169,6 +2171,122 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           }),
         ).resolves.toMatchObject({ released: true });
       }
+
+      /** A signed-in person's delegate, staged for after the next compaction. */
+      async function stageAsPerson() {
+        const person = await pairedPerson();
+        await elect({ task: TASK, mode: "post-compaction" }, person.authority);
+        return person;
+      }
+      const released = async () =>
+        (await loadPendingSessionDeliveries(captureOpenClawStateWorkerContext())).filter(
+          (waiting) =>
+            waiting.sessionKey === sessionKey && waiting.kind === "postCompactionDelegate",
+        );
+      async function expectStagedRefused() {
+        await drainQueue();
+        expect(world.starts).toEqual([]);
+        expect(await released()).toEqual([]);
+        // A released record is handed off for good; it only notes what became of its entry.
+        expect((await record(TASK))!.phase).toContain("owner-authority-unavailable");
+        expect(await notices("[continuation:")).toHaveLength(1);
+        await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+        await restartTwice();
+        expect(world.starts).toEqual([]);
+        expect(await notices("[continuation:")).toEqual([]);
+      }
+
+      it.for([
+        ["in the same process", drainQueue],
+        ["after a restart", restartTwice],
+      ] as const)(
+        "starts a signed-in person's delegate released after compaction exactly once, %s",
+        async ([, deliver]) => {
+          await stageAsPerson();
+          await release();
+          await deliver();
+          await drainQueue();
+          expect(world.starts).toEqual([TASK]);
+          expect(await released()).toEqual([]);
+          expect(await notices("[continuation:")).toEqual([]);
+          const { createdAt, stateJson } = (await record(TASK))!;
+          expect(JSON.parse(stateJson).dispatchGrant).toMatchObject({
+            source: { kind: "gateway" },
+            expiresAt: createdAt + POST_COMPACTION_DELEGATE_TTL_MS,
+          });
+        },
+      );
+
+      it.for([
+        ["while it is staged", false, false],
+        ["while it is staged, over a restart", false, true],
+        ["once it is released", true, false],
+        ["once it is released, over a restart", true, true],
+      ] as const)(
+        "refuses a delegate staged for after a compaction whose person lost access %s, and says so once",
+        async ([, alreadyReleased, restart]) => {
+          const { device } = await stageAsPerson();
+          if (alreadyReleased) {
+            await release();
+          }
+          await removePairedDevice(device.deviceId);
+          if (restart) {
+            await restartTwice();
+          }
+          if (!alreadyReleased) {
+            await release();
+          }
+          await expectStagedRefused();
+        },
+      );
+
+      it("keeps a released delegate waiting for a Gateway that is not there", async () => {
+        await stageAsPerson();
+        await release();
+        const instance = gateway;
+        gateway = undefined;
+        await drainQueue();
+        await drainQueue();
+        expect(world.starts).toEqual([]);
+        expect(await released()).toHaveLength(1);
+        expect(await notices("[continuation:")).toEqual([]);
+        gateway = instance;
+        await drainQueue();
+        await drainQueue();
+        expect(world.starts).toEqual([TASK]);
+        expect(await released()).toEqual([]);
+      });
+
+      it("refuses a staged delegate that only says it was an operator's, and says so once", async () => {
+        await stageAsPerson();
+        // What a build that did not save the operator's source left.
+        await rewrite(TASK, (state) => ({
+          ...state,
+          dispatchGrant: {
+            source: { kind: "operator-staged" },
+            ownerSessionKey: sessionKey,
+            expiresAt: Number.MAX_SAFE_INTEGER,
+          },
+        }));
+        await release();
+        await expectStagedRefused();
+      });
+
+      it.for(["still has", "has lost"] as const)(
+        "asks for the access a person %s at the delegate of a child started after compaction",
+        async (access) => {
+          const runId = await enterChildOf("operator", "compaction");
+          const { device } = await pairedPerson();
+          if (access === "has lost") {
+            await removePairedDevice(device.deviceId);
+          }
+          await elect({ task: TASK, delaySeconds: LATER }, undefined, runId);
+          await makeDue(TASK);
+          await dispatchDue();
+          await dispatchDue();
+          expect(world.starts).toEqual(access === "still has" ? [TASK] : []);
+        },
+      );
 
       it("starts an owner's delegate released after compaction in the same process", async () => {
         await ownerTurn({ task: TASK, mode: "post-compaction" });

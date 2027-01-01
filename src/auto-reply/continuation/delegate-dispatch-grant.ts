@@ -16,6 +16,9 @@
  *     channel command owner, for one). It dispatches while that authority is held here and is
  *     refused once it is gone; no part of it is saved. A person whose authority came back empty
  *     (revoked, closed, or never bound) is saved like this too, with nothing held.
+ * A delegate staged for after a compaction is no exception: its operator is checked again when it
+ * is released. `operator-staged` rows are from builds that noted an operator without the source;
+ * nothing can check those, so they are refused. No build writes them any more.
  * A record with no value predates the distinction. It is held, never guessed to be ordinary
  * (delegate-unmarked-hold.ts).
  *
@@ -51,6 +54,7 @@ import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
 import { isLiveDelegateAuthorityHeld } from "./delegate-live-authority.js";
+import { POST_COMPACTION_DELEGATE_TTL_MS } from "./post-compaction-staleness.js";
 import type { ContinuationDelegateDispatchGrant } from "./types.js";
 
 const log = createSubsystemLogger("continuation/delegate-dispatch");
@@ -147,9 +151,7 @@ export async function captureContinuationDelegateDispatchGrant(params: {
   /** The electing run; a finished child answers for its requester when no authority is live. */
   originRunId?: string;
 }): Promise<CapturedDelegateDispatchGrant> {
-  const mark = (
-    kind: Exclude<DelegateDispatchBasis, "unmarked" | "operator">,
-  ): ContinuationDelegateDispatchGrant => ({
+  const mark = (kind: "ordinary" | "owner-bound"): ContinuationDelegateDispatchGrant => ({
     source: { kind },
     ownerSessionKey: params.ownerSessionKey,
     expiresAt: Number.MAX_SAFE_INTEGER,
@@ -192,17 +194,17 @@ export async function captureContinuationDelegateDispatchGrant(params: {
       return { grant: mark("ordinary") };
     }
     if (source?.kind === "gateway") {
-      // A staged delegate has no due time to bound a grant with, so its operator is recorded but
-      // not restored; it is released as it was before records carried a basis.
+      // A staged delegate has no due time; its grant lasts as long as the staged work itself.
+      const lastsMs =
+        params.controller === "post-compaction"
+          ? POST_COMPACTION_DELEGATE_TTL_MS
+          : CONTINUATION_DELEGATE_GRANT_SLACK_MS;
       return {
-        grant:
-          params.controller === "post-compaction"
-            ? mark("operator-staged")
-            : {
-                source,
-                ownerSessionKey: params.ownerSessionKey,
-                expiresAt: params.dueAt + CONTINUATION_DELEGATE_GRANT_SLACK_MS,
-              },
+        grant: {
+          source,
+          ownerSessionKey: params.ownerSessionKey,
+          expiresAt: params.dueAt + lastsMs,
+        },
       };
     }
     // Channel principals are bound to their channel turn, not to a Gateway connection, and a
@@ -249,7 +251,6 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
   const basis = readDelegateDispatchBasis(grant);
   if (
     basis === "ordinary" ||
-    basis === "operator-staged" ||
     (basis === "owner-bound" && isLiveDelegateAuthorityHeld(params.recordId))
   ) {
     return await runDelegateStart(
@@ -261,7 +262,7 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
     );
   }
   // Claims skip a record with no basis; one that got here anyway is refused like a lost owner.
-  if (!grant || basis === "owner-bound") {
+  if (!grant || basis === "owner-bound" || basis === "operator-staged") {
     throw new DelegateOwnerAuthorityUnavailableError();
   }
   if (grant.ownerSessionKey !== params.ownerSessionKey) {

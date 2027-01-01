@@ -19,6 +19,17 @@ export type QueuedPostCompactionDelegateDelivery = Extract<
   { kind: "postCompactionDelegate" }
 >;
 
+/**
+ * What the released record says it was accepted under, and whether that still stands here. An
+ * `operator` is asked about again right before the spawn.
+ */
+export type QueuedDelegateDispatchBasis =
+  | "startable"
+  | "startable-for-person"
+  | "operator"
+  | "owner-gone"
+  | "unmarked";
+
 type PostCompactionDelegateSpawnResult = Awaited<ReturnType<typeof spawnSubagentDirect>>;
 
 export type PostCompactionDelegateSpawn = (
@@ -80,10 +91,9 @@ export type PostCompactionDelegateDeliveryDeps = {
     /** The entry was refused before its spawn, not interrupted in it. */
     refused?: boolean;
   }): Promise<void>;
-  /** What the released record says it was accepted under, and whether that still stands here. */
   readDispatchBasis(
     entry: QueuedPostCompactionDelegateDelivery,
-  ): Promise<"startable" | "startable-for-person" | "owner-gone" | "unmarked">;
+  ): Promise<QueuedDelegateDispatchBasis>;
   /** Hold an entry whose record cannot vouch for it, and tell its session once. */
   holdUnmarkedDelivery(params: {
     entry: QueuedPostCompactionDelegateDelivery;

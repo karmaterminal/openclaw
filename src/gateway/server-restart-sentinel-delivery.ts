@@ -192,6 +192,9 @@ export async function deliverQueuedSessionDeliveryCore(params: {
     await deliverQueuedPostCompactionDelegate({
       entry: params.entry,
       queueContext: params.queueContext,
+      ...(params.resolveGatewayContext
+        ? { resolveGatewayContext: params.resolveGatewayContext }
+        : {}),
     });
     return;
   }

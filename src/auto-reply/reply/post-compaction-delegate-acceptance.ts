@@ -2,8 +2,10 @@
 // delegates (RFC docs/design/continue-work-signal-v2.md §4.4, §5.4.4): the
 // entry's attempt keys, the one interrupted notice for an unproven attempt,
 // and the exactly-once chain charge for a child the registry already admitted.
+import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
 import type { SessionRecipientAuthority } from "../../config/sessions/session-recipient-authority-types.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
+import type { GatewayContextResolver } from "../../gateway/server-methods/types.js";
 import { resolveContinuationTraceparent } from "../../infra/continuation-tracer.js";
 import { generateChainId } from "../../infra/secure-random.js";
 import {
@@ -13,6 +15,7 @@ import {
   SessionDeliveryDeferredError,
 } from "../../infra/session-delivery-queue-storage.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import { getGatewayContextResolver } from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import {
   formatContinuationChildRunId,
@@ -25,7 +28,10 @@ import {
 } from "../continuation/continuation-notice-surface.js";
 import { buildContinuationSpawnInterruptedNotice } from "../continuation/custody/spawn-interrupted-notice.js";
 import type { DelegateAdmissionEvidence } from "../continuation/delegate-dispatch-accepted-children.js";
-import { readDelegateDispatchBasis } from "../continuation/delegate-dispatch-grant.js";
+import {
+  readDelegateDispatchBasis,
+  runUnderContinuationDelegateDispatchGrant,
+} from "../continuation/delegate-dispatch-grant.js";
 import { decodeDelegateState, getDelegateRecord } from "../continuation/delegate-flow-store.js";
 import { isLiveDelegateAuthorityHeld } from "../continuation/delegate-live-authority.js";
 import { buildUnmarkedDelegateHeldNotice } from "../continuation/delegate-unmarked-hold.js";
@@ -40,6 +46,7 @@ import { withContinuationOwner } from "../continuation/system-event-ownership.js
 import type { ChainState } from "../continuation/types.js";
 import type {
   PostCompactionDelegateDeliveryDeps,
+  QueuedDelegateDispatchBasis,
   QueuedPostCompactionDelegateDelivery,
 } from "./post-compaction-delegate-delivery.types.js";
 import { assertPostCompactionSourceLifecycle } from "./post-compaction-source-lifecycle.js";
@@ -146,16 +153,50 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
  */
 export async function readQueuedDelegateDispatchBasis(
   entry: QueuedPostCompactionDelegateDelivery,
-): Promise<"startable" | "startable-for-person" | "owner-gone" | "unmarked"> {
+): Promise<QueuedDelegateDispatchBasis> {
+  const basis = readDelegateDispatchBasis(await readQueuedDelegateDispatchGrant(entry));
+  switch (basis) {
+    case "ordinary":
+      return "startable";
+    case "operator":
+      return "operator";
+    case "owner-bound":
+      return isLiveDelegateAuthorityHeld(entry.sourceFlowId)
+        ? "startable-for-person"
+        : "owner-gone";
+    case "operator-staged":
+      return "owner-gone";
+    case "unmarked":
+      return "unmarked";
+  }
+  return basis satisfies never;
+}
+
+async function readQueuedDelegateDispatchGrant(entry: QueuedPostCompactionDelegateDelivery) {
   const record = entry.sourceFlowId ? await getDelegateRecord(entry.sourceFlowId) : undefined;
-  const basis = readDelegateDispatchBasis(record && decodeDelegateState(record)?.dispatchGrant);
-  if (basis === "owner-bound") {
-    return isLiveDelegateAuthorityHeld(entry.sourceFlowId) ? "startable-for-person" : "owner-gone";
-  }
-  if (basis === "unmarked") {
-    return "unmarked";
-  }
-  return basis === "ordinary" ? "startable" : "startable-for-person";
+  return record && decodeDelegateState(record)?.dispatchGrant;
+}
+
+/** Start an operator's delegate on the access they have now; without it, `run` is not called. */
+export async function runUnderQueuedOperatorGrant<T>(
+  params: {
+    entry: QueuedPostCompactionDelegateDelivery;
+    resolveGatewayContext?: GatewayContextResolver;
+  },
+  run: () => Promise<T>,
+): Promise<T> {
+  const { entry } = params;
+  return await runUnderContinuationDelegateDispatchGrant(
+    {
+      grant: await readQueuedDelegateDispatchGrant(entry),
+      recordId: entry.sourceFlowId,
+      ownerSessionKey: entry.sessionKey,
+      // A release after a compaction runs in whatever turn compacted, which may be bound to none.
+      resolveGatewayContext:
+        params.resolveGatewayContext ?? getGatewayContextResolver(subagentRuns),
+    },
+    run,
+  );
 }
 
 /** The notice goes first and is keyed by the entry, so a crash before the hold repeats neither. */
