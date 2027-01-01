@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { expressionBuilder, type Expression } from "kysely";
+import {
+  expressionBuilder,
+  type Expression,
+  type ExpressionBuilder,
+  type UpdateObject,
+} from "kysely";
 import {
   jsonNativeFieldsValid,
   jsonRemoveKey,
@@ -13,13 +18,26 @@ import {
 import type { EngineConnection } from "../../infra/sql-connection.js";
 import type { DB } from "../../state/openclaw-state-db.generated.js";
 import {
+  attachIngressRecovery,
+  claimedRecovery,
+  deleteIngressRecoveries,
+  deleteIngressRecovery,
+  deleteOrphanedIngressRecoveries,
+  isIsolatedIngressOwner,
+  preparingRecovery,
+  readIngressRecovery,
+  unclaimedRecovery,
+  waitingRecovery,
+  writeIngressRecovery,
+} from "./ingress-queue-recovery.kernel.js";
+import {
   ABANDONED_INGRESS_CLAIM,
   baseRecord,
   CHANNEL_INGRESS_CORRUPT_REPAIR_LIMIT,
   claimedRecord,
   decodeClaimColumns,
   FAILED_NULL_PAYLOAD_SENTINEL,
-  ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX,
+  INGRESS_RECOVERY_CAUSE_UNKNOWN,
   parseFailedPayload,
 } from "./ingress-queue.codec.js";
 import type {
@@ -31,6 +49,10 @@ import type {
   ChannelIngressRow,
   ChannelIngressScope,
 } from "./ingress-queue.types.js";
+
+type IngressTable = "channel_ingress_events";
+type IngressDatabase = Pick<DB, IngressTable>;
+type IngressUpdate = UpdateObject<IngressDatabase, IngressTable>;
 
 const getQueue = (db: EngineConnection) =>
   getNodeSqliteKysely<Pick<DB, "channel_ingress_events">>(db);
@@ -83,7 +105,7 @@ export function readChannelIngressClaimSnapshotInDatabase(
       ).rows
     : [];
   if (input.candidateIds?.length === 0) {
-    return { pending: [], claimed };
+    return { pending: [], claimed: attachIngressRecovery(db, claimed) };
   }
   let pending = base.where("status", "=", "pending");
   if (input.candidateIds) {
@@ -105,11 +127,14 @@ export function readChannelIngressClaimSnapshotInDatabase(
       ? pending.orderBy("event_id", "asc")
       : pending.orderBy("received_at", "asc").orderBy("event_id", "asc");
   return {
-    claimed,
-    pending: executeSqliteQuerySync(
+    claimed: attachIngressRecovery(db, claimed),
+    pending: attachIngressRecovery(
       db,
-      ordered.limit(normalizeLimit(input.scanLimit) + CHANNEL_INGRESS_CORRUPT_REPAIR_LIMIT),
-    ).rows,
+      executeSqliteQuerySync(
+        db,
+        ordered.limit(normalizeLimit(input.scanLimit) + CHANNEL_INGRESS_CORRUPT_REPAIR_LIMIT),
+      ).rows,
+    ),
   };
 }
 
@@ -147,6 +172,7 @@ function tombstoneCorruptRow(
   reason: "corrupt_payload" | "corrupt_claim",
   omitMetadataKeys?: readonly string[],
 ) {
+  deleteIngressRecovery(db, row.queue_name, row.event_id);
   return executeSqliteQueryTakeFirstSync(
     db,
     getQueue(db)
@@ -247,12 +273,18 @@ export function enqueueChannelIngressInDatabase(
       rows.set(row.event_id, row);
       accepted.add(row.event_id);
     }
+    deleteIngressRecoveries(
+      db,
+      input.queueName,
+      inserted.map((row) => row.event_id),
+    );
     const duplicates = events.filter((event) => !rows.has(event.id)).map((event) => event.id);
     if (duplicates.length) {
-      for (const row of executeSqliteQuerySync(
+      const current = executeSqliteQuerySync(
         db,
         selectQueueRows(db, input.queueName).where("event_id", "in", duplicates),
-      ).rows) {
+      ).rows;
+      for (const row of attachIngressRecovery(db, current)) {
         if (row.status === "claimed" && !claimedRecord(row)) {
           throw new Error(
             `Corrupt claimed channel ingress event ${input.queueName}/${row.event_id}`,
@@ -281,10 +313,21 @@ export function enqueueChannelIngressInDatabase(
 
 export function claimChannelIngressInDatabase(
   db: EngineConnection,
-  input: { queueName: string; id: string; ownerId: string; laneKey?: string },
+  input: {
+    queueName: string;
+    id: string;
+    ownerId: string;
+    laneKey?: string;
+    isolated?: boolean;
+  },
   now: () => number = Date.now,
 ): ChannelIngressRow | null {
   const transitionAt = now();
+  const previous = selectRow(db, input.queueName, input.id);
+  if (previous?.status !== "pending") {
+    return null;
+  }
+  const recovery = readIngressRecovery(db, previous);
   const row = executeSqliteQueryTakeFirstSync(
     db,
     getQueue(db)
@@ -309,7 +352,10 @@ export function claimChannelIngressInDatabase(
     tombstoneCorruptRow(db, row, transitionAt, "corrupt_payload");
     return null;
   }
-  return row;
+  const isolated = isIsolatedIngressOwner(input.ownerId, input.isolated);
+  return recovery || isolated
+    ? writeIngressRecovery(db, row, claimedRecovery(recovery, isolated), transitionAt)
+    : row;
 }
 
 export function claimNextChannelIngressInDatabase(
@@ -319,6 +365,7 @@ export function claimNextChannelIngressInDatabase(
     snapshot: ChannelIngressClaimSnapshot;
     selection: ChannelIngressClaimSelection;
     ownerId: string;
+    isolated?: boolean;
   },
   now: () => number = Date.now,
 ): { kind: "conflict" } | { kind: "claimed"; row: ChannelIngressRow | null } {
@@ -339,7 +386,12 @@ export function claimNextChannelIngressInDatabase(
     row: selected
       ? claimChannelIngressInDatabase(
           db,
-          { queueName: input.request.queueName, ...selected, ownerId: input.ownerId },
+          {
+            queueName: input.request.queueName,
+            ...selected,
+            ownerId: input.ownerId,
+            isolated: input.isolated,
+          },
           () => transitionAt,
         )
       : null,
@@ -356,7 +408,8 @@ export function recoverChannelIngressClaimInDatabase(
     abandoned?: "isolated" | "cohort";
   },
 ): boolean {
-  const current = selectRow(db, input.row.queue_name, input.row.event_id);
+  const stored = selectRow(db, input.row.queue_name, input.row.event_id);
+  const [current] = stored ? attachIngressRecovery(db, [stored]) : [];
   if (!current || JSON.stringify(current) !== JSON.stringify(input.row)) {
     return false;
   }
@@ -371,18 +424,18 @@ export function recoverChannelIngressClaimInDatabase(
     );
     return true;
   }
+  const recovery = readIngressRecovery(db, current);
+  const abandoned = recovery?.phase === "waiting" ? undefined : input.abandoned;
   const failed =
-    input.abandoned === "isolated" &&
-    current.last_error === ABANDONED_INGRESS_CLAIM &&
-    claim.ownerId.endsWith(ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX);
-  return executeMutation(
+    abandoned === "isolated" && recovery?.needsIsolation === true && recovery.attemptIsolated;
+  const updated = executeSqliteQueryTakeFirstSync(
     db,
     getQueue(db)
       .updateTable("channel_ingress_events")
       .set((eb) => ({
         status: failed ? "failed" : "pending",
         ...CLEARED_CLAIM_COLUMNS,
-        ...(input.abandoned
+        ...(abandoned
           ? {
               attempts: eb("attempts", "+", 1),
               last_attempt_at: input.now,
@@ -402,8 +455,18 @@ export function recoverChannelIngressClaimInDatabase(
       .where("event_id", "=", current.event_id)
       .where("status", "=", "claimed")
       .where("claim_token", "=", claim.token)
-      .where("claimed_at", "<=", input.cutoff),
+      .where("claimed_at", "<=", input.cutoff)
+      .returningAll(),
   );
+  if (updated && (recovery || abandoned)) {
+    writeIngressRecovery(
+      db,
+      updated,
+      unclaimedRecovery(recovery, abandoned ? { needsIsolation: true } : {}),
+      input.now,
+    );
+  }
+  return updated !== undefined;
 }
 
 type ChannelIngressMutation = {
@@ -421,6 +484,79 @@ function selectedMutation(db: EngineConnection, input: ChannelIngressMutation) {
   return input.token === null
     ? base.where("status", "=", "pending")
     : base.where("status", "=", "claimed").where("claim_token", "=", input.token);
+}
+
+function transitionRecovery(
+  db: EngineConnection,
+  input: ChannelIngressMutation,
+  changes: (eb: ExpressionBuilder<IngressDatabase, IngressTable>) => IngressUpdate,
+  next: (
+    recovery: ReturnType<typeof readIngressRecovery>,
+  ) => Parameters<typeof writeIngressRecovery>[2] | undefined,
+): boolean {
+  const previous = selectRow(db, input.queueName, input.id);
+  if (!previous) {
+    return false;
+  }
+  const recovery = next(readIngressRecovery(db, previous));
+  const updated = executeSqliteQueryTakeFirstSync(
+    db,
+    selectedMutation(db, input).set(changes).returningAll(),
+  );
+  if (updated && recovery) {
+    writeIngressRecovery(db, updated, recovery, input.now);
+  }
+  return updated !== undefined;
+}
+
+export function markChannelIngressWaitingInDatabase(
+  db: EngineConnection,
+  input: ChannelIngressMutation & { token: string },
+): boolean {
+  return transitionRecovery(db, input, () => ({ updated_at: input.now }), waitingRecovery);
+}
+
+export function markChannelIngressPreparingInDatabase(
+  db: EngineConnection,
+  input: ChannelIngressMutation & { token: string; isolated: boolean },
+): boolean {
+  return transitionRecovery(
+    db,
+    input,
+    () => ({ updated_at: input.now }),
+    (recovery) => preparingRecovery(recovery, input.isolated),
+  );
+}
+
+export function yieldChannelIngressClaimInDatabase(
+  db: EngineConnection,
+  input: ChannelIngressMutation & { token: string },
+): boolean {
+  return transitionRecovery(
+    db,
+    input,
+    () => ({ status: "pending", ...CLEARED_CLAIM_COLUMNS, updated_at: input.now }),
+    (recovery) => recovery && unclaimedRecovery(recovery, { started: recovery.startedBeforeClaim }),
+  );
+}
+
+export function holdChannelIngressForReviewInDatabase(
+  db: EngineConnection,
+  input: ChannelIngressMutation,
+): boolean {
+  return transitionRecovery(
+    db,
+    input,
+    () => ({
+      status: "failed",
+      failed_at: input.now,
+      failed_reason: INGRESS_RECOVERY_CAUSE_UNKNOWN,
+      ...retainedFailureData(db),
+      ...CLEARED_CLAIM_COLUMNS,
+      updated_at: input.now,
+    }),
+    (recovery) => unclaimedRecovery(recovery),
+  );
 }
 
 export function refreshChannelIngressClaimInDatabase(
@@ -456,12 +592,13 @@ export function completeChannelIngressInDatabase(
     }),
   );
   if (affectedRows(update) > 0) {
+    deleteIngressRecovery(db, input.queueName, input.id);
     return true;
   }
   if (input.token !== null) {
     return false;
   }
-  return executeMutation(
+  const inserted = executeMutation(
     db,
     getQueue(db)
       .insertInto("channel_ingress_events")
@@ -482,15 +619,20 @@ export function completeChannelIngressInDatabase(
       })
       .onConflict((conflict) => conflict.columns(["queue_name", "event_id"]).doNothing()),
   );
+  if (inserted) {
+    deleteIngressRecovery(db, input.queueName, input.id);
+  }
+  return inserted;
 }
 
 export function releaseChannelIngressInDatabase(
   db: EngineConnection,
   input: ChannelIngressMutation & { recordAttempt?: boolean; lastError?: string },
 ): boolean {
-  return executeMutation(
+  return transitionRecovery(
     db,
-    selectedMutation(db, input).set((eb) => ({
+    input,
+    (eb) => ({
       status: "pending",
       ...CLEARED_CLAIM_COLUMNS,
       ...(input.recordAttempt === false
@@ -498,7 +640,18 @@ export function releaseChannelIngressInDatabase(
         : { attempts: eb("attempts", "+", 1), last_attempt_at: input.now }),
       ...(input.lastError === undefined ? {} : { last_error: input.lastError }),
       updated_at: input.now,
-    })),
+    }),
+    (recovery) =>
+      recovery &&
+      unclaimedRecovery(
+        recovery,
+        recovery.phase === "preparing" &&
+          recovery.attemptIsolated &&
+          input.recordAttempt !== false &&
+          input.lastError !== undefined
+          ? { needsIsolation: false }
+          : {},
+      ),
   );
 }
 
@@ -510,9 +663,10 @@ export function failChannelIngressInDatabase(
     omitMetadataKeys?: readonly string[];
   },
 ): boolean {
-  return executeMutation(
+  return transitionRecovery(
     db,
-    selectedMutation(db, input).set({
+    input,
+    () => ({
       status: "failed",
       failed_at: input.now,
       failed_reason: input.reason,
@@ -521,6 +675,7 @@ export function failChannelIngressInDatabase(
       ...CLEARED_CLAIM_COLUMNS,
       updated_at: input.now,
     }),
+    (recovery) => recovery && unclaimedRecovery(recovery),
   );
 }
 
@@ -528,7 +683,7 @@ export function listStaleChannelIngressClaimsInDatabase(
   db: EngineConnection,
   input: { queueName: string; cutoff: number },
 ): ChannelIngressRow[] {
-  return executeSqliteQuerySync(
+  const stale = executeSqliteQuerySync(
     db,
     selectQueueRows(db, input.queueName)
       .where("status", "=", "claimed")
@@ -543,6 +698,7 @@ export function listStaleChannelIngressClaimsInDatabase(
         ]),
       ),
   ).rows;
+  return attachIngressRecovery(db, stale);
 }
 
 export function deleteChannelIngressInDatabase(
@@ -553,12 +709,16 @@ export function deleteChannelIngressInDatabase(
     .deleteFrom("channel_ingress_events")
     .where("queue_name", "=", input.queueName)
     .where("event_id", "=", input.id);
-  return executeMutation(
+  const deleted = executeMutation(
     db,
     input.token === null
       ? base.where("status", "=", "pending")
       : base.where("status", "=", "claimed").where("claim_token", "=", input.token),
   );
+  if (deleted) {
+    deleteIngressRecovery(db, input.queueName, input.id);
+  }
+  return deleted;
 }
 
 export function resubmitChannelIngressInDatabase(
@@ -569,7 +729,8 @@ export function resubmitChannelIngressInDatabase(
   | { kind: "completed" | "unrecoverable"; row: ChannelIngressRow }
   | { kind: "active"; status: "pending" | "claimed" }
   | { kind: "resubmitted"; row: ChannelIngressRow; previous: ChannelIngressRow } {
-  const row = selectRow(db, input.queueName, input.id);
+  const stored = selectRow(db, input.queueName, input.id);
+  const [row] = stored ? attachIngressRecovery(db, [stored]) : [];
   if (!row) {
     return { kind: "not-found" };
   }
@@ -582,6 +743,7 @@ export function resubmitChannelIngressInDatabase(
   if (row.payload_json === "null" || !parseFailedPayload(row.payload_json).ok) {
     return { kind: "unrecoverable", row };
   }
+  const held = row.failed_reason === INGRESS_RECOVERY_CAUSE_UNKNOWN;
   const updated = executeSqliteQueryTakeFirstSync(
     db,
     getQueue(db)
@@ -589,11 +751,10 @@ export function resubmitChannelIngressInDatabase(
       .set({
         status: "pending",
         payload_json: row.payload_json === FAILED_NULL_PAYLOAD_SENTINEL ? "null" : row.payload_json,
-        received_at: input.now,
+        ...(held
+          ? {}
+          : { received_at: input.now, attempts: 0, last_attempt_at: null, last_error: null }),
         updated_at: input.now,
-        attempts: 0,
-        last_attempt_at: null,
-        last_error: null,
         failed_at: null,
         failed_reason: null,
         ...CLEARED_CLAIM_COLUMNS,
@@ -610,6 +771,15 @@ export function resubmitChannelIngressInDatabase(
       `Failed to read resubmitted channel ingress event ${input.queueName}/${input.id}`,
     );
   }
+  if (held) {
+    const recovery = unclaimedRecovery(readIngressRecovery(db, row), { delayedReplay: true });
+    return {
+      kind: "resubmitted",
+      row: writeIngressRecovery(db, updated, recovery, input.now),
+      previous: row,
+    };
+  }
+  deleteIngressRecovery(db, input.queueName, input.id);
   return { kind: "resubmitted", row: updated, previous: row };
 }
 
@@ -617,12 +787,14 @@ export function purgeChannelIngressInDatabase(
   db: EngineConnection,
   input: { queueName: string },
 ): number {
-  return affectedRows(
+  const purged = affectedRows(
     executeSqliteQuerySync(
       db,
       getQueue(db).deleteFrom("channel_ingress_events").where("queue_name", "=", input.queueName),
     ),
   );
+  deleteOrphanedIngressRecoveries(db, input.queueName);
+  return purged;
 }
 
 export function listChannelIngressAccountsInDatabase(
@@ -641,6 +813,13 @@ export function listChannelIngressAccountsInDatabase(
 }
 
 export function listChannelIngressRowsInDatabase(
+  db: EngineConnection,
+  input: ChannelIngressListInput,
+): ChannelIngressRow[] {
+  return attachIngressRecovery(db, selectListedRows(db, input));
+}
+
+function selectListedRows(
   db: EngineConnection,
   input: ChannelIngressListInput,
 ): ChannelIngressRow[] {

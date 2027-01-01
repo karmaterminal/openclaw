@@ -11,6 +11,7 @@ import type {
 } from "./ingress-queue.types.js";
 
 export const ABANDONED_INGRESS_CLAIM = "channel_ingress_owner_exited";
+export const INGRESS_RECOVERY_CAUSE_UNKNOWN = "recovery_cause_unknown";
 export const ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX = ":isolated-replay";
 export const FAILED_NULL_PAYLOAD_SENTINEL = "OPENCLAW_CHANNEL_INGRESS_FAILED_NULL_V1";
 
@@ -61,6 +62,7 @@ export function baseRecord<TPayload, TMetadata>(
     attempts: row.attempts,
     ...(row.last_attempt_at === null ? {} : { lastAttemptAt: row.last_attempt_at }),
     ...(row.last_error === null ? {} : { lastError: row.last_error }),
+    ...(row.recovery === undefined ? {} : { recovery: row.recovery }),
   };
 }
 
@@ -137,6 +139,7 @@ export function failedRecord<TPayload, TMetadata>(
     failedAt: row.failed_at ?? row.updated_at,
     reason: row.failed_reason ?? "failed",
     ...(row.last_error === null ? {} : { message: row.last_error }),
+    ...(row.recovery === undefined ? {} : { recovery: row.recovery }),
   };
 }
 

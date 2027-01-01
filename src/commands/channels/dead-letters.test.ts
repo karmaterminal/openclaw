@@ -51,6 +51,41 @@ describe("channel dead-letter commands", () => {
     });
   });
 
+  it("shows why a held message needs review and whether its isolated try began", async () => {
+    await withOpenClawTestState(stateOptions, async () => {
+      const queue = createChannelIngressQueue<{ text: string }>({ channelId: "telegram" });
+      for (const id of ["untried", "tried"]) {
+        await queue.enqueue(id, { text: id });
+        const claim = await queue.claim(id, { isolated: id === "tried" });
+        assert(claim, "Expected a claimed ingress event");
+        expect(await queue.holdForReview!(claim)).toBe(true);
+      }
+      await channelsDeadLettersListCommand({ channel: "telegram" });
+      const text = runtime.log.mock.calls.flat().join("\n");
+      expect(text).toContain(
+        "untried: recovery_cause_unknown; cause unknown, needs review; isolated try: never started",
+      );
+      expect(text).toContain(
+        "tried: recovery_cause_unknown; cause unknown, needs review; isolated try: started, outcome unknown",
+      );
+      await channelsDeadLettersListCommand({ channel: "telegram", json: true });
+      expect(vi.mocked(defaultRuntime.writeJson).mock.calls[0]?.[0]).toMatchObject({
+        deadLetters: expect.arrayContaining([
+          expect.objectContaining({
+            id: "untried",
+            reason: "recovery_cause_unknown",
+            recovery: expect.objectContaining({ started: "never" }),
+          }),
+          expect.objectContaining({
+            id: "tried",
+            reason: "recovery_cause_unknown",
+            recovery: expect.objectContaining({ started: "unknown" }),
+          }),
+        ]),
+      });
+    });
+  });
+
   it("resubmits through the queue API and reports completed events as terminal", async () => {
     await withFailedEvent({ channelId: "line" }, async (queue) => {
       await channelsDeadLettersResubmitCommand("event-1", { channel: "line" });

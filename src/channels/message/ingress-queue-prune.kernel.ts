@@ -8,7 +8,11 @@ import {
 import { isPostgresSqlConnection, type EngineConnection } from "../../infra/sql-connection.js";
 import type { DB } from "../../state/openclaw-state-db.generated.js";
 import { INGRESS_QUEUE_CAP_DROP_REASONS } from "./ingress-queue-cap-drop.js";
-import { ABANDONED_INGRESS_CLAIM } from "./ingress-queue.codec.js";
+import {
+  deleteOrphanedIngressRecoveries,
+  hasOrphanedIngressRecovery,
+  INGRESS_PRUNE_EXEMPT_REASONS,
+} from "./ingress-queue-recovery.kernel.js";
 import type { ChannelIngressQueuePruneOptions } from "./ingress-queue.types.js";
 
 type PruneInput = {
@@ -68,7 +72,7 @@ export function hasChannelIngressPruneCandidates(db: EngineConnection, input: Pr
       rows = rows.where((eb) =>
         eb.or([
           eb("failed_reason", "is", null),
-          eb("failed_reason", "!=", ABANDONED_INGRESS_CLAIM),
+          eb("failed_reason", "not in", INGRESS_PRUNE_EXEMPT_REASONS),
         ]),
       );
     }
@@ -85,7 +89,7 @@ export function hasChannelIngressPruneCandidates(db: EngineConnection, input: Pr
       return true;
     }
   }
-  return false;
+  return hasOrphanedIngressRecovery(db, input.queueName);
 }
 
 export function pruneChannelIngressInDatabase(db: EngineConnection, input: PruneInput): number {
@@ -104,7 +108,7 @@ export function pruneChannelIngressInDatabase(db: EngineConnection, input: Prune
         query = query.where((eb) =>
           eb.or([
             eb("failed_reason", "is", null),
-            eb("failed_reason", "!=", ABANDONED_INGRESS_CLAIM),
+            eb("failed_reason", "not in", INGRESS_PRUNE_EXEMPT_REASONS),
           ]),
         );
       }
@@ -133,7 +137,7 @@ export function pruneChannelIngressInDatabase(db: EngineConnection, input: Prune
               eb("failed_reason", "is", null),
               eb("failed_reason", "not in", [
                 ...INGRESS_QUEUE_CAP_DROP_REASONS,
-                ABANDONED_INGRESS_CLAIM,
+                ...INGRESS_PRUNE_EXEMPT_REASONS,
               ]),
             ]),
       );
@@ -158,5 +162,6 @@ export function pruneChannelIngressInDatabase(db: EngineConnection, input: Prune
       }
     }
   }
+  deleteOrphanedIngressRecoveries(db, input.queueName);
   return deleted;
 }

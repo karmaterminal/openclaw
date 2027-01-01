@@ -83,8 +83,9 @@ export const channelIngressOperations = {
     { open, stateOptions },
   ) => {
     const read = ({ db }: Pick<OpenClawStateDatabase, "db">) => {
-      const select = () => kernel.listChannelIngressRowsInDatabase(db, input);
-      return input.status === "pending" ? runSqliteReadSnapshotSync(db, select) : select();
+      return runSqliteReadSnapshotSync(db, () =>
+        kernel.listChannelIngressRowsInDatabase(db, input),
+      );
     };
     return input.readOnly
       ? (withExistingOpenClawStateDatabaseArtifactPreservingReadOnly(read, stateOptions()) ?? [])
@@ -95,19 +96,29 @@ export const channelIngressOperations = {
     { open },
   ) => {
     const { db } = open();
-    const read = () => kernel.readChannelIngressClaimSnapshotInDatabase(db, input);
-    return input.candidateIds?.length ? runSqliteReadSnapshotSync(db, read) : read();
+    return runSqliteReadSnapshotSync(db, () =>
+      kernel.readChannelIngressClaimSnapshotInDatabase(db, input),
+    );
   },
   "channelIngress.staleClaims": (
     input: Parameters<typeof kernel.listStaleChannelIngressClaimsInDatabase>[1],
     { open },
-  ) => kernel.listStaleChannelIngressClaimsInDatabase(open().db, input),
+  ) => {
+    const { db } = open();
+    return runSqliteReadSnapshotSync(db, () =>
+      kernel.listStaleChannelIngressClaimsInDatabase(db, input),
+    );
+  },
   "channelIngress.enqueue": write(kernel.enqueueChannelIngressInDatabase),
   "channelIngress.enqueueAndClaim": write(kernel.enqueueChannelIngressInDatabase, true),
   "channelIngress.claim": write(kernel.claimChannelIngressInDatabase, true),
   "channelIngress.claimNext": write(kernel.claimNextChannelIngressInDatabase, true),
   "channelIngress.recover": write(kernel.recoverChannelIngressClaimInDatabase),
   "channelIngress.refresh": write(kernel.refreshChannelIngressClaimInDatabase),
+  "channelIngress.markWaiting": write(kernel.markChannelIngressWaitingInDatabase),
+  "channelIngress.markPreparing": write(kernel.markChannelIngressPreparingInDatabase),
+  "channelIngress.yield": write(kernel.yieldChannelIngressClaimInDatabase),
+  "channelIngress.hold": write(kernel.holdChannelIngressForReviewInDatabase),
   "channelIngress.complete": write(kernel.completeChannelIngressInDatabase),
   "channelIngress.release": write(kernel.releaseChannelIngressInDatabase),
   "channelIngress.fail": write(kernel.failChannelIngressInDatabase),

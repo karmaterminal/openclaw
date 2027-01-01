@@ -1,5 +1,6 @@
 import { terminalText } from "../../../packages/terminal-core/src/safe-text.js";
 import { theme } from "../../../packages/terminal-core/src/theme.js";
+import { INGRESS_RECOVERY_CAUSE_UNKNOWN } from "../../channels/message/ingress-queue.codec.js";
 import { createChannelIngressQueue } from "../../channels/message/ingress-queue.js";
 import { throwExpectedCliError } from "../../cli/expected-cli-error.js";
 import { parseLogsPositiveInt } from "../../cli/logs-cli.options.js";
@@ -50,8 +51,12 @@ export async function channelsDeadLettersListCommand(
   const now = Date.now();
   for (const entry of deadLetters) {
     const age = formatDurationHuman(Math.max(0, now - entry.failedAt));
+    const held =
+      entry.reason === INGRESS_RECOVERY_CAUSE_UNKNOWN
+        ? `; cause unknown, needs review; isolated try: ${entry.recovery?.started === "never" ? "never started" : "started, outcome unknown"}`
+        : "";
     defaultRuntime.log(
-      terminalText`- ${entry.id}: ${entry.reason}; attempts=${entry.attempts}; failed ${age} ago`,
+      terminalText`- ${entry.id}: ${entry.reason}${held}; attempts=${entry.attempts}; failed ${age} ago`,
     );
   }
 }

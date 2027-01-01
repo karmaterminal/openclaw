@@ -24,6 +24,7 @@ import type {
   ChannelIngressListInput,
   ChannelIngressQueue,
   ChannelIngressQueueClaim,
+  ChannelIngressQueueClaimRef,
   ChannelIngressQueueRecord,
   ChannelIngressRow,
   CreateChannelIngressQueueOptions,
@@ -201,6 +202,13 @@ export function createChannelIngressQueue<
     now: at,
   });
 
+  const claimMutation = (claim: ChannelIngressQueueClaimRef, at: number) => ({
+    queueName,
+    id: idFrom(claim),
+    token: claim.claim.token,
+    now: at,
+  });
+
   const recoverStaleClaims: ChannelIngressQueue<
     TPayload,
     TMetadata,
@@ -218,7 +226,7 @@ export function createChannelIngressQueue<
     if (recordAbandonedAttempt) {
       for (const row of rows) {
         const record = claimedRecord<TPayload, TMetadata>(row);
-        if (record && recordAbandonedAttempt(record)) {
+        if (record && record.recovery?.phase !== "waiting" && recordAbandonedAttempt(record)) {
           abandonedEvents.add(row.event_id);
         }
       }
@@ -337,6 +345,7 @@ export function createChannelIngressQueue<
             snapshot,
             selection,
             ownerId,
+            isolated: claimOptions?.isolated,
             customClock: clock ? true : undefined,
           },
           context,
@@ -511,6 +520,7 @@ export function createChannelIngressQueue<
         id: idFrom(id),
         ownerId: normalizePart(claimOptions?.ownerId, `${process.pid}`),
         laneKey: claimOptions?.laneKey,
+        isolated: claimOptions?.isolated,
         customClock: clock ? true : undefined,
       });
       return row ? claimedRecord<TPayload, TMetadata>(row) : null;
@@ -547,6 +557,15 @@ export function createChannelIngressQueue<
         log: (message) => diagnosticLogger.warn(message),
       });
     },
+    markWaiting: async (claim) =>
+      await execute("channelIngress.markWaiting", claimMutation(claim, now())),
+    markPreparing: async (claim, preparingOptions) =>
+      await execute("channelIngress.markPreparing", {
+        ...claimMutation(claim, now()),
+        isolated: preparingOptions.isolated,
+      }),
+    yieldClaim: async (claim) => await execute("channelIngress.yield", claimMutation(claim, now())),
+    holdForReview: async (value) => await execute("channelIngress.hold", mutation(value, now())),
     complete: async (value, completeOptions) =>
       await execute("channelIngress.complete", {
         ...scope,

@@ -1,6 +1,14 @@
 import type { Selectable } from "kysely";
 import type { ChannelIngressEvents } from "../../state/openclaw-state-db.generated.js";
 
+export type ChannelIngressRecovery = {
+  phase: "preparing" | "waiting";
+  needsIsolation: boolean;
+  attemptIsolated: boolean;
+  started: "never" | "unknown";
+  delayedReplay: boolean;
+};
+
 export type ChannelIngressQueueRecord<TPayload, TMetadata = unknown> = ChannelIngressScope & {
   id: string;
   payload: TPayload;
@@ -11,6 +19,7 @@ export type ChannelIngressQueueRecord<TPayload, TMetadata = unknown> = ChannelIn
   attempts: number;
   lastAttemptAt?: number;
   lastError?: string;
+  recovery?: ChannelIngressRecovery;
 };
 
 export type ChannelIngressQueueClaim<TPayload, TMetadata = unknown> = ChannelIngressQueueRecord<
@@ -61,6 +70,7 @@ type ChannelIngressQueueFailedRecord = ChannelIngressScope & {
   failedAt: number;
   reason: string;
   message?: string;
+  recovery?: ChannelIngressRecovery;
 };
 
 export type ChannelIngressQueueDeadLetterRecord<
@@ -170,6 +180,7 @@ export type ChannelIngressQueue<TPayload, TMetadata = unknown, TCompletedMetadat
   }): Promise<Array<ChannelIngressQueueDeadLetterRecord<TPayload, TMetadata>>>;
   claimNext(options?: {
     ownerId?: string;
+    isolated?: boolean;
     blockedLaneKeys?: Iterable<string>;
     staleMs?: number;
     orderBy?: "received" | "id";
@@ -184,8 +195,19 @@ export type ChannelIngressQueue<TPayload, TMetadata = unknown, TCompletedMetadat
   }): Promise<ChannelIngressQueueClaim<TPayload, TMetadata> | null>;
   claim(
     id: string,
-    options?: { ownerId?: string; laneKey?: string },
+    options?: { ownerId?: string; laneKey?: string; isolated?: boolean },
   ): Promise<ChannelIngressQueueClaim<TPayload, TMetadata> | null>;
+  markWaiting?(claim: ChannelIngressQueueClaimRef): Promise<boolean>;
+  /**
+   * Safe to repeat for the same claim. Until `markWaiting` runs again, a repeat can lower
+   * `isolated` to false but cannot raise it, because the attempt may already have overlapped.
+   */
+  markPreparing?(
+    claim: ChannelIngressQueueClaimRef,
+    options: { isolated: boolean },
+  ): Promise<boolean>;
+  yieldClaim?(claim: ChannelIngressQueueClaimRef): Promise<boolean>;
+  holdForReview?(idOrClaim: string | ChannelIngressQueueClaimRef): Promise<boolean>;
   refreshClaim?(
     claim: ChannelIngressQueueClaimRef,
     options?: { refreshedAt?: number; metadata?: TMetadata },
@@ -255,7 +277,9 @@ export type CreateChannelIngressQueueOptions = {
   access?: "read-write" | "read-only";
 };
 
-export type ChannelIngressRow = Selectable<ChannelIngressEvents>;
+export type ChannelIngressRow = Selectable<ChannelIngressEvents> & {
+  recovery?: ChannelIngressRecovery;
+};
 export type ChannelIngressScope = { channelId: string; accountId: string; queueName: string };
 
 export type ChannelIngressListInput = {
