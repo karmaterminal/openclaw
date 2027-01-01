@@ -224,7 +224,9 @@ A start that uses this record does the following:
 | `absent`   | Lets work through.                                                                |
 | `unusable` | Stays on hold, and no `id` can open it: a broken record, or none at a named path. |
 
-The command changes nothing, writes no log file, and needs no valid config. It does not ask
+The command does not change the record, settings, or databases, writes no log file, and needs no
+valid config. A package install can create a short-lived lease file while any command runs. Use an
+absolute path in `OPENCLAW_START_HOLD_FILE`; a relative one depends on the working directory. It does not ask
 the running Gateway, so it cannot tell whether that one is on hold now.
 
 It uses only the environment you run it with. Run it as the Gateway's account, with the same
