@@ -1467,6 +1467,7 @@ async function processQueuedRecovery(
 
 type LiveFinalDeliveryResult =
   | { status: "not-attempted" }
+  | { status: "held" }
   | {
       status: "recovered";
       results: OutboundDeliveryResult[];
@@ -1503,6 +1504,9 @@ export async function recoverLiveFinalDelivery(
     {
       ...params,
       entry: current,
+      onHeld: () => {
+        outcome.value = { status: "held" };
+      },
       onDelivered: (delivered, outcomes) => {
         outcome.value = { status: "recovered", results: delivered, payloadOutcomes: outcomes };
       },

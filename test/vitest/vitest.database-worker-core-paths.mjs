@@ -864,6 +864,7 @@ export const databaseWorkerCoreTestFiles = [
   "src/auto-reply/reply/get-reply.fast-path.test.ts",
   "src/auto-reply/reply/get-reply.timeout.test.ts",
   "src/auto-reply/reply/get-reply.workspace-failure.test.ts",
+  "src/auto-reply/reply/held-final-notice.integration.test.ts",
   "src/auto-reply/reply/agent-runner-memory.private-transcript.test.ts",
   "src/auto-reply/reply/agent-runner-compaction-fallback.test.ts",
   "src/auto-reply/reply/abort.acp-boundary.test.ts",

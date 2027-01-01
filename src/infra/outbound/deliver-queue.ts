@@ -36,7 +36,12 @@ import {
 } from "./deliver-queue-admission.js";
 import { deliverOutboundPayloadsWithQueueCleanup } from "./deliver-queue-execute.js";
 import { createQueuedDeliveryOwner } from "./deliver-queue-state.js";
-import type { OutboundDeliveryResult, OutboundPayloadDeliveryOutcome } from "./deliver-types.js";
+import {
+  isOutboundDeliveryError,
+  OutboundDeliveryError,
+  type OutboundDeliveryResult,
+  type OutboundPayloadDeliveryOutcome,
+} from "./deliver-types.js";
 import { markDurableDeliveryQueued } from "./delivery-completion.js";
 import { startDeliveryProducerLease } from "./delivery-queue-lease.js";
 import {
@@ -250,6 +255,25 @@ async function deliverWithProducerLease(
     },
     { unbound: questionBinding === "unbound" },
   );
+}
+
+/** Recovery never sends a held message again, so its caller has to tell the recipient. */
+function createHeldSendError(error: unknown): OutboundDeliveryError {
+  const known = collectNestedErrorCandidates(error).filter(isOutboundDeliveryError);
+  for (const candidate of known) {
+    candidate.queueCustody = "released";
+  }
+  if (isOutboundDeliveryError(error) && error.sentBeforeError) {
+    return error;
+  }
+  const held = new OutboundDeliveryError(formatErrorMessage(error), {
+    cause: error,
+    results: known[0]?.results,
+    payloadOutcomes: known[0]?.payloadOutcomes,
+    sentBeforeError: true,
+  });
+  held.queueCustody = "released";
+  return held;
 }
 
 async function runOutboundDeliveryWithQueue(
@@ -691,7 +715,7 @@ async function runOutboundDeliveryWithQueue(
               params.deliveryQueueStateContext,
             )
           : { status: "not-attempted" as const };
-        if (recovered.status !== "not-attempted") {
+        if (recovered.status === "recovered" || recovered.status === "failed") {
           outcomes.length = 0;
           outcomes.push(...recovered.payloadOutcomes);
         }
@@ -707,6 +731,10 @@ async function runOutboundDeliveryWithQueue(
         if (recovered.status === "failed") {
           recoveredFailure = recovered.error;
           throw recovered.error;
+        }
+        if (recovered.status === "held") {
+          recoveredFailure = createHeldSendError(error);
+          throw recoveredFailure;
         }
         throw error;
       }
