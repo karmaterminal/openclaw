@@ -392,6 +392,16 @@ export function formatDeliveryQueueHealthLine(
       `ingress pressure — ${pressureCounts}; oldest ${formatDurationHuman(now - oldestPressure)} ago`,
     );
   }
+  const held = summary.deliveryQueues?.held;
+  if (held?.state === "unavailable") {
+    warnings.push("held deliveries — could not be read");
+  } else if (held && held.count > 0) {
+    const age =
+      held.oldestQueuedAt === undefined
+        ? ""
+        : `; oldest queued ${formatDurationHuman(now - held.oldestQueuedAt)} ago`;
+    warnings.push(`held deliveries — ${held.count}, not sent again automatically${age}`);
+  }
   return warnings.length > 0 ? `Delivery queue: warning (${warnings.join("; ")})` : null;
 }
 

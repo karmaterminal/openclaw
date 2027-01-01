@@ -1,5 +1,5 @@
 import { isMainThread } from "node:worker_threads";
-import { afterEach, expect, it as baseIt, vi } from "vitest";
+import { afterEach, beforeEach, expect, it as baseIt, vi } from "vitest";
 import { refuseContinuationReturnDelivery } from "../../auto-reply/continuation/return-refusal.js";
 import { INGRESS_CLAIM_LEASE_MS } from "../../channels/message/ingress-claim-owner.js";
 import { createChannelIngressQueue } from "../../channels/message/ingress-queue.js";
@@ -14,6 +14,7 @@ import {
 import { seedDeliveryQueueEntry } from "../../infra/delivery-queue-sqlite.test-support.js";
 import * as deliveryWorker from "../../infra/delivery-queue-worker-store.js";
 import { pruneOrphanedDeliveryQueueMedia } from "../../infra/outbound/delivery-queue-media-spool.js";
+import * as heldDeliveries from "../../infra/outbound/held-deliveries.js";
 import { hasBoundWebPushSubscriptions } from "../../infra/push-web-store.js";
 import { enqueueSessionDelivery } from "../../infra/session-delivery-queue-storage.js";
 import * as admission from "../../infra/sqlite-database-admission.js";
@@ -39,12 +40,16 @@ const it = baseIt.extend<{ stateDir: string }>({
     withOpenClawTestState({ layout: "state-only" }, ({ stateDir }) => use(stateDir)),
 });
 
+const held = { state: "ok", count: 0 };
+beforeEach(() => {
+  vi.spyOn(heldDeliveries, "countHeldDeliveries").mockResolvedValue({ count: 0 });
+});
 afterEach(() => vi.restoreAllMocks());
 
 it("keeps ingress health cached across outbound changes", async ({ stateDir }) => {
   openOpenClawStateDatabase();
   const reads = spyOnIngress();
-  expect(await readHealth()).toBeUndefined();
+  expect(await readHealth()).toEqual({ failed: [], held });
   seedDeliveryQueueEntry({
     queueName: "outbound",
     entry: { id: "failed-outbound", enqueuedAt: 1_000, retryCount: 1 },
@@ -53,6 +58,7 @@ it("keeps ingress health cached across outbound changes", async ({ stateDir }) =
   });
   expect(await readHealth()).toEqual({
     failed: [{ queueName: "outbound", count: 1, oldestFailedAt: expect.any(Number) }],
+    held,
   });
   expect(reads).toHaveBeenCalledTimes(1);
 });
@@ -104,7 +110,7 @@ it("refreshes expired claims after sleep and restart", async ({ stateDir }) => {
   expect(claim).not.toBeNull();
   await ingress.enqueue("failed", { text: "synthetic failure" });
   await ingress.fail("failed", { reason: "rejected", failedAt: 100_000 });
-  const failedOnly = { failed: [], ingressFailed: failedIngress(100_000) };
+  const failedOnly = { failed: [], held, ingressFailed: failedIngress(100_000) };
   const reads = spyOnIngress();
   expect(await readHealth()).toEqual(failedOnly);
 

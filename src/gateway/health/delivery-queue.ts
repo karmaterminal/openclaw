@@ -9,7 +9,9 @@ import {
 } from "../../infra/delivery-queue-sqlite.js";
 import { isDiagnosticFlagEnabled } from "../../infra/diagnostic-flags.js";
 import { formatErrorMessage } from "../../infra/errors.js";
+import { countHeldDeliveries } from "../../infra/outbound/held-deliveries.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
+import type { HealthSummary } from "./types.js";
 
 const healthLog = createSubsystemLogger("health");
 
@@ -32,6 +34,7 @@ async function readQueueHealth<T>(
   }
 }
 
+type HeldDeliveryHealth = NonNullable<NonNullable<HealthSummary["deliveryQueues"]>["held"]>;
 type DeliveryQueueHealthContext = { stateContext: DeliveryQueueStateContext } | { error: unknown };
 
 export function captureDeliveryQueueHealthContext(): DeliveryQueueHealthContext {
@@ -44,9 +47,9 @@ export function captureDeliveryQueueHealthContext(): DeliveryQueueHealthContext 
 
 export async function buildDeliveryQueueHealthSummary(
   context: DeliveryQueueHealthContext = captureDeliveryQueueHealthContext(),
-) {
+): Promise<NonNullable<HealthSummary["deliveryQueues"]>> {
   const stateContext = "stateContext" in context ? context.stateContext : undefined;
-  const [failed, ingress] = await Promise.all([
+  const [failed, held, ingress] = await Promise.all([
     readQueueHealth(
       "outbound delivery queue health read failed",
       () => {
@@ -56,6 +59,16 @@ export async function buildDeliveryQueueHealthSummary(
         return countFailedDeliveryQueueEntries(undefined, context.stateContext);
       },
       [],
+    ),
+    readQueueHealth<HeldDeliveryHealth>(
+      "held delivery health read failed",
+      async () => {
+        if ("error" in context) {
+          throw context.error;
+        }
+        return { state: "ok", ...(await countHeldDeliveries(context.stateContext)) };
+      },
+      { state: "unavailable" },
     ),
     readQueueHealth<ChannelIngressQueueHealth>(
       "channel ingress queue health read failed",
@@ -77,11 +90,9 @@ export async function buildDeliveryQueueHealthSummary(
   }
   const { failed: ingressFailed, pressure: ingressPressure } = ingress;
 
-  if (failed.length === 0 && ingressFailed.length === 0 && ingressPressure.length === 0) {
-    return undefined;
-  }
   return {
     failed,
+    held,
     ...(ingressFailed.length > 0 ? { ingressFailed } : {}),
     ...(ingressPressure.length > 0 ? { ingressPressure } : {}),
   };

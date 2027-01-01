@@ -116,6 +116,16 @@ const HealthSnapshotSchema = closedObject({
           oldestUnresolvedAt: Type.Optional(Type.Integer({ minimum: 0 })),
         }),
       ),
+      held: Type.Optional(
+        Type.Union([
+          closedObject({
+            state: Type.Literal("ok"),
+            count: Type.Integer({ minimum: 0 }),
+            oldestQueuedAt: Type.Optional(Type.Integer({ minimum: 0 })),
+          }),
+          closedObject({ state: Type.Literal("unavailable") }),
+        ]),
+      ),
       ingressFailed: Type.Optional(
         Type.Array(
           closedObject({

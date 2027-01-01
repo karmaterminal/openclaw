@@ -180,6 +180,7 @@ Clients also get a `health` event when health changes. Use `tick` to check that 
 
 - `deliveryQueues.ingressPressure`: inbound messages that are stuck and may block later ones. It shows the channel account, the counts, and the age of the oldest message. It is missing when nothing is stuck.
 - `deliveryQueues.failed`: deliveries that failed, with the time of the oldest one. `retainedCount` of these are kept only as history. OpenClaw does not retry them, and a record does not prove that the message arrived.
+- `deliveryQueues.held`: outgoing messages that are kept but not sent again automatically. `state: "ok"` comes with a `count`, which can be 0, and `oldestQueuedAt`. `state: "unavailable"` means that the count could not be read. The Gateway also logs one line at every start while any are held. List them with [`openclaw channels held-deliveries list`](/cli/channels#held-deliveries).
 
 ## Related
 
