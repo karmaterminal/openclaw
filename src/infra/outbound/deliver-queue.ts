@@ -526,11 +526,15 @@ async function runOutboundDeliveryWithQueue(
       const completion = await markDurableDeliveryQueued(
         params.deliveryCompletion,
         queueId,
-        queued?.created ? "prepared" : undefined,
+        queued?.created ? "prepared" : "recovery",
         params.deliveryQueueStateDir,
         params.deliveryQueueStateContext,
         params.conversationDeliveryTarget,
       );
+      if (!queued?.created && completion.state === "unknown") {
+        // The row stays for recovery, which holds it; a second send could repeat the first one.
+        throw new Error(`Delivery intent's earlier send is uncertain: ${queueId}`);
+      }
       if (completion.state !== "queued") {
         await queueOwner.ack({ suppressCompletionReceipt: true });
         return [];
