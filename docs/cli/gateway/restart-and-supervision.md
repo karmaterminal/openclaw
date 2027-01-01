@@ -200,21 +200,21 @@ saved settings.
 
 ## `gateway start-hold`
 
-Check what the next Gateway start would do with the [start record](/cli/gateway/query#start-a-gateway-on-hold):
+Check what a Gateway start would do with the [start record](/cli/gateway/query#start-a-gateway-on-hold):
 
 ```bash
 openclaw gateway start-hold --expect-id update-1
 ```
 
-| Flag               | Default | Description                                 |
-| ------------------ | ------- | ------------------------------------------- |
-| `--expect-id <id>` | none    | Fail unless this `id` holds the next start. |
-| `--json`           | off     | Print JSON.                                 |
+| Flag               | Default | Description                            |
+| ------------------ | ------- | -------------------------------------- |
+| `--expect-id <id>` | none    | Fail unless this `id` holds the start. |
+| `--json`           | off     | Print JSON.                            |
 
 It prints the path, whether `OPENCLAW_START_HOLD_FILE` named it, the state (`closed`,
-`open`, `absent`, or `unusable` with the reason), the `id`, and what the next start does.
+`open`, `absent`, or `unusable` with the reason), the `id`, and what such a start does.
 
-The exit code is `0` only if a valid `closed` record holds the next start and, with
+The exit code is `0` only if a valid `closed` record holds the start and, with
 `--expect-id`, its `id` matches. Every other result exits with `1`. That includes an
 unusable record: it holds the start too, but no `id` can open it.
 
@@ -222,9 +222,20 @@ The command reads the file, not the running process. It gives the same answer wh
 Gateway runs or is stopped, and it cannot tell whether a running Gateway is on hold now.
 It changes nothing, and needs no valid config.
 
-Run it as the Gateway's account, with the same `OPENCLAW_STATE_DIR` and
-`OPENCLAW_START_HOLD_FILE` as the Gateway service. It does not read these from the
-service definition or from `env` in the config.
+It answers only for the environment you run it with, and writes no log file. Run it as the
+Gateway's account, with the same `OPENCLAW_STATE_DIR` and `OPENCLAW_START_HOLD_FILE` as
+the Gateway service. It reads no `.env` file, config, or service definition, so a real start
+can still use another record if one of these changes those two variables:
+
+- the `.env` file in the state directory, or `~/.config/openclaw/gateway.env`;
+- a variable that the systemd service manages from `.env`: the start replaces an inherited
+  value with the one from the file, or removes it if the file no longer has it;
+- `env` in the config, which fills a variable that is unset or empty.
+
+To be sure, set `OPENCLAW_START_HOLD_FILE` to a non-empty path in the service environment and
+for this command, and keep it out of those files. A script must use `--json` and require
+`pathFromEnv: true` and the `path` it expects, as well as exit code `0`: a matching `id`
+does not show which record was read.
 
 ## Related
 

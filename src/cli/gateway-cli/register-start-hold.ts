@@ -6,8 +6,8 @@ import { gatewayAction } from "./gateway-action.js";
 export function addGatewayStartHoldCommand(gateway: Command): void {
   gateway
     .command("start-hold")
-    .description("Show whether the next Gateway start stays on hold, from the record file only")
-    .option("--expect-id <id>", "Fail unless this ID holds the next start")
+    .description("Show whether a Gateway start with these environment values stays on hold")
+    .option("--expect-id <id>", "Fail unless this ID holds the start")
     .option("--json", "Output JSON", false)
     .action(
       gatewayAction(async (opts: { expectId?: string; json?: boolean }) => {
@@ -18,12 +18,12 @@ export function addGatewayStartHoldCommand(gateway: Command): void {
           closedId !== undefined && (opts.expectId === undefined || opts.expectId === closedId);
         const wrongId = closedId !== undefined && !ok;
         const summary = !next.held
-          ? "The next start is not on hold: it lets work through."
+          ? "A start with exactly these environment values is not on hold: it lets work through."
           : closedId === undefined
-            ? "The next start stays on hold, but no ID can open it until the record is repaired."
+            ? "A start with exactly these environment values stays on hold, but no ID can open it until the record is repaired."
             : wrongId
-              ? "The next start stays on hold, but for a different ID than expected."
-              : "The next start stays on hold until it is opened with this ID.";
+              ? "A start with exactly these environment values stays on hold, but for a different ID than expected."
+              : "A start with exactly these environment values stays on hold until it is opened with this ID.";
         if (opts.json) {
           defaultRuntime.writeJson({
             ok,

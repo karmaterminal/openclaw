@@ -320,6 +320,7 @@ export async function tryHandlePrecomputedCommandHelpFastPath(argv: string[]): P
 async function prepareCliFailureHandler(argv: string[], commandStarted: () => boolean) {
   const { commandPath, hasHelpOrVersion } = resolveCliArgvInvocation(argv);
   const nodeRun = commandPath[0] === "node" && commandPath[1] === "run" && !hasHelpOrVersion;
+  const startHold = commandPath[0] === "gateway" && commandPath[1] === "start-hold";
   const pluginUpdatePreview =
     (commandPath[0] === "plugins" || commandPath[0] === "hooks") &&
     commandPath[1] === "update" &&
@@ -357,7 +358,7 @@ async function prepareCliFailureHandler(argv: string[], commandStarted: () => bo
         console.error(line);
       }
     };
-    if (error instanceof CliArgumentError || pluginUpdatePreview) {
+    if (error instanceof CliArgumentError || pluginUpdatePreview || startHold) {
       withoutFileLogging(report);
     } else {
       report();

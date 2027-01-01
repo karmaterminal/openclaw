@@ -19,10 +19,12 @@ import {
 } from "../infra/gateway-service-installation-context.js";
 import type { ProxyHandle } from "../infra/net/proxy/proxy-lifecycle.js";
 import { holdPackageReleaseLeaseForModule } from "../infra/package-release-lease.js";
+import { withoutFileLogging } from "../logging/state.js";
 import type { PluginCliLoadSession } from "../plugins/cli-registry-loader.js";
 import { getPluginCache } from "../plugins/plugin-cache.js";
 import { reportLauncherUsageError } from "../update/launcher-usage-error.js";
 import {
+  isGatewayStartHoldInvocation,
   normalizeGeneratedHelpCommandArgv,
   normalizeRootHelpTargetArgv,
   resolveCliArgvInvocation,
@@ -647,7 +649,8 @@ export async function runCli(
         retainRoutingUntilProcessExit: options.retainConsoleRoutingUntilProcessExit,
       },
     );
-  return withCliFailureContext(() => withCliCaptureDeferral(originalArgv, invoke));
+  const run = () => withCliFailureContext(() => withCliCaptureDeferral(originalArgv, invoke));
+  return isGatewayStartHoldInvocation(originalInvocation) ? withoutFileLogging(run) : run();
 }
 
 async function withCliStateReadScope<T>(
@@ -796,6 +799,7 @@ async function runCliWithPreparedOutputMode(
     !isDatabaseInvocation &&
     !offlineSetup &&
     !isAgentExecInvocation(normalizedInvocation.commandPath) &&
+    !isGatewayStartHoldInvocation(normalizedInvocation) &&
     shouldLoadCliDotEnv(loadGlobalEnv)
   ) {
     await startupTrace.measure("dotenv", () =>

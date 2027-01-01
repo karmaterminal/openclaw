@@ -187,6 +187,13 @@ export function resolveCliArgvInvocation(argv: string[]): {
   };
 }
 
+/** This check answers for the environment it was started with, and must write nothing. */
+export function isGatewayStartHoldInvocation(
+  invocation: ReturnType<typeof resolveCliArgvInvocation>,
+): boolean {
+  return invocation.commandPath[0] === "gateway" && invocation.commandPath[1] === "start-hold";
+}
+
 export function isRemoteAgentDispatchInvocation(
   invocation: ReturnType<typeof resolveCliArgvInvocation>,
 ): boolean {
