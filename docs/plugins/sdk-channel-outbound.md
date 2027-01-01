@@ -324,7 +324,9 @@ The callback must use provider-side duplicate prevention or authoritative readba
 | `not_sent`   | The provider has nothing under this delivery's ID. Recovery holds it.   |
 | `unresolved` | Neither can be proven. Recovery holds it, or asks again if `retryable`. |
 
-Recovery does not resend after `not_sent`. The queue has no record that the original request carried the ID the callback looks up, so a resend could repeat a message that arrived. The delivery stays held with its text and attachments.
+<Warning>
+Intentional compatibility change: recovery holds a delivery after `not_sent`, with its text and attachments. It used to resend once, which could repeat a message that arrived. See [what to return instead](/plugins/sdk-migration#recovery-holds-not_sent-deliveries).
+</Warning>
 
 Implement `afterUnknownSendTerminal(...)` to remove provider-owned evidence after the queue row moves to failed. It is best effort and must be safe to repeat.
 

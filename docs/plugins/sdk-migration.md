@@ -26,7 +26,7 @@ These broad import surfaces are removed. Plugins that import them no longer load
 | `api.registerEmbeddedExtensionFactory(...)`                                          | [Agent tool-result middleware](/plugins/sdk-migration/how-to-migrate#migrate-embedded-tool-result-extensions-to-middleware) |
 | Channel-branded provider helpers                                                     | Generic SDK subpaths. Bundled plugins keep provider helpers in their own `api.ts`, `contract-api.ts`, or `runtime-api.ts`   |
 
-Deprecated plugin behavior normally keeps working through a compatibility window; see the [compatibility policy](/plugins/sdk-migration/compatibility-policy). The [three session-controller changes](#session-keyed-harness-registration) below are immediate, with no aliases.
+Deprecated plugin behavior normally keeps working through a compatibility window; see the [compatibility policy](/plugins/sdk-migration/compatibility-policy). The [three session-controller changes](#session-keyed-harness-registration) and the [`not_sent` change](#recovery-holds-not_sent-deliveries) below are immediate, with no aliases.
 
 `ChatCommandDefinition.category` still accepts `"docks"`, shown under **Tools**. Use `"tools"` in new definitions.
 
@@ -46,6 +46,10 @@ const supported: Record<ProviderModel["input"][number], boolean> = {
 ```
 
 An `AudioContent` block carries base64 audio in `data` and its type in `mimeType` (`audio/wav` or `audio/mpeg`). Send it only when the model and transport both accept audio. Otherwise reject the turn before you send any text. A [recording caption](/web/control-ui/chat#send-a-recording) does not replace the audio.
+
+## Recovery holds `not_sent` deliveries
+
+If `message.durableFinal.reconcileUnknownSend(...)` returns `not_sent` after a send had started, recovery now holds the delivery instead of sending it once more. This applies to every channel plugin and has no compatibility window, because the resend could repeat a message that had arrived. Return `sent` with the receipt when you can confirm the message, or `unresolved` with `retryable: true` when asking again may help. See [Automatic unknown-send reconciliation](/plugins/sdk-channel-outbound#automatic-unknown-send-reconciliation).
 
 ## Memory flush model selection
 
