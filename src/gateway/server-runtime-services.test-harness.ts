@@ -35,6 +35,7 @@ const runtimeServiceMocks = vi.hoisted(() => {
       held: 0,
     })),
     countPendingDeliveryQueueEntries: vi.fn(async () => 0),
+    logHeldDeliveries: vi.fn(async () => undefined),
     drainPendingDeliveries: vi.fn<DrainPendingDeliveries>(async () => undefined),
     waitForContinuationBootFenceReady: vi.fn(async () => {}),
     whenContinuationCustodyReady: vi.fn(async () => undefined),
@@ -81,6 +82,10 @@ vi.mock("../infra/outbound/deliver.js", () => ({
 vi.mock("../infra/outbound/delivery-queue-recovery.js", () => ({
   recoverPendingDeliveries: runtimeServiceMocks.recoverPendingDeliveries,
   drainPendingDeliveriesCore: runtimeServiceMocks.drainPendingDeliveries,
+}));
+
+vi.mock("./held-delivery-notice.js", () => ({
+  logHeldDeliveries: runtimeServiceMocks.logHeldDeliveries,
 }));
 
 vi.mock("../infra/delivery-queue-sqlite.js", async (importOriginal) => ({
@@ -230,6 +235,7 @@ export function resetRuntimeServiceMocks() {
     held: 0,
   });
   runtimeServiceMocks.countPendingDeliveryQueueEntries.mockReset().mockResolvedValue(0);
+  runtimeServiceMocks.logHeldDeliveries.mockClear();
   runtimeServiceMocks.drainPendingDeliveries.mockReset();
   runtimeServiceMocks.drainPendingDeliveries.mockResolvedValue(undefined);
   runtimeServiceMocks.waitForContinuationBootFenceReady.mockReset().mockResolvedValue(undefined);

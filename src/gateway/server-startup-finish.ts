@@ -455,9 +455,6 @@ export async function finishGatewayStartup(params: {
   if (opts.updateCanary) {
     return { startupSettled: postAttachHandles.startupSettled };
   }
-  void trackStartupWork(() =>
-    import("./held-delivery-notice.js").then(({ logHeldDeliveries }) => logHeldDeliveries(log)),
-  ).catch(() => undefined);
   postAttachRuntimeReturned = true;
   activateScheduledServicesWhenReady();
   registerGatewayLifetimeSidecars(
