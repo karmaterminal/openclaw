@@ -259,6 +259,7 @@ export function requiresIndividualCollectDrain(item: FollowupRun): boolean {
   return (
     item.userTurnTranscriptRecorder?.hasPersisted() === true ||
     item.disableCollectBatching === true ||
+    item.turnAdoptionLifecycle?.queuedPreparation?.needsIsolation === true ||
     item.operatorAuthority?.participationCeiling !== undefined ||
     item.run.skillLibraryAuthoring !== undefined ||
     item.currentInboundEventKind === "room_event" ||

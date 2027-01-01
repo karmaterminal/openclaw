@@ -176,9 +176,16 @@ function selectSessionControllerMailbox(
   const eligible = mailbox.entries.filter(
     (input) => input.phase !== "consumed" && holdsSessionControllerTurnOrder(input),
   );
-  let priority = mailbox.priority;
+  const isolationHead = eligible.findIndex(
+    (input) => input.source?.turnAdoptionLifecycle?.queuedPreparation?.needsIsolation,
+  );
+  const dispatchable = isolationHead === -1 ? eligible : eligible.slice(0, isolationHead + 1);
+  let priority =
+    isolationHead === -1 || (mailbox.priority && dispatchable.includes(mailbox.priority))
+      ? mailbox.priority
+      : undefined;
   if (!priority) {
-    for (const input of eligible) {
+    for (const input of dispatchable) {
       const order = input.steer?.requestedAtSequence;
       if (order !== undefined && order < (priority?.steer?.requestedAtSequence ?? Infinity)) {
         priority = input;
@@ -191,7 +198,7 @@ function selectSessionControllerMailbox(
   const first =
     eligible.find((input) => isMutationOwnedTurn(owner, input)) ??
     priority ??
-    selectNextInTurnOrder(mailbox, eligible);
+    selectNextInTurnOrder(mailbox, dispatchable);
   mailbox.selectionRefusal = undefined;
   if (!first) {
     return undefined;
