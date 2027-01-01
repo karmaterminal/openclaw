@@ -29,6 +29,7 @@ import {
   runOpenClawStateWriteTransaction,
   type OpenClawStateDatabase,
 } from "../../state/openclaw-state-db.js";
+import { resolveOpenClawStateSqlitePath } from "../../state/openclaw-state-db.paths.js";
 import { installPostgresStateFixture } from "../../state/openclaw-state-db.postgres-fixture.test-support.js";
 import { createOutboundTestPlugin, createTestRegistry } from "../../test-utils/channel-plugins.js";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
@@ -342,8 +343,26 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
   });
 
   it("counts and lists old and new holds after a later start, and changes no row", async () => {
+    const postgres = typeof connection === "string";
+    const anchor = resolveOpenClawStateSqlitePath(process.env);
+    const missing = postgres
+      ? `No OpenClaw store found at ${anchor} (PostgreSQL schema prefix doctor_hold_1735).`
+      : `No OpenClaw store found at ${anchor}.`;
+    await expect(countHeldDeliveries()).rejects.toThrow(missing);
+    await expect(listHeldDeliveries(100)).rejects.toThrow(missing);
+    withDatabase(tmpDir(), () => undefined);
     expect(await countHeldDeliveries()).toEqual({ count: 0 });
-    expect(await listHeldDeliveries(100)).toEqual({ total: 0, deliveries: [] });
+    expect(await listHeldDeliveries(100)).toEqual({
+      store: postgres
+        ? {
+            engine: "postgres",
+            path: anchor,
+            schema: expect.stringMatching(/^doctor_hold_1735_state_[0-9a-f]{16}$/),
+          }
+        : { engine: "sqlite", path: anchor },
+      total: 0,
+      deliveries: [],
+    });
     seedRow("interrupted");
     await doctor();
     expect(await countHeldDeliveries()).toMatchObject({ count: 1 });

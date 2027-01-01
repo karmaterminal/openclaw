@@ -15,3 +15,8 @@ export type HeldDelivery = {
   payloadCount?: number;
   attachmentCount?: number;
 };
+
+/** A PostgreSQL store also has a local anchor file; a copied anchor still names the same schema. */
+export type HeldDeliveryStore =
+  | { engine: "sqlite"; path: string }
+  | { engine: "postgres"; path: string; schema: string };

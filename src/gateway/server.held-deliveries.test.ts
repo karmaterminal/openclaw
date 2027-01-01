@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import { seedDeliveryQueueEntry } from "../infra/delivery-queue-sqlite.test-support.js";
 import { resetLogger, setLoggerOverride } from "../logging/logger.js";
 import { createDiagnosticLogRecordCapture } from "../logging/test-helpers/diagnostic-log-capture.js";
-import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import { closeStateDatabaseForTest } from "../test-utils/database-cleanup.js";
 import { createOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { startGatewayServer } from "./server.js";
@@ -54,7 +53,7 @@ it("reports an old hold at every start, and still says so when nothing new is he
       gateway: { port: claim.port, auth, controlUi: { enabled: false }, reload: { mode: "off" } },
       agents: { defaults: { workspace: state.workspaceDir } },
     });
-    openOpenClawStateDatabase();
+    // The first start finds an empty state folder.
     expect((await startAndReadHealth()).deliveryQueues?.held).toEqual({ state: "ok", count: 0 });
     expect(await readLines()).toEqual([]);
 

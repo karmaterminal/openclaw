@@ -75,6 +75,7 @@ describe("channels held-deliveries list", () => {
       expect(writeJson.mock.calls).toEqual([
         [
           {
+            store: { engine: "sqlite", path: databasePath() },
             total: 1,
             heldDeliveries: [
               {
@@ -97,6 +98,7 @@ describe("channels held-deliveries list", () => {
       ]);
       await channelsHeldDeliveriesListCommand({});
       const output = log.mock.calls.flat().join("\n");
+      expect(output).toContain(`Store: ${databasePath()}`);
       expect(output).toContain("held-row: outcome unknown for [recipient]");
       expect(output).toContain("agent=main; session=agent:main:main; attempts=2; payloads=1");
       expect(output).not.toMatch(/private|pending-row|session-row/);
@@ -116,20 +118,32 @@ describe("channels held-deliveries list", () => {
     });
   });
 
-  it("reports an empty store and creates no store that is missing", async () => {
+  it("names the place where a store is missing, and reports zero only for a real store", async () => {
     await withOpenClawTestState(stateOptions, async () => {
-      await channelsHeldDeliveriesListCommand({});
-      expect(log.mock.calls.flat().join("\n")).toContain("No held deliveries.");
+      for (const json of [false, true]) {
+        await expect(channelsHeldDeliveriesListCommand({ json })).rejects.toThrow(
+          `No OpenClaw store found at ${databasePath()}. Held deliveries were not counted.`,
+        );
+      }
+      await expect(countHeldDeliveries()).rejects.toThrow("No OpenClaw store found");
+      expect(log).not.toHaveBeenCalled();
+      expect(writeJson).not.toHaveBeenCalled();
       await expect(fs.stat(databasePath())).rejects.toThrow("ENOENT");
+
       openOpenClawStateDatabase();
       expect(await countHeldDeliveries()).toEqual({ count: 0 });
+      await channelsHeldDeliveriesListCommand({});
+      expect(log.mock.calls.flat().join("\n")).toContain("No held deliveries.");
     });
   });
 
-  it("fails instead of reporting zero when the store cannot be read", async () => {
+  it.each([
+    ["is no database", "this is not a database, only text".repeat(50)],
+    ["is an empty file", ""],
+  ])("fails instead of reporting zero when the store %s", async (_name, content) => {
     await withOpenClawTestState(stateOptions, async () => {
       await fs.mkdir(path.dirname(databasePath()), { recursive: true });
-      await fs.writeFile(databasePath(), "this is not a database, only text".repeat(50));
+      await fs.writeFile(databasePath(), content);
       await expect(channelsHeldDeliveriesListCommand({ json: true })).rejects.toThrow();
       await expect(countHeldDeliveries()).rejects.toThrow();
       expect(writeJson).not.toHaveBeenCalled();

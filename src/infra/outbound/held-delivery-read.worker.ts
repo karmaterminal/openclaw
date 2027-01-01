@@ -6,7 +6,7 @@ import {
   executeSqliteQueryTakeFirstSync,
   getNodeSqliteKysely,
 } from "../kysely-sync.js";
-import type { EngineConnection } from "../sql-connection.js";
+import { isPostgresSqlConnection, type EngineConnection } from "../sql-connection.js";
 import { HELD_QUEUE_NAMES } from "./delivery-queue-storage.kernel.js";
 import type { HeldDelivery, HeldDeliveryBacklog } from "./held-deliveries.types.js";
 import { countOutboundMedia } from "./reply-payload-parts.js";
@@ -32,6 +32,18 @@ function readBacklog(database: EngineConnection): HeldDeliveryBacklog {
     count: Number(row.count),
     ...(row.oldest == null ? {} : { oldestQueuedAt: row.oldest }),
   };
+}
+
+function readSchema(database: EngineConnection): string | undefined {
+  if (!isPostgresSqlConnection(database)) {
+    return undefined;
+  }
+  // sqlite-allow-raw: Only PostgreSQL has a schema to name.
+  const schema = database.prepare("SELECT current_schema() AS schema").get()?.schema;
+  if (typeof schema !== "string") {
+    throw new Error("PostgreSQL did not name the schema that was read");
+  }
+  return schema;
 }
 
 function parseEntry(json: string): Record<string, unknown> {
@@ -122,6 +134,7 @@ export const heldDeliveryReadOperations = {
   }),
   "heldDeliveries.list": ({ limit }: { limit: number }, database) => ({
     type: "heldDeliveries.list" as const,
+    schema: readSchema(database),
     total: readBacklog(database).count,
     deliveries: listHeld(database, limit),
   }),

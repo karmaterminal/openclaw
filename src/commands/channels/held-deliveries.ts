@@ -9,14 +9,19 @@ export async function channelsHeldDeliveriesListCommand(options: {
   limit?: string | number;
   json?: boolean;
 }): Promise<void> {
-  const { total, deliveries } = await listHeldDeliveries(
+  const { store, total, deliveries } = await listHeldDeliveries(
     parseLogsPositiveInt(options.limit, 100, "--limit"),
   );
   if (options.json) {
-    defaultRuntime.writeJson({ total, heldDeliveries: deliveries });
+    defaultRuntime.writeJson({ store, total, heldDeliveries: deliveries });
     return;
   }
   defaultRuntime.log(theme.heading(`Held deliveries (${total})`));
+  defaultRuntime.log(
+    store.engine === "sqlite"
+      ? terminalText`Store: ${store.path}`
+      : terminalText`Store: PostgreSQL schema ${store.schema}, named by ${store.path}`,
+  );
   if (total === 0) {
     defaultRuntime.log(theme.muted("No held deliveries."));
     return;
