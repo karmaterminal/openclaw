@@ -19,6 +19,7 @@ import {
 import type { ContinuationSignalExtraction } from "../continuation/signal.js";
 import { withContinuationOwner } from "../continuation/system-event-ownership.js";
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
+import { toTurnStartCondition } from "../continuation/turn-start-condition.js";
 import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
 import { withWorkElector } from "../continuation/work-elector.js";
 import { emitBracketContinuationRejected } from "./agent-runner-continuation-diag.js";
@@ -90,6 +91,7 @@ export async function handleContinuationSignal(context: {
     electingOperatorProfileId:
       followupRun.run.requesterOrigin?.operatorProfileId ?? followupRun.run.operatorProfileId,
     electedInPersonTurn: isPersonTurn(readFollowupPersonTurn(followupRun)),
+    startCondition: toTurnStartCondition(readFollowupElector(followupRun)),
   };
   if (
     continuationRuntimeConfig.enabled &&

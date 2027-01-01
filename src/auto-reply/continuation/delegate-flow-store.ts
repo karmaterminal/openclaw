@@ -56,6 +56,7 @@ import type {
   ChainState,
   ContinuationDelegateDispatchGrant,
   PendingContinuationDelegate,
+  TurnStartCondition,
 } from "./types.js";
 
 const log = createSubsystemLogger("continuation/delegate-store");
@@ -486,6 +487,8 @@ type CreateDelegateRecordParams = {
   electingOperatorProfileId?: string;
   /** Whether the electing turn is a person's own; asked of the running turn when absent. */
   electedInPersonTurn?: boolean;
+  /** Whose access alone the delegate starts on; asked of the running turn when absent. */
+  startCondition?: TurnStartCondition;
   recordId?: string;
   /** The record this one replaces: it keeps what that one was accepted under, known or not. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
@@ -507,6 +510,7 @@ export async function createDelegateRecord(
         electingOperatorAuthority: params.electingOperatorAuthority,
         electingOperatorProfileId: params.electingOperatorProfileId,
         electedInPersonTurn: params.electedInPersonTurn,
+        startCondition: params.startCondition,
         ...(params.delegate.originRunId ? { originRunId: params.delegate.originRunId } : {}),
       });
   const recordId = params.recordId ?? newContinuationRecordId();

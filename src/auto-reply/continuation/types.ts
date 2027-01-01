@@ -272,6 +272,9 @@ export type ContinueWorkRequest = {
  * Who asked for a wake: nobody whose access could end (`ordinary`, which only trusted ingress may
  * say), or a person, with the authority or saved source their access can be checked by again. A
  * person with neither has nothing to check, so their wake is refused when it is due.
+ *
+ * `startOnly` is a turn that answered several messages without the rights of the person among them.
+ * Their access then decides only whether its later work starts; it gives that work nothing.
  */
 export type WorkElector =
   | { kind: "ordinary" }
@@ -279,7 +282,11 @@ export type WorkElector =
       kind: "person";
       authority?: AdmittedRunOperatorAuthority;
       source?: QueuedOperatorRecoverySource;
+      startOnly?: true;
     };
+
+/** What a turn's later work needs to start: this person's access, or nobody's that can be named. */
+export type TurnStartCondition = { source?: QueuedOperatorRecoverySource };
 
 // ---------------------------------------------------------------------------
 // Chain state — passed into scheduler / dispatch / persistence entry points

@@ -38,6 +38,7 @@ import type {
   ContinuationDelegateDispatchGrant,
   PendingContinuationDelegate,
   StagedPostCompactionDelegate,
+  TurnStartCondition,
 } from "./types.js";
 
 export type PostCompactionDelegateRequeueResult = "requeued" | "authoritative" | "missing";
@@ -52,6 +53,8 @@ type PostCompactionStageOptions = {
   electingOperatorProfileId?: string;
   /** Whether the electing turn is a person's own; asked of the running turn when absent. */
   electedInPersonTurn?: boolean;
+  /** Whose access alone the delegate starts on; asked of the running turn when absent. */
+  startCondition?: TurnStartCondition;
   /** Staging an earlier election again: it keeps what that record was accepted under. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
 };
@@ -88,6 +91,7 @@ export async function stagePostCompactionCustodyDelegate(
     electingOperatorAuthority: options.electingOperatorAuthority,
     electingOperatorProfileId: options.electingOperatorProfileId,
     electedInPersonTurn: options.electedInPersonTurn,
+    startCondition: options.startCondition,
     ...(options.replaces ? { replaces: options.replaces } : {}),
   });
 }

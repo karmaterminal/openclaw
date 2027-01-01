@@ -1,7 +1,9 @@
+import { captureOrdinaryOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
 /** Who a wake asked for in a reply turn is for: decided at the turn's ingress, read at its end. */
 import { isInternalMessageChannel } from "../../utils/message-channel.js";
 import { getCommandOwnerAuthority } from "../command-owner-authority.js";
 import type { WorkElector } from "../continuation/types.js";
+import { savedRequesterKey } from "../continuation/work-operator-grant.js";
 import { getRequesterProfile } from "../requester-profile.js";
 import type { MsgContext } from "../templating.js";
 import type { InternalGetReplyOptions } from "./get-reply.types.js";
@@ -45,17 +47,57 @@ export function decideReplyTurnElector(
   return turn.provider && turn.senderId ? ORDINARY : undefined;
 }
 
-/** Messages answered in one turn leave it ordinary only when each of them was. */
+const savedSource = (elector: WorkElector | undefined) =>
+  elector?.kind !== "person"
+    ? undefined
+    : elector.authority
+      ? captureOrdinaryOperatorRecoverySource(elector.authority)
+      : elector.source;
+
+/** Tells people apart; a message of unknown origin is nobody else's. */
+const personKey = (elector: WorkElector | undefined): string =>
+  elector?.kind !== "person"
+    ? "unknown"
+    : (savedRequesterKey(savedSource(elector)) ??
+      `unchecked:${elector.authority?.profileId ?? ""}`);
+
+/** Nobody can be named whose access decides, so the turn's later work is refused, with a notice. */
+const UNDECIDABLE: WorkElector = { kind: "person", startOnly: true };
+
+/**
+ * Who a turn that answers several messages was for, judged by each message's own sender before the
+ * turn drops them (`keepsSender` is false then):
+ *   - ordinary only when every message was;
+ *   - one person's messages in a turn that still is theirs: as in any turn of theirs;
+ *   - one person, beside ordinary senders or in a turn that dropped them: `startOnly`;
+ *   - two people, or anybody unknown beside others: undecidable, never ordinary.
+ * The sender is the one each message was queued for, so it holds for any number of messages.
+ */
 export function collectTurnElectors(
-  runs: readonly Pick<FollowupRun, "workElector">[],
+  runs: readonly FollowupRun[],
+  keepsSender: boolean,
 ): WorkElector | undefined {
-  const other = runs.find((run) => run.workElector?.kind !== "ordinary");
-  return (other ?? runs[0])?.workElector;
+  const electors = runs.map(readFollowupElector);
+  const others = electors.filter((elector) => elector?.kind !== "ordinary");
+  if (others.length === 0) {
+    return ORDINARY;
+  }
+  const people = new Set(others.map(personKey));
+  if (keepsSender && people.size === 1 && others.length === runs.length) {
+    return (runs.find((run) => run.workElector?.kind !== "ordinary") ?? runs[0])?.workElector;
+  }
+  const source = savedSource(others[0]);
+  return people.size === 1 && savedRequesterKey(source) !== undefined
+    ? { kind: "person", source, startOnly: true }
+    : UNDECIDABLE;
 }
 
 /** Who the finished turn was for. Anybody's access found on it outranks an ordinary ingress. */
 export function readFollowupElector(followupRun: FollowupRun): WorkElector | undefined {
   const { operatorAuthority, run, workElector } = followupRun;
+  if (workElector?.kind === "person" && workElector.startOnly) {
+    return workElector;
+  }
   if (operatorAuthority) {
     return { kind: "person", authority: operatorAuthority };
   }

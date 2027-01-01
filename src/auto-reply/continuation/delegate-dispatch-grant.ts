@@ -16,6 +16,9 @@
  *     channel command owner, for one). It dispatches while that authority is held here and is
  *     refused once it is gone; no part of it is saved. A person whose authority came back empty
  *     (revoked, closed, or never bound) is saved like this too, with nothing held.
+ *   - `start-only`: accepted in a turn that answered several messages without the rights of the one
+ *     person among them. Their access is checked as above and decides only whether the delegate
+ *     starts; it starts without it. A build that doesn't know this kind can't decode it: refused.
  * A delegate staged for after a compaction is no exception: its operator is checked again when it
  * is released. `operator-staged` rows are from builds that noted an operator without the source;
  * nothing can check those, so they are refused. No build writes them any more.
@@ -47,7 +50,10 @@ import { restoreGatewayQueuedOperatorRecovery } from "../../gateway/operator-run
 import type { GatewayContextResolver } from "../../gateway/server-methods/types.js";
 import { GatewayDispatchUnavailableError } from "../../infra/restart-recovery-errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
-import { getPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
+import {
+  getGatewayContextResolver,
+  getPluginRuntimeGatewayRequestScope,
+} from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { isPersonTurnRunning } from "../../sessions/person-turn.js";
 import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
@@ -55,7 +61,9 @@ import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
 import { isLiveDelegateAuthorityHeld } from "./delegate-live-authority.js";
 import { POST_COMPACTION_DELEGATE_TTL_MS } from "./post-compaction-staleness.js";
-import type { ContinuationDelegateDispatchGrant } from "./types.js";
+import { readTurnStartCondition } from "./turn-start-condition.js";
+import type { ContinuationDelegateDispatchGrant, TurnStartCondition } from "./types.js";
+import { savedRequesterKey } from "./work-operator-grant.js";
 
 const log = createSubsystemLogger("continuation/delegate-dispatch");
 
@@ -75,6 +83,7 @@ export type DelegateDispatchBasis =
   | "operator-staged"
   | "operator";
 
+const START_ONLY = "start-only";
 const MARKED_BASES = new Set<unknown>(["ordinary", "owner-bound", "operator-staged"]);
 
 export function readDelegateDispatchBasis(
@@ -135,6 +144,17 @@ export async function readElectingSubagentRun(
   );
 }
 
+/** A staged delegate has no due time; its grant lasts as long as the staged work itself. */
+const grantExpiresAt = (params: { dueAt: number; controller: "pending" | "post-compaction" }) =>
+  params.dueAt +
+  (params.controller === "post-compaction"
+    ? POST_COMPACTION_DELEGATE_TTL_MS
+    : CONTINUATION_DELEGATE_GRANT_SLACK_MS);
+
+/** Who a `start-only` source names; any other source is its restore owner's to decode. */
+const readStartOnlyRequester = (source: unknown): unknown =>
+  isRecord(source) && source.kind === START_ONLY ? source.requester : undefined;
+
 /**
  * What the electing run lets this delegate start under. A run's admitted authority outlives its
  * request's connection, so callers outside a tool pass it explicitly.
@@ -148,6 +168,8 @@ export async function captureContinuationDelegateDispatchGrant(params: {
   electingOperatorProfileId?: string;
   /** Whether the electing turn is a person's own; asked of the running turn when absent. */
   electedInPersonTurn?: boolean;
+  /** Whose access alone the delegate starts on; asked of the running turn when absent. */
+  startCondition?: TurnStartCondition;
   /** The electing run; a finished child answers for its requester when no authority is live. */
   originRunId?: string;
 }): Promise<CapturedDelegateDispatchGrant> {
@@ -156,6 +178,19 @@ export async function captureContinuationDelegateDispatchGrant(params: {
     ownerSessionKey: params.ownerSessionKey,
     expiresAt: Number.MAX_SAFE_INTEGER,
   });
+  const condition = params.startCondition ?? readTurnStartCondition(params.originRunId);
+  if (condition) {
+    // Without a source there is nobody to ask about: nothing is held, so the delegate is refused.
+    return {
+      grant: savedRequesterKey(condition.source)
+        ? {
+            source: { kind: START_ONLY, requester: condition.source },
+            ownerSessionKey: params.ownerSessionKey,
+            expiresAt: grantExpiresAt(params),
+          }
+        : mark("owner-bound"),
+    };
+  }
   const explicit = params.electingOperatorAuthority;
   const ambient = explicit
     ? { authority: explicit, release: explicit.retain?.() }
@@ -194,16 +229,11 @@ export async function captureContinuationDelegateDispatchGrant(params: {
       return { grant: mark("ordinary") };
     }
     if (source?.kind === "gateway") {
-      // A staged delegate has no due time; its grant lasts as long as the staged work itself.
-      const lastsMs =
-        params.controller === "post-compaction"
-          ? POST_COMPACTION_DELEGATE_TTL_MS
-          : CONTINUATION_DELEGATE_GRANT_SLACK_MS;
       return {
         grant: {
           source,
           ownerSessionKey: params.ownerSessionKey,
-          expiresAt: params.dueAt + lastsMs,
+          expiresAt: grantExpiresAt(params),
         },
       };
     }
@@ -265,16 +295,23 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
   if (!grant || basis === "owner-bound" || basis === "operator-staged") {
     throw new DelegateOwnerAuthorityUnavailableError();
   }
+  const startOnly = readStartOnlyRequester(grant.source);
+  const source = startOnly ?? grant.source;
+  // The notice for a person whose rights the delegate never had names no grant.
+  const refusal = (reason: string, cause?: unknown) =>
+    startOnly ? new DelegateOwnerAuthorityUnavailableError() : grantRefused(reason, cause);
   if (grant.ownerSessionKey !== params.ownerSessionKey) {
-    throw grantRefused("belongs to another session");
+    throw refusal("belongs to another session");
   }
   if (Date.now() > grant.expiresAt) {
-    throw grantRefused("expired");
+    throw refusal("expired");
   }
-  // A timer keeps the scope it was armed in, whose Gateway may since have been replaced.
+  // A timer keeps the scope it was armed in, whose Gateway may since have been replaced, and a
+  // turn may be bound to none. The sub-agent registry knows this process's.
   const resolveGatewayContext = [
     getPluginRuntimeGatewayRequestScope()?.resolveGatewayContext,
     params.resolveGatewayContext,
+    getGatewayContextResolver(subagentRuns),
   ].find((resolve) => resolve?.());
   const context = resolveGatewayContext?.();
   if (!resolveGatewayContext || !context) {
@@ -283,7 +320,7 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
   let restored: Awaited<ReturnType<typeof restoreGatewayQueuedOperatorRecovery>>;
   try {
     restored = await restoreGatewayQueuedOperatorRecovery({
-      source: grant.source,
+      source,
       // The child starts under the owner session's agent; a role that no longer admits it refuses.
       agentId: parseAgentSessionKey(grant.ownerSessionKey)?.agentId,
       context,
@@ -297,12 +334,12 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
     if (isRetryableDelegateGrantFailure(error)) {
       throw error;
     }
-    throw grantRefused("was revoked", error);
+    throw refusal("was revoked", error);
   }
   try {
     const { authority } = restored;
     // A start narrows a restored source to its current scopes (#202513); the grant is the ceiling.
-    const granted = decodeQueuedOperatorRecoverySource(grant.source);
+    const granted = decodeQueuedOperatorRecoverySource(source);
     if (
       granted.kind === "gateway" &&
       !roleScopesAllow({
@@ -311,7 +348,14 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
         allowedScopes: authority.scopes,
       })
     ) {
-      throw grantRefused("was revoked", new Error("its operator scopes narrowed below the grant"));
+      throw refusal("was revoked", new Error("its operator scopes narrowed below the grant"));
+    }
+    if (startOnly) {
+      // Their access let it start, and gives it nothing.
+      return await runDelegateStart(
+        { requesterSessionKey: params.ownerSessionKey, electedForPerson: true },
+        run,
+      );
     }
     return await runInRestoredOperatorScope({ authority, context, resolveGatewayContext }, run);
   } finally {

@@ -63,6 +63,11 @@ const grantSchema = z.strictObject({
   }),
   scopes: z.array(boundedString).max(64),
   source: z.unknown(),
+  /**
+   * The requester's access only lets the wake start; it then runs as ordinary work. A build that
+   * doesn't know this field can't read the grant, and refuses the wake.
+   */
+  startOnly: z.literal(true).optional(),
 });
 type WorkOperatorGrant = z.infer<typeof grantSchema>;
 
@@ -75,6 +80,13 @@ function requesterOf(
   return source.kind === "channel-owner"
     ? { profileId: GATEWAY_OWNER_PROFILE_ID, sender: { ...source.sender } }
     : { profileId: source.snapshot.profileId };
+}
+
+/** Who a saved source belongs to; nobody when it can't be checked again. */
+export function savedRequesterKey(
+  source: QueuedOperatorRecoverySource | undefined,
+): string | undefined {
+  return source && source.kind !== "unavailable" ? JSON.stringify(requesterOf(source)) : undefined;
 }
 
 function isSameRequester(
@@ -112,6 +124,7 @@ export function captureWorkOperatorGrant(params: {
           requester: requesterOf(saved),
           scopes: saved.kind === "channel-owner" ? ["operator.admin"] : [...saved.snapshot.scopes],
           source: saved,
+          ...(person.startOnly ? { startOnly: true as const } : {}),
         }
       : undefined;
   }
@@ -170,6 +183,16 @@ function readBoundGrant(work: PendingContinuationWork) {
   return { grant, source };
 }
 
+/** Who a wake that only needs their access is tied to, for what its turn asks for next. */
+export function readStartOnlySource(
+  work: PendingContinuationWork,
+): QueuedOperatorRecoverySource | undefined {
+  const parsed = grantSchema.safeParse(work.operatorGrant);
+  return parsed.success && parsed.data.startOnly
+    ? decodeQueuedOperatorRecoverySource(parsed.data.source)
+    : undefined;
+}
+
 type RestoredWorkOperator = {
   run: <T>(run: () => Promise<T>) => Promise<T>;
   release: () => void;
@@ -213,7 +236,9 @@ export async function decideWorkOperatorGrant(
       return {
         kind: "admitted",
         run: (run) =>
-          runInRestoredOperatorScope({ authority, context, resolveGatewayContext }, run),
+          grant.startOnly
+            ? run()
+            : runInRestoredOperatorScope({ authority, context, resolveGatewayContext }, run),
         release: restored.release,
       };
     } catch (error) {

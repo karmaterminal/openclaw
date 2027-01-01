@@ -69,7 +69,7 @@ import {
   matchesRequesterOccurrence,
 } from "./requester-occurrence.js";
 import type { RequesterOccurrence } from "./requester-occurrence.types.js";
-import type { ChainState, PendingContinuationDelegate } from "./types.js";
+import type { ChainState, PendingContinuationDelegate, TurnStartCondition } from "./types.js";
 
 export { resolveQueuedDelegateCounts };
 
@@ -290,6 +290,8 @@ export async function enqueuePendingDelegate(
     electingOperatorProfileId?: string;
     /** Whether the electing turn is a person's own; asked of the running turn when absent. */
     electedInPersonTurn?: boolean;
+    /** Whose access alone the delegate starts on; asked of the running turn when absent. */
+    startCondition?: TurnStartCondition;
     recordId?: string;
   } = {},
 ): Promise<DelegateCustodyRecord> {
@@ -305,6 +307,7 @@ export async function enqueuePendingDelegate(
     electingOperatorAuthority: options.electingOperatorAuthority,
     electingOperatorProfileId: options.electingOperatorProfileId,
     electedInPersonTurn: options.electedInPersonTurn,
+    startCondition: options.startCondition,
     ...(options.recordId ? { recordId: options.recordId } : {}),
   });
 }

@@ -54,6 +54,7 @@ import {
 } from "../../shared/provider-run-failure-presentation.js";
 import { isInternalMessageChannel } from "../../utils/message-channel.js";
 import { notifyPreparedAgentRunStart } from "../agent-run-start.js";
+import { trackTurnStartCondition } from "../continuation/turn-start-condition.js";
 import type { PreparedReplyTranscriptStart } from "../get-reply-options.types.js";
 import { getReplyPayloadMetadata } from "../reply-payload.js";
 import { prepareReplyTurnExecution, readRunReplyOrigin } from "./agent-runner-admission.js";
@@ -107,6 +108,7 @@ import { resolveReplyOperationAbortReason } from "./reply-operation-abort.js";
 import { resolveReplySessionEventDelivery } from "./reply-operation-run-state.js";
 import { isReplyProfilerEnabled } from "./reply-timing-tracker.js";
 import { resolveReplyRunTrigger } from "./reply-turn-kind.js";
+import { readFollowupElector } from "./turn-elector.js";
 
 async function executeAgentTurnInternalLoop(
   inputParams: AppContextTurnParams,
@@ -841,11 +843,13 @@ export async function executeAgentTurn(params: AgentTurnParams): Promise<AgentTu
   const executionParams =
     params.opts?.runId === runId ? params : { ...params, opts: { ...params.opts, runId } };
   const endPersonTurn = trackPersonTurn(runId, readFollowupPersonTurn(params.followupRun));
+  const endStartCondition = trackTurnStartCondition(runId, readFollowupElector(params.followupRun));
   try {
     return await runAgentTurnWithOutcome(executionParams, runId, () =>
       executeAgentTurnOutcome(executionParams, runId),
     );
   } finally {
     endPersonTurn();
+    endStartCondition();
   }
 }

@@ -419,6 +419,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         resetSystemEventsForTest();
         resetGatewayWorkAdmission();
         resetContinuationCustodyProjection();
+        clearGatewayContextResolver(subagentRuns);
         gateway = undefined;
       }
       async function startGateway() {
@@ -429,6 +430,8 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         instance.localEmbedded = true;
         instance.resolveGatewayContext = () => (gateway === instance ? instance : undefined);
         gateway = instance;
+        // As a Gateway's start does when it activates the sub-agent registry.
+        bindGatewayContextResolver(subagentRuns, () => gateway);
         await runContinuationCustodyBoot({
           armedAt: Date.now(),
           resolveGatewayContext: () => gateway,

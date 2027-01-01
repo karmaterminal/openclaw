@@ -27,6 +27,7 @@ import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
 import { readElectingSubagentRun } from "./delegate-dispatch-grant.js";
 import type { ContinueWorkRequest, WorkElector } from "./types.js";
 import type { PendingContinuationWork } from "./work-flow-state.js";
+import { readStartOnlySource } from "./work-operator-grant.js";
 
 const log = createSubsystemLogger("continuation/work-elector");
 
@@ -61,6 +62,11 @@ export async function withWorkElector<T extends ContinueWorkRequest>(
   sessionKey: string,
   turn: AnsweringTurn,
 ): Promise<T> {
+  if (turn.elector?.kind === "person" && turn.elector.startOnly) {
+    // Whatever the call found around it, this turn had no rights to pass on.
+    request.operatorContinuation?.release();
+    return { ...request, operatorContinuation: undefined, elector: turn.elector };
+  }
   if (request.operatorContinuation) {
     return request;
   }
@@ -128,6 +134,10 @@ export async function readSubagentRunElector(
 
 /** Who the turn of this wake is for, so a wake asked for in it stays in the same class. */
 export function readWakeElector(work: PendingContinuationWork): WorkElector | undefined {
+  const source = readStartOnlySource(work);
+  if (source) {
+    return { kind: "person", source, startOnly: true };
+  }
   const authority: AdmittedRunOperatorAuthority | undefined = readOperatorToolRunAuthority();
   if (work.operatorAuthorityRequired || work.operatorGrant !== undefined) {
     return { kind: "person", ...(authority ? { authority } : {}) };

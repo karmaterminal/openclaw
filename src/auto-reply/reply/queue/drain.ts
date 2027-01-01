@@ -185,6 +185,7 @@ async function executeClaim(
   };
   let run = source;
   if (sources.length > 1) {
+    const collectedRun = resolveCollectedRun(sources, source.run);
     run = {
       ...source,
       ...resolveOriginRoutingMetadata(sources),
@@ -197,9 +198,9 @@ async function executeClaim(
       }),
       transcriptPrompt: buildCollectTranscriptInput(sources).text,
       userTurnTranscriptRecorder: createCollectUserTurnTranscriptRecorder(sources),
-      run: resolveCollectedRun(sources, source.run),
+      run: collectedRun,
       personTurn: collectPersonTurns(sources),
-      workElector: collectTurnElectors(sources),
+      workElector: collectTurnElectors(sources, collectedRun === source.run),
       controllerInput: source.controllerInput,
       controllerClaim: claim,
       turnAdoptionLifecycle: {
