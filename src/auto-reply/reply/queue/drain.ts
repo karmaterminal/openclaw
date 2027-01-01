@@ -171,50 +171,89 @@ async function executeClaim(
       }
     }
   };
-  for (const item of sources) {
-    attachPendingGroupHistory(item);
-    attachAmbientOverflowContext(item);
-  }
   const settleSources = async (outcome?: "consumed") => {
     for (const item of sources) {
       completeFollowupRunLifecycle(item, outcome);
     }
     await Promise.all(sources.flatMap((item) => item.controllerInput?.custody.settling ?? []));
   };
-  let run = source;
-  if (sources.length > 1) {
-    run = {
-      ...source,
-      ...resolveOriginRoutingMetadata(sources),
-      ...collectRuntimeMetadata(sources, cancellation.signal),
-      ...collectQueuedPromptMedia(sources),
-      prompt: buildCollectPrompt({
-        title: "[Queued messages while agent was busy]",
-        items: sources,
-        renderItem: renderCollectItem,
-      }),
-      transcriptPrompt: buildCollectTranscriptInput(sources).text,
-      userTurnTranscriptRecorder: createCollectUserTurnTranscriptRecorder(sources),
-      run: resolveCollectedRun(sources, source.run),
-      controllerInput: source.controllerInput,
-      controllerClaim: claim,
-      turnAdoptionLifecycle: {
-        abortSignal: aggregateOwner?.turnAdoptionLifecycle?.abortSignal,
-        admission: "cancel-only",
-        cronCreatorAuthorityUnavailable: sources.find(
-          (item) => item.turnAdoptionLifecycle?.cronCreatorAuthorityUnavailable,
-        )?.turnAdoptionLifecycle?.cronCreatorAuthorityUnavailable,
-        onAdopted: adopt,
-        onAbandoned: () => settleSources(),
-        onSettled: () => settleSources("consumed"),
-      },
-    };
-  }
   let adoptionFailure: unknown;
   let waitForFreshKick = false;
   let pluginUnavailable = false;
   let executionFailed = false;
+  let refusedPreparationSource: FollowupRun | undefined;
   try {
+    if (sources.some((item) => item.turnAdoptionLifecycle?.queuedPreparation)) {
+      const isCurrent = (item: FollowupRun) =>
+        queue.claim === claim &&
+        queue.abortController === generation &&
+        !generation.signal.aborted &&
+        !claim.abortController.signal.aborted &&
+        !claim.releaseRequested &&
+        item.controllerInput?.claim === claim &&
+        !item.controllerInput.retirementRequested &&
+        !isFollowupRunAborted(item);
+      for (const item of sources) {
+        const preparation = item.turnAdoptionLifecycle?.queuedPreparation;
+        if (!isCurrent(item)) {
+          refusedPreparationSource = item;
+          deferSessionControllerClaimBeforeExecution(claim);
+          return;
+        }
+        if (preparation) {
+          refusedPreparationSource = item;
+          try {
+            if (!(await preparation.markPreparing())) {
+              deferSessionControllerClaimBeforeExecution(claim);
+              return;
+            }
+          } catch {
+            diagnosticLogger.warn("Queued source preparation write did not complete");
+            deferSessionControllerClaimBeforeExecution(claim);
+            return;
+          }
+          refusedPreparationSource = undefined;
+        }
+      }
+      refusedPreparationSource = sources.find((item) => !isCurrent(item));
+      if (refusedPreparationSource) {
+        deferSessionControllerClaimBeforeExecution(claim);
+        return;
+      }
+    }
+    for (const item of sources) {
+      attachPendingGroupHistory(item);
+      attachAmbientOverflowContext(item);
+    }
+    let run = source;
+    if (sources.length > 1) {
+      run = {
+        ...source,
+        ...resolveOriginRoutingMetadata(sources),
+        ...collectRuntimeMetadata(sources, cancellation.signal),
+        ...collectQueuedPromptMedia(sources),
+        prompt: buildCollectPrompt({
+          title: "[Queued messages while agent was busy]",
+          items: sources,
+          renderItem: renderCollectItem,
+        }),
+        transcriptPrompt: buildCollectTranscriptInput(sources).text,
+        userTurnTranscriptRecorder: createCollectUserTurnTranscriptRecorder(sources),
+        run: resolveCollectedRun(sources, source.run),
+        controllerInput: source.controllerInput,
+        controllerClaim: claim,
+        turnAdoptionLifecycle: {
+          abortSignal: aggregateOwner?.turnAdoptionLifecycle?.abortSignal,
+          admission: "cancel-only",
+          cronCreatorAuthorityUnavailable: sources.find(
+            (item) => item.turnAdoptionLifecycle?.cronCreatorAuthorityUnavailable,
+          )?.turnAdoptionLifecycle?.cronCreatorAuthorityUnavailable,
+          onAdopted: adopt,
+          onAbandoned: () => settleSources(),
+          onSettled: () => settleSources("consumed"),
+        },
+      };
+    }
     if (admissionSessionRebind && run.run.sessionId === admissionSessionRebind.from) {
       run = { ...run, admissionSessionId: admissionSessionRebind.to };
     }
@@ -260,7 +299,12 @@ async function executeClaim(
     reportClaimError(claim, error);
   } finally {
     const preparationRefused = claim.retryBeforeExecution === true;
-    if (preparationRefused && !pluginUnavailable && !waitForFreshKick) {
+    if (
+      preparationRefused &&
+      !refusedPreparationSource &&
+      !pluginUnavailable &&
+      !waitForFreshKick
+    ) {
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 250).unref?.();
       });
@@ -269,6 +313,7 @@ async function executeClaim(
       claim.retryBeforeExecution && !pluginUnavailable
         ? sources.filter(
             (item) =>
+              item !== refusedPreparationSource &&
               !isFollowupRunAborted(item) &&
               !item.controllerInput?.retirementRequested &&
               (adoptionFailure === undefined || !item.controllerInput?.custody.adopted) &&

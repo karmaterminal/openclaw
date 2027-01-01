@@ -7,6 +7,7 @@ import type { ChannelIngressQueueRecord } from "./ingress-queue.types.js";
 
 export type ChannelIngressDispatchLifecycle = {
   abortSignal: AbortSignal;
+  queuedPreparation?: TurnAdoptionLifecycle["queuedPreparation"];
   readLaneBacklog?: (options?: {
     includeRetryBackoff?: boolean;
   }) => Promise<readonly ChannelIngressQueueRecord<unknown>[]>;
@@ -33,6 +34,7 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
   return {
     turnAdoptionLifecycle: {
       admission: "exclusive",
+      queuedPreparation: lifecycle.queuedPreparation,
       onAdopted: lifecycle.onAdopted,
       onDeferred: lifecycle.onDeferred,
       onDeferredHeartbeat: lifecycle.onDeferredHeartbeat,

@@ -129,6 +129,10 @@ type TurnAdoptionAdmission = "exclusive" | "cancel-only";
 
 export type TurnAdoptionLifecycle = {
   admission?: TurnAdoptionAdmission;
+  queuedPreparation?: {
+    needsIsolation: boolean;
+    markPreparing: () => Promise<boolean>;
+  };
   queuedMessage?: {
     original: string;
     read: (signal: AbortSignal) => Promise<string | undefined>;

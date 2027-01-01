@@ -5,8 +5,16 @@ describe("channel ingress drain lifecycle", () => {
   it("binds only the reply-lane ownership surface", async () => {
     const abort = new AbortController();
     const calls: string[] = [];
+    const queuedPreparation = {
+      needsIsolation: true,
+      markPreparing: async () => {
+        calls.push("preparing");
+        return true;
+      },
+    };
     const bound = bindIngressLifecycleToReplyOptions({
       abortSignal: abort.signal,
+      queuedPreparation,
       onAdoptionFinalizing: () => {
         calls.push("finalizing");
       },
@@ -46,7 +54,9 @@ describe("channel ingress drain lifecycle", () => {
     expect(calls).toEqual(["deferred", "heartbeat", "abandoned"]);
     calls.length = 0;
     bound.turnAdoptionLifecycle.onDeferred();
+    expect(bound.turnAdoptionLifecycle.queuedPreparation).toBe(queuedPreparation);
+    expect(await bound.turnAdoptionLifecycle.queuedPreparation?.markPreparing()).toBe(true);
     await bound.turnAdoptionLifecycle.onAdopted();
-    expect(calls).toEqual(["deferred", "adopted"]);
+    expect(calls).toEqual(["deferred", "preparing", "adopted"]);
   });
 });
