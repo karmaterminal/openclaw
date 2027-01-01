@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
 import { PlatformMessageNotDispatchedError } from "./deliver-types.js";
 import { recoverPendingDeliveries, type DeliverFn } from "./delivery-queue-recovery.js";
 import {
@@ -11,6 +12,8 @@ import {
   createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
   loadPendingDeliveries,
+  readQueueStatus,
+  readQueuedEntry,
   setQueuedEntryState,
 } from "./delivery-queue.test-helpers.js";
 
@@ -25,14 +28,15 @@ describe("final text replay after a crash mid-send", () => {
   beforeEach(() => resolveAdapter.mockReset());
 
   it.each([
-    ["no reconciliation", undefined, 1, 1],
+    ["no reconciliation", undefined, 1, 0],
     ["no reconciliation with blind replay disabled", undefined, 1, 0, false],
-    ["unresolved reconciliation", { status: "unresolved", error: "lookup failed" }, 1, 1],
+    ["unresolved reconciliation", { status: "unresolved", error: "lookup failed" }, 1, 0],
     ["reconciled as sent", { status: "sent", messageId: "platform-1" }, 1, 0],
     ["a second crash, during the resend", undefined, 2, 0],
-    ["the resend refused before connecting, then recovered again", undefined, 1, 1],
+    ["no reconciliation, though a resend would be refused before connecting", undefined, 1, 0],
     ["reconciled as not sent, refused before connecting", { status: "not_sent" }, 1, 2],
   ] as const)("%s", async (label, reconcile, startedAttempts, expectedSends, replay?: false) => {
+    const held = reconcile === undefined || reconcile.status === "unresolved";
     const refused = label.includes("refused before connecting");
     if (reconcile) {
       resolveAdapter.mockReturnValue({
@@ -78,17 +82,40 @@ describe("final text replay after a crash mid-send", () => {
     });
     const log = createRecoveryLog();
     await recoverPendingDeliveries({ deliver, log, cfg: {}, stateDir: tmpDir() });
-    if (refused) {
+    if (held) {
+      const expectHeld = () => {
+        expect(deliver).not.toHaveBeenCalled();
+        expect(readQueueStatus(tmpDir(), id)).toBe("held");
+        expect(readQueuedEntry(tmpDir(), id)).toMatchObject({
+          channel: "demo-channel-a",
+          to: "+1",
+          attemptCount: startedAttempts,
+          recoveryState: "unknown_after_send",
+          lastError: expect.stringContaining(
+            reconcile ? "lookup failed" : "no conclusive channel receipt",
+          ),
+          unresolvedAt: expect.any(Number),
+          preparedBatch: {
+            entries: [{ status: "accepted", payload: { text: "Saved final answer" } }],
+          },
+        });
+      };
+      expectHeld();
+      await closeStateDatabaseForTest();
+      using _ = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
+      await recoverPendingDeliveries({ deliver, log, cfg: {}, stateDir: tmpDir() });
+      expectHeld();
+    } else if (refused) {
       const [entry] = await loadPendingDeliveries(tmpDir());
       expect(entry?.recoveryState).toBeUndefined();
-      expect(entry?.maxRetries).toBe(expectedSends === 2 ? undefined : 2);
+      expect(entry?.maxRetries).toBeUndefined();
       setQueuedEntryState(tmpDir(), id, { retryCount: 1, lastAttemptAt: Date.now() - 3_600_000 });
       await recoverPendingDeliveries({ deliver, log, cfg: {}, stateDir: tmpDir() });
     }
     expect(deliver).toHaveBeenCalledTimes(expectedSends);
     expect(await loadPendingDeliveries(tmpDir())).toHaveLength(expectedSends === 2 ? 1 : 0);
     if (startedAttempts === 2) {
-      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("refusing blind replay"));
+      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("held unresolved"));
     }
   });
 });

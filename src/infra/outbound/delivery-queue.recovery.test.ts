@@ -11,7 +11,6 @@ import {
   markConversationDeliverySuppressed,
 } from "../../config/sessions/conversation-delivery-store.js";
 import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
-import { createDeferredCore } from "../../shared/deferred.js";
 import {
   closeOpenClawAgentDatabasesAsync,
   closeOpenClawAgentDatabasesForTest,
@@ -217,9 +216,59 @@ describe("delivery-queue recovery", () => {
     });
     return id;
   }
+  // Queue writes run in a worker on the real clock, so faking Date.now alone leaves the lease active.
+  function expireSendLease(
+    id: string,
+    recoveryState: "send_attempt_started" | "unknown_after_send",
+  ) {
+    setQueuedEntryState(tmpDir(), id, {
+      retryCount: 0,
+      platformSendStartedAt: Date.now(),
+      recoveryState,
+      availableAt: 1,
+    });
+  }
   async function expectRemoved(id: string) {
     expect(await loadPendingDeliveries(tmpDir())).toHaveLength(0);
     expect(readOutboundQueueStatus(tmpDir(), id)).toBeUndefined();
+  }
+  // An uncertain send keeps its route and payload, and a later recovery never sends it.
+  async function expectHeld(
+    id: string,
+    preparedEntries: readonly Record<string, unknown>[],
+    expected: Record<string, unknown> = {},
+  ) {
+    const expectRow = async () => {
+      expect(await loadPendingDeliveries(tmpDir())).toEqual([]);
+      expect(readOutboundQueueStatus(tmpDir(), id)).toBe("held");
+      expect(readQueuedEntry(tmpDir(), id)).toMatchObject({
+        id,
+        channel: "demo-channel-a",
+        to: "+1",
+        recoveryState: "unknown_after_send",
+        lastError: expect.stringContaining("uncertain platform send"),
+        unresolvedAt: expect.any(Number),
+        preparedBatch: { entries: preparedEntries },
+        ...expected,
+      });
+    };
+    await expectRow();
+    const resend = vi.fn();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
+    try {
+      expect((await recover({ deliver: resend })).result).toEqual(RECOVERY_SUMMARY.empty);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(resend).not.toHaveBeenCalled();
+    await expectRow();
+  }
+  function acceptedText(...texts: string[]) {
+    return texts.map((text, sourceIndex) => ({
+      sourceIndex,
+      status: "accepted",
+      payload: { text },
+    }));
   }
   async function expectPending(expected: Record<string, unknown>) {
     const entries = await loadPendingDeliveries(tmpDir());
@@ -458,12 +507,9 @@ describe("delivery-queue recovery", () => {
           deliveries: [{ id: deliveryId, state: "unknown" }],
         },
       });
-      expect(result).toEqual(RECOVERY_SUMMARY.failed);
-      await expectPending({
-        id: deliveryId,
-        recoveryState: "unknown_after_send",
-        retryCount: 1,
-      });
+      expect(result).toEqual(RECOVERY_SUMMARY.empty);
+      const finalText = acceptedText("recovered delivery identity may have been lost");
+      await expectHeld(deliveryId, finalText, { attemptCount: 1 });
       expect(auditEvents).not.toContainEqual(
         expect.objectContaining({ action: "message.outbound.finished" }),
       );
@@ -472,11 +518,14 @@ describe("delivery-queue recovery", () => {
         enqueuedAt: 0,
         lastAttemptAt: 0,
         availableAt: 0,
+        recoveryState: "unknown_after_send",
+        lastError: String(readQueuedEntry(tmpDir(), deliveryId).lastError),
       });
       const second = await recover({ deliver });
       unsubscribe();
-      expect(second.result).toEqual(RECOVERY_SUMMARY.failed);
+      expect(second.result).toEqual(RECOVERY_SUMMARY.empty);
       expect(deliver).toHaveBeenCalledOnce();
+      await expectHeld(deliveryId, finalText, { attemptCount: 1 });
       expect(auditEvents.filter((event) => event.action === "message.outbound.finished")).toEqual([
         expect.objectContaining({
           sourceId: `message:outbound:queue:${deliveryId}:payload:0`,
@@ -588,18 +637,20 @@ describe("delivery-queue recovery", () => {
       },
     });
     deliver = vi.fn();
-    expect((await recover({ deliver })).result).toEqual(RECOVERY_SUMMARY.failed);
+    expect((await recover({ deliver })).result).toEqual(RECOVERY_SUMMARY.empty);
     expect(reconcileUnknownSend).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
-    expect(readOutboundQueueStatus(tmpDir(), id)).toBeUndefined();
-    expectPayloadAudits(auditEvents, id, [
-      { status: "unknown", outcome: "unknown", failureStage: "queue" },
-    ]);
+    const blockedRoute = { channel: "slack", to: "C123", accountId: "enterprise" };
+    await expectHeld(id, acceptedText("a"), blockedRoute);
     resolveOutboundChannelMessageAdapterMock.mockReturnValue({
       durableFinal: { admitDeferredDelivery: () => ({ status: "allowed" }) },
     });
     await recover({ deliver });
     expect(deliver).not.toHaveBeenCalled();
+    await expectHeld(id, acceptedText("a"), blockedRoute);
+    expectPayloadAudits(auditEvents, id, [
+      { status: "unknown", outcome: "unknown", failureStage: "queue" },
+    ]);
   });
   it.each([
     { maxRetries: 45, retryCount: MAX_RETRIES },
@@ -650,13 +701,13 @@ describe("delivery-queue recovery", () => {
     const { result } = await recover({
       deliver: vi.fn().mockRejectedValue(partialFailure),
     });
-    expect(result).toMatchObject({ recovered: 0, failed: 1 });
-    await expectPending({ id, recoveryState: "unknown_after_send", retryCount: 0 });
-    expect(readOutboundQueueStatus(tmpDir(), id)).toBe("pending");
-    const replay = vi.fn();
-    await recover({ deliver: replay });
-    expect(replay).not.toHaveBeenCalled();
-    await expectRemoved(id);
+    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    await expectHeld(id, acceptedText("first", "second"), {
+      channel: "demo-channel-c",
+      to: "#ch",
+      retryCount: 0,
+      confirmedPayloadIds: { 0: ["m1"] },
+    });
   });
   const preConnectFailure = Object.assign(new Error("getaddrinfo EAI_AGAIN"), {
     code: "EAI_AGAIN",
@@ -738,12 +789,14 @@ describe("delivery-queue recovery", () => {
       return [];
     });
     const { result } = await recover({ deliver });
-    expect(result).toMatchObject({ recovered: 0, failed: 1 });
-    await expectPending({ id, recoveryState: "unknown_after_send", retryCount: 0 });
-    const replay = vi.fn();
-    await recover({ deliver: replay });
-    expect(replay).not.toHaveBeenCalled();
-    expect(readOutboundQueueStatus(tmpDir(), id)).toBeUndefined();
+    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    expect(deliver).toHaveBeenCalledOnce();
+    await expectHeld(id, acceptedText("first", "second"), {
+      channel: "demo-channel-c",
+      to: "#ch",
+      retryCount: 0,
+    });
+    expect(readQueuedEntry(tmpDir(), id)).not.toHaveProperty("confirmedPayloadIds");
   });
   it.each(["no outcome", "an explicit failure"])(
     "keeps the confirmed first part after reopening a normally returned fanout whose second part has %s",
@@ -767,14 +820,20 @@ describe("delivery-queue recovery", () => {
           return [first];
         }),
       });
-      expect(result.result).toMatchObject({ recovered: 0, failed: 1 });
-      await expectPending({ id, recoveryState: "unknown_after_send" });
+      expect(result.result).toEqual(RECOVERY_SUMMARY.empty);
+      const confirmedFirst = {
+        channel: "demo-channel-c",
+        to: "#ch",
+        confirmedPayloadIds: { 0: ["confirmed-first"] },
+      };
+      await expectHeld(id, acceptedText("first", "second"), confirmedFirst);
       await closeStateDatabaseForTest();
       const retry = vi.fn();
       const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
       try {
         await recover({ deliver: retry });
         expect(retry).not.toHaveBeenCalled();
+        await expectHeld(id, acceptedText("first", "second"), confirmedFirst);
         expectPayloadAudits(auditEvents, id, [
           { outcome: "sent", status: "succeeded", messageId: "confirmed-first" },
           { outcome: "unknown", status: "unknown" },
@@ -866,11 +925,13 @@ describe("delivery-queue recovery", () => {
         expect(deliver).not.toHaveBeenCalled();
       }
       vi.setSystemTime(leaseExpiry + 1);
+      if (!confirmed) {
+        expireSendLease(id, "unknown_after_send");
+      }
       const secondRun = await recover({ deliver });
-      expect(secondRun.result).toMatchObject({
-        recovered: confirmed ? 1 : 0,
-        failed: confirmed ? 0 : 1,
-      });
+      expect(secondRun.result).toEqual(
+        confirmed ? RECOVERY_SUMMARY.recovered : RECOVERY_SUMMARY.empty,
+      );
       expect(reconcileUnknownSend).toHaveBeenCalledOnce();
       expect(deliver).not.toHaveBeenCalled();
       if (confirmed) {
@@ -878,15 +939,18 @@ describe("delivery-queue recovery", () => {
         expect(readQueuedEntry(tmpDir(), id).cronRunReceipt).toEqual(cronRunReceipt);
         expect(await loadPendingDeliveries(tmpDir())).toHaveLength(0);
       } else {
-        expect(readOutboundQueueStatus(tmpDir(), id)).toBe("pending");
-        await expectPending({ id, recoveryState: "unknown_after_send" });
+        const retained = {
+          cronRunReceipt,
+          lastError: expect.stringContaining("did not confirm the complete queued delivery"),
+        };
+        await expectHeld(id, preparedBatch.entries, retained);
         if (kind === "partial-id") {
           vi.setSystemTime(leaseExpiry + 600_001);
-          expect((await recover({ deliver })).result).toMatchObject({ recovered: 0, failed: 1 });
-          expect(await loadPendingDeliveries(tmpDir())).toEqual([]);
-          expect(readOutboundQueueStatus(tmpDir(), id)).not.toBe("completed");
+          expect((await recover({ deliver })).result).toEqual(RECOVERY_SUMMARY.empty);
           expect(deliver).not.toHaveBeenCalled();
+          await expectHeld(id, preparedBatch.entries, retained);
         }
+        expect(reconcileUnknownSend).toHaveBeenCalledOnce();
       }
     } finally {
       vi.useRealTimers();
@@ -1020,15 +1084,16 @@ describe("delivery-queue recovery", () => {
       { status: "succeeded", outcome: "sent", messageId: "platform-1", resultCount: 1 },
     ]);
   });
-  it("moves unknown-after-send entries to failed when adapter reports not sent", async () => {
+  it("holds unknown-after-send entries without replay when adapter reports not sent", async () => {
     const id = await enqueueUnknown({ text: "not sent" });
-    reconcileAs({ status: "not_sent" });
+    const reconcileUnknownSend = reconcileAs({ status: "not_sent" });
     const log = createRecoveryLog();
     const { result } = await recover({ deliver, log });
     expect(deliver).not.toHaveBeenCalled();
-    expect(result).toEqual(RECOVERY_SUMMARY.failed);
-    await expectRemoved(id);
-    expectMockMessageContaining(log.warn, "refusing full replay after post-send evidence");
+    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    await expectHeld(id, acceptedText("not sent"));
+    expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+    expectMockMessageContaining(log.warn, `${id} held unresolved`);
   });
   it("keeps retryable unresolved unknown-after-send entries on the queue without replaying", async () => {
     const id = await enqueueUnknown({ text: "unknown" });
@@ -1060,17 +1125,20 @@ describe("delivery-queue recovery", () => {
       const { result } = await recover({ deliver });
       expect(reconcileUnknownSend).toHaveBeenCalledOnce();
       expect(deliver).not.toHaveBeenCalled();
-      expect(result.failed).toBe(1);
+      expect(result.failed).toBe(retryCount === undefined ? 0 : 1);
       if (retryCount === undefined) {
-        await expectRemoved(id);
+        await expectHeld(id, acceptedText("unknown"), {
+          lastError: expect.stringContaining(error),
+        });
+        expect(reconcileUnknownSend).toHaveBeenCalledOnce();
       } else {
         await expectPending({ id, retryCount, recoveryState: "unknown_after_send" });
       }
     },
   );
 
-  it.each(["recovered", "exhausted", "untyped"] as const)(
-    "preserves bounded final-text recovery across storage restart: %s",
+  it.each(["resend would succeed", "resend would fail", "untyped"] as const)(
+    "holds an unconfirmed final text without resending across storage restart: %s",
     async (outcome) => {
       const id = await enqueue({
         payloads: [{ text: "Saved **final answer**" }],
@@ -1098,30 +1166,28 @@ describe("delivery-queue recovery", () => {
       const transportError = Object.assign(new Error("socket reset"), { code: "ECONNRESET" });
       deliver = vi.fn<DeliverFn>(async (params) => {
         await startSend(id, params, true);
-        if (outcome === "exhausted") {
+        if (outcome === "resend would fail") {
           const failure = payloadFailure(transportError, { sentBeforeError: true });
           params.onPayloadDeliveryOutcome?.(failure);
           throw deliveryFailure("socket reset", transportError, [failure]);
         }
         return [{ channel: "demo-channel-a", messageId: "recovered-final" }];
       });
+      const held = {
+        attemptCount: 1,
+        retryCount: 1,
+        ...(outcome === "untyped" ? {} : { ambiguousTransportError: true }),
+      };
       await recover({ deliver });
-      expect(deliver).toHaveBeenCalledTimes(outcome === "untyped" ? 0 : 1);
-      if (outcome === "exhausted") {
-        const pending = await expectPending({ id, attemptCount: 2, retryCount: 2 });
-        expect(pending?.ambiguousTransportError).toBe(true);
-        setQueuedEntryState(tmpDir(), id, {
-          retryCount: 2,
-          lastAttemptAt: Date.now() - 60_000,
-        });
-      }
+      expect(deliver).not.toHaveBeenCalled();
+      await expectHeld(id, acceptedText("Saved **final answer**"), held);
       await closeStateDatabaseForTest();
       await recover({ deliver });
-      expect(deliver).toHaveBeenCalledTimes(outcome === "untyped" ? 0 : 1);
-      expect(await loadPendingDeliveries(tmpDir())).toEqual([]);
+      expect(deliver).not.toHaveBeenCalled();
+      await expectHeld(id, acceptedText("Saved **final answer**"), held);
     },
   );
-  it("dead-letters an exhausted unknown send after retryable reconciliation fails", async () => {
+  it("holds an exhausted unknown send and its media after retryable reconciliation fails", async () => {
     const artifact = await oldMedia("99", "private media");
     const id = await enqueueUnknown({
       text: "unknown final attempt",
@@ -1137,32 +1203,21 @@ describe("delivery-queue recovery", () => {
       error: "provider lookup timed out",
       retryable: true,
     });
-    const cleanupStarted = createDeferredCore();
-    const releaseCleanup = createDeferredCore();
-    const afterUnknownSendTerminal = vi.fn(async (ctx: { queueId: string }) => {
-      expect(ctx.queueId).toBe(id);
-      expect(readOutboundQueueStatus(tmpDir(), id)).toBeUndefined();
-      await expect(fs.stat(artifact)).resolves.toBeDefined();
-      cleanupStarted.resolve();
-      await releaseCleanup.promise;
-    });
+    // A held row isn't terminal: the provider keeps its evidence and the queue keeps the file.
+    const afterUnknownSendTerminal = vi.fn();
     installReconciler(reconcileUnknownSend, { afterUnknownSendTerminal });
-    const recovery = recover({ deliver });
-    await cleanupStarted.promise;
-    await pruneOrphanedDeliveryQueueMedia({ stateDir: tmpDir() });
-    const survivedPausedCleanup = await fs.stat(artifact).then(
-      () => true,
-      () => false,
-    );
-    releaseCleanup.resolve();
-    const { result } = await recovery;
-    expect(survivedPausedCleanup).toBe(true);
-    expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+    const { result } = await recover({ deliver });
     expect(deliver).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ failed: 1, skippedMaxRetries: 0 });
-    await expectRemoved(id);
-    expect(afterUnknownSendTerminal).toHaveBeenCalledOnce();
-    await expect(fs.stat(artifact)).rejects.toThrow();
+    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    await expectHeld(
+      id,
+      [{ status: "accepted", payload: { text: "unknown final attempt", mediaUrl: artifact } }],
+      { attemptCount: 1, lastError: expect.stringContaining("provider lookup timed out") },
+    );
+    await pruneOrphanedDeliveryQueueMedia({ stateDir: tmpDir() });
+    expect(await fs.readFile(artifact, "utf8")).toBe("private media");
+    expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+    expect(afterUnknownSendTerminal).not.toHaveBeenCalled();
   });
   it.each([false, true])(
     "rejecting a final retry only proves failure if the original was not sent (proven: %s)",
@@ -1175,16 +1230,21 @@ describe("delivery-queue recovery", () => {
       using _ = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
       if (proven) {
         reconcileAs({ status: "not_sent" });
+      } else {
+        expireSendLease(id, "send_attempt_started");
       }
       const { auditEvents, unsubscribe } = captureAuditEvents();
       try {
         deliver.mockRejectedValue(permanentRejection);
         await recover({ deliver });
-        expect(deliver).toHaveBeenCalledOnce();
-        expectPayloadAudits(auditEvents, id, [{ outcome: proven ? "failed" : "unknown" }]);
+        expect(deliver).toHaveBeenCalledTimes(proven ? 1 : 0);
         await closeStateDatabaseForTest();
         await recover({ deliver });
-        expect(deliver).toHaveBeenCalledOnce();
+        expect(deliver).toHaveBeenCalledTimes(proven ? 1 : 0);
+        if (!proven) {
+          await expectHeld(id, acceptedText("a"), { attemptCount: 1 });
+        }
+        expectPayloadAudits(auditEvents, id, [{ outcome: proven ? "failed" : "unknown" }]);
       } finally {
         unsubscribe();
       }

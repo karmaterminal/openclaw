@@ -502,26 +502,41 @@ describe("outbound prepared queue migration", () => {
       ],
       kind: "text",
     });
-    installReconciliation(
-      vi.fn().mockResolvedValue({
-        status: "sent",
-        messageId: "mx-first",
-        receipt,
-      }),
-    );
+    const reconcileUnknownSend = vi.fn().mockResolvedValue({
+      status: "sent",
+      messageId: "mx-first",
+      receipt,
+    });
+    installReconciliation(reconcileUnknownSend);
 
     const deliver = vi.fn();
     const summary = await recover(deliver);
     expect(deliver).not.toHaveBeenCalled();
 
     if (count === 2) {
-      expect(summary).toMatchObject({ recovered: 0, failed: 1 });
-      const pending = expectDefined(
-        await loadPendingDelivery(id, tmpDir()),
-        "unconfirmed reconciled delivery",
+      expect(summary).toMatchObject({ recovered: 0, failed: 0 });
+      await recover(deliver);
+      expect(deliver).not.toHaveBeenCalled();
+      expect(reconcileUnknownSend).toHaveBeenCalledOnce();
+      await expect(loadPendingDelivery(id, tmpDir())).resolves.toBeNull();
+      expect(getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBe("held");
+      const held: QueuedDelivery = JSON.parse(
+        expectDefined(
+          readQueueEntryJson(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir()),
+          "unconfirmed reconciled delivery",
+        ),
       );
-      expect(pending.recoveryState).toBe("unknown_after_send");
-      expect(resolveUnknownSendRecovery(pending, null)).toMatchObject({ status: "terminal" });
+      expect(held).toMatchObject({
+        channel: "matrix",
+        to: "!room:example",
+        recoveryState: "unknown_after_send",
+        lastError: expect.stringContaining("did not confirm the complete queued delivery"),
+        unresolvedAt: expect.any(Number),
+      });
+      expect(
+        acceptedPreparedOutboundEntries(held.preparedBatch).map((entry) => entry.payload),
+      ).toEqual([{ text: "first prepared" }, { text: "second prepared" }]);
+      expect(resolveUnknownSendRecovery(held, null)).toMatchObject({ status: "unresolved" });
       expect(hookMocks.runMessageSent).not.toHaveBeenCalled();
       return;
     }
