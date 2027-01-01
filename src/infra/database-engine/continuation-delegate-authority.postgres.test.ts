@@ -3,6 +3,7 @@
 // workers, main-thread guard, custody boot, reply admission and the notice queue are real; the model
 // and the child are scripted. The SQLite pair runs the same scenarios.
 import "../../test-utils/prepare-compiled-subprocesses.js";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -82,6 +83,7 @@ import { POST_COMPACTION_DELEGATE_TTL_MS } from "../../auto-reply/continuation/p
 import { rearmKeptContinuations } from "../../auto-reply/continuation/session-reset.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
 import type { MsgContext, RuntimeMsgContext } from "../../auto-reply/templating.js";
+import { createChannelAdmissionAudit } from "../../channels/message-access/admission-evidence.js";
 import {
   createHostIngressFixture,
   ingressInput,
@@ -104,6 +106,7 @@ import { bindScheduledExecutionContext } from "../../cron/execution-context-regi
 import type { ScheduledExecutionContext } from "../../cron/scheduled-occurrence.js";
 import { captureAgentTurnPrincipal } from "../../gateway/agent-turn/principal.js";
 import { captureGatewayAuthPolicy } from "../../gateway/auth-policy.js";
+import { readOperatorToolRunAuthority } from "../../gateway/operator-invocation-authority.js";
 import { prepareGatewayOperatorRunAuthority } from "../../gateway/operator-run-authority.js";
 import {
   pairedOperator,
@@ -175,6 +178,8 @@ import {
 const world = vi.hoisted(() => ({
   starts: [] as string[],
   /** Saves the started child's run, where the real spawn does. */
+  /** The operator scopes each of those starts found around it. */
+  rights: [] as Array<readonly string[] | undefined>,
   register: undefined as ((childSessionKey: string, runId: string) => Promise<void>) | undefined,
   /** Whether a run that ends reports to its requester, which also drains its delegates. */
   reports: true,
@@ -219,6 +224,7 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal)
   ...(await importOriginal<typeof import("../../agents/subagents/spawn/subagent-spawn.js")>()),
   spawnSubagentDirect: async (params: { task: string; continuationChildRunId?: string }) => {
     world.starts.push(params.task.replace(/^.*: /u, ""));
+    world.rights.push(readOperatorToolRunAuthority()?.scopes);
     const runId = params.continuationChildRunId!;
     const childSessionKey = `agent:main:subagent:${runId}`;
     await world.register?.(childSessionKey, runId);
@@ -280,6 +286,10 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       let electInTurn: Record<string, unknown> | undefined;
       /** What reaches the session while that turn is at work, before it delegates. */
       let duringTurn: ((params: RunEmbeddedAgentParams) => unknown) | undefined;
+      /** The next turn that is given this text calls the tool, or answers with this bracket. */
+      let electWhenAsked:
+        | { about: string; args?: Record<string, unknown>; bracket?: string }
+        | undefined;
       let config: OpenClawConfig;
       let gateway: GatewayRequestContext | undefined;
       let sessionKey = "";
@@ -323,6 +333,10 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             readRunOperatorAuthority(params) ??
             getPluginRuntimeGatewayRequestScope()?.client?.internal?.operatorRunAuthority;
           authorities.push(authority);
+          const asked = prompts.at(-1)!.includes(electWhenAsked?.about ?? "\0")
+            ? electWhenAsked
+            : undefined;
+          electInTurn ??= asked?.args;
           if (electInTurn) {
             const args = electInTurn;
             electInTurn = undefined;
@@ -340,8 +354,13 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
                 await settleActiveContinuationTurn(adopted, { runTerminal: true });
               }
               return {
-                payloads: [],
-                meta: { durationMs: 1, terminalReply: { disposition: "silent" as const } },
+                payloads: asked?.bracket ? [{ text: asked.bracket }] : [],
+                meta: {
+                  durationMs: 1,
+                  terminalReply: asked?.bracket
+                    ? { disposition: "visible" as const, text: asked.bracket }
+                    : { disposition: "silent" as const },
+                },
               };
             },
           );
@@ -378,6 +397,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         world.starts.length = 0;
         electInTurn = undefined;
         duringTurn = undefined;
+        electWhenAsked = undefined;
         world.reports = true;
         world.agentTurn = undefined;
       });
@@ -461,19 +481,25 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             }).execute(`call-${String(args.task)}`, args),
         );
       /** A Discord message through the channel's real ingress; without a sender nobody is admitted. */
-      async function fromIngress(senderId: string | undefined) {
+      async function fromIngress(
+        senderId: string | undefined,
+        about = "publish the notes",
+        authentication: "verified" | "asserted" = "verified",
+      ) {
         const host = createHostIngressFixture("discord", config, {
+          channelAdmissionAudit: gateway?.channelAdmissionAudit,
           resolveGatewayContext: () => gateway,
         });
         const message = ingressMessage("discord", sessionKey, senderId ?? "", {
           accountId: "team",
-          message: { rawBody: "please publish the notes later" },
+          messageId: randomUUID(),
+          message: { rawBody: `please ${about} later` },
         });
         if (senderId === undefined) {
           return host.buildContext(message);
         }
         const channelIngress = await host.ingress.resolveStable(
-          ingressInput(message, { identity: { authentication: "verified" } }),
+          ingressInput(message, { identity: { authentication } }),
         );
         return host.buildContext({ ...message, channelIngress });
       }
@@ -2296,6 +2322,157 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         expect(world.starts).toEqual([TASK]);
         expect(await notices("[continuation:")).toEqual([]);
         expect(isLiveDelegateAuthorityHeld((await record(TASK))!.recordId)).toBe(false);
+      });
+
+      describe("messages that waited for a running turn", () => {
+        /** More messages of one sender than the admission evidence of one turn can hold. */
+        const MANY = 17;
+        /** As with `logging.audit.executionIdentity`: each message carries proof of its sender. */
+        const audit = createChannelAdmissionAudit({ enabled: true });
+        /** Who writes, whether the channel only asserts it, and how many messages share a turn. */
+        const WHO = {
+          "an owner who wrote beside someone else": [["900", "902"], "verified", [1, 1]],
+          "an asserted owner who wrote beside someone else": [["900", "902"], "asserted", [1, 1]],
+          "an asserted owner who wrote many times": [
+            Array.from({ length: MANY }, () => "900"),
+            "asserted",
+            [MANY],
+          ],
+          "someone who owns nothing and wrote many times": [
+            Array.from({ length: MANY }, () => "902"),
+            "verified",
+            [MANY],
+          ],
+        } satisfies Record<string, [string[], "verified" | "asserted", number[]]>;
+        const HOW = ["the tool", "a bracket"] as const;
+        const KIND = ["timed", "staged"] as const;
+        /** The real queue decides who shares a turn; the turn of the first sender delegates. */
+        async function answerAfterTurn(
+          senderIds: readonly string[],
+          authentication: "verified" | "asserted",
+          how: (typeof HOW)[number],
+          kind: (typeof KIND)[number],
+        ) {
+          const about = (index: number) => `see to matter number ${index} of them`;
+          const waiting: Array<Promise<unknown>> = [];
+          gateway!.channelAdmissionAudit = audit;
+          electInTurn = { task: ORDINARY, delaySeconds: LATER };
+          const atWork = Promise.withResolvers<void>();
+          const arrived = Promise.withResolvers<void>();
+          duringTurn = () => {
+            atWork.resolve();
+            return arrived.promise;
+          };
+          const running = getReplyFromConfig(await fromIngress("901"), {}, config);
+          await atWork.promise;
+          // Sent from outside the running turn, as a channel does.
+          for (const [index, senderId] of senderIds.entries()) {
+            waiting.push(
+              getReplyFromConfig(
+                await fromIngress(senderId, about(index), authentication),
+                { queueModeOverride: "collect" },
+                config,
+              ),
+            );
+            await sleep(60);
+          }
+          electWhenAsked = {
+            about: about(0),
+            ...(how === "the tool"
+              ? {
+                  args: {
+                    task: TASK,
+                    ...(kind === "timed" ? { delaySeconds: LATER } : { mode: "post-compaction" }),
+                  },
+                }
+              : {
+                  bracket: `On it.\n[[CONTINUE_DELEGATE: ${TASK} ${kind === "timed" ? `+${LATER}s` : "| post-compaction"}]]`,
+                }),
+          };
+          arrived.resolve();
+          await running;
+          await Promise.all(waiting);
+          await vi.waitFor(
+            async () => {
+              expect(await record(TASK)).toBeDefined();
+              expect(getSessionControllerOperation(sessionKey)).toBeUndefined();
+              expect(prompts.join("\n")).toContain(about(senderIds.length - 1));
+            },
+            { timeout: 20_000 },
+          );
+          return prompts.slice(1).map((prompt) => prompt.split("see to matter number").length - 1);
+        }
+        it.for(
+          (["keeps", "loses"] as const).flatMap((access) =>
+            (["in the same process", "after a restart"] as const).flatMap((when) =>
+              (access === "keeps"
+                ? (Object.keys(WHO) as Array<keyof typeof WHO>)
+                : (["an asserted owner who wrote many times"] as const)
+              ).flatMap((who) =>
+                HOW.flatMap((how) => KIND.map((kind) => [who, how, kind, access, when] as const)),
+              ),
+            ),
+          ),
+        )(
+          "decides the delegate of %s, asked with %s, %s, when the owner %s access, %s",
+          async ([who, how, kind, access, when]) => {
+            const [senders, authentication, turnsOf] = WHO[who];
+            expect(await answerAfterTurn(senders, authentication, how, kind)).toEqual(turnsOf);
+            world.starts.length = 0;
+            world.rights.length = 0;
+            if (when === "after a restart") {
+              killGateway();
+            }
+            if (access === "loses") {
+              config = { ...config, commands: { ownerAllowFrom: [] } };
+              setRuntimeConfigSnapshot(config);
+            }
+            if (kind === "timed") {
+              clearDelegateDispatchHedge(sessionKey);
+              await makeDue(TASK);
+            }
+            if (when === "after a restart") {
+              await restartTwice();
+            }
+            if (kind === "timed") {
+              await dispatchDue();
+              await dispatchDue();
+            } else {
+              await release();
+              await drainQueue();
+              await drainQueue();
+            }
+            // A verified owner's delegate lives with this process, as in a turn of their own.
+            const refused =
+              access === "loses" ||
+              (who === "an owner who wrote beside someone else" && when === "after a restart");
+            expect(world.starts.filter((task) => task === TASK)).toEqual(refused ? [] : [TASK]);
+            expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toHaveLength(
+              refused ? 1 : 0,
+            );
+            // Nobody's rights come with it, whoever's access let it start.
+            expect(world.rights.filter((scopes) => scopes !== undefined)).toEqual([]);
+          },
+        );
+
+        it("refuses what the child of a delegate that only needed the owner's access asks for", async () => {
+          const started: string[] = [];
+          world.register = async (key, runId) => {
+            usedSessions.add(key);
+            started.push(key, runId);
+            await launch(key, runId);
+          };
+          const [senders, authentication] = WHO["an asserted owner who wrote many times"];
+          await answerAfterTurn(senders, authentication, "the tool", "timed");
+          started.length = 0;
+          clearDelegateDispatchHedge(sessionKey);
+          await makeDue(TASK);
+          await dispatchDue();
+          expect(started).toHaveLength(2);
+          world.register = undefined;
+          await childElects(started[0]!, started[1]!);
+          await expectRefusedOnce();
+        });
       });
 
       it("holds an unmarked staged delegate instead of releasing it", async () => {

@@ -5,6 +5,7 @@ import "../../test-utils/prepare-compiled-subprocesses.js";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GATEWAY_OWNER_PROFILE_ID } from "../../../packages/gateway-protocol/src/schema/users.js";
 import { readRunOperatorAuthority } from "../../agents/admitted-run-context.js";
@@ -45,8 +46,10 @@ import {
   CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE,
 } from "../../auto-reply/continuation/work-terminal-notice.js";
 import { dispatchInboundMessage } from "../../auto-reply/dispatch.js";
+import { dispatchLowLevelChannelReplyFromConfig } from "../../auto-reply/reply/dispatch-from-config.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
 import { createReplyDispatcher } from "../../auto-reply/reply/reply-dispatcher.js";
+import { createChannelAdmissionAudit } from "../../channels/message-access/admission-evidence.js";
 import {
   createHostIngressFixture,
   ingressInput,
@@ -93,6 +96,7 @@ import {
   withPluginRuntimeGatewayRequestScope,
 } from "../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import { getSessionControllerOperation } from "../../sessions/session-controller.state.js";
 import * as sessionSteer from "../../sessions/session-controller.steer.js";
 import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
 import {
@@ -158,6 +162,8 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
       /** Long enough to outlive the process; a test then brings the due time forward. */
       const LONG_DELAY = 300;
       let askedDelaySeconds = LONG_DELAY;
+      /** Sees what the model was given before it decides what to do in that turn. */
+      let whenAsked: ((prompt: string) => void) | undefined;
       /** What else happens while the next turns run. */
       let duringTurn: (() => Promise<unknown>) | undefined;
       /** Whether each turn's sender counted as an owner. */
@@ -205,6 +211,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         setRuntimeConfigSnapshot(config);
         runEmbeddedAgentMock.mockImplementation(async (params: RunEmbeddedAgentParams) => {
           prompts.push(`${params.currentInboundContext?.text ?? ""}\n${params.prompt}`);
+          whenAsked?.(prompts.at(-1)!);
           await admitModelTurn(params);
           const operatorAuthority =
             readRunOperatorAuthority(params) ??
@@ -269,6 +276,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         delegateInTurn = undefined;
         electInTurn = undefined;
         duringTurn = undefined;
+        whenAsked = undefined;
         askedDelaySeconds = LONG_DELAY;
         refusedOpens.length = 0;
       });
@@ -463,7 +471,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           (entry) => entry.sessionKey === sessionKey,
         );
       /** The person's next message in the same place. */
-      const say = async (text: string, where: keyof typeof ROUTES) => {
+      const say = async (text: string, where: keyof typeof ROUTES, cfg = config) => {
         const { channel, to } = ROUTES[where](sessionKey);
         await getReplyFromConfig(
           {
@@ -480,7 +488,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
             AgentId: "main",
           },
           {},
-          config,
+          cfg,
         );
       };
 
@@ -590,33 +598,53 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         );
       }
       async function discordTurn(senderId: string, sender = {}) {
+        await discordMessage(await openRoom(["900"]), senderId, "finish the report", sender);
+      }
+      /** A Gateway where these Discord senders are command owners. */
+      async function openRoom(ownerIds: readonly string[]) {
         const owned = {
           ...config,
-          commands: { ownerAllowFrom: ["discord:900"] },
+          commands: { ownerAllowFrom: ownerIds.map((id) => `discord:${id}`) },
+          messages: { queue: { mode: "collect" } },
         } satisfies OpenClawConfig;
         setRuntimeConfigSnapshot(owned);
         killGateway();
         await startGateway(() => getRuntimeConfigSnapshot() ?? owned);
+        return owned;
+      }
+      /** One message through the channel's real ingress, and the turn it gets or waits for. */
+      async function discordMessage(
+        owned: OpenClawConfig,
+        senderId: string,
+        about: string,
+        sender = {},
+        how: { asserted?: boolean; queues?: boolean } = {},
+      ) {
         const host = createHostIngressFixture("discord", owned, {
+          channelAdmissionAudit: gateway?.channelAdmissionAudit,
           resolveGatewayContext: () => gateway,
         });
         const message = ingressMessage("discord", sessionKey, senderId, {
           accountId: "team",
           messageId: randomUUID(),
-          message: { rawBody: "please finish the report later" },
+          message: { rawBody: `please ${about} later` },
           sender: { id: senderId, ...sender },
         });
         const channelIngress = await host.ingress.resolveStable(
           ingressInput(message, {
-            identity: { authentication: "verified" },
+            identity: { authentication: how.asserted ? "asserted" : "verified" },
             dmPolicy: "allowlist",
-            allowFrom: ["900", "901"],
+            allowFrom: ["900", "901", "902"],
           }),
         );
         await dispatchInboundMessage({
           ctx: host.buildContext({ ...message, channelIngress }),
           cfg: owned,
           dispatcher: createReplyDispatcher({ deliver: async () => {} }),
+          // A channel plugin's own dispatch may wait in the queue; the default one waits its turn.
+          ...(how.queues
+            ? { dispatchReplyFromConfig: dispatchLowLevelChannelReplyFromConfig }
+            : {}),
         });
       }
       const internalTurn = (InternalTurnSource: "heartbeat" | "cron" | "event") =>
@@ -915,6 +943,261 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           expect(refusedOpens).toEqual([]);
         },
       );
+
+      describe("messages that waited for a running turn", () => {
+        /** More messages of one sender than the admission evidence of one turn can hold. */
+        const MANY = 17;
+        /** As with `logging.audit.executionIdentity`: each message carries proof of its sender. */
+        const audit = createChannelAdmissionAudit({ enabled: true });
+        const ownerRemoved = /revoked: .*Your channel account is no longer listed/u;
+        const times = (senderId: string, count: number) =>
+          Array.from({ length: count }, () => senderId);
+
+        /**
+         * These senders write while someone's turn is running, so the real queue decides who
+         * shares the turn after it. The turn that answers the message numbered `asking` asks for
+         * the wake. Gives back which messages each of the later turns answered.
+         */
+        async function answerAfterTurn(
+          how: (typeof HOW)[number],
+          ownerIds: readonly string[],
+          senderIds: ReadonlyArray<string | undefined>,
+          asking: number,
+          asserted = false,
+        ) {
+          const about = (index: number) => `see to matter number ${index} of them`;
+          const room = await openRoom(ownerIds);
+          gateway!.channelAdmissionAudit = audit;
+          const waiting: Array<Promise<unknown>> = [];
+          const atWork = Promise.withResolvers<void>();
+          const arrived = Promise.withResolvers<void>();
+          duringTurn = () => {
+            duringTurn = undefined;
+            atWork.resolve();
+            return arrived.promise;
+          };
+          const running = inGateway(() => discordMessage(room, "901", "wait for the others"));
+          await atWork.promise;
+          // Sent from outside the running turn, as the Gateway's channels do.
+          for (const [index, senderId] of senderIds.entries()) {
+            waiting.push(
+              senderId === undefined
+                ? inGateway(() => say(`please ${about(index)} later`, "channel", room))
+                : inGateway(() =>
+                    discordMessage(room, senderId, about(index), {}, { asserted, queues: true }),
+                  ),
+            );
+            await sleep(60);
+          }
+          whenAsked = (prompt) => {
+            answer = "";
+            if (prompt.includes(about(asking))) {
+              nextTurnAsks(how);
+            }
+          };
+          arrived.resolve();
+          await running;
+          await Promise.all(waiting);
+          await vi.waitFor(
+            () => {
+              for (const index of senderIds.keys()) {
+                expect(prompts.join("\n")).toContain(about(index));
+              }
+            },
+            { timeout: 20_000 },
+          );
+          await turnEnded();
+          await vi.waitFor(
+            () => expect(getSessionControllerOperation(sessionKey)).toBeUndefined(),
+            {
+              timeout: 20_000,
+            },
+          );
+          whenAsked = undefined;
+          electInTurn = undefined;
+          answer = "";
+          return prompts
+            .slice(1)
+            .map((prompt) =>
+              [...senderIds.keys()].filter((index) => prompt.includes(about(index))),
+            );
+        }
+        const all = (count: number) => [Array.from({ length: count }, (_, index) => index)];
+
+        /** Who writes, who asks, which turns that makes, and how the wake then ends. */
+        const WAITED: Record<
+          string,
+          {
+            owners?: string[];
+            senders: Array<string | undefined>;
+            asking: number;
+            /** The channel only asserts who writes; the owner then has no authority of their own. */
+            asserted?: true;
+            turns: number[][];
+            remove?: true;
+            ends: Ran | Ended;
+          }
+        > = {
+          "an owner who wrote before someone else, and is then removed": {
+            senders: ["900", "902"],
+            asking: 0,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an owner who wrote after someone else, and is then removed": {
+            senders: ["902", "900"],
+            asking: 1,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an owner who wrote beside someone else": {
+            senders: ["900", "902"],
+            asking: 0,
+            turns: [[0], [1]],
+            ends: { as: "the Discord owner" },
+          },
+          "someone who wrote beside an owner who is then removed": {
+            senders: ["900", "902"],
+            asking: 1,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { as: "nobody" },
+          },
+          "one of two people who own nothing": {
+            senders: ["902", "901"],
+            asking: 1,
+            turns: [[0], [1]],
+            ends: { as: "nobody" },
+          },
+          "one of two owners who are then removed": {
+            owners: ["900", "902"],
+            senders: ["900", "902"],
+            asking: 1,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an unknown sender beside an owner": {
+            senders: ["900", undefined],
+            asking: 1,
+            turns: [[0], [1]],
+            ends: { refused: ORIGIN_UNKNOWN },
+          },
+          "an owner who wrote twice, and is then removed": {
+            senders: times("900", 2),
+            asking: 0,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an asserted owner who wrote beside someone else, and is then removed": {
+            senders: ["900", "902"],
+            asking: 0,
+            asserted: true,
+            turns: [[0], [1]],
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an asserted owner who wrote twice, and is then removed": {
+            senders: times("900", 2),
+            asking: 0,
+            asserted: true,
+            turns: all(2),
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an asserted owner who wrote many times, and is then removed": {
+            senders: times("900", MANY),
+            asking: 0,
+            asserted: true,
+            turns: all(MANY),
+            remove: true,
+            ends: { refused: ownerRemoved },
+          },
+          "an asserted owner who wrote many times": {
+            senders: times("900", MANY),
+            asking: 0,
+            asserted: true,
+            turns: all(MANY),
+            ends: { as: "nobody" },
+          },
+          "someone who owns nothing and wrote many times": {
+            senders: times("902", MANY),
+            asking: 0,
+            turns: all(MANY),
+            ends: { as: "nobody" },
+          },
+        };
+        it.for(
+          Object.keys(WAITED).flatMap((who) =>
+            HOW.flatMap((how) => RESTART.map((when) => [who, how, when] as const)),
+          ),
+        )("decides the wake of %s, asked with %s, %s", async ([who, how, when]) => {
+          const {
+            owners: ownerIds = ["900"],
+            senders,
+            asking,
+            asserted,
+            turns,
+            remove,
+            ends,
+          } = WAITED[who]!;
+          await openSession("channel");
+          askedDelaySeconds = when === "after a restart" ? LONG_DELAY : 5;
+          expect(await answerAfterTurn(how, ownerIds, senders, asking, asserted)).toEqual(turns);
+          const before = prompts.length;
+          if (when === "after a restart") {
+            killGateway();
+          }
+          if (remove) {
+            setRuntimeConfigSnapshot(config);
+          }
+          await expectEnds(ends, when, before);
+        });
+
+        it.for(HOW)(
+          "keeps the next hop tied to an owner who wrote many times, asked with %s",
+          async (how) => {
+            await openSession("channel");
+            await answerAfterTurn(how, ["900"], times("900", MANY), 0, true);
+            const current = getRuntimeConfigSnapshot()!;
+            killGateway();
+            await makeDue();
+            nextTurnAsks(how);
+            const before = prompts.length;
+            expect(await startGateway(() => current)).toMatchObject({ dispatched: 1, failed: 0 });
+            electInTurn = undefined;
+            answer = "";
+            expect(prompts).toHaveLength(before + 1);
+            expect(owners.at(-1) === true).toBe(false);
+            const next = (await works()).filter((saved) => saved.status === "queued");
+            expect(next).toHaveLength(1);
+            killGateway();
+            setRuntimeConfigSnapshot(config);
+            await rewriteSaved(next[0]!, (state) => ({ ...state, dueAt: Date.now() }));
+            expect(await startGateway()).toMatchObject({ dispatched: 0 });
+            expect(prompts).toHaveLength(before + 1);
+            const ended = (await works()).find((saved) => saved.recordId === next[0]!.recordId);
+            expect(ended?.failureReason).toMatch(ownerRemoved);
+            expect(await owedNotices()).toHaveLength(1);
+          },
+        );
+
+        it("keeps the delegate of such a wake tied to the owner", async () => {
+          await openSession("channel");
+          await answerAfterTurn("the tool", ["900"], times("900", MANY), 0, true);
+          const current = getRuntimeConfigSnapshot()!;
+          killGateway();
+          await makeDue();
+          delegateInTurn = "check the sources";
+          expect(await startGateway(() => current)).toMatchObject({ dispatched: 1, failed: 0 });
+          const saved = (await delegates())[0]?.stateJson;
+          expect(saved).toContain('"kind":"start-only"');
+          expect(saved).toContain('"senderId":"900"');
+        });
+      });
 
       const LOST = [
         ["whose sign-in was invalidated", { invalidated: true }],
