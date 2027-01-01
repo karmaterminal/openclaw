@@ -236,6 +236,35 @@ describe("server-runtime-services", () => {
     },
   );
 
+  it.each(["finishes", "fails once", "hangs"] as const)(
+    "reports held deliveries once when the first recovery pass %s",
+    async (first) => {
+      vi.useFakeTimers();
+      const pass = hold();
+      hoisted.recoverPendingDeliveries.mockImplementationOnce(async () => {
+        await pass.promise;
+        return { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0, held: 1 };
+      });
+      activateScheduledServicesForTest();
+      await vi.dynamicImportSettled();
+      expect(hoisted.recoverPendingDeliveries).toHaveBeenCalledOnce();
+      expect(hoisted.logHeldDeliveries, "before the pass is over").not.toHaveBeenCalled();
+      if (first === "finishes") {
+        pass.resolve();
+      } else if (first === "fails once") {
+        pass.reject(new Error("store busy"));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(hoisted.logHeldDeliveries, "the pass must run again").not.toHaveBeenCalled();
+      }
+      await vi.advanceTimersByTimeAsync(first === "hangs" ? 120_000 : 10_000);
+      await vi.dynamicImportSettled();
+      expect(hoisted.logHeldDeliveries).toHaveBeenCalledOnce();
+      pass.resolve();
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(hoisted.logHeldDeliveries).toHaveBeenCalledOnce();
+    },
+  );
+
   it("warns but holds shutdown until outbound recovery settles", async () => {
     vi.useFakeTimers();
     const drain = hold();

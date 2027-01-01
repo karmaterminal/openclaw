@@ -9,6 +9,7 @@ import {
 import { isPostgresSqlConnection, type EngineConnection } from "../sql-connection.js";
 import { HELD_QUEUE_NAMES } from "./delivery-queue-storage.kernel.js";
 import type { HeldDelivery, HeldDeliveryBacklog } from "./held-deliveries.types.js";
+import { describeHeldDeliveryReason } from "./held-delivery-reason.js";
 import { countOutboundMedia } from "./reply-payload-parts.js";
 
 const heldRows = (database: EngineConnection) =>
@@ -107,8 +108,6 @@ function listHeld(database: EngineConnection, limit: number): HeldDelivery[] {
     const owner = asNullableRecord(entry.deliveryCompletion);
     const payloads = readPayloads(entry);
     const attempts = row.retry_count;
-    const reason = text(row.last_error, entry.lastError);
-    const recipient = text(entry.to);
     return {
       id: row.id,
       queue: row.queue_name,
@@ -118,7 +117,7 @@ function listHeld(database: EngineConnection, limit: number): HeldDelivery[] {
       sessionKey: text(row.session_key, session?.key, generation?.sessionKey, owner?.sessionKey),
       queuedAt: row.enqueued_at,
       heldAt: typeof entry.unresolvedAt === "number" ? entry.unresolvedAt : undefined,
-      reason: recipient ? reason?.replaceAll(recipient, "[recipient]") : reason,
+      reason: describeHeldDeliveryReason(text(row.last_error, entry.lastError)),
       attempts:
         typeof entry.attemptCount === "number" ? Math.max(entry.attemptCount, attempts) : attempts,
       payloadCount: payloads?.length,

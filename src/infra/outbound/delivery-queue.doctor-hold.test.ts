@@ -39,6 +39,7 @@ import { resetDatabaseEngineSelectionForTest } from "../database-engine/context.
 import { upsertDeliveryQueueEntryInDatabase } from "../delivery-queue-sqlite.kernel.js";
 import * as workerStore from "../delivery-queue-worker-store.js";
 import { drainSystemEvents, resetSystemEventsForTest } from "../system-events.js";
+import { deliverOutboundPayloadsInternal } from "./deliver.js";
 import { settleDurableDelivery, settlePendingFinalDelivery } from "./delivery-completion.js";
 import {
   LEGACY_OUTBOUND_DELIVERY_QUEUE_NAME,
@@ -383,7 +384,7 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
         id: "interrupted",
         queue: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
         channel: "matrix",
-        reason: expect.stringContaining(interrupted),
+        reason: "preparation was interrupted before any send",
         heldAt: expect.any(Number),
         attempts: 0,
         payloadCount: 2,
@@ -394,7 +395,7 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
         queue: OUTBOUND_DELIVERY_QUEUE_NAME,
         channel: "matrix",
         sessionKey,
-        reason: expect.stringContaining("delivery owner reports unknown"),
+        reason: "its owner already recorded an unknown outcome",
         heldAt: expect.any(Number),
         payloadCount: 2,
         attachmentCount: 0,
@@ -464,6 +465,45 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
         expect(await owner.state()).toBe(owner.delivered);
       },
     );
+
+    it("refuses to reuse a row whose owner knows its send is uncertain", async () => {
+      const owner = await seedOwner(ownerKind, "unknown");
+      assert(owner.completion);
+      const id = await seedUnmarked("in the current queue", owner.completion);
+      const sent: string[] = [];
+      const plugin = createOutboundTestPlugin({
+        id: "matrix",
+        outbound: {
+          deliveryMode: "direct",
+          sendText: async ({ text }) => {
+            sent.push(text);
+            return { channel: "matrix", messageId: "again" };
+          },
+        },
+      });
+      setActivePluginRegistry(createTestRegistry([{ pluginId: "matrix", source: "test", plugin }]));
+      const before = readRow(id);
+      const outcome = await deliverOutboundPayloadsInternal({
+        cfg: {},
+        channel: "matrix",
+        to: "!synthetic:example",
+        payloads: [{ text: "synthetic ordinary" }, { text: "second part" }],
+        deliveryIntentId: id,
+        reusePendingDeliveryIntent: true,
+        deliveryCompletion: owner.completion,
+        deliveryQueueStateDir: tmpDir(),
+        queuePolicy: "required",
+      }).then(
+        () => "accepted",
+        (error: unknown) => String(error),
+      );
+      expect({ sent, row: readRows().find((row) => row.id === id) }).toEqual({
+        sent: [],
+        row: before,
+      });
+      expect(outcome).toContain("earlier send is uncertain");
+      expect(await owner.state()).toBe("unknown");
+    });
 
     it("keeps a confirmed send confirmed, and the Gateway tells the owner", async () => {
       const owner = await seedOwner(ownerKind);

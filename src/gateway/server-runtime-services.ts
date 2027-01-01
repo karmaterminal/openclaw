@@ -251,6 +251,8 @@ export function scheduleGatewayPostReadyMaintenance(params: {
 }
 
 const RECOVERY_SHUTDOWN_STILL_PENDING_WARN_MS = 5_000;
+/** A first pass has a 60 s budget, but one hanging send can outlast it. */
+const HELD_DELIVERY_REPORT_DEADLINE_MS = 120_000;
 
 function startPendingOutboundDeliveryRecovery(params: {
   scheduler: GatewayScheduler;
@@ -265,6 +267,27 @@ function startPendingOutboundDeliveryRecovery(params: {
   let inFlight: Promise<void> | null = null;
   let stopPromise: Promise<void> | null = null;
   let logRecovery: ReturnType<GatewayRuntimeServiceLogger["child"]> | undefined;
+  let heldReport: Promise<void> | undefined;
+
+  // The first pass can put deliveries on hold, so the one line per start follows it.
+  const reportHeldDeliveries = async () => {
+    if (signal.aborted) {
+      return;
+    }
+    heldReport ??= import("./held-delivery-notice.js")
+      .then(({ logHeldDeliveries }) =>
+        logHeldDeliveries((logRecovery ??= params.log.child("delivery-recovery"))),
+      )
+      .catch((err: unknown) => {
+        params.log.error(`Held deliveries could not be reported: ${String(err)}`);
+      });
+    await heldReport;
+  };
+  scheduler.schedule({
+    id: "delivery:held-report",
+    delayMs: HELD_DELIVERY_REPORT_DEADLINE_MS,
+    run: reportHeldDeliveries,
+  });
 
   const recover = (): Promise<void> | undefined => {
     if (signal.aborted || inFlight) {
@@ -382,12 +405,14 @@ function startPendingOutboundDeliveryRecovery(params: {
       pending = true;
       params.log.error(`Delivery recovery failed: ${String(err)}`);
     });
-    const settled: Promise<void> = recovery.finally(() => {
-      inFlight = null;
-      if (pending) {
-        schedule();
-      }
-    });
+    const settled: Promise<void> = recovery
+      .then(() => (initialPass ? undefined : reportHeldDeliveries()))
+      .finally(() => {
+        inFlight = null;
+        if (pending) {
+          schedule();
+        }
+      });
     inFlight = settled;
     return settled;
   };

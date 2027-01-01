@@ -31,7 +31,7 @@ export async function channelsHeldDeliveriesListCommand(options: {
   for (const entry of deliveries) {
     const channel = [entry.channel ?? "unknown", entry.accountId].filter(Boolean).join("/");
     defaultRuntime.log(
-      terminalText`- ${entry.id}: ${entry.reason ?? "no reason recorded"}; queue=${entry.queue}; channel=${channel}; agent=${entry.agentId ?? "unknown"}; session=${entry.sessionKey ?? "none"}; attempts=${entry.attempts}; payloads=${entry.payloadCount ?? "unknown"}; attachments=${entry.attachmentCount ?? "unknown"}; queued ${ago(entry.queuedAt)}; held ${entry.heldAt === undefined ? "at an unknown time" : ago(entry.heldAt)}`,
+      terminalText`- ${entry.id}: ${entry.reason}; queue=${entry.queue}; channel=${channel}; agent=${entry.agentId ?? "unknown"}; session=${entry.sessionKey ?? "none"}; attempts=${entry.attempts}; payloads=${entry.payloadCount ?? "unknown"}; attachments=${entry.attachmentCount ?? "unknown"}; queued ${ago(entry.queuedAt)}; held ${entry.heldAt === undefined ? "at an unknown time" : ago(entry.heldAt)}`,
     );
   }
   if (deliveries.length < total) {

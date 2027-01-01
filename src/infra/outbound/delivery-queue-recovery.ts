@@ -108,6 +108,7 @@ import {
 } from "./delivery-queue-storage.js";
 import { commitRecoveredVisibleMessages } from "./delivery-queue-transcript.js";
 import { hasActiveDeliveryOwner, type DeliveryFailureSettlement } from "./delivery-queue-types.js";
+import { describeHeldDeliveryReason } from "./held-delivery-reason.js";
 import { createOutboundMessageSentEmitter, type MessageSentEvent } from "./message-sent-hook.js";
 import {
   completedOutboundAuditTerminals,
@@ -406,7 +407,7 @@ async function writeUnresolvedSendHold(
   if (!held) {
     return "already-gone";
   }
-  log.warn(`Delivery entry ${entry.id} held unresolved: ${reason}`);
+  log.warn(`Delivery entry ${entry.id} held unresolved: ${describeHeldDeliveryReason(reason)}`);
   await emitHeldDeliveryAudits({ cfg: opts.cfg, log, stateDir, id: entry.id }, stateContext);
   return "unresolved";
 }
@@ -782,7 +783,7 @@ async function drainQueuedEntry(
       }
     }
     if (decision.status === "defer-lookup") {
-      opts.onFailed?.(entry, decision.reason);
+      opts.onFailed?.(entry, describeHeldDeliveryReason(decision.reason));
       return recordRecoveryFailure(owner, decision.reason, deferDeliveryReconciliation);
     }
     return holdUnresolvedSend(opts, stateContext, decision.reason);

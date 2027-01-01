@@ -39,6 +39,7 @@ import {
   type LegacyQueuedDeliveryPreparation,
   type QueuedDelivery,
 } from "./delivery-queue-storage.js";
+import { describeHeldDeliveryReason } from "./held-delivery-reason.js";
 import { uniformOutboundAuditTerminals } from "./outbound-audit.js";
 import {
   preparedOutboundPayloads,
@@ -153,7 +154,7 @@ function holdLegacyPreparation(params: {
   }
   held[params.neverStarted ? "interruptedPreparation" : "uncertainSend"] += 1;
   held.oldestEnqueuedAt = Math.min(held.oldestEnqueuedAt ?? entry.enqueuedAt, entry.enqueuedAt);
-  log.info(`Legacy delivery ${entry.id} held: ${params.reason}`);
+  log.info(`Legacy delivery ${entry.id} held: ${describeHeldDeliveryReason(params.reason)}`);
 }
 
 async function prepareLegacyEntryCheckpoint(params: {
@@ -195,7 +196,9 @@ async function prepareLegacyEntryCheckpoint(params: {
         replacementEntry: retry,
         stateDir: params.stateDir,
       });
-      params.log.warn(`Legacy delivery ${params.entry.id} lookup deferred: ${decision.reason}`);
+      params.log.warn(
+        `Legacy delivery ${params.entry.id} lookup deferred: ${describeHeldDeliveryReason(decision.reason)}`,
+      );
       return "skipped";
     }
     // Recovery needs the prepared batch to prove a cron receipt, which a reconciled row lacks.
