@@ -10,7 +10,8 @@ export type HeldDelivery = {
   sessionKey?: string;
   queuedAt: number;
   heldAt?: number;
-  reason?: string;
+  /** A fixed label. The recorded error can repeat the message, so it stays in the store. */
+  reason: string;
   attempts: number;
   payloadCount?: number;
   attachmentCount?: number;

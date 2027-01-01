@@ -85,6 +85,14 @@ const completion = {
 };
 const ambiguous = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
 const LONG_AGO = 1;
+/** An adapter error that repeats the reply and its recipient. */
+const LEAK = `400: cannot send "synthetic text" to ${route.to}`;
+
+function expectNoLeak(log: ReturnType<typeof createRecoveryLog>) {
+  const lines = [log.info, log.warn, log.error].flatMap((write) => write.mock.calls.flat());
+  expect(lines.join("\n")).not.toMatch(/synthetic text|synthetic-recipient|cannot send/);
+  return lines;
+}
 
 function withDatabase<T>(stateDir: string, run: (database: OpenClawStateDatabase) => T): T {
   const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
@@ -311,6 +319,27 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     expect(finished, "after later recoveries and a restart").toEqual(expected);
     expect(owner.settle).toHaveBeenCalledOnce();
     expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("logs a fixed reason for a hold or a later lookup, and keeps the full error", async () => {
+    reconcileWith(
+      { status: "unresolved", retryable: true, error: LEAK },
+      { status: "unresolved", error: LEAK },
+    );
+    const { id } = await enqueueUncertain("send_attempt_started");
+    const waiting = expectNoLeak((await recover()).log);
+    expect(readRow(tmpDir(), id)).toMatchObject({ status: "pending" });
+    expect(waiting).toContainEqual(expect.stringContaining(`${id}: the channel could not say`));
+
+    patchRow(tmpDir(), id, { lastAttemptAt: LONG_AGO });
+    const held = expectNoLeak((await recover()).log);
+    expect(held).toContainEqual(
+      `Delivery entry ${id} held unresolved: the channel could not say whether it arrived`,
+    );
+    expect(readRow(tmpDir(), id)).toMatchObject({
+      status: "held",
+      entry: { lastError: expect.stringContaining(LEAK) },
+    });
   });
 
   it("audits the confirmed part as sent with its message id", async () => {
@@ -817,6 +846,27 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
       writeLegacy(LEGACY_OUTBOUND_DELIVERY_QUEUE_NAME, entry);
       return payloads;
     }
+
+    it("logs a fixed reason for a legacy hold or a later lookup", async () => {
+      reconcileWith(
+        { status: "unresolved", retryable: true, error: LEAK },
+        { status: "unresolved", error: LEAK },
+      );
+      seedLegacy("legacy-leak", "send_attempt_started");
+      const waiting = expectNoLeak((await migrate()).log);
+      expect(waiting).toContain(
+        "Legacy delivery legacy-leak lookup deferred: the channel could not say whether it arrived",
+      );
+      vi.useFakeTimers({ now: Date.now() + 3_600_000, toFake: ["Date"] });
+      try {
+        const held = expectNoLeak((await migrate()).log);
+        expect(held).toContain(
+          "Legacy delivery legacy-leak held: the channel could not say whether it arrived",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     // Doctor is the only caller, and it owns database maintenance while it migrates.
     async function migrate(hookRunner?: HookRunner) {

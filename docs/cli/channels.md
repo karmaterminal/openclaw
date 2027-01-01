@@ -87,7 +87,7 @@ openclaw channels held-deliveries list
 openclaw channels held-deliveries list --limit 250 --json
 ```
 
-The list shows each delivery's ID, queue, channel, agent, session, reason, attempts, number of payloads and attachments, and when it was queued and held. It never shows the message text, and it has no recipient field. A session key can contain a chat ID.
+The list shows each delivery's ID, queue, channel, agent, session, reason, attempts, number of payloads and attachments, and when it was queued and held. It never shows the message text or the recipient. The reason is a fixed description: an error from the channel can repeat the message, so its full text stays in the store. A session key can contain a chat ID.
 
 The command only reads the local store. It works while the Gateway is running or stopped, runs no migration, and sends nothing. It returns at most 100 deliveries by default, oldest first; raise `--limit` to see more.
 
