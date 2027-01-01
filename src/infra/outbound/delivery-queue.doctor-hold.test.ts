@@ -12,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { onTrustedMessageAuditEvent } from "../../audit/message-audit-events.js";
 import type { ReplyPayload } from "../../auto-reply/reply-payload.js";
 import { beginDoctorMaintenance } from "../../commands/doctor-maintenance.js";
 import { migrateDoctorDeliveryQueues } from "../../commands/doctor-outbound-delivery.js";
@@ -287,14 +288,14 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
     return { log, sent, summary };
   }
 
-  /** The Gateway stores the owner's result, then cannot clear the mark. */
-  function failNextClear() {
+  /** The Gateway has the owner's result, then cannot write it to the row. */
+  function failNext(operation: "deliveryQueue.replaceHeldEntry" | "deliveryQueue.completeHeld") {
     const execute = workerStore.executeDeliveryQueueOperation;
     let failures = 0;
     vi.spyOn(workerStore, "executeDeliveryQueueOperation").mockImplementation((async (
       ...args: Parameters<typeof execute>
     ) => {
-      if (failures === 0 && args[2].type === "deliveryQueue.replaceHeldEntry") {
+      if (failures === 0 && args[2].type === operation) {
         failures += 1;
         throw new Error("disk full");
       }
@@ -434,6 +435,30 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
       },
     );
 
+    it("audits a delivery that the owner knows arrived only as sent", async () => {
+      const owner = await seedOwner(ownerKind, "delivered");
+      seedRow("started", owner.completion);
+      await doctor();
+      const outcomes: string[] = [];
+      const unsubscribe = onTrustedMessageAuditEvent((event) => {
+        if (event.action === "message.outbound.finished") {
+          outcomes.push(event.outcome);
+        }
+      });
+      try {
+        const failures = failNext("deliveryQueue.completeHeld");
+        await gatewayRecovery();
+        expect(failures()).toBe(1);
+        expect(readRow("started").status).toBe("held");
+        expect(outcomes).toEqual([]);
+        await gatewayRecovery();
+        expect(readRow("started").status).toBe("completed");
+        expect(outcomes).toEqual(["sent", "sent"]);
+      } finally {
+        unsubscribe();
+      }
+    });
+
     it.each([
       { stop: "the same Gateway", read: true, repeats: true },
       { stop: "the same Gateway", read: false, repeats: false },
@@ -445,7 +470,7 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
         const owner = await seedOwner(ownerKind);
         const payloads = seedRow("interrupted", owner.completion);
         await doctor();
-        const failures = failNextClear();
+        const failures = failNext("deliveryQueue.replaceHeldEntry");
         const first = await gatewayRecovery();
         expect(failures()).toBe(1);
         expect(first.sent).toEqual([]);
