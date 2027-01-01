@@ -125,10 +125,11 @@ describe("Gateway send through Discord's default request scheduler", () => {
               { status: 429, headers: { "retry-after": "0.1" } },
             );
           });
-          const terminalOutcomes: string[] = [];
+          // No ledger stores the event here, so recovery repeats it under the same source id.
+          const terminalOutcomes = new Map<string | undefined, string>();
           const unsubscribe = onTrustedMessageAuditEvent((event) => {
             if (event.action === "message.outbound.finished") {
-              terminalOutcomes.push(event.outcome);
+              terminalOutcomes.set(event.sourceId, event.outcome);
             }
           });
           const request = fixture.send();
@@ -185,7 +186,7 @@ describe("Gateway send through Discord's default request scheduler", () => {
               });
               expect(recovery).toMatchObject({ deferredBackoff: 0, skippedMaxRetries: 0 });
               if (unfinished && !unfinished.settlement) {
-                expect(recovery.recovered + recovery.failed).toBe(1);
+                expect(recovery).toMatchObject({ recovered: 0, failed: 0, held: 1 });
               }
               closeOpenClawStateDatabaseForTest();
               expect(await loadUnfinishedDelivery(intent.id, testState.stateDir)).toBeNull();
@@ -194,9 +195,8 @@ describe("Gateway send through Discord's default request scheduler", () => {
                 intent.id,
                 testState.stateDir,
               );
-              expect([undefined, "failed"]).toContain(finalStatus);
-              expect(terminalOutcomes).toHaveLength(1);
-              expect(terminalOutcomes).not.toContain("sent");
+              expect(finalStatus).toBe("held");
+              expect([...terminalOutcomes.values()]).toEqual(["unknown"]);
               expect(
                 fixture.httpRequests
                   .slice(beforeRecovery)

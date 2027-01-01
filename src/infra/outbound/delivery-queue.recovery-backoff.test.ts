@@ -345,7 +345,11 @@ describe("outbound delivery recovery retry backoff", () => {
       recoveryState: "send_attempt_started",
     });
     expect(deliver).toHaveBeenCalledOnce();
-    expect(readQueueStatus(stateDir, id)).toBe("failed");
+    expect(readQueueStatus(stateDir, id)).toBe("held");
+    expect(readQueuedEntry(stateDir, id)).toMatchObject({
+      recoveryState: "unknown_after_send",
+      preparedBatch: { entries: [{ payload: { text: "report" } }] },
+    });
   });
 
   it("keeps the attempt limit once a later failure is not proven unsent", async () => {

@@ -185,7 +185,7 @@ describe("queued cancellation during adapter preparation", () => {
   );
 
   it.each(["retired", "unavailable"] as const)(
-    "keeps an unconfirmed final ambiguous after a refused retry (%s)",
+    "holds an unconfirmed final without trying the send again (%s)",
     async (reason) => {
       const adapter = adapterFixture();
       adapter.releasePreparation();
@@ -205,15 +205,20 @@ describe("queued cancellation during adapter preparation", () => {
           cause: new Error("not dispatched"),
         }),
       );
+      let id = "";
       const { outcome } = start({
         retryAmbiguousFinalText: true,
         deliveryRetryOwner: "caller",
         assertDirectAdapterHandoff: assertCurrent,
         onPlatformSendDispatch: async () => assertCurrent(),
+        onDeliveryIntent: (intent) => {
+          id = intent.id;
+        },
       });
       const failure = await outcome;
-      expect(adapter.send).toHaveBeenCalledTimes(reason === "retired" ? 1 : 2);
-      expect(await pendingDeliveries()).toEqual([]);
+      await recover();
+      expect(adapter.send).toHaveBeenCalledOnce();
+      expect(getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, id, stateDir)).toBe("held");
       expect(failure).toMatchObject({ sentBeforeError: true, queueCustody: "released" });
       expect(isDeliveryRecoveryOwnedRetry(failure)).toBe(false);
       expect(terminals).toEqual(["unknown"]);
@@ -252,7 +257,7 @@ describe("queued cancellation during adapter preparation", () => {
     },
   );
 
-  it("keeps the original send unknown when a live final retry is refused", async () => {
+  it("keeps the original send unknown, and never reaches a retry of a live final", async () => {
     const adapter = adapterFixture();
     adapter.releasePreparation();
     adapter.releaseProvider();
@@ -276,8 +281,9 @@ describe("queued cancellation during adapter preparation", () => {
         assertDirectAdapterHandoff: assertCurrent,
         onPlatformSendDispatch: async () => assertCurrent(),
       }),
-    ).rejects.toThrow("reply retired");
-    expect(adapter.send).toHaveBeenCalledTimes(2);
+    ).rejects.toThrow("read ECONNRESET");
+    expect(adapter.send).toHaveBeenCalledOnce();
+    expect(caller.signal.aborted).toBe(false);
     expect(terminals).toEqual(["unknown"]);
   });
 

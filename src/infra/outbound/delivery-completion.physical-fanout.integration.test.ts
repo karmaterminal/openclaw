@@ -15,7 +15,11 @@ import {
   registerMatrix,
   seedDeliverySession,
 } from "./delivery-completion.shard-test-support.js";
-import { loadPendingDeliveries } from "./delivery-queue.test-helpers.js";
+import {
+  loadPendingDeliveries,
+  readQueuedEntry,
+  readQueueStatus,
+} from "./delivery-queue.test-helpers.js";
 
 const fixtures = installRecoveryHooks(false);
 const deliverOutboundPayloads = fixtures.deliver;
@@ -104,21 +108,20 @@ it.each(
     }
     await recover();
     expect(send).toHaveBeenCalledTimes(2);
-    const pending = await loadPendingDeliveries(tmpDir);
+    expect(await loadPendingDeliveries(tmpDir)).toEqual([]);
     if (mode === "recovery" && disposition.startsWith("unidentified")) {
-      expect(pending).toEqual([
-        expect.objectContaining({
-          id: completion.deliveryId,
+      const expectHeld = () => {
+        expect(readQueueStatus(tmpDir, completion.deliveryId)).toBe("held");
+        expect(readQueuedEntry(tmpDir, completion.deliveryId)).toMatchObject({
           recoveryState: "unknown_after_send",
-          retryCount: 1,
-        }),
-      ]);
+          preparedBatch: { entries: [{ payload: { text: "firstlast" } }] },
+        });
+      };
+      expectHeld();
       await drainMatrixReconnect({ deliver: runDelivery, stateDir: tmpDir });
       expect(send).toHaveBeenCalledTimes(2);
-      expect(await loadPendingDeliveries(tmpDir)).toEqual([]);
+      expectHeld();
       expect(readReceipt()).toBeUndefined();
-    } else {
-      expect(pending).toEqual([]);
     }
   },
 );

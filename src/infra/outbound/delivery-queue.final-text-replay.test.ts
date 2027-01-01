@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
-import { PlatformMessageNotDispatchedError } from "./deliver-types.js";
 import { recoverPendingDeliveries, type DeliverFn } from "./delivery-queue-recovery.js";
 import {
   claimDeliveryPlatformSendAttempt,

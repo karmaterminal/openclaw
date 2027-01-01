@@ -9,6 +9,7 @@ import type { InternalSessionEntry } from "../../config/sessions/types.js";
 import { PlatformMessageNotDispatchedError } from "../../infra/outbound/deliver-types.js";
 import { deliverOutboundPayloads } from "../../infra/outbound/deliver.js";
 import { recoverPendingDeliveries } from "../../infra/outbound/delivery-queue-recovery.js";
+import * as queueStorage from "../../infra/outbound/delivery-queue-storage.js";
 import {
   createPendingFinalFixture,
   createRecoveryLog,
@@ -144,7 +145,7 @@ describe("the notice about a final that recovery put on hold", () => {
         }),
       owner: () =>
         (loadSessionEntry(scope) as InternalSessionEntry | undefined)?.pendingFinalDelivery
-          ?.deliveries[0]?.state,
+          ?.deliveries?.[0]?.state,
     };
   }
 
@@ -179,6 +180,21 @@ describe("the notice about a final that recovery put on hold", () => {
       expect(turn.attempts).toHaveLength(2);
       expect([turn.status(0), turn.status(1)]).toEqual(["held", "held"]);
       expect(turn.owner()).toBe("unknown");
+    });
+
+    it("is not sent when the hold cannot be written, and the answer is held later", async () => {
+      const write = vi
+        .spyOn(queueStorage, "holdUnresolvedOutboundDelivery")
+        .mockRejectedValueOnce(new Error("disk full"));
+      const turn = await runTurn(route, (text) => (text === ANSWER ? "uncertain" : undefined));
+      expect(write).toHaveBeenCalledOnce();
+      expect(turn.attempts.map(({ text }) => text)).toEqual([ANSWER]);
+      expect(turn.status(0)).toBe("pending");
+      expect(turn.owner()).toBe("unknown");
+      turn.expireLease(0);
+      expect(await turn.recover()).toMatchObject({ held: 1, recovered: 0 });
+      expect(turn.status(0)).toBe("held");
+      expect(turn.attempts).toHaveLength(1);
     });
 
     it("is not sent while the answer waits to be sent again", async () => {

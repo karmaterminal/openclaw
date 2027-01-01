@@ -220,7 +220,8 @@ describe("drainPendingDeliveriesCore for reconnect", () => {
       await drainAll();
       if (failure === "ambiguous final text") {
         // The uncertain first message is on hold and never sent again, so nothing waits for it.
-        expect(attempts().toSorted()).toEqual([first, correction, independent].toSorted());
+        expect(new Set(attempts())).toEqual(new Set([first, correction, independent]));
+        expect(attempts()).toHaveLength(3);
         expect(attempts().indexOf(first)).toBeLessThan(attempts().indexOf(correction));
         expect(readQueueStatus(tmpDir, first)).toBe("held");
       } else {

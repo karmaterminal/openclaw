@@ -209,7 +209,7 @@ it.each(
         { kind: "text", arrived: "nothing", dropAt: 1, stored: false },
         { kind: "text", arrived: "the message, its answer lost", dropAt: 1, stored: true },
       ] as const
-    ).map((scenario) => ({ ...scenario, keyed })),
+    ).map((scenario) => Object.assign({ keyed }, scenario)),
   ),
 )(
   "sends nothing again when a $kind send stops after $arrived (keyed: $keyed)",

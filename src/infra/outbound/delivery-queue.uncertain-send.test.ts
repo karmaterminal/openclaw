@@ -57,11 +57,16 @@ function expireProducerLease(stateDir: string, id: string) {
   withEngineStoreAdmission(() => {
     const database = openOpenClawStateDatabase(options);
     runOpenClawStateWriteTransaction(
-      (database) =>
-        updateDeliveryQueueEntryInDatabase(database, OUTBOUND_DELIVERY_QUEUE_NAME, id, (entry) => ({
-          ...entry,
-          availableAt: Date.now() - 1,
-        })),
+      (transaction) =>
+        updateDeliveryQueueEntryInDatabase(
+          transaction,
+          OUTBOUND_DELIVERY_QUEUE_NAME,
+          id,
+          (entry) => ({
+            ...entry,
+            availableAt: Date.now() - 1,
+          }),
+        ),
       { ...options, database },
       { operationLabel: "simulate expired delivery producer in test" },
     );
@@ -415,7 +420,7 @@ describe("durable custody when platform arrival is uncertain", () => {
       reason: expect.stringContaining("uncertain"),
     });
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining(id));
-    expect(log.warn.mock.calls.flat().join(" ")).not.toContain(finalPayloads[0].text);
+    expect(log.warn.mock.calls.flat().join(" ")).not.toContain(finalPayloads[0]?.text);
   });
 
   it("reopens directly from the durable hold and retains an old referenced attachment", async () => {

@@ -615,7 +615,9 @@ describe("restart sentinel notice recovery", () => {
       expect(sendBatch).toHaveBeenCalledOnce();
       expect(recover).toHaveBeenCalledTimes(exhaustsBudget ? 44 : 0);
       expect(await queue.loadPendingDelivery(queueId)).toBeNull();
-      expect(queueStatus(queueId)).toBe(outcome === "sent" ? "completed" : "failed");
+      expect(queueStatus(queueId)).toBe(
+        outcome === "sent" ? "completed" : outcome === "ambiguous" ? "held" : "failed",
+      );
       if (outcome === "sent") {
         await vi.waitFor(() => expect(hooks.runMessageSent).toHaveBeenCalledOnce());
         expect(statusesAtHook).toEqual(["completed"]);

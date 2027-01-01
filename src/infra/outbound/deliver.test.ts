@@ -174,6 +174,7 @@ vi.mock("./delivery-queue-storage.js", () => ({
     queueMocks.enqueuePreparedDeliveryOnce(withoutInitialProducerClaim(params), id),
   ackDelivery: ackDeliveryMock,
   failDelivery: async (id: string, error: string) => queueMocks.failDelivery(id, error),
+  deferDeliveryReconciliation: vi.fn(async () => {}),
   failDeliveryAfterPartialSend: vi.fn(async () => {}),
   failDeliveryAfterPlatformSend: async (id: string, error: string) =>
     queueMocks.failDeliveryAfterPlatformSend(id, error),

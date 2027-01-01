@@ -87,8 +87,23 @@ describe("Telegram transcript-backed answer recovery through HTTP", () => {
     return { context, scope, workspace, manager, cfg, dispatch };
   }
 
+  const heldNotice = "I couldn't deliver my reply because of a network problem. Please ask again.";
+
+  const drainQueueLater = async () => {
+    http.respondToCall = undefined;
+    await vi.advanceTimersByTimeAsync(601_000);
+    await drainPendingDeliveries({
+      drainKey: "telegram:later-test",
+      logLabel: "later test drain",
+      stateDir: http.state.stateDir,
+      cfg: { channels: { telegram: { botToken: http.token, apiRoot: http.apiRoot } } },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+      selectEntry: () => ({ match: true, bypassBackoff: true }),
+    });
+  };
+
   it.each([
-    { name: "retries a transcript-correlated final", controls: undefined },
+    { name: "holds an unclear transcript-correlated final", controls: undefined },
     {
       name: "does not replay Telegram controls",
       controls: {
@@ -133,9 +148,7 @@ describe("Telegram transcript-backed answer recovery through HTTP", () => {
         return;
       }
       attempts += 1;
-      if (controls || attempts === 1) {
-        throw Object.assign(new Error("socket closed after request"), { code: "ECONNRESET" });
-      }
+      throw Object.assign(new Error("socket closed after request"), { code: "ECONNRESET" });
     };
     await dispatch(
       async () => {
@@ -143,97 +156,68 @@ describe("Telegram transcript-backed answer recovery through HTTP", () => {
         manager.appendMessage(assistant(recoveredAnswer));
         manager.flushPendingPersistence();
       },
-      { allowErrors: Boolean(controls) },
+      { allowErrors: true },
     );
     expect(modelRuns).toBe(1);
+    expect(attempts).toBe(1);
     if (controls) {
-      expect(attempts).toBe(1);
       expect(sends().some((call) => call.fields.text === recoveredAnswer)).toBe(false);
     } else {
       expect(preparations).toBe(1);
       expect(http.callsFor("sendMessage").map((call) => call.fields.text)).toEqual([
         recoveredAnswer,
-        recoveredAnswer,
+        heldNotice,
       ]);
-      expect(sentTexts()).toEqual([recoveredAnswer]);
-      expect(http.texts()).toEqual([recoveredAnswer]);
+      expect(http.texts()).toEqual([heldNotice]);
+      expect(readQueuedDeliveryEntriesForTest(http.state.stateDir)).toEqual([]);
+      await drainQueueLater();
+      expect(attempts).toBe(1);
     }
   });
 
-  it("replays the saved final through durable custody after its own HTTP deadline", async () => {
+  it("holds the saved final after its own HTTP deadline and tells the person", async () => {
     const { manager, dispatch } = await transcriptCase("deadline-transcript-final");
-    const firstArrived = createDeferred<void>();
-    const firstRelease = createDeferred<void>();
-    void firstRelease.promise.catch(() => undefined);
-    const retryArrived = createDeferred<void>();
-    const retryRelease = createDeferred<void>();
-    const isFinal = (call: { method: string; fields: Record<string, unknown> }) =>
-      call.method === "sendMessage" && call.fields.text === recoveredAnswer;
+    const arrived = createDeferred<void>();
+    const release = createDeferred<void>();
+    void release.promise.catch(() => undefined);
     http.holdNextCall = {
-      predicate: isFinal,
-      arrived: firstArrived,
-      release: firstRelease,
+      predicate: (call) => call.method === "sendMessage" && call.fields.text === recoveredAnswer,
+      arrived,
+      release,
     };
     let modelRuns = 0;
-    const delivering = dispatch(async () => {
-      modelRuns += 1;
-      manager.appendMessage(assistant(recoveredAnswer));
-      manager.flushPendingPersistence();
-    });
+    const delivering = dispatch(
+      async () => {
+        modelRuns += 1;
+        manager.appendMessage(assistant(recoveredAnswer));
+        manager.flushPendingPersistence();
+      },
+      { allowErrors: true },
+    );
     const settledTooSoon = delivering.then(() => {
-      throw new Error("final caller settled before saved-final recovery");
+      throw new Error("final caller settled before its own HTTP deadline");
     });
     void settledTooSoon.catch(() => undefined);
     try {
-      await Promise.race([firstArrived.promise, settledTooSoon]);
+      await Promise.race([arrived.promise, settledTooSoon]);
       expect(readQueuedDeliveryEntriesForTest(http.state.stateDir)).toMatchObject([
         { retryAmbiguousFinalText: true, attemptCount: 1 },
       ]);
-      http.holdNextCall = {
-        predicate: isFinal,
-        arrived: retryArrived,
-        release: retryRelease,
-      };
       await vi.advanceTimersByTimeAsync(60_000);
-      await Promise.race([retryArrived.promise, settledTooSoon]);
-      firstRelease.reject(new Error("discard the expired response"));
-      expect(readQueuedDeliveryEntriesForTest(http.state.stateDir)).toMatchObject([
-        {
-          retryAmbiguousFinalText: true,
-          ambiguousTransportError: true,
-          attemptCount: 2,
-          maxRetries: 2,
-        },
-      ]);
-      expect(modelRuns).toBe(1);
-      expect(http.callsFor("sendMessage").map((call) => call.fields.text)).toEqual([
-        recoveredAnswer,
-        recoveredAnswer,
-      ]);
-      retryRelease.resolve();
+      release.reject(new Error("discard the expired response"));
       await delivering;
+      const attempted = () => http.callsFor("sendMessage").map((call) => call.fields.text);
+      expect(modelRuns).toBe(1);
+      expect(attempted()).toEqual([recoveredAnswer, heldNotice]);
+      expect(http.texts()).toEqual([heldNotice]);
       expect(readQueuedDeliveryEntriesForTest(http.state.stateDir)).toEqual([]);
-      expect(sentTexts()).toEqual([recoveredAnswer]);
-      expect(http.texts()).toEqual([recoveredAnswer]);
+      await drainQueueLater();
+      expect(attempted()).toEqual([recoveredAnswer, heldNotice]);
     } finally {
-      firstRelease.reject(new Error("discard the expired response"));
-      retryRelease.resolve();
+      release.reject(new Error("discard the expired response"));
       await delivering.catch(() => undefined);
     }
   });
-
-  const drainQueueLater = async () => {
-    http.respondToCall = undefined;
-    await vi.advanceTimersByTimeAsync(601_000);
-    await drainPendingDeliveries({
-      drainKey: "telegram:later-test",
-      logLabel: "later test drain",
-      stateDir: http.state.stateDir,
-      cfg: { channels: { telegram: { botToken: http.token, apiRoot: http.apiRoot } } },
-      log: { info: () => {}, warn: () => {}, error: () => {} },
-      selectEntry: () => ({ match: true, bypassBackoff: true }),
-    });
-  };
 
   it("keeps a flood-refused final queued for recovery without a resend notice", async () => {
     const { manager, dispatch } = await transcriptCase("flood-refused-final");
