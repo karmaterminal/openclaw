@@ -704,7 +704,11 @@ function notifySessionControllerSourceAbandonment(
 export function completeSessionControllerSourceLifecycle(
   run: Pick<FollowupRun, "turnAdoptionLifecycle" | "controllerInput" | "controllerClaim">,
   state: SessionControllerSourceCustody,
-  disposition?: "consumed" | "backpressure" | { kind: "dropped"; reason: FollowupQueueDisposition },
+  disposition?:
+    | "consumed"
+    | "returned"
+    | "backpressure"
+    | { kind: "dropped"; reason: FollowupQueueDisposition },
 ): void {
   if (state.completed) {
     return;
@@ -715,6 +719,9 @@ export function completeSessionControllerSourceLifecycle(
   }
   state.stopHeartbeat?.();
   const finish = (): void | Promise<void> => {
+    if (disposition === "returned") {
+      return;
+    }
     const settle = () => run.turnAdoptionLifecycle?.onSettled?.();
     const afterFailure = (error: unknown): void | Promise<void> => {
       const pending = settle();

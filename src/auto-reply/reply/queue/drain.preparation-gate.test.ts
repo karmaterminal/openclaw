@@ -12,11 +12,17 @@ import type { FollowupRun } from "./types.js";
 
 installQueueRuntimeErrorSilencer();
 
-function gatedRun(prompt: string, markPreparing: () => Promise<boolean>, needsIsolation = false) {
+function gatedRun(
+  prompt: string,
+  markPreparing: () => Promise<boolean>,
+  needsIsolation = false,
+  yieldClaim = vi.fn(async () => true),
+) {
   const lifecycle = {
     onAdopted: vi.fn(),
     onAbandoned: vi.fn(),
-    queuedPreparation: { markPreparing, needsIsolation },
+    onSettled: vi.fn(),
+    queuedPreparation: { markPreparing, needsIsolation, yieldClaim },
   };
   return { run: createRun({ prompt, turnAdoptionLifecycle: lifecycle }), lifecycle };
 }
@@ -76,28 +82,58 @@ describe("queued preparation gate", () => {
   });
 
   it.each(["stale", "uncertain"] as const)(
-    "does not prepare a batch when a source write is %s",
+    "returns all previously marked sources without preparing a batch when a write is %s",
     async (failure) => {
       const q = createQueueCase();
       const first = gatedRun("first", async () => true);
+      const second = gatedRun("second", async () => true);
       const last = gatedRun("last", async () => {
         if (failure === "uncertain") {
           throw new Error("write outcome unknown");
         }
         return false;
       });
-      expect(q.add(first.run)).toBe(true);
-      expect(q.add(last.run)).toBe(true);
+      for (const { run } of [first, second, last]) {
+        expect(q.add(run)).toBe(true);
+      }
       const readPrompt = vi.fn(() => "first");
       Object.defineProperty(first.run, "prompt", { get: readPrompt });
-      const readsAtAbandonment: number[] = [];
-      last.lifecycle.onAbandoned.mockImplementation(() => {
-        readsAtAbandonment.push(readPrompt.mock.calls.length);
-      });
+      await drain(q.key, [first.run, second.run, last.run], q.runFollowup);
+      expect(readPrompt).not.toHaveBeenCalled();
+      expect(q.calls).toEqual([]);
+      expect(last.lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
+      for (const { lifecycle } of [first, second]) {
+        expect(lifecycle.queuedPreparation.yieldClaim).toHaveBeenCalledOnce();
+        expect(lifecycle.onAdopted).not.toHaveBeenCalled();
+        expect(lifecycle.onAbandoned).not.toHaveBeenCalled();
+        expect(lifecycle.onSettled).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each(["stale", "uncertain"] as const)(
+    "does not fall back to abandonment when handback is %s",
+    async (failure) => {
+      const q = createQueueCase();
+      const first = gatedRun(
+        "first",
+        async () => true,
+        false,
+        vi.fn(async () => {
+          if (failure === "uncertain") {
+            throw new Error("handback outcome unknown");
+          }
+          return false;
+        }),
+      );
+      const last = gatedRun("last", async () => false);
+      expect(q.add(first.run)).toBe(true);
+      expect(q.add(last.run)).toBe(true);
       await drain(q.key, [first.run, last.run], q.runFollowup);
-      expect(readsAtAbandonment).toEqual([0]);
-      expect(q.calls.map(({ prompt }) => prompt)).toEqual(["first"]);
-      expect(last.lifecycle.onAdopted).not.toHaveBeenCalled();
+      expect(first.lifecycle.queuedPreparation.yieldClaim).toHaveBeenCalledOnce();
+      expect(first.lifecycle.onAbandoned).not.toHaveBeenCalled();
+      expect(first.lifecycle.onSettled).not.toHaveBeenCalled();
+      expect(q.calls).toEqual([]);
     },
   );
 

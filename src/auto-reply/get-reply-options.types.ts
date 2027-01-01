@@ -132,6 +132,7 @@ export type TurnAdoptionLifecycle = {
   queuedPreparation?: {
     needsIsolation: boolean;
     markPreparing: () => Promise<boolean>;
+    yieldClaim: () => Promise<boolean>;
   };
   queuedMessage?: {
     original: string;

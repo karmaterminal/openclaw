@@ -182,6 +182,7 @@ async function executeClaim(
   let pluginUnavailable = false;
   let executionFailed = false;
   let refusedPreparationSource: FollowupRun | undefined;
+  const markedPreparing = new Map<FollowupRun, () => Promise<boolean>>();
   try {
     if (sources.some((item) => item.turnAdoptionLifecycle?.queuedPreparation)) {
       const isCurrent = (item: FollowupRun) =>
@@ -212,6 +213,7 @@ async function executeClaim(
             deferSessionControllerClaimBeforeExecution(claim);
             return;
           }
+          markedPreparing.set(item, () => preparation.yieldClaim());
           refusedPreparationSource = undefined;
         }
       }
@@ -309,11 +311,13 @@ async function executeClaim(
         setTimeout(resolve, 250).unref?.();
       });
     }
+    const returned = refusedPreparationSource ? markedPreparing : undefined;
     const retrySources =
       claim.retryBeforeExecution && !pluginUnavailable
         ? sources.filter(
             (item) =>
               item !== refusedPreparationSource &&
+              !returned?.has(item) &&
               !isFollowupRunAborted(item) &&
               !item.controllerInput?.retirementRequested &&
               (adoptionFailure === undefined || !item.controllerInput?.custody.adopted) &&
@@ -341,6 +345,12 @@ async function executeClaim(
         continue;
       }
       try {
+        if (returned?.has(item)) {
+          // Retire the local source before attempting handback. Neither a stale
+          // token nor an uncertain write may fall through to abandonment.
+          completeFollowupRunLifecycle(item, "returned");
+          continue;
+        }
         completeFollowupRunLifecycle(
           item,
           preparationRefused || (executionFailed && item.turnAdoptionLifecycle)
@@ -350,6 +360,17 @@ async function executeClaim(
       } catch (error) {
         defaultRuntime.error?.("mailbox custody settlement failed: " + String(error));
       }
+    }
+    if (returned?.size) {
+      await Promise.all(
+        [...returned.values()].map(async (yieldClaim) => {
+          try {
+            await yieldClaim();
+          } catch {
+            diagnosticLogger.warn("Queued source preparation handback did not complete");
+          }
+        }),
+      );
     }
     cancellation.dispose();
     if (queue.abortController === generation) {

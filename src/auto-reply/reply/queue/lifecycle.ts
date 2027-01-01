@@ -342,7 +342,11 @@ export function releaseBeforeTurnAdoptionRetry(
 
 export function completeFollowupRunLifecycle(
   run: FollowupRun | FollowupLifecycleSource,
-  disposition?: "consumed" | "backpressure" | { kind: "dropped"; reason: FollowupQueueDisposition },
+  disposition?:
+    | "consumed"
+    | "returned"
+    | "backpressure"
+    | { kind: "dropped"; reason: FollowupQueueDisposition },
 ): void {
   const state = custody(run);
   if (!state.completed && disposition === "consumed") {

@@ -11,6 +11,7 @@ describe("channel ingress drain lifecycle", () => {
         calls.push("preparing");
         return true;
       },
+      yieldClaim: async () => true,
     };
     const bound = bindIngressLifecycleToReplyOptions({
       abortSignal: abort.signal,
