@@ -25,6 +25,21 @@ const channelsDeadLettersMocks = vi.hoisted(() => ({
   ),
 }));
 const channelsHeldDeliveriesListCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
+const channelsHeldMocks = vi.hoisted(() => ({
+  channelsHeldListCommand: vi.fn(async (_options: Record<string, unknown>) => undefined),
+  channelsHeldShowCommand: vi.fn(
+    async (_id: string, _options: Record<string, unknown>) => undefined,
+  ),
+  channelsHeldCloseCommand: vi.fn(
+    async (_id: string, _options: Record<string, unknown>) => undefined,
+  ),
+  channelsHeldResendCommand: vi.fn(
+    async (_id: string, _options: Record<string, unknown>) => undefined,
+  ),
+  channelsHeldDeleteCommand: vi.fn(
+    async (_id: string, _options: Record<string, unknown>) => undefined,
+  ),
+}));
 const channelsResolveCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
 const channelsCapabilitiesCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
 const channelsRemoveCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
@@ -73,6 +88,8 @@ vi.mock("../commands/channels/dead-letters.js", () => channelsDeadLettersMocks);
 vi.mock("../commands/channels/held-deliveries.js", () => ({
   channelsHeldDeliveriesListCommand: channelsHeldDeliveriesListCommandMock,
 }));
+// mock-isolation: Observe parsed held-message options without reading the queue or calling the Gateway.
+vi.mock("../commands/channels/held.js", () => channelsHeldMocks);
 
 vi.mock("./channel-auth.js", () => channelAuthMocks);
 
@@ -197,6 +214,43 @@ describe("registerChannelsCli", () => {
       limit: "5",
       json: true,
     });
+  });
+
+  it("passes filters to held list and the bound record to held actions", async () => {
+    await runChannelsCli(["channels", "held", "list", "--channel", "matrix", "--account", "ops"]);
+    expect(channelsHeldMocks.channelsHeldListCommand).toHaveBeenCalledExactlyOnceWith({
+      channel: "matrix",
+      account: "ops",
+      limit: "100",
+      json: false,
+    });
+    await runChannelsCli(["channels", "held", "show", "held-1", "--queue", "q", "--json"]);
+    expect(channelsHeldMocks.channelsHeldShowCommand).toHaveBeenCalledExactlyOnceWith("held-1", {
+      queue: "q",
+      json: true,
+    });
+    const bound = ["--revision", "0123456789abcdef"];
+    await runChannelsCli(["channels", "held", "close", "held-1", "--note", "why", ...bound]);
+    expect(channelsHeldMocks.channelsHeldCloseCommand).toHaveBeenCalledExactlyOnceWith("held-1", {
+      note: "why",
+      revision: "0123456789abcdef",
+      json: false,
+    });
+    for (const leaf of ["resend", "delete"] as const) {
+      await runChannelsCli(["channels", "held", leaf, "held-1", "--yes", ...bound]);
+    }
+    for (const command of [
+      channelsHeldMocks.channelsHeldResendCommand,
+      channelsHeldMocks.channelsHeldDeleteCommand,
+    ]) {
+      expect(command).toHaveBeenCalledExactlyOnceWith("held-1", {
+        yes: true,
+        revision: "0123456789abcdef",
+        json: false,
+      });
+    }
+    await expect(runChannelsCli(["channels", "held", "close", "held-1"])).rejects.toThrow("--note");
+    expect(channelsHeldMocks.channelsHeldCloseCommand).toHaveBeenCalledOnce();
   });
 
   it("distinguishes an explicit all channels logs filter", async () => {

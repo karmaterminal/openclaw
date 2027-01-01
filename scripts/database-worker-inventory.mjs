@@ -3942,6 +3942,7 @@ const workerModules = new Set([
 
   "src/infra/outbound/delivery-queue-media-staging.kernel.ts",
   "src/infra/outbound/delivery-queue-storage.kernel.ts",
+  "src/infra/outbound/held-delivery-actions.kernel.ts",
 
   "src/node-host/node-worker-launch-store.kernel.ts",
   "src/node-host/node-worker-turn-store.kernel.ts",

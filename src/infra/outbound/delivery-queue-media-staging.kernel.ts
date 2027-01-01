@@ -27,7 +27,7 @@ import {
 const MEDIA_RETENTION_PAGE_SIZE = 8;
 type MediaStageEntry = DeliveryQueueEntryState & { artifacts: string[] };
 
-function entryMediaSources(entry: Record<string, unknown>): string[] {
+export function entryMediaSources(entry: Record<string, unknown>): string[] {
   if (entry.kind === "mediaCandidate" || entry.kind === "agentTurn") {
     return payloadMediaSources({ mediaUrls: entry.expectedMediaUrls ?? [] });
   }

@@ -182,6 +182,7 @@ openclaw [--dev] [--profile <name>] <command>
     logs
     dead-letters list|resubmit
     held-deliveries list
+    held list|show|close|resend|delete
     add
     remove
     login

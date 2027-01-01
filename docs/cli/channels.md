@@ -1,9 +1,10 @@
 ---
-summary: "CLI reference for `openclaw channels` (accounts, status, dead letters, capabilities, resolve, logs, login/logout)"
+summary: "CLI reference for `openclaw channels` (accounts, status, dead letters, held messages, capabilities, resolve, logs, login/logout)"
 read_when:
   - You want to add or remove channel accounts (Discord, Google Chat, iMessage, Matrix, Signal, Slack, Telegram, WhatsApp, and more)
   - You want to check channel status or tail channel logs
   - You need to inspect or resubmit a failed inbound channel event
+  - You need to close, resend, or delete an outgoing message that OpenClaw holds
 title: "Channels"
 ---
 
@@ -107,6 +108,55 @@ The list shows each delivery's ID, queue, channel, agent, session, reason, attem
 The command only reads the local store. It works while the Gateway is running or stopped, runs no migration, and sends nothing. It returns at most 100 deliveries by default, oldest first; raise `--limit` to see more.
 
 The `Store:` line, or `store` in JSON, names the store that was read. Check it when you look at a copy. With PostgreSQL, a copied state folder still points to the original schema. If there is no store in that place, the command fails instead of reporting zero.
+
+To decide what happens to a held delivery, use [`openclaw channels held`](#held-messages).
+
+## Held messages
+
+A held message stays held until you close, resend, or delete it. `openclaw channels held` shows what OpenClaw knows about each one and carries out your decision:
+
+```bash
+openclaw channels held list
+openclaw channels held show <id>
+openclaw channels held close <id> --note "The recipient says it arrived"
+openclaw channels held resend <id>
+openclaw channels held delete <id>
+```
+
+- **list**: one line per held message with its ID, channel, account, when it became uncertain, the reason, and the number of attachments. The last line gives the count, the age of the oldest, and the number and size of the attachment files kept for held messages. It never shows the message text, the recipient, or the channel's error.
+- **show**: the whole record: the text, the recipient, the session, the attempts, the channel's error, and any message ID the channel returned for a part. Evidence that the store doesn't have is shown as `unknown`. It also prints the record's revision.
+- **close**: ends the hold without sending. `--note` is required. OpenClaw saves it with your system user name and the time. A closed message wasn't necessarily delivered.
+- **resend**: sends the content again as a new message, linked from the held record. It first warns that the message can arrive twice, then asks you to confirm. Parts that the channel already confirmed are left out. If the new message's outcome is unclear too, it's held under its own ID.
+- **delete**: removes the record and its content without sending. It asks you to confirm.
+
+Closing or deleting a held message releases its kept attachment files unless another queued or held message still uses them. After a resend, the new message keeps them.
+
+### Confirm the record you reviewed
+
+`resend` and `delete` ask for confirmation in a terminal. In scripts or with `--json`, pass `--yes`. To act only on the record you reviewed, pass the revision that `show` printed:
+
+```bash
+openclaw channels held resend <id> --revision <revision> --yes
+```
+
+If the record changed since, for example because the Gateway finished recording the hold, the command changes nothing and says so. Run `show` again and decide on what it shows now.
+
+You can repeat a command safely. If a `resend` timed out or was interrupted, run it again. It reports the same new message and never sends a second one.
+
+### With the Gateway running or stopped
+
+While the Gateway runs, the commands go through it, and `resend` sends the new message right away. While the Gateway is stopped, the commands change the local store, and the Gateway sends a resent message when it starts.
+
+| Flag                    | Commands                    | Default  | Description                                        |
+| ----------------------- | --------------------------- | -------- | -------------------------------------------------- |
+| `--channel <name>`      | list                        | all      | List only this channel.                            |
+| `--account <id>`        | list                        | all      | List only this account.                            |
+| `--limit <n>`           | list                        | `100`    | The most messages to list.                         |
+| `--queue <name>`        | show, close, resend, delete | none     | The queue, when the ID is in more than one.        |
+| `--note <text>`         | close                       | required | Why the hold ends.                                 |
+| `--revision <revision>` | close, resend, delete       | current  | Change nothing if the record changed since `show`. |
+| `--yes`                 | resend, delete              | `false`  | Confirm without a prompt.                          |
+| `--json`                | all                         | `false`  | Print JSON.                                        |
 
 ## Add / remove accounts
 

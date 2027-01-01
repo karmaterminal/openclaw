@@ -167,6 +167,18 @@ export const validateChannelsPairingDismissParams = createProtocolValidator(
   S.ChannelsPairingDismissParamsSchema,
   Checks.isChannelsPairingDismissParams,
 );
+export const validateChannelsHeldCloseParams = createProtocolValidator(
+  S.ChannelsHeldCloseParamsSchema,
+  Checks.isChannelsHeldCloseParams,
+);
+export const validateChannelsHeldResendParams = createProtocolValidator(
+  S.ChannelsHeldResendParamsSchema,
+  Checks.isChannelsHeldResendParams,
+);
+export const validateChannelsHeldDeleteParams = createProtocolValidator(
+  S.ChannelsHeldDeleteParamsSchema,
+  Checks.isChannelsHeldDeleteParams,
+);
 export const validateChannelsStartParams = createProtocolValidator(
   S.ChannelsStartParamsSchema,
   Checks.isChannelsStartParams,

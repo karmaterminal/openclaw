@@ -369,6 +369,93 @@ export async function registerChannelsCli(
 
   applyParentDefaultHelpAction(heldDeliveries);
 
+  const held = channels
+    .command("held")
+    .description("List, show, close, resend, or delete messages held after an uncertain send");
+
+  held
+    .command("list")
+    .description("List held messages without their text or recipient")
+    .option("--channel <name>", "Only this channel")
+    .option("--account <id>", "Only this account")
+    .option("--limit <n>", "Maximum entries", "100")
+    .option("--json", "Output JSON", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldListCommand } = await import("../commands/channels/held.js");
+        await channelsHeldListCommand(opts);
+      });
+    });
+
+  held
+    .command("show")
+    .description("Show one held message with its text, recipient and send evidence")
+    .argument("<id>", "Held message id")
+    .option("--queue <name>", "Queue, when the id is in more than one")
+    .option("--json", "Output JSON", false)
+    .action(async (id, opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldShowCommand } = await import("../commands/channels/held.js");
+        await channelsHeldShowCommand(id, opts);
+      });
+    });
+
+  held
+    .command("close")
+    .description("End a hold without sending. Closed doesn't mean delivered")
+    .argument("<id>", "Held message id")
+    .requiredOption("--note <text>", "Why the hold ends")
+    .option(
+      "--revision <revision>",
+      "Revision from show, so a message that changed since is refused",
+    )
+    .option("--queue <name>", "Queue, when the id is in more than one")
+    .option("--json", "Output JSON", false)
+    .action(async (id, opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldCloseCommand } = await import("../commands/channels/held.js");
+        await channelsHeldCloseCommand(id, opts);
+      });
+    });
+
+  held
+    .command("resend")
+    .description("Send a held message again as a new message linked to the held one")
+    .argument("<id>", "Held message id")
+    .option("--yes", "Confirm without a prompt", false)
+    .option(
+      "--revision <revision>",
+      "Revision from show, so a message that changed since is refused",
+    )
+    .option("--queue <name>", "Queue, when the id is in more than one")
+    .option("--json", "Output JSON", false)
+    .action(async (id, opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldResendCommand } = await import("../commands/channels/held.js");
+        await channelsHeldResendCommand(id, opts);
+      });
+    });
+
+  held
+    .command("delete")
+    .description("Delete a held message and its content without sending it")
+    .argument("<id>", "Held message id")
+    .option("--yes", "Confirm without a prompt", false)
+    .option(
+      "--revision <revision>",
+      "Revision from show, so a message that changed since is refused",
+    )
+    .option("--queue <name>", "Queue, when the id is in more than one")
+    .option("--json", "Output JSON", false)
+    .action(async (id, opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldDeleteCommand } = await import("../commands/channels/held.js");
+        await channelsHeldDeleteCommand(id, opts);
+      });
+    });
+
+  applyParentDefaultHelpAction(held);
+
   const addCommand = channels
     .command("add")
     .description("Add or update a channel account")

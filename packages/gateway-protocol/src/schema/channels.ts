@@ -630,6 +630,23 @@ export const ChannelsStopParamsSchema = closedObject(ChannelsLogoutParamsSchema.
 
 export const ChannelsStartParamsSchema = closedObject(ChannelsLogoutParamsSchema.properties);
 
+const ChannelsHeldTargetProperties = {
+  id: NonEmptyString,
+  queue: Type.Optional(NonEmptyString),
+  revision: NonEmptyString,
+  actor: Type.String({ minLength: 1, maxLength: 200 }),
+  expectedOwnerId: Type.String({ minLength: 1 }),
+};
+
+export const ChannelsHeldCloseParamsSchema = closedObject({
+  ...ChannelsHeldTargetProperties,
+  note: Type.String({ minLength: 1, maxLength: 2_000 }),
+});
+
+export const ChannelsHeldResendParamsSchema = closedObject(ChannelsHeldTargetProperties);
+
+export const ChannelsHeldDeleteParamsSchema = closedObject(ChannelsHeldTargetProperties);
+
 export const WebLoginStartParamsSchema = closedObject({
   channel: Type.Optional(NonEmptyString),
   force: Type.Optional(Type.Boolean()),
@@ -688,5 +705,8 @@ export type ChannelsStatusResult = Static<typeof ChannelsStatusResultSchema>;
 export type ChannelsStartParams = Static<typeof ChannelsStartParamsSchema>;
 export type ChannelsStopParams = Static<typeof ChannelsStopParamsSchema>;
 export type ChannelsLogoutParams = Static<typeof ChannelsLogoutParamsSchema>;
+export type ChannelsHeldCloseParams = Static<typeof ChannelsHeldCloseParamsSchema>;
+export type ChannelsHeldResendParams = Static<typeof ChannelsHeldResendParamsSchema>;
+export type ChannelsHeldDeleteParams = Static<typeof ChannelsHeldDeleteParamsSchema>;
 export type WebLoginStartParams = Static<typeof WebLoginStartParamsSchema>;
 export type WebLoginWaitParams = Static<typeof WebLoginWaitParamsSchema>;

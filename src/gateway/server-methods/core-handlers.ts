@@ -32,6 +32,7 @@ const CORE_GATEWAY_HANDLER_MODULES = {
   channels: () => import("./channels.js").then((module) => module.channelsHandlers),
   "channel-pairing": () =>
     import("./channel-pairing.js").then((module) => module.channelPairingHandlers),
+  "channels-held": () => import("./channels-held.js").then((module) => module.channelsHeldHandlers),
   chat: () => import("./chat.js").then((module) => module.chatHandlers),
   "chat-send": () =>
     import("./chat-send-external-entry.js").then((module) => ({

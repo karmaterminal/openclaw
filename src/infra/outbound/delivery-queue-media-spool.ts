@@ -214,6 +214,59 @@ export async function releaseSpoolArtifacts(
   }
 }
 
+function spoolPaths(sources: readonly string[], stateDir: string | undefined): string[] {
+  return sources
+    .filter((source) => path.isAbsolute(source) && spoolRelativePath(source, stateDir))
+    .map((source) => path.resolve(source));
+}
+
+export async function measureSpoolArtifacts(
+  sources: readonly string[],
+  stateDir: string | undefined,
+): Promise<{ files: number; bytes: number }> {
+  const sizes = await Promise.all(
+    [...new Set(spoolPaths(sources, stateDir))].map((file) =>
+      fs.stat(file).then(
+        (stats) => (stats.isFile() ? stats.size : undefined),
+        () => undefined,
+      ),
+    ),
+  );
+  const kept = sizes.filter((size): size is number => size !== undefined);
+  return { files: kept.length, bytes: kept.reduce((total, size) => total + size, 0) };
+}
+
+async function loadRetainedSpoolPaths(
+  cutoffMs: number,
+  context: DeliveryQueueStateContext,
+): Promise<Set<string>> {
+  const snapshot = await loadDeliveryQueueMediaRetentionSnapshot(
+    { expireBeforeMs: cutoffMs },
+    context,
+  );
+  return new Set(
+    snapshot.stagedArtifacts
+      .concat(spoolPaths(snapshot.mediaSources, context.stateDir))
+      .map((entry) => path.resolve(entry)),
+  );
+}
+
+export async function releaseUnretainedDeliveryQueueMedia(
+  mediaSources: readonly string[],
+  context: DeliveryQueueStateContext,
+  nowMs = Date.now(),
+): Promise<void> {
+  const candidates = spoolPaths(mediaSources, context.stateDir);
+  if (candidates.length === 0) {
+    return;
+  }
+  const retained = await loadRetainedSpoolPaths(nowMs - ORPHAN_GRACE_MS, context);
+  await releaseSpoolArtifacts(
+    candidates.filter((candidate) => !retained.has(candidate)),
+    context.stateDir,
+  );
+}
+
 export async function pruneOrphanedDeliveryQueueMedia(
   params?: { stateDir?: string; nowMs?: number },
   context?: DeliveryQueueStateContext,
@@ -223,19 +276,8 @@ export async function pruneOrphanedDeliveryQueueMedia(
   const cutoffMs = (params?.nowMs ?? Date.now()) - ORPHAN_GRACE_MS;
   const spoolRoot = path.resolve(resolveDeliveryQueueMediaDir(stateDir));
   let retainPaths: Set<string> | undefined;
-  const loadRetainedPaths = async () => {
-    const snapshot = await loadDeliveryQueueMediaRetentionSnapshot(
-      { expireBeforeMs: cutoffMs },
-      captured,
-    );
-    const retainedMedia = snapshot.mediaSources
-      .filter((source) => path.isAbsolute(source) && spoolRelativePath(source, stateDir))
-      .map((source) => path.resolve(source));
-    retainPaths = new Set(
-      snapshot.stagedArtifacts.concat(retainedMedia).map((entry) => path.resolve(entry)),
-    );
-    return retainPaths;
-  };
+  const loadRetainedPaths = async () =>
+    (retainPaths = await loadRetainedSpoolPaths(cutoffMs, captured));
   const entries = await fs.readdir(spoolRoot, { withFileTypes: true }).catch(ignoreMissingPath);
   for (const entry of entries ?? []) {
     if (!entry.isFile() || !ARTIFACT_NAME_RE.test(entry.name)) {

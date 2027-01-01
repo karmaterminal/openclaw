@@ -185,6 +185,10 @@ const loaders = {
     import("../infra/device-bootstrap.worker-kernel.js").then((m) => m.deviceBootstrapOperations),
   deliveryQueue: () =>
     import("../infra/delivery-queue.worker.js").then((m) => m.deliveryQueueOperations),
+  heldDelivery: () =>
+    import("../infra/outbound/held-delivery-actions.worker.js").then(
+      (m) => m.heldDeliveryOperations,
+    ),
   sessionDelivery: () =>
     import("../infra/session-delivery-queue.worker.js").then((m) => m.sessionDeliveryOperations),
   "sessionDelivery.admitSubagentCompletion": () =>

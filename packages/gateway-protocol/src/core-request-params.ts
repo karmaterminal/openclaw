@@ -5,6 +5,11 @@ import type { BackupRecordOutcomeParams, BackupStatusParams } from "./schema/bac
 import type * as BoardSchema from "./schema/board.js";
 import type { CanvasDocumentPreviewParams, CanvasDocumentViewParams } from "./schema/canvas.js";
 import type { CatalogBrowseParams, CatalogSearchKeywordsParams } from "./schema/catalog.js";
+import type {
+  ChannelsHeldCloseParams,
+  ChannelsHeldDeleteParams,
+  ChannelsHeldResendParams,
+} from "./schema/channels.js";
 import type { CommandsListParams } from "./schema/commands.js";
 import type { CronHistoryParams } from "./schema/cron.js";
 import type {
@@ -53,6 +58,9 @@ export type GatewayCoreRequestParams = {
   "catalog.searchKeywords": CatalogSearchKeywordsParams;
   "backup.status": BackupStatusParams;
   "backup.recordOutcome": BackupRecordOutcomeParams;
+  "channels.held.close": ChannelsHeldCloseParams;
+  "channels.held.resend": ChannelsHeldResendParams;
+  "channels.held.delete": ChannelsHeldDeleteParams;
   "storage.locations.list": StorageLocationsListParams;
   "storage.locations.probe": StorageLocationsProbeParams;
   "presence.activity": PresenceActivityParams;
