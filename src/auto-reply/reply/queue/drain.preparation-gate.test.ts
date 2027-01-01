@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDeferred, awaitGateBeforeSettlement } from "../../../../test/helpers/promise.js";
+import { abortSessionControllerInput } from "../../../sessions/session-controller.mailbox-source.js";
 import { createQueueCase } from "../queue.case.test-support.js";
 import {
   createQueueTestRun as createRun,
@@ -128,7 +129,7 @@ describe("queued preparation gate", () => {
     }
   });
 
-  it("fences the conversation after exhausted preparation retries, including new arrivals", async () => {
+  it("fences new arrivals during persistent write failures and stops retrying on reset", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const q = createQueueCase();
     const entered = createDeferred();
@@ -148,20 +149,25 @@ describe("queued preparation gate", () => {
       const completed = drain(q.key, [a.run, b.run, c.run], q.runFollowup);
       await awaitGateBeforeSettlement(entered.promise, completed, "preparation did not start");
       saved.reject(new Error("persistent write failure"));
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(750);
       expect(save).toHaveBeenCalledTimes(3);
       expect(q.add(later.run)).toBe(true);
       scheduleFollowupDrain(q.key, q.runFollowup);
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(900);
       expect(save).toHaveBeenCalledTimes(3);
       expect(q.calls).toEqual([]);
       for (const { lifecycle } of [a, b, c, later]) {
         expect(lifecycle.onAbandoned).not.toHaveBeenCalled();
         expect(lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
       }
+      clearFollowupQueue(q.key, "reset");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(save).toHaveBeenCalledTimes(3);
+      expect(q.calls).toEqual([]);
     } finally {
       saved.resolve(false);
       clearFollowupQueue(q.key, "reset");
+      await vi.runAllTimersAsync();
       vi.useRealTimers();
     }
   });
@@ -219,5 +225,57 @@ describe("queued preparation gate", () => {
     ).toBe(true);
     await drain(q.key, [marked, follower], q.runFollowup);
     expect(q.calls.map(({ prompt }) => prompt)).toEqual(["marked", "priority follower"]);
+  });
+
+  it("cancelling one message leaves its batch neighbour uncharged", async () => {
+    const q = createQueueCase();
+    const entered = createDeferred();
+    const saved = createDeferred<boolean>();
+    const stop = new AbortController();
+    const a = gatedRun("A", async () => {
+      entered.resolve();
+      return saved.promise;
+    });
+    a.run.abortSignal = stop.signal;
+    const b = gatedRun("B", async () => true);
+    const c = gatedRun("C", async () => true, true);
+    for (const { run } of [a, b, c]) {
+      expect(q.add(run)).toBe(true);
+    }
+    const done = drain(q.key, [a.run, b.run, c.run], q.runFollowup);
+    await entered.promise;
+    abortSessionControllerInput(a.run.controllerInput!, new Error("cancel A"));
+    saved.resolve(true);
+    await done;
+    expect(b.lifecycle.onAbandoned).not.toHaveBeenCalled();
+    expect(q.calls.map((x) => x.prompt)).toEqual(["B", "C"]);
+  });
+
+  it("a conversation resumes once the store works again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const q = createQueueCase();
+    const save = vi.fn(async () => true);
+    for (let i = 0; i < 3; i++) {
+      save.mockRejectedValueOnce(new Error("locked"));
+    }
+    const a = gatedRun("A", save);
+    const later = gatedRun("later", async () => true);
+    try {
+      expect(q.add(a.run)).toBe(true);
+      scheduleFollowupDrain(q.key, q.runFollowup);
+      await vi.advanceTimersByTimeAsync(750);
+      expect(save).toHaveBeenCalledTimes(3);
+      expect(q.calls).toEqual([]);
+      expect(q.add(later.run)).toBe(true);
+      scheduleFollowupDrain(q.key, q.runFollowup);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(save).toHaveBeenCalledTimes(4);
+      expect(q.calls.map(({ prompt }) => prompt)).toEqual(["A", "later"]);
+      expect(a.lifecycle.onAbandoned).not.toHaveBeenCalled();
+    } finally {
+      clearFollowupQueue(q.key, "reset");
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+    }
   });
 });
