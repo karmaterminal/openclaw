@@ -11,11 +11,17 @@ import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import type { TelegramAccountConfig } from "../../config/types.telegram.js";
 import { isDeliveryRecoveryOwnedRetry } from "../../infra/delivery-recovery.shared.js";
 import * as deliveryAck from "../../infra/outbound/delivery-queue-ack.js";
+import {
+  recoverPendingDeliveries,
+  type DeliverFn,
+} from "../../infra/outbound/delivery-queue-recovery.js";
 import * as queueStorage from "../../infra/outbound/delivery-queue-storage.js";
 import {
+  createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
   loadPendingDeliveries,
   readQueuedEntry,
+  setQueuedEntryState,
   readQueueStatus,
 } from "../../infra/outbound/delivery-queue.test-helpers.js";
 import { createStructuredOutboundPayloadPlan } from "../../infra/outbound/payloads.js";
@@ -247,8 +253,19 @@ describe("final delivery after plugin replacement", () => {
         },
       },
     });
+    const [pending] = await loadPendingDeliveries(state.tmpDir());
+    const id = expectDefined(pending, "interrupted delivery").id;
+    setQueuedEntryState(state.tmpDir(), id, { retryCount: 0 });
+    const recoverySend = vi.fn<DeliverFn>();
+    await recoverPendingDeliveries({
+      cfg,
+      log: createRecoveryLog(),
+      stateDir: state.tmpDir(),
+      deliver: recoverySend,
+    });
+    expect(recoverySend).not.toHaveBeenCalled();
     expect(sendText).toHaveBeenCalledOnce();
-    expect(await loadPendingDeliveries(state.tmpDir())).toEqual([]);
+    expect(readQueueStatus(state.tmpDir(), id)).toBe("held");
   });
 
   it("does not prepare another send when the runtime is superseded after an uncertain write", async () => {

@@ -74,7 +74,17 @@ function expectMockMessageContaining(mock: { mock: { calls: unknown[][] } }, exp
 }
 function captureAuditEvents() {
   const auditEvents: TrustedMessageAuditEvent[] = [];
-  const unsubscribe = onTrustedMessageAuditEvent((event) => auditEvents.push(event));
+  const unsubscribe = onTrustedMessageAuditEvent((event) => {
+    // Like the ledger, which keeps one event per source. A hold repeats its event until stored.
+    const stored = auditEvents.find(
+      ({ action, sourceId }) => action === event.action && sourceId === event.sourceId,
+    );
+    if (stored) {
+      expect(event).toEqual(stored);
+    } else {
+      auditEvents.push(event);
+    }
+  });
   return {
     auditEvents,
     unsubscribe,
