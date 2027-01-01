@@ -130,6 +130,7 @@ type TurnAdoptionAdmission = "exclusive" | "cancel-only";
 export type TurnAdoptionLifecycle = {
   admission?: TurnAdoptionAdmission;
   queuedPreparation?: {
+    eventId?: string;
     needsIsolation: boolean;
     markPreparing: () => Promise<boolean>;
     yieldClaim: () => Promise<boolean>;

@@ -44,6 +44,7 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
     turnAdoptionLifecycle: {
       admission: "exclusive",
       queuedPreparation: preparation && {
+        eventId: preparation.claim.id,
         needsIsolation: preparation.needsIsolation,
         markPreparing: () => preparation.markPreparing(),
         yieldClaim: () =>

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDeferred, awaitGateBeforeSettlement } from "../../../../test/helpers/promise.js";
-import { bindIngressLifecycleToReplyOptions } from "../../../channels/message/ingress-drain-lifecycle.js";
 import { createQueueCase } from "../queue.case.test-support.js";
 import {
   createQueueTestRun as createRun,
@@ -82,113 +81,86 @@ describe("queued preparation gate", () => {
     }
   });
 
-  it.each(["stale", "uncertain"] as const)(
-    "returns all previously marked sources without preparing a batch when a write is %s",
-    async (failure) => {
-      const q = createQueueCase();
-      const first = gatedRun("first", async () => true);
-      const second = gatedRun("second", async () => true);
-      const last = gatedRun("last", async () => {
-        if (failure === "uncertain") {
-          throw new Error("write outcome unknown");
-        }
-        return false;
-      });
-      for (const { run } of [first, second, last]) {
-        expect(q.add(run)).toBe(true);
-      }
-      const readPrompt = vi.fn(() => "first");
-      Object.defineProperty(first.run, "prompt", { get: readPrompt });
-      await drain(q.key, [first.run, second.run, last.run], q.runFollowup);
-      expect(readPrompt).not.toHaveBeenCalled();
-      expect(q.calls).toEqual([]);
-      expect(last.lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
-      for (const { lifecycle } of [first, second]) {
-        expect(lifecycle.queuedPreparation.yieldClaim).toHaveBeenCalledOnce();
-        expect(lifecycle.onAdopted).not.toHaveBeenCalled();
+  it("drops a stale source without abandonment or handing back its earlier neighbor", async () => {
+    const q = createQueueCase();
+    const a = gatedRun("A", async () => true);
+    const b = gatedRun("B", async () => false);
+    const c = gatedRun("C", async () => true, true);
+    for (const { run } of [a, b, c]) {
+      expect(q.add(run)).toBe(true);
+    }
+    try {
+      await drain(q.key, [a.run, b.run, c.run], q.runFollowup);
+      expect(q.calls.map(({ prompt }) => prompt)).toEqual(["A", "C"]);
+      expect(a.lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
+      expect(b.lifecycle.onAbandoned).not.toHaveBeenCalled();
+      expect(b.lifecycle.onSettled).not.toHaveBeenCalled();
+    } finally {
+      clearFollowupQueue(q.key, "reset");
+    }
+  });
+
+  it("retries a transient preparation write before running the original batch once", async () => {
+    const q = createQueueCase();
+    const a = gatedRun(
+      "A",
+      vi.fn(async () => true),
+    );
+    const save = vi.fn(async () => true).mockRejectedValueOnce(new Error("transient"));
+    const b = gatedRun("B", save);
+    const c = gatedRun("C", async () => true, true);
+    for (const { run } of [a, b, c]) {
+      expect(q.add(run)).toBe(true);
+    }
+    try {
+      await drain(q.key, [a.run, b.run, c.run], q.runFollowup);
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(q.calls).toHaveLength(2);
+      expect(q.calls[0]?.prompt).toContain("A");
+      expect(q.calls[0]?.prompt).toContain("B");
+      expect(q.calls[1]?.prompt).toBe("C");
+      for (const { lifecycle } of [a, b]) {
         expect(lifecycle.onAbandoned).not.toHaveBeenCalled();
-        expect(lifecycle.onSettled).not.toHaveBeenCalled();
+        expect(lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
       }
-    },
-  );
+    } finally {
+      clearFollowupQueue(q.key, "reset");
+    }
+  });
 
-  it.each(["stale", "uncertain"] as const)(
-    "does not fall back to abandonment when handback is %s",
-    async (failure) => {
-      const q = createQueueCase();
-      const first = gatedRun(
-        "first",
-        async () => true,
-        false,
-        vi.fn(async () => {
-          if (failure === "uncertain") {
-            throw new Error("handback outcome unknown");
-          }
-          return false;
-        }),
-      );
-      const last = gatedRun("last", async () => false);
-      expect(q.add(first.run)).toBe(true);
-      expect(q.add(last.run)).toBe(true);
-      await drain(q.key, [first.run, last.run], q.runFollowup);
-      expect(first.lifecycle.queuedPreparation.yieldClaim).toHaveBeenCalledOnce();
-      expect(first.lifecycle.onAbandoned).not.toHaveBeenCalled();
-      expect(first.lifecycle.onSettled).not.toHaveBeenCalled();
-      expect(q.calls).toEqual([]);
-    },
-  );
-
-  it("answers a returned source once after two transient handback failures", async () => {
+  it("fences the conversation after exhausted preparation retries, including new arrivals", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const q = createQueueCase();
-    const started = createDeferred();
-    const replay = createRun({ prompt: "replayed" });
-    const handback = vi.fn(async () => {
-      if (handback.mock.calls.length === 1) {
-        started.resolve();
-      }
-      if (handback.mock.calls.length <= 2) {
-        throw new Error("transient write failure");
-      }
-      expect(q.add(replay)).toBe(true);
-      return true;
+    const entered = createDeferred();
+    const saved = createDeferred<boolean>();
+    const a = gatedRun("A", async () => true);
+    const save = vi.fn(async () => {
+      entered.resolve();
+      return saved.promise;
     });
-    const { turnAdoptionLifecycle } = bindIngressLifecycleToReplyOptions({
-      abortSignal: new AbortController().signal,
-      queuedPreparation: {
-        claim: { id: "event", claim: { token: "first-claim" } },
-        needsIsolation: false,
-        markPreparing: async () => true,
-        yieldClaim: handback,
-      },
-      onAdopted: vi.fn(),
-      onAbandoned: vi.fn(),
-      onAdoptionFinalizing: vi.fn(),
-      onDeferred: vi.fn(),
-    });
-    const old = gatedRun(
-      "old",
-      turnAdoptionLifecycle.queuedPreparation!.markPreparing,
-      false,
-      vi.fn(turnAdoptionLifecycle.queuedPreparation!.yieldClaim),
-    ).run;
-    const refused = gatedRun("refused", async () => false).run;
+    const b = gatedRun("B", save);
+    const c = gatedRun("C", async () => true, true);
+    const later = gatedRun("new arrival", async () => true);
     try {
-      expect(q.add(old)).toBe(true);
-      expect(q.add(refused)).toBe(true);
-      const firstSettlement = drain(q.key, [old, refused], q.runFollowup);
-      await awaitGateBeforeSettlement(
-        started.promise,
-        firstSettlement,
-        "handback was not attempted",
-      );
+      for (const { run } of [a, b, c]) {
+        expect(q.add(run)).toBe(true);
+      }
+      const completed = drain(q.key, [a.run, b.run, c.run], q.runFollowup);
+      await awaitGateBeforeSettlement(entered.promise, completed, "preparation did not start");
+      saved.reject(new Error("persistent write failure"));
       await vi.runAllTimersAsync();
-      await firstSettlement;
-      await replay.controllerInput!.settlement.promise;
-      expect(handback).toHaveBeenCalledTimes(3);
-      expect(old.turnAdoptionLifecycle?.onAbandoned).not.toHaveBeenCalled();
-      expect(q.calls.map(({ prompt }) => prompt)).toEqual(["replayed"]);
+      expect(save).toHaveBeenCalledTimes(3);
+      expect(q.add(later.run)).toBe(true);
+      scheduleFollowupDrain(q.key, q.runFollowup);
+      await vi.runAllTimersAsync();
+      expect(save).toHaveBeenCalledTimes(3);
+      expect(q.calls).toEqual([]);
+      for (const { lifecycle } of [a, b, c, later]) {
+        expect(lifecycle.onAbandoned).not.toHaveBeenCalled();
+        expect(lifecycle.queuedPreparation.yieldClaim).not.toHaveBeenCalled();
+      }
     } finally {
+      saved.resolve(false);
       clearFollowupQueue(q.key, "reset");
       vi.useRealTimers();
     }

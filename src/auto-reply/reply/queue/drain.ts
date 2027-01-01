@@ -60,6 +60,15 @@ import { isFollowupRunAborted, type FollowupRun } from "./types.js";
 
 type AdmissionSessionRebind = { from: string; to: string };
 
+const PREPARATION_WRITE_ATTEMPTS = 3;
+const preparationWriteHolds = new WeakMap<SessionControllerMailbox, AbortController>();
+
+function waitForPreparationRetry(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 250).unref?.();
+  });
+}
+
 export function handoffCompletedSourceReply(operation: ReplyOperation, source: FollowupRun): void {
   const mailbox = getSessionControllerEntryForOperation(operation).mailbox;
   const next = mailbox?.entries.find(
@@ -153,6 +162,13 @@ async function executeClaim(
     releaseSessionControllerClaim(claim);
     return;
   }
+  if (preparationWriteHolds.get(queue) === generation) {
+    deferSessionControllerClaimBeforeExecution(claim);
+    queue.stalled = true;
+    queue.dispatchEnabled = false;
+    releaseSessionControllerClaim(claim);
+    return;
+  }
   const cancellation = createAggregateCancellation(sources);
   const aggregateOwner = resolveAggregateOwner(sources);
   const adopt = async () => {
@@ -182,7 +198,7 @@ async function executeClaim(
   let pluginUnavailable = false;
   let executionFailed = false;
   let refusedPreparationSource: FollowupRun | undefined;
-  const markedPreparing = new Map<FollowupRun, () => Promise<boolean>>();
+  let stalePreparationSource: FollowupRun | undefined;
   try {
     if (sources.some((item) => item.turnAdoptionLifecycle?.queuedPreparation)) {
       const isCurrent = (item: FollowupRun) =>
@@ -202,19 +218,42 @@ async function executeClaim(
           return;
         }
         if (preparation) {
-          refusedPreparationSource = item;
-          try {
-            if (!(await preparation.markPreparing())) {
+          for (let attempt = 1; attempt <= PREPARATION_WRITE_ATTEMPTS; attempt += 1) {
+            refusedPreparationSource = item;
+            if (!isCurrent(item)) {
               deferSessionControllerClaimBeforeExecution(claim);
               return;
             }
-          } catch {
-            diagnosticLogger.warn("Queued source preparation write did not complete");
-            deferSessionControllerClaimBeforeExecution(claim);
-            return;
+            try {
+              if (!(await preparation.markPreparing())) {
+                stalePreparationSource = item;
+                deferSessionControllerClaimBeforeExecution(claim);
+                return;
+              }
+              refusedPreparationSource = undefined;
+              break;
+            } catch (error) {
+              if (attempt < PREPARATION_WRITE_ATTEMPTS) {
+                await waitForPreparationRetry();
+                continue;
+              }
+              // The old claim's durable state is uncertain. A per-source handback
+              // cannot preserve FIFO against new arrivals or an early re-claim.
+              // Keep the mailbox fenced until an ordered ingress handoff exists.
+              refusedPreparationSource = undefined;
+              if (isCurrent(item)) {
+                preparationWriteHolds.set(queue, generation);
+                waitForFreshKick = true;
+                diagnosticLogger.warn("Queued source preparation failed; holding conversation", {
+                  eventId: preparation.eventId,
+                  attempts: attempt,
+                  error: String(error),
+                });
+              }
+              deferSessionControllerClaimBeforeExecution(claim);
+              return;
+            }
           }
-          markedPreparing.set(item, () => preparation.yieldClaim());
-          refusedPreparationSource = undefined;
         }
       }
       refusedPreparationSource = sources.find((item) => !isCurrent(item));
@@ -311,13 +350,11 @@ async function executeClaim(
         setTimeout(resolve, 250).unref?.();
       });
     }
-    const returned = refusedPreparationSource ? markedPreparing : undefined;
     const retrySources =
       claim.retryBeforeExecution && !pluginUnavailable
         ? sources.filter(
             (item) =>
               item !== refusedPreparationSource &&
-              !returned?.has(item) &&
               !isFollowupRunAborted(item) &&
               !item.controllerInput?.retirementRequested &&
               (adoptionFailure === undefined || !item.controllerInput?.custody.adopted) &&
@@ -345,9 +382,7 @@ async function executeClaim(
         continue;
       }
       try {
-        if (returned?.has(item)) {
-          // Retire the local source before attempting handback. Neither a stale
-          // token nor an uncertain write may fall through to abandonment.
+        if (item === stalePreparationSource) {
           completeFollowupRunLifecycle(item, "returned");
           continue;
         }
@@ -360,17 +395,6 @@ async function executeClaim(
       } catch (error) {
         defaultRuntime.error?.("mailbox custody settlement failed: " + String(error));
       }
-    }
-    if (returned?.size) {
-      await Promise.all(
-        [...returned.values()].map(async (yieldClaim) => {
-          try {
-            await yieldClaim();
-          } catch {
-            diagnosticLogger.warn("Queued source preparation handback did not complete");
-          }
-        }),
-      );
     }
     cancellation.dispose();
     if (queue.abortController === generation) {
