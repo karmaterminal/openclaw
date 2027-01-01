@@ -18,7 +18,7 @@ import {
   resolveOutboundMediaAccessForSend,
 } from "./deliver-payload.js";
 import { prepareOutboundPayloadBatch } from "./deliver-prepare.js";
-import { settleDurableDelivery } from "./delivery-completion.js";
+import { markDurableDeliveryQueued, settleDurableDelivery } from "./delivery-completion.js";
 import {
   collectEntrySpoolPaths,
   releaseSpoolArtifacts,
@@ -107,6 +107,7 @@ function releaseLegacyPreparationLease(
 async function holdLegacyPreparation(params: {
   entry: LegacyQueuedDeliveryPreparation;
   reason: string;
+  ownerAlreadyUnknown?: boolean;
   log: RecoveryLogger;
   stateDir?: string;
 }): Promise<void> {
@@ -129,7 +130,7 @@ async function holdLegacyPreparation(params: {
     log.warn(`Legacy delivery ${entry.id} preparation ownership changed`);
     return;
   }
-  if (claimed.deliveryCompletion) {
+  if (claimed.deliveryCompletion && !params.ownerAlreadyUnknown) {
     try {
       await settleDurableDelivery(
         claimed.deliveryCompletion,
@@ -168,6 +169,39 @@ async function prepareLegacyEntryCheckpoint(params: {
 }): Promise<"checkpointed" | "skipped"> {
   const preparationParams = buildLegacyPreparationParams(params.entry, params.cfg);
   const reply = preparationParams.reply;
+  if (params.entry.deliveryCompletion) {
+    // An owner told unknown means an earlier pass stopped before its hold. Like recovery, ask it
+    // first: no later answer may send again or let modifiers replace the content to be held.
+    let ownerState: string;
+    try {
+      const owner = await markDurableDeliveryQueued(
+        params.entry.deliveryCompletion,
+        params.entry.id,
+        undefined,
+        params.stateDir,
+      );
+      ownerState = owner.state;
+    } catch (error) {
+      replacePendingDeliveryQueueEntry({
+        queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+        expectedEntry: params.entry,
+        replacementEntry: releaseLegacyPreparationLease(params.entry),
+        stateDir: params.stateDir,
+      });
+      params.log.warn(
+        `Legacy delivery ${params.entry.id} stays pending: its owner could not be read: ${String(error)}`,
+      );
+      return "skipped";
+    }
+    if (ownerState === "unknown") {
+      await holdLegacyPreparation({
+        ...params,
+        ownerAlreadyUnknown: true,
+        reason: `uncertain platform send: delivery owner reports unknown${params.entry.lastError ? `; last error: ${params.entry.lastError}` : ""}`,
+      });
+      return "skipped";
+    }
+  }
   const needsUnknownReconciliation =
     params.entry.recoveryState === "send_attempt_started" ||
     params.entry.recoveryState === "unknown_after_send";
