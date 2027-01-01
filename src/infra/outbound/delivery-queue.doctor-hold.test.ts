@@ -10,6 +10,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 import { onTrustedMessageAuditEvent } from "../../audit/message-audit-events.js";
@@ -21,6 +22,7 @@ import {
   markConversationDeliveryQueued,
 } from "../../config/sessions/conversation-delivery-store.js";
 import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
+import { resetPluginRuntimeStateForTest, setActivePluginRegistry } from "../../plugins/runtime.js";
 import { closeOpenClawAgentDatabasesAsync } from "../../state/openclaw-agent-db.js";
 import {
   openOpenClawStateDatabase,
@@ -28,6 +30,7 @@ import {
   type OpenClawStateDatabase,
 } from "../../state/openclaw-state-db.js";
 import { installPostgresStateFixture } from "../../state/openclaw-state-db.postgres-fixture.test-support.js";
+import { createOutboundTestPlugin, createTestRegistry } from "../../test-utils/channel-plugins.js";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
 import { withEnvAsync } from "../../test-utils/env.js";
 import { withEngineStoreAdmission } from "../database-engine/admission-scope.js";
@@ -35,13 +38,14 @@ import { resetDatabaseEngineSelectionForTest } from "../database-engine/context.
 import { upsertDeliveryQueueEntryInDatabase } from "../delivery-queue-sqlite.kernel.js";
 import * as workerStore from "../delivery-queue-worker-store.js";
 import { drainSystemEvents, resetSystemEventsForTest } from "../system-events.js";
-import { settleDurableDelivery } from "./delivery-completion.js";
+import { settleDurableDelivery, settlePendingFinalDelivery } from "./delivery-completion.js";
 import {
   LEGACY_OUTBOUND_DELIVERY_QUEUE_NAME,
+  OUTBOUND_DELIVERY_QUEUE_NAME,
   OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
 } from "./delivery-queue-media-staging.js";
 import { recoverPendingDeliveries, type DeliverFn } from "./delivery-queue-recovery.js";
-import type { LegacyQueuedDelivery } from "./delivery-queue-storage.js";
+import { enqueueDelivery, type LegacyQueuedDelivery } from "./delivery-queue-storage.js";
 import {
   createPendingFinalFixture,
   createQueueMedia,
@@ -222,6 +226,32 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
     return payloads;
   }
 
+  async function seedUnmarked(
+    origin: string,
+    completion: LegacyQueuedDelivery["deliveryCompletion"],
+  ): Promise<string> {
+    if (origin === "moved by Doctor") {
+      seedRow("ordinary", completion);
+      await doctor();
+      return "ordinary";
+    }
+    onTestFinished(resetPluginRuntimeStateForTest);
+    const plugin = createOutboundTestPlugin({
+      id: "matrix",
+      outbound: { deliveryMode: "direct" },
+    });
+    setActivePluginRegistry(createTestRegistry([{ pluginId: "matrix", source: "test", plugin }]));
+    return enqueueDelivery(
+      {
+        channel: "matrix",
+        to: "!synthetic:example",
+        payloads: [{ text: "synthetic ordinary" }, { text: "second part" }],
+        deliveryCompletion: completion,
+      },
+      tmpDir(),
+    );
+  }
+
   function readRows() {
     return withDatabase(tmpDir(), ({ db }) =>
       // SAFETY: The selected columns are all NOT NULL text.
@@ -329,6 +359,46 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
       expect((await gatewayRecovery()).sent).toEqual([]);
       expect(await owner.state()).toBe(owner.delivered);
     });
+
+    it.each(["moved by Doctor", "in the current queue"])(
+      "holds an unmarked row whose owner already says unknown (%s)",
+      async (origin) => {
+        const owner = await seedOwner(ownerKind, "unknown");
+        const id = await seedUnmarked(origin, owner.completion);
+        expect(readRow(id)).toMatchObject({
+          queue: OUTBOUND_DELIVERY_QUEUE_NAME,
+          status: "pending",
+        });
+        expect(readRow(id).entry).not.toHaveProperty("recoveryState");
+        const first = await gatewayRecovery();
+        expect(first.sent).toEqual([]);
+        expect(first.summary).toMatchObject({ held: 1, recovered: 0, failed: 0 });
+        expect(await owner.state()).toBe("unknown");
+        expect(readRow(id)).toMatchObject({
+          queue: OUTBOUND_DELIVERY_QUEUE_NAME,
+          status: "held",
+          entry: { lastError: expect.stringContaining("delivery owner reports unknown") },
+        });
+        expect(readRow(id).json).toContain("synthetic ordinary");
+        expect(readRow(id).json).toContain("second part");
+        await closeDatabases();
+        expect((await gatewayRecovery()).sent).toEqual([]);
+        expect(readRow(id).status).toBe("held");
+        expect(await owner.state()).toBe("unknown");
+        expect(drainSystemEvents(sessionKey)).toEqual([]);
+      },
+    );
+
+    it.each(["moved by Doctor", "in the current queue"])(
+      "finishes an unmarked row without a send when its owner knows it arrived (%s)",
+      async (origin) => {
+        const owner = await seedOwner(ownerKind, "delivered");
+        const id = await seedUnmarked(origin, owner.completion);
+        expect((await gatewayRecovery()).sent).toEqual([]);
+        expect(readRows().filter((row) => row.id === id && row.status !== "completed")).toEqual([]);
+        expect(await owner.state()).toBe(owner.delivered);
+      },
+    );
 
     it("keeps a confirmed send confirmed, and the Gateway tells the owner", async () => {
       const owner = await seedOwner(ownerKind);
@@ -495,6 +565,19 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
       },
     );
   });
+
+  it.each(["moved by Doctor", "in the current queue"])(
+    "sends an unmarked row once after its final was proven unsent (%s)",
+    async (origin) => {
+      const owner = await seedOwner("pending final", "unknown");
+      assert(owner.completion.kind === "pending-final");
+      await settlePendingFinalDelivery(owner.completion, "prepared", ["queued", "unknown"]);
+      await seedUnmarked(origin, owner.completion);
+      expect((await gatewayRecovery()).sent).toEqual(["synthetic ordinary", "second part"]);
+      expect((await gatewayRecovery()).sent).toEqual([]);
+      expect(await owner.state()).toBe("delivered");
+    },
+  );
 
   it("reports how many rows it held, why and how old, and names none of them", async () => {
     seedRow("started", undefined, "row-a");

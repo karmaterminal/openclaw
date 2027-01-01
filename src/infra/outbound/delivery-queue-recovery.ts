@@ -603,7 +603,7 @@ async function resolveCompletedOwnerBeforeRecovery(
     operation = await markDurableDeliveryQueued(
       completion,
       opts.entry.id,
-      undefined,
+      "recovery",
       opts.stateDir,
       stateContext,
     );
@@ -617,7 +617,10 @@ async function resolveCompletedOwnerBeforeRecovery(
     return "continue";
   }
   if (operation.state === "unknown") {
-    if (hasStoredSentReceipt(opts.entry)) {
+    // The channel lookup of a started final can confirm it, and never sends it again.
+    const lookup =
+      completion.kind === "pending-final" && needsUnknownSendReconciliation(opts.entry);
+    if (lookup || hasStoredSentReceipt(opts.entry)) {
       return "continue";
     }
     return holdUnresolvedSend(

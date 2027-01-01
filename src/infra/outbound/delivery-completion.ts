@@ -407,7 +407,7 @@ async function pluginNoticeOwnerState(
 export async function markDurableDeliveryQueued(
   completion: DurableDeliveryCompletion,
   queueId: string,
-  expectedPendingFinalState?: "prepared",
+  pendingFinalClaim?: "prepared" | "recovery",
   stateDir?: string,
   stateContext?: DeliveryQueueStateContext,
   target?: ConversationDeliveryTarget,
@@ -415,20 +415,26 @@ export async function markDurableDeliveryQueued(
   if (completion.kind === "plugin-notice") {
     return await pluginNoticeOwnerState(completion);
   }
-  return completion.kind === "pending-final"
-    ? await settlePendingFinalDelivery(
-        completion,
-        "queued",
-        expectedPendingFinalState ? ["prepared", "queued"] : undefined,
-        { stateDir, stateContext },
-      )
-    : conversationResult(
-        completion,
-        (scope) => markConversationDeliveryQueued(scope, completion.operationId, queueId),
-        stateDir,
-        stateContext,
-        target,
-      );
+  if (completion.kind === "pending-final") {
+    const options = { stateDir, stateContext };
+    const claimed = await settlePendingFinalDelivery(
+      completion,
+      "queued",
+      pendingFinalClaim ? ["prepared", "queued"] : undefined,
+      options,
+    );
+    // Recovery has no proof that an unknown send never left, so the claim must not reopen it.
+    return claimed.state === "stale" && pendingFinalClaim === "recovery"
+      ? await settlePendingFinalDelivery(completion, "unknown", undefined, options)
+      : claimed;
+  }
+  return conversationResult(
+    completion,
+    (scope) => markConversationDeliveryQueued(scope, completion.operationId, queueId),
+    stateDir,
+    stateContext,
+    target,
+  );
 }
 
 export async function completeDurableDelivery(
