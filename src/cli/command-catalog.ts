@@ -613,6 +613,10 @@ export const cliCommandCatalog: readonly CliCommandCatalogEntry[] = [
   },
   { commandPath: ["channels", "login"], exact: true, policy: { stateStoreGuard: "run" } },
   {
+    commandPath: ["channels", "held-deliveries"],
+    policy: { configGuard: "skip", loadPlugins: "never", networkProxy: "bypass" },
+  },
+  {
     commandPath: ["channels", "logs"],
     exact: true,
     policy: { configGuard: "validate", loadPlugins: "never", networkProxy: "bypass" },

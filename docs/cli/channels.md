@@ -78,6 +78,19 @@ openclaw channels dead-letters resubmit <event-id> --channel telegram --account 
 
 A running channel picks it up within about five minutes. A stopped channel does so when it starts. The command refuses events that are already waiting or completed, and old events saved without their content.
 
+## Held deliveries
+
+A held delivery is an outgoing message that OpenClaw keeps but does not send again automatically. Most often, it cannot tell whether the message arrived. `openclaw health` shows how many there are. List them on the Gateway host:
+
+```bash
+openclaw channels held-deliveries list
+openclaw channels held-deliveries list --limit 250 --json
+```
+
+The list shows each delivery's ID, queue, channel, agent, session, reason, attempts, number of payloads and attachments, and when it was queued and held. It never shows the message text, and it has no recipient field. A session key can contain a chat ID.
+
+The command only reads the local store. It works while the Gateway is running or stopped, runs no migration, and sends nothing. It returns at most 100 deliveries by default, oldest first; raise `--limit` to see more.
+
 ## Add / remove accounts
 
 ```bash

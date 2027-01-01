@@ -53,6 +53,7 @@ import {
   installDeliveryQueueTmpDirHooks,
   prepareConversationDelivery,
 } from "./delivery-queue.test-helpers.js";
+import { countHeldDeliveries, listHeldDeliveries } from "./held-deliveries.js";
 
 const pixel = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
@@ -338,6 +339,51 @@ describe("old deliveries that belong to a session, through the real Doctor", () 
     queue: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
     status: "held",
     entry: { payloads },
+  });
+
+  it("counts and lists old and new holds after a later start, and changes no row", async () => {
+    expect(await countHeldDeliveries()).toEqual({ count: 0 });
+    expect(await listHeldDeliveries(100)).toEqual({ total: 0, deliveries: [] });
+    seedRow("interrupted");
+    await doctor();
+    expect(await countHeldDeliveries()).toMatchObject({ count: 1 });
+    const owner = await seedOwner("pending final", "unknown");
+    const current = await seedUnmarked("in the current queue", owner.completion);
+    expect((await gatewayRecovery()).summary).toMatchObject({ held: 1 });
+    await closeDatabases();
+    expect((await gatewayRecovery()).summary).toMatchObject({ held: 0 });
+
+    const before = readRows();
+    await closeDatabases();
+    const queuedAt = Math.min(...before.map((row) => row.entry.enqueuedAt ?? Infinity));
+    expect(await countHeldDeliveries()).toEqual({ count: 2, oldestQueuedAt: queuedAt });
+    const { total, deliveries } = await listHeldDeliveries(100);
+    expect(total).toBe(2);
+    expect(deliveries).toEqual([
+      expect.objectContaining({
+        id: "interrupted",
+        queue: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+        channel: "matrix",
+        reason: expect.stringContaining(interrupted),
+        heldAt: expect.any(Number),
+        attempts: 0,
+        payloadCount: 2,
+        attachmentCount: 1,
+      }),
+      expect.objectContaining({
+        id: current,
+        queue: OUTBOUND_DELIVERY_QUEUE_NAME,
+        channel: "matrix",
+        sessionKey,
+        reason: expect.stringContaining("delivery owner reports unknown"),
+        heldAt: expect.any(Number),
+        payloadCount: 2,
+        attachmentCount: 0,
+      }),
+    ]);
+    expect(JSON.stringify(deliveries)).not.toMatch(/synthetic|second part|!synthetic:example/);
+    expect((await listHeldDeliveries(1)).deliveries).toHaveLength(1);
+    expect(readRows()).toEqual(before);
   });
 
   describe.each(ownerKinds)("owned by a %s", (ownerKind) => {

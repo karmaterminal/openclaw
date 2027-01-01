@@ -350,6 +350,25 @@ export async function registerChannelsCli(
 
   applyParentDefaultHelpAction(deadLetters);
 
+  const heldDeliveries = channels
+    .command("held-deliveries")
+    .description("Inspect outbound deliveries that are not sent again automatically");
+
+  heldDeliveries
+    .command("list")
+    .description("List held deliveries without their text or recipient")
+    .option("--limit <n>", "Maximum entries", "100")
+    .option("--json", "Output JSON", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        const { channelsHeldDeliveriesListCommand } =
+          await import("../commands/channels/held-deliveries.js");
+        await channelsHeldDeliveriesListCommand(opts);
+      });
+    });
+
+  applyParentDefaultHelpAction(heldDeliveries);
+
   const addCommand = channels
     .command("add")
     .description("Add or update a channel account")

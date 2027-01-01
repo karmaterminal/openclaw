@@ -181,6 +181,7 @@ openclaw [--dev] [--profile <name>] <command>
     resolve
     logs
     dead-letters list|resubmit
+    held-deliveries list
     add
     remove
     login

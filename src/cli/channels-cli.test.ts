@@ -24,6 +24,7 @@ const channelsDeadLettersMocks = vi.hoisted(() => ({
     async (_eventId: string, _options: { account?: string }) => undefined,
   ),
 }));
+const channelsHeldDeliveriesListCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
 const channelsResolveCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
 const channelsCapabilitiesCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
 const channelsRemoveCommandMock = vi.hoisted(() => vi.fn(async () => undefined));
@@ -69,6 +70,9 @@ vi.mock("../commands/channels/remove.js", () => ({
 }));
 
 vi.mock("../commands/channels/dead-letters.js", () => channelsDeadLettersMocks);
+vi.mock("../commands/channels/held-deliveries.js", () => ({
+  channelsHeldDeliveriesListCommand: channelsHeldDeliveriesListCommandMock,
+}));
 
 vi.mock("./channel-auth.js", () => channelAuthMocks);
 
@@ -186,6 +190,14 @@ describe("registerChannelsCli", () => {
       expect(options?.account).toBe(expected);
     },
   );
+
+  it("passes the limit and JSON mode to held-deliveries list", async () => {
+    await runChannelsCli(["channels", "held-deliveries", "list", "--limit", "5", "--json"]);
+    expect(channelsHeldDeliveriesListCommandMock).toHaveBeenCalledExactlyOnceWith({
+      limit: "5",
+      json: true,
+    });
+  });
 
   it("distinguishes an explicit all channels logs filter", async () => {
     await runChannelsCli(["channels", "logs", "--channel", "all"]);
