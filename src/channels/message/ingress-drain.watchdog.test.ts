@@ -283,6 +283,7 @@ describe("channel ingress drain watchdog", () => {
             return { kind: "deferred" };
           }
           await lifecycle.onAdopted();
+          return undefined;
         },
       });
       try {
