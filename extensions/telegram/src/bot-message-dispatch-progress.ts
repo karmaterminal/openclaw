@@ -24,7 +24,11 @@ import type {
 } from "./bot-message-dispatch.types.js";
 import type { TelegramDraftStream } from "./draft-stream.js";
 import type { DraftLaneState } from "./lane-delivery-text-deliverer.js";
-import { hasTelegramNetworkErrorCode, TelegramRequestNotStartedError } from "./network-errors.js";
+import {
+  hasTelegramNetworkErrorCode,
+  isUncertainTelegramSendError,
+  TelegramRequestNotStartedError,
+} from "./network-errors.js";
 import { renderTelegramProgressDraftPreview } from "./progress-draft-preview.js";
 import { editMessageTelegram } from "./send.js";
 
@@ -150,6 +154,9 @@ export function createProgressState(
   };
 }
 
+const UNCERTAIN_REPLY_NOTICE =
+  "I couldn't confirm whether my reply reached you. I won't resend it automatically. If you didn't receive it, please ask again.";
+
 export async function settleTelegramReplyNotice(
   turn: Turn,
   resumesAfterRestart: boolean,
@@ -165,9 +172,11 @@ export async function settleTelegramReplyNotice(
   }
   const text = resumesAfterRestart
     ? "Restarting. I'll finish this reply when I'm back."
-    : hasTelegramNetworkErrorCode(turn.finalDeliveryError)
-      ? "I couldn't deliver my reply because of a network problem. Please ask again."
-      : "I couldn't deliver my reply. Please ask again.";
+    : isUncertainTelegramSendError(turn.finalDeliveryError)
+      ? UNCERTAIN_REPLY_NOTICE
+      : hasTelegramNetworkErrorCode(turn.finalDeliveryError)
+        ? "I couldn't deliver my reply because of a network problem. Please ask again."
+        : "I couldn't deliver my reply. Please ask again.";
   const stream = turn.answerLane.stream;
   const messageId = stream?.messageId();
   if (

@@ -87,7 +87,8 @@ describe("Telegram transcript-backed answer recovery through HTTP", () => {
     return { context, scope, workspace, manager, cfg, dispatch };
   }
 
-  const heldNotice = "I couldn't deliver my reply because of a network problem. Please ask again.";
+  const heldNotice =
+    "I couldn't confirm whether my reply reached you. I won't resend it automatically. If you didn't receive it, please ask again.";
 
   const drainQueueLater = async () => {
     http.respondToCall = undefined;

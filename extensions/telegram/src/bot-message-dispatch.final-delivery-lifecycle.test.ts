@@ -32,6 +32,8 @@ import type * as DraftStreamModule from "./draft-stream.js";
 import type { TelegramDraftStream } from "./draft-stream.js";
 import type * as SendEditModule from "./send-edit.js";
 
+const uncertainDelivery =
+  "I couldn't confirm whether my reply reached you. I won't resend it automatically. If you didn't receive it, please ask again.";
 const failedDelivery = "I couldn't deliver my reply. Please ask again.";
 const privateChat = { id: 123, type: "private" as const, first_name: "Test" };
 const telegramMessage = (message_id: number, text: string, chat = privateChat) => ({
@@ -178,6 +180,8 @@ describeTelegramDispatch("dispatchTelegramMessage final-delivery-lifecycle", () 
     { failure: "rejected tail", mode: "off" },
     { failure: "network failure", mode: "off" },
     { failure: "opaque fetch failure", mode: "off" },
+    { failure: "refused connection", mode: "off" },
+    { failure: "channel rejection", mode: "off" },
   ] as const)(
     "preserves accepted content and reports $failure with streaming $mode",
     async ({ failure, mode }) => {
@@ -214,6 +218,14 @@ describeTelegramDispatch("dispatchTelegramMessage final-delivery-lifecycle", () 
           error.cause = Object.assign(new Error("socket closed"), { code: "ECONNRESET" });
         }
         deliverInbound.mockRejectedValueOnce(error);
+      } else if (failure === "refused connection") {
+        deliverInbound.mockRejectedValueOnce(
+          Object.assign(new Error("connect refused"), { code: "ECONNREFUSED" }),
+        );
+      } else if (failure === "channel rejection") {
+        deliverInbound.mockRejectedValueOnce(
+          Object.assign(new Error("Forbidden: bot was blocked by the user"), { error_code: 403 }),
+        );
       } else {
         deliverInbound.mockResolvedValue({ status: "handled_no_send" });
       }
@@ -238,9 +250,11 @@ describeTelegramDispatch("dispatchTelegramMessage final-delivery-lifecycle", () 
         ...(partial ? [prefix] : []),
         mode === "progress"
           ? expect.stringMatching(/Exec|I couldn't deliver my reply/i)
-          : failure === "network failure"
-            ? "I couldn't deliver my reply because of a network problem. Please ask again."
-            : failedDelivery,
+          : failure === "network failure" || failure === "opaque fetch failure"
+            ? uncertainDelivery
+            : failure === "refused connection"
+              ? "I couldn't deliver my reply because of a network problem. Please ask again."
+              : failedDelivery,
       ]);
       expect(sendMessage.mock.calls.some(([, text]) => text === finalText)).toBe(false);
       expectStatus(failedStatus, 1, 0);

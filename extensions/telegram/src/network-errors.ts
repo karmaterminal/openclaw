@@ -1,4 +1,5 @@
 import { GrammyError } from "grammy";
+import { isChannelPartialDeliveryError } from "openclaw/plugin-sdk/channel-inbound";
 import {
   collectErrorGraphCandidates,
   extractErrorCode,
@@ -292,6 +293,28 @@ export function isTelegramFileRejection(err: unknown): boolean {
 
 export function isTelegramBadRequestError(err: unknown): boolean {
   return hasTelegramErrorCode(err, (code) => code === 400);
+}
+
+/** The send started and nothing proves that Telegram refused it. */
+export function isUncertainTelegramSendError(err: unknown): boolean {
+  const candidates = collectTelegramErrorCandidates(err);
+  if (
+    candidates.some((candidate) => candidate instanceof PlatformMessageNotDispatchedError) ||
+    isTelegramClientRejection(err) ||
+    isSafeToRetrySendError(err)
+  ) {
+    return false;
+  }
+  return (
+    candidates.some(
+      (candidate) =>
+        isRecord(candidate) &&
+        candidate.sentBeforeError === true &&
+        !isChannelPartialDeliveryError(candidate),
+    ) ||
+    isTelegramServerError(err) ||
+    isRecoverableTelegramNetworkError(err)
+  );
 }
 
 export function isRecoverableTelegramNetworkError(err: unknown): boolean {

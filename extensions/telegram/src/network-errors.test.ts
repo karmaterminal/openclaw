@@ -7,6 +7,7 @@ import {
   isSafeToRetrySendError,
   isTelegramClientRejection,
   isTelegramServerError,
+  isUncertainTelegramSendError,
   rethrowTelegramSendError,
   TelegramRequestNotStartedError,
 } from "./network-errors.js";
@@ -35,6 +36,29 @@ function captureTelegramSendError(error: unknown): unknown {
   }
   throw new Error("Expected Telegram send error to be rethrown");
 }
+
+describe("isUncertainTelegramSendError", () => {
+  const started = (cause: unknown) => Object.assign(causedBy(cause), { sentBeforeError: true });
+  it.each([
+    ["a dropped connection", causedBy(errorWithCode("socket closed", "ECONNRESET")), true],
+    ["an opaque fetch failure", new Error("fetch failed"), true],
+    ["a Telegram server error", errorWithTelegramCode("Bad Gateway", 502), true],
+    ["a started send without a network code", started(new Error("no message id")), true],
+    ["a refused connection", causedBy(errorWithCode("refused", "ECONNREFUSED")), false],
+    ["a rejected message", errorWithTelegramCode("Forbidden", 403), false],
+    ["a rejected later part", started(errorWithTelegramCode("Forbidden", 403)), false],
+    [
+      "a send that never left",
+      new PlatformMessageNotDispatchedError("not started", {
+        cause: errorWithCode("socket closed", "ECONNRESET"),
+      }),
+      false,
+    ],
+    ["no error", undefined, false],
+  ])("classifies %s", (_name, error, uncertain) => {
+    expect(isUncertainTelegramSendError(error)).toBe(uncertain);
+  });
+});
 
 describe("Telegram error_code predicate contracts", () => {
   it.each([
