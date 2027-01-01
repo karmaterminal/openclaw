@@ -442,6 +442,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -575,6 +576,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     mainQueueSize = 1;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -625,6 +627,7 @@ describe("durable continuation_work dispatch", () => {
     mainQueueSize = 1;
     commandLaneIdleError = new Error("idle waiter unavailable");
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -667,6 +670,7 @@ describe("durable continuation_work dispatch", () => {
     mainQueueSize = 1;
     commandLaneIdleError = new Error("idle waiter unavailable");
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -693,6 +697,7 @@ describe("durable continuation_work dispatch", () => {
         accumulatedChainTokens: 0,
       },
       request: {
+        elector: { kind: "ordinary" },
         delaySeconds: 45,
         reason: "normal work should not clobber idle-retry recovery",
       },
@@ -729,6 +734,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     mainQueueSize = 1;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -749,6 +755,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -784,6 +791,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 41,
       delayMs: 0,
@@ -833,6 +841,7 @@ describe("durable continuation_work dispatch", () => {
     }
 
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 12,
       delayMs: 0,
@@ -861,6 +870,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     mainQueueSize = 1;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -870,6 +880,7 @@ describe("durable continuation_work dispatch", () => {
       reason: "busy now",
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 5_000,

@@ -197,7 +197,7 @@ async function electDueWake(): Promise<string> {
   const result = await scheduleContinuationWork({
     sessionKey: key,
     chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-    request: { reason: "send the weekly report", delaySeconds: 60 },
+    request: { elector: { kind: "ordinary" }, reason: "send the weekly report", delaySeconds: 60 },
     config: resolveContinuationRuntimeConfig(),
   });
   expect(result.scheduled).toBe(true);

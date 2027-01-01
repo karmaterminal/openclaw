@@ -240,7 +240,12 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
             chainStartedAt: Date.now(),
             accumulatedChainTokens: 0,
           },
-          request: { reason: "send the weekly report", delaySeconds },
+          // As the reply runner asks at the end of a turn for a sender without operator access.
+          request: {
+            reason: "send the weekly report",
+            delaySeconds,
+            elector: { kind: "ordinary" },
+          },
           config: resolveContinuationRuntimeConfig(),
         });
 

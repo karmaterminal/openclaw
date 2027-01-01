@@ -447,6 +447,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -616,6 +617,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:disabled-idle-retry";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -652,6 +654,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:disabled-idle-retry-recheck";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 60_000,
@@ -688,6 +691,7 @@ describe("durable continuation_work dispatch", () => {
     const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -719,6 +723,7 @@ describe("durable continuation_work dispatch", () => {
     resolveContinuationTraceparentMock.mockReturnValue(exportedTraceparent);
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -743,6 +748,7 @@ describe("durable continuation_work dispatch", () => {
     const attackerTraceparent = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -773,6 +779,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:delivered-mark-race";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -815,6 +822,7 @@ describe("durable continuation_work dispatch", () => {
     const childSessionKey = "agent:main:continuation-child";
     mockSessionStore[childSessionKey] = { sessionKey: childSessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey: childSessionKey,
       hop: 2,
       delayMs: 1_000,
@@ -946,7 +954,7 @@ describe("durable continuation_work dispatch", () => {
         accumulatedChainTokens: 12,
         chainId: "chain-1",
       },
-      request: { delaySeconds: 1, reason: "restart proof" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "restart proof" },
       config,
       parentRunId: "run-1",
     });
@@ -976,6 +984,7 @@ describe("durable continuation_work dispatch", () => {
 
   it("writes continuation chainId into the custody record", async () => {
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey: "agent:main:main",
       hop: 1,
       delayMs: 1_000,
@@ -994,6 +1003,7 @@ describe("durable continuation_work dispatch", () => {
     const queuedSessionKey = `${normalizedSessionKey} `;
     mockSessionStore[normalizedSessionKey] = { sessionKey: normalizedSessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey: queuedSessionKey,
       hop: 2,
       delayMs: 0,

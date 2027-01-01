@@ -2,17 +2,23 @@
 // main-thread guard, custody boot, admission, reply admission and the notice queue are real; only
 // the model is scripted. The SQLite pair runs the same scenarios.
 import "../../test-utils/prepare-compiled-subprocesses.js";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GATEWAY_OWNER_PROFILE_ID } from "../../../packages/gateway-protocol/src/schema/users.js";
 import { readRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import {
   admitModelTurn,
   completionConfig,
 } from "../../agents/bash-tools.lifecycle.test-support.js";
+import { startAttemptContinuation } from "../../agents/command/attempt-execution.continuation.js";
 import type { RunEmbeddedAgentParams } from "../../agents/embedded-agent-runner/run/params.js";
+import * as embeddedRuns from "../../agents/embedded-agent-runner/runs.js";
 import { runEmbeddedAgent } from "../../agents/embedded-agent.js";
+import { captureScheduledOperatorSource } from "../../agents/operator-run-recovery-source.js";
+import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
 import { createContinueWorkTool } from "../../agents/tools/continue-work-tool.js";
 import { withGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";
 import { resolveContinuationRuntimeConfig } from "../../auto-reply/continuation/config.js";
@@ -38,7 +44,9 @@ import {
   CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE,
   CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE,
 } from "../../auto-reply/continuation/work-terminal-notice.js";
+import { dispatchInboundMessage } from "../../auto-reply/dispatch.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
+import { createReplyDispatcher } from "../../auto-reply/reply/reply-dispatcher.js";
 import {
   createHostIngressFixture,
   ingressInput,
@@ -46,12 +54,15 @@ import {
 } from "../../channels/message-access/host-ingress.test-support.js";
 import { captureRuntimeConfigAsyncReader } from "../../config/io.runtime.js";
 import {
+  getRuntimeConfigSnapshot,
   resetConfigRuntimeState,
   setRuntimeConfigSnapshot,
 } from "../../config/runtime-snapshot.js";
+import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
 import { replaceSessionEntry } from "../../config/sessions/session-accessor.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
+import type { CronAddOptions } from "../../cron/service/job-options.types.js";
 import { captureAgentTurnPrincipal } from "../../gateway/agent-turn/principal.js";
 import { captureGatewayAuthPolicy } from "../../gateway/auth-policy.js";
 import { operatorRefusalText } from "../../gateway/operator-refusal.js";
@@ -60,7 +71,8 @@ import {
   pairedOperator,
   persistDevices,
 } from "../../gateway/operator-run-recovery.test-support.js";
-import type { GatewayRequestContext } from "../../gateway/server-methods/types.js";
+import { buildGatewayCronService } from "../../gateway/server-cron.js";
+import type { GatewayClient, GatewayRequestContext } from "../../gateway/server-methods/types.js";
 import {
   createContext,
   createOperatorClient,
@@ -78,8 +90,10 @@ import {
 import {
   getPluginRuntimeGatewayRequestScope,
   withPluginRuntimeGatewayContextResolver,
+  withPluginRuntimeGatewayRequestScope,
 } from "../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import * as sessionSteer from "../../sessions/session-controller.steer.js";
 import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
 import {
   promoteActiveContinuationTurn,
@@ -88,6 +102,7 @@ import {
 } from "../../state/continuation-turn-context.js";
 import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
 import { ensureProfileForEmail } from "../../state/user-profiles.js";
+import { createTestGatewayScheduler } from "../../test-utils/gateway-scheduler-clock.js";
 import { normalizeSessionDeliveryState } from "../../utils/delivery-context.shared.js";
 import { resolveAuthenticatedDeviceTokenIdentity } from "../device-pairing-identity.js";
 import { loadPairedDevicePairingStoreRecordReadOnly } from "../device-pairing-store-readonly.js";
@@ -138,6 +153,15 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
       const authorities: Array<AdmittedRunOperatorAuthority | undefined> = [];
       /** The next turn calls continue_work with this reason. */
       let electInTurn: string | undefined;
+      /** The next turn calls continue_delegate with this task. */
+      let delegateInTurn: string | undefined;
+      /** Long enough to outlive the process; a test then brings the due time forward. */
+      const LONG_DELAY = 300;
+      let askedDelaySeconds = LONG_DELAY;
+      /** What else happens while the next turns run. */
+      let duringTurn: (() => Promise<unknown>) | undefined;
+      /** Whether each turn's sender counted as an owner. */
+      const owners: Array<boolean | undefined> = [];
       let config: OpenClawConfig;
       let gateway: GatewayRequestContext | undefined;
       /** The model's visible answer; empty is a silent turn. */
@@ -154,7 +178,10 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
             ...base,
             agents: {
               ...base.agents,
-              defaults: { ...base.agents?.defaults, continuation: { enabled: true } },
+              defaults: {
+                ...base.agents?.defaults,
+                continuation: { enabled: true, minDelayMs: 1_000 },
+              },
             },
           }),
         );
@@ -183,6 +210,25 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
             readRunOperatorAuthority(params) ??
             getPluginRuntimeGatewayRequestScope()?.client?.internal?.operatorRunAuthority;
           authorities.push(operatorAuthority);
+          owners.push(params.senderIsOwner);
+          if (delegateInTurn) {
+            const task = delegateInTurn;
+            delegateInTurn = undefined;
+            await withGatewayToolCallerIdentity(
+              {
+                agentId: "main",
+                sessionKey,
+                operatorAuthority,
+                gatewayContextResolver: () => gateway,
+              },
+              () =>
+                createContinueDelegateTool({
+                  agentSessionKey: sessionKey,
+                  runId: params.runId,
+                }).execute("call-2", { task, delaySeconds: 300 }),
+            );
+          }
+          await duringTurn?.();
           if (electInTurn) {
             const reason = electInTurn;
             electInTurn = undefined;
@@ -219,7 +265,11 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         answer = "";
         prompts.length = 0;
         authorities.length = 0;
+        owners.length = 0;
+        delegateInTurn = undefined;
         electInTurn = undefined;
+        duringTurn = undefined;
+        askedDelaySeconds = LONG_DELAY;
         refusedOpens.length = 0;
       });
 
@@ -261,7 +311,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           },
         );
       }
-      async function elect(operatorContinuation: ContinueWorkRequest["operatorContinuation"]) {
+      async function elect(request: Partial<ContinueWorkRequest> = {}) {
         await expect(
           scheduleContinuationWork({
             sessionKey,
@@ -270,7 +320,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
               chainStartedAt: Date.now(),
               accumulatedChainTokens: 0,
             },
-            request: { reason: "finish the report", delaySeconds: 300, operatorContinuation },
+            request: { reason: "finish the report", delaySeconds: 300, ...request },
             config: resolveContinuationRuntimeConfig(),
           }),
         ).resolves.toMatchObject({ scheduled: true });
@@ -291,19 +341,37 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           () =>
             createContinueWorkTool({ agentSessionKey: sessionKey, ...opts }).execute("call-1", {
               reason,
-              // Long enough to outlive the process; a test brings the due time forward.
-              delaySeconds: 300,
+              delaySeconds: askedDelaySeconds,
             }),
         );
-      async function electAs(operatorAuthority: AdmittedRunOperatorAuthority) {
+      async function electAs(operatorAuthority: AdmittedRunOperatorAuthority | undefined) {
         const requests: ContinueWorkRequest[] = [];
         await callContinueWork("finish the report", operatorAuthority, {
           requestContinuation: (request) => {
             requests.push(request);
           },
         });
-        await elect(requests[0]!.operatorContinuation);
+        await elect(requests[0]);
       }
+      /** In a turn whose request came in on `client`. */
+      const inScopeOf = <T>(client: GatewayClient, run: () => T) =>
+        withPluginRuntimeGatewayRequestScope(
+          {
+            client,
+            context: gateway!,
+            resolveGatewayContext: gateway!.resolveGatewayContext,
+            isWebchatConnect: () => false,
+          },
+          run,
+        );
+      const signedIn = (change: Partial<GatewayClient>): GatewayClient => ({
+        ...createOperatorClient({
+          profileId: GATEWAY_OWNER_PROFILE_ID,
+          scopes: ["operator.admin"],
+        }),
+        internal: { authenticatedOperator: true },
+        ...change,
+      });
       /** A person signed in to this Gateway with a paired device. */
       async function pairedPerson(name: string) {
         const device: PairedDevice = pairedOperator();
@@ -341,11 +409,18 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           context: gateway!,
           sourceAuthority: null,
         });
-        return { profileId: profile.id, device, authority: captured!.authority };
+        return { profileId: profile.id, device, client, authority: captured!.authority };
       }
-      const record = async (reason = "finish the report") =>
-        (await listContinuationRecords({ ownerSessionKey: sessionKey, kinds: ["work"] })).find(
-          (saved) => saved.stateJson.includes(JSON.stringify(reason)),
+      const works = async () =>
+        await listContinuationRecords({ ownerSessionKey: sessionKey, kinds: ["work"] });
+      const delegates = async () =>
+        (await listContinuationRecords({ ownerSessionKey: sessionKey })).filter(
+          (saved) => saved.kind !== "work",
+        );
+      /** The wake asked for with this reason, or else the session's first. */
+      const record = async (reason?: string) =>
+        (await works()).find(
+          (saved) => reason === undefined || saved.stateJson.includes(JSON.stringify(reason)),
         );
       const turnEnded = (reason?: string) =>
         vi.waitFor(
@@ -358,7 +433,12 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         rewrite: (state: Record<string, unknown>) => Record<string, unknown>,
         reason?: string,
       ) {
-        const saved = (await record(reason))!;
+        await rewriteSaved((await record(reason))!, rewrite);
+      }
+      async function rewriteSaved(
+        saved: NonNullable<Awaited<ReturnType<typeof record>>>,
+        rewrite: (state: Record<string, unknown>) => Record<string, unknown>,
+      ) {
         const state = rewrite(JSON.parse(saved.stateJson) as Record<string, unknown>);
         await expect(
           updateContinuationRecords(
@@ -404,12 +484,13 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         );
       };
 
+      const ORDINARY = { elector: { kind: "ordinary" } } satisfies Partial<ContinueWorkRequest>;
       const shown = (notice: string) => prompts.map((prompt) => prompt.split(notice).length - 1);
 
       it("does not repeat a notice whose own turn had nowhere to send its answer", async () => {
         await openSession("web");
         // A wake's turn names no channel, so the session's route afterwards is not a real one.
-        await elect(undefined);
+        await elect(ORDINARY);
         await makeDue();
         await dispatchPendingContinuationWork({ sessionKey });
         expect(prompts).toHaveLength(1);
@@ -450,6 +531,643 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         expect(await owedNotices()).toEqual([]);
         expect(refusedOpens).toEqual([]);
       }
+
+      const NO_AUTHORITY = "Retained operator authority unavailable; wake refused.";
+      const ORIGIN_UNKNOWN = "The record does not say who asked for this wake; it was not run.";
+      const HOW = ["the tool", "a bracket"] as const;
+      const RESTART = ["in the same process", "after a restart"] as const;
+
+      /** The next turn asks for a wake, with the real tool or in its answer. */
+      function nextTurnAsks(how: (typeof HOW)[number]) {
+        if (how === "the tool") {
+          electInTurn = "finish the report";
+        } else {
+          answer = `More to do.\nCONTINUE_WORK:${askedDelaySeconds}`;
+        }
+      }
+      /** An `agent` command's turn, started as its ingress does. */
+      async function commandTurn(
+        how: (typeof HOW)[number],
+        opts: Partial<Parameters<typeof startAttemptContinuation>[0]["opts"]>,
+        inScope: <T>(run: () => T) => T = (run) => run(),
+      ) {
+        const attempt = startAttemptContinuation({
+          cfg: config,
+          sessionEntry: undefined,
+          sessionId: `operator-${sequence}`,
+          sessionKey,
+          sessionAgentId: "main",
+          sessionFile: path.join(pair.root, "unused.jsonl"),
+          workspaceDir: pair.root,
+          agentDir: pair.root,
+          modelOverride: "scripted",
+          timeoutMs: 60_000,
+          runId: `command-${sequence}`,
+          opts: { message: "go on", ...opts },
+          runContext: {},
+          messageChannel: undefined,
+          storePath: resolveSessionStorePathCore(config.session?.store, { agentId: "main" }),
+        });
+        const { continueWorkOpts } = attempt.runOpts("scripted", undefined, "go on");
+        await inScope(() =>
+          attempt.run(async () => {
+            if (how === "the tool") {
+              await callContinueWork(
+                "finish the report",
+                opts.operatorAuthority,
+                continueWorkOpts!,
+              );
+            }
+            return {
+              payloads: [
+                {
+                  text: how === "the tool" ? "Done." : `More.\nCONTINUE_WORK:${askedDelaySeconds}`,
+                },
+              ],
+              meta: { durationMs: 1 },
+            };
+          }),
+        );
+      }
+      async function discordTurn(senderId: string, sender = {}) {
+        const owned = {
+          ...config,
+          commands: { ownerAllowFrom: ["discord:900"] },
+        } satisfies OpenClawConfig;
+        setRuntimeConfigSnapshot(owned);
+        killGateway();
+        await startGateway(() => getRuntimeConfigSnapshot() ?? owned);
+        const host = createHostIngressFixture("discord", owned, {
+          resolveGatewayContext: () => gateway,
+        });
+        const message = ingressMessage("discord", sessionKey, senderId, {
+          accountId: "team",
+          messageId: randomUUID(),
+          message: { rawBody: "please finish the report later" },
+          sender: { id: senderId, ...sender },
+        });
+        const channelIngress = await host.ingress.resolveStable(
+          ingressInput(message, {
+            identity: { authentication: "verified" },
+            dmPolicy: "allowlist",
+            allowFrom: ["900", "901"],
+          }),
+        );
+        await dispatchInboundMessage({
+          ctx: host.buildContext({ ...message, channelIngress }),
+          cfg: owned,
+          dispatcher: createReplyDispatcher({ deliver: async () => {} }),
+        });
+      }
+      const internalTurn = (InternalTurnSource: "heartbeat" | "cron" | "event") =>
+        getReplyFromConfig(
+          {
+            Body: "tick",
+            BodyForAgent: "tick",
+            BodyForCommands: "tick",
+            InternalTurnSource,
+            From: "system",
+            To: "agent",
+            SessionKey: sessionKey,
+            AgentId: "main",
+          },
+          {},
+          config,
+        );
+      const chatTurn = (person: Awaited<ReturnType<typeof pairedPerson>>) =>
+        inScopeOf(person.client, () =>
+          getReplyFromConfig(
+            {
+              Body: "go on",
+              BodyForAgent: "go on",
+              BodyForCommands: "go on",
+              Provider: "webchat",
+              Surface: "webchat",
+              OriginatingChannel: "webchat",
+              OriginatingTo: sessionKey,
+              From: sessionKey,
+              To: sessionKey,
+              SessionKey: sessionKey,
+              AgentId: "main",
+              TypedInChatWindow: true,
+              GatewayClientScopes: ["operator.admin"],
+            },
+            { operatorAuthority: person.authority } as never,
+            config,
+          ),
+        );
+
+      type Ran = { as: "nobody" | "ada" | "the Discord owner" };
+      type Ended = { refused: string | RegExp };
+      /** One way in: what asks, what changes before the wake is due, and how the wake ends. */
+      type Case = {
+        where: keyof typeof ROUTES;
+        ask: (how: (typeof HOW)[number]) => Promise<(() => Promise<void> | void) | void>;
+        ends: Ran | Ended;
+      };
+      /** On the Gateway, with nobody connected. */
+      const inGateway = <T>(run: () => T) =>
+        withPluginRuntimeGatewayContextResolver(gateway!.resolveGatewayContext, run);
+      const signInEnded = `Retained operator authority revoked: ${operatorRefusalText("sign-in-ended")}`;
+      const remove = (person: Awaited<ReturnType<typeof pairedPerson>>) => async () => {
+        await removePairedDevice(person.device.deviceId, pair.root);
+      };
+      const CASES: Record<string, Case> = {
+        "a person in a chat window": {
+          where: "web",
+          ask: async (how) => {
+            const person = await pairedPerson("ada");
+            nextTurnAsks(how);
+            await chatTurn(person);
+          },
+          ends: { as: "ada" },
+        },
+        "a person in a chat window whose device is then removed": {
+          where: "web",
+          ask: async (how) => {
+            const person = await pairedPerson("ada");
+            nextTurnAsks(how);
+            await chatTurn(person);
+            return remove(person);
+          },
+          ends: { refused: signInEnded },
+        },
+        "a person's agent command while its connection is open": {
+          where: "web",
+          ask: async (how) => {
+            const { authority } = await pairedPerson("ada");
+            await commandTurn(how, { operatorAuthority: authority }, (run) =>
+              inScopeOf(
+                signedIn({
+                  internal: { authenticatedOperator: true, operatorRunAuthority: authority },
+                }),
+                run,
+              ),
+            );
+          },
+          ends: { as: "ada" },
+        },
+        "a person's agent command whose connection has gone": {
+          where: "web",
+          ask: async (how) => {
+            const { authority } = await pairedPerson("ada");
+            await commandTurn(how, { operatorAuthority: authority }, inGateway);
+          },
+          ends: { as: "ada" },
+        },
+        "a person's agent command whose device is then removed": {
+          where: "web",
+          ask: async (how) => {
+            const person = await pairedPerson("ada");
+            await commandTurn(how, { operatorAuthority: person.authority }, inGateway);
+            return remove(person);
+          },
+          ends: { refused: signInEnded },
+        },
+        "an agent command of the Gateway's own": {
+          where: "web",
+          ask: (how) => commandTurn(how, { workElector: { kind: "ordinary" } }),
+          ends: { as: "nobody" },
+        },
+        "an agent command nobody vouched for": {
+          where: "web",
+          ask: (how) => commandTurn(how, {}),
+          ends: { refused: ORIGIN_UNKNOWN },
+        },
+        "a person in a chat window who lost their sign-in meanwhile": {
+          where: "web",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await inScopeOf(signedIn({ invalidated: true }), () => say("go on later", "web"));
+          },
+          ends: { refused: NO_AUTHORITY },
+        },
+        "the Discord owner": {
+          where: "channel",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await discordTurn("900");
+          },
+          ends: { as: "the Discord owner" },
+        },
+        "the Discord owner who is then removed": {
+          where: "channel",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await discordTurn("900");
+            return () => setRuntimeConfigSnapshot(config);
+          },
+          ends: {
+            // The custody of this process and a saved record name the refused work differently.
+            refused: /revoked: .*Your channel account is no longer listed as a Gateway owner\./u,
+          },
+        },
+        "someone on Discord who owns nothing": {
+          where: "channel",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await discordTurn("901");
+          },
+          ends: { as: "nobody" },
+        },
+        "another bot on Discord": {
+          where: "channel",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await discordTurn("901", { isBot: true });
+          },
+          ends: { as: "nobody" },
+        },
+        "a heartbeat": {
+          where: "web",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await internalTurn("heartbeat");
+          },
+          ends: { as: "nobody" },
+        },
+        "a system event": {
+          where: "web",
+          ask: async (how) => {
+            nextTurnAsks(how);
+            await internalTurn("event");
+          },
+          ends: { as: "nobody" },
+        },
+      };
+
+      const ranAs = () =>
+        authorities
+          .slice(-1)
+          .map((authority) =>
+            authority?.channelOwner
+              ? "the Discord owner"
+              : authority
+                ? authority.scopes.length > 0 && "ada"
+                : "nobody",
+          )[0];
+
+      /**
+       * Lets the saved wake come due, and expects it to run once as `ends` says, or not at all. In
+       * the same process its own timer fires; after a restart the new Gateway finds it.
+       */
+      async function expectEnds(ends: Ran | Ended, when: (typeof RESTART)[number], before: number) {
+        if (when === "after a restart") {
+          const current = getRuntimeConfigSnapshot() ?? config;
+          await makeDue();
+          expect(await startGateway(() => current)).toMatchObject(
+            "as" in ends ? { dispatched: 1, failed: 0 } : { dispatched: 0 },
+          );
+        } else {
+          await vi.waitFor(
+            async () => expect((await record())?.status).toMatch(/succeeded|failed/u),
+            { timeout: 20_000 },
+          );
+          await settleContinuationWakesForTest();
+        }
+        if ("as" in ends) {
+          expect(await record()).toMatchObject({ status: "succeeded" });
+          expect(prompts).toHaveLength(before + 1);
+          expect(ranAs()).toBe(ends.as);
+          // Ordinary agent tools, without owner authority.
+          expect(owners.at(-1) === true).toBe(false);
+          expect(await owedNotices()).toEqual([]);
+        } else {
+          const ended = await record();
+          expect(ended?.status).toBe("failed");
+          expect(ended?.failureReason).toMatch(ends.refused);
+          expect(prompts).toHaveLength(before);
+          const owed = await owedNotices();
+          expect(owed).toHaveLength(1);
+          const notice = (owed[0] as { text: string }).text;
+          // The session reads it once, with its next turn; the work itself never reaches the model.
+          await say("are you there?", "web");
+          await say("and now?", "web");
+          expect(shown(notice.split("\n")[0]!).slice(before)).toEqual([1, 0]);
+          expect(prompts.slice(before).join("\n").split("finish the report").length - 1).toBe(
+            ends.refused === ORIGIN_UNKNOWN && notice.includes("finish the report") ? 1 : 0,
+          );
+          expect(await owedNotices()).toEqual([]);
+        }
+        expect(refusedOpens).toEqual([]);
+      }
+
+      it.for(
+        Object.keys(CASES).flatMap((who) =>
+          HOW.flatMap((how) => RESTART.map((when) => [who, how, when] as const)),
+        ),
+      )("decides the wake of %s, asked with %s, %s", async ([who, how, when]) => {
+        const { where, ask, ends } = CASES[who]!;
+        await openSession(where);
+        askedDelaySeconds = when === "after a restart" ? LONG_DELAY : 2;
+        const change = await ask(how);
+        electInTurn = undefined;
+        answer = "";
+        const before = prompts.length;
+        await turnEnded();
+        if (when === "after a restart") {
+          killGateway();
+        }
+        await change?.();
+        await expectEnds(ends, when, before);
+      });
+
+      it.for(
+        [
+          ["someone on Discord who owns nothing", "nobody"],
+          ["a person in a chat window", "ada"],
+          ["the Discord owner", "the Discord owner"],
+        ].flatMap(([who, as]) => HOW.map((how) => [who!, as!, how] as const)),
+      )(
+        "keeps the wakes of %s theirs (%s) along a chain with restarts between, asked with %s",
+        async ([who, as, how]) => {
+          const { where, ask } = CASES[who]!;
+          await openSession(where);
+          await ask(how);
+          const current = getRuntimeConfigSnapshot() ?? config;
+          for (const hop of [2, 3]) {
+            electInTurn = undefined;
+            answer = "";
+            const due = (await works()).find((saved) => saved.status === "queued")!;
+            await vi.waitFor(
+              async () =>
+                expect(
+                  (await works()).find((saved) => saved.recordId === due.recordId)?.stateJson,
+                ).toContain("anchorFinalizedAt"),
+              { timeout: 20_000 },
+            );
+            killGateway();
+            await rewriteSaved(
+              (await works()).find((saved) => saved.recordId === due.recordId)!,
+              (state) => ({ ...state, dueAt: Date.now() }),
+            );
+            nextTurnAsks(how);
+            expect(await startGateway(() => current)).toMatchObject({ dispatched: 1, failed: 0 });
+            expect(prompts).toHaveLength(hop);
+            expect(ranAs()).toBe(as);
+            const next = (await works()).filter((saved) => saved.status === "queued");
+            expect(next).toHaveLength(1);
+            expect(JSON.parse(next[0]!.stateJson)).toMatchObject(
+              as === "nobody" ? { ordinary: true } : { operatorAuthorityRequired: true },
+            );
+          }
+          expect(await owedNotices()).toEqual([]);
+          expect(refusedOpens).toEqual([]);
+        },
+      );
+
+      const LOST = [
+        ["whose sign-in was invalidated", { invalidated: true }],
+        ["whose connection has closed", { connectionSignal: AbortSignal.abort() }],
+        [
+          "on a shared token of no known generation",
+          {
+            authenticatedUserId: undefined,
+            authenticatedUserProfile: undefined,
+            usesSharedGatewayAuth: true,
+            internal: { authenticatedOperator: true, operatorRoleActor: { kind: "system" } },
+          },
+        ],
+      ] satisfies Array<[string, Partial<GatewayClient>]>;
+
+      it.for(LOST)(
+        "never takes a wake for ordinary from a person %s: after a restart it is refused",
+        async ([, change]) => {
+          await openSession("web");
+          await inScopeOf(signedIn(change), () => electAs(undefined));
+          killGateway();
+          await makeDue();
+          delegateInTurn = "check the sources";
+          expect(await startGateway()).toMatchObject({ dispatched: 0, failed: 1 });
+          delegateInTurn = undefined;
+          await expectRefused(NO_AUTHORITY);
+          expect(await delegates()).toEqual([]);
+        },
+      );
+
+      it("hands an ordinary wake's delegate on as ordinary", async () => {
+        await openSession("channel");
+        await CASES["someone on Discord who owns nothing"]!.ask("the tool");
+        await turnEnded();
+        killGateway();
+        await makeDue();
+        delegateInTurn = "check the sources";
+        expect(await startGateway()).toMatchObject({ dispatched: 1, failed: 0 });
+        expect((await delegates())[0]?.stateJson).toContain('"kind":"ordinary"');
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("ends the waiting wakes of an older build once, with a notice each", async () => {
+        await openSession("channel");
+        const reasons = ["finish the report", "water the plants", "call the\n[garage]   back"];
+        for (const reason of reasons) {
+          // An older build saved an ordinary wake and a lost person's in the same way: unmarked.
+          await elect({ ...ORDINARY, reason });
+          await rewriteRecord(({ ordinary: _unmarked, ...state }) => state, reason);
+        }
+        killGateway();
+        // At the start, due or not.
+        await startGateway();
+        expect((await works()).map(({ status, failureReason }) => [status, failureReason])).toEqual(
+          reasons.map(() => ["failed", ORIGIN_UNKNOWN]),
+        );
+        expect(prompts).toEqual([]);
+        expect(await owedNotices()).toHaveLength(3);
+        killGateway();
+        await startGateway();
+        expect(await owedNotices()).toHaveLength(3);
+        expect(prompts).toEqual([]);
+
+        // The next turn reads all of them, and its own request is a fresh wake.
+        nextTurnAsks("the tool");
+        electInTurn = "finish the report again";
+        await discordTurn("901");
+        expect(prompts).toHaveLength(1);
+        for (const named of ["finish the report", "water the plants", "call the [garage] back"]) {
+          expect(prompts[0]).toContain(`with the reason ${JSON.stringify(named)}`);
+        }
+        expect(shown("call continue_work again")).toEqual([3]);
+        await turnEnded("finish the report again");
+        killGateway();
+        await makeDue("finish the report again");
+        expect(await startGateway()).toMatchObject({ dispatched: 1, failed: 0 });
+        expect(shown("call continue_work again")).toEqual([3, 0]);
+        expect((await works()).map(({ status }) => status).toSorted()).toEqual([
+          "failed",
+          "failed",
+          "failed",
+          "succeeded",
+        ]);
+        expect(await owedNotices()).toEqual([]);
+        expect(refusedOpens).toEqual([]);
+      });
+
+      it("never runs the wake of a producer that forgot to say who asked", async () => {
+        await openSession("web");
+        await elect();
+        await makeDue();
+        expect(await dispatchPendingContinuationWork({ sessionKey })).toMatchObject({
+          dispatched: 0,
+          failed: 1,
+        });
+        expect(await record()).toMatchObject({ status: "failed", failureReason: ORIGIN_UNKNOWN });
+        expect(prompts).toEqual([]);
+        expect(await owedNotices()).toHaveLength(1);
+      });
+
+      it.for([
+        ["an ordinary wake", "succeeded", true],
+        ["an unmarked wake", "failed", false],
+        ["the wake of a person whose device was removed", "failed", false],
+        ["the wake of a person who still has access", "succeeded", false],
+      ] as const)(
+        "lets only an ordinary wake join a running turn: %s",
+        async ([whose, status, joins]) => {
+          await openSession("channel");
+          const person = whose.includes("person") ? await pairedPerson("ada") : undefined;
+          if (person) {
+            await electAs(person.authority);
+          } else {
+            await elect(ORDINARY);
+          }
+          if (whose === "an unmarked wake") {
+            await rewriteRecord(({ ordinary: _unmarked, ...state }) => state);
+          }
+          if (whose.includes("removed")) {
+            await remove(person!)();
+          }
+          await makeDue();
+          vi.spyOn(embeddedRuns, "isEmbeddedAgentRunHandleActive").mockReturnValue(true);
+          const steered = vi
+            .spyOn(sessionSteer, "steerSessionControllerOperation")
+            .mockResolvedValue({ status: "accepted" } as never);
+          duringTurn = async () => {
+            duringTurn = undefined;
+            await dispatchPendingContinuationWork({ sessionKey });
+          };
+          await say("good morning", "channel");
+          expect(
+            steered.mock.calls.map(([{ text }]) => text.includes("finish the report")),
+          ).toEqual(joins ? [true] : []);
+          expect(prompts[0]).not.toContain("finish the report");
+          await vi.waitFor(async () => expect(await record()).toMatchObject({ status }), {
+            timeout: 20_000,
+          });
+          if (!joins) {
+            // A turn of its own, as the person who asked, or none at all.
+            expect(authorities.slice(1).map((authority) => authority?.profileId)).toEqual(
+              status === "succeeded" ? [person!.profileId] : [],
+            );
+          }
+          expect(refusedOpens).toEqual([]);
+        },
+      );
+
+      /** One due job of the real scheduler, in the session that then asks for a wake. */
+      async function runJob(whose: string, how: (typeof HOW)[number]) {
+        await openSession("web");
+        let scheduled: OpenClawConfig = config;
+        const options: CronAddOptions = {};
+        if (whose === "a job made for a person, whose role bounds it") {
+          scheduled = {
+            ...config,
+            gateway: {
+              ...config.gateway,
+              roles: {
+                default: "runner",
+                definitions: {
+                  runner: {
+                    scopes: ["operator.sessions.write"],
+                    agents: "*",
+                    sessions: { others: "write" },
+                  },
+                },
+              },
+            },
+          };
+          const { id } = databaseAdmission.withEngineStoreAdmission(() =>
+            ensureProfileForEmail("ada@example.test"),
+          );
+          options.createdActor = { type: "human", source: "profile", id };
+        } else if (whose === "a job that kept a person's sign-in") {
+          options.operatorSource = captureScheduledOperatorSource({
+            authority: (await pairedPerson("ada")).authority,
+            agentId: "main",
+            independent: true,
+            sourceRunId: "made-the-job",
+          });
+        }
+        setRuntimeConfigSnapshot(scheduled);
+        killGateway();
+        await startGateway(() => scheduled);
+        const { cron } = buildGatewayCronService({
+          scheduler: createTestGatewayScheduler("fake-timers"),
+          storePath: path.join(pair.root, "cron", `${sequence}.json`),
+          cfg: scheduled,
+          deps: {} as never,
+          broadcast: () => {},
+          env: { ...process.env, OPENCLAW_SKIP_CRON: "0" },
+          resolveGatewayContext: () => gateway,
+        });
+        gateway!.cron = cron;
+        try {
+          await cron.start();
+          nextTurnAsks(how);
+          await cron.add(
+            {
+              name: "write the report",
+              enabled: true,
+              schedule: { kind: "at", at: new Date(Date.now() + 1_000).toISOString() },
+              sessionTarget: `session:${sessionKey}`,
+              wakeMode: "now",
+              payload: { kind: "agentTurn", message: "write the report" },
+              delivery: { mode: "none" },
+            },
+            options,
+          );
+          await vi.waitFor(() => expect(prompts).toHaveLength(1), { timeout: 30_000 });
+          await turnEnded();
+        } finally {
+          cron.stop();
+        }
+        electInTurn = undefined;
+        answer = "";
+      }
+
+      it.for(
+        (
+          [
+            ["a plain job", { ordinary: true }, { as: "nobody" }],
+            [
+              "a job made for a person, whose role bounds it",
+              { operatorAuthorityRequired: true },
+              { refused: NO_AUTHORITY },
+            ],
+            [
+              "a job that kept a person's sign-in",
+              { operatorAuthorityRequired: true, operatorGrant: {} },
+              { as: "ada" },
+            ],
+          ] as const
+        ).flatMap(([whose, saved, ends]) =>
+          HOW.flatMap((how) => RESTART.map((when) => [whose, saved, ends, how, when] as const)),
+        ),
+      )(
+        "lets the scheduler say whose %s is: saves %o, ends %o, asked with %s, %s",
+        async ([whose, saved, ends, how, when]) => {
+          askedDelaySeconds = when === "after a restart" ? LONG_DELAY : 2;
+          await runJob(whose, how);
+          const state = JSON.parse((await record())!.stateJson) as Record<string, unknown>;
+          expect(state).toMatchObject(saved);
+          for (const key of ["ordinary", "operatorAuthorityRequired", "operatorGrant"]) {
+            expect(key in state, key).toBe(key in saved);
+          }
+          if (when === "after a restart") {
+            killGateway();
+          }
+          await expectEnds(ends, when, 1);
+        },
+      );
 
       it("runs the wake once after a restart, as the person who asked", async () => {
         await openSession("web");
@@ -600,9 +1318,14 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         expect(refusedOpens).toEqual([]);
       });
 
-      it.for(["still the owner", "no longer the owner"] as const)(
-        "decides a Discord command owner's wake afresh after a restart: %s",
-        async (after) => {
+      it.for([
+        ["still the owner", "the tool"],
+        ["no longer the owner", "the tool"],
+        ["still the owner", "a bracket"],
+        ["no longer the owner", "a bracket"],
+      ] as const)(
+        "decides a Discord command owner's wake afresh after a restart: %s, asked with %s",
+        async ([after, how]) => {
           const owned = { ...config, commands: { ownerAllowFrom: ["discord:900"] } };
           setRuntimeConfigSnapshot(owned);
           await openSession("channel");
@@ -616,8 +1339,13 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           const channelIngress = await host.ingress.resolveStable(
             ingressInput(message, { identity: { authentication: "verified" } }),
           );
-          electInTurn = "finish the report";
+          if (how === "the tool") {
+            electInTurn = "finish the report";
+          } else {
+            answer = "More to do.\nCONTINUE_WORK:300";
+          }
           await getReplyFromConfig(host.buildContext({ ...message, channelIngress }), {}, owned);
+          answer = "";
           expect(prompts).toHaveLength(1);
           expect(authorities[0]?.channelOwner).toMatchObject({ senderId: "900" });
           // The turn's end, not its tool call, starts the wake's clock.
@@ -630,7 +1358,9 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           if (after === "still the owner") {
             expect(work).toMatchObject({ dispatched: 1, failed: 0 });
             expect(prompts).toHaveLength(2);
-            expect(prompts[1]).toContain("finish the report");
+            if (how === "the tool") {
+              expect(prompts[1]).toContain("finish the report");
+            }
             expect(authorities[1]?.channelOwner).toMatchObject({ senderId: "900" });
             expect(await record()).toMatchObject({ status: "succeeded" });
             expect(await owedNotices()).toEqual([]);
@@ -649,12 +1379,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
         async (where) => {
           await openSession(where);
           // What an older build left: the wake is marked as a person's, and nothing says whose.
-          await elect({
-            operatorAuthority: {},
-            assertCurrent: () => {},
-            runWithRequester: (run) => run(),
-            release: () => {},
-          });
+          await elect({ elector: { kind: "person" } });
           killGateway();
           await makeDue();
           expect(await startGateway()).toMatchObject({ dispatched: 0, failed: 1 });

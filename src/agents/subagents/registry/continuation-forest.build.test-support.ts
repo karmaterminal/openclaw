@@ -316,7 +316,12 @@ export async function electAttic(
   const result = await scheduleContinuationWork({
     sessionKey: prince.sessionKey,
     chainState: { ...CHAIN, chainStartedAt: Date.now() },
-    request: { reason, delaySeconds: ATTIC_DELAY_MS / 1_000 },
+    // As the reply runner asks at the end of a prince's turn with a sender without operator access.
+    request: {
+      reason,
+      delaySeconds: ATTIC_DELAY_MS / 1_000,
+      elector: { kind: "ordinary" },
+    },
     config: resolveContinuationRuntimeConfig(),
   });
   expect(result.scheduled, `${name} was not elected`).toBe(true);

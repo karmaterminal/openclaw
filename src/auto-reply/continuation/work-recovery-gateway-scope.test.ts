@@ -233,7 +233,7 @@ async function electNextHop() {
   const result = await scheduleContinuationWork({
     sessionKey: CHAIN,
     chainState: { currentChainCount: 1, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-    request: { reason: "check the attic again", delaySeconds: 300 },
+    request: { elector: { kind: "ordinary" }, reason: "check the attic again", delaySeconds: 300 },
     config: resolveContinuationRuntimeConfig(),
   });
   expect(result.scheduled).toBe(true);

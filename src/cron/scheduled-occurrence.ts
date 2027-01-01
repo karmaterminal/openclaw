@@ -52,6 +52,8 @@ export type ScheduledOccurrence = Readonly<{
   admitRequester: (
     run: Pick<ScheduledOccurrenceRun, "agentId" | "operatorAuthority">,
   ) => Promise<void>;
+  /** Whether the job runs within the role of the person it was made for, without their access. */
+  isBoundedByRequester: () => boolean;
   mint: (run: ScheduledOccurrenceRun) => Promise<MintedScheduledExecution>;
   release: () => void;
 }>;
@@ -67,6 +69,7 @@ export function failedScheduledExecution(error: string): MintedScheduledExecutio
 
 export function unadmittedScheduledOccurrence(error: string): ScheduledOccurrence {
   return {
+    isBoundedByRequester: () => false,
     admitRequester: async () => {
       throw new Error(error);
     },

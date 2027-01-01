@@ -178,7 +178,12 @@ describe.skipIf(!mixedAgentConnection)("continuation while PostgreSQL does not a
       await scheduleContinuationWork({
         sessionKey,
         chainState: chainState(),
-        request: { reason: "send the weekly report", delaySeconds: 1 },
+        // As the reply runner asks at the end of a turn for a sender without operator access.
+        request: {
+          reason: "send the weekly report",
+          delaySeconds: 1,
+          elector: { kind: "ordinary" },
+        },
         config: resolveContinuationRuntimeConfig(),
       }),
     ).toMatchObject({ scheduled: true });

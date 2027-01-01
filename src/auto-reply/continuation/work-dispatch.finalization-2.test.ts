@@ -443,6 +443,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -583,6 +584,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     mockSessionStore[sessionKey] = { sessionKey };
     for (let index = 0; index < 7; index++) {
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: index + 1,
         delayMs: 1_000,
@@ -611,6 +613,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-no-naked-imperative";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -637,6 +640,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-restart";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 300_000,
@@ -664,6 +668,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-anchor-successor-active";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -693,6 +698,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-anchor-recovery-overdue";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 30_000,
@@ -722,6 +728,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     mockSessionStore[sessionKey] = { sessionKey };
     for (const [index, delaySeconds] of [20, 21, 22].entries()) {
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: index + 1,
         delayMs: delaySeconds * 1000,

@@ -124,6 +124,8 @@ export type AgentCommandOpts = {
   assertSourceCurrent?: import("../../auto-reply/command-owner-authority.js").CommandOwnerAssertion;
   assertTurnAdmissionCurrent?: () => void;
   operatorAuthority?: import("../admitted-run-context.js").AdmittedRunOperatorAuthority;
+  /** Who this turn is for, when its ingress knows that without an authority to show for it. */
+  workElector?: import("../../auto-reply/continuation/types.js").WorkElector;
   requesterOrigin?: RequesterOrigin;
   toolPolicyCeilingOrigin?: RequesterOrigin;
   runtimePolicySessionKey?: string;
@@ -216,6 +218,7 @@ export const AGENT_COMMAND_PUBLIC_INGRESS_DEFAULTS = {
   assertSourceCurrent: undefined,
   assertTurnAdmissionCurrent: undefined,
   operatorAuthority: undefined,
+  workElector: undefined,
   requesterOrigin: undefined,
   toolPolicyCeilingOrigin: undefined,
   runtimePolicySessionKey: undefined,

@@ -328,10 +328,11 @@ async function recoverContinuationCustody(
   resolveGatewayContext: GatewayContextResolver | undefined,
 ): Promise<ContinuationCustodyBootSummary> {
   await whenContinuationCustodyReady();
-  const [delegateRecovery, workModule, workAuthority] = await Promise.all([
+  const [delegateRecovery, workModule, workAuthority, workUnmarked] = await Promise.all([
     import("./delegate-dispatch-recovery.js"),
     import("./work-dispatch.js"),
     import("./work-recipient-authority.js"),
+    import("./work-unmarked-refusal.js"),
   ]);
   // Delegate recovery runs before same-session work recovery to preserve the
   // normal post-turn order when both were queued in the same turn.
@@ -352,6 +353,8 @@ async function recoverContinuationCustody(
   // dispatcher's handoff checks each wake again before it runs.
   try {
     await workAuthority.refuseStaleContinuationWorkAtReplay();
+    // After that sweep: its refusals say nothing to a session whose recipient changed.
+    await workUnmarked.refuseUnmarkedContinuationWorkAtReplay();
   } catch (err) {
     log.warn(`[continuation:work-replay-refusal-failed] error=${formatErrorMessage(err)}`);
   }

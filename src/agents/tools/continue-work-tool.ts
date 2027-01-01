@@ -6,7 +6,7 @@ import {
 } from "../../auto-reply/continuation/config.js";
 import { assertContinuationCustodyReachable } from "../../auto-reply/continuation/custody/custody-store.js";
 import type { ContinueWorkRequest } from "../../auto-reply/continuation/types.js";
-import { captureOperatorToolGatewayContinuationContext } from "../../gateway/server-plugin-in-process-authority.js";
+import { captureWorkElection } from "../../auto-reply/continuation/work-elector.js";
 import { formatCurrentSpanContinuationTraceparent } from "../../infra/continuation-tracer.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type { AnyAgentTool } from "./common.js";
@@ -85,23 +85,18 @@ export function createContinueWorkTool(opts: ContinueWorkToolOpts): AnyAgentTool
           { cause: error },
         );
       }
-      const preparation = captureOperatorToolGatewayContinuationContext({ sessionKey });
-      const captured = preparation ? await preparation : undefined;
-      // No operator source means the existing system-event wake, not a borrowed
-      // request-client lifetime. Only operator-owned work needs retained policy.
-      const operatorContinuation = captured?.operatorAuthority ? captured : undefined;
-      if (!operatorContinuation) {
-        captured?.release();
-      }
+      // Only work with a person behind it needs retained policy; the Gateway's own work means the
+      // existing system-event wake, not a borrowed request-client lifetime.
+      const election = await captureWorkElection(sessionKey);
       try {
         await opts.requestContinuation({
           reason,
           delaySeconds,
           ...traceContextFields,
-          ...(operatorContinuation ? { operatorContinuation } : {}),
+          ...election,
         });
       } catch (error) {
-        operatorContinuation?.release();
+        election.operatorContinuation?.release();
         throw error;
       }
 

@@ -447,6 +447,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -612,6 +613,7 @@ describe("durable continuation_work dispatch", () => {
       expect(mockSessionStore[sessionKey]).toBeUndefined();
       loadSessionEntryMock.mockImplementation((scope) => actualAccessor.loadSessionEntry(scope));
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: 2,
         delayMs: 0,
@@ -644,6 +646,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -675,6 +678,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:running-idle-retry-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 300_000,
@@ -720,6 +724,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:running-idle-retry-timer-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 300_000,
@@ -771,6 +776,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:idle-dispatch-preserves-running-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 300_000,
@@ -820,6 +826,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -882,7 +889,7 @@ describe("durable continuation_work dispatch", () => {
         chainStartedAt: Date.now(),
         accumulatedChainTokens: 3,
       },
-      request: { delaySeconds: 0, reason: "persist first" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 0, reason: "persist first" },
       config: immediateConfig,
     });
 
@@ -919,7 +926,11 @@ describe("durable continuation_work dispatch", () => {
           chainStartedAt: Date.now(),
           accumulatedChainTokens: 0,
         },
-        request: { delaySeconds: 0, reason: "fire after request release" },
+        request: {
+          elector: { kind: "ordinary" },
+          delaySeconds: 0,
+          reason: "fire after request release",
+        },
         config: immediateConfig,
       });
     });
@@ -937,6 +948,7 @@ describe("durable continuation_work dispatch", () => {
     activeSessions.add(sessionKey);
     observeSubordinateAdmission = true;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,

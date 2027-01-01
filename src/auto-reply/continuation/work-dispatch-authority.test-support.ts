@@ -33,6 +33,7 @@ export async function runDetachedAuthorityFossil(params: {
   const resolveGatewayContext = () => undefined;
   params.observedDetachedAuthority.push({ direct: true, requestClient: true, resolver: false });
   await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -105,6 +106,7 @@ export async function runDetachedGenerationFossil(params: {
     workspaceGate: true,
   });
   await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 2,
     delayMs: 0,

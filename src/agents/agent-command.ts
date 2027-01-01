@@ -642,7 +642,8 @@ async function agentCommandWithAdmissionIngress(
 ) {
   const { runLocalAgentCommand } = await import("./agent-command-local.js");
   return await runLocalAgentCommand({
-    opts,
+    // The machine's own shell, or the Gateway's own start: there is no sign-in that could end.
+    opts: { ...opts, workElector: { kind: "ordinary" } },
     runtime,
     deps,
     operatorAuthority: admissionIngress.kind === "local-cli",

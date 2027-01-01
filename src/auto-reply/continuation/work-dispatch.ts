@@ -68,6 +68,7 @@ import {
   deliverPendingTerminalNoticeWithRetry,
   drainPendingTerminalNotices,
 } from "./work-terminal-notice.js";
+import { refuseUnmarkedContinuationWork } from "./work-unmarked-refusal.js";
 
 export { computeBusySkipBackoffMs } from "./work-dispatch-backoff.js";
 export { partitionSupersededWork } from "./work-dispatch-supersede.js";
@@ -536,10 +537,14 @@ export async function dispatchPendingContinuationWork(
   // Guard 2: fold a stale backlog. Only matured works reach here, so a
   // batch of >1 means they piled up (the session was busy through the window);
   // on-time staggered elections drain one-per-poll and never co-arrive.
+  // The handoff boundary: a wake whose recipient authority moved is refused, never driven, and one
+  // whose record does not say who asked ends here, before it can run or join a running turn.
+  const { kept: knownWorks, refused: unmarked } = await refuseUnmarkedContinuationWork(
+    await refuseStaleContinuationWork(works, "wake", releaseWorkOperatorContinuation),
+  );
   const supersededGraceMs = runtimeConfig.maxDelayMs * SUPERSEDED_GRACE_MULTIPLIER;
   const { drive: worksToDrive, superseded } = partitionSupersededWork(
-    // The handoff boundary: a wake whose recipient authority moved is refused, never driven.
-    await refuseStaleContinuationWork(works, "wake", releaseWorkOperatorContinuation),
+    knownWorks,
     supersededGraceMs,
     Date.now(),
   );
@@ -582,12 +587,16 @@ export async function dispatchPendingContinuationWork(
   }
 
   let dispatched = 0;
-  let failed = interrupted.length;
+  let failed = interrupted.length + unmarked;
   let reaped = 0;
   let worksToGrant = worksToDrive;
   if (sessionActive) {
-    const foldWorks = worksToDrive.filter((work) => work.anchorFinalizedAt !== undefined);
-    worksToGrant = worksToDrive.filter((work) => work.anchorFinalizedAt === undefined);
+    // Only an ordinary wake joins the running turn. A person's waits for a turn of its own, where
+    // their access is checked first.
+    const joinsRunningTurn = (work: PendingContinuationWork) =>
+      work.ordinary === true && work.anchorFinalizedAt !== undefined;
+    const foldWorks = worksToDrive.filter(joinsRunningTurn);
+    worksToGrant = worksToDrive.filter((work) => !joinsRunningTurn(work));
     if (foldWorks.length > 0) {
       const foldCandidates = foldWorks.map((work) => ({
         work,
@@ -674,7 +683,7 @@ export async function scheduleContinuationWork(
     params.request.operatorContinuation?.release();
     return { scheduled: false, capped: false, chainState: params.chainState };
   }
-  const { operatorContinuation, recipientAuthority } = await captureWorkElectionAuthority(
+  const { operatorContinuation, elector, recipientAuthority } = await captureWorkElectionAuthority(
     params.request,
     params.sessionKey,
   );
@@ -683,6 +692,7 @@ export async function scheduleContinuationWork(
     recordId,
     sessionKey: params.sessionKey,
     custody: operatorContinuation,
+    elector,
   });
   // After the capture: a capture that first records the session's authority precedes the election.
   const electedAt = Date.now();
@@ -714,7 +724,9 @@ export async function scheduleContinuationWork(
     ...(params.originRunId ? { originRunId: params.originRunId } : {}),
     ...(params.originTurnId ? { originTurnId: params.originTurnId } : {}),
     flowId: recordId,
-    ...(operatorContinuation?.operatorAuthority ? { operatorAuthorityRequired: true } : {}),
+    // Neither mark when nobody said who asked: that wake never runs.
+    ...(elector?.kind === "person" ? { operatorAuthorityRequired: true } : {}),
+    ...(elector?.kind === "ordinary" ? { ordinary: true } : {}),
     ...(operatorGrant ? { operatorGrant } : {}),
     recipientAuthority,
     ...(electingTurnActive ? { anchorPending: true } : { anchorFinalizedAt: electedAt }),

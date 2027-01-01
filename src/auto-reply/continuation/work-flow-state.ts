@@ -25,6 +25,11 @@ const PendingWorkStateSchema = z.object({
   traceparent: z.string().optional(),
   traceparentProvenance: z.literal("internal").optional(),
   operatorAuthorityRequired: z.boolean().optional(),
+  // Trusted ingress said that nobody whose access could end asked for this wake (work-elector.ts).
+  // A record with neither this nor the field above is unknown and never runs: one from a build
+  // that did not say, or from a producer that forgot. An odd value counts as unmarked. An older
+  // build strips it on decode and runs the wake as it always did, so it does not protect there.
+  ordinary: z.literal(true).optional().catch(undefined),
   // The record a restarted Gateway decides an operator's wake from (see work-operator-grant.ts).
   // Its own codec reads it strictly, so an unreadable grant refuses the wake with its notice.
   // An older build strips it on decode and refuses the wake after a restart, as it always did.
@@ -113,6 +118,7 @@ export type PendingContinuationWork = {
   originRunId?: string;
   originTurnId?: string;
   operatorAuthorityRequired?: boolean;
+  ordinary?: true;
   operatorGrant?: unknown;
   recipientAuthority?: SessionRecipientAuthority;
   deliveredAt?: number;
@@ -132,7 +138,11 @@ export type PendingContinuationWork = {
   // F1: durable pending-notice obligation. PRESENT means the record
   // terminalized but the agent has not yet been told; the value names the
   // notice owed (see work-store `toNoticeWork`).
-  terminalNoticePending?: "retry-exhausted" | "turn-interrupted" | "operator-refused";
+  terminalNoticePending?:
+    | "retry-exhausted"
+    | "turn-interrupted"
+    | "operator-refused"
+    | "origin-unknown";
   /** Custody record ID (RFC §5.4.5 keeps `record_id = flow_id`). */
   flowId?: string;
   expectedRevision?: number;
@@ -198,6 +208,7 @@ export function encodeWorkState(work: PendingContinuationWork): PendingWorkState
     ...(work.originRunId ? { originRunId: work.originRunId } : {}),
     ...(work.originTurnId ? { originTurnId: work.originTurnId } : {}),
     ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.ordinary ? { ordinary: true } : {}),
     ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
     // a continue_work captured during an active turn parks on the
@@ -227,6 +238,7 @@ export function buildFallbackWorkState(work: PendingContinuationWork): PendingWo
     ...(work.originRunId ? { originRunId: work.originRunId } : {}),
     ...(work.originTurnId ? { originTurnId: work.originTurnId } : {}),
     ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.ordinary ? { ordinary: true } : {}),
     ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
     ...(work.turnStart ? { turnStart: work.turnStart } : {}),
@@ -263,6 +275,7 @@ export function workToRuntime(
     ...(state.originRunId ? { originRunId: state.originRunId } : {}),
     ...(state.originTurnId ? { originTurnId: state.originTurnId } : {}),
     ...(state.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(state.ordinary ? { ordinary: true } : {}),
     ...(state.operatorGrant !== undefined ? { operatorGrant: state.operatorGrant } : {}),
     ...(state.recipientAuthority ? { recipientAuthority: state.recipientAuthority } : {}),
     ...(state.deliveredAt !== undefined ? { deliveredAt: state.deliveredAt } : {}),

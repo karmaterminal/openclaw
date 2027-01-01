@@ -36,6 +36,7 @@ import {
 import { resetSystemEventsForTest } from "../../infra/system-events.js";
 import { createTestPreparedRunAdmission } from "../admitted-run-context.test-support.js";
 import type { EmbeddedAgentRunResult } from "../embedded-agent.js";
+import { addSubagentRunForTests } from "../subagents/registry/subagent-registry.test-helpers.js";
 import { runAgentAttempt } from "./attempt-execution.js";
 
 const runEmbeddedAgentMock = vi.hoisted(() => vi.fn());
@@ -153,6 +154,17 @@ describe("subagent CONTINUE_WORK token self-continuation (token-form parity)", (
     expect(await upsertSessionEntryCore({ sessionKey, storePath }, sessionEntry)).not.toBeNull();
     clearSessionStoreCacheForTest();
     runEmbeddedAgentMock.mockResolvedValueOnce(tokenRunResult(token));
+    // As its spawn saved it: nobody's sub-agent, and this is its own run.
+    await addSubagentRunForTests({
+      runId: "run-952-token",
+      childSessionKey: sessionKey,
+      requesterSessionKey: "agent:main:main",
+      requesterDisplayKey: "main",
+      task: "do the work",
+      cleanup: "keep",
+      createdAt: Date.now(),
+      startedAt: Date.now(),
+    });
     return runAgentAttempt({
       preparedRunAdmission: createTestPreparedRunAdmission("run-test"),
       pluginGeneration: undefined,

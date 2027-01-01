@@ -40,7 +40,7 @@ import {
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { intersectOperatorScopes, roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
-import type { ContinueWorkRequest } from "./types.js";
+import type { ContinueWorkRequest, WorkElector } from "./types.js";
 import type { PendingContinuationWork } from "./work-flow-state.js";
 
 const log = createSubsystemLogger("continuation/work-dispatch");
@@ -97,12 +97,29 @@ export function captureWorkOperatorGrant(params: {
   recordId: string;
   sessionKey: string;
   custody: ContinueWorkRequest["operatorContinuation"];
+  elector: WorkElector | undefined;
 }): WorkOperatorGrant | undefined {
   const { custody, recordId, sessionKey } = params;
-  if (!custody?.operatorAuthority || !custody.scopes) {
+  const person = params.elector?.kind === "person" ? params.elector : undefined;
+  const authority: unknown = custody?.operatorAuthority ?? person?.authority;
+  if (!authority) {
+    const saved = person?.source;
+    return saved && saved.kind !== "unavailable"
+      ? {
+          version: 1,
+          recordId,
+          ownerSessionKey: sessionKey,
+          requester: requesterOf(saved),
+          scopes: saved.kind === "channel-owner" ? ["operator.admin"] : [...saved.snapshot.scopes],
+          source: saved,
+        }
+      : undefined;
+  }
+  // Without live custody the run's own authority is the ceiling.
+  const heldScopes = custody?.operatorAuthority ? custody.scopes : person?.authority?.scopes;
+  if (!heldScopes) {
     return undefined;
   }
-  const authority: unknown = custody.operatorAuthority;
   assertAdmittedRunOperatorAuthority(authority);
   const source = captureOrdinaryOperatorRecoverySource(authority);
   const unavailable =
@@ -123,7 +140,7 @@ export function captureWorkOperatorGrant(params: {
     recordId,
     ownerSessionKey: sessionKey,
     requester: requesterOf(source),
-    scopes: intersectOperatorScopes(authority.scopes, custody.scopes),
+    scopes: intersectOperatorScopes(authority.scopes, heldScopes),
     source,
   };
 }

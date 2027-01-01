@@ -21,6 +21,7 @@
  * acknowledged only after the prompt actually consumes it.
  */
 
+import { truncateUtf16Safe } from "@openclaw/normalization-core/utf16-slice";
 import { prepareSessionDeliveryEnqueue } from "../../infra/session-delivery-queue-storage.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import type { OpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.types.js";
@@ -52,6 +53,24 @@ const CONTINUATION_WORK_TURN_INTERRUPTED_NOTICE_TAG = "[continuation:work-turn-i
 export const CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE =
   "[system:continuation-warning] A scheduled continue_work turn did not run and will not run: the access it was requested under could not be confirmed when it was due. Do not redo that work on your own; ask for it to be requested again if it is still needed.";
 
+const MAX_NOTICE_REASON_CHARS = 160;
+
+/**
+ * Names the wake by what its own session gave as its reason, so several of them can be told apart.
+ * Going on is a fresh request: the ended record is never taken up again.
+ */
+function originUnknownNotice(work: PendingContinuationWork): string {
+  const reason = truncateUtf16Safe(
+    (work.reason ?? "").replace(/\s+/gu, " ").trim(),
+    MAX_NOTICE_REASON_CHARS,
+  );
+  return [
+    "[system:continuation-warning] A scheduled continue_work turn did not run and will not run: its record does not say who asked for it, so that could not be checked.",
+    `It was requested at ${new Date(work.electedAt).toISOString()}${reason ? ` with the reason ${JSON.stringify(reason)}` : ""} (record ${work.flowId}).`,
+    "If the work is still needed, call continue_work again; the new wake is judged by the turn that asks for it.",
+  ].join("\n");
+}
+
 /**
  * The notice a record owes. A wake whose turn started but whose delivery was never confirmed is
  * interrupted, never run again (RFC §5.4.2); its notice names the record and the run, in the
@@ -60,6 +79,9 @@ export const CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE =
 function terminalNoticeText(work: PendingContinuationWork): string {
   if (work.terminalNoticePending === "operator-refused") {
     return CONTINUATION_WORK_OPERATOR_REFUSED_NOTICE;
+  }
+  if (work.terminalNoticePending === "origin-unknown") {
+    return originUnknownNotice(work);
   }
   if (work.terminalNoticePending !== "turn-interrupted") {
     return CONTINUATION_WORK_RETRY_EXHAUSTED_NOTICE;
@@ -80,7 +102,10 @@ function terminalNoticeText(work: PendingContinuationWork): string {
  * refused request with the Gateway's authority instead of the requester's.
  */
 function wakesSession(work: PendingContinuationWork): boolean {
-  return work.terminalNoticePending !== "operator-refused";
+  return (
+    work.terminalNoticePending !== "operator-refused" &&
+    work.terminalNoticePending !== "origin-unknown"
+  );
 }
 
 /** Record-stable so a replayed handoff reuses one durable row instead of adding another. */

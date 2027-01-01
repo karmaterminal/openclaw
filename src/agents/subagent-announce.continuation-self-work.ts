@@ -1,5 +1,6 @@
 import { loadContinuationChainState } from "../auto-reply/continuation/state.js";
 import { scheduleContinuationWorkBatch } from "../auto-reply/continuation/work-dispatch.js";
+import { readSubagentRunElector } from "../auto-reply/continuation/work-elector.js";
 import {
   hasContinuationWorkFromRun,
   hasLiveContinuationCustody,
@@ -43,6 +44,8 @@ export async function scheduleSubagentSelfContinuationWork(params: {
           delaySeconds:
             params.delayMs !== undefined ? params.delayMs / 1000 : config.defaultDelayMs / 1000,
           ...(params.traceparent ? { traceparent: params.traceparent } : {}),
+          // Only the child's own record can say who it ran for; without one the wake never runs.
+          elector: await readSubagentRunElector(params.childSessionKey, params.childRunId),
         },
       ],
       config,

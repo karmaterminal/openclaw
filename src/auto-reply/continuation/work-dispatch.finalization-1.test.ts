@@ -443,6 +443,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -571,6 +572,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const warmupSessionKey = "agent:main:disabled-idle-retry-warmup";
     mockSessionStore[warmupSessionKey] = { sessionKey: warmupSessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey: warmupSessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -623,7 +625,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 0, reason: "draft the next section" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 0, reason: "draft the next section" },
       config: immediateConfig,
     });
 
@@ -671,7 +673,11 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 5, reason: "resume after the offset" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 5,
+        reason: "resume after the offset",
+      },
       config,
     });
 
@@ -702,7 +708,11 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 20, reason: "do not fire at tool-call plus delay" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 20,
+        reason: "do not fire at tool-call plus delay",
+      },
       config: immediateConfig,
     });
 
@@ -740,7 +750,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
           accumulatedChainTokens: 0,
           chainId: "chain-hold",
         },
-        requests: [{ reason, delaySeconds: 0 }],
+        requests: [{ elector: { kind: "ordinary" }, reason, delaySeconds: 0 }],
         config: immediateConfig,
       });
     }
@@ -779,7 +789,11 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const result = await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 0, reason: "standing by and yielding" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 0,
+        reason: "standing by and yielding",
+      },
       config: immediateConfig,
     });
 
@@ -809,8 +823,8 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
         chainId: "chain-fanout",
       },
       requests: [
-        { reason: "fanout-A", delaySeconds: 0 },
-        { reason: "fanout-B", delaySeconds: 0 },
+        { elector: { kind: "ordinary" }, reason: "fanout-A", delaySeconds: 0 },
+        { elector: { kind: "ordinary" }, reason: "fanout-B", delaySeconds: 0 },
       ],
       config: immediateConfig,
     });
@@ -833,7 +847,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
         chainStartedAt: Date.now(),
         accumulatedChainTokens: 0,
       },
-      requests: [{ reason: "prior parked work", delaySeconds: 0 }],
+      requests: [{ elector: { kind: "ordinary" }, reason: "prior parked work", delaySeconds: 0 }],
       config: immediateConfig,
     });
     const abort = new AbortController();
@@ -846,8 +860,8 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
         accumulatedChainTokens: 0,
       },
       requests: [
-        { reason: "first replacement", delaySeconds: 0 },
-        { reason: "cancelled second replacement", delaySeconds: 0 },
+        { elector: { kind: "ordinary" }, reason: "first replacement", delaySeconds: 0 },
+        { elector: { kind: "ordinary" }, reason: "cancelled second replacement", delaySeconds: 0 },
       ],
       config: immediateConfig,
       abortSignal: abort.signal,
@@ -877,7 +891,13 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
         accumulatedChainTokens: 0,
         chainId: "chain-fold-active",
       },
-      requests: [{ reason: "summarize after the active turn", delaySeconds: 20 }],
+      requests: [
+        {
+          elector: { kind: "ordinary" },
+          reason: "summarize after the active turn",
+          delaySeconds: 20,
+        },
+      ],
       config,
       originRunId: "run-origin-A",
       originTurnId: "turn-origin-A",
@@ -924,7 +944,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 5, reason: "idle grant proof" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 5, reason: "idle grant proof" },
       config,
       originRunId: "run-origin-G",
       originTurnId: "turn-origin-G",
@@ -948,6 +968,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-note-fails";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 5_000,
@@ -979,6 +1000,7 @@ describe("continue_work end-of-turn finalization park + cross-turn coalesce", ()
     const sessionKey = "agent:main:fold-active-no-proof";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 5_000,

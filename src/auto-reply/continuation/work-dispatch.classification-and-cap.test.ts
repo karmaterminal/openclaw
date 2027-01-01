@@ -455,6 +455,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -740,6 +741,7 @@ describe("maxPendingWork cap (Guard 1)", () => {
     } satisfies ContinuationRuntimeConfig;
     // Pre-fill the store to the cap (2 queued flows).
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -748,6 +750,7 @@ describe("maxPendingWork cap (Guard 1)", () => {
       maxChainLength: 100,
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 1_000,
@@ -759,7 +762,7 @@ describe("maxPendingWork cap (Guard 1)", () => {
     const result = await scheduleContinuationWork({
       sessionKey,
       chainState: baseChain,
-      request: { delaySeconds: 1, reason: "over the pending cap" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "over the pending cap" },
       config: capped,
     });
 
@@ -778,11 +781,11 @@ describe("maxPendingWork cap (Guard 1)", () => {
       sessionKey,
       chainState: baseChain,
       requests: [
-        { delaySeconds: 1, reason: "a" },
-        { delaySeconds: 1, reason: "b" },
-        { delaySeconds: 1, reason: "c" },
-        { delaySeconds: 1, reason: "d" },
-        { delaySeconds: 1, reason: "e" },
+        { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "a" },
+        { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "b" },
+        { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "c" },
+        { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "d" },
+        { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "e" },
       ],
       config: capped,
     });
@@ -806,6 +809,7 @@ describe("maxPendingWork cap (Guard 1)", () => {
     // yet). A serial chain at maxPendingWork:1 must still schedule the successor
     // — the running driver is NOT a pending future wake.
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -823,7 +827,11 @@ describe("maxPendingWork cap (Guard 1)", () => {
     const result = await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 1, chainStartedAt: 1_000_000, accumulatedChainTokens: 0 },
-      request: { delaySeconds: 1, reason: "serial successor under cap 1" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 1,
+        reason: "serial successor under cap 1",
+      },
       config: capOne,
     });
 
@@ -840,13 +848,15 @@ describe("maxPendingWork cap (Guard 1)", () => {
     await scheduleContinuationWorkBatch({
       sessionKey: coalesceSessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      requests: [{ reason: "prior parked work", delaySeconds: 0 }],
+      requests: [{ elector: { kind: "ordinary" }, reason: "prior parked work", delaySeconds: 0 }],
       config: cappedConfig,
     });
     await scheduleContinuationWorkBatch({
       sessionKey: coalesceSessionKey,
       chainState: { currentChainCount: 1, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      requests: [{ reason: "independent parked work", delaySeconds: 0 }],
+      requests: [
+        { elector: { kind: "ordinary" }, reason: "independent parked work", delaySeconds: 0 },
+      ],
       config: cappedConfig,
       coalescePriorParkedWork: false,
     });

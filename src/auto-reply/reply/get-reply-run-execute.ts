@@ -96,6 +96,7 @@ import {
   setChannelSourceTurnId,
   shouldMintChannelSourceTurnId,
 } from "./source-turn-id.js";
+import { decideReplyTurnElector } from "./turn-elector.js";
 
 export async function executePreparedReplyRun(
   state: PreparedReplyRunAdmission,
@@ -537,6 +538,12 @@ export async function executePreparedReplyRun(
     personalBootstrapEligible,
     providerFailureAudience: resolveProviderFailureAudience(command, messageProvider),
     operatorAuthority: opts?.operatorAuthority,
+    workElector: decideReplyTurnElector(ctx, {
+      opts,
+      provider: ingressProvider,
+      senderId: sessionCtx.SenderId,
+      internalTurnSource: ctx.InternalTurnSource ?? sessionCtx.InternalTurnSource,
+    }),
     sessionPrincipalTurn: opts?.sessionPrincipalTurn,
     transcriptPrompt: transcriptCommandBody,
     ...(userTurnTranscriptRecorder ? { userTurnTranscriptRecorder } : {}),

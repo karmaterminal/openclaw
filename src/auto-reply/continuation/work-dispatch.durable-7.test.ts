@@ -494,6 +494,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -659,6 +660,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -694,6 +696,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -725,6 +728,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -764,6 +768,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:cancel-requested";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -797,6 +802,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:already-succeeded";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -847,6 +853,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:delivered-but-running";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -900,7 +907,11 @@ describe("durable continuation_work dispatch", () => {
               chainStartedAt: Date.now(),
               accumulatedChainTokens: 0,
             },
-            request: { reason: "generation reload", delaySeconds: 5 },
+            request: {
+              elector: { kind: "ordinary" },
+              reason: "generation reload",
+              delaySeconds: 5,
+            },
             config,
           }),
         );

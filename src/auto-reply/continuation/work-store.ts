@@ -55,12 +55,19 @@ const WORK_TURN_INTERRUPTED_REASON = "turn-started-delivery-unconfirmed";
  */
 const WORK_OPERATOR_REFUSED_REASON_PREFIX = "Retained operator authority ";
 
+/** Why a wake whose record does not say who asked for it ended unrun. */
+const WORK_ORIGIN_UNKNOWN_REASON =
+  "The record does not say who asked for this wake; it was not run.";
+
 /** The notice a failed record owes, named by its failure reason (the column admits one value). */
 function owedNotice(
   failureReason: string | undefined,
 ): NonNullable<PendingContinuationWork["terminalNoticePending"]> {
   if (failureReason === WORK_TURN_INTERRUPTED_REASON) {
     return "turn-interrupted";
+  }
+  if (failureReason === WORK_ORIGIN_UNKNOWN_REASON) {
+    return "origin-unknown";
   }
   return failureReason?.startsWith(WORK_OPERATOR_REFUSED_REASON_PREFIX)
     ? "operator-refused"
@@ -611,6 +618,7 @@ export async function requeuePendingWork(
     maxChainLength: work.maxChainLength,
     // Whose wake it is outlives an unreadable state: without these it would run as system work.
     ...(work.operatorAuthorityRequired ? { operatorAuthorityRequired: true } : {}),
+    ...(work.ordinary ? { ordinary: true } : {}),
     ...(work.operatorGrant !== undefined ? { operatorGrant: work.operatorGrant } : {}),
     ...(work.recipientAuthority ? { recipientAuthority: work.recipientAuthority } : {}),
   };
@@ -685,6 +693,13 @@ export async function refuseOperatorWork(
   detail: string,
 ): Promise<boolean> {
   return await markPendingWorkFailed(work, `${WORK_OPERATOR_REFUSED_REASON_PREFIX}${detail}`, {
+    terminalNoticePending: "retry-exhausted",
+  });
+}
+
+/** Fail a wake whose record does not say who asked for it, owing its session one notice. */
+export async function refuseUnmarkedWork(work: PendingContinuationWork): Promise<boolean> {
+  return await markPendingWorkFailed(work, WORK_ORIGIN_UNKNOWN_REASON, {
     terminalNoticePending: "retry-exhausted",
   });
 }

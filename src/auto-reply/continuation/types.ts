@@ -8,7 +8,9 @@
  * the rest of the continuation surface is built on.
  */
 
+import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { ContinuationRecipientAuthorityBinding } from "../../config/sessions/session-recipient-authority-types.js";
+import type { QueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 import type { InlineAttachment, InlineAttachmentMount } from "../../shared/inline-attachments.js";
 import type { ContinuationRecord } from "./custody/custody-store.types.js";
 import type { RequesterOccurrence } from "./requester-occurrence.types.js";
@@ -262,7 +264,22 @@ export type ContinueWorkRequest = {
     ) => Promise<T>;
     release: () => void;
   };
+  /** Who asked. Absent means unknown, and an unknown wake never runs (work-elector.ts). */
+  elector?: WorkElector;
 };
+
+/**
+ * Who asked for a wake: nobody whose access could end (`ordinary`, which only trusted ingress may
+ * say), or a person, with the authority or saved source their access can be checked by again. A
+ * person with neither has nothing to check, so their wake is refused when it is due.
+ */
+export type WorkElector =
+  | { kind: "ordinary" }
+  | {
+      kind: "person";
+      authority?: AdmittedRunOperatorAuthority;
+      source?: QueuedOperatorRecoverySource;
+    };
 
 // ---------------------------------------------------------------------------
 // Chain state — passed into scheduler / dispatch / persistence entry points

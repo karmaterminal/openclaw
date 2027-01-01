@@ -91,6 +91,7 @@ it("keeps a command trigger's consecutive failure count when paused-parent wordi
       admitScheduledOccurrence: async ({ job }) => ({
         pause: { reason: "removed", parentSessionKey },
         release() {},
+        isBoundedByRequester: () => false,
         async admitRequester() {},
         async mint(run) {
           return {

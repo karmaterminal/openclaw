@@ -181,6 +181,8 @@ async function bootGateway() {
       prompt: "",
       summaryLine: "custody conjecture turn",
       enqueuedAt: Date.now(),
+      // As reply ingress decides it for a sender without operator access.
+      workElector: { kind: "ordinary" },
       run: {
         agentId: "main",
         sessionId: OWNER_SESSION_ID,

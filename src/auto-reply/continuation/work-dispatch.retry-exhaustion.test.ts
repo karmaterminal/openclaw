@@ -436,6 +436,7 @@ const config = {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -621,6 +622,7 @@ describe("continuation_work transient-error retry exhaustion", () => {
   async function enqueueErroringWork(sessionKey: string): Promise<void> {
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -796,6 +798,7 @@ describe("continuation_work transient-error retry exhaustion", () => {
     // first attempt through the pre-existing "was not granted" branch.
     const sessionKey = "agent:main:exhaustion-sibling";
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,

@@ -473,6 +473,7 @@ async function bumpRecordRevision(recordId: string): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -697,6 +698,7 @@ describe("durable continuation_work dispatch", () => {
       lifecycleRevision: "reset-before-work-admission-revision",
     };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -745,6 +747,7 @@ describe("durable continuation_work dispatch", () => {
     expect(await dispatchTimerCount()).toBe(before);
 
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 60_000,
@@ -777,6 +780,7 @@ describe("durable continuation_work dispatch", () => {
       return sessionReadCount === 1 ? previousEntry : successorEntry;
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -808,7 +812,7 @@ describe("durable continuation_work dispatch", () => {
         chainStartedAt: Date.now(),
         accumulatedChainTokens: 0,
       },
-      request: { delaySeconds: 1, reason: "survive failed reset" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 1, reason: "survive failed reset" },
       config,
     });
     await waitForMockWaiter(replyIdleWaiters, sessionKey);
@@ -852,7 +856,11 @@ describe("durable continuation_work dispatch", () => {
     await scheduleContinuationWork({
       sessionKey,
       chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      request: { delaySeconds: 1, reason: "cancel after revision conflict" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 1,
+        reason: "cancel after revision conflict",
+      },
       config,
     });
     await waitForMockWaiter(replyIdleWaiters, sessionKey);
@@ -891,7 +899,11 @@ describe("durable continuation_work dispatch", () => {
         chainStartedAt: Date.now(),
         accumulatedChainTokens: 0,
       },
-      request: { delaySeconds: 0, reason: "singleton registry proof" },
+      request: {
+        elector: { kind: "ordinary" },
+        delaySeconds: 0,
+        reason: "singleton registry proof",
+      },
       config: immediateConfig,
     });
     await waitForMockWaiter(replyIdleWaiters, sessionKey);
@@ -946,6 +958,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:provider-finish-order";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -969,6 +982,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -997,6 +1011,7 @@ describe("durable continuation_work dispatch", () => {
     mainQueueSize = 1;
     for (const sessionKey of [replySessionKey, laneSessionKey]) {
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: 1,
         delayMs: 0,
@@ -1022,6 +1037,7 @@ describe("durable continuation_work dispatch", () => {
   it("requeues without mutating its claimed work input and clears retry-only state", async () => {
     const sessionKey = "agent:main:immutable-requeue";
     const enqueued = await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -1069,6 +1085,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:disabled-gate";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,

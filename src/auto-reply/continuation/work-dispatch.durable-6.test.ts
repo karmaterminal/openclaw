@@ -445,6 +445,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -607,6 +608,7 @@ describe("durable continuation_work dispatch", () => {
   it("enqueues warning events only for non-retryable skips", async () => {
     const sessionKey = "agent:main:missing";
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -641,9 +643,9 @@ describe("durable continuation_work dispatch", () => {
         chainId: "chain-multi",
       },
       requests: [
-        { reason: "work-A", delaySeconds: 1 },
-        { reason: "work-B", delaySeconds: 2 },
-        { reason: "work-C", delaySeconds: 3 },
+        { elector: { kind: "ordinary" }, reason: "work-A", delaySeconds: 1 },
+        { elector: { kind: "ordinary" }, reason: "work-B", delaySeconds: 2 },
+        { elector: { kind: "ordinary" }, reason: "work-C", delaySeconds: 3 },
       ],
       config,
       parentRunId: "run-multi",
@@ -690,9 +692,17 @@ describe("durable continuation_work dispatch", () => {
         chainId: "chain-three-work",
       },
       requests: [
-        { reason: "1 of 3 - did this fire for you", delaySeconds: 55 },
-        { reason: "2 of 3 - did this turn compress with the next", delaySeconds: 60 },
-        { reason: "3 of 3 - or this one?", delaySeconds: 61 },
+        {
+          elector: { kind: "ordinary" },
+          reason: "1 of 3 - did this fire for you",
+          delaySeconds: 55,
+        },
+        {
+          elector: { kind: "ordinary" },
+          reason: "2 of 3 - did this turn compress with the next",
+          delaySeconds: 60,
+        },
+        { elector: { kind: "ordinary" }, reason: "3 of 3 - or this one?", delaySeconds: 61 },
       ],
       config: threeWorkConfig,
     });
@@ -753,9 +763,9 @@ describe("durable continuation_work dispatch", () => {
         chainId: "chain-three-work-busy",
       },
       requests: [
-        { reason: "1 of 3 - busy", delaySeconds: 55 },
-        { reason: "2 of 3 - busy", delaySeconds: 60 },
-        { reason: "3 of 3 - busy", delaySeconds: 61 },
+        { elector: { kind: "ordinary" }, reason: "1 of 3 - busy", delaySeconds: 55 },
+        { elector: { kind: "ordinary" }, reason: "2 of 3 - busy", delaySeconds: 60 },
+        { elector: { kind: "ordinary" }, reason: "3 of 3 - busy", delaySeconds: 61 },
       ],
       config: threeWorkConfig,
     });
@@ -817,8 +827,8 @@ describe("durable continuation_work dispatch", () => {
         chainId: "chain-zero-delay",
       },
       requests: [
-        { reason: "immediate batch work", delaySeconds: 0 },
-        { reason: "delayed batch work", delaySeconds: 5 },
+        { elector: { kind: "ordinary" }, reason: "immediate batch work", delaySeconds: 0 },
+        { elector: { kind: "ordinary" }, reason: "delayed batch work", delaySeconds: 5 },
       ],
       config,
     });
@@ -865,9 +875,9 @@ describe("durable continuation_work dispatch", () => {
         chainId: "chain-partial",
       },
       requests: [
-        { reason: "fit-1", delaySeconds: 1 },
-        { reason: "fit-2", delaySeconds: 1 },
-        { reason: "over-cap", delaySeconds: 1 },
+        { elector: { kind: "ordinary" }, reason: "fit-1", delaySeconds: 1 },
+        { elector: { kind: "ordinary" }, reason: "fit-2", delaySeconds: 1 },
+        { elector: { kind: "ordinary" }, reason: "over-cap", delaySeconds: 1 },
       ],
       config: cappedConfig,
       parentRunId: "run-partial",
@@ -892,6 +902,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:fresh-running";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -916,7 +927,7 @@ describe("durable continuation_work dispatch", () => {
         chainStartedAt: Date.now(),
         accumulatedChainTokens: 1,
       },
-      request: { delaySeconds: 0, reason: "new queued" },
+      request: { elector: { kind: "ordinary" }, delaySeconds: 0, reason: "new queued" },
       config: { ...config, defaultDelayMs: 0, minDelayMs: 0 },
     });
 
@@ -942,6 +953,7 @@ describe("durable continuation_work dispatch", () => {
     const now = Date.now();
 
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 1_000,
@@ -961,6 +973,7 @@ describe("durable continuation_work dispatch", () => {
     });
 
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 1_000,

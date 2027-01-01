@@ -382,20 +382,36 @@ export function createRuntimeAgent(
                     toolPolicyCeilingSessionKey,
                   )
                 : undefined;
+              const senderIsOwner = cfg
+                ? admission.readIngressSenderAdmission(cfg, {
+                    ...opts,
+                    senderId: opts.runContext?.senderId,
+                  }).grant.owner
+                : memoryImport
+                  ? admission.LOCAL_HOST.grant.owner
+                  : opts.senderIsOwner === true;
+              // A channel owner's wake is checked again by who spoke.
+              const ownerSender =
+                cfg && senderIsOwner
+                  ? {
+                      kind: "channel-owner" as const,
+                      sender: {
+                        channelId: opts.messageChannel ?? "",
+                        accountId: opts.accountId ?? "",
+                        senderId: opts.runContext?.senderId ?? "",
+                      },
+                    }
+                  : undefined;
               const execute = () =>
                 command.agentCommandFromGatewayIngress(
                   {
                     ...identity.sanitizePublicAgentCommandIngressOpts(ingressOpts),
                     ...read?.command,
                     toolPolicyCeilingOrigin,
-                    senderIsOwner: cfg
-                      ? admission.readIngressSenderAdmission(cfg, {
-                          ...opts,
-                          senderId: opts.runContext?.senderId,
-                        }).grant.owner
-                      : memoryImport
-                        ? admission.LOCAL_HOST.grant.owner
-                        : opts.senderIsOwner === true,
+                    senderIsOwner,
+                    ...(ownerSender
+                      ? { workElector: { kind: "person" as const, source: ownerSender } }
+                      : {}),
                     ...(memoryImport
                       ? {
                           sessionId: randomUUID(),

@@ -9,6 +9,7 @@ import {
   setRuntimeConfigSnapshot,
 } from "../../config/runtime-snapshot.js";
 import { resolveMessageActionTurnAuthorization } from "../../gateway/message-action-turn-capability.js";
+import { createOperatorClient } from "../../gateway/server-plugin-in-process-dispatch.test-support.js";
 import { enqueueCommandInLane } from "../../process/command-queue.js";
 import {
   getActiveGatewayRootWorkCount,
@@ -16,7 +17,10 @@ import {
 } from "../../process/gateway-work-admission.js";
 import { AsyncWorkScope } from "../../shared/async-work-scope.js";
 import { createRuntimeEnv } from "../../test-utils/plugin-runtime-env.js";
-import { withPluginRuntimePluginScope } from "./gateway-request-scope.js";
+import {
+  withPluginRuntimeGatewayRequestScope,
+  withPluginRuntimePluginScope,
+} from "./gateway-request-scope.js";
 import { createRuntimeAgent } from "./runtime-agent.js";
 
 const agentCommandFromGatewayIngress = vi.hoisted(() => vi.fn());
@@ -204,4 +208,56 @@ describe("plugin runtime ingress admission", () => {
     expect(await read("default", "discord")).toEqual(visible);
     expect(payloads.map((payload) => payload.text)).toEqual(visible);
   });
+
+  it.each([
+    ["a plugin's own call", {}, undefined, { kind: "ordinary" }],
+    ["a call inside a signed-in person's request", {}, "person", undefined],
+    [
+      "a channel sender who owns nothing",
+      { messageChannel: "discord", accountId: "work", runContext: { senderId: "901" } },
+      undefined,
+      { kind: "ordinary" },
+    ],
+    [
+      "the channel's command owner",
+      { messageChannel: "discord", accountId: "work", runContext: { senderId: "900" } },
+      undefined,
+      {
+        kind: "person",
+        source: {
+          kind: "channel-owner",
+          sender: { channelId: "discord", accountId: "work", senderId: "900" },
+        },
+      },
+    ],
+  ] as const)(
+    "says who a wake of this turn is for: %s",
+    async (_whose, ingress, caller, elector) => {
+      setRuntimeConfigSnapshot({ commands: { ownerAllowFrom: ["discord:900"] } });
+      agentCommandFromGatewayIngress.mockResolvedValue({ payloads: [] });
+      const run = () =>
+        withPluginRuntimePluginScope({ pluginId: "discord" }, () =>
+          createRuntimeAgent().runCommandFromIngress(
+            {
+              agentId: "main",
+              message: "q",
+              allowModelOverride: false,
+              deliver: false,
+              ...ingress,
+            },
+            createRuntimeEnv(),
+          ),
+        );
+      await (caller
+        ? withPluginRuntimeGatewayRequestScope(
+            {
+              client: createOperatorClient({ profileId: "ada", scopes: ["operator.admin"] }),
+              isWebchatConnect: () => false,
+            },
+            run,
+          )
+        : run());
+      expect(agentCommandFromGatewayIngress.mock.calls[0]?.[0].workElector).toEqual(elector);
+    },
+  );
 });

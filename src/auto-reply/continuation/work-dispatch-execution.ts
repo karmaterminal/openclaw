@@ -11,6 +11,7 @@ import { formatErrorMessage } from "../../infra/errors.js";
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-events.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { evaluateNoOpRearmAdmission, type NoOpRearmDecision } from "../reply/no-op-rearm-guard.js";
+import { readWakeElector } from "./work-elector.js";
 import type { ContinuationWorkReasonCategory, PendingContinuationWork } from "./work-flow-state.js";
 import { refuseStaleContinuationWork } from "./work-recipient-authority.js";
 import {
@@ -338,6 +339,7 @@ async function driveContinuationTurn(
         {
           runId: turnRunId,
           continuationTrigger: "work-wake",
+          workElector: readWakeElector(work),
           abortSignal: signal,
           parentRunId: work.parentRunId,
           lane: continuationLane,

@@ -332,6 +332,7 @@ describe("spawn-init continuation cancellation races", () => {
       runResult: makeRunResult(),
       originRunId: "run-spawn-init-races",
       originTurnId: "session-embedded",
+      turn: { agentId: "main", elector: { kind: "ordinary" } },
       abortSignal: options.abortSignal,
     });
   }

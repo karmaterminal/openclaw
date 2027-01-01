@@ -25,6 +25,7 @@ import type { ContinueWorkRequest } from "../tools/continue-work-tool.js";
 import {
   notifyContinueWorkElectionsDropped,
   notifyContinueWorkWakeUnconfirmed,
+  releaseContinueWorkRequests,
   scheduleSpawnInitContinueWorkWake,
 } from "./attempt-execution.continue-work.js";
 import type { AgentCommandOpts, AgentRunContext } from "./types.js";
@@ -239,6 +240,7 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
                 `[continuation] Failed ${failedDelegateRows} queued continue_delegate election(s) because the spawn-init turn was cancelled for session ${sanitizeForLog(params.sessionKey)}`,
               );
             }
+            releaseContinueWorkRequests(attemptContinueWorkRequests);
             return embeddedRunResult;
           }
           const suppressContinuationAfterReplayUnsafeRun =
@@ -267,6 +269,7 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
                 `[continuation] Failed ${failedDelegateRows} queued continue_delegate election(s) because the spawn-init turn was incomplete and replay-unsafe for session ${sanitizeForLog(params.sessionKey)}`,
               );
             }
+            releaseContinueWorkRequests(attemptContinueWorkRequests);
             return embeddedRunResult;
           }
           unsignaledWorkElection = attemptContinueWorkRequests.length > 0;
@@ -283,6 +286,7 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
           if (unsignaledWorkElection && extraction.signal?.kind !== "work") {
             // A bracket signal outranks the tool request (extractContinuationSignal).
             unsignaledWorkElection = false;
+            releaseContinueWorkRequests(attemptContinueWorkRequests);
             notifyContinueWorkElectionsDropped(
               params.sessionKey,
               "a bracket continuation signal in the reply took precedence",
@@ -322,6 +326,8 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
               }
             }
             unsignaledWorkElection = false;
+            const { readCommandElector } =
+              await import("../../auto-reply/continuation/work-elector.js");
             await scheduleSpawnInitContinueWorkWake({
               sessionKey: params.sessionKey,
               sessionEntry: params.sessionStore?.[params.sessionKey] ?? params.sessionEntry,
@@ -332,6 +338,10 @@ export function startAttemptContinuation(params: AttemptContinuationParams) {
               runResult: embeddedRunResult,
               originRunId: params.runId,
               originTurnId: params.sessionId,
+              turn: {
+                agentId: params.sessionAgentId,
+                elector: await readCommandElector(params.opts, params.sessionKey, params.runId),
+              },
               abortSignal: params.opts.abortSignal,
             });
           }

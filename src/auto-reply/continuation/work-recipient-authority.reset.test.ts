@@ -163,7 +163,7 @@ async function elect(): Promise<{ recordId: string; dueAt: number }> {
   const result = await scheduleContinuationWork({
     sessionKey: KEY,
     chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-    request: { reason: "finish the audit", delaySeconds: 60 },
+    request: { elector: { kind: "ordinary" }, reason: "finish the audit", delaySeconds: 60 },
     config: resolveContinuationRuntimeConfig(),
   });
   expect(result.scheduled).toBe(true);
@@ -175,6 +175,7 @@ async function electUnbound(): Promise<{ recordId: string; dueAt: number }> {
   const now = Date.now();
   await enqueuePendingWork(
     {
+      ordinary: true,
       sessionKey: KEY,
       hop: 1,
       delayMs: 60_000,

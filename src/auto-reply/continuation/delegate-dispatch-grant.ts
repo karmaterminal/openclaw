@@ -121,7 +121,7 @@ export type CapturedDelegateDispatchGrant = {
 };
 
 /** The electing turn's sub-agent run, from memory or the store; none for any other session's. */
-async function readElectingSubagentRun(
+export async function readElectingSubagentRun(
   ownerSessionKey: string,
   originRunId: string | undefined,
 ): Promise<SubagentRunRecord | undefined> {

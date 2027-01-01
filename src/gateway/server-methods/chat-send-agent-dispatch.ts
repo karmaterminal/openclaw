@@ -55,6 +55,7 @@ import { captureAgentJobSession, setGatewayDedupeEntry } from "../agent-turn/age
 import { waitForChatAbortTerminalPersistence } from "../chat-abort-lifecycle-internal.js";
 import { updateChatRunProvider } from "../chat-abort.js";
 import { discardPreparedInboundMedia } from "../chat-attachments.js";
+import { isGatewayOwnClient } from "../operator-invocation-authority.js";
 import { recordSessionOperatorSource } from "../session-operator-sources.js";
 import { getSessionRowProjection } from "../session-row-projection-access.js";
 import { prepareGatewaySkillLibraryTurn } from "../skill-library-authoring.js";
@@ -562,6 +563,9 @@ export function startChatDispatch(params: StartChatDispatchParams): Promise<void
                     : {}),
                   runId: clientRunId,
                   operatorAuthority: admission.operatorAuthority,
+                  ...(!admission.operatorAuthority && client && isGatewayOwnClient(client)
+                    ? { workElector: { kind: "ordinary" as const } }
+                    : {}),
                   ...(toolsAllow?.length === 0 ? { disableTools: true } : {}),
                   deferWorkspaceBootstrap,
                   providerReviewAcknowledgment: request.providerReviewAcknowledgment,

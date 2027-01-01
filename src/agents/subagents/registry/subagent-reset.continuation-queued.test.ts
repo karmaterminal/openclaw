@@ -199,6 +199,8 @@ async function electWork(reason: string, dueInMs: number, sessionKey = parentKey
     anchorFinalizedAt: electedAt,
     maxChainLength: 8,
     reason,
+    // As the scheduler saves it for the reply runner's ordinary turn.
+    ordinary: true,
   });
   return { recordId: work!.flowId!, dueAt: work!.dueAt };
 }

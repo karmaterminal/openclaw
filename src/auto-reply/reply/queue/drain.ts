@@ -38,6 +38,7 @@ import { AgentDatabaseExecutionAdmissionClosedError } from "../../../state/agent
 import { buildCollectPrompt } from "../../../utils/queue-helpers.js";
 import { bindCommandOwnerAuthority } from "../../command-owner-authority.js";
 import { collectPersonTurns } from "../followup-person-turn.js";
+import { collectTurnElectors } from "../turn-elector.js";
 import { attachAmbientOverflowContext, attachPendingGroupHistory } from "./ambient-context.js";
 import { collectRuntimeMetadata, resolveFollowupReplyDeliveryKey } from "./delivery-context.js";
 import { runOutsideAdmittedTurnScopes } from "./drain-admission-scope.js";
@@ -198,6 +199,7 @@ async function executeClaim(
       userTurnTranscriptRecorder: createCollectUserTurnTranscriptRecorder(sources),
       run: resolveCollectedRun(sources, source.run),
       personTurn: collectPersonTurns(sources),
+      workElector: collectTurnElectors(sources),
       controllerInput: source.controllerInput,
       controllerClaim: claim,
       turnAdoptionLifecycle: {

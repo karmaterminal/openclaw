@@ -13,6 +13,7 @@ import { AsyncContext } from "../shared/async-context.js";
 import { resolveGatewayOperatorRoleActor } from "./operator-role-policy.js";
 import { prepareGatewayOperatorRunAuthority } from "./operator-run-authority.js";
 import { readOperatorToolGatewayAuthority } from "./operator-tool-gateway-authority.js";
+import type { GatewayClient } from "./server-methods/types.js";
 import type { OperatorToolGatewayAuthority } from "./server-plugin-in-process-dispatch.types.js";
 
 function hasOperatorToolSource(authority: OperatorToolGatewayAuthority | undefined): boolean {
@@ -59,9 +60,11 @@ export function isGatewayOwnInvocation(): boolean {
     return false;
   }
   const client = getPluginRuntimeGatewayRequestScope()?.client;
-  if (!client) {
-    return true;
-  }
+  return !client || isGatewayOwnClient(client);
+}
+
+/** Whether the Gateway made this client for its own work, with no person's facts copied onto it. */
+export function isGatewayOwnClient(client: GatewayClient): boolean {
   const { internal } = client;
   return (
     internal?.syntheticClient === true &&

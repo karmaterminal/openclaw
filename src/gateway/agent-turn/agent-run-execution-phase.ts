@@ -51,6 +51,7 @@ import { createDeferredCore } from "../../shared/deferred.js";
 import { INTERNAL_MESSAGE_CHANNEL, isOperatorUiClient } from "../../utils/message-channel.js";
 import { discardPreparedInboundMedia } from "../chat-attachments.js";
 import { errorShapeFromError } from "../error-shape.js";
+import { isGatewayOwnClient } from "../operator-invocation-authority.js";
 import { createAgentRunModelSelectionHandler } from "../server-methods/agent-run-model-selection.js";
 import { resolveSessionRuntimeCwd } from "../server-methods/agent-session-reset.js";
 import { resolveChatSendCallerContext } from "../server-methods/gateway-client-identity.js";
@@ -564,6 +565,13 @@ async function executeAgentRun(
                 internalEvents: params.request.internalEvents,
                 runtimeContextFragments: prepared.userTurn.runtimeContextFragments,
                 inputProvenance: params.inputProvenance,
+                // A native sub-agent's own record says who it runs for (readSubagentRunElector).
+                ...(!prepared.operatorAuthority &&
+                params.client &&
+                isGatewayOwnClient(params.client) &&
+                params.client.internal?.agentRunTracking !== "native_subagent"
+                  ? { workElector: { kind: "ordinary" as const } }
+                  : {}),
                 privateCompletion: prepared.userTurn.privateCompletion,
                 replyExpectation: prepared.userTurn.replyExpectation,
                 requesterOrigin: prepared.userTurn.requesterOrigin,

@@ -445,6 +445,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -615,6 +616,7 @@ describe("durable continuation_work dispatch", () => {
       mockSessionStore[sessionKey] = { sessionKey };
       activeSessions.add(sessionKey); // force a PRE-drive busy-skip (requests-in-flight)
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: 2,
         delayMs: 0,
@@ -798,6 +800,7 @@ describe("durable continuation_work dispatch", () => {
       mockSessionStore[throwKey] = { sessionKey: throwKey };
       replyError = new Error("boom");
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey: throwKey,
         hop: 1,
         delayMs: 0,
@@ -842,6 +845,7 @@ describe("durable continuation_work dispatch", () => {
       addSubagentRun(sessionKey, { execution: { status: "terminal", endedAt: Date.now() - 1 } });
       activeSessions.add(sessionKey); // own session still mid-turn → drive busy-skips
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: 2,
         delayMs: 0,
@@ -880,6 +884,7 @@ describe("durable continuation_work dispatch", () => {
     async function enqueueMatured(sessionKey: string, reason: string): Promise<void> {
       mockSessionStore[sessionKey] = { sessionKey };
       await enqueuePendingWork({
+        ordinary: true,
         sessionKey,
         hop: 1,
         delayMs: 0,

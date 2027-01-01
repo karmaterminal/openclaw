@@ -415,6 +415,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     replyPayloadOverride = [];
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -443,6 +444,7 @@ describe("durable continuation_work dispatch", () => {
     replyPayloadOverride = [];
     simulatedSilentReplyRunOutcome = "completed";
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -466,6 +468,7 @@ describe("durable continuation_work dispatch", () => {
     replyPayloadOverride = [];
     simulatedSilentReplyRunOutcome = "failed";
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -489,6 +492,7 @@ describe("durable continuation_work dispatch", () => {
     simulatedSilentReplyRunOutcome = "failed";
     replyErrorAfterRunStart = new Error("run failed after effects");
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -510,6 +514,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     const electedAt = Date.now();
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -519,6 +524,7 @@ describe("durable continuation_work dispatch", () => {
       reason: "first wake",
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 5,

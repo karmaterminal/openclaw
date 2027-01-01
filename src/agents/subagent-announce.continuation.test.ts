@@ -433,6 +433,7 @@ describe("subagent announce continuation chaining", () => {
           runResult: { payloads: [], meta: { durationMs: 1 } },
           originRunId: childRunId,
           originTurnId: `${childSessionKey}-session`,
+          turn: { agentId: "main", elector: { kind: "ordinary" } },
         });
         // Run the wake once it is due; only the clock moves, so its own timer stays unfired.
         vi.useFakeTimers({ toFake: ["Date"] });

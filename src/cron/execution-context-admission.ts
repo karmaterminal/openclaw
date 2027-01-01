@@ -242,6 +242,7 @@ export async function admitScheduledOccurrence(
   }
   const operatorSourceRequester =
     params.trigger === "cron" && !("error" in principal) && job.operatorSource !== undefined;
+  let boundedByRequester = false;
   const admitRequester = async (run: Parameters<ScheduledOccurrence["admitRequester"]>[0]) => {
     if (
       operatorSourceRequester ||
@@ -255,6 +256,7 @@ export async function admitScheduledOccurrence(
       run.agentId,
       requester,
     );
+    boundedByRequester = admission?.ceiling !== undefined;
     noteActiveCronJobOperator(
       job.id,
       admission?.principal.kind === "profile" ? admission.principal.profileId : undefined,
@@ -265,6 +267,7 @@ export async function admitScheduledOccurrence(
     ...(pause ? { pause } : {}),
     ...(childParent ? { childParent } : {}),
     ownerSender: () => ownerSender,
+    isBoundedByRequester: () => boundedByRequester,
     async admitRequester(run) {
       await admitRequester(run);
     },

@@ -1,4 +1,6 @@
 import { sanitizeForLog } from "../../../packages/terminal-core/src/ansi.js";
+import type { ContinueWorkRequest } from "../../auto-reply/continuation/types.js";
+import type { AnsweringTurn } from "../../auto-reply/continuation/work-elector.js";
 import type { SessionEntry } from "../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { runOutsideOperatorToolGatewayAuthority } from "../../gateway/operator-tool-gateway-authority.js";
@@ -13,16 +15,8 @@ const log = createSubsystemLogger("agents/attempt-execution");
 const CONTINUATION_DISABLED_NOTICE =
   "[continuation] continue_work election(s) were not scheduled because continuation was disabled before the wake was committed.";
 
-type SpawnInitContinueWorkRequest = {
-  reason: string;
+type SpawnInitContinueWorkRequest = Omit<ContinueWorkRequest, "delaySeconds"> & {
   delaySeconds?: number;
-  traceparent?: string;
-};
-
-type ScheduledSpawnInitContinueWorkRequest = {
-  reason: string;
-  delaySeconds: number;
-  traceparent?: string;
 };
 
 type ContinuationChainPatch = {
@@ -64,8 +58,19 @@ type SpawnInitContinueWorkWakeParams = {
   runResult: EmbeddedAgentRunResult;
   originRunId: string;
   originTurnId: string;
+  /** Whose turn it was, for an election read from its answer. */
+  turn: AnsweringTurn;
   abortSignal?: AbortSignal;
 };
+
+/** Ends what a continue_work call holds for a wake that is not going to be saved. */
+export function releaseContinueWorkRequests(
+  requests: readonly Pick<ContinueWorkRequest, "operatorContinuation">[],
+): void {
+  for (const request of requests) {
+    request.operatorContinuation?.release();
+  }
+}
 
 /**
  * Tell the session that a continue_work election it was told is "scheduled"
@@ -98,6 +103,8 @@ export async function scheduleSpawnInitContinueWorkWake(
   params: SpawnInitContinueWorkWakeParams,
 ): Promise<void> {
   let sessionNotified = false;
+  // The scheduler answers for the requests it was handed; the others end here.
+  const unscheduled = new Set(params.requests);
   const notifyNotScheduled = (text: string): void => {
     sessionNotified = true;
     enqueueSystemEvent(text, { sessionKey: params.sessionKey, trusted: true });
@@ -108,7 +115,7 @@ export async function scheduleSpawnInitContinueWorkWake(
     // run owns its continuation work; never capture custody from the launching turn.
     await withoutGatewayToolCallerIdentity(() =>
       runOutsideOperatorToolGatewayAuthority(() =>
-        scheduleSpawnInitContinueWorkWakeOnce(params, notifyNotScheduled),
+        scheduleSpawnInitContinueWorkWakeOnce(params, notifyNotScheduled, unscheduled),
       ),
     );
   } catch (error) {
@@ -116,23 +123,28 @@ export async function scheduleSpawnInitContinueWorkWake(
       notifyContinueWorkWakeUnconfirmed(params.sessionKey);
     }
     throw error;
+  } finally {
+    releaseContinueWorkRequests([...unscheduled]);
   }
 }
 
 async function scheduleSpawnInitContinueWorkWakeOnce(
   params: SpawnInitContinueWorkWakeParams,
   notifyNotScheduled: (text: string) => void,
+  unscheduled: Set<SpawnInitContinueWorkRequest>,
 ): Promise<void> {
   const [
     { resolveLiveContinuationRuntimeConfig },
     { loadContinuationChainState },
     { scheduleContinuationWorkBatch },
     { patchSessionEntryCore, resolveSessionEntryFromStore },
+    { withWorkElector },
   ] = await Promise.all([
     import("../../auto-reply/continuation/config.js"),
     import("../../auto-reply/continuation/state.js"),
     import("../../auto-reply/continuation/lazy.runtime.js"),
     import("../../config/sessions/session-accessor.js"),
+    import("../../auto-reply/continuation/work-elector.js"),
   ]);
 
   if (params.abortSignal?.aborted) {
@@ -486,19 +498,26 @@ async function scheduleSpawnInitContinueWorkWakeOnce(
           throw new AggregateError(cleanupErrors, "continuation record cleanup failed");
         }
       };
+      const requests: ContinueWorkRequest[] = [];
+      for (const request of reservedRequests) {
+        requests.push(
+          await withWorkElector(
+            {
+              ...request,
+              delaySeconds: request.delaySeconds ?? liveSchedulingConfig.defaultDelayMs / 1000,
+            },
+            params.sessionKey,
+            params.turn,
+          ),
+        );
+      }
+      for (const request of reservedRequests) {
+        unscheduled.delete(request);
+      }
       result = await scheduleContinuationWorkBatch({
         sessionKey: params.sessionKey,
         chainState: reservation.reserved,
-        requests: reservedRequests.map((request) => {
-          const scheduledRequest: ScheduledSpawnInitContinueWorkRequest = {
-            reason: request.reason,
-            delaySeconds: request.delaySeconds ?? liveSchedulingConfig.defaultDelayMs / 1000,
-          };
-          if (request.traceparent) {
-            scheduledRequest.traceparent = request.traceparent;
-          }
-          return scheduledRequest;
-        }),
+        requests,
         config: liveSchedulingConfig,
         coalescePriorParkedWork: false,
         priorParkedFlowsToSupersede: priorParkedFlows,

@@ -1,11 +1,11 @@
-import { captureOperatorToolGatewayContinuationContext } from "../../gateway/server-plugin-in-process-authority.js";
 import { formatErrorMessage } from "../../infra/errors.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 // Continuation (karmaterminal): detached re-entries re-admit on the current plugin generation.
 import { runOnCurrentPluginGeneration } from "./detached-generation.js";
-import type { ContinueWorkRequest } from "./types.js";
+import type { ContinueWorkRequest, WorkElector } from "./types.js";
 import { executePendingContinuationWork } from "./work-dispatch-execution.js";
+import { captureWorkElection, type WorkElection } from "./work-elector.js";
 import type { PendingContinuationWork } from "./work-flow-state.js";
 import { decideWorkOperatorGrant } from "./work-operator-grant.js";
 import { captureContinuationWorkRecipientAuthority } from "./work-recipient-authority.js";
@@ -17,22 +17,6 @@ const log = createSubsystemLogger("continuation/work-dispatch");
 type OperatorContinuation = NonNullable<ContinueWorkRequest["operatorContinuation"]>;
 const retained = new Map<string, { sessionKey: string; custody: OperatorContinuation }>();
 
-async function captureWorkOperatorContinuation(
-  request: ContinueWorkRequest,
-  sessionKey: string,
-): Promise<OperatorContinuation | undefined> {
-  if (request.operatorContinuation) {
-    return request.operatorContinuation;
-  }
-  const preparation = captureOperatorToolGatewayContinuationContext({ sessionKey });
-  const captured = preparation ? await preparation : undefined;
-  if (captured?.operatorAuthority) {
-    return captured;
-  }
-  captured?.release();
-  return undefined;
-}
-
 /**
  * The authority an election carries to its wake: the session's recipient-authority epoch, then the
  * operator custody. A failed epoch capture elects nothing and releases the request's custody.
@@ -43,6 +27,7 @@ export async function captureWorkElectionAuthority(
 ): Promise<{
   recipientAuthority: NonNullable<PendingContinuationWork["recipientAuthority"]>;
   operatorContinuation: OperatorContinuation | undefined;
+  elector: WorkElector | undefined;
 }> {
   let recipientAuthority: NonNullable<PendingContinuationWork["recipientAuthority"]>;
   try {
@@ -51,9 +36,18 @@ export async function captureWorkElectionAuthority(
     request.operatorContinuation?.release();
     throw error;
   }
+  const election: WorkElection =
+    request.operatorContinuation || request.elector
+      ? request
+      : await captureWorkElection(sessionKey);
   return {
     recipientAuthority,
-    operatorContinuation: await captureWorkOperatorContinuation(request, sessionKey),
+    operatorContinuation: election.operatorContinuation,
+    // Live custody is always a person's, whatever the request said.
+    elector:
+      election.operatorContinuation && election.elector?.kind !== "person"
+        ? { kind: "person" }
+        : election.elector,
   };
 }
 

@@ -52,6 +52,8 @@ import { createChatAbortContext } from "../server-methods/chat.abort.test-helper
 import * as sessionChange from "../server-methods/session-change-event.js";
 import { prepareSessionLifecycleDrain } from "../server-methods/sessions-lifecycle-drain.js";
 import type { GatewayRequestContext } from "../server-methods/types.js";
+import { createOperatorClient } from "../server-plugin-in-process-dispatch.test-support.js";
+import { createSyntheticPluginRuntimeClient } from "../server-plugin-runtime-client.js";
 import { bindSessionRowProjection } from "../session-row-projection-access.js";
 import {
   acquireIncognitoInput,
@@ -146,6 +148,30 @@ describe("startAgentRunExecution Gateway ownership", () => {
   });
 
   afterEach(() => resetSessionControllerStateForTest());
+
+  it.each([
+    ["the Gateway's own request", () => createSyntheticPluginRuntimeClient(), { kind: "ordinary" }],
+    [
+      "the start of a native sub-agent, whose record decides",
+      () => createSyntheticPluginRuntimeClient({ agentRunTracking: "native_subagent" }),
+      undefined,
+    ],
+    [
+      "a connected client without an authority",
+      () => createOperatorClient({ profileId: "ada", scopes: ["operator.write"] }),
+      undefined,
+    ],
+  ] as const)("says who a wake of this turn is for: %s", async (_whose, client, elector) => {
+    const execution = createExecution();
+    execution.params.client = client();
+    let workElector: unknown = "the turn never started";
+    dispatchAgentRunFromGateway.mockImplementationOnce(async (dispatch) => {
+      ({ workElector } = dispatch.ingressOpts);
+      await dispatch.cleanupAbortController();
+    });
+    await startAgentRunExecution(execution.params);
+    expect(workElector).toEqual(elector);
+  });
 
   it.each([
     "success",

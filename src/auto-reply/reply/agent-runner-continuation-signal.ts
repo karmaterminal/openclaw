@@ -20,6 +20,7 @@ import type { ContinuationSignalExtraction } from "../continuation/signal.js";
 import { withContinuationOwner } from "../continuation/system-event-ownership.js";
 import { hasCrossSessionDelegateTargeting } from "../continuation/targeting-pure.js";
 import type { ChainState, ContinueWorkRequest } from "../continuation/types.js";
+import { withWorkElector } from "../continuation/work-elector.js";
 import { emitBracketContinuationRejected } from "./agent-runner-continuation-diag.js";
 import { markContinueWorkRequestsDecided } from "./agent-runner-continuation-lost.js";
 import type {
@@ -28,6 +29,7 @@ import type {
 } from "./agent-runner-continuation.js";
 import { readFollowupPersonTurn } from "./followup-person-turn.js";
 import type { FollowupRun } from "./queue.js";
+import { readFollowupElector } from "./turn-elector.js";
 
 function formatDelegateEchoForSystemEvent(value: string): string {
   return value;
@@ -494,7 +496,14 @@ export async function handleContinuationSignal(context: {
                     const scheduledBatch = await scheduleContinuationWorkBatch({
                       sessionKey,
                       chainState: reservation.reserved,
-                      requests: reservedWorkRequests,
+                      requests: await Promise.all(
+                        reservedWorkRequests.map((request) =>
+                          withWorkElector(request, sessionKey, {
+                            agentId: followupRun.run.agentId,
+                            elector: readFollowupElector(followupRun),
+                          }),
+                        ),
+                      ),
                       config: liveSchedulingConfig,
                       // Same-session own-turn continue_work has no spawning lineage; leave
                       // parentRunId unset so bucket-1 never orphan-reaps it (see the

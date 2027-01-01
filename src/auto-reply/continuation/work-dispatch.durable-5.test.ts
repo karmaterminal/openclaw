@@ -447,6 +447,7 @@ async function flushTimers(): Promise<void> {
 
 async function claimMaturedWork(sessionKey: string) {
   const enqueued = await enqueuePendingWork({
+    ordinary: true,
     sessionKey,
     hop: 1,
     delayMs: 0,
@@ -609,6 +610,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:busy-with-running-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -626,6 +628,7 @@ describe("durable continuation_work dispatch", () => {
       updatedAt: Date.now() - 50_000,
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -665,6 +668,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     activeSessions.add(sessionKey);
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -674,6 +678,7 @@ describe("durable continuation_work dispatch", () => {
       reason: "first parked row",
     });
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 5_000,
@@ -717,6 +722,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     mainQueueSize = 1;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -749,6 +755,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:own-wake-may-stay-silent";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 1,
       delayMs: 0,
@@ -776,6 +783,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:running-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -814,6 +822,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:active-running-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -854,6 +863,7 @@ describe("durable continuation_work dispatch", () => {
     const sessionKey = "agent:main:active-delivered-recovery";
     mockSessionStore[sessionKey] = { sessionKey };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -897,6 +907,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     drainAfterReply = true;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -929,6 +940,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     gatewayDraining = true;
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -967,6 +979,7 @@ describe("durable continuation_work dispatch", () => {
       text: "⚠️ Gateway is restarting. Please wait a few seconds and try again.",
     };
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,
@@ -992,6 +1005,7 @@ describe("durable continuation_work dispatch", () => {
     mockSessionStore[sessionKey] = { sessionKey };
     replyError = new Error("provider unavailable");
     await enqueuePendingWork({
+      ordinary: true,
       sessionKey,
       hop: 2,
       delayMs: 0,

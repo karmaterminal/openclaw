@@ -22,6 +22,7 @@ import type { PersonTurn } from "../../../sessions/person-turn.js";
 import type { UserTurnTranscriptRecorder } from "../../../sessions/user-turn-transcript.types.js";
 import type { ToolGrant } from "../../../shared/tool-grant.js";
 import type { ExplicitSkillSelection } from "../../../skills/types.js";
+import type { WorkElector } from "../../continuation/types.js";
 import type {
   GetReplyOptions,
   QueuedFollowupReplyDelivery,
@@ -67,6 +68,8 @@ export type FollowupRunPayload = ReplyCallbackCustodyBinding & {
     authority?: AdmittedRunOperatorAuthority,
   ) => CronCreatorAuthorityCapability | undefined;
   operatorAuthority?: AdmittedRunOperatorAuthority;
+  /** Who a wake asked for in this turn is for, decided where the turn came in (turn-elector.ts). */
+  workElector?: WorkElector;
   memoryAudienceSenderIsOwner?: boolean;
   providerFailureAudience?: "owner" | "member";
   admissionSessionId?: string;

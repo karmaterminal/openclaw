@@ -3,6 +3,7 @@ import { executionIdentitySpawnAdmission } from "../audit/execution-identity-spa
 import { withPostAdmissionExecutionOwnerBinding } from "../audit/execution-owner-binding.js";
 import type { InternalSessionEntry } from "../config/sessions.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { isGatewayOwnInvocation } from "../gateway/operator-invocation-authority.js";
 import { drainAgentRunTerminalWrites } from "../infra/agent-run-terminal-writes.js";
 import type { ToolGrant } from "../shared/tool-grant.js";
 import {
@@ -161,6 +162,9 @@ export function sanitizePublicAgentCommandIngressOpts(
   return withoutAgentCommandExecutionIdentitySpawnFacts({
     ...opts,
     ...AGENT_COMMAND_PUBLIC_INGRESS_DEFAULTS,
+    // A plugin's or a local process's own call. One made inside a signed-in person's request is
+    // theirs, and their authority is not on it, so a wake it asks for has nobody to check.
+    ...(isGatewayOwnInvocation() ? { workElector: { kind: "ordinary" as const } } : {}),
   });
 }
 
