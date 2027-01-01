@@ -81,6 +81,8 @@ export type QueuedDeliveryPayload = Pick<DeliveryQueueEntryState, "cronRunReceip
   retryAmbiguousFinalText?: true;
   ambiguousTransportError?: true;
   unresolvedAt?: number;
+  /** Set with the hold and cleared once its audit was emitted, so a crash between them is caught up. */
+  unresolvedAudit?: { terminals?: readonly IndexedOutboundAuditTerminal[] };
   requiresProducerClaim?: boolean;
   preparedBatch?: PreparedOutboundBatch;
   payloads?: ReplyPayload[];

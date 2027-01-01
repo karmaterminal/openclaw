@@ -8,6 +8,8 @@ import type {
 import {
   holdInterruptedDeliverySettlement,
   loadDeliveryQueueEntryInDatabase,
+  readHeldDeliveriesOwingAudit,
+  replaceHeldDeliveryEntryJson,
 } from "./delivery-queue-sqlite-bound.js";
 import {
   claimDeliveryQueueEntryPlatformSendInDatabase,
@@ -65,6 +67,7 @@ import {
 } from "./outbound/delivery-queue-projection.js";
 import type { AckDeliveryOptions } from "./outbound/delivery-queue-settlement.types.js";
 import {
+  HELD_AUDIT_QUEUE_NAMES,
   loadOutboundDeliveryInDatabase,
   restoreDeliveryAttemptBeforeDispatchInDatabase,
 } from "./outbound/delivery-queue-storage.kernel.js";
@@ -303,6 +306,7 @@ function holdUnresolvedOutbound(
         recoveryState: "unknown_after_send",
         lastError: input.reason,
         unresolvedAt: now,
+        unresolvedAudit: {},
         ...(input.confirmedPayloadIds
           ? { confirmedPayloadIds: { ...input.confirmedPayloadIds, ...entry.confirmedPayloadIds } }
           : {}),
@@ -488,7 +492,7 @@ export const deliveryQueueOperations = {
       if (entry.recoveryState !== "settlement_pending" || entry.settlement?.outcome !== "unknown") {
         return false;
       }
-      const { settlement: _settlement, ...rest } = entry;
+      const { settlement, ...rest } = entry;
       const unresolved: QueuedDelivery = {
         ...rest,
         availableAt: undefined,
@@ -497,6 +501,7 @@ export const deliveryQueueOperations = {
         recoveryState: "unknown_after_send",
         lastError: input.reason,
         unresolvedAt: Date.now(),
+        unresolvedAudit: settlement.terminals ? { terminals: settlement.terminals } : {},
       };
       return holdInterruptedDeliverySettlement(
         database,
@@ -505,6 +510,14 @@ export const deliveryQueueOperations = {
         unresolved,
       );
     },
+  ),
+  "deliveryQueue.heldOwingAudit": readOperation((database, input: { id: string }) =>
+    readHeldDeliveriesOwingAudit(database, HELD_AUDIT_QUEUE_NAMES, input.id),
+  ),
+  "deliveryQueue.replaceHeldEntry": writeOperation(
+    "deliveryQueue.replaceHeldEntry",
+    (database, input: Parameters<typeof replaceHeldDeliveryEntryJson>[1]) =>
+      replaceHeldDeliveryEntryJson(database, input),
   ),
   "deliveryQueue.finalizeFailure": writeOperation(
     "deliveryQueue.finalizeFailure",

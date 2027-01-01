@@ -427,6 +427,23 @@ export async function loadUnfinishedDeliveries(
   return await readOutboundDeliveries({ mode: "unfinished" }, stateDir, context);
 }
 
+/** Reads only, so a recovery that owes no audit does not wait for the queue's writer. */
+export async function loadHeldDeliveryIdsOwingAudit(
+  stateDir?: string,
+  context?: DeliveryQueueStateContext,
+): Promise<string[]> {
+  const captured = context ?? captureDeliveryQueueStateContext(stateDir);
+  const reply = await executeExistingOpenClawStateRead(
+    {
+      path: captured.workerContext.admission.databasePath,
+      env: captured.workerContext.environment,
+    },
+    { type: "deliveryQueue.outbound", mode: "held-audit" },
+    { context: captured.workerContext, current: true },
+  );
+  return reply?.entries.map(({ entry }) => entry.id) ?? [];
+}
+
 export async function stageDeliveryFailureSettlement(
   entry: QueuedDelivery,
   settlement: DeliveryFailureSettlement,

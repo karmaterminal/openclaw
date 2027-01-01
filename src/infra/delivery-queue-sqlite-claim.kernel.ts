@@ -5,7 +5,6 @@ import {
   hasLiveDeliveryQueueClaim,
   type DeliveryQueueEntryState,
 } from "./delivery-queue-sqlite.types.js";
-import { FINAL_TEXT_RECOVERY_MAX_ATTEMPTS } from "./outbound/delivery-queue-types.js";
 import { generateSecureUuid } from "./secure-random.js";
 import { runSqliteImmediateTransactionSync } from "./sqlite-transaction.js";
 
@@ -15,7 +14,6 @@ type PlatformClaimParams = {
   requiresProducerClaim?: boolean;
   reconciledPlatformSendAttemptId?: string;
   reconciledPlatformSendStartedAt?: number;
-  allowUnknownSendReplay?: true;
 };
 
 export const PLATFORM_SEND_OWNER_LEASE_MS = 60_000;
@@ -129,9 +127,7 @@ export function claimDeliveryQueueEntryPlatformSendInDatabase(
     "claim",
     (entry, now) => {
       const reconciledForReplay =
-        (entry.recoveryState === "send_attempt_started" ||
-          (entry.recoveryState === "unknown_after_send" &&
-            params.allowUnknownSendReplay === true)) &&
+        entry.recoveryState === "send_attempt_started" &&
         typeof params.reconciledPlatformSendStartedAt === "number" &&
         entry.platformSendStartedAt === params.reconciledPlatformSendStartedAt &&
         typeof params.reconciledPlatformSendAttemptId === "string" &&
@@ -153,9 +149,6 @@ export function claimDeliveryQueueEntryPlatformSendInDatabase(
         platformSendAttemptId: undefined,
         platformSendStartedAt: undefined,
         recoveryState: "producer_claimed",
-        ...(reconciledForReplay && params.allowUnknownSendReplay === true
-          ? { maxRetries: Math.min(entry.maxRetries ?? Infinity, FINAL_TEXT_RECOVERY_MAX_ATTEMPTS) }
-          : {}),
       };
     },
   )

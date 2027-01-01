@@ -510,9 +510,9 @@ describe("delivery-queue recovery", () => {
       expect(result).toEqual(RECOVERY_SUMMARY.empty);
       const finalText = acceptedText("recovered delivery identity may have been lost");
       await expectHeld(deliveryId, finalText, { attemptCount: 1 });
-      expect(auditEvents).not.toContainEqual(
-        expect.objectContaining({ action: "message.outbound.finished" }),
-      );
+      expect(
+        auditEvents.filter((event) => event.action === "message.outbound.finished"),
+      ).toHaveLength(1);
       setQueuedEntryState(tmpDir(), deliveryId, {
         retryCount: 1,
         enqueuedAt: 0,

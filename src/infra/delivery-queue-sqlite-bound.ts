@@ -289,6 +289,48 @@ export function holdInterruptedDeliverySettlement(
   return changed;
 }
 
+/** Held rows whose hold committed but whose audit has not been handed over yet. */
+export function readHeldDeliveriesOwingAudit(
+  database: Pick<OpenClawStateDatabase, "db">,
+  queueNames: readonly string[],
+  id?: string,
+): { queueName: string; entryJson: string }[] {
+  let query = getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+    .selectFrom("delivery_queue_entries")
+    .select(["queue_name", "entry_json"])
+    .where("queue_name", "in", queueNames)
+    .where("status", "=", "held")
+    .where("entry_json", "like", '%"unresolvedAudit":%')
+    .orderBy("enqueued_at", "asc")
+    .orderBy("id", "asc");
+  if (id !== undefined) {
+    query = query.where("id", "=", id);
+  }
+  return executeSqliteQuerySync(database.db, query).rows.map((row) => ({
+    queueName: row.queue_name,
+    entryJson: row.entry_json,
+  }));
+}
+
+/** Replaces a held row's JSON only if it still is the JSON the caller read. */
+export function replaceHeldDeliveryEntryJson(
+  database: Pick<OpenClawStateDatabase, "db">,
+  input: { queueName: string; id: string; expectedEntryJson: string; entryJson: string },
+): boolean {
+  return (
+    executeSqliteQuerySync(
+      database.db,
+      getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+        .updateTable("delivery_queue_entries")
+        .set({ entry_json: input.entryJson, updated_at: Date.now() })
+        .where("queue_name", "=", input.queueName)
+        .where("id", "=", input.id)
+        .where("status", "=", "held")
+        .where("entry_json", "=", input.expectedEntryJson),
+    ).numAffectedRows === 1n
+  );
+}
+
 export function terminalizeBoundDeliveryQueueEntry(
   db: EngineConnection,
   queueName: string,

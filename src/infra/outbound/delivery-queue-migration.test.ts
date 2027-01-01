@@ -143,6 +143,26 @@ describe("outbound prepared queue migration", () => {
     });
   }
 
+  function expectLegacyHeld(id: string, reason: string) {
+    expect(getDeliveryQueueEntryStatus(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).toBe(
+      "held",
+    );
+    const held: unknown = JSON.parse(
+      expectDefined(
+        readQueueEntryJson(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir()),
+        "held legacy delivery",
+      ),
+    );
+    expect(held).toMatchObject({
+      channel: "matrix",
+      to: "!room:example",
+      payloads: [{ text: "pre-policy" }],
+      recoveryState: "unknown_after_send",
+      lastError: expect.stringContaining(reason),
+      unresolvedAt: expect.any(Number),
+    });
+  }
+
   function expectSentEvents(
     events: { content: string; success: boolean; messageId?: string }[],
     context: unknown,
@@ -583,7 +603,7 @@ describe("outbound prepared queue migration", () => {
     );
   });
 
-  it("dead-letters a partially-sent legacy row even when reconciliation reports not sent", async () => {
+  it("holds a partially-sent legacy row with its content when reconciliation reports not sent", async () => {
     const id = "legacy-partial-not-sent";
     seedLegacy({
       ...legacyEntry(id, "pre-policy"),
@@ -595,20 +615,18 @@ describe("outbound prepared queue migration", () => {
     installReconciliation(reconcileUnknownSend);
     const sendMatrix = vi.fn();
 
-    await expect(migrate()).resolves.toEqual({ moved: 1, skipped: 0, remaining: 0 });
+    await expect(migrate()).resolves.toEqual({ moved: 0, skipped: 1, remaining: 0 });
     await recoverWithMatrix(sendMatrix);
 
     expect(reconcileUnknownSend).toHaveBeenCalledOnce();
     expect(hookMocks.runMessageSending).not.toHaveBeenCalled();
     expect(sendMatrix).not.toHaveBeenCalled();
     expect(hookMocks.runMessageSent).not.toHaveBeenCalled();
-    expect(getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBe("failed");
-    expect(readQueueEntryJson(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).not.toContain(
-      "pre-policy",
-    );
+    expect(loadDeliveryQueueEntry(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBeNull();
+    expectLegacyHeld(id, "answered not_sent");
   });
 
-  it("fails unresolved legacy custody payload-free without running modifiers", async () => {
+  it("holds unresolved legacy custody with its content without running modifiers", async () => {
     const id = "legacy-unresolved";
     seedLegacy({
       ...legacyEntry(id, "pre-policy"),
@@ -623,16 +641,20 @@ describe("outbound prepared queue migration", () => {
       }),
     );
 
+    for (let lookup = 1; lookup <= 5; lookup++) {
+      await expect(migrate()).resolves.toEqual({ moved: 0, skipped: 1, remaining: 1 });
+      const waiting = loadDeliveryQueueEntry(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir());
+      seedDeliveryQueueEntry({
+        queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+        entry: { ...expectDefined(waiting, "deferred legacy lookup"), lastAttemptAt: 1 },
+        stateDir: tmpDir(),
+      });
+    }
     await expect(migrate()).resolves.toEqual({ moved: 0, skipped: 1, remaining: 0 });
     expect(hookMocks.runMessageSending).not.toHaveBeenCalled();
     expect(loadDeliveryQueueEntry(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBeNull();
     expect(loadDeliveryQueueEntry(LEGACY_OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBeNull();
-    expect(getDeliveryQueueEntryStatus(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).toBe(
-      "failed",
-    );
-    expect(readQueueEntryJson(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).not.toContain(
-      "pre-policy",
-    );
+    expectLegacyHeld(id, "provider unavailable");
   });
 
   afterEach(() => {

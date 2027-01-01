@@ -11,6 +11,8 @@ import {
   countPendingDeliveryQueueEntriesForMaintenance,
   terminalizePendingDeliveryQueueEntry,
 } from "../delivery-queue-sqlite.js";
+import { resolveDeliveryQueueAttemptCount } from "../delivery-queue-sqlite.types.js";
+import { isDeliveryRecoveryRetryEligible } from "../delivery-recovery.shared.js";
 import {
   collectPayloadMediaSources,
   resolveOutboundMediaAccessForSend,
@@ -32,6 +34,7 @@ import {
 } from "./delivery-queue-media-staging.js";
 import { projectQueuedDeliveryOptions } from "./delivery-queue-projection.js";
 import { reconcileUnknownQueuedDelivery } from "./delivery-queue-reconciliation.js";
+import { resolveUnknownSendRecovery } from "./delivery-queue-recovery-policy.js";
 import type { RecoveryLogger } from "./delivery-queue-recovery.js";
 import {
   loadLegacyPendingDeliveries,
@@ -90,6 +93,72 @@ function buildLegacyPreparationParams(entry: LegacyQueuedDelivery, cfg: OpenClaw
   } as const;
 }
 
+function releaseLegacyPreparationLease(
+  entry: LegacyQueuedDeliveryPreparation,
+): LegacyQueuedDeliveryPreparation {
+  return {
+    ...entry,
+    legacyPreparationOwnerId: undefined,
+    legacyPreparationLeaseExpiresAt: undefined,
+  };
+}
+
+/** Holds a claimed legacy row with its original payloads; no modifier has run on it. */
+async function holdLegacyPreparation(params: {
+  entry: LegacyQueuedDeliveryPreparation;
+  reason: string;
+  log: RecoveryLogger;
+  stateDir?: string;
+}): Promise<void> {
+  const { entry, log, stateDir } = params;
+  const replace = (
+    expectedEntry: LegacyQueuedDeliveryPreparation,
+    replacementEntry: LegacyQueuedDeliveryPreparation,
+    status?: "held",
+  ) =>
+    replacePendingDeliveryQueueEntry({
+      queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+      expectedEntry,
+      replacementEntry,
+      status,
+      stateDir,
+    });
+  // The lookup may have outlived the lease. Renewing it proves the row is still ours to settle.
+  const claimed = withLegacyPreparationLease(entry, entry.legacyPreparationOwnerId ?? randomUUID());
+  if (!replace(entry, claimed)) {
+    log.warn(`Legacy delivery ${entry.id} preparation ownership changed`);
+    return;
+  }
+  if (claimed.deliveryCompletion) {
+    try {
+      await settleDurableDelivery(
+        claimed.deliveryCompletion,
+        { platformSendStarted: true },
+        stateDir,
+      );
+    } catch (error) {
+      replace(claimed, releaseLegacyPreparationLease(claimed));
+      log.warn(
+        `Legacy delivery ${entry.id} stays pending: its owner could not be marked unknown: ${String(error)}`,
+      );
+      return;
+    }
+  }
+  const held: LegacyQueuedDeliveryPreparation = {
+    ...releaseLegacyPreparationLease(claimed),
+    availableAt: undefined,
+    producerClaimId: undefined,
+    recoveryState: "unknown_after_send",
+    lastError: params.reason,
+    unresolvedAt: Date.now(),
+    // Doctor records no message audit; the Gateway's next recovery emits it for this mark.
+    unresolvedAudit: {},
+  };
+  if (replace(claimed, held, "held")) {
+    log.warn(`Legacy delivery ${entry.id} held unresolved: ${params.reason}`);
+  }
+}
+
 async function prepareLegacyEntryCheckpoint(params: {
   entry: LegacyQueuedDeliveryPreparation;
   cfg: OpenClawConfig;
@@ -110,30 +179,39 @@ async function prepareLegacyEntryCheckpoint(params: {
         warn: (message) => params.log.warn(message),
       })
     : undefined;
-  if (
-    needsUnknownReconciliation &&
-    (legacyUnknownSendReconciliation == null ||
-      legacyUnknownSendReconciliation.status === "unresolved")
-  ) {
-    const reason = "uncertain platform send: no conclusive channel receipt";
-    const held: LegacyQueuedDeliveryPreparation = {
-      ...params.entry,
-      recoveryState: "unknown_after_send",
-      lastError: reason,
-      unresolvedAt: Date.now(),
-    };
-    if (
+  if (needsUnknownReconciliation) {
+    const decision = resolveUnknownSendRecovery(
+      params.entry,
+      legacyUnknownSendReconciliation ?? null,
+    );
+    if (decision.status === "defer-lookup") {
+      const retry: LegacyQueuedDeliveryPreparation = {
+        ...releaseLegacyPreparationLease(params.entry),
+        retryCount: resolveDeliveryQueueAttemptCount(params.entry) + 1,
+        lastAttemptAt: Date.now(),
+        lastError: decision.reason,
+      };
       replacePendingDeliveryQueueEntry({
         queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
         expectedEntry: params.entry,
-        replacementEntry: held,
-        status: "held",
+        replacementEntry: retry,
         stateDir: params.stateDir,
-      })
-    ) {
-      params.log.warn(`Legacy delivery ${params.entry.id} held unresolved: ${reason}`);
+      });
+      params.log.warn(`Legacy delivery ${params.entry.id} lookup deferred: ${decision.reason}`);
+      return "skipped";
     }
-    return "skipped";
+    // Recovery needs the prepared batch to prove a cron receipt, which a reconciled row lacks.
+    const unproven = decision.status === "sent" && params.entry.cronRunReceipt !== undefined;
+    if (decision.status === "unresolved" || unproven) {
+      await holdLegacyPreparation({
+        ...params,
+        reason:
+          decision.status === "unresolved"
+            ? decision.reason
+            : "uncertain platform send: reconciliation did not confirm the complete delivery at its destination",
+      });
+      return "skipped";
+    }
   }
   const prepareForReplay =
     !needsUnknownReconciliation ||
@@ -176,11 +254,7 @@ async function prepareLegacyEntryCheckpoint(params: {
           stateDir: params.stateDir,
         });
       } else {
-        replaceSourceEntry({
-          ...sourceEntry,
-          legacyPreparationOwnerId: undefined,
-          legacyPreparationLeaseExpiresAt: undefined,
-        });
+        replaceSourceEntry(releaseLegacyPreparationLease(sourceEntry));
       }
       throw error;
     }
@@ -217,9 +291,7 @@ async function prepareLegacyEntryCheckpoint(params: {
     preparedBatch: projectPreparedOutboundBatchForStorage(preparedBatch),
     renderedBatchPlan: createRenderedMessageBatchPlan(acceptedPayloads),
     ...(reply ? { reply } : {}),
-    ...(!prepareForReplay &&
-    (legacyUnknownSendReconciliation?.status === "sent" ||
-      legacyUnknownSendReconciliation?.status === "not_sent")
+    ...(!prepareForReplay && legacyUnknownSendReconciliation?.status === "sent"
       ? { legacyUnknownSendReconciliation }
       : {}),
     ...(!prepareForReplay ? { legacyPreparedContentUnavailable: true } : {}),
@@ -420,6 +492,15 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
         entry,
       });
       skipped += 1;
+      continue;
+    }
+    if (
+      (entry.recoveryState === "send_attempt_started" ||
+        entry.recoveryState === "unknown_after_send") &&
+      !isDeliveryRecoveryRetryEligible({ ...entry, availableAt: undefined }, Date.now()).eligible
+    ) {
+      skipped += 1;
+      params.log.info(`Legacy delivery ${entry.id} lookup is not due yet`);
       continue;
     }
     const claimed = claimLegacyPreparation({

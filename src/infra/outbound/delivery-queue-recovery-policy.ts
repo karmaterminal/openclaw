@@ -38,24 +38,39 @@ type UnknownSendRecovery =
   | { status: "defer-lookup"; reason: string }
   | { status: "unresolved"; reason: string };
 
+function describeUncertainSend(
+  entry: Pick<QueuedDelivery, "lastError">,
+  reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
+): string {
+  const sendError = entry.lastError ? `; last error: ${entry.lastError}` : "";
+  switch (reconciliation?.status) {
+    case "not_sent":
+      return `uncertain platform send: channel answered not_sent, which does not prove that nothing from the original attempt was sent${sendError}`;
+    case "unresolved":
+      return reconciliation.error
+        ? `uncertain platform send: reconciliation unresolved: ${reconciliation.error}`
+        : `uncertain platform send: channel reconciliation was inconclusive${sendError}`;
+    default:
+      return `uncertain platform send: no conclusive channel receipt${sendError}`;
+  }
+}
+
 export function resolveUnknownSendRecovery(
-  entry: QueuedDelivery,
+  entry: Pick<
+    QueuedDelivery,
+    "attemptCount" | "retryCount" | "maxRetries" | "recoveryState" | "lastError"
+  >,
   reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
 ): UnknownSendRecovery {
   if (reconciliation?.status === "sent") {
     return reconciliation;
   }
-  if (
-    reconciliation?.status === "not_sent" &&
-    (entry.recoveryState === "send_attempt_started" ||
-      (entry.ambiguousTransportError === true && !entry.confirmedPayloadIds))
-  ) {
+  // `not_sent` says a fresh send is safe, not that the whole original attempt sent nothing:
+  // ClickClack answers it for a batch whose other parts arrived. After a send it is no proof.
+  if (reconciliation?.status === "not_sent" && entry.recoveryState === "send_attempt_started") {
     return { status: "replay" };
   }
-  const reason =
-    reconciliation?.status === "unresolved" && reconciliation.error
-      ? `uncertain platform send: reconciliation unresolved: ${reconciliation.error}`
-      : "uncertain platform send: no conclusive channel receipt";
+  const reason = describeUncertainSend(entry, reconciliation);
   if (
     reconciliation?.status === "unresolved" &&
     reconciliation.retryable === true &&
@@ -95,7 +110,7 @@ const PERMANENT_ERROR_PATTERNS: readonly RegExp[] = [
   /User .* not in room/i,
 ];
 
-export function resolveMaxRetries(entry: QueuedDelivery): number {
+export function resolveMaxRetries(entry: Pick<QueuedDelivery, "maxRetries">): number {
   const configured = entry.maxRetries;
   return typeof configured === "number" && Number.isInteger(configured) && configured > 0
     ? configured
