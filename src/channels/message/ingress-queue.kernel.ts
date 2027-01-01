@@ -542,7 +542,7 @@ export function yieldChannelIngressClaimInDatabase(
 
 export function holdChannelIngressForReviewInDatabase(
   db: EngineConnection,
-  input: ChannelIngressMutation,
+  input: ChannelIngressMutation & { neverStarted?: boolean },
 ): boolean {
   return transitionRecovery(
     db,
@@ -555,7 +555,7 @@ export function holdChannelIngressForReviewInDatabase(
       ...CLEARED_CLAIM_COLUMNS,
       updated_at: input.now,
     }),
-    (recovery) => unclaimedRecovery(recovery),
+    (recovery) => unclaimedRecovery(input.neverStarted ? waitingRecovery(recovery) : recovery),
   );
 }
 
@@ -627,7 +627,11 @@ export function completeChannelIngressInDatabase(
 
 export function releaseChannelIngressInDatabase(
   db: EngineConnection,
-  input: ChannelIngressMutation & { recordAttempt?: boolean; lastError?: string },
+  input: ChannelIngressMutation & {
+    recordAttempt?: boolean;
+    lastError?: string;
+    neverStarted?: boolean;
+  },
 ): boolean {
   return transitionRecovery(
     db,
@@ -641,17 +645,21 @@ export function releaseChannelIngressInDatabase(
       ...(input.lastError === undefined ? {} : { last_error: input.lastError }),
       updated_at: input.now,
     }),
-    (recovery) =>
-      recovery &&
-      unclaimedRecovery(
-        recovery,
-        recovery.phase === "preparing" &&
-          recovery.attemptIsolated &&
-          input.recordAttempt !== false &&
-          input.lastError !== undefined
-          ? { needsIsolation: false }
-          : {},
-      ),
+    (previous) => {
+      const recovery = previous && input.neverStarted ? waitingRecovery(previous) : previous;
+      return (
+        recovery &&
+        unclaimedRecovery(
+          recovery,
+          recovery.phase === "preparing" &&
+            recovery.attemptIsolated &&
+            input.recordAttempt !== false &&
+            input.lastError !== undefined
+            ? { needsIsolation: false }
+            : {},
+        )
+      );
+    },
   );
 }
 

@@ -109,7 +109,7 @@ export function createIngressWriter<TPayload, TMetadata, TCompletedMetadata>(
 
   const releaseClaim = (
     claim: ChannelIngressQueueClaim<TPayload, TMetadata>,
-    releaseOptions?: { lastError?: string; recordAttempt?: boolean },
+    releaseOptions?: { lastError?: string; recordAttempt?: boolean; neverStarted?: boolean },
   ) =>
     commitClaimWriteWithRetry({
       claim,
@@ -118,6 +118,7 @@ export function createIngressWriter<TPayload, TMetadata, TCompletedMetadata>(
         queue.release(claim, {
           lastError: releaseOptions?.lastError,
           recordAttempt: releaseOptions?.recordAttempt,
+          neverStarted: releaseOptions?.neverStarted,
           releasedAt: now(),
         }),
       falseMeansReclaimed: false,

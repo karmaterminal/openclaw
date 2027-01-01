@@ -339,14 +339,15 @@ describe.each(engines)("%s channel ingress recovery record", (engine) => {
   });
 
   it.each([
-    { isolated: false, started: "never" },
-    { isolated: true, started: "unknown" },
-  ])("reports $started for a hold after isolated=$isolated", async ({ isolated, started }) => {
+    { isolated: false, neverStarted: false, started: "never" },
+    { isolated: true, neverStarted: false, started: "unknown" },
+    { isolated: true, neverStarted: true, started: "never" },
+  ])("reports $started for a hold after %o", async ({ isolated, neverStarted, started }) => {
     const f = fixture();
     await f.enqueue("a");
     await markNeedsIsolation(f, "a");
     const claim = await f.claim("a", isolated);
-    expect(await f.queue.holdForReview!(claim)).toBe(true);
+    expect(await f.queue.holdForReview!(claim, { neverStarted })).toBe(true);
     expect((await f.queue.listFailed!())[0]?.recovery).toMatchObject({
       needsIsolation: true,
       started,

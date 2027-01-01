@@ -900,6 +900,75 @@ describe("channel ingress monitor shutdown", () => {
     },
   );
 
+  it.each([["replay", "untried"], ["untried"]])(
+    "wakes for other conversations at the deadline while hold writes are pending (%s, %s)",
+    async (...pendingHolds) => {
+      await withQueue(async (queue) => {
+        const settle = createDeferredCore();
+        const hold = queue.holdForReview!.bind(queue);
+        const holds = vi.spyOn(queue, "holdForReview").mockImplementation(async (...args) => {
+          const [target] = args;
+          if (pendingHolds.includes(typeof target === "string" ? target : target.id)) {
+            await settle.promise;
+          }
+          return await hold(...args);
+        });
+        const reads = vi.spyOn(queue, "listUnsettled");
+        const entered = createDeferredCore();
+        const seen: string[] = [];
+        const monitor = createMonitor(
+          queue,
+          async (raw, lifecycle) => {
+            seen.push(raw.id);
+            if (raw.id === "replay") {
+              lifecycle.onDeferred();
+              entered.resolve();
+              return;
+            }
+            await lifecycle.onAdopted();
+          },
+          { adoptionStallTimeoutMs: 300_000, startLimit: 1, waitForDeliveryIdleOnStop: false },
+        );
+        try {
+          for (const [id, lane] of [
+            ["replay", "one"],
+            ["untried", "two"],
+          ] as const) {
+            await monitor.admit({ id, lane, text: id });
+            const abandoned = await queue.claim(id, {
+              ownerId: "2147483647:1:00000000-0000-4000-8000-000000000001",
+            });
+            vi.setSystemTime(abandoned!.claim.claimedAt + 1);
+          }
+          await monitor.admit({ id: "after-untried", lane: "two", text: "wait" });
+          await monitor.admit({ id: "unrelated", lane: "three", text: "go" });
+          monitor.start();
+          await entered.promise;
+          await vi.advanceTimersByTimeAsync(30_000);
+          await vi.waitFor(() => expect(seen).toEqual(["replay", "unrelated"]), { interval: 0 });
+          await vi.waitFor(() => expect(holds).toHaveBeenCalledTimes(2), { interval: 0 });
+          await queue.listPending();
+          reads.mockClear();
+          for (let round = 0; round < 20; round += 1) {
+            await queue.listPending();
+          }
+          expect(reads.mock.calls.length).toBeLessThan(5);
+          settle.resolve();
+          await vi.waitFor(() => expect(seen).toEqual(["replay", "unrelated", "after-untried"]), {
+            interval: 0,
+          });
+          expect((await queue.listFailed!()).map((row) => row.id).toSorted()).toEqual([
+            "replay",
+            "untried",
+          ]);
+        } finally {
+          settle.resolve();
+          await monitor.stop();
+        }
+      });
+    },
+  );
+
   it.each(["cancel", "adopt", "completed", "failed"] as const)(
     "joins the %s write before disposal with channel-owned delivery waiting",
     async (settlementKind) => {

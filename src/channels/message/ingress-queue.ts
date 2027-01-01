@@ -565,7 +565,11 @@ export function createChannelIngressQueue<
         isolated: preparingOptions.isolated,
       }),
     yieldClaim: async (claim) => await execute("channelIngress.yield", claimMutation(claim, now())),
-    holdForReview: async (value) => await execute("channelIngress.hold", mutation(value, now())),
+    holdForReview: async (value, holdOptions) =>
+      await execute("channelIngress.hold", {
+        ...mutation(value, now()),
+        neverStarted: holdOptions?.neverStarted,
+      }),
     complete: async (value, completeOptions) =>
       await execute("channelIngress.complete", {
         ...scope,
@@ -578,6 +582,7 @@ export function createChannelIngressQueue<
         ...mutation(value, releaseOptions?.releasedAt ?? now()),
         recordAttempt: releaseOptions?.recordAttempt,
         lastError: releaseOptions?.lastError,
+        neverStarted: releaseOptions?.neverStarted,
       }),
     fail: async (value, failOptions) =>
       await execute("channelIngress.fail", {

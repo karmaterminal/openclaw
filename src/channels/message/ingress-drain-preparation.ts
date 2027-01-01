@@ -12,8 +12,8 @@ type IngressRecoveryWrites = Required<
 export type IngressClaimPreparation = {
   lifecycle: NonNullable<ChannelIngressDispatchLifecycle["queuedPreparation"]>;
   handlerFinished: () => void;
-  /** Makes an unstarted claim durable as waiting, so that returning it keeps its crash marker. */
-  settleBeforeRelease: () => Promise<void>;
+  /** Joins this claim's pending writes, then tells whether its queued turn never started. */
+  settleNeverStarted: () => Promise<boolean>;
   hold: () => Promise<boolean>;
 };
 
@@ -53,14 +53,10 @@ export function createIngressClaimPreparation<TPayload, TMetadata>(params: {
     tail = result.catch(() => undefined);
     return result;
   };
+  const canStart = () => isPreAdoptionState(state) && !state.settlement;
   const isUnstarted = () => waitingRequested && !startAllowed;
   const canSaveWaiting = () =>
     waitingRequested && !preparingRequested && state.handlerFinished === true;
-  const logWaitingFailure = (error: unknown) => {
-    params.log(
-      `ingress drain: waiting write failed for event ${claim.id}; still counted as preparing: ${params.formatError(error)}`,
-    );
-  };
   const saveWaiting = () => {
     if (!canSaveWaiting()) {
       return;
@@ -69,7 +65,11 @@ export function createIngressClaimPreparation<TPayload, TMetadata>(params: {
       if (canSaveWaiting() && isPreAdoptionState(state)) {
         await writes.markWaiting(claim);
       }
-    }).catch(logWaitingFailure);
+    }).catch((error: unknown) => {
+      params.log(
+        `ingress drain: waiting write failed for event ${claim.id}; still counted as preparing: ${params.formatError(error)}`,
+      );
+    });
   };
   return {
     lifecycle: {
@@ -82,16 +82,16 @@ export function createIngressClaimPreparation<TPayload, TMetadata>(params: {
       markPreparing: () => {
         preparingRequested = true;
         return serialize(async () => {
-          if (!isPreAdoptionState(state)) {
+          if (!canStart()) {
             return false;
           }
           const current = await writes.markPreparing(claim, { isolated: params.isIsolated() });
-          if (current) {
-            startAllowed = true;
-          } else {
+          if (!current) {
             params.onClaimGone();
+            return false;
           }
-          return current;
+          startAllowed = canStart();
+          return startAllowed;
         });
       },
       yieldClaim: () =>
@@ -105,18 +105,12 @@ export function createIngressClaimPreparation<TPayload, TMetadata>(params: {
         }),
     },
     handlerFinished: saveWaiting,
-    settleBeforeRelease: () =>
-      serialize(async () => {
-        if (params.needsIsolation && isUnstarted()) {
-          await writes.markWaiting(claim);
-        }
-      }).catch(logWaitingFailure),
+    settleNeverStarted: () => serialize(async () => isUnstarted()),
     hold: () =>
-      serialize(async () => {
-        if (isUnstarted() && state.handlerFinished) {
-          await writes.markWaiting(claim);
-        }
-        return await writes.holdForReview(claim);
-      }),
+      serialize(() =>
+        writes.holdForReview(claim, {
+          neverStarted: isUnstarted() && state.handlerFinished === true,
+        }),
+      ),
   };
 }

@@ -207,7 +207,11 @@ export type ChannelIngressQueue<TPayload, TMetadata = unknown, TCompletedMetadat
     options: { isolated: boolean },
   ): Promise<boolean>;
   yieldClaim?(claim: ChannelIngressQueueClaimRef): Promise<boolean>;
-  holdForReview?(idOrClaim: string | ChannelIngressQueueClaimRef): Promise<boolean>;
+  /** `neverStarted` discards what this claim recorded about having started. */
+  holdForReview?(
+    idOrClaim: string | ChannelIngressQueueClaimRef,
+    options?: { neverStarted?: boolean },
+  ): Promise<boolean>;
   refreshClaim?(
     claim: ChannelIngressQueueClaimRef,
     options?: { refreshedAt?: number; metadata?: TMetadata },
@@ -218,7 +222,13 @@ export type ChannelIngressQueue<TPayload, TMetadata = unknown, TCompletedMetadat
   ): Promise<boolean>;
   release(
     idOrClaim: string | ChannelIngressQueueClaimRef,
-    options?: { lastError?: string; releasedAt?: number; recordAttempt?: boolean },
+    options?: {
+      lastError?: string;
+      releasedAt?: number;
+      recordAttempt?: boolean;
+      /** The claim ended before its turn could start, so any crash marker stays. */
+      neverStarted?: boolean;
+    },
   ): Promise<boolean>;
   fail(
     idOrClaim: string | ChannelIngressQueueClaimRef,

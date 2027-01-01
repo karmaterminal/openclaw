@@ -406,9 +406,10 @@ describe.each(engines)("%s ingress drain recovery", (engine) => {
     expect(ran).toEqual(["hanging"]);
     await vi.advanceTimersByTimeAsync(1);
     await until(async () => expect(await f.queue.listFailed!()).toHaveLength(1));
-    await pass();
-    await pass();
-    expect(ran).toEqual(["hanging", "after-untried-1", "fresh", "after-untried-2"]);
+    await until(async () => {
+      await pass();
+      expect(ran).toEqual(["hanging", "fresh", "after-untried-1", "after-untried-2"]);
+    });
     const held = [
       { id: "hanging", attempts: 1, reason: HELD, recovery: { started: "unknown" } },
       { id: "untried", attempts: 1, reason: HELD, recovery: { started: "never" } },
@@ -481,6 +482,130 @@ describe.each(engines)("%s ingress drain recovery", (engine) => {
       await vi.advanceTimersByTimeAsync(120_000);
       expect(preparing).toHaveBeenCalledTimes(calls);
       expect(ran).toEqual([]);
+    },
+  );
+
+  it.each([
+    { earlier: "no earlier attempt", started: "never" },
+    { earlier: "an earlier attempt of unknown outcome", started: "unknown" },
+  ])("holds as $started when only the waiting write fails after $earlier", async ({ started }) => {
+    const f = open();
+    useDeadlineTimers();
+    await f.enqueue("marked", "room", 1);
+    await f.crashWhilePreparing("marked");
+    if (started === "unknown") {
+      const earlier = expectDefined(await f.queue.claim("marked", { isolated: true }), "earlier");
+      expect(await f.queue.release(earlier, { recordAttempt: false })).toBe(true);
+    }
+    expect(await f.queue.listPending()).toMatchObject([{ id: "marked", recovery: { started } }]);
+    const waiting = vi.spyOn(f.queue, "markWaiting").mockRejectedValue(new Error("disk full"));
+    const mailbox = f.mailbox();
+    const drain = f.drain((event, lifecycle) => {
+      mailbox.enqueue(mailbox.run(event, lifecycle));
+      return { kind: "deferred" };
+    });
+    await drain.drainOnce();
+    await drain.waitForIdle();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await until(async () => expect(await f.queue.listFailed!()).toHaveLength(1));
+    expect(waiting).toHaveBeenCalled();
+    expect(await f.queue.listFailed!()).toMatchObject([
+      { id: "marked", attempts: 1, reason: HELD, recovery: { needsIsolation: true, started } },
+    ]);
+  });
+
+  it.each([
+    { write: "markPreparing", id: "active" },
+    { write: "holdForReview", id: "active" },
+    { write: "holdForReview", id: "untried" },
+  ] as const)(
+    "lets other conversations go at the deadline while $write of the $id message is pending",
+    async ({ write, id }) => {
+      const f = open();
+      useDeadlineTimers();
+      await f.enqueue("active", "one", 1);
+      await f.enqueue("untried", "two", 2);
+      await f.crashWhilePreparing("active", "untried");
+      await f.enqueue("after-active", "one", 3);
+      await f.enqueue("after-untried", "two", 4);
+      await f.enqueue("fresh", "three", 5);
+      const settle = createDeferred();
+      const asked: string[] = [];
+      const block = async (claim: string | { id: string }) => {
+        const target = typeof claim === "string" ? claim : claim.id;
+        if (target === id) {
+          asked.push(target);
+          await settle.promise;
+        }
+      };
+      if (write === "markPreparing") {
+        const prepare = f.queue.markPreparing!.bind(f.queue);
+        vi.spyOn(f.queue, write).mockImplementation(async (claim, options) => {
+          await block(claim);
+          return await prepare(claim, options);
+        });
+      } else {
+        const hold = f.queue.holdForReview!.bind(f.queue);
+        vi.spyOn(f.queue, write).mockImplementation(async (claim, options) => {
+          await block(claim);
+          return await hold(claim, options);
+        });
+      }
+      const ran: string[] = [];
+      const mailbox = f.mailbox(async (run) => {
+        if (!run.abortSignal?.aborted) {
+          ran.push(run.messageId!);
+        }
+      });
+      let prepared: Promise<boolean> | undefined;
+      const drain = f.drain(async (event, lifecycle) => {
+        if (event.id !== "active") {
+          ran.push(event.id);
+          await lifecycle.onAdopted();
+          return undefined;
+        }
+        const gate = expectDefined(lifecycle.queuedPreparation, "gate");
+        const markPreparing = gate.markPreparing;
+        gate.markPreparing = () => (prepared = markPreparing());
+        mailbox.enqueue(mailbox.run(event, lifecycle));
+        if (write === "markPreparing") {
+          mailbox.start();
+        }
+        return { kind: "deferred" };
+      });
+      const pass = async () => {
+        const result = await drain.drainOnce();
+        await drain.waitForIdle();
+        return result;
+      };
+      expect(await pass()).toEqual({ started: 1 });
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(await pass()).toEqual({ started: 0 });
+      await vi.advanceTimersByTimeAsync(1);
+      const other = id === "active" ? "after-untried" : "after-active";
+      await until(async () => {
+        await pass();
+        expect(ran.toSorted()).toEqual([other, "fresh"].toSorted());
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await pass();
+      expect(asked).toEqual([id]);
+      expect(ran).toHaveLength(2);
+      expect((await f.queue.listFailed!()).map((row) => row.id)).not.toContain(id);
+
+      settle.resolve();
+      await until(async () => {
+        await pass();
+        expect(ran).toHaveLength(3);
+      });
+      expect(ran.at(-1)).toBe(`after-${id}`);
+      expect(await f.queue.listFailed!()).toHaveLength(2);
+      for (const row of await f.queue.listFailed!()) {
+        expect(row).toMatchObject({ attempts: 1, reason: HELD, recovery: { started: "never" } });
+      }
+      if (write === "markPreparing") {
+        expect(await prepared).toBe(false);
+      }
     },
   );
 
@@ -627,13 +752,17 @@ describe.each(engines)("%s ingress drain recovery", (engine) => {
   );
 
   it.each([
-    { end: "abandoned", callback: "returned" },
-    { end: "abandoned", callback: "running" },
-    { end: "cancelled", callback: "returned" },
+    { end: "abandoned", callback: "returned", waitingWrite: "works" },
+    { end: "abandoned", callback: "running", waitingWrite: "works" },
+    { end: "abandoned", callback: "returned", waitingWrite: "fails" },
+    { end: "cancelled", callback: "returned", waitingWrite: "works" },
   ] as const)(
-    "keeps the crash marker of a queued message that is $end before it starts (callback $callback)",
-    async ({ end, callback }) => {
+    "keeps the crash marker of a queued message that is $end before it starts (callback $callback, waiting write $waitingWrite)",
+    async ({ end, callback, waitingWrite }) => {
       const f = open();
+      if (waitingWrite === "fails") {
+        vi.spyOn(f.queue, "markWaiting").mockRejectedValue(new Error("disk full"));
+      }
       await f.enqueue("marked", "room", 1);
       await f.crashWhilePreparing("marked");
       let lifecycle: ChannelIngressDispatchLifecycle | undefined;

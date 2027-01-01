@@ -43,7 +43,6 @@ export type ActiveHandlerState<TPayload, TMetadata> = {
   adoptionFinalizing?: boolean;
   handlerFinished?: boolean;
   preparation?: IngressClaimPreparation;
-  holdWriteFailed?: boolean;
   task: Promise<void>;
   settlement?: Promise<void>;
   settlementFailure?: { error: unknown };
