@@ -3890,6 +3890,7 @@ const workerModules = new Set([
 
   "src/channels/message/ingress-queue-health.kernel.ts",
   "src/channels/message/ingress-queue-prune.kernel.ts",
+  "src/channels/message/ingress-queue-recovery.kernel.ts",
   "src/channels/message/ingress-queue.kernel.ts",
 
   "src/config/sessions/session-accessor.sqlite-archive.worker.ts",
