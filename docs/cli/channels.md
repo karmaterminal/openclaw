@@ -82,6 +82,17 @@ openclaw channels dead-letters resubmit <event-id> --channel telegram --account 
 
 A running channel picks it up within about five minutes. A stopped channel does so when it starts. The command refuses events that are already waiting or completed, and old events saved without their content.
 
+### Messages held after a crash
+
+If the Gateway stops while it is preparing messages, it cannot tell which one caused it. After the restart it tries those messages one at a time, for 30 seconds in total. Any that are still unresolved are held with the reason `recovery_cause_unknown`, and later messages continue.
+
+`list` shows what is known about the isolated try:
+
+- `never started`: the message was not tried on its own. It may be harmless.
+- `started, outcome unknown`: the message was tried on its own, but no result was recorded. Check what it did before you resubmit it, because a resubmit can repeat its effects.
+
+Held messages are not retried automatically. A resubmitted message runs on its own and is never combined with newer messages.
+
 ## Add / remove accounts
 
 ```bash
