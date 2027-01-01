@@ -29,6 +29,16 @@ export function useMixedAgentPair(
   gatewayConnection: () => string | undefined = () => mixedAgentConnection,
 ) {
   let root: string;
+  // Not stubbed: Vitest takes stubs back between two tests, and work that outlives its test would
+  // then open the store of the test home, with this pair's engines.
+  const previous = {
+    OPENCLAW_STATE_DIR: process.env.OPENCLAW_STATE_DIR,
+    OPENCLAW_CONFIG_PATH: process.env.OPENCLAW_CONFIG_PATH,
+  };
+  const usePair = () => {
+    process.env.OPENCLAW_STATE_DIR = root;
+    process.env.OPENCLAW_CONFIG_PATH = path.join(root, "openclaw.json");
+  };
   const prefix = `mixed_agent_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   const dirs = useAutoCleanupTempDirTracker((cleanup) =>
     afterAll(async () => {
@@ -54,14 +64,20 @@ export function useMixedAgentPair(
         resetDatabaseEngineSelectionForTest();
         resetConfigRuntimeState();
         vi.unstubAllEnvs();
+        for (const [name, value] of Object.entries(previous)) {
+          if (value === undefined) {
+            delete process.env[name];
+          } else {
+            process.env[name] = value;
+          }
+        }
         cleanup();
       }
     }),
   );
   beforeAll(async () => {
     root = dirs.make("mixed-agent-pair-");
-    vi.stubEnv("OPENCLAW_STATE_DIR", root);
-    vi.stubEnv("OPENCLAW_CONFIG_PATH", path.join(root, "openclaw.json"));
+    usePair();
     fs.writeFileSync(
       process.env.OPENCLAW_CONFIG_PATH!,
       JSON.stringify(
@@ -80,10 +96,8 @@ export function useMixedAgentPair(
     resetConfigRuntimeState();
     await installGatewayDatabaseEngine();
   });
-  beforeEach(() => {
-    vi.stubEnv("OPENCLAW_STATE_DIR", root);
-    vi.stubEnv("OPENCLAW_CONFIG_PATH", path.join(root, "openclaw.json"));
-  });
+  // A test may have pointed the process elsewhere.
+  beforeEach(usePair);
   return {
     get root() {
       return root;
