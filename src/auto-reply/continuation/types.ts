@@ -285,8 +285,11 @@ export type WorkElector =
       startOnly?: true;
     };
 
-/** What a turn's later work needs to start: this person's access, or nobody's that can be named. */
-export type TurnStartCondition = { source?: QueuedOperatorRecoverySource };
+/**
+ * What a turn's later work needs to start: this person's access, or nobody's that can be named.
+ * `startOnly` holds whatever access is found around the turn; without it, only where none is.
+ */
+export type TurnStartCondition = { source?: QueuedOperatorRecoverySource; startOnly?: true };
 
 // ---------------------------------------------------------------------------
 // Chain state — passed into scheduler / dispatch / persistence entry points

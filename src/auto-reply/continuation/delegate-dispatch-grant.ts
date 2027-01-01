@@ -16,8 +16,9 @@
  *     channel command owner, for one). It dispatches while that authority is held here and is
  *     refused once it is gone; no part of it is saved. A person whose authority came back empty
  *     (revoked, closed, or never bound) is saved like this too, with nothing held.
- *   - `start-only`: accepted in a turn that answered several messages without the rights of the one
- *     person among them. Their access is checked as above and decides only whether the delegate
+ *   - `start-only`: accepted in the turn of a person who has access but gave the turn no authority:
+ *     their channel only asserts who writes, or the turn answered so many messages that it dropped
+ *     their sender. Their access is checked as above and decides only whether the delegate
  *     starts; it starts without it. A build that doesn't know this kind can't decode it: refused.
  * A delegate staged for after a compaction is no exception: its operator is checked again when it
  * is released. `operator-staged` rows are from builds that noted an operator without the source;
@@ -179,17 +180,18 @@ export async function captureContinuationDelegateDispatchGrant(params: {
     expiresAt: Number.MAX_SAFE_INTEGER,
   });
   const condition = params.startCondition ?? readTurnStartCondition(params.originRunId);
-  if (condition) {
-    // Without a source there is nobody to ask about: nothing is held, so the delegate is refused.
-    return {
-      grant: savedRequesterKey(condition.source)
-        ? {
-            source: { kind: START_ONLY, requester: condition.source },
-            ownerSessionKey: params.ownerSessionKey,
-            expiresAt: grantExpiresAt(params),
-          }
-        : mark("owner-bound"),
-    };
+  // Without a source there is nobody to ask about: nothing is held, so the delegate is refused.
+  const startOnly = (requester: TurnStartCondition["source"]): CapturedDelegateDispatchGrant => ({
+    grant: savedRequesterKey(requester)
+      ? {
+          source: { kind: START_ONLY, requester },
+          ownerSessionKey: params.ownerSessionKey,
+          expiresAt: grantExpiresAt(params),
+        }
+      : mark("owner-bound"),
+  });
+  if (condition?.startOnly) {
+    return startOnly(condition.source);
   }
   const explicit = params.electingOperatorAuthority;
   const ambient = explicit
@@ -226,7 +228,7 @@ export async function captureContinuationDelegateDispatchGrant(params: {
       isGatewayOwnInvocation() &&
       (!own || isSubagentRunOrdinary(own))
     ) {
-      return { grant: mark("ordinary") };
+      return condition ? startOnly(condition.source) : { grant: mark("ordinary") };
     }
     if (source?.kind === "gateway") {
       return {

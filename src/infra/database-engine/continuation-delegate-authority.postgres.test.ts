@@ -2336,6 +2336,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         const WHO = {
           "an owner who wrote beside someone else": [["900", "902"], "verified", [1, 1]],
           "an asserted owner who wrote beside someone else": [["900", "902"], "asserted", [1, 1]],
+          "an asserted owner who wrote twice": [["900", "900"], "asserted", [2]],
           "an asserted owner who wrote many times": [
             Array.from({ length: MANY }, () => "900"),
             "asserted",
@@ -2410,7 +2411,11 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             (["in the same process", "after a restart"] as const).flatMap((when) =>
               (access === "keeps"
                 ? (Object.keys(WHO) as Array<keyof typeof WHO>)
-                : (["an asserted owner who wrote many times"] as const)
+                : ([
+                    "an asserted owner who wrote beside someone else",
+                    "an asserted owner who wrote twice",
+                    "an asserted owner who wrote many times",
+                  ] as const)
               ).flatMap((who) =>
                 HOW.flatMap((how) => KIND.map((kind) => [who, how, kind, access, when] as const)),
               ),
@@ -2457,6 +2462,15 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             expect(world.rights.filter((scopes) => scopes !== undefined)).toEqual([]);
           },
         );
+
+        it("starts an asserted owner's delegate at once, without owner rights", async () => {
+          world.rights.length = 0;
+          electInTurn = { task: TASK };
+          await getReplyFromConfig(await fromIngress("900", undefined, "asserted"), {}, config);
+          await vi.waitFor(() => expect(world.starts).toEqual([TASK]), { timeout: 10_000 });
+          expect(world.rights).toEqual([undefined]);
+          expect((await record(TASK))?.stateJson).toContain('"kind":"start-only"');
+        });
 
         it("refuses what the child of a delegate that only needed the owner's access asks for", async () => {
           const started: string[] = [];
