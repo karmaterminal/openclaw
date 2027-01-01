@@ -319,12 +319,13 @@ export function unclaimedRecovery(
 }
 
 function* orphanedRecoveryPages(db: EngineConnection, queueName: string): Generator<string[]> {
-  let range: ReturnType<typeof recoveryKeyRange> & { exclusiveStart?: true } =
-    recoveryKeyRange(queueName);
+  const range = recoveryKeyRange(queueName);
+  let after: string | undefined;
   while (true) {
     const keys = selectPluginStateEntriesInKeyRange(db, {
       ...RECOVERY_SCOPE,
       ...range,
+      ...(after === undefined ? {} : { keyStartInclusive: after, exclusiveStart: true }),
       order: "asc",
       limit: RECOVERY_SWEEP_PAGE_SIZE,
       now: 0,
@@ -349,7 +350,7 @@ function* orphanedRecoveryPages(db: EngineConnection, queueName: string): Genera
     if (keys.length < RECOVERY_SWEEP_PAGE_SIZE) {
       return;
     }
-    range = { ...range, keyStartInclusive: keys.at(-1)!, exclusiveStart: true };
+    after = keys.at(-1);
   }
 }
 

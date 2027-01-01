@@ -650,6 +650,25 @@ describe.each(engines)("%s channel ingress recovery record", (engine) => {
     expect(other.records()).toHaveLength(1);
   });
 
+  it("sweeps leftover records across pages without touching live ones", async () => {
+    const f = fixture();
+    await f.enqueue("live");
+    await markNeedsIsolation(f, "live");
+    const [live] = f.records();
+    withDatabase((db) => {
+      const insert = db.prepare(
+        "INSERT INTO plugin_state_entries (plugin_id, namespace, entry_key, value_json, created_at) VALUES (?, '@retained.ingress-recovery.v1', ?, ?, 1)",
+      );
+      for (let index = 0; index < 1_100; index++) {
+        const id = `${index % 2 ? "a" : "z"}-${index}`;
+        insert.run(OWNER, JSON.stringify([f.queueName, id]), String(live?.value_json));
+      }
+    });
+    expect(f.records()).toHaveLength(1_101);
+    await f.queue.prune({ pendingMaxEntries: 10 });
+    expect(f.records()).toEqual([live]);
+  });
+
   it("keeps held rows and their records through age and count pruning", async () => {
     const f = fixture();
     for (const id of ["held", "ordinary"]) {
@@ -710,12 +729,12 @@ describe.each(engines)("%s channel ingress recovery record", (engine) => {
     const f = fixture();
     await f.enqueue("a");
     await markNeedsIsolation(f, "a");
-    const claim =
-      operation === "claim" || operation === "prune"
-        ? undefined
-        : operation === "resubmit"
-          ? void expect(await f.queue.holdForReview!("a")).toBe(true)
-          : await f.claim("a", true);
+    if (operation === "resubmit") {
+      expect(await f.queue.holdForReview!("a")).toBe(true);
+    }
+    const claim = ["claim", "prune", "resubmit"].includes(operation)
+      ? undefined
+      : await f.claim("a", true);
     f.tick(100);
     const run = async (): Promise<unknown> => {
       switch (operation) {
