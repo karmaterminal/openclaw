@@ -1,8 +1,13 @@
 import fs from "node:fs/promises";
 import { getEnvironmentData } from "node:worker_threads";
 import { afterAll, assert, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { recordAuditEventInDatabase } from "../../audit/audit-event-store.js";
-import type { TrustedMessageAuditEvent } from "../../audit/message-audit-events.js";
+import { listAuditEvents } from "../../audit/audit-event-store.js";
+import { createAuditEventWriter } from "../../audit/audit-event-writer.js";
+import { createAuditEventRecorder } from "../../audit/audit-recorder.js";
+import {
+  hasTrustedMessageAuditListeners,
+  type TrustedMessageAuditEvent,
+} from "../../audit/message-audit-events.js";
 import { onTrustedMessageAuditEventForTest } from "../../audit/message-audit-events.test-support.js";
 import type { ReplyPayload } from "../../auto-reply/reply-payload.js";
 import { createMessageReceiptFromOutboundResults } from "../../channels/message/receipt.js";
@@ -20,6 +25,7 @@ import {
 import { installPostgresStateFixture } from "../../state/openclaw-state-db.postgres-fixture.test-support.js";
 import { createOutboundTestPlugin, createTestRegistry } from "../../test-utils/channel-plugins.js";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
+import { createTestGatewayScheduler } from "../../test-utils/gateway-scheduler-clock.js";
 import { withEngineStoreAdmission } from "../database-engine/admission-scope.js";
 import { resetDatabaseEngineSelectionForTest } from "../database-engine/context.test-support.js";
 import {
@@ -30,6 +36,7 @@ import {
   updateDeliveryQueueEntryInDatabase,
   upsertDeliveryQueueEntryInDatabase,
 } from "../delivery-queue-sqlite.kernel.js";
+import * as workerStore from "../delivery-queue-worker-store.js";
 import { OutboundDeliveryError } from "./deliver-types.js";
 import { pruneOrphanedDeliveryQueueMedia } from "./delivery-queue-media-spool.js";
 import {
@@ -60,6 +67,7 @@ import {
 } from "./delivery-queue.test-helpers.js";
 import { preparedOutboundPayloads } from "./prepared-batch.js";
 
+const executeOperation = workerStore.executeDeliveryQueueOperation;
 const resolveAdapter = vi.hoisted(() => vi.fn());
 vi.mock("./channel-resolution.js", () => ({
   resolveOutboundChannelMessageAdapter: resolveAdapter,
@@ -129,6 +137,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
   }
   beforeEach(() => {
     resolveAdapter.mockReset();
+    recorderIdle = async () => {};
     owner.state = "queued";
     owner.read.mockReset().mockImplementation(async () => ({ state: owner.state }));
     owner.settle.mockReset().mockResolvedValue({ state: "unknown" });
@@ -178,6 +187,9 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
   async function recover(deliver = vi.fn<DeliverFn>(), cfg: OpenClawConfig = {}) {
     const log = createRecoveryLog();
     const summary = await recoverPendingDeliveries({ cfg, log, deliver, stateDir: tmpDir() });
+    if (hasTrustedMessageAuditListeners()) {
+      await recorderIdle();
+    }
     return { deliver, log, summary };
   }
 
@@ -187,12 +199,59 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     await params.onPlatformSendStart?.({});
   }
 
+  const owesAudit = async (id: string) =>
+    (await storage.loadHeldDeliveryIdsOwingAudit(tmpDir())).includes(id);
+
+  /** The mark is cleared in the background, once the recorder has answered. */
+  let recorderIdle = async () => {};
+
+  /** The real audit recorder and store. `loses` drops an event the way a crash would. */
+  function recordAudits(
+    options: { maxPending?: number; messages?: "all" | "direct"; loses?: true } = {},
+  ) {
+    const writer = createAuditEventWriter({
+      scheduler: createTestGatewayScheduler(),
+      stateDir: tmpDir(),
+      maxPending: options.maxPending,
+    });
+    const record = vi.fn(writer.record);
+    const recorder = createAuditEventRecorder({
+      scheduler: createTestGatewayScheduler(),
+      getConfig: () => ({ logging: { audit: { messages: options.messages ?? "all" } } }),
+      writer: { ...writer, record: options.loses ? record.mockReturnValue(true) : record },
+    });
+    const unsubscribe = onTrustedMessageAuditEventForTest(recorder.recordMessage);
+    return {
+      record,
+      writer,
+      stop: async () => {
+        unsubscribe();
+        await writer.stop();
+      },
+    };
+  }
+
+  async function storedAudits() {
+    const env = { ...process.env, OPENCLAW_STATE_DIR: tmpDir() };
+    const { events } = await listAuditEvents({
+      database: { env },
+      filters: { includeMessages: true },
+      limit: 20,
+    });
+    return events.map((event) => ("outcome" in event ? event.outcome : event.kind));
+  }
+
   function captureFinished() {
+    recorderIdle = () =>
+      vi.waitFor(async () =>
+        expect(await storage.loadHeldDeliveryIdsOwingAudit(tmpDir())).toEqual([]),
+      );
     const finished: TrustedMessageAuditEvent[] = [];
-    const stop = onTrustedMessageAuditEventForTest((event) => {
+    const stop = onTrustedMessageAuditEventForTest((event, onSettled) => {
       if (event.action === "message.outbound.finished") {
         finished.push(event);
       }
+      onSettled?.();
     });
     return { finished, stop };
   }
@@ -308,35 +367,102 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     expect(finished, "after another restart").toEqual(expected);
   });
 
-  it("stores one audit when the process stops between the audit and clearing its mark", async () => {
-    const { id, claim } = await enqueueStarted();
-    const { finished } = captureFinished();
-    await holdAndStop(id, claim);
-    const owing = readRow(tmpDir(), id);
-    assert(owing);
-    await recover();
-    withDatabase(tmpDir(), ({ db }) =>
-      db
-        .prepare("UPDATE delivery_queue_entries SET entry_json = ? WHERE id = ?")
-        .run(JSON.stringify(owing.entry), id),
-    );
-    await closeStateDatabaseForTest();
-    await recover();
+  describe("keeps its mark until the audit store has every event", () => {
+    async function holdTwoParts() {
+      const { id, claim } = await enqueueStarted(["first", "second"]);
+      await holdAndStop(id, claim, { 0: ["platform-1"] });
+      expect(await owesAudit(id)).toBe(true);
+      return id;
+    }
 
-    expect(finished.map((event) => event.sourceId)).toEqual(
-      Array.from({ length: 2 }, () => `message:outbound:queue:${id}:payload:0`),
-    );
-    const env = { ...process.env, OPENCLAW_STATE_DIR: tmpDir() };
-    const stored = withDatabase(tmpDir(), (database) =>
-      finished.map((event, index) => {
-        assert(event.sourceId);
-        return recordAuditEventInDatabase(
-          { ...event, sourceId: event.sourceId, sourceSequence: index + 1 },
-          { env, database },
+    /** A process with a working recorder: both parts are stored once and nothing is owed. */
+    async function expectCaughtUp(id: string) {
+      await closeStateDatabaseForTest();
+      const next = recordAudits();
+      await recover();
+      await vi.waitFor(async () => expect(await owesAudit(id)).toBe(false));
+      await recover();
+      await next.stop();
+      expect(next.record).toHaveBeenCalledTimes(2);
+      expect((await storedAudits()).toSorted()).toEqual(["sent", "unknown"]);
+      expect(readRow(tmpDir(), id)?.status).toBe("held");
+    }
+
+    it("when the process stops before the events are written", async () => {
+      const id = await holdTwoParts();
+      const lost = recordAudits({ loses: true });
+      await recover();
+      await lost.stop();
+      expect(lost.record).toHaveBeenCalledTimes(2);
+      expect(await storedAudits()).toEqual([]);
+      expect(await owesAudit(id)).toBe(true);
+      await expectCaughtUp(id);
+    });
+
+    it("when the process stops after the write but before the mark is cleared", async () => {
+      const id = await holdTwoParts();
+      const stopped = vi
+        .spyOn(workerStore, "executeDeliveryQueueOperation")
+        .mockImplementation(async (...args) => {
+          if (args[2].type === "deliveryQueue.replaceHeldEntry") {
+            throw new Error("process stopped");
+          }
+          return await executeOperation(...args);
+        });
+      const first = recordAudits();
+      try {
+        const { log } = await recover();
+        await vi.waitFor(() =>
+          expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("process stopped")),
         );
-      }),
-    );
-    expect(stored).toEqual([expect.objectContaining({ outcome: "unknown" }), undefined]);
+      } finally {
+        stopped.mockRestore();
+      }
+      await first.stop();
+      expect(await storedAudits()).toHaveLength(2);
+      expect(await owesAudit(id)).toBe(true);
+      await expectCaughtUp(id);
+    });
+
+    it("when the recorder drops an event because its queue is full", async () => {
+      const id = await holdTwoParts();
+      const full = recordAudits({ maxPending: 1 });
+      await recover();
+      await full.stop();
+      expect(full.record.mock.results.map(({ value }) => value)).toEqual([true, false]);
+      expect(await storedAudits()).toEqual(["sent"]);
+      expect(await owesAudit(id)).toBe(true);
+      await expectCaughtUp(id);
+    });
+
+    it("when the recorder has stopped, and asks it once per run without holding up work", async () => {
+      const id = await holdTwoParts();
+      const other = await enqueueDelivery(
+        { ...route, to: "another-recipient", payloads: [{ text: "innocent" }] },
+        tmpDir(),
+      );
+      const gone = recordAudits();
+      await gone.writer.stop();
+      const deliver = vi.fn<DeliverFn>(async () => [{ channel: route.channel, messageId: "ok" }]);
+      expect((await recover(deliver)).summary.recovered).toBe(1);
+      expect(readRow(tmpDir(), other)).toBeUndefined();
+      await gone.stop();
+      const asked = gone.record.mock.calls.filter(([event]) => event.sourceId.includes(id));
+      expect(asked).toHaveLength(2);
+      expect(gone.record.mock.results.every(({ value }) => value === false)).toBe(true);
+      expect(await owesAudit(id)).toBe(true);
+      await expectCaughtUp(id);
+    });
+
+    it("unless the policy does not record this conversation", async () => {
+      const id = await holdTwoParts();
+      const direct = recordAudits({ messages: "direct" });
+      await recover();
+      await vi.waitFor(async () => expect(await owesAudit(id)).toBe(false));
+      await direct.stop();
+      expect(direct.record).not.toHaveBeenCalled();
+      expect(await storedAudits()).toEqual([]);
+    });
   });
 
   it("leaves the audit owed while it is enabled but this process does not record it", async () => {

@@ -1,5 +1,5 @@
 import { resolveGlobalSet } from "../shared/global-singleton.js";
-import { notifyListeners, registerListener } from "../shared/listeners.js";
+import { registerListener } from "../shared/listeners.js";
 import type { MessageAuditEventInput } from "./audit-event-types.js";
 
 type TrustedMessageAuditEventVariant<Event> = Event extends MessageAuditEventInput
@@ -10,18 +10,23 @@ type TrustedMessageAuditEventVariant<Event> = Event extends MessageAuditEventInp
 
 export type TrustedMessageAuditEvent = TrustedMessageAuditEventVariant<MessageAuditEventInput>;
 
-type MessageAuditListener = (event: TrustedMessageAuditEvent) => void;
+/** `onSettled` runs once the event is stored, or when policy says it is not to be stored. */
+type MessageAuditListener = (event: TrustedMessageAuditEvent, onSettled?: () => void) => void;
 
 const listeners = resolveGlobalSet<MessageAuditListener>(
   Symbol.for("openclaw.messageAuditListeners"),
   "close-and-restart",
 );
 
-export function emitTrustedMessageAuditEvent(event: TrustedMessageAuditEvent): void {
-  if (listeners.size === 0) {
-    return;
+export function emitTrustedMessageAuditEvent(
+  event: TrustedMessageAuditEvent,
+  onSettled?: () => void,
+): void {
+  for (const listener of listeners) {
+    try {
+      listener(event, onSettled);
+    } catch {}
   }
-  notifyListeners(listeners, event);
 }
 
 export function onTrustedMessageAuditEvent(listener: MessageAuditListener): () => void {

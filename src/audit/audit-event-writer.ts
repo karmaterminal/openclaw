@@ -49,7 +49,7 @@ export type AuditWriterWarningKind = "persistence" | "queue-full";
 
 export type AuditEventWriter = {
   ready: Promise<void>;
-  record: (input: AuditEventInput) => boolean;
+  record: (input: AuditEventInput, onStored?: () => void) => boolean;
   recordRun: (
     start: AgentRunStartedAuditEventInput,
     finish: AgentRunFinishedAuditEventInput,
@@ -74,6 +74,7 @@ export function createAuditEventWriter(options: {
   const maxPending = Math.max(1, Math.floor(options.maxPending ?? MAX_PENDING_AUDIT_EVENTS));
   const queue: AuditWriterRequest[] = [];
   const acceptedAt = new WeakMap<AuditWriterRequest, number>();
+  const storedCallbacks = new WeakMap<AuditWriterRequest, () => void>();
   const uncertainRequests = new WeakSet<AuditWriterRequest>();
   let activeBatch: AuditWriterRequest[] = [];
   let pendingRows = 0;
@@ -309,6 +310,13 @@ export function createAuditEventWriter(options: {
                   ? "failed"
                   : "acknowledged";
             recordAuditHealthRows(outcome, requestRows(request));
+            if (outcome === "acknowledged") {
+              try {
+                storedCallbacks.get(request)?.();
+              } catch (error) {
+                fail(error);
+              }
+            }
           }
         }
         if (shutdownExpired && retry) {
@@ -365,7 +373,7 @@ export function createAuditEventWriter(options: {
   });
   schedule();
 
-  const enqueue = (message: AuditWriterRequest): boolean => {
+  const enqueue = (message: AuditWriterRequest, onStored?: () => void): boolean => {
     requestAuditHealthSample();
     const rows = requestRows(message);
     if (stopped || pendingRows + rows > maxPending) {
@@ -382,6 +390,9 @@ export function createAuditEventWriter(options: {
           : message;
       const request = structuredClone(boundedMessage);
       acceptedAt.set(request, performance.now());
+      if (onStored) {
+        storedCallbacks.set(request, onStored);
+      }
       queue.push(request);
       pendingRows += rows;
       recordAuditHealthRows("accepted", rows);
@@ -406,7 +417,8 @@ export function createAuditEventWriter(options: {
 
   return {
     ready,
-    record: (input) => enqueue({ type: "record-event", eventId: randomUUID(), input }),
+    record: (input, onStored) =>
+      enqueue({ type: "record-event", eventId: randomUUID(), input }, onStored),
     recordRun: (start, finish) =>
       enqueue({ type: "record-run", start, finish, eventIds: [randomUUID(), randomUUID()] }),
     recordExecutionIdentity: (work) => enqueue({ type: "record-execution-identity", work }),

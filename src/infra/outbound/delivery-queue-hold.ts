@@ -36,12 +36,9 @@ export function queuedFailureAuditTerminals(
 }
 
 /**
- * Emits the audit that recorded holds still owe, then clears the mark on the row.
- *
- * The mark commits with the hold, so a crash before the emit is caught up by the next recovery.
- * A crash between emit and clear emits again under the same source id, which the audit store
- * ignores. This is not exactly-once: the audit writer batches in memory without a receipt, so a
- * crash after the clear but before its flush still loses the event, like any other audit event.
+ * Emits the audit that recorded holds still owe. Each row keeps its mark until every event is
+ * stored, so a crash, a full queue or a failed write leaves it for the next recovery run. Events
+ * already stored by then are ignored by their source id.
  */
 export async function emitHeldDeliveryAudits(
   params: {
@@ -62,6 +59,8 @@ export async function emitHeldDeliveryAudits(
     // Audit is on, but this process does not record it. The Gateway's recovery will.
     return;
   }
+  const warn = (error: unknown) =>
+    params.log.warn(`Held delivery audit stays pending: ${formatErrorMessage(error)}`);
   const finish = async (id: string) => {
     const owing = await executeDeliveryQueueOperation(context, params.stateDir, {
       type: "deliveryQueue.heldOwingAudit",
@@ -74,19 +73,32 @@ export async function emitHeldDeliveryAudits(
       if (!owed) {
         continue;
       }
+      const clearMark = async () => {
+        await executeDeliveryQueueOperation(context, params.stateDir, {
+          type: "deliveryQueue.replaceHeldEntry",
+          input: {
+            queueName,
+            id: entry.id,
+            expectedEntryJson: entryJson,
+            entryJson: JSON.stringify(settled),
+          },
+        });
+      };
+      const terminals = queuedFailureAuditTerminals(entry, "unknown", owed.terminals);
+      const waiting = new Set(terminals.map((terminal) => terminal.payloadIndex));
+      if (!listening || waiting.size === 0) {
+        await clearMark();
+        continue;
+      }
       emitOutboundAuditTerminals({
         context: entry,
-        terminals: () => queuedFailureAuditTerminals(entry, "unknown", owed.terminals),
+        terminals,
         startedAt: entry.enqueuedAt,
         queueId: entry.id,
-      });
-      await executeDeliveryQueueOperation(context, params.stateDir, {
-        type: "deliveryQueue.replaceHeldEntry",
-        input: {
-          queueName,
-          id: entry.id,
-          expectedEntryJson: entryJson,
-          entryJson: JSON.stringify(settled),
+        onSettled: (payloadIndex) => {
+          if (waiting.delete(payloadIndex) && waiting.size === 0) {
+            void clearMark().catch(warn);
+          }
         },
       });
     }
@@ -100,6 +112,6 @@ export async function emitHeldDeliveryAudits(
       await (params.withClaim ? params.withClaim(id, () => finish(id)) : finish(id));
     }
   } catch (error) {
-    params.log.warn(`Held delivery audit stays pending: ${formatErrorMessage(error)}`);
+    warn(error);
   }
 }

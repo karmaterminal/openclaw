@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { setImmediate } from "node:timers/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTempDirTracker } from "../../test/helpers/temp-dir.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { tableExists } from "../state/openclaw-state-db-schema-helpers.js";
@@ -94,6 +94,58 @@ describe("audit event writer", () => {
     expect(errors).toEqual([]);
     expect(existsSync(databasePath)).toBe(true);
     expect(await runIds(database)).toEqual(["first"]);
+  });
+
+  it("confirms an event only once it is stored, and a repeated source id again", async () => {
+    const database = databaseFixture();
+    const { writer, errors } = startWriter(database, 2);
+    const stored: string[] = [];
+    const record = (sourceId: string, run: () => void = () => {}) =>
+      writer.record({ ...input(), sourceId, runId: sourceId }, () => {
+        stored.push(sourceId);
+        run();
+      });
+    try {
+      await writer.ready;
+      expect(
+        record("first", () => {
+          throw new Error("owner failed");
+        }),
+      ).toBe(true);
+      expect(record("first")).toBe(true);
+      expect(record("dropped")).toBe(false);
+      expect(stored).toEqual([]);
+      await vi.waitFor(() => expect(stored).toEqual(["first", "first"]));
+      expect(await runIds(database)).toEqual(["first"]);
+      expect(record("last")).toBe(true);
+    } finally {
+      await writer.stop();
+    }
+    expect(record("stopped")).toBe(false);
+    expect(stored).toEqual(["first", "first", "last"]);
+    expect(errors).toEqual([
+      expect.stringContaining("full"),
+      expect.stringContaining("owner failed"),
+    ]);
+  });
+
+  it("does not confirm an event that could not be written", async () => {
+    const database = databaseFixture();
+    const { writer, errors } = startWriter(database);
+    const stored = vi.fn();
+    try {
+      await writer.ready;
+      expect(writer.record({ ...input(), sourceId: "ok", runId: "ok" }, stored)).toBe(true);
+      await vi.waitFor(() => expect(stored).toHaveBeenCalledOnce());
+      openOpenClawStateDatabase(database).db.exec(
+        "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+      expect(writer.record({ ...input(), sourceId: "bad", runId: "bad" }, stored)).toBe(true);
+    } finally {
+      await writer.stop();
+    }
+    expect(stored).toHaveBeenCalledOnce();
+    expect(errors).toEqual([expect.stringContaining("refused")]);
   });
 
   it("rejects one uncloneable event without disabling later audit records", async () => {

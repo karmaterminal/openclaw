@@ -281,6 +281,7 @@ function emitOutboundAuditTerminal(params: {
   terminal: OutboundAuditTerminal;
   startedAt: number;
   sourceId?: string;
+  onSettled?: () => void;
 }): void {
   try {
     const { context, terminal } = params;
@@ -318,17 +319,20 @@ function emitOutboundAuditTerminal(params: {
                 failureStage: terminal.failureStage,
                 ...(terminal.deliveryKind ? { deliveryKind: terminal.deliveryKind } : {}),
               };
-    emitTrustedMessageAuditEvent({
-      ...(params.sourceId ? { sourceId: params.sourceId } : {}),
-      kind: "message",
-      action: "message.outbound.finished",
-      occurredAt: Date.now(),
-      ...terminalFields,
-      ...outboundAuditContext(context, true),
-      durationMs: Math.max(0, Date.now() - params.startedAt),
-      resultCount: countPhysicalOutboundSends(results),
-      ...identifiers,
-    });
+    emitTrustedMessageAuditEvent(
+      {
+        ...(params.sourceId ? { sourceId: params.sourceId } : {}),
+        kind: "message",
+        action: "message.outbound.finished",
+        occurredAt: Date.now(),
+        ...terminalFields,
+        ...outboundAuditContext(context, true),
+        durationMs: Math.max(0, Date.now() - params.startedAt),
+        resultCount: countPhysicalOutboundSends(results),
+        ...identifiers,
+      },
+      params.onSettled,
+    );
   } catch {}
 }
 
@@ -375,6 +379,7 @@ export function emitOutboundAuditTerminals(params: {
     | (() => readonly IndexedOutboundAuditTerminal[]);
   startedAt: number;
   queueId?: string;
+  onSettled?: (payloadIndex: number) => void;
 }): void {
   if (!hasTrustedMessageAuditListeners()) {
     return;
@@ -393,6 +398,7 @@ export function emitOutboundAuditTerminals(params: {
       ...(params.queueId
         ? { sourceId: outboundQueueAuditSourceId(params.queueId, indexed.payloadIndex) }
         : {}),
+      ...(params.onSettled ? { onSettled: () => params.onSettled?.(indexed.payloadIndex) } : {}),
     });
   }
 }
