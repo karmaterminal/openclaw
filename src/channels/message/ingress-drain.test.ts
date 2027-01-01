@@ -171,12 +171,12 @@ describe("channel ingress drain", () => {
         // Unregister without joining or releasing, as a process loss would.
         drain.dispose();
         expect(await recovered.recoverStaleClaims()).toBe(1);
-        expect(await queue.listFailed?.()).toEqual([]);
-        expect(await queue.listPending()).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ id: "innocent", attempts: 1, payload: { text: "keep" } }),
-          ]),
-        );
+        expect(await queue.listFailed?.()).toMatchObject([
+          { id: "replay", attempts: 1, reason: "recovery_cause_unknown" },
+        ]);
+        expect(await queue.listPending()).toMatchObject([
+          { id: "innocent", attempts: 1, payload: { text: "keep" } },
+        ]);
       } finally {
         finish.resolve();
         await drain.waitForIdle();

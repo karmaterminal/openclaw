@@ -20,7 +20,6 @@ import {
 } from "./ingress-drain.js";
 import {
   createTestIngressQueue,
-  observeChannelIngressQueueWrite,
   type IngressDrainTestPayload as Payload,
   withTempState,
 } from "./ingress-drain.test-helpers.js";
@@ -236,22 +235,22 @@ describe("channel ingress drain watchdog", () => {
           await vi.advanceTimersByTimeAsync(29_999 - finishedEarly * 8_000);
           stalled.onDeferredHeartbeat?.();
           expect(await drain.drainOnce()).toEqual({ started: 0 });
-          const release = observeChannelIngressQueueWrite(queue, "release");
+          const hold = vi.spyOn(queue, "holdForReview");
           await vi.advanceTimersByTimeAsync(1);
           expect(performance.now() - start).toBe(30_000);
           expect(stalled.abortSignal.aborted).toBe(true);
-          await expect(release).resolves.toBe(true);
+          await expect(hold.mock.results[0]?.value).resolves.toBe(true);
+          await drain.waitForIdle();
           await expect(stalled.onAdopted()).rejects.toSatisfy(isIngressAdoptionLostError);
           expect(await drain.drainOnce()).toEqual({ started: 1 });
           await drain.waitForIdle();
           expect((await queue.enqueue("fresh", { text: "duplicate" })).kind).toBe("completed");
-          if (finishedEarly === 0) {
-            expect(await drain.drainOnce()).toEqual({ started: 1 });
-            const [claim] = await queue.listClaims();
-            expect(claim).toMatchObject({ id: "replay-1", attempts: 1 });
-            expect(claim?.claim.ownerId).not.toMatch(/:isolated-replay$/u);
-            await expectDefined(waiting.get("replay-1"), "ordinary replay lifecycle").onAdopted();
-          }
+          expect(await drain.drainOnce()).toEqual({ started: 0 });
+          const replays = [0, 1, 2, 3].map((index) => `replay-${index}`);
+          expect([...waiting.keys()]).toEqual(replays.slice(0, finishedEarly + 1));
+          const failed = (await queue.listFailed?.()) ?? [];
+          expect(failed.map(({ id }) => id).toSorted()).toEqual(replays.slice(finishedEarly));
+          expect(failed.every(({ attempts }) => attempts === 1)).toBe(true);
         } finally {
           drain.dispose();
         }

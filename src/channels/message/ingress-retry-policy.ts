@@ -86,6 +86,18 @@ export function resolveIngressRetryDelayMs(
   return Math.max(0, event.lastAttemptAt + delayMs - now);
 }
 
+export function resolveIngressWriteRetryDelayMs(failures: number): number {
+  return computeBackoff(
+    {
+      initialMs: DEFAULT_INGRESS_RETRY_BASE_MS,
+      maxMs: DEFAULT_INGRESS_RETRY_MAX_MS,
+      factor: 2,
+      jitter: 0,
+    },
+    Math.min(failures, 9),
+  );
+}
+
 export function shouldDeadLetterRetryableIngressEvent(
   event: IngressRetryEventFacts,
   attempt: number,

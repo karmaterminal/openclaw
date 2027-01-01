@@ -132,6 +132,8 @@ export type TurnAdoptionLifecycle = {
   queuedPreparation?: {
     eventId?: string;
     needsIsolation: boolean;
+    /** Only the mailbox calls this, for a source that cannot run before `markPreparing`. */
+    markWaiting?: () => void;
     markPreparing: () => Promise<boolean>;
     yieldClaim: () => Promise<boolean>;
   };

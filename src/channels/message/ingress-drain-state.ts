@@ -1,4 +1,5 @@
 import { hasSqliteWorkerOutcomeUnknown } from "../../infra/sqlite-worker-contract.js";
+import type { IngressClaimPreparation } from "./ingress-drain-preparation.js";
 import type {
   ChannelIngressQueue,
   ChannelIngressQueueClaim,
@@ -41,6 +42,8 @@ export type ActiveHandlerState<TPayload, TMetadata> = {
   isolatedReplay: boolean;
   adoptionFinalizing?: boolean;
   handlerFinished?: boolean;
+  preparation?: IngressClaimPreparation;
+  holdWriteFailed?: boolean;
   task: Promise<void>;
   settlement?: Promise<void>;
   settlementFailure?: { error: unknown };

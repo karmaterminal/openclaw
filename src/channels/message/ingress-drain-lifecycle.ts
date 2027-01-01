@@ -46,6 +46,7 @@ export function bindIngressLifecycleToReplyOptions(lifecycle: ChannelIngressDisp
       queuedPreparation: preparation && {
         eventId: preparation.claim.id,
         needsIsolation: preparation.needsIsolation,
+        markWaiting: () => preparation.markWaiting?.(),
         markPreparing: () => preparation.markPreparing(),
         yieldClaim: () =>
           retryIngressClaimWrite({

@@ -1,3 +1,4 @@
+import { sleepWithAbort } from "@openclaw/retry";
 import { formatErrorMessage, toErrorObject } from "../../infra/errors.js";
 import { hasSqliteWorkerOutcomeUnknown } from "../../infra/sqlite-worker-contract.js";
 import {
@@ -19,6 +20,11 @@ import {
 } from "./ingress-claim-owner.js";
 import { createIngressWriter } from "./ingress-claim-writes.js";
 import type { ChannelIngressDispatchLifecycle } from "./ingress-drain-lifecycle.js";
+import {
+  createIngressClaimPreparation,
+  needsIngressIsolation,
+  supportsIngressRecovery,
+} from "./ingress-drain-preparation.js";
 import {
   activeClaimKey,
   armIngressClaimRefresh,
@@ -42,6 +48,7 @@ import {
 import { IngressQueueCapDropError, resolveQueueCapDropFailure } from "./ingress-queue-cap-drop.js";
 import {
   ABANDONED_INGRESS_CLAIM,
+  INGRESS_RECOVERY_CAUSE_UNKNOWN,
   ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX,
 } from "./ingress-queue.codec.js";
 import type {
@@ -51,6 +58,7 @@ import type {
 } from "./ingress-queue.types.js";
 import {
   createIngressRetryPolicy,
+  resolveIngressWriteRetryDelayMs,
   type IngressNonRetryableFailure,
   type IngressRetryPolicyConfig,
 } from "./ingress-retry-policy.js";
@@ -173,10 +181,14 @@ export function createChannelIngressDrainOwner<
   // Preserve FIFO through the recovery cohort, including a head retagged by
   // the watchdog's retry policy. This does not change normal channel priority.
   const orderedRecoveryLanes = new Set<string>();
+  const isMarked = (event: ChannelIngressQueueRecord<TPayload, TMetadata>) =>
+    needsIngressIsolation(event, ABANDONED_INGRESS_CLAIM);
   const laneKeyFor = (record: ChannelIngressQueueRecord<TPayload, TMetadata>) =>
     resolveLaneKey(record, options.deriveLaneKey, options.reconcileStoredLaneKey);
   let disposed = false;
   let recoveryIsolationDeadline: number | undefined;
+  const recoveryWrites = supportsIngressRecovery(queue) ? queue : undefined;
+  const holdRetries = new Map<string, { failures: number; retryAt: number }>();
   const isolationBudgetRemaining = () =>
     recoveryIsolationDeadline === undefined
       ? INGRESS_ISOLATED_REPLAY_MAX_MS
@@ -231,6 +243,19 @@ export function createChannelIngressDrainOwner<
     state.abortController.abort(new Error("ingress claim lease reclaimed"));
   };
 
+  const dropGoneClaim = (state: ActiveHandlerState<TPayload, TMetadata>) => {
+    if (state.phase === "settled" || state.settlement || state.settlementFailure) {
+      return;
+    }
+    if (state.isolatedReplay && !state.handlerFinished) {
+      fencedReplayLanes.add(state.laneKey);
+    }
+    markLeaseReclaimed(state);
+    retry.clear(state.claim.id);
+    state.phase = "settled";
+    removeActive(state);
+  };
+
   const isStopped = () => disposed || options.abortSignal?.aborted === true;
 
   const retry = createIngressRetryPolicy(queue);
@@ -243,13 +268,65 @@ export function createChannelIngressDrainOwner<
     onTerminal: retry.clear,
   });
 
+  const releaseState = async (
+    state: ActiveHandlerState<TPayload, TMetadata>,
+    releaseOptions: { lastError?: string; recordAttempt?: boolean },
+  ) => {
+    await state.preparation?.settleBeforeRelease();
+    return await releaseClaim(state.claim, releaseOptions);
+  };
+
+  const returnUnstartedClaim = (claim: ChannelIngressQueueClaim<TPayload, TMetadata>) =>
+    recoveryWrites
+      ? recoveryWrites.yieldClaim(claim)
+      : queue.release(claim, { recordAttempt: false });
+
+  const reportHeld = (event: ChannelIngressQueueRecord<TPayload, TMetadata>) => {
+    retry.clear(event.id);
+    void reportFailure(event, {
+      reason: INGRESS_RECOVERY_CAUSE_UNKNOWN,
+      message: "crash recovery ended before the cause was known; kept for review",
+      attempt: event.attempts,
+    });
+  };
+
+  const holdActiveReplay = async (
+    state: ActiveHandlerState<TPayload, TMetadata>,
+    hold: () => Promise<boolean>,
+  ) => {
+    for (let failures = 1; ; failures += 1) {
+      try {
+        if (await hold()) {
+          reportHeld(state.claim);
+        } else {
+          log(`ingress drain: hold skipped for event ${state.eventId}: claim no longer owned`);
+        }
+        return;
+      } catch (error) {
+        if (isStopped()) {
+          throw error;
+        }
+        const delayMs = resolveIngressWriteRetryDelayMs(failures);
+        log(
+          `ingress drain: hold write failed for event ${state.eventId}; retrying in ${delayMs}ms: ${formatError(error)}`,
+        );
+        state.holdWriteFailed = true;
+        options.onClaimSettled?.();
+        await sleepWithAbort(delayMs, options.abortSignal, { ref: false });
+        if (isStopped()) {
+          throw error;
+        }
+      }
+    }
+  };
+
   const applyFailureDisposition = async (
     state: ActiveHandlerState<TPayload, TMetadata>,
     err: unknown,
   ) => {
     const { claim } = state;
     if (err instanceof GatewayDrainingError) {
-      await releaseClaim(claim, { recordAttempt: false });
+      await releaseState(state, { recordAttempt: false });
       return;
     }
     const disposition = retry.failure({
@@ -267,7 +344,7 @@ export function createChannelIngressDrainOwner<
     const committed =
       disposition.kind === "fail"
         ? await failClaim(claim, disposition.reason, disposition.message)
-        : await releaseClaim(claim, { ...disposition, lastError: disposition.message });
+        : await releaseState(state, { ...disposition, lastError: disposition.message });
     const displayId = claim.id.replace(/^0+(?=\d)/, "") || claim.id;
     if (!committed) {
       log(`spooled update ${displayId} settlement skipped: claim no longer owns the event`);
@@ -282,6 +359,11 @@ export function createChannelIngressDrainOwner<
 
   const armStallWatchdog = (state: ActiveHandlerState<TPayload, TMetadata>) => {
     clearStallTimer(state);
+    const isolationBudgetMs = isolationBudgetRemaining();
+    const holdAtDeadline =
+      state.isolatedReplay && isolationBudgetMs <= adoptionStallTimeoutMs
+        ? state.preparation?.hold
+        : undefined;
     state.stallTimer = setTimeout(
       () => {
         if (state.phase !== "dispatching" && state.phase !== "deferred") {
@@ -289,7 +371,7 @@ export function createChannelIngressDrainOwner<
         }
         const ageMs = now() - state.startedAt;
         const displayId = state.eventId.replace(/^0+(?=\d)/, "") || state.eventId;
-        const message = `Channel ingress claim→adoption stalled for event ${displayId} on lane ${state.laneKey} after ${ageMs}ms; applying retry policy (handler-timeout).`;
+        const message = `Channel ingress claim→adoption stalled for event ${displayId} on lane ${state.laneKey} after ${ageMs}ms; ${holdAtDeadline ? "holding for review" : "applying retry policy"} (handler-timeout).`;
         const timeoutError = state.isolatedReplay
           ? new IngressReplayTimeoutError(message)
           : new Error(message);
@@ -301,7 +383,11 @@ export function createChannelIngressDrainOwner<
         log(message);
         state.abortController.abort(timeoutError);
         void state
-          .settleOnce(() => applyFailureDisposition(state, timeoutError))
+          .settleOnce(() =>
+            holdAtDeadline
+              ? holdActiveReplay(state, holdAtDeadline)
+              : applyFailureDisposition(state, timeoutError),
+          )
           .catch((err: unknown) => {
             log(
               `ingress drain: failed to settle stalled event ${displayId}; holding claim: ${formatError(err)}`,
@@ -309,7 +395,7 @@ export function createChannelIngressDrainOwner<
           });
       },
       state.isolatedReplay
-        ? Math.min(adoptionStallTimeoutMs, isolationBudgetRemaining())
+        ? Math.min(adoptionStallTimeoutMs, isolationBudgetMs)
         : adoptionStallTimeoutMs,
     );
     state.stallTimer.unref?.();
@@ -325,7 +411,7 @@ export function createChannelIngressDrainOwner<
     clearStallTimer(state);
     await state
       .settleOnce(async () => {
-        await releaseClaim(state.claim, releaseOptions);
+        await releaseState(state, releaseOptions);
       })
       .catch(() => undefined);
   };
@@ -354,6 +440,7 @@ export function createChannelIngressDrainOwner<
         : undefined;
     return {
       abortSignal: state.abortController.signal,
+      ...(state.preparation ? { queuedPreparation: state.preparation.lifecycle } : {}),
       readLaneBacklog: async (readOptions) => {
         const { pending, claims } = await readUnsettled(state.laneKey);
         const waiting = [
@@ -472,6 +559,20 @@ export function createChannelIngressDrainOwner<
       settleOnce: async () => {},
     } as ActiveHandlerState<TPayload, TMetadata>;
     state.settleOnce = createIngressSettleOwner(state, removeActive);
+    if (recoveryWrites) {
+      state.preparation = createIngressClaimPreparation({
+        state,
+        writes: recoveryWrites,
+        needsIsolation: isMarked(claim) || claim.recovery?.delayedReplay === true,
+        isIsolated: () =>
+          state.isolatedReplay &&
+          fencedReplayLanes.size === 0 &&
+          [...activeByClaim.values()].every((active) => active === state),
+        onClaimGone: () => dropGoneClaim(state),
+        log,
+        formatError,
+      });
+    }
     activeByClaim.set(activeClaimKey(claim), state);
     laneOwnerByKey.set(laneKey, state);
     const lifecycle = createLifecycle(state);
@@ -515,7 +616,7 @@ export function createChannelIngressDrainOwner<
         if (result?.kind === "pending") {
           clearStallTimer(state);
           await state.settleOnce(async () => {
-            await releaseClaim(claim, { recordAttempt: false });
+            await releaseState(state, { recordAttempt: false });
           });
           return;
         }
@@ -564,6 +665,7 @@ export function createChannelIngressDrainOwner<
         await state.settleOnce(() => applyFailureDisposition(state, err));
       } finally {
         state.handlerFinished = true;
+        state.preparation?.handlerFinished();
         if (state.isolatedReplay && fencedReplayLanes.delete(state.laneKey)) {
           options.onClaimSettled?.();
         }
@@ -621,6 +723,45 @@ export function createChannelIngressDrainOwner<
     });
   };
 
+  const holdPendingReplays = async (
+    events: readonly ChannelIngressQueueRecord<TPayload, TMetadata>[],
+    shouldStop: () => boolean,
+  ) => {
+    const removedIds = new Set<string>();
+    const changedLaneKeys = new Set<string>();
+    let retryAt: number | undefined;
+    for (const event of events) {
+      if (shouldStop() || !recoveryWrites) {
+        break;
+      }
+      const previous = holdRetries.get(event.id);
+      if (previous && previous.retryAt > now()) {
+        retryAt = Math.min(retryAt ?? Infinity, previous.retryAt);
+        continue;
+      }
+      try {
+        if (await recoveryWrites.holdForReview(event.id)) {
+          reportHeld(event);
+        } else {
+          changedLaneKeys.add(laneKeyFor(event));
+          options.onClaimSettled?.();
+        }
+        holdRetries.delete(event.id);
+        removedIds.add(event.id);
+      } catch (error) {
+        const failures = (previous?.failures ?? 0) + 1;
+        const delayMs = resolveIngressWriteRetryDelayMs(failures);
+        const nextAt = now() + delayMs;
+        holdRetries.set(event.id, { failures, retryAt: nextAt });
+        retryAt = Math.min(retryAt ?? Infinity, nextAt);
+        log(
+          `ingress drain: hold write failed for event ${event.id}; retrying in ${delayMs}ms: ${formatError(error)}`,
+        );
+      }
+    }
+    return { removedIds, changedLaneKeys, retryAt };
+  };
+
   const drainOnce = async (drainOptions?: {
     shouldStop?: () => boolean;
     recoverStaleClaims?: boolean;
@@ -636,25 +777,33 @@ export function createChannelIngressDrainOwner<
     }
 
     const { pending: listed, claims } = await readUnsettled();
-    const isAbandoned = (event: ChannelIngressQueueRecord<TPayload, TMetadata>) =>
-      event.lastError === ABANDONED_INGRESS_CLAIM;
     if (
-      [...activeByClaim.values()].some((state) => state.isolatedReplay) ||
-      claims.some((event) => event.claim.ownerId.endsWith(ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX))
+      [...activeByClaim.values()].some((state) => state.isolatedReplay && !state.holdWriteFailed) ||
+      claims.some(
+        (event) =>
+          event.claim.ownerId.endsWith(ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX) &&
+          !activeByClaim.get(activeClaimKey(event))?.holdWriteFailed,
+      )
     ) {
       return { started: 0 };
     }
-    const abandonedLaneKeys = new Set(listed.filter(isAbandoned).map(laneKeyFor));
     const unsettledLaneKeys = new Set([...listed, ...claims].map(laneKeyFor));
     for (const laneKey of orderedRecoveryLanes) {
       if (!unsettledLaneKeys.has(laneKey) && !fencedReplayLanes.has(laneKey)) {
         orderedRecoveryLanes.delete(laneKey);
       }
     }
-    for (const laneKey of abandonedLaneKeys) {
-      orderedRecoveryLanes.add(laneKey);
+    const marked = listed.filter(isMarked);
+    for (const event of marked) {
+      orderedRecoveryLanes.add(laneKeyFor(event));
     }
-    if (!abandonedLaneKeys.size && !claims.some(isAbandoned) && !fencedReplayLanes.size) {
+    const hold =
+      recoveryWrites && isolationBudgetRemaining() === 0
+        ? await holdPendingReplays(marked, shouldStop)
+        : undefined;
+    const unsettledRows = hold ? listed.filter((event) => !hold.removedIds.has(event.id)) : listed;
+    const abandonedLaneKeys = new Set(unsettledRows.filter(isMarked).map(laneKeyFor));
+    if (!abandonedLaneKeys.size && !claims.some(isMarked) && !fencedReplayLanes.size) {
       recoveryIsolationDeadline = undefined;
     }
     const canReplayAlone = !activeByClaim.size && !claims.length && !fencedReplayLanes.size;
@@ -663,12 +812,12 @@ export function createChannelIngressDrainOwner<
     const preferUnrelated = !isolateReplays && abandonedLaneKeys.size > 0;
     const receiveOrder = options.receiveOrder;
     const pending =
-      receiveOrder && orderBy === "received" && listed.length > 1
-        ? listed.toSorted(
+      receiveOrder && orderBy === "received" && unsettledRows.length > 1
+        ? unsettledRows.toSorted(
             (a, b) =>
               a.receivedAt - b.receivedAt || receiveOrder(a.payload) - receiveOrder(b.payload),
           )
-        : listed;
+        : unsettledRows;
     const activeLaneKeys = new Set(laneOwnerByKey.keys());
     const claimedLaneKeys = new Set(
       claims
@@ -689,7 +838,7 @@ export function createChannelIngressDrainOwner<
     const firstPendingIndexByLane = new Map<string, number>();
     const retryDelayed = new Uint8Array(pending.length);
     const currentTime = now();
-    let retryAt: number | undefined;
+    let retryAt = hold?.retryAt;
     for (const [index, event] of pending.entries()) {
       const laneKey = laneKeyFor(event);
       if (retry.delay(event, options.retryPolicy, now()) > 0) {
@@ -720,6 +869,7 @@ export function createChannelIngressDrainOwner<
       ...claimedLaneKeys,
       ...retryDelayedLaneKeys,
       ...(isolateReplays && !canReplayAlone ? abandonedLaneKeys : []),
+      ...(hold?.changedLaneKeys ?? []),
     ]);
 
     for (const event of pending) {
@@ -741,7 +891,7 @@ export function createChannelIngressDrainOwner<
                   index,
                   event,
                   Number(
-                    (preferReplay && isAbandoned(event)) ||
+                    (preferReplay && isMarked(event)) ||
                       (preferUnrelated && !abandonedLaneKeys.has(laneKeyFor(event))),
                   ),
                   Number(prioritizePending?.(event) ?? false),
@@ -754,11 +904,17 @@ export function createChannelIngressDrainOwner<
       if (shouldStop() || started >= startLimit) {
         break;
       }
-      const replay = isAbandoned(event) && isolationBudgetRemaining() > 0;
+      const replay =
+        isMarked(event) && (recoveryWrites !== undefined || isolationBudgetRemaining() > 0);
       if (replay && (!canReplayAlone || started > 0)) {
         continue;
       }
       const selectedLaneKey = laneKeyFor(event);
+      if (replay && isolationBudgetRemaining() === 0) {
+        blockedLaneKeys.add(selectedLaneKey);
+        options.onClaimSettled?.();
+        continue;
+      }
       if (
         retryDelayed[index] === 1 ||
         blockedLaneKeys.has(selectedLaneKey) ||
@@ -777,13 +933,14 @@ export function createChannelIngressDrainOwner<
       const claimed = await queue.claim(event.id, {
         ownerId: replay ? ownerId + ISOLATED_INGRESS_REPLAY_OWNER_SUFFIX : ownerId,
         laneKey: claimLaneKey,
+        isolated: replay,
       });
       if (!claimed) {
         blockedLaneKeys.add(selectedLaneKey);
         continue;
       }
       if (shouldStop()) {
-        await queue.release(claimed, { recordAttempt: false });
+        await returnUnstartedClaim(claimed);
         break;
       }
       const laneKey = laneKeyFor(claimed);
@@ -793,7 +950,7 @@ export function createChannelIngressDrainOwner<
           blockedLaneKeys.delete(laneKey);
         }
         if (laneOwnerByKey.has(laneKey)) {
-          await queue.release(claimed, { recordAttempt: false });
+          await returnUnstartedClaim(claimed);
           blockedLaneKeys.add(laneKey);
           continue;
         }
@@ -801,7 +958,7 @@ export function createChannelIngressDrainOwner<
       if (replay) {
         recoveryIsolationDeadline ??= claimStartedAt + INGRESS_ISOLATED_REPLAY_MAX_MS;
         if (isolationBudgetRemaining() === 0) {
-          await queue.release(claimed, { recordAttempt: false });
+          await returnUnstartedClaim(claimed);
           blockedLaneKeys.add(laneKey);
           options.onClaimSettled?.();
           continue;
@@ -833,7 +990,7 @@ export function createChannelIngressDrainOwner<
       states.map((state) => {
         state.guillotined = true;
         return state.settleOnce(async () => {
-          await releaseClaim(state.claim, { recordAttempt: false });
+          await releaseState(state, { recordAttempt: false });
         });
       }),
     );

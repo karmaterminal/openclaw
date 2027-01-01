@@ -264,6 +264,9 @@ export function enqueueFollowupRun(
         onAbort();
       }
     }
+    if (!options.steerCandidate) {
+      markGatedSourceWaiting(run);
+    }
     if (restartIfIdle) {
       queue.dispatchEnabled = true;
       queue.wake();
@@ -277,6 +280,24 @@ export function enqueueFollowupRun(
   } catch (error) {
     retireSessionControllerInput(input);
     throw error;
+  }
+}
+
+/** A source that can also start through a claim request or later steering has no start gate. */
+function markGatedSourceWaiting(run: FollowupRun): void {
+  const input = run.controllerInput;
+  if (
+    input?.phase === "waiting" &&
+    !input.claim &&
+    !input.injection &&
+    !input.ready &&
+    !input.task &&
+    !input.steer &&
+    !input.steerNow &&
+    !input.retirementRequested &&
+    !isFollowupRunAborted(run)
+  ) {
+    run.turnAdoptionLifecycle?.queuedPreparation?.markWaiting?.();
   }
 }
 
@@ -585,6 +606,7 @@ export function reserveSteerCandidate(
     if (!input.withdrawalHolds) {
       reapplyDeferredOverflow(queue);
     }
+    markGatedSourceWaiting(run);
     queue.dispatchEnabled = true;
     queue.wake();
     return undefined;
@@ -607,6 +629,9 @@ export function reserveSteerCandidate(
       }
       injection.finish(consume);
       reapplyDeferredOverflow(queue);
+      if (!consume) {
+        markGatedSourceWaiting(run);
+      }
     } finally {
       queue.clearing = wasClearing;
       queue.wake();

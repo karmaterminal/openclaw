@@ -413,22 +413,27 @@ describe("queued ingress acceptance", () => {
           if (multipleInputs) {
             scheduleFollowupDrain(key, runFollowup);
             await vi.advanceTimersByTimeAsync(50);
+            await vi.waitFor(() => expect(selectedGroups.length).toBeGreaterThan(0), {
+              interval: 0,
+            });
             expect(preparation).not.toHaveBeenCalled();
-            expect(selectedGroups.length).toBeGreaterThan(0);
             for (const sources of selectedGroups) {
               expect(sources).toEqual(["First request"]);
             }
             expect(await queue.listClaims()).toHaveLength(2);
             expect(signals.map((signal) => signal.aborted)).toEqual([false, false]);
-            await vi.advanceTimersByTimeAsync(60);
+            await vi.advanceTimersByTimeAsync(90);
             expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
             await vi.advanceTimersByTimeAsync(250);
-            expect(selectedGroups).toContainEqual(["Second request"]);
+            await vi.waitFor(() => expect(selectedGroups).toContainEqual(["Second request"]), {
+              interval: 0,
+            });
             await vi.advanceTimersByTimeAsync(90);
             expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
           } else {
-            await vi.advanceTimersByTimeAsync(110);
-            expect(runFollowup).toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(20);
+            await vi.waitFor(() => expect(runFollowup).toHaveBeenCalled(), { interval: 0 });
+            await vi.advanceTimersByTimeAsync(90);
             expect(signals[0]?.aborted).toBe(true);
           }
           await expect(failed).resolves.toBe(true);

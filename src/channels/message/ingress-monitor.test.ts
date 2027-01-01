@@ -887,9 +887,9 @@ describe("channel ingress monitor shutdown", () => {
           await monitor.waitForIdle();
           expect(seen).toEqual([replay.id, innocent.id]);
           expect(await queue.listClaims()).toEqual([]);
-          expect((await queue.listPending()).map((row) => row.id)).toEqual([
-            replay.id,
-            follower.id,
+          expect((await queue.listPending()).map((row) => row.id)).toEqual([follower.id]);
+          expect(await queue.listFailed?.()).toMatchObject([
+            { id: replay.id, attempts: 1, reason: "recovery_cause_unknown" },
           ]);
         } finally {
           const stopped = monitor.stop();

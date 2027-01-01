@@ -1,10 +1,10 @@
 import { raceWithTimeout } from "@openclaw/retry";
 import { INGRESS_QUEUE_CAP_DROP_REASONS } from "./ingress-queue-cap-drop.js";
-import type { ChannelIngressQueueClaim } from "./ingress-queue.types.js";
+import type { ChannelIngressQueueRecord } from "./ingress-queue.types.js";
 import type { IngressNonRetryableFailure } from "./ingress-retry-policy.js";
 
 export type IngressDeadLetterNotice<TPayload, TMetadata> = (
-  claim: ChannelIngressQueueClaim<TPayload, TMetadata>,
+  claim: ChannelIngressQueueRecord<TPayload, TMetadata>,
   failure: IngressNonRetryableFailure,
   signal: AbortSignal,
 ) => void | Promise<void>;
@@ -15,7 +15,7 @@ export function createIngressFailureReporter<TPayload, TMetadata>(
   formatError: (error: unknown) => string,
 ) {
   return async (
-    claim: ChannelIngressQueueClaim<TPayload, TMetadata>,
+    claim: ChannelIngressQueueRecord<TPayload, TMetadata>,
     failure: IngressNonRetryableFailure & { attempt: number },
   ) => {
     const displayId = claim.id.replace(/^0+(?=\d)/, "") || claim.id;
