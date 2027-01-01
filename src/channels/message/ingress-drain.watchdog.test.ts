@@ -199,7 +199,7 @@ describe("channel ingress drain watchdog", () => {
           dispatchClaimedEvent: async (event, lifecycle) => {
             if (event.id === "fresh") {
               await lifecycle.onAdopted();
-              return;
+              return undefined;
             }
             waiting.set(event.id, lifecycle);
             return { kind: "deferred" };

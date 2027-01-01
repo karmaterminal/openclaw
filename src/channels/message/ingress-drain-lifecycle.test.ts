@@ -84,7 +84,9 @@ describe("channel ingress drain lifecycle", () => {
         onAdoptionFinalizing: vi.fn(),
         onDeferred: vi.fn(),
       });
-      const result = turnAdoptionLifecycle.queuedPreparation!.yieldClaim().catch((error) => error);
+      const result = turnAdoptionLifecycle
+        .queuedPreparation!.yieldClaim()
+        .catch((error: unknown) => error);
       await vi.runAllTimersAsync();
       expect(await result).toBe(failure);
       expect(yieldClaim).toHaveBeenCalledTimes(8);

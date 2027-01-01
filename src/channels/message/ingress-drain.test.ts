@@ -77,8 +77,8 @@ describe("channel ingress drain", () => {
       let clock = 1_000;
       const now = () => clock;
       const queue = createTestIngressQueue(stateDir, { now });
-      const firstCanAdopt = createDeferred<void>();
-      const firstDispatched = createDeferred<void>();
+      const firstCanAdopt = createDeferred();
+      const firstDispatched = createDeferred();
       const dispatched: string[] = [];
       const drain = createChannelIngressDrain<Payload>({
         queue,
