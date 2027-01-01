@@ -25,6 +25,7 @@ import {
   prepareConversationDelivery,
   readQueuedEntry,
   setQueuedEntryState,
+  readQueueStatus,
 } from "./delivery-queue.test-helpers.js";
 
 const RECOVERY_REPLAY_SPACING_MS = 250;
@@ -250,19 +251,7 @@ describe("drainPendingDeliveriesCore for reconnect", () => {
     resolveOutboundChannelMessageAdapterMock.mockResolvedValue({
       durableFinal: { capabilities: { reconcileUnknownSend: true }, reconcileUnknownSend },
     });
-    deliver.mockImplementation(async (params) => {
-      if (params.deliveryQueueId !== id) {
-        return [{ channel: "directchat", messageId: "correction" }];
-      }
-      assert(params.deliveryProducerClaimId, "Expected recovered producer ownership");
-      await markDeliveryPlatformSendAttemptStarted(
-        id,
-        tmpDir,
-        undefined,
-        params.deliveryProducerClaimId,
-      );
-      return [{ channel: "directchat", messageId: "recovered" }];
-    });
+    deliver.mockResolvedValue([{ channel: "directchat", messageId: "correction" }]);
 
     await drain({ onPending });
     expect(onPending).toHaveBeenCalledOnce();
@@ -281,13 +270,14 @@ describe("drainPendingDeliveriesCore for reconnect", () => {
     expect(deliver).not.toHaveBeenCalled();
     await drain({ selectEntry: () => ({ match: true, bypassBackoff: true }) });
     expect(reconcileUnknownSend).toHaveBeenCalledTimes(2);
-    expect(deliver.mock.calls.map(([entry]) => entry.deliveryQueueId)).toEqual([id, correction]);
+    expect(deliver.mock.calls.map(([entry]) => entry.deliveryQueueId)).toEqual([correction]);
+    expect(readQueueStatus(tmpDir, id)).toBe("held");
     expect((await pending()).map((entry) => entry.id)).toEqual([otherId]);
 
     onPending.mockClear();
     await drain({ onPending });
     expect(onPending).not.toHaveBeenCalled();
-    expect(deliver).toHaveBeenCalledTimes(2);
+    expect(deliver).toHaveBeenCalledOnce();
   });
 
   it("bounds stop admission independently of queued backlog size", async () => {

@@ -34,10 +34,9 @@ describe("final text replay after a crash mid-send", () => {
     ["reconciled as sent", { status: "sent", messageId: "platform-1" }, 1, 0],
     ["a second crash, during the resend", undefined, 2, 0],
     ["no reconciliation, though a resend would be refused before connecting", undefined, 1, 0],
-    ["reconciled as not sent, refused before connecting", { status: "not_sent" }, 1, 2],
-  ] as const)("%s", async (label, reconcile, startedAttempts, expectedSends, replay?: false) => {
-    const held = reconcile === undefined || reconcile.status === "unresolved";
-    const refused = label.includes("refused before connecting");
+    ["reconciled as not sent", { status: "not_sent" }, 1, 0],
+  ] as const)("%s", async (_label, reconcile, startedAttempts, expectedSends, replay?: false) => {
+    const held = reconcile?.status !== "sent";
     if (reconcile) {
       resolveAdapter.mockReturnValue({
         durableFinal: {
@@ -74,10 +73,6 @@ describe("final text replay after a crash mid-send", () => {
         params.deliveryProducerClaimId,
       );
       await params.onPlatformSendStart?.({});
-      if (refused) {
-        const cause = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
-        throw new PlatformMessageNotDispatchedError("connect ECONNREFUSED", { cause });
-      }
       return [{ channel: "demo-channel-a", messageId: "recovered-final" }];
     });
     const log = createRecoveryLog();
@@ -92,7 +87,12 @@ describe("final text replay after a crash mid-send", () => {
           attemptCount: startedAttempts,
           recoveryState: "unknown_after_send",
           lastError: expect.stringContaining(
-            reconcile ? "lookup failed" : "no conclusive channel receipt",
+            {
+              none: "no conclusive channel receipt",
+              not_sent: "answered not_sent",
+              unresolved: "lookup failed",
+              sent: "",
+            }[reconcile?.status ?? "none"],
           ),
           unresolvedAt: expect.any(Number),
           preparedBatch: {
@@ -105,15 +105,9 @@ describe("final text replay after a crash mid-send", () => {
       using _ = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
       await recoverPendingDeliveries({ deliver, log, cfg: {}, stateDir: tmpDir() });
       expectHeld();
-    } else if (refused) {
-      const [entry] = await loadPendingDeliveries(tmpDir());
-      expect(entry?.recoveryState).toBeUndefined();
-      expect(entry?.maxRetries).toBeUndefined();
-      setQueuedEntryState(tmpDir(), id, { retryCount: 1, lastAttemptAt: Date.now() - 3_600_000 });
-      await recoverPendingDeliveries({ deliver, log, cfg: {}, stateDir: tmpDir() });
     }
     expect(deliver).toHaveBeenCalledTimes(expectedSends);
-    expect(await loadPendingDeliveries(tmpDir())).toHaveLength(expectedSends === 2 ? 1 : 0);
+    expect(await loadPendingDeliveries(tmpDir())).toHaveLength(0);
     if (startedAttempts === 2) {
       expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("held unresolved"));
     }

@@ -34,18 +34,21 @@ export function isOrdinaryFinalText(
 
 type UnknownSendRecovery =
   | Extract<ChannelMessageUnknownSendReconciliationResult, { status: "sent" }>
-  | { status: "replay" }
   | { status: "defer-lookup"; reason: string }
   | { status: "unresolved"; reason: string };
 
 function describeUncertainSend(
-  entry: Pick<QueuedDelivery, "lastError">,
+  entry: Pick<QueuedDelivery, "lastError" | "recoveryState">,
   reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
 ): string {
   const sendError = entry.lastError ? `; last error: ${entry.lastError}` : "";
   switch (reconciliation?.status) {
     case "not_sent":
-      return `uncertain platform send: channel answered not_sent, which does not prove that nothing from the original attempt was sent${sendError}`;
+      return `uncertain platform send: channel answered not_sent, ${
+        entry.recoveryState === "send_attempt_started"
+          ? "but nothing proves that the original request carried the delivery ID it looked up"
+          : "which does not prove that nothing from the original attempt was sent"
+      }${sendError}`;
     case "unresolved":
       return reconciliation.error
         ? `uncertain platform send: reconciliation unresolved: ${reconciliation.error}`
@@ -65,11 +68,9 @@ export function resolveUnknownSendRecovery(
   if (reconciliation?.status === "sent") {
     return reconciliation;
   }
-  // `not_sent` says a fresh send is safe, not that the whole original attempt sent nothing:
-  // ClickClack answers it for a batch whose other parts arrived. After a send it is no proof.
-  if (reconciliation?.status === "not_sent" && entry.recoveryState === "send_attempt_started") {
-    return { status: "replay" };
-  }
+  // `not_sent` means the channel found nothing under this delivery's ID. The row does not record
+  // which IDs the original requests carried, and ClickClack answers it too when they carried none
+  // or when other parts of the batch arrived. A resend could repeat an accepted part, so hold.
   const reason = describeUncertainSend(entry, reconciliation);
   if (
     reconciliation?.status === "unresolved" &&

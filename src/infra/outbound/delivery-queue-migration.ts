@@ -247,13 +247,9 @@ async function prepareLegacyEntryCheckpoint(params: {
       return "skipped";
     }
   }
-  const prepareForReplay =
-    !needsUnknownReconciliation ||
-    (params.entry.recoveryState === "send_attempt_started" &&
-      legacyUnknownSendReconciliation?.status === "not_sent");
   let sourceEntry = params.entry;
   let preparedBatch;
-  if (prepareForReplay) {
+  if (!needsUnknownReconciliation) {
     const replaceSourceEntry = (replacementEntry: LegacyQueuedDeliveryPreparation): boolean => {
       const replaced = replacePendingDeliveryQueueEntry({
         queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
@@ -306,29 +302,16 @@ async function prepareLegacyEntryCheckpoint(params: {
     legacyPreparationLeaseExpiresAt: _legacyPreparationLeaseExpiresAt,
     ...retained
   } = params.entry;
-  let canonicalRetained: typeof retained = retained;
-  if (prepareForReplay && needsUnknownReconciliation) {
-    const {
-      availableAt: _availableAt,
-      producerClaimId: _producerClaimId,
-      platformSendAttemptId: _platformSendAttemptId,
-      platformSendStartedAt: _platformSendStartedAt,
-      effectiveReplyToId: _effectiveReplyToId,
-      recoveryState: _recoveryState,
-      ...resetAttempt
-    } = retained;
-    canonicalRetained = resetAttempt;
-  }
   const checkpoint: QueuedDelivery = {
-    ...canonicalRetained,
+    ...retained,
     retainOnFailure: true,
     preparedBatch: projectPreparedOutboundBatchForStorage(preparedBatch),
     renderedBatchPlan: createRenderedMessageBatchPlan(acceptedPayloads),
     ...(reply ? { reply } : {}),
-    ...(!prepareForReplay && legacyUnknownSendReconciliation?.status === "sent"
+    ...(legacyUnknownSendReconciliation?.status === "sent"
       ? { legacyUnknownSendReconciliation }
       : {}),
-    ...(!prepareForReplay ? { legacyPreparedContentUnavailable: true } : {}),
+    ...(needsUnknownReconciliation ? { legacyPreparedContentUnavailable: true } : {}),
   };
   const result = movePendingDeliveryQueueEntryNamespace({
     sourceQueueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,

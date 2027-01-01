@@ -134,27 +134,27 @@ describe("durable custody when platform arrival is uncertain", () => {
       name: "accepted final text, receipt lost",
       firstArrival: true,
       ordinary: true,
-      provenUnsent: false,
+      answersNotSent: false,
     },
     {
       name: "final text never arrived, no proof",
       firstArrival: false,
       ordinary: true,
-      provenUnsent: false,
+      answersNotSent: false,
     },
     {
       name: "accepted non-final payload, receipt lost",
       firstArrival: true,
       ordinary: false,
-      provenUnsent: false,
+      answersNotSent: false,
     },
     {
-      name: "reconciliation proves the send did not occur",
+      name: "channel finds nothing under the delivery ID",
       firstArrival: false,
       ordinary: true,
-      provenUnsent: true,
+      answersNotSent: true,
     },
-  ])("$name", async ({ firstArrival, ordinary, provenUnsent }) => {
+  ])("$name", async ({ firstArrival, ordinary, answersNotSent }) => {
     const stateDir = tmpDir();
     const payloads = ordinary ? finalPayloads : attachmentPayloads;
     const expectedArrival = { ...route, payloads };
@@ -166,7 +166,7 @@ describe("durable custody when platform arrival is uncertain", () => {
       return [{ channel: message.channel, messageId: `stand-in-${arrivals.length}` }];
     };
     const reconcileUnknownSend = vi.fn().mockResolvedValue({ status: "not_sent" });
-    if (provenUnsent) {
+    if (answersNotSent) {
       resolveAdapter.mockReturnValue({
         durableFinal: {
           capabilities: { reconcileUnknownSend: true },
@@ -212,7 +212,7 @@ describe("durable custody when platform arrival is uncertain", () => {
     };
     const recover = () =>
       recoverPendingDeliveries({ cfg: {}, log: createRecoveryLog(), deliver, stateDir });
-    const expectedArrivals = firstArrival || provenUnsent ? [expectedArrival] : [];
+    const expectedArrivals = firstArrival ? [expectedArrival] : [];
     const expectedRecord = {
       id,
       ...route,
@@ -231,29 +231,22 @@ describe("durable custody when platform arrival is uncertain", () => {
         "receiver after recovery",
       )
       .toEqual(expectedArrivals);
-    if (provenUnsent) {
-      expect(reconcileUnknownSend).toHaveBeenCalledOnce();
-    } else {
-      expect
-        .soft(readStoredDelivery(stateDir, id), "unresolved record after recovery")
-        .toEqual(expectedRecord);
-    }
+    expect(reconcileUnknownSend).toHaveBeenCalledTimes(answersNotSent ? 1 : 0);
+    expect
+      .soft(readStoredDelivery(stateDir, id), "unresolved record after recovery")
+      .toEqual(expectedRecord);
 
     await pruneExpiredDeliveryQueueTombstones(stateDir);
     await pruneOrphanedDeliveryQueueMedia({ stateDir });
     await closeStateDatabaseForTest();
-    if (!provenUnsent) {
-      expect
-        .soft(readStoredDelivery(stateDir, id), "unresolved record after cleanup and reopen")
-        .toEqual(expectedRecord);
-    }
+    expect
+      .soft(readStoredDelivery(stateDir, id), "unresolved record after cleanup and reopen")
+      .toEqual(expectedRecord);
     await recover();
     expect.soft(arrivals, "receiver after second recovery").toEqual(expectedArrivals);
-    if (!provenUnsent) {
-      expect
-        .soft(readStoredDelivery(stateDir, id), "unresolved record after second recovery")
-        .toEqual(expectedRecord);
-    }
+    expect
+      .soft(readStoredDelivery(stateDir, id), "unresolved record after second recovery")
+      .toEqual(expectedRecord);
   });
 
   async function enqueueStarted(stateDir: string, payloads: ReplyPayload[] = finalPayloads) {

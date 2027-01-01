@@ -522,21 +522,25 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     });
   });
 
-  it("replays a started send once after not_sent, across a restart", async () => {
+  it("holds a started send after not_sent, across a restart", async () => {
     const lookup = reconcileWith({ status: "not_sent" });
     const { id } = await enqueueUncertain("send_attempt_started");
     const { finished } = captureFinished();
-    const deliver = vi.fn<DeliverFn>(async (params) => {
-      await startPlatformSend(id, params);
-      return [{ channel: route.channel, messageId: "replayed" }];
-    });
+    const deliver = vi.fn<DeliverFn>();
     await recover(deliver);
     await closeStateDatabaseForTest();
     await recover(deliver);
     expect(lookup).toHaveBeenCalledOnce();
-    expect(deliver).toHaveBeenCalledOnce();
-    expect(readRow(tmpDir(), id)).toBeUndefined();
-    expect(finished).toEqual([auditOf(id, 0, { outcome: "sent", messageId: "replayed" })]);
+    expect(deliver).not.toHaveBeenCalled();
+    expect(readRow(tmpDir(), id)).toMatchObject({
+      status: "held",
+      entry: {
+        lastError: expect.stringContaining(
+          "nothing proves that the original request carried the delivery ID it looked up",
+        ),
+      },
+    });
+    expect(finished).toEqual([auditOf(id, 0, { outcome: "unknown" })]);
   });
 
   describe("legacy rows", () => {

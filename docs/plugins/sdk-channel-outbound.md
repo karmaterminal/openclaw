@@ -318,11 +318,13 @@ Also advertise `capabilities.reconcileUnknownSend: true` and provide `reconcileU
 
 The callback must use provider-side duplicate prevention or authoritative readback:
 
-| Return       | When                                            |
-| ------------ | ----------------------------------------------- |
-| `sent`       | Confirmed. Include the actual provider receipt. |
-| `not_sent`   | A fresh send is provably safe.                  |
-| `unresolved` | Neither can be proven. Recovery stops.          |
+| Return       | When                                                                    |
+| ------------ | ----------------------------------------------------------------------- |
+| `sent`       | Confirmed. Include the actual provider receipt.                         |
+| `not_sent`   | The provider has nothing under this delivery's ID. Recovery holds it.   |
+| `unresolved` | Neither can be proven. Recovery holds it, or asks again if `retryable`. |
+
+Recovery does not resend after `not_sent`. The queue has no record that the original request carried the ID the callback looks up, so a resend could repeat a message that arrived. The delivery stays held with its text and attachments.
 
 Implement `afterUnknownSendTerminal(...)` to remove provider-owned evidence after the queue row moves to failed. It is best effort and must be safe to repeat.
 

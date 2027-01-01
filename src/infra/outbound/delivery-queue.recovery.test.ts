@@ -956,7 +956,7 @@ describe("delivery-queue recovery", () => {
       vi.useRealTimers();
     }
   });
-  it("atomically fences stable recovery after an adapter proves an ambiguous send was not sent", async () => {
+  it("holds a stable intent when the adapter answers not sent for an ambiguous send", async () => {
     const id = "cron-direct-delivery:v1:reconciled-stable-recovery";
     await enqueueClaimed(
       id,
@@ -967,26 +967,12 @@ describe("delivery-queue recovery", () => {
       { replyToId: null },
     );
     reconcileAs({ status: "not_sent" });
-    deliver = vi.fn(async (params: Parameters<DeliverFn>[0]) => {
-      if (!params.deliveryProducerClaimId) {
-        throw new Error("recovered provider send must own a fenced producer lease");
-      }
-      await markDeliveryPlatformSendAttemptStarted(
-        id,
-        tmpDir(),
-        { replyToId: null },
-        params.deliveryProducerClaimId,
-      );
-      return [{ channel: "demo-channel-a", messageId: "fenced-reconciled-message" }];
-    });
     const { result } = await recover({ deliver });
-    expect(result).toMatchObject({ recovered: 1, failed: 0 });
-    expect(deliver).toHaveBeenCalledOnce();
-    expect(mockCallRecord(deliver)).toMatchObject({
-      deliveryQueueId: id,
-      deliveryProducerClaimId: expect.any(String),
+    expect(result).toMatchObject({ recovered: 0, failed: 0 });
+    expect(deliver).not.toHaveBeenCalled();
+    await expectHeld(id, acceptedText("recover exactly once after reconciliation"), {
+      lastError: expect.stringContaining("answered not_sent"),
     });
-    expect(readOutboundQueueStatus(tmpDir(), id)).toBe("completed");
   });
   it("does not replay a confirmed final text when acknowledgment fails and the next lookup is inconclusive", async () => {
     const id = await enqueue({ retryAmbiguousFinalText: true, requiresProducerClaim: true });
@@ -1220,31 +1206,28 @@ describe("delivery-queue recovery", () => {
     expect(afterUnknownSendTerminal).not.toHaveBeenCalled();
   });
   it.each([false, true])(
-    "rejecting a final retry only proves failure if the original was not sent (proven: %s)",
-    async (proven) => {
+    "holds an uncertain final instead of retrying it (channel answers not_sent: %s)",
+    async (answered) => {
       const id = await enqueue({ retryAmbiguousFinalText: true, requiresProducerClaim: true });
       const claim = await claimDeliveryPlatformSendAttempt(id, tmpDir());
       assert(claim);
       await reserveDeliveryAttempt(id, 2, tmpDir(), claim);
       await markDeliveryPlatformSendAttemptStarted(id, tmpDir(), undefined, claim);
       using _ = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
-      if (proven) {
+      if (answered) {
         reconcileAs({ status: "not_sent" });
-      } else {
-        expireSendLease(id, "send_attempt_started");
       }
+      expireSendLease(id, "send_attempt_started");
       const { auditEvents, unsubscribe } = captureAuditEvents();
       try {
         deliver.mockRejectedValue(permanentRejection);
         await recover({ deliver });
-        expect(deliver).toHaveBeenCalledTimes(proven ? 1 : 0);
+        expect(deliver).not.toHaveBeenCalled();
         await closeStateDatabaseForTest();
         await recover({ deliver });
-        expect(deliver).toHaveBeenCalledTimes(proven ? 1 : 0);
-        if (!proven) {
-          await expectHeld(id, acceptedText("a"), { attemptCount: 1 });
-        }
-        expectPayloadAudits(auditEvents, id, [{ outcome: proven ? "failed" : "unknown" }]);
+        expect(deliver).not.toHaveBeenCalled();
+        await expectHeld(id, acceptedText("a"), { attemptCount: 1 });
+        expectPayloadAudits(auditEvents, id, [{ outcome: "unknown" }]);
       } finally {
         unsubscribe();
       }

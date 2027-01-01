@@ -658,7 +658,6 @@ async function drainQueuedEntry(
     stateContext,
   );
   const maxRetries = resolveRecoveryMaxRetries(entry, Date.now());
-  let replay = false;
   const ownerState = await resolveCompletedOwnerBeforeRecovery({ ...opts, owner }, stateContext);
   if (ownerState !== "continue") {
     return ownerState;
@@ -747,11 +746,7 @@ async function drainQueuedEntry(
       opts.onFailed?.(entry, decision.reason);
       return recordRecoveryFailure(owner, decision.reason, deferDeliveryReconciliation);
     }
-    if (decision.status === "unresolved") {
-      return holdUnresolvedSend(opts, stateContext, decision.reason);
-    }
-    replay = true;
-    opts.log.info(`Delivery entry ${entry.id} reconciled as not sent; replaying`);
+    return holdUnresolvedSend(opts, stateContext, decision.reason);
   }
   const payloadOutcomes: OutboundPayloadDeliveryOutcome[] = [];
   const messageSentEvents: IndexedMessageSentEvent[] = [];
@@ -799,8 +794,8 @@ async function drainQueuedEntry(
     ? await claimDeliveryPlatformSendAttempt(
         entry.id,
         opts.stateDir,
-        replay ? entry.platformSendStartedAt : undefined,
-        replay ? entry.platformSendAttemptId : undefined,
+        undefined,
+        undefined,
         stateContext,
       )
     : undefined;
