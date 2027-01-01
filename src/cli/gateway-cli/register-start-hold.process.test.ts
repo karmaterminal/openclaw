@@ -12,6 +12,7 @@ import {
 import { listDirectoryTreeStrictSync } from "../../infra/directory-walk.js";
 import { resolveRuntimeWorkerUrl } from "../../infra/runtime-worker-url.js";
 import { resolveTestNodeExecPath } from "../../test-utils/node-process.js";
+import { getFreePort } from "../../test-utils/ports.js";
 import { cliRecoveryEntrypoints } from "../cli-entrypoint.test-support.js";
 import { getCliProcessTestTimeout, runCliProcessChild } from "../cli-process-child.test-helpers.js";
 
@@ -159,7 +160,7 @@ describe("which record a real start reads, beside the command", () => {
       start: "file",
     },
     {
-      name: "takes the .env value of a name that systemd manages",
+      name: "keeps a name that is set, though systemd manages it",
       env: {
         OPENCLAW_START_HOLD_FILE: "$HOME/inherited.json",
         OPENCLAW_SYSTEMD_UNIT: "openclaw-gateway.service",
@@ -167,7 +168,7 @@ describe("which record a real start reads, beside the command", () => {
       },
       dotenv: true,
       command: "inherited",
-      start: "file",
+      start: "inherited",
     },
     {
       name: "takes the config value of an empty name",
@@ -215,6 +216,91 @@ describe("which record a real start reads, beside the command", () => {
       );
       const result = JSON.parse(stdout.split("__RESULT__")[1]!);
       expect(result).toEqual({ command, start });
+    },
+    getCliProcessTestTimeout(CHILD_TIMEOUT_MS),
+  );
+});
+
+// Runs the real "gateway run" up to the point where the start reads its record, then stops.
+function gatewayRunUntilStartHold(env: NodeJS.ProcessEnv, port: number) {
+  return runIsolatedModuleScript(
+    env,
+    `
+    import { registerHooks } from "node:module";
+    globalThis.reportStartHold = (hold) => {
+      process.stdout.write("__RESULT__" + JSON.stringify({
+        held: hold !== undefined,
+        file: hold?.file,
+        name: process.env.OPENCLAW_START_HOLD_FILE,
+      }) + "\\n");
+      process.exit(0);
+    };
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        const resolved = nextResolve(specifier, context);
+        if (!/gateway-start-hold\\.(?:ts|js)$/.test(specifier) || !/run-loop\\.(?:ts|js)$/.test(context.parentURL ?? "")) {
+          return resolved;
+        }
+        const admission = new URL("../process/gateway-work-admission.ts", resolved.url).href;
+        return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(
+          "import { applyGatewayStartHold as apply } from " + JSON.stringify(resolved.url) + ";" +
+          "import { getGatewayStartHold } from " + JSON.stringify(admission) + ";" +
+          "export function applyGatewayStartHold() { apply(); reportStartHold(getGatewayStartHold()); }"
+        ) };
+      },
+    });
+    const { runCli } = await import("./src/cli/run-main.ts");
+    process.argv = [process.execPath, "openclaw", "gateway", "run", "--port", "${port}"];
+    await runCli(process.argv);
+  `,
+    { runtimeRoot: sourceRuntimeRoot, timeoutMs: CHILD_TIMEOUT_MS },
+  );
+}
+
+describe("gateway run with OPENCLAW_START_HOLD_FILE and .env", () => {
+  const managed = "OPENCLAW_SERVICE_MANAGED_ENV_KEYS=OPENCLAW_START_HOLD_FILE\n";
+  const other = "OPENCLAW_START_HOLD_FILE=$HOME/open.json\n";
+  it.each([
+    { name: "another path", named: true, dotenv: managed + other, held: "closed.json" },
+    { name: "no path", named: true, dotenv: managed, held: "closed.json" },
+    { name: "the only path", named: false, dotenv: managed + other, held: undefined },
+    { name: "no path and no name set", named: false, dotenv: managed, held: undefined },
+  ])(
+    "holds by the name the process started with when .env has $name",
+    async ({ named, dotenv, held }) => {
+      const { home, state, record, write, env } = createHome(
+        JSON.stringify({
+          gateway: { mode: "local", auth: { mode: "token", token: "test" } },
+          plugins: { enabled: false },
+        }),
+      );
+      // Only the named record is closed: a start that loses the name lets work through.
+      for (const file of [record, path.join(home, "open.json")]) {
+        fs.writeFileSync(file, JSON.stringify({ version: 1, state: "open", id: "earlier" }));
+      }
+      const closed = write("closed.json", "update-1");
+      fs.writeFileSync(path.join(state, ".env"), dotenv.replace("$HOME", home));
+      const { stdout, stderr } = await gatewayRunUntilStartHold(
+        {
+          ...env,
+          INVOCATION_ID: "start-hold-test",
+          OPENCLAW_DISABLE_BUNDLED_PLUGINS: "1",
+          OPENCLAW_SKIP_CHANNELS: "1",
+          ...(named ? { OPENCLAW_START_HOLD_FILE: closed } : {}),
+        },
+        await getFreePort(),
+      );
+      const result = stdout.split("__RESULT__")[1];
+      expect(result, `${stdout}\n${stderr}`).toBeDefined();
+      expect(JSON.parse(result!)).toEqual({
+        held: held !== undefined,
+        ...(held ? { file: path.join(home, held) } : {}),
+        ...(named
+          ? { name: closed }
+          : dotenv.includes("$HOME")
+            ? { name: path.join(home, "open.json") }
+            : {}),
+      });
     },
     getCliProcessTestTimeout(CHILD_TIMEOUT_MS),
   );

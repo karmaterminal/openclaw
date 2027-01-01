@@ -232,13 +232,14 @@ It uses only the environment you run it with. Run it as the Gateway's account, w
 file, config, or service definition, so a real start can still use another record if one of
 these changes those two variables:
 
-- the `.env` file in the state directory, or `~/.config/openclaw/gateway.env`;
-- a variable that the systemd service manages from `.env`: the start replaces an inherited
-  value with the one from the file, or removes it if the file no longer has it;
+- the `.env` file in the state directory, or `~/.config/openclaw/gateway.env`, for a variable
+  that is not set;
+- a list of variables that the systemd service manages from `.env`: the start replaces or
+  removes an inherited `OPENCLAW_STATE_DIR`, but never an `OPENCLAW_START_HOLD_FILE` that is set;
 - `env` in the config, which fills a variable that is unset or empty.
 
 To be sure, set `OPENCLAW_START_HOLD_FILE` to a non-empty path in the service environment and
-for this command, and keep it out of those files. A script must use `--json` and require
+for this command. A script must use `--json` and require
 `pathFromEnv: true` and the `path` it expects, as well as exit code `0`: a matching `id`
 does not show which record was read.
 

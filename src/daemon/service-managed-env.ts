@@ -101,9 +101,15 @@ export function readManagedSystemdServiceEnvKeysFromEnvironment(
   environment: Record<string, string | undefined> | undefined,
   platform: NodeJS.Platform = process.platform,
 ): Set<string> {
-  return environment && detectRespawnSupervisor(environment, platform) === "systemd"
-    ? readManagedServiceEnvKeysFromEnvironment(environment)
-    : new Set();
+  if (!environment || detectRespawnSupervisor(environment, platform) !== "systemd") {
+    return new Set();
+  }
+  const keys = readManagedServiceEnvKeysFromEnvironment(environment);
+  // A start hold named for this process stays in force: .env must not redirect or drop it.
+  if (environment.OPENCLAW_START_HOLD_FILE?.trim()) {
+    keys.delete("OPENCLAW_START_HOLD_FILE");
+  }
+  return keys;
 }
 
 export function clearMissingManagedServiceEnvKeys(params: {
