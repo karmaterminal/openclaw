@@ -52,6 +52,7 @@ Older links to this page lead here. Follow the link to the current section.
 - <a id="gateway-call-%3Cmethod%3E" /><a id="gateway-call-&lt;method&gt;" /><a id="param-params" /><a id="param-url-2" /><a id="param-port-4" /><a id="param-token-3" /><a id="param-password-3" /><a id="param-timeout-2" /><a id="param-expect-final" /><a id="param-json-1" />[`gateway call <method>`](/cli/gateway/query#gateway-call-%3Cmethod%3E)
 - <a id="gateway-suspend" />[`gateway suspend`](/cli/gateway/query#gateway-suspend)
 - <a id="gateway-resume-%3Csuspensionid%3E" /><a id="gateway-resume-&lt;suspensionid&gt;" />[`gateway resume <suspensionId>`](/cli/gateway/query#gateway-resume-%3Csuspensionid%3E)
+- <a id="gateway-start-hold" />[`gateway start-hold`](/cli/gateway/restart-and-supervision#gateway-start-hold)
 - <a id="manage-the-gateway-service" /><a id="command-options" /><a id="lifecycle-behavior" />[Manage the Gateway service](/cli/gateway/service#manage-the-gateway-service)
 - <a id="recover-an-unreadable-native-service-definition" />[Recover an unreadable native service definition](/cli/gateway/service#recover-an-unreadable-native-service-definition)
 - <a id="lifecycle-requests-from-gateway-chat" />[Stop or restart from chat](/cli/gateway/service#lifecycle-requests-from-gateway-chat)

@@ -351,6 +351,7 @@ openclaw [--dev] [--profile <name>] <command>
     stop
     suspend
     resume
+    start-hold
     restart
     run
   worktrees

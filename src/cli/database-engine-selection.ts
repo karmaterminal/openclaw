@@ -18,6 +18,7 @@ const OWNED_DATABASE_SELECTION = new Set([
   "gateway health",
   "gateway suspend",
   "gateway resume",
+  "gateway start-hold",
   "gateway usage-cost",
   "gateway stability",
   "channels status",

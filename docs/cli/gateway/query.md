@@ -375,7 +375,16 @@ Gateway is stopped, as `gateway-start-hold.json` in the state directory:
 { "version": 1, "state": "closed", "id": "update-1" }
 ```
 
-`openclaw gateway run` then starts, but holds back work that goes through Gateway
+- Use exactly these fields. `state` is `closed` or `open`. `id` is 1 to 128 letters,
+  digits, `.`, `_`, or `-`, and starts with a letter or digit.
+- Write a regular file, not a link, of at most 4096 bytes.
+- Flush the file and its folder to disk (`fsync`) yourself.
+
+**A missing record lets the start through**, unless `OPENCLAW_START_HOLD_FILE` is set.
+Check it first with
+[`gateway start-hold`](/cli/gateway/restart-and-supervision#gateway-start-hold).
+
+With a closed record, `openclaw gateway run` starts, but holds back work that goes through Gateway
 admission, such as chat turns, scheduled jobs, and the recovery of saved work. This
 holds after every restart and crash; it never expires. While on hold, `/healthz`
 succeeds, `/readyz` reports `gateway-draining`, and chat requests do not run.

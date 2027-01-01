@@ -27,6 +27,7 @@ import { gatewayAction } from "./gateway-action.js";
 import { isGatewayMachineOutput } from "./output-mode.js";
 import { addGatewayLockRecoveryCommand } from "./register-recover-lock.js";
 import { addGatewayRestartHandoffCommands } from "./register-restart-handoff.js";
+import { addGatewayStartHoldCommand } from "./register-start-hold.js";
 import { addGatewayRunCommand } from "./run-command.js";
 import { normalizeStabilityBundleTarget } from "./stability-bundle-target.js";
 import { formatStabilityBytes, formatStabilityEvent } from "./stability-format.js";
@@ -341,6 +342,8 @@ export function registerGatewayCli(program: Command) {
         }, "Gateway resume failed"),
       ),
   );
+
+  addGatewayStartHoldCommand(gateway);
 
   gatewayCallOpts(
     gateway

@@ -198,6 +198,34 @@ pnpm test:restart:gateway -- --case skipChannels --runs 1 --restarts 5
 A restart closes interactive setup prompts. Reopen setup afterwards and check the
 saved settings.
 
+## `gateway start-hold`
+
+Check what the next Gateway start would do with the [start record](/cli/gateway/query#start-a-gateway-on-hold):
+
+```bash
+openclaw gateway start-hold --expect-id update-1
+```
+
+| Flag               | Default | Description                                 |
+| ------------------ | ------- | ------------------------------------------- |
+| `--expect-id <id>` | none    | Fail unless this `id` holds the next start. |
+| `--json`           | off     | Print JSON.                                 |
+
+It prints the path, whether `OPENCLAW_START_HOLD_FILE` named it, the state (`closed`,
+`open`, `absent`, or `unusable` with the reason), the `id`, and what the next start does.
+
+The exit code is `0` only if a valid `closed` record holds the next start and, with
+`--expect-id`, its `id` matches. Every other result exits with `1`. That includes an
+unusable record: it holds the start too, but no `id` can open it.
+
+The command reads the file, not the running process. It gives the same answer while the
+Gateway runs or is stopped, and it cannot tell whether a running Gateway is on hold now.
+It changes nothing, and needs no valid config.
+
+Run it as the Gateway's account, with the same `OPENCLAW_STATE_DIR` and
+`OPENCLAW_START_HOLD_FILE` as the Gateway service. It does not read these from the
+service definition or from `env` in the config.
+
 ## Related
 
 - [`openclaw gateway`](/cli/gateway)
