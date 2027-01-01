@@ -732,6 +732,74 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     });
 
     it.each([
+      {
+        name: "before any send",
+        recoveryState: undefined,
+        outcome: "failed",
+        settlement: { rejectionError: "delivery preparation was interrupted before any send" },
+        reason: /^delivery preparation was interrupted before any send$/,
+      },
+      {
+        name: "for a resend by an older build",
+        recoveryState: "send_attempt_started",
+        outcome: "unknown",
+        settlement: { platformSendStarted: true },
+        reason: /^uncertain platform send: preparation for a resend was interrupted$/,
+      },
+    ] as const)(
+      "holds the original when its preparation was interrupted $name",
+      async ({ recoveryState, outcome, settlement, reason }) => {
+        const id = "legacy-interrupted";
+        const { finished } = captureFinished();
+        const lookup = reconcileWith({ status: "not_sent" });
+        const payloads: ReplyPayload[] = [{ ...attachment, mediaUrl: source }, { text: "second" }];
+        writeLegacy(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, {
+          ...legacy,
+          id,
+          payloads,
+          recoveryState,
+          legacyPreparationState: "modifiers_started",
+        } as LegacyQueuedDelivery);
+        const rewrite = vi.fn(async () => ({ content: "rewritten by a modifier" }));
+        const hooks = createEmptyPluginRegistry();
+        addTestHook({
+          registry: hooks,
+          pluginId: "modifier",
+          hookName: "message_sending",
+          handler: rewrite,
+        });
+        const first = await migrate(createHookRunner(hooks));
+        expect(first.result).toEqual({ moved: 0, skipped: 1, remaining: 0 });
+        expect((await migrate(createHookRunner(hooks))).result.skipped).toBe(0);
+        const { deliver } = await recover();
+        await recover(deliver);
+        await pruneExpiredDeliveryQueueTombstones(tmpDir());
+        await pruneOrphanedDeliveryQueueMedia({ stateDir: tmpDir() });
+        await closeStateDatabaseForTest();
+        expect(deliver).not.toHaveBeenCalled();
+        expect(rewrite).not.toHaveBeenCalled();
+        expect(lookup).not.toHaveBeenCalled();
+        const held = readLegacy(id);
+        expect(held).toMatchObject({
+          queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+          status: "held",
+          entry: {
+            ...route,
+            payloads,
+            lastError: expect.stringMatching(reason),
+            unresolvedAt: expect.any(Number),
+          },
+        });
+        expect(held?.entry.recoveryState).toBe(
+          outcome === "unknown" ? "unknown_after_send" : undefined,
+        );
+        expect(await fs.readFile(source, "utf8")).toBe("legacy attachment");
+        expect(owner.settle).toHaveBeenCalledExactlyOnceWith(completion, settlement, tmpDir());
+        expect(finished).toEqual(payloads.map((_, index) => auditOf(id, index, { outcome })));
+      },
+    );
+
+    it.each([
       { attachment: "passes", stop: "released its lease" },
       { attachment: "fails", stop: "released its lease" },
       { attachment: "passes", stop: "left its lease to run out" },

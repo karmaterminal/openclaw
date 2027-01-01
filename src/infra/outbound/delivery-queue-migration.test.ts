@@ -51,7 +51,7 @@ const channelMocks = vi.hoisted(() => ({
   resolveOutboundChannelMessageAdapter: vi.fn(),
 }));
 const completionMocks = vi.hoisted(() => ({
-  settleUnknownDelivery: vi.fn(),
+  settleDelivery: vi.fn(),
 }));
 
 vi.mock("../../plugins/hook-runner-global.js", () => ({
@@ -65,8 +65,8 @@ vi.mock("./delivery-completion.js", async (importOriginal) => {
   return {
     ...original,
     settleDurableDelivery: (...args: Parameters<typeof original.settleDurableDelivery>) =>
-      "platformSendStarted" in args[1] && args[1].platformSendStarted
-        ? completionMocks.settleUnknownDelivery(...args)
+      !("result" in args[1])
+        ? completionMocks.settleDelivery(...args)
         : original.settleDurableDelivery(...args),
   };
 });
@@ -186,7 +186,7 @@ describe("outbound prepared queue migration", () => {
     hookMocks.runMessageSent.mockClear();
     channelMocks.resolveOutboundChannelMessageAdapter.mockReset();
     channelMocks.resolveOutboundChannelMessageAdapter.mockReturnValue(undefined);
-    completionMocks.settleUnknownDelivery.mockClear();
+    completionMocks.settleDelivery.mockClear();
     installCustodyMatrixPlugin(matrixOutbound);
   });
 
@@ -277,7 +277,7 @@ describe("outbound prepared queue migration", () => {
     });
   });
 
-  it("dead-letters interrupted modifier preparation without invoking hooks again", async () => {
+  it("holds interrupted modifier preparation without invoking hooks again", async () => {
     const id = "interrupted-legacy-preparation";
     const interrupted = {
       ...legacyEntry(id, "must not be reconsidered"),
@@ -298,26 +298,26 @@ describe("outbound prepared queue migration", () => {
     await expect(migrate()).resolves.toEqual({ moved: 0, skipped: 1, remaining: 0 });
 
     expect(hookMocks.runMessageSending).not.toHaveBeenCalled();
-    expect(completionMocks.settleUnknownDelivery).toHaveBeenCalledWith(
+    const reason = "delivery preparation was interrupted before any send";
+    expect(completionMocks.settleDelivery).toHaveBeenCalledWith(
       interrupted.deliveryCompletion,
-      { platformSendStarted: true },
+      { rejectionError: reason },
       tmpDir(),
     );
     expect(getDeliveryQueueEntryStatus(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).toBe(
-      "failed",
+      "held",
     );
-    const failedFence = readQueueEntryJson(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir());
-    expect(failedFence).toBeDefined();
-    expect(failedFence).not.toContain("must not be reconsidered");
-    const failedEntry = JSON.parse(failedFence ?? "{}") as Record<string, unknown>;
-    expect(failedEntry).toMatchObject({
+    const held = JSON.parse(
+      readQueueEntryJson(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir()) ?? "{}",
+    );
+    expect(held).toMatchObject({
       id,
-      enqueuedAt: expect.any(Number),
       retryCount: 0,
+      payloads: [{ text: "must not be reconsidered" }],
+      deliveryCompletion: interrupted.deliveryCompletion,
+      lastError: reason,
     });
-    expect(failedEntry.enqueuedAt).toBe(failedEntry.failedAt);
-    expect(failedEntry).not.toHaveProperty("payloads");
-    expect(failedEntry).not.toHaveProperty("deliveryCompletion");
+    expect(held).not.toHaveProperty("recoveryState");
     expect(loadDeliveryQueueEntry(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir())).toBeNull();
   });
 
@@ -344,7 +344,7 @@ describe("outbound prepared queue migration", () => {
     await expect(migrate()).resolves.toEqual({ moved: 0, skipped: 1, remaining: 1 });
 
     expect(hookMocks.runMessageSending).not.toHaveBeenCalled();
-    expect(completionMocks.settleUnknownDelivery).not.toHaveBeenCalled();
+    expect(completionMocks.settleDelivery).not.toHaveBeenCalled();
     expect(getDeliveryQueueEntryStatus(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).toBe(
       "pending",
     );

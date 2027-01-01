@@ -7,10 +7,7 @@ import {
   movePendingDeliveryQueueEntryNamespace,
   replacePendingDeliveryQueueEntry,
 } from "../delivery-queue-sqlite-namespace.js";
-import {
-  countPendingDeliveryQueueEntriesForMaintenance,
-  terminalizePendingDeliveryQueueEntry,
-} from "../delivery-queue-sqlite.js";
+import { countPendingDeliveryQueueEntriesForMaintenance } from "../delivery-queue-sqlite.js";
 import { isDeliveryRecoveryRetryEligible } from "../delivery-recovery.shared.js";
 import {
   collectPayloadMediaSources,
@@ -43,6 +40,7 @@ import {
   type LegacyQueuedDeliveryPreparation,
   type QueuedDelivery,
 } from "./delivery-queue-storage.js";
+import { uniformOutboundAuditTerminals } from "./outbound-audit.js";
 import {
   preparedOutboundPayloads,
   createUnavailablePreparedOutboundBatch,
@@ -102,11 +100,13 @@ function releaseLegacyPreparationLease(
   };
 }
 
-/** Holds a claimed legacy row with its original payloads; no modifier has run on it. */
+/** Holds a claimed legacy row with its original payloads, which modifiers never replace. */
 async function holdLegacyPreparation(params: {
   entry: LegacyQueuedDeliveryPreparation;
   reason: string;
   ownerAlreadyUnknown?: boolean;
+  /** No send of this row was ever started, so nothing may say that one could have arrived. */
+  neverStarted?: boolean;
   log: RecoveryLogger;
   stateDir?: string;
 }): Promise<void> {
@@ -133,13 +133,13 @@ async function holdLegacyPreparation(params: {
     try {
       await settleDurableDelivery(
         claimed.deliveryCompletion,
-        { platformSendStarted: true },
+        params.neverStarted ? { rejectionError: params.reason } : { platformSendStarted: true },
         stateDir,
       );
     } catch (error) {
       replace(claimed, releaseLegacyPreparationLease(claimed));
       log.warn(
-        `Legacy delivery ${entry.id} stays pending: its owner could not be marked unknown: ${String(error)}`,
+        `Legacy delivery ${entry.id} stays pending: its owner could not be marked ${params.neverStarted ? "failed" : "unknown"}: ${String(error)}`,
       );
       return;
     }
@@ -148,14 +148,23 @@ async function holdLegacyPreparation(params: {
     ...releaseLegacyPreparationLease(claimed),
     availableAt: undefined,
     producerClaimId: undefined,
-    recoveryState: "unknown_after_send",
+    recoveryState: params.neverStarted ? undefined : "unknown_after_send",
     lastError: params.reason,
     unresolvedAt: Date.now(),
     // Doctor records no message audit; the Gateway's next recovery emits it for this mark.
-    unresolvedAudit: {},
+    unresolvedAudit: params.neverStarted
+      ? {
+          terminals: uniformOutboundAuditTerminals(entry.payloads.length, {
+            outcome: "failed",
+            failureStage: "queue",
+          }),
+        }
+      : {},
   };
   if (replace(claimed, held, "held")) {
-    log.warn(`Legacy delivery ${entry.id} held unresolved: ${params.reason}`);
+    log.warn(
+      `Legacy delivery ${entry.id} held${params.neverStarted ? "" : " unresolved"}: ${params.reason}`,
+    );
   }
 }
 
@@ -277,7 +286,7 @@ async function prepareLegacyEntryCheckpoint(params: {
       });
     } catch (error) {
       if (sourceEntry.legacyPreparationState === "modifiers_started") {
-        await failInterruptedLegacyPreparation({
+        await holdInterruptedLegacyPreparation({
           entry: sourceEntry,
           log: params.log,
           stateDir: params.stateDir,
@@ -326,38 +335,28 @@ async function prepareLegacyEntryCheckpoint(params: {
   return "checkpointed";
 }
 
-async function failInterruptedLegacyPreparation(params: {
+/**
+ * Modifiers may have run, and running them again could repeat their effects, so the row is never
+ * replayed. It normally had no send yet; only a row that an older build took back from a started
+ * send still carries that state, and stays uncertain.
+ */
+async function holdInterruptedLegacyPreparation(params: {
   entry: LegacyQueuedDeliveryPreparation;
   log: RecoveryLogger;
   stateDir?: string;
 }): Promise<void> {
-  const failed = terminalizePendingDeliveryQueueEntry({
-    queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
-    id: params.entry.id,
-    entry: params.entry,
-    stateDir: params.stateDir,
+  const sendStarted =
+    params.entry.recoveryState === "send_attempt_started" ||
+    params.entry.recoveryState === "unknown_after_send";
+  await holdLegacyPreparation({
+    ...params,
+    ...(sendStarted
+      ? { reason: "uncertain platform send: preparation for a resend was interrupted" }
+      : {
+          reason: "delivery preparation was interrupted before any send",
+          neverStarted: true,
+        }),
   });
-  if (failed.status !== "terminalized") {
-    params.log.warn(`Legacy delivery ${params.entry.id} preparation owner was already settled`);
-    return;
-  }
-  if (params.entry.deliveryCompletion) {
-    try {
-      await settleDurableDelivery(
-        params.entry.deliveryCompletion,
-        { platformSendStarted: true },
-        params.stateDir,
-      );
-    } catch (error) {
-      params.log.warn(
-        `Legacy delivery ${params.entry.id} interrupted preparation owner could not be marked unknown: ${String(error)}`,
-      );
-    }
-  }
-  await releaseSpoolArtifacts(
-    collectEntrySpoolPaths(params.entry.payloads, params.stateDir),
-    params.stateDir,
-  );
 }
 
 function claimLegacyPreparation(params: {
@@ -503,7 +502,7 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
       continue;
     }
     if (entry.legacyPreparationState !== "claimed") {
-      await failInterruptedLegacyPreparation({
+      await holdInterruptedLegacyPreparation({
         ...params,
         entry,
       });

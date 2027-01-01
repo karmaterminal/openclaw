@@ -574,14 +574,7 @@ export function deliveryQueueEntriesQuery(
           ? eb("status", "=", "pending")
           : eb.or([
               eb("status", "=", "pending"),
-              ...(mode === "media-custody"
-                ? [
-                    eb.and([
-                      eb("status", "=", "held"),
-                      eb("recovery_state", "=", "unknown_after_send"),
-                    ]),
-                  ]
-                : []),
+              ...(mode === "media-custody" ? [eb("status", "=", "held")] : []),
               eb.and([
                 eb("status", "=", "failed"),
                 eb("recovery_state", "=", "settlement_pending"),
