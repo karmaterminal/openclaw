@@ -287,7 +287,7 @@ describe("durable custody when platform arrival is uncertain", () => {
     expect(readStoredDelivery(stateDir, id)).toBeUndefined();
   });
 
-  it.each(["confirm", "exhaust", "hold"] as const)(
+  it.each(["confirm", "confirm on the last lookup", "exhaust", "hold"] as const)(
     "handles receipt lookup retries without sending: %s",
     async (outcome) => {
       const stateDir = tmpDir();
@@ -299,12 +299,18 @@ describe("durable custody when platform arrival is uncertain", () => {
         retryable: outcome !== "hold",
         error: "provider lookup unavailable",
       });
-      if (outcome === "confirm") {
-        reconcileUnknownSend.mockResolvedValueOnce({
-          status: "unresolved",
-          retryable: true,
-          error: "provider lookup unavailable",
-        });
+      // The started send spends no lookup: five retries follow the first answer.
+      const confirmAt = { confirm: 2, "confirm on the last lookup": 6, exhaust: 0, hold: 0 }[
+        outcome
+      ];
+      if (confirmAt) {
+        for (let lookup = 1; lookup < confirmAt; lookup++) {
+          reconcileUnknownSend.mockResolvedValueOnce({
+            status: "unresolved",
+            retryable: true,
+            error: "provider lookup unavailable",
+          });
+        }
         reconcileUnknownSend.mockResolvedValueOnce({
           status: "sent",
           receipt: createMessageReceiptFromOutboundResults({
@@ -331,14 +337,14 @@ describe("durable custody when platform arrival is uncertain", () => {
           await closeStateDatabaseForTest();
           await recover();
           expect(reconcileUnknownSend).toHaveBeenCalledOnce();
-          const totalLookups = outcome === "confirm" ? 2 : 5;
+          const totalLookups = confirmAt || 6;
           for (let lookup = 2; lookup <= totalLookups; lookup++) {
             now += 601_000;
             await recover();
             expect(reconcileUnknownSend).toHaveBeenCalledTimes(lookup);
           }
         }
-        if (outcome === "confirm") {
+        if (confirmAt) {
           expect(readStoredDelivery(stateDir, id)).toBeUndefined();
         } else {
           await pruneExpiredDeliveryQueueTombstones(stateDir);
@@ -350,7 +356,7 @@ describe("durable custody when platform arrival is uncertain", () => {
           });
           now += 601_000;
           await recover();
-          expect(reconcileUnknownSend).toHaveBeenCalledTimes(outcome === "hold" ? 1 : 5);
+          expect(reconcileUnknownSend).toHaveBeenCalledTimes(outcome === "hold" ? 1 : 6);
         }
         expect(deliver).not.toHaveBeenCalled();
       } finally {

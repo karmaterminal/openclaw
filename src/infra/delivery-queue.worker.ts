@@ -35,7 +35,6 @@ import {
   updateDeliveryQueueEntryInDatabase,
   upsertDeliveryQueueEntryInDatabase,
 } from "./delivery-queue-sqlite.kernel.js";
-import { resolveDeliveryQueueAttemptCount } from "./delivery-queue-sqlite.types.js";
 import {
   ackDeliveryInDatabase,
   retireUnsentDeliveryInDatabase,
@@ -176,7 +175,7 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
         // A lookup is not a send attempt; retain its original state and evidence.
         return {
           ...entry,
-          retryCount: resolveDeliveryQueueAttemptCount(entry) + 1,
+          retryCount: entry.retryCount + 1,
           availableAt: undefined,
           lastAttemptAt: now,
           lastError: input.error,

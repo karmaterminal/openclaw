@@ -11,7 +11,6 @@ import {
   countPendingDeliveryQueueEntriesForMaintenance,
   terminalizePendingDeliveryQueueEntry,
 } from "../delivery-queue-sqlite.js";
-import { resolveDeliveryQueueAttemptCount } from "../delivery-queue-sqlite.types.js";
 import { isDeliveryRecoveryRetryEligible } from "../delivery-recovery.shared.js";
 import {
   collectPayloadMediaSources,
@@ -221,7 +220,7 @@ async function prepareLegacyEntryCheckpoint(params: {
     if (decision.status === "defer-lookup") {
       const retry: LegacyQueuedDeliveryPreparation = {
         ...releaseLegacyPreparationLease(params.entry),
-        retryCount: resolveDeliveryQueueAttemptCount(params.entry) + 1,
+        retryCount: params.entry.retryCount + 1,
         lastAttemptAt: Date.now(),
         lastError: decision.reason,
       };

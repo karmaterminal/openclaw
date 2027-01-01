@@ -687,7 +687,8 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
         retryable: true,
         error: "history unavailable",
       });
-      const payloads = seedLegacy(id, "send_attempt_started", { attemptCount: 0 });
+      // Its one send attempt must not use up a lookup.
+      const payloads = seedLegacy(id, "send_attempt_started", { attemptCount: 1 });
       let now = Date.now();
       const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
       try {
