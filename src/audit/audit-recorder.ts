@@ -22,7 +22,7 @@ const log = createSubsystemLogger("audit/events");
 const warnedFailureKinds = new Set<AuditWriterWarningKind>();
 
 type AuditEventRecorder = AgentEventAuditRecorder & {
-  recordMessage: (event: TrustedMessageAuditEvent) => void;
+  recordMessage: (event: TrustedMessageAuditEvent, onSettled?: () => void) => void;
   recordExecutionIdentity: AuditEventWriter["recordExecutionIdentity"];
   recordExecutionDecision: AuditEventWriter["recordExecutionDecision"];
   recordExecutionDecisionWork: AuditEventWriter["recordExecutionDecisionWork"];
@@ -66,21 +66,26 @@ export function createAuditEventRecorder(options: {
     recordExecutionDecisionWork: (work) =>
       isExecutionIdentityCollectionEnabled(options.getConfig()) &&
       writer.recordExecutionDecisionWork(work),
-    recordMessage: (event) => {
+    recordMessage: (event, onSettled) => {
       const config = options.getConfig();
       const messageMode = resolveAuditMessageMode(config);
       if (!isAuditLedgerEnabled(config) || messageMode === "off") {
+        onSettled?.();
         return;
       }
       if (messageMode === "direct" && event.conversationKind !== "direct") {
+        onSettled?.();
         return;
       }
       nextAcceptedMessageSequence += 1;
-      writer.record({
-        ...event,
-        sourceId: event.sourceId?.trim() || `message:${randomUUID()}`,
-        sourceSequence: nextAcceptedMessageSequence,
-      });
+      writer.record(
+        {
+          ...event,
+          sourceId: event.sourceId?.trim() || `message:${randomUUID()}`,
+          sourceSequence: nextAcceptedMessageSequence,
+        },
+        onSettled,
+      );
     },
   };
 }

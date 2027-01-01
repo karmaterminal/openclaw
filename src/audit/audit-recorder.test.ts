@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEventPayload } from "../infra/agent-events.js";
 import { waitForDiagnosticEventsDrained } from "../infra/diagnostic-events.js";
 import { createTestGatewayScheduler } from "../test-utils/gateway-scheduler-clock.js";
@@ -20,7 +20,7 @@ beforeEach(() => {
   };
   writer = {
     ready: Promise.resolve(),
-    record: capture,
+    record: (event) => capture(event),
     recordRun: capture,
     recordExecutionIdentity: () => true,
     recordExecutionDecision: () => true,
@@ -58,7 +58,9 @@ it.each([
     });
     recorder = messageRecorder;
     const message = { ...messageEvent("message.outbound.finished"), sourceId: undefined };
-    messageRecorder.recordMessage({ ...message, conversationKind: "group" });
+    const settled = vi.fn();
+    messageRecorder.recordMessage({ ...message, conversationKind: "group" }, settled);
+    expect(settled).toHaveBeenCalledTimes(messages === "all" ? 0 : 1);
     messageRecorder.recordMessage(message);
     await recorder.stop();
     expect(inputs).toEqual(

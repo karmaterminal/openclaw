@@ -109,6 +109,11 @@ export type OpenClawStateReadCommand =
   | { type: "capture.readOnlyBlob"; blobId: string }
   | { type: "deliveryQueue.outbound"; id?: string; mode: "pending" | "unfinished" }
   | {
+      type: "deliveryQueue.outbound";
+      mode: "held";
+      owing: "unresolvedAudit" | "unresolvedOwner";
+    }
+  | {
       type: "deliveryQueue.pendingSessionIds";
       sessionGeneration: { agentId: string; sessionKey: string };
     }

@@ -1,11 +1,14 @@
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import * as ingressHealth from "../../channels/message/ingress-queue-health.js";
 import * as deliveryQueueState from "../../infra/delivery-queue-sqlite.js";
+import * as heldDeliveries from "../../infra/outbound/held-deliveries.js";
 import { buildDeliveryQueueHealthSummary } from "./delivery-queue.js";
 import { createTelegramIngressPressure } from "./delivery-queue.test-support.js";
 
 const countOutbound = vi.fn();
 const countIngress = vi.fn();
+const countHeld = vi.spyOn(heldDeliveries, "countHeldDeliveries");
+const held = { state: "ok", count: 0 };
 
 vi.spyOn(deliveryQueueState, "countFailedDeliveryQueueEntries").mockImplementation(() =>
   countOutbound(),
@@ -20,6 +23,7 @@ const ingressPressure = createTelegramIngressPressure();
 
 beforeEach(() => {
   countOutbound.mockReset().mockResolvedValue([]);
+  countHeld.mockReset().mockResolvedValue({ count: 0 });
   countIngress.mockReset().mockResolvedValue({ failed: [], pressure: [] });
 });
 
@@ -34,7 +38,7 @@ it("reads ingress health without waiting for outbound storage", async () => {
     outbound.resolve(outboundFailed);
     await summary;
   }
-  expect(await summary).toEqual({ failed: outboundFailed, ingressFailed });
+  expect(await summary).toEqual({ failed: outboundFailed, held, ingressFailed });
 });
 
 it.each([
@@ -73,5 +77,19 @@ it.each([
       mock.mockResolvedValue(value);
     }
   }
-  expect(await buildDeliveryQueueHealthSummary()).toEqual(expected);
+  expect(await buildDeliveryQueueHealthSummary()).toEqual({ ...expected, held });
+});
+
+it("reports the held backlog, and a failed count as unavailable instead of zero", async () => {
+  expect(await buildDeliveryQueueHealthSummary()).toEqual({ failed: [], held });
+  countHeld.mockResolvedValueOnce({ count: 2, oldestQueuedAt: 1_000 });
+  expect(await buildDeliveryQueueHealthSummary()).toEqual({
+    failed: [],
+    held: { state: "ok", count: 2, oldestQueuedAt: 1_000 },
+  });
+  countHeld.mockRejectedValueOnce(new Error("store is locked"));
+  expect(await buildDeliveryQueueHealthSummary()).toEqual({
+    failed: [],
+    held: { state: "unavailable" },
+  });
 });

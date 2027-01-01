@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { awaitGateBeforeSettlement, createDeferred } from "../../../test/helpers/promise.js";
 import { persistPendingFinalDeliveryMarker } from "../../agents/pending-final-delivery-marker.js";
 import { type ReplyInputLane, setReplyPayloadMetadata } from "../../auto-reply/reply-payload.js";
 import { clearPendingFinalDeliveryAfterSuccess } from "../../auto-reply/reply/dispatch-from-config.pending-final.js";
@@ -11,12 +10,19 @@ import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/ses
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import type { TelegramAccountConfig } from "../../config/types.telegram.js";
 import { isDeliveryRecoveryOwnedRetry } from "../../infra/delivery-recovery.shared.js";
-import { PlatformMessageNotDispatchedError } from "../../infra/outbound/deliver-types.js";
 import * as deliveryAck from "../../infra/outbound/delivery-queue-ack.js";
+import {
+  recoverPendingDeliveries,
+  type DeliverFn,
+} from "../../infra/outbound/delivery-queue-recovery.js";
 import * as queueStorage from "../../infra/outbound/delivery-queue-storage.js";
 import {
+  createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
   loadPendingDeliveries,
+  readQueuedEntry,
+  setQueuedEntryState,
+  readQueueStatus,
 } from "../../infra/outbound/delivery-queue.test-helpers.js";
 import { createStructuredOutboundPayloadPlan } from "../../infra/outbound/payloads.js";
 import { SqliteWorkerError } from "../../infra/sqlite-worker-contract.js";
@@ -36,8 +42,6 @@ import {
   createChannelTestPluginBase,
   createTestRegistry,
 } from "../../test-utils/channel-plugins.js";
-import type * as SleepModule from "../../utils/sleep.js";
-import { sleep } from "../../utils/sleep.js";
 import { sendDurableMessageBatchCore } from "../message/send.js";
 import type { ChannelMessageSendTextContext } from "../message/types.js";
 import {
@@ -45,11 +49,6 @@ import {
   deliverStructuredInboundReplyWithMessageSendContextCore,
   type DurableInboundReplyDeliveryParams,
 } from "./durable-delivery.js";
-
-vi.mock("../../utils/sleep.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof SleepModule>()),
-  sleep: vi.fn(async () => {}),
-}));
 
 const cfg: OpenClawConfig = { channels: { telegram: { enabled: true } } };
 const connectionReset = () => Object.assign(new Error("socket reset"), { code: "ECONNRESET" });
@@ -196,58 +195,41 @@ describe("final delivery after plugin replacement", () => {
     },
   );
 
-  it("keeps the final caller pending until saved rich text is recovered", async () => {
+  it("holds saved rich text after one uncertain write and tells the final caller", async () => {
     const { request, sendText, deliver } = await replacementFixture({ sameGeneration: true });
     request.payload = { text: "**Saved final** with [a link](https://example.com)" };
+    let id = "";
     const adopted = vi.fn(async () => {
-      expect(await loadPendingDeliveries(state.tmpDir())).toHaveLength(1);
+      const pending = await loadPendingDeliveries(state.tmpDir());
+      expect(pending).toHaveLength(1);
+      id = pending[0]?.id ?? "";
     });
     setReplyPayloadMetadata(request.payload, {
       queuedInput: { adopt: adopted, lane: { release: vi.fn(), retainDelivery: () => true } },
     });
-    const retryStarted = createDeferred();
-    const retryResult = createDeferred<{ messageId: string }>();
-    sendText
-      .mockRejectedValueOnce(new Error("network request failed", { cause: connectionReset() }))
-      .mockImplementationOnce(async () => {
-        retryStarted.resolve();
-        return await retryResult.promise;
-      });
-    let settled = false;
-    const delivery = deliver(true).then((result) => {
-      settled = true;
-      return result;
+    sendText.mockRejectedValueOnce(
+      new Error("network request failed", { cause: connectionReset() }),
+    );
+    await expect(deliver(true)).resolves.toMatchObject({
+      status: "failed",
+      error: { sentBeforeError: true, queueCustody: "released" },
     });
-    try {
-      await awaitGateBeforeSettlement(
-        retryStarted.promise,
-        delivery,
-        "The final caller settled before automatic recovery",
-      );
-      expect(await loadPendingDeliveries(state.tmpDir())).toMatchObject([
-        { maxRetries: 2, attemptCount: 2 },
-      ]);
-      expect(adopted).toHaveBeenCalledTimes(1);
-      expect(adopted).toHaveBeenCalledBefore(sendText);
-      expect(settled).toBe(false);
-      expect(sendText.mock.calls.map(([ctx]) => ctx.text)).toEqual([
-        request.payload.text,
-        request.payload.text,
-      ]);
-    } finally {
-      retryResult.resolve({ messageId: "recovered-final" });
-    }
-    await expect(delivery).resolves.toMatchObject({
-      status: "handled_visible",
-      delivery: { messageIds: ["recovered-final"] },
+    expect(adopted).toHaveBeenCalledTimes(1);
+    expect(adopted).toHaveBeenCalledBefore(sendText);
+    expect(sendText.mock.calls.map(([ctx]) => ctx.text)).toEqual([request.payload.text]);
+    expect(readQueueStatus(state.tmpDir(), id)).toBe("held");
+    expect(readQueuedEntry(state.tmpDir(), id)).toMatchObject({
+      attemptCount: 1,
+      recoveryState: "unknown_after_send",
+      preparedBatch: { entries: [{ payload: { text: request.payload.text } }] },
     });
     expect(await loadPendingDeliveries(state.tmpDir())).toEqual([]);
   });
 
-  it("retains the accepted chunk when the final retry fails without replaying it", async () => {
+  it("retains the accepted chunk when the final is interrupted, without replaying it", async () => {
     const { sendText, deliver } = await replacementFixture({ sameGeneration: true });
-    const accepted = "accepted-retry-chunk";
-    sendText.mockRejectedValueOnce(connectionReset()).mockImplementationOnce(async (ctx) => {
+    const accepted = "accepted-chunk";
+    sendText.mockImplementationOnce(async (ctx) => {
       await ctx.onDeliveryResult?.({
         messageId: accepted,
         receipt: {
@@ -257,13 +239,13 @@ describe("final delivery after plugin replacement", () => {
           sentAt: 1,
         },
       });
-      throw new Error("second retry chunk rejected");
+      throw Object.assign(new Error("second chunk interrupted"), { code: "ECONNRESET" });
     });
     await expect(deliver()).resolves.toMatchObject({
       status: "failed",
       sentBeforeError: true,
       error: {
-        message: "second retry chunk rejected",
+        message: expect.stringContaining("second chunk interrupted"),
         deliveryResult: { visibleReplySent: true, messageIds: [accepted] },
         cause: {
           results: [expect.objectContaining({ messageId: accepted })],
@@ -271,33 +253,35 @@ describe("final delivery after plugin replacement", () => {
         },
       },
     });
-    expect(sendText).toHaveBeenCalledTimes(2);
-    expect(await loadPendingDeliveries(state.tmpDir())).toEqual([]);
+    const [pending] = await loadPendingDeliveries(state.tmpDir());
+    const id = expectDefined(pending, "interrupted delivery").id;
+    setQueuedEntryState(state.tmpDir(), id, { retryCount: 0 });
+    const recoverySend = vi.fn<DeliverFn>();
+    await recoverPendingDeliveries({
+      cfg,
+      log: createRecoveryLog(),
+      stateDir: state.tmpDir(),
+      deliver: recoverySend,
+    });
+    expect(recoverySend).not.toHaveBeenCalled();
+    expect(sendText).toHaveBeenCalledOnce();
+    expect(readQueueStatus(state.tmpDir(), id)).toBe("held");
   });
 
-  it.each(["backoff", "preparation"] as const)(
-    "blocks the retry when its runtime is superseded during %s",
-    async (phase) => {
-      const fixture = await replacementFixture({ sameGeneration: true });
-      fixture.sendText.mockRejectedValueOnce(connectionReset());
-      const supersede = async () => {
-        fixture.publication.current = undefined;
-      };
-      if (phase === "backoff") {
-        vi.mocked(sleep).mockImplementationOnce(supersede);
-      } else {
-        fixture.beforeSendAttempt
-          .mockImplementationOnce(async () => {})
-          .mockImplementationOnce(supersede);
-      }
-      await expect(fixture.deliver()).resolves.toMatchObject({
-        status: "failed",
-        error: { message: expect.stringContaining("runtime changed") },
-      });
-      expect(fixture.sendText).toHaveBeenCalledTimes(1);
-      expect(await loadPendingDeliveries(state.tmpDir())).toEqual([]);
-    },
-  );
+  it("does not prepare another send when the runtime is superseded after an uncertain write", async () => {
+    const fixture = await replacementFixture({ sameGeneration: true });
+    fixture.sendText.mockImplementationOnce(async () => {
+      fixture.publication.current = undefined;
+      throw connectionReset();
+    });
+    await expect(fixture.deliver()).resolves.toMatchObject({
+      status: "failed",
+      error: { message: expect.stringContaining("socket reset"), queueCustody: "released" },
+    });
+    expect(fixture.beforeSendAttempt).toHaveBeenCalledOnce();
+    expect(fixture.sendText).toHaveBeenCalledOnce();
+    expect(await loadPendingDeliveries(state.tmpDir())).toEqual([]);
+  });
 
   it.each([
     { text: "A photo", mediaUrl: "https://example.com/photo.png" },
@@ -310,7 +294,7 @@ describe("final delivery after plugin replacement", () => {
     expect(fixture.sendText).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["structured final", "message tool", "refused resend", "skipped resend", "held refusal"])(
+  it.each(["structured final", "message tool", "uncertain final", "unwritten hold"])(
     "preserves final custody for %s",
     async (source) => {
       const tool = source === "message tool";
@@ -369,46 +353,33 @@ describe("final delivery after plugin replacement", () => {
         return;
       }
       if (source !== "structured final") {
-        const held = source === "held refusal";
-        using settlement = held
-          ? vi
-              .spyOn(queueStorage, "stageDeliveryFailureSettlement")
-              .mockRejectedValue(new Error("settlement unavailable"))
-          : undefined;
-        fixture.sendText
-          .mockImplementationOnce(async (ctx) => {
-            await ctx.onPlatformSendDispatch?.();
-            throw connectionReset();
-          })
-          .mockImplementationOnce(async () => {
-            if (source === "skipped resend") {
-              return { outcome: "not_sent" as const, messageId: "" };
-            }
-            throw new PlatformMessageNotDispatchedError("recipient unavailable", {
-              cause: undefined,
-              retryable: false,
-            });
-          });
-        const result = await fixture.deliver(true);
-        expect(fixture.sendText).toHaveBeenCalledTimes(2);
-        expect.soft(result).toMatchObject({
-          status: "failed",
-          error: { sentBeforeError: true, queueCustody: held ? "held" : "released" },
-        });
-        expect
-          .soft(result.status === "failed" && isDeliveryRecoveryOwnedRetry(result.error))
-          .toBe(held);
-        expect.soft(peekSystemEvents(locator.sessionKey)).toEqual([]);
-        expectCustody(held ? "queued" : "unknown");
-        const pending = await loadPendingDeliveries(state.tmpDir());
-        if (settlement) {
-          expect(settlement).toHaveBeenCalled();
-          expect(pending).toMatchObject([
-            { attemptCount: 2, recoveryState: "send_attempt_started" },
-          ]);
-        } else {
-          expect(pending).toEqual([]);
+        const unwritten = source === "unwritten hold";
+        using holdWrite = vi.spyOn(queueStorage, "holdUnresolvedOutboundDelivery");
+        if (unwritten) {
+          holdWrite.mockRejectedValueOnce(new Error("disk full"));
         }
+        fixture.sendText.mockImplementationOnce(async (ctx) => {
+          await ctx.onPlatformSendDispatch?.();
+          throw connectionReset();
+        });
+        const result = await fixture.deliver(true);
+        expect(holdWrite).toHaveBeenCalledOnce();
+        expect(fixture.sendText).toHaveBeenCalledOnce();
+        expect(result).toMatchObject({
+          status: "failed",
+          error: { sentBeforeError: true, queueCustody: unwritten ? "held" : "released" },
+        });
+        expect(result.status === "failed" && isDeliveryRecoveryOwnedRetry(result.error)).toBe(
+          unwritten,
+        );
+        expect(peekSystemEvents(locator.sessionKey)).toEqual([]);
+        expectCustody("unknown");
+        expect(await loadPendingDeliveries(state.tmpDir())).toMatchObject(
+          unwritten ? [{ attemptCount: 1, recoveryState: "unknown_after_send" }] : [],
+        );
+        expect(readQueueStatus(state.tmpDir(), completion.deliveryId)).toBe(
+          unwritten ? "pending" : "held",
+        );
         return;
       }
       const result = await fixture.deliver(true);

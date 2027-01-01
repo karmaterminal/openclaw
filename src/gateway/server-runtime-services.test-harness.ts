@@ -32,6 +32,7 @@ const runtimeServiceMocks = vi.hoisted(() => {
       failed: 0,
       skippedMaxRetries: 0,
       deferredBackoff: 0,
+      held: 0,
     })),
     countPendingDeliveryQueueEntries: vi.fn(async () => 0),
     drainPendingDeliveries: vi.fn<DrainPendingDeliveries>(async () => undefined),
@@ -226,6 +227,7 @@ export function resetRuntimeServiceMocks() {
     failed: 0,
     skippedMaxRetries: 0,
     deferredBackoff: 0,
+    held: 0,
   });
   runtimeServiceMocks.countPendingDeliveryQueueEntries.mockReset().mockResolvedValue(0);
   runtimeServiceMocks.drainPendingDeliveries.mockReset();

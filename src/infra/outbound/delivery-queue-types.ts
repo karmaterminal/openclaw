@@ -80,6 +80,11 @@ export type QueuedDeliveryPayload = Pick<DeliveryQueueEntryState, "cronRunReceip
   requireUnknownSendReconciliation?: boolean;
   retryAmbiguousFinalText?: true;
   ambiguousTransportError?: true;
+  unresolvedAt?: number;
+  /** Set with the hold and cleared once its audit was emitted, so a crash between them is caught up. */
+  unresolvedAudit?: { terminals?: readonly IndexedOutboundAuditTerminal[] };
+  /** Set by offline Doctor, which cannot reach session owners: what the Gateway still must tell one. */
+  unresolvedOwner?: "unknown" | "failed";
   requiresProducerClaim?: boolean;
   preparedBatch?: PreparedOutboundBatch;
   payloads?: ReplyPayload[];

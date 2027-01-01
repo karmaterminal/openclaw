@@ -342,7 +342,8 @@ describe("automation results after an ambiguous transport failure", () => {
         try {
           await reply.held;
           await reply.lose();
-          expect((await recovery).failed).toBe(1);
+          // The acknowledgement was stored, so the row is gone: neither failed nor held.
+          expect(await recovery).toMatchObject({ recovered: 0, failed: 0, held: 0 });
         } finally {
           reply.restore();
           reply.release();

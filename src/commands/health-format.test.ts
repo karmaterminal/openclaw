@@ -339,6 +339,17 @@ it.each<[string, HealthSummary["deliveryQueues"], string | null]>([
     "Delivery queue: warning (dead-lettered entries — outbound: 1; oldest 1h ago)",
   ],
   ["no entries", undefined, null],
+  ["no held deliveries", { failed: [], held: { state: "ok", count: 0 } }, null],
+  [
+    "held deliveries",
+    { failed: [], held: { state: "ok", count: 3, oldestQueuedAt: 90_000 } },
+    "Delivery queue: warning (held deliveries — 3, not sent again automatically; oldest queued 2h ago)",
+  ],
+  [
+    "held deliveries that could not be counted",
+    { failed: [], held: { state: "unavailable" } },
+    "Delivery queue: warning (held deliveries — could not be read)",
+  ],
 ])("formatDeliveryQueueHealthLine: %s", (_name, queues, expected) => {
   expect(
     formatDeliveryQueueHealthLine(createHealthSummary({ deliveryQueues: queues }), 7_290_000),

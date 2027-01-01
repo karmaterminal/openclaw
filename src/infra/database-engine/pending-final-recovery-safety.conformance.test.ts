@@ -1,5 +1,4 @@
-import { expectDefined } from "@openclaw/normalization-core";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { persistPendingFinalDeliveryMarker } from "../../agents/pending-final-delivery-marker.js";
 import { resolvePendingFinalDeliveryCompletion } from "../../auto-reply/reply/pending-final-delivery.js";
 import {
@@ -23,15 +22,12 @@ import {
 } from "../outbound/deliver.custody.test-support.js";
 import { settlePendingFinalDelivery } from "../outbound/delivery-completion.js";
 import { OUTBOUND_DELIVERY_QUEUE_NAME } from "../outbound/delivery-queue-namespaces.js";
-import { resolveUnknownSendRecovery } from "../outbound/delivery-queue-recovery-policy.js";
 import {
   recoverLiveFinalDelivery,
   recoverPendingDeliveries,
 } from "../outbound/delivery-queue-recovery.js";
 import {
   enqueueDeliveryOnce,
-  loadPendingDelivery,
-  moveToFailed,
   reserveDeliveryAttempt,
   markDeliveryPlatformSendAttemptStarted,
   markDeliveryPlatformOutcomeUnknown,
@@ -108,28 +104,33 @@ describe(`${engine} pending-final transport receipt safety`, () => {
     ).toEqual([]);
   }
 
-  async function expectOpenWithoutReplay(
+  async function expectHeldWithoutReplay(
     fixture: Fixture,
     recover: ReturnType<typeof recovery>,
     confirmedPayloadIds?: Record<number, string[]>,
   ) {
     const id = fixture.completion.deliveryId;
-    onTestFinished(async () => {
-      if (await loadPendingDelivery(id, tmpDir)) {
-        await moveToFailed(id, tmpDir);
-      }
-    });
-    const pending = expectDefined(
-      await loadPendingDelivery(id, tmpDir),
-      "open pending-final delivery",
-    );
-    const expected = {
-      recoveryState: "unknown_after_send",
-      ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
+    const expectHeld = () => {
+      const row = withEngineStoreAdmission(
+        () =>
+          // SAFETY: Both selected columns are NOT NULL text.
+          openOpenClawStateDatabase({ env: { ...process.env, OPENCLAW_STATE_DIR: tmpDir } })
+            .db.prepare(
+              "SELECT status, entry_json FROM delivery_queue_entries WHERE queue_name = ? AND id = ?",
+            )
+            .get(OUTBOUND_DELIVERY_QUEUE_NAME, id) as
+            | { status: string; entry_json: string }
+            | undefined,
+      );
+      expect(row?.status).toBe("held");
+      expect(JSON.parse(row?.entry_json ?? "{}")).toMatchObject({
+        recoveryState: "unknown_after_send",
+        preparedBatch: { sourcePayloadCount: fixture.payloads.length },
+        ...(confirmedPayloadIds ? { confirmedPayloadIds } : {}),
+      });
+      expectReceipt(fixture.scope);
     };
-    expect(pending).toMatchObject(expected);
-    expectReceipt(fixture.scope);
-    expect(resolveUnknownSendRecovery(pending, null)).toMatchObject({ status: "terminal" });
+    expectHeld();
     const deliver = vi.fn(async () => []);
     await expect(
       recoverLiveFinalDelivery(
@@ -139,8 +140,7 @@ describe(`${engine} pending-final transport receipt safety`, () => {
     ).resolves.toEqual({ status: "not-attempted" });
     expect(deliver).not.toHaveBeenCalled();
     await expect(recover()).resolves.toMatchObject({ recovered: 0 });
-    await expect(loadPendingDelivery(id, tmpDir)).resolves.toMatchObject(expected);
-    expectReceipt(fixture.scope);
+    expectHeld();
   }
 
   async function dispatch(mode: string, fixture: Fixture, send: Send, requiredRecovery = false) {
@@ -307,7 +307,7 @@ describe(`${engine} pending-final transport receipt safety`, () => {
       await dispatch(mode, fixture, send);
       if (mode === "recovery" && suppressed) {
         expect(send).toHaveBeenCalledTimes(2);
-        await expectOpenWithoutReplay(fixture, recover, { 1: ["second-id"] });
+        await expectHeldWithoutReplay(fixture, recover, { 1: ["second-id"] });
         expect(send).toHaveBeenCalledTimes(2);
         return;
       }
@@ -399,7 +399,7 @@ describe(`${engine} pending-final transport receipt safety`, () => {
     await recover();
     if (count === 2) {
       expect(reconcile).toHaveBeenCalledTimes(1);
-      await expectOpenWithoutReplay(fixture, recover);
+      await expectHeldWithoutReplay(fixture, recover);
       expect(reconcile).toHaveBeenCalledTimes(1);
     } else {
       expectReceipt(fixture.scope, "reconciled-id");

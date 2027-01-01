@@ -238,7 +238,13 @@ describe("delivery-queue confirmed transcript recovery", () => {
           state === "reconciled" ||
           state === "other-generation" ||
           state === "stale-generation";
-        expect(result).toMatchObject(confirmed ? { recovered: 1 } : { failed: 1 });
+        expect(result).toEqual(
+          confirmed
+            ? RECOVERY_SUMMARY.recovered
+            : state === "unresolved"
+              ? RECOVERY_SUMMARY.held
+              : RECOVERY_SUMMARY.failed,
+        );
         if (confirmed && !projected) {
           expect(log.warn).toHaveBeenCalledOnce();
         }

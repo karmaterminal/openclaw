@@ -18,6 +18,7 @@ import {
   loadDeliveryQueueEntryInDatabase,
   pruneDeliveryQueueTombstoneAges,
   pruneDeliveryQueueTombstones,
+  replaceHeldDeliveryEntryJson,
   terminalizeBoundDeliveryQueueEntry,
   type DeliveryQueueDatabase,
   type UpsertDeliveryQueueEntryParams,
@@ -312,6 +313,36 @@ export function completeLoadedDeliveryQueueEntryInDatabase(
     throw deliveryQueueEntryNotFoundError(queueName, id);
   }
   pruneBoundedDeliveryQueueTombstones(database, queueName, retention);
+}
+
+/** Completes a held row only if it still is the JSON the caller read. */
+export function completeHeldDeliveryQueueEntryInDatabase(
+  database: OpenClawStateDatabase,
+  input: Omit<Parameters<typeof replaceHeldDeliveryEntryJson>[1], "entryJson">,
+): boolean {
+  const { queueName, id, expectedEntryJson } = input;
+  if (!replaceHeldDeliveryEntryJson(database, { ...input, entryJson: expectedEntryJson })) {
+    return false;
+  }
+  // SAFETY: The caller read this JSON from the same outbound row.
+  const { completionRetention } = JSON.parse(expectedEntryJson) as DeliveryQueueEntryState;
+  const retention = parseDeliveryQueueCompletionRetention(completionRetention, id);
+  upsertDeliveryQueueEntryInDatabase(
+    {
+      queueName,
+      entry: projectDeliveryQueueTerminalEntry(
+        { id, retryCount: 0 },
+        Date.now(),
+        "completed",
+        retention,
+      ),
+      metadata: {},
+      status: "completed",
+    },
+    database,
+  );
+  pruneBoundedDeliveryQueueTombstones(database, queueName, retention);
+  return true;
 }
 
 export function updateDeliveryQueueEntryInDatabase(

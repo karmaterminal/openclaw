@@ -93,6 +93,21 @@ If the Gateway stops while it is preparing messages, it cannot tell which one ca
 
 Held messages are not retried automatically. A resubmitted message runs on its own and is never combined with newer messages.
 
+## Held deliveries
+
+A held delivery is an outgoing message that OpenClaw keeps but does not send again automatically. Most often, it cannot tell whether the message arrived. `openclaw health` shows how many there are. List them on the Gateway host:
+
+```bash
+openclaw channels held-deliveries list
+openclaw channels held-deliveries list --limit 250 --json
+```
+
+The list shows each delivery's ID, queue, channel, agent, session, reason, attempts, number of payloads and attachments, and when it was queued and held. It never shows the message text, and it has no recipient field. A session key can contain a chat ID.
+
+The command only reads the local store. It works while the Gateway is running or stopped, runs no migration, and sends nothing. It returns at most 100 deliveries by default, oldest first; raise `--limit` to see more.
+
+The `Store:` line, or `store` in JSON, names the store that was read. Check it when you look at a copy. With PostgreSQL, a copied state folder still points to the original schema. If there is no store in that place, the command fails instead of reporting zero.
+
 ## Add / remove accounts
 
 ```bash

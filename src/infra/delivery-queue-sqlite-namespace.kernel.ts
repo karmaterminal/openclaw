@@ -163,6 +163,7 @@ type PendingDeliveryQueueReplacement = {
   queueName: string;
   expectedEntry: DeliveryQueueEntryState;
   replacementEntry: DeliveryQueueEntryState;
+  status?: "held";
 };
 
 function assertDeliveryQueueReplacement(params: PendingDeliveryQueueReplacement): undefined {
@@ -177,7 +178,12 @@ export const replacePendingDeliveryQueueEntryInDatabase = pendingEntryMutation(
   "replace pending delivery queue entry",
   (database, params: PendingDeliveryQueueReplacement) =>
     upsertDeliveryQueueEntryInDatabase(
-      { queueName: params.queueName, entry: params.replacementEntry, updatePendingOnly: true },
+      {
+        queueName: params.queueName,
+        entry: params.replacementEntry,
+        status: params.status,
+        updatePendingOnly: true,
+      },
       database,
     ),
   assertDeliveryQueueReplacement,

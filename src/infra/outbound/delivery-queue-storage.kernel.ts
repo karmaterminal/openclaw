@@ -6,6 +6,8 @@ import {
   deliveryQueueEntriesQuery,
   inflateDeliveryQueueRow,
   loadDeliveryQueueEntryInDatabase,
+  readHeldDeliveriesOwing,
+  type HeldDeliveryMark,
   type DeliveryQueueDatabase,
   type DeliveryQueueReadMode,
 } from "../delivery-queue-sqlite-bound.js";
@@ -19,12 +21,19 @@ import {
 } from "../sqlite-database-admission.js";
 import {
   OUTBOUND_EXECUTABLE_QUEUE_NAMES,
+  OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
   outboundDeliveryQueueName,
 } from "./delivery-queue-namespaces.js";
 import { resolveOutboundDeliveryQueueNameInDatabase } from "./delivery-queue-ownership.kernel.js";
 import { projectOutboundDelivery } from "./delivery-queue-projection.js";
 import type { OutboundDeliveryStorageEntry } from "./delivery-queue-storage.types.js";
 import type { QueuedDelivery } from "./delivery-queue-types.js";
+
+/** Every queue whose rows can be held: a legacy row keeps its own namespace and payload shape. */
+export const HELD_QUEUE_NAMES: readonly string[] = [
+  ...OUTBOUND_EXECUTABLE_QUEUE_NAMES,
+  OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+];
 
 export function restoreDeliveryAttemptBeforeDispatchInDatabase(
   database: OpenClawStateDatabase,
@@ -93,7 +102,9 @@ type OutboundDeliveryBatchReadInput = {
   sessionGeneration: OutboundDeliverySessionGeneration;
   ids: readonly string[];
 };
-type OutboundDeliveryReadInput = { id?: string; mode: "pending" | "unfinished" };
+type OutboundDeliveryReadInput =
+  | { id?: string; mode: "pending" | "unfinished" }
+  | { mode: "held"; owing: HeldDeliveryMark };
 
 function matchesSessionGeneration(
   database: Pick<OpenClawStateDatabase, "db">,
@@ -132,6 +143,11 @@ export function readOutboundDeliveriesInDatabase(
   database: Pick<OpenClawStateDatabase, "db">,
   input: OutboundDeliveryIdsReadInput | OutboundDeliveryBatchReadInput | OutboundDeliveryReadInput,
 ): OutboundDeliveryId[] | OutboundDeliveryStorageEntry[] {
+  if (input.mode === "held") {
+    return readHeldDeliveriesOwing(database, HELD_QUEUE_NAMES, input.owing).map(
+      ({ queueName, entryJson }) => ({ queueName, entry: JSON.parse(entryJson) }),
+    );
+  }
   const base = deliveryQueueEntriesQuery(database, OUTBOUND_EXECUTABLE_QUEUE_NAMES, input.mode);
   const id = "id" in input ? input.id : undefined;
   if ("idsOnly" in input) {

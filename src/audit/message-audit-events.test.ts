@@ -42,6 +42,7 @@ describe("trusted message audit events", () => {
       expect.objectContaining({
         sourceId: " message:stable ",
       }),
+      undefined,
     );
     expect(listener.mock.calls[0]?.[0]).not.toHaveProperty("sourceSequence");
 

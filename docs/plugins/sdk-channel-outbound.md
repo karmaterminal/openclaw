@@ -318,11 +318,15 @@ Also advertise `capabilities.reconcileUnknownSend: true` and provide `reconcileU
 
 The callback must use provider-side duplicate prevention or authoritative readback:
 
-| Return       | When                                            |
-| ------------ | ----------------------------------------------- |
-| `sent`       | Confirmed. Include the actual provider receipt. |
-| `not_sent`   | A fresh send is provably safe.                  |
-| `unresolved` | Neither can be proven. Recovery stops.          |
+| Return       | When                                                                    |
+| ------------ | ----------------------------------------------------------------------- |
+| `sent`       | Confirmed. Include the actual provider receipt.                         |
+| `not_sent`   | The provider has nothing under this delivery's ID. Recovery holds it.   |
+| `unresolved` | Neither can be proven. Recovery holds it, or asks again if `retryable`. |
+
+<Warning>
+Intentional compatibility change: recovery holds a delivery after `not_sent`, with its text and attachments. It used to resend once, which could repeat a message that arrived. See [what to return instead](/plugins/sdk-migration#recovery-holds-not_sent-deliveries).
+</Warning>
 
 Implement `afterUnknownSendTerminal(...)` to remove provider-owned evidence after the queue row moves to failed. It is best effort and must be safe to repeat.
 

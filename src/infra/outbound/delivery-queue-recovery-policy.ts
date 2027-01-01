@@ -1,11 +1,7 @@
 import type { ReplyPayload } from "../../auto-reply/reply-payload.js";
 import type { ChannelMessageUnknownSendReconciliationResult } from "../../channels/message/types.js";
 import { resolveDeliveryQueueAttemptCount } from "../delivery-queue-sqlite.types.js";
-import {
-  FINAL_TEXT_RECOVERY_MAX_ATTEMPTS,
-  hasActiveDeliveryOwner,
-  type QueuedDelivery,
-} from "./delivery-queue-types.js";
+import { hasActiveDeliveryOwner, type QueuedDelivery } from "./delivery-queue-types.js";
 
 const DEFAULT_MAX_RETRIES = 5;
 const PROVEN_UNSENT_MAX_AGE_MS = 3 * 60 * 60_000;
@@ -36,53 +32,54 @@ export function isOrdinaryFinalText(
   );
 }
 
-export function isAmbiguousFinalTextCandidate(entry: QueuedDelivery): boolean {
-  return (
-    entry.retryAmbiguousFinalText === true &&
-    (entry.ambiguousTransportError === true || entry.recoveryState === "send_attempt_started") &&
-    resolveDeliveryQueueAttemptCount(entry) <
-      Math.min(FINAL_TEXT_RECOVERY_MAX_ATTEMPTS, resolveMaxRetries(entry))
-  );
-}
-
-export type UnknownSendReplay = "blind" | "proven";
-
 type UnknownSendRecovery =
   | Extract<ChannelMessageUnknownSendReconciliationResult, { status: "sent" }>
-  | { status: "replay"; mode: UnknownSendReplay }
-  | { status: "defer"; error: string }
-  | { status: "terminal"; error: string };
+  | { status: "defer-lookup"; reason: string }
+  | { status: "unresolved"; reason: string };
+
+function describeUncertainSend(
+  entry: Pick<QueuedDelivery, "lastError" | "recoveryState">,
+  reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
+): string {
+  const sendError = entry.lastError ? `; last error: ${entry.lastError}` : "";
+  switch (reconciliation?.status) {
+    case "not_sent":
+      return `uncertain platform send: channel answered not_sent, ${
+        entry.recoveryState === "send_attempt_started"
+          ? "but nothing proves that the original request carried the delivery ID it looked up"
+          : "which does not prove that nothing from the original attempt was sent"
+      }${sendError}`;
+    case "unresolved":
+      return reconciliation.error
+        ? `uncertain platform send: reconciliation unresolved: ${reconciliation.error}`
+        : `uncertain platform send: channel reconciliation was inconclusive${sendError}`;
+    default:
+      return `uncertain platform send: no conclusive channel receipt${sendError}`;
+  }
+}
 
 export function resolveUnknownSendRecovery(
-  entry: QueuedDelivery,
+  entry: Pick<
+    QueuedDelivery,
+    "attemptCount" | "retryCount" | "maxRetries" | "recoveryState" | "lastError"
+  >,
   reconciliation: ChannelMessageUnknownSendReconciliationResult | null,
 ): UnknownSendRecovery {
-  const state = `delivery state is ${entry.recoveryState}`;
-  let error = `${state}; refusing blind replay without adapter reconciliation`;
-  switch (reconciliation?.status) {
-    case "sent":
-      return reconciliation;
-    case "not_sent":
-      return entry.recoveryState === "send_attempt_started"
-        ? { status: "replay", mode: "proven" }
-        : { status: "terminal", error: `${state}; refusing full replay after post-send evidence` };
-    case "unresolved":
-      if (reconciliation.error) {
-        error = `${state} and reconciliation is unresolved: ${reconciliation.error}`;
-      }
-      if (reconciliation.retryable === true) {
-        const exhausted = resolveDeliveryQueueAttemptCount(entry) >= resolveMaxRetries(entry);
-        return { status: exhausted ? "terminal" : "defer", error };
-      }
-      break;
-    case undefined:
-      break;
-    default:
-      reconciliation satisfies never;
+  if (reconciliation?.status === "sent") {
+    return reconciliation;
   }
-  return isAmbiguousFinalTextCandidate(entry)
-    ? { status: "replay", mode: "blind" }
-    : { status: "terminal", error };
+  // `not_sent` means the channel found nothing under this delivery's ID. The row does not record
+  // which IDs the original requests carried, and ClickClack answers it too when they carried none
+  // or when other parts of the batch arrived. A resend could repeat an accepted part, so hold.
+  const reason = describeUncertainSend(entry, reconciliation);
+  if (
+    reconciliation?.status === "unresolved" &&
+    reconciliation.retryable === true &&
+    resolveDeliveryQueueAttemptCount(entry) < resolveMaxRetries(entry)
+  ) {
+    return { status: "defer-lookup", reason };
+  }
+  return { status: "unresolved", reason };
 }
 
 export function shouldInspectQueuedDelivery(entry: QueuedDelivery, now: number): boolean {
@@ -114,7 +111,7 @@ const PERMANENT_ERROR_PATTERNS: readonly RegExp[] = [
   /User .* not in room/i,
 ];
 
-export function resolveMaxRetries(entry: QueuedDelivery): number {
+export function resolveMaxRetries(entry: Pick<QueuedDelivery, "maxRetries">): number {
   const configured = entry.maxRetries;
   return typeof configured === "number" && Number.isInteger(configured) && configured > 0
     ? configured

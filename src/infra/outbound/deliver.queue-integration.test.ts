@@ -61,12 +61,12 @@ import {
   markDeliveryPlatformOutcomeUnknown,
   markDeliveryPlatformSendAttemptStarted,
   reserveDeliveryAttempt,
-  type QueuedDelivery,
 } from "./delivery-queue-storage.js";
 import {
   loadPendingDeliveries,
   createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
+  readQueuedEntry,
 } from "./delivery-queue.test-helpers.js";
 import { acceptedPreparedOutboundEntries } from "./prepared-batch.js";
 
@@ -267,7 +267,7 @@ describe("durable outbound queue delivery", () => {
   it.each([
     { scope: "two replies", payloads: [{ text: "ab" }, { text: "cd" }] },
     { scope: "one split reply", payloads: [{ text: "abcd" }] },
-  ])("keeps $scope pending when recovery lacks a message ID", async ({ payloads }) => {
+  ])("holds $scope without a resend when recovery lacks a message ID", async ({ payloads }) => {
     registerMatrix({
       ...matrixOutboundForQueueTest,
       chunker: chunkText,
@@ -297,20 +297,23 @@ describe("durable outbound queue delivery", () => {
     await drainMatrixReconnect({ deliver, stateDir: tmpDir });
 
     expect(sendMatrix.mock.calls.map(([, text]) => text)).toEqual(["ab", "cd"]);
-    expect((await loadPendingDeliveries(tmpDir))[0]).toMatchObject({
-      id: deliveryIntentId,
-      recoveryState: "unknown_after_send",
-      retryCount: 1,
-    });
-    expect(
-      getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, deliveryIntentId, tmpDir),
-    ).toBe("pending");
+    const expectHeld = () => {
+      expect(readQueuedEntry(tmpDir, deliveryIntentId)).toMatchObject({
+        id: deliveryIntentId,
+        recoveryState: "unknown_after_send",
+        retryCount: 0,
+        lastError: expect.stringContaining("uncertain platform send"),
+        preparedBatch: { entries: payloads.map((payload) => ({ payload })) },
+      });
+      expect(
+        getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, deliveryIntentId, tmpDir),
+      ).toBe("held");
+    };
+    expectHeld();
 
     await drainMatrixReconnect({ deliver, stateDir: tmpDir });
     expect(sendMatrix).toHaveBeenCalledTimes(2);
-    expect(
-      getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, deliveryIntentId, tmpDir),
-    ).not.toBe("completed");
+    expectHeld();
   });
 
   it("reuses durable Matrix media after regenerated producer files disappear", async () => {
@@ -465,14 +468,14 @@ describe("durable outbound queue delivery", () => {
   );
 
   it.each([
-    ["send_attempt_started", 3, [5_000, 25_000], "not_sent", "completed", 1],
-    ["send_attempt_started", 2, [5_000, 25_000], "not_sent", "failed", 0],
-    ["unknown_after_send", 2, [5_000], "not_sent", "failed", 0],
-    ["unknown_after_send", 2, [5_000, 25_000], "sent", "completed", 0],
-    ["unknown_after_send", 2, [5_000, 25_000], "unresolved", "failed", 0],
+    ["send_attempt_started", 3, [5_000, 25_000], "not_sent", "held"],
+    ["send_attempt_started", 2, [5_000, 25_000], "not_sent", "held"],
+    ["unknown_after_send", 2, [5_000], "not_sent", "held"],
+    ["unknown_after_send", 2, [5_000, 25_000], "sent", "completed"],
+    ["unknown_after_send", 2, [5_000, 25_000], "unresolved", "held"],
   ] as const)(
-    "recovers %s (budget %i, backoff %j) after a late %s as %s with %i sends",
-    async (state, maxRetries, delays, resolution, status, sends) => {
+    "recovers %s (budget %i, backoff %j) after a late %s as %s, never sent again",
+    async (state, maxRetries, delays, resolution, status) => {
       const id = "cron-direct-delivery:v1:late-reconciliation";
       const text = "Saved final answer";
       await enqueueDeliveryOnce(
@@ -494,13 +497,9 @@ describe("durable outbound queue delivery", () => {
       if (state === "unknown_after_send") {
         await markDeliveryPlatformOutcomeUnknown(id, tmpDir, claim);
       }
-      let dispatched: QueuedDelivery | undefined;
-      const sendText = vi.fn(async (ctx: ChannelMessageSendTextContext) => {
-        assert(ctx.onPlatformSendDispatch);
-        await ctx.onPlatformSendDispatch();
-        [dispatched] = await loadPendingDeliveries(tmpDir);
-        return matrixDeliveryResult("recovered-message");
-      });
+      const sendText = vi.fn(async (_ctx: ChannelMessageSendTextContext) =>
+        matrixDeliveryResult("recovered-message"),
+      );
       const reconcileUnknownSend = installReconcilingTextTransport(sendText);
       const recover = () =>
         recoverPendingDeliveries({
@@ -545,19 +544,13 @@ describe("durable outbound queue delivery", () => {
       expect(getDeliveryQueueEntryStatus(OUTBOUND_DELIVERY_QUEUE_NAME, id, tmpDir)).toBe(status);
       await recover();
       expect(reconcileUnknownSend).toHaveBeenCalledTimes(delays.length + 1);
-      expect(sendText).toHaveBeenCalledTimes(sends);
-      if (sends) {
-        expect(dispatched).toMatchObject({
-          id,
-          attemptCount: 3,
-          retryCount: 2,
-          recoveryState: "send_attempt_started",
-          platformSendAttemptId: expect.any(String),
+      expect(sendText).not.toHaveBeenCalled();
+      if (status === "held") {
+        expect(readQueuedEntry(tmpDir, id)).toMatchObject({
+          recoveryState: "unknown_after_send",
+          retryCount: delays.length,
+          preparedBatch: { entries: [{ payload: { text } }] },
         });
-        expect(dispatched?.platformSendAttemptId).not.toBe(claim);
-        expect(sendText).toHaveBeenCalledWith(
-          expect.objectContaining({ text, to: "!room:example" }),
-        );
       }
     },
   );

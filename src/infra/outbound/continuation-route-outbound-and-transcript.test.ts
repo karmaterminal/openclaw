@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, assert, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { appendSessionTranscriptMessage } from "../../agents/sessions/session-manager-message-runtime.js";
 import { SessionManager } from "../../agents/sessions/session-manager.js";
 import { captureSessionStoreReadCandidate } from "../../config/sessions/session-store-read-candidates.js";
@@ -20,13 +20,8 @@ import { openOpenClawAgentDatabase } from "../../state/openclaw-agent-db.js";
 import { closeOpenClawStateDatabaseForTest } from "../../state/openclaw-state-db-cache.js";
 import { createChannelHandler } from "./deliver-channel.js";
 import { recoverPendingDeliveries } from "./delivery-queue-recovery.js";
-import {
-  claimDeliveryPlatformSendAttempt,
-  enqueueDelivery,
-  loadPendingDelivery,
-  markDeliveryPlatformSendAttemptStarted,
-  reserveDeliveryAttempt,
-} from "./delivery-queue-storage.js";
+import { enqueueDelivery } from "./delivery-queue-storage.js";
+import { readQueueStatus } from "./delivery-queue.test-helpers.js";
 
 const tempDirs: string[] = [];
 
@@ -666,7 +661,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
     expect(ops5).toEqual([{ effect_outcome: "confirmed_failed", in_flight_active: 0 }]);
   });
 
-  it("records an open effect as unknown when a retried final reply comes back empty", async () => {
+  it("records an open effect as unknown when a final reply comes back empty, and holds it", async () => {
     const stateDir = makeTempDir("oc-qrec-empty-final-");
     const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
     const db = openOpenClawAgentDatabase({ env, agentId: "main" }).db as DatabaseSync;
@@ -681,12 +676,12 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       },
       stateDir,
     );
-    const claimId = await claimDeliveryPlatformSendAttempt(id, stateDir);
-    assert(claimId);
-    await reserveDeliveryAttempt(id, 2, stateDir, claimId);
-    await markDeliveryPlatformSendAttemptStarted(id, stateDir, undefined, claimId);
     const deliver = vi.fn(
-      async (params: { onPlatformSendDispatch?: () => Promise<void> }): Promise<unknown[]> => {
+      async (params: {
+        onPlatformSendStart?: (details: object) => Promise<void>;
+        onPlatformSendDispatch?: () => Promise<void>;
+      }): Promise<unknown[]> => {
+        await params.onPlatformSendStart?.({});
         await params.onPlatformSendDispatch?.();
         return [];
       },
@@ -700,10 +695,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
       );
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
     try {
-      await expect(recover()).resolves.toMatchObject({ recovered: 0, failed: 1 });
-      expect(log.info).toHaveBeenCalledWith(
-        `Delivery entry ${id} retrying an unconfirmed final text reply`,
-      );
+      await expect(recover()).resolves.toMatchObject({ recovered: 0, failed: 0, held: 1 });
       expect(deliver).toHaveBeenCalledOnce();
       expect(
         db
@@ -719,7 +711,7 @@ describe("Tier 2 real routes: deliver-channel.ts & session-manager-append.ts", (
           )
           .get(),
       ).toEqual({ has_ended_unknown: 1 });
-      expect(await loadPendingDelivery(id, stateDir)).toBeNull();
+      expect(readQueueStatus(stateDir, id)).toBe("held");
       await recover();
       expect(deliver).toHaveBeenCalledOnce();
     } finally {

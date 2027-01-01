@@ -29,7 +29,7 @@ import { coerceRequiredSqliteNumber as sqliteNumber } from "./sqlite-number.js";
 import { runSqliteSingleStatementSync } from "./sqlite-transaction.js";
 
 type QueueStatus = "pending" | "failed" | "completed";
-export type DeliveryQueueReadMode = "pending" | "unfinished" | "all";
+export type DeliveryQueueReadMode = "pending" | "unfinished" | "media-custody" | "all";
 type DeliveryQueueTable = OpenClawStateKyselyDatabase["delivery_queue_entries"];
 // Ordinary receipts carry no producer policy: a completed tombstone, or a failed receipt its caller
 // opted into. Both fence their exact id against a second write for 30 days. One window for both, so
@@ -241,6 +241,97 @@ export function pruneDeliveryQueueTombstoneAges(db: EngineConnection, now: numbe
       publishSqliteDatabaseAdmission(db, failedDeliveryQueueHealthAdmission, undefined);
     }
   });
+}
+
+export function holdInterruptedDeliverySettlement(
+  database: OpenClawStateDatabase,
+  queueName: string,
+  expected: DeliveryQueueEntryState,
+  replacement: DeliveryQueueEntryState,
+): boolean {
+  const { db } = database;
+  const queueDb = getNodeSqliteKysely<DeliveryQueueDatabase>(db);
+  const matching = {
+    queue_name: queueName,
+    id: expected.id,
+    status: "failed",
+    recovery_state: "settlement_pending",
+  } as const;
+  const [row] = executeSqliteQuerySync(
+    db,
+    queueDb
+      .selectFrom("delivery_queue_entries")
+      .select(deliveryQueueRowColumns)
+      .where((eb) => eb.and(matching)),
+  ).rows;
+  if (!row || JSON.stringify(inflateDeliveryQueueRow(row)) !== JSON.stringify(expected)) {
+    return false;
+  }
+  const changed =
+    executeSqliteQuerySync(
+      db,
+      queueDb
+        .updateTable("delivery_queue_entries")
+        .where((eb) => eb.and({ ...matching, entry_json: row.entry_json }))
+        .set({
+          status: "held",
+          entry_json: JSON.stringify(replacement),
+          recovery_state: replacement.recoveryState ?? null,
+          last_error: replacement.lastError ?? null,
+          failed_at: null,
+          updated_at: Date.now(),
+        }),
+    ).numAffectedRows === 1n;
+  if (changed) {
+    publishSqliteDatabaseAdmission(db, failedDeliveryQueueHealthAdmission, undefined);
+    publishSqliteDatabaseAdmission(db, nextDeliveryQueueTombstoneExpiryAdmission, undefined);
+  }
+  return changed;
+}
+
+export type HeldDeliveryMark = "unresolvedAudit" | "unresolvedOwner";
+
+/** Held rows whose hold committed but which still owe the audit or the owner its result. */
+export function readHeldDeliveriesOwing(
+  database: Pick<OpenClawStateDatabase, "db">,
+  queueNames: readonly string[],
+  mark: HeldDeliveryMark,
+  id?: string,
+): { queueName: string; entryJson: string }[] {
+  let query = getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+    .selectFrom("delivery_queue_entries")
+    .select(["queue_name", "entry_json"])
+    .where("queue_name", "in", queueNames)
+    .where("status", "=", "held")
+    .where("entry_json", "like", `%"${mark}":%`)
+    .orderBy("enqueued_at", "asc")
+    .orderBy("id", "asc");
+  if (id !== undefined) {
+    query = query.where("id", "=", id);
+  }
+  return executeSqliteQuerySync(database.db, query).rows.map((row) => ({
+    queueName: row.queue_name,
+    entryJson: row.entry_json,
+  }));
+}
+
+/** Replaces a held row's JSON only if it still is the JSON the caller read. */
+export function replaceHeldDeliveryEntryJson(
+  database: Pick<OpenClawStateDatabase, "db">,
+  input: { queueName: string; id: string; expectedEntryJson: string; entryJson: string },
+): boolean {
+  return (
+    executeSqliteQuerySync(
+      database.db,
+      getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
+        .updateTable("delivery_queue_entries")
+        .set({ entry_json: input.entryJson, updated_at: Date.now() })
+        .where("queue_name", "=", input.queueName)
+        .where("id", "=", input.id)
+        .where("status", "=", "held")
+        .where("entry_json", "=", input.expectedEntryJson),
+    ).numAffectedRows === 1n
+  );
 }
 
 export function terminalizeBoundDeliveryQueueEntry(
@@ -486,6 +577,7 @@ export function deliveryQueueEntriesQuery(
           ? eb("status", "=", "pending")
           : eb.or([
               eb("status", "=", "pending"),
+              ...(mode === "media-custody" ? [eb("status", "=", "held")] : []),
               eb.and([
                 eb("status", "=", "failed"),
                 eb("recovery_state", "=", "settlement_pending"),

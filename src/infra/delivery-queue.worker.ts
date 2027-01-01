@@ -5,7 +5,13 @@ import type {
   WorkerOperationContext,
   WorkerOperationHandlers,
 } from "../state/worker-operation-registry.js";
-import { loadDeliveryQueueEntryInDatabase } from "./delivery-queue-sqlite-bound.js";
+import {
+  holdInterruptedDeliverySettlement,
+  loadDeliveryQueueEntryInDatabase,
+  readHeldDeliveriesOwing,
+  type HeldDeliveryMark,
+  replaceHeldDeliveryEntryJson,
+} from "./delivery-queue-sqlite-bound.js";
 import {
   claimDeliveryQueueEntryPlatformSendInDatabase,
   renewDeliveryQueueEntryPlatformSendLeaseInDatabase,
@@ -19,6 +25,7 @@ import {
   upsertDeliveryQueueEntryOnceAcrossNamespacesInDatabase,
 } from "./delivery-queue-sqlite-namespace.kernel.js";
 import {
+  completeHeldDeliveryQueueEntryInDatabase,
   countFailedDeliveryQueueEntriesInDatabase,
   countPendingDeliveryQueueEntriesInDatabase,
   inspectDeliveryQueueReceiptInDatabase,
@@ -61,6 +68,7 @@ import {
 } from "./outbound/delivery-queue-projection.js";
 import type { AckDeliveryOptions } from "./outbound/delivery-queue-settlement.types.js";
 import {
+  HELD_QUEUE_NAMES,
   loadOutboundDeliveryInDatabase,
   restoreDeliveryAttemptBeforeDispatchInDatabase,
 } from "./outbound/delivery-queue-storage.kernel.js";
@@ -85,6 +93,7 @@ type OutboundDeliveryMutation = {
       ambiguousTransportError?: true;
       confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
     }
+  | { kind: "retry-reconciliation"; error: string }
   | { kind: "start" | "dispatch"; route?: { replyToId?: string | null } }
   | { kind: "unknown"; confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"] }
 );
@@ -164,6 +173,15 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
         : stored;
     const now = Date.now();
     switch (input.kind) {
+      case "retry-reconciliation":
+        // A lookup is not a send attempt; retain its original state and evidence.
+        return {
+          ...entry,
+          retryCount: entry.retryCount + 1,
+          availableAt: undefined,
+          lastAttemptAt: now,
+          lastError: input.error,
+        };
       case "fail":
       case "fail-before-send":
       case "fail-partial":
@@ -258,6 +276,49 @@ function mutateOutbound(database: OpenClawStateDatabase, input: OutboundDelivery
       return update(projectOutboundDelivery(queueName, entry));
     });
   }
+}
+
+function holdUnresolvedOutbound(
+  database: OpenClawStateDatabase,
+  input: {
+    id: string;
+    platformSendAttemptId: string | null;
+    owned: boolean;
+    reason: string;
+    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
+  },
+): boolean {
+  const queueName = resolveOutboundDeliveryQueueNameInDatabase(database, input.id);
+  let held = false;
+  transitionOwnedDeliveryQueueEntryInDatabase(
+    database,
+    { queueName, id: input.id, platformSendAttemptId: input.platformSendAttemptId },
+    (row) => {
+      const now = Date.now();
+      if (!input.owned && hasActiveDeliveryOwner(row, now)) {
+        return;
+      }
+      const entry = projectOutboundDelivery(queueName, row);
+      const unresolved: QueuedDelivery = {
+        ...entry,
+        availableAt: undefined,
+        producerClaimId: undefined,
+        connectionRetryAt: undefined,
+        recoveryState: "unknown_after_send",
+        lastError: input.reason,
+        unresolvedAt: now,
+        unresolvedAudit: {},
+        ...(input.confirmedPayloadIds
+          ? { confirmedPayloadIds: { ...input.confirmedPayloadIds, ...entry.confirmedPayloadIds } }
+          : {}),
+      };
+      held = upsertDeliveryQueueEntryInDatabase(
+        { queueName, status: "held", updatePendingOnly: true, entry: unresolved },
+        database,
+      );
+    },
+  );
+  return held;
 }
 
 function stageFailure(
@@ -366,6 +427,10 @@ export const deliveryQueueOperations = {
     },
   ),
   "deliveryQueue.mutateOutbound": writeOperation("deliveryQueue.mutateOutbound", mutateOutbound),
+  "deliveryQueue.holdUnresolvedOutbound": writeOperation(
+    "deliveryQueue.holdUnresolvedOutbound",
+    holdUnresolvedOutbound,
+  ),
   "deliveryQueue.reserveOutbound": writeOperation(
     "deliveryQueue.reserveOutbound",
     (
@@ -420,6 +485,46 @@ export const deliveryQueueOperations = {
       });
       return staged && encodeOutboundDeliverySnapshot(staged);
     },
+  ),
+  "deliveryQueue.holdInterruptedSettlement": writeOperation(
+    "deliveryQueue.holdInterruptedSettlement",
+    (database, input: { entry: OutboundDeliverySnapshot; reason: string }) => {
+      const entry = decodeOutboundDeliverySnapshot(input.entry);
+      if (entry.recoveryState !== "settlement_pending" || entry.settlement?.outcome !== "unknown") {
+        return false;
+      }
+      const { settlement, ...rest } = entry;
+      const unresolved: QueuedDelivery = {
+        ...rest,
+        availableAt: undefined,
+        producerClaimId: undefined,
+        connectionRetryAt: undefined,
+        recoveryState: "unknown_after_send",
+        lastError: input.reason,
+        unresolvedAt: Date.now(),
+        unresolvedAudit: settlement.terminals ? { terminals: settlement.terminals } : {},
+      };
+      return holdInterruptedDeliverySettlement(
+        database,
+        outboundDeliveryQueueName(entry),
+        entry,
+        unresolved,
+      );
+    },
+  ),
+  "deliveryQueue.heldOwing": readOperation(
+    (database, input: { owing: HeldDeliveryMark; id: string }) =>
+      readHeldDeliveriesOwing(database, HELD_QUEUE_NAMES, input.owing, input.id),
+  ),
+  "deliveryQueue.completeHeld": writeOperation(
+    "deliveryQueue.completeHeld",
+    (database, input: Parameters<typeof completeHeldDeliveryQueueEntryInDatabase>[1]) =>
+      completeHeldDeliveryQueueEntryInDatabase(database, input),
+  ),
+  "deliveryQueue.replaceHeldEntry": writeOperation(
+    "deliveryQueue.replaceHeldEntry",
+    (database, input: Parameters<typeof replaceHeldDeliveryEntryJson>[1]) =>
+      replaceHeldDeliveryEntryJson(database, input),
   ),
   "deliveryQueue.finalizeFailure": writeOperation(
     "deliveryQueue.finalizeFailure",

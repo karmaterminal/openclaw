@@ -136,6 +136,10 @@ const loaders = {
       (m) => m.proactiveJobReceiptReadOperations,
     ),
   diagnostic: async () => diagnosticReadOperations,
+  heldDeliveries: () =>
+    import("../infra/outbound/held-delivery-read.worker.js").then(
+      (m) => m.heldDeliveryReadOperations,
+    ),
   restartLifecycle: () =>
     import("../infra/restart-handoff.read.worker.js").then((m) => m.restartHandoffReadOperations),
   restartSentinel: () =>

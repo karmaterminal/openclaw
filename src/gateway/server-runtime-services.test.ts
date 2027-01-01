@@ -196,7 +196,7 @@ describe("server-runtime-services", () => {
       hoisted.countPendingDeliveryQueueEntries.mockReturnValueOnce(legacy.promise);
       hoisted.recoverPendingDeliveries.mockImplementationOnce(async () => {
         await recovery.promise;
-        return { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0 };
+        return { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0, held: 0 };
       });
       const { services, log } = activateScheduledServicesForTest();
       await vi.dynamicImportSettled();
