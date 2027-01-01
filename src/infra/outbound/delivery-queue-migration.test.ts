@@ -110,9 +110,16 @@ function readQueueEntryJson(queueName: string, id: string, stateDir: string): st
 
 describe("outbound prepared queue migration", () => {
   const { tmpDir } = installDeliveryQueueTmpDirHooks();
-  const migrate = (
+  const migrate = async (
     log: Parameters<typeof migrateLegacyPendingOutboundDeliveries>[0]["log"] = createRecoveryLog(),
-  ) => migrateLegacyPendingOutboundDeliveries({ cfg: {}, log, stateDir: tmpDir() });
+  ) => {
+    const { held: _held, ...result } = await migrateLegacyPendingOutboundDeliveries({
+      cfg: {},
+      log,
+      stateDir: tmpDir(),
+    });
+    return result;
+  };
   const recover = (deliver: Parameters<typeof recoverPendingDeliveries>[0]["deliver"]) =>
     recoverPendingDeliveries({ cfg: {}, log: createRecoveryLog(), stateDir: tmpDir(), deliver });
 
@@ -299,11 +306,7 @@ describe("outbound prepared queue migration", () => {
 
     expect(hookMocks.runMessageSending).not.toHaveBeenCalled();
     const reason = "delivery preparation was interrupted before any send";
-    expect(completionMocks.settleDelivery).toHaveBeenCalledWith(
-      interrupted.deliveryCompletion,
-      { rejectionError: reason },
-      tmpDir(),
-    );
+    expect(completionMocks.settleDelivery).not.toHaveBeenCalled();
     expect(getDeliveryQueueEntryStatus(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, id, tmpDir())).toBe(
       "held",
     );
@@ -315,6 +318,7 @@ describe("outbound prepared queue migration", () => {
       retryCount: 0,
       payloads: [{ text: "must not be reconsidered" }],
       deliveryCompletion: interrupted.deliveryCompletion,
+      unresolvedOwner: "failed",
       lastError: reason,
     });
     expect(held).not.toHaveProperty("recoveryState");

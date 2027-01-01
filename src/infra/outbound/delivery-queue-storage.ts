@@ -7,6 +7,7 @@ import {
   emptyOutboundDeliveryQueueAdmission,
   notifyOutboundDeliveryEnqueued,
 } from "../delivery-queue-cache.js";
+import type { HeldDeliveryMark } from "../delivery-queue-sqlite-bound.js";
 import type { InitialDeliveryProducerClaim } from "../delivery-queue-sqlite-claim.kernel.js";
 import {
   captureDeliveryQueueStateContext,
@@ -427,8 +428,9 @@ export async function loadUnfinishedDeliveries(
   return await readOutboundDeliveries({ mode: "unfinished" }, stateDir, context);
 }
 
-/** Reads only, so a recovery that owes no audit does not wait for the queue's writer. */
-export async function loadHeldDeliveryIdsOwingAudit(
+/** Reads only, so a recovery that owes nothing does not wait for the queue's writer. */
+export async function loadHeldDeliveryIdsOwing(
+  owing: HeldDeliveryMark,
   stateDir?: string,
   context?: DeliveryQueueStateContext,
 ): Promise<string[]> {
@@ -438,7 +440,7 @@ export async function loadHeldDeliveryIdsOwingAudit(
       path: captured.workerContext.admission.databasePath,
       env: captured.workerContext.environment,
     },
-    { type: "deliveryQueue.outbound", mode: "held-audit" },
+    { type: "deliveryQueue.outbound", mode: "held", owing },
     { context: captured.workerContext, current: true },
   );
   return reply?.entries.map(({ entry }) => entry.id) ?? [];

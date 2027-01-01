@@ -63,7 +63,11 @@ import {
 } from "./delivery-completion.js";
 import { prepareOutboundDeliveryGeneration } from "./delivery-generation.js";
 import { isConcreteDeliveryMessageId } from "./delivery-placement-evidence.js";
-import { emitHeldDeliveryAudits, queuedFailureAuditTerminals } from "./delivery-queue-hold.js";
+import {
+  emitHeldDeliveryAudits,
+  queuedFailureAuditTerminals,
+  tellHeldDeliveryOwners,
+} from "./delivery-queue-hold.js";
 import { collectEntrySpoolPaths, releaseSpoolArtifacts } from "./delivery-queue-media-spool.js";
 import {
   cancelDeliveryQueueMediaRetention,
@@ -1613,11 +1617,14 @@ export async function recoverPendingDeliveries(
     },
   };
   // Runs after the deliveries, so that a catch-up never delays them.
-  const catchUpHeldAudits = () =>
-    emitHeldDeliveryAudits({ ...opts, withClaim: recoveryCoordinator.withClaim }, stateContext);
+  const catchUpHeldRows = async () => {
+    const held = { ...opts, withClaim: recoveryCoordinator.withClaim };
+    await tellHeldDeliveryOwners(held, stateContext);
+    await emitHeldDeliveryAudits(held, stateContext);
+  };
   const pending = await loadUnfinishedDeliveries(opts.stateDir, stateContext);
   if (pending.length === 0) {
-    await catchUpHeldAudits();
+    await catchUpHeldRows();
     return summary;
   }
   opts.onPending?.();
@@ -1654,7 +1661,7 @@ export async function recoverPendingDeliveries(
         internalDeliver,
       ),
   });
-  await catchUpHeldAudits();
+  await catchUpHeldRows();
 
   opts.log.info(
     `Delivery recovery complete: ${summary.recovered} recovered, ${summary.failed} failed, ${summary.held} held (uncertain), ${summary.skippedMaxRetries} skipped (max retries), ${summary.deferredBackoff} deferred (backoff)`,

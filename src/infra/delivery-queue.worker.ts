@@ -8,7 +8,8 @@ import type {
 import {
   holdInterruptedDeliverySettlement,
   loadDeliveryQueueEntryInDatabase,
-  readHeldDeliveriesOwingAudit,
+  readHeldDeliveriesOwing,
+  type HeldDeliveryMark,
   replaceHeldDeliveryEntryJson,
 } from "./delivery-queue-sqlite-bound.js";
 import {
@@ -24,6 +25,7 @@ import {
   upsertDeliveryQueueEntryOnceAcrossNamespacesInDatabase,
 } from "./delivery-queue-sqlite-namespace.kernel.js";
 import {
+  completeHeldDeliveryQueueEntryInDatabase,
   countFailedDeliveryQueueEntriesInDatabase,
   countPendingDeliveryQueueEntriesInDatabase,
   inspectDeliveryQueueReceiptInDatabase,
@@ -66,7 +68,7 @@ import {
 } from "./outbound/delivery-queue-projection.js";
 import type { AckDeliveryOptions } from "./outbound/delivery-queue-settlement.types.js";
 import {
-  HELD_AUDIT_QUEUE_NAMES,
+  HELD_QUEUE_NAMES,
   loadOutboundDeliveryInDatabase,
   restoreDeliveryAttemptBeforeDispatchInDatabase,
 } from "./outbound/delivery-queue-storage.kernel.js";
@@ -510,8 +512,14 @@ export const deliveryQueueOperations = {
       );
     },
   ),
-  "deliveryQueue.heldOwingAudit": readOperation((database, input: { id: string }) =>
-    readHeldDeliveriesOwingAudit(database, HELD_AUDIT_QUEUE_NAMES, input.id),
+  "deliveryQueue.heldOwing": readOperation(
+    (database, input: { owing: HeldDeliveryMark; id: string }) =>
+      readHeldDeliveriesOwing(database, HELD_QUEUE_NAMES, input.owing, input.id),
+  ),
+  "deliveryQueue.completeHeld": writeOperation(
+    "deliveryQueue.completeHeld",
+    (database, input: Parameters<typeof completeHeldDeliveryQueueEntryInDatabase>[1]) =>
+      completeHeldDeliveryQueueEntryInDatabase(database, input),
   ),
   "deliveryQueue.replaceHeldEntry": writeOperation(
     "deliveryQueue.replaceHeldEntry",

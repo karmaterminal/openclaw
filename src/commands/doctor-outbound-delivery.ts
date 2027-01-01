@@ -1,6 +1,8 @@
 import { tryResolveConfiguredAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { countPendingDeliveryQueueEntriesReadOnly } from "../infra/delivery-queue-sqlite.js";
+import { formatDurationHuman } from "../infra/format-time/format-duration.js";
+import type { HeldLegacyDeliveries } from "../infra/outbound/delivery-queue-migration.js";
 import {
   LEGACY_OUTBOUND_DELIVERY_QUEUE_NAME,
   OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
@@ -22,6 +24,20 @@ async function hasPendingLegacyDeliveryQueueEntries(stateEnv: NodeJS.ProcessEnv)
       stateEnv,
     )) > 0
   );
+}
+
+function describeHeldLegacyDeliveries(held: HeldLegacyDeliveries): string {
+  const count = held.uncertainSend + held.interruptedPreparation;
+  const reasons = [
+    held.uncertainSend > 0 && `send may have arrived: ${held.uncertainSend}`,
+    held.interruptedPreparation > 0 &&
+      `preparation interrupted before any send: ${held.interruptedPreparation}`,
+  ].filter(Boolean);
+  const details =
+    held.oldestEnqueuedAt === undefined
+      ? ""
+      : ` (${reasons.join(", ")}; oldest queued ${formatDurationHuman(Date.now() - held.oldestEnqueuedAt)} ago). They are kept with their content and never sent again`;
+  return `Held ${count} legacy outbound deliveries${details}.`;
 }
 
 export async function hasDoctorDeliveryQueueWork(params: {
@@ -182,6 +198,7 @@ export async function migrateDoctorDeliveryQueues(params: {
             ? [`Prepared ${result.moved} legacy outbound deliveries for current queue recovery`]
             : [],
         warnings,
+        notices: [describeHeldLegacyDeliveries(result.held)],
         warningDisposition: "recoverable",
       };
     },

@@ -15,7 +15,6 @@ import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { createHookRunner, type HookRunner } from "../../plugins/hooks.js";
 import { addTestHook } from "../../plugins/hooks.test-helpers.js";
 import { createEmptyPluginRegistry } from "../../plugins/registry-empty.js";
-import { setActivePluginRegistry } from "../../plugins/runtime.js";
 import { createOpenClawDatabaseMaintenanceScope } from "../../state/openclaw-state-db-async-lifecycle.js";
 import {
   openOpenClawStateDatabase,
@@ -23,7 +22,6 @@ import {
   type OpenClawStateDatabase,
 } from "../../state/openclaw-state-db.js";
 import { installPostgresStateFixture } from "../../state/openclaw-state-db.postgres-fixture.test-support.js";
-import { createOutboundTestPlugin, createTestRegistry } from "../../test-utils/channel-plugins.js";
 import { closeStateDatabaseForTest } from "../../test-utils/database-cleanup.js";
 import { createTestGatewayScheduler } from "../../test-utils/gateway-scheduler-clock.js";
 import { withEngineStoreAdmission } from "../database-engine/admission-scope.js";
@@ -87,10 +85,6 @@ const completion = {
 };
 const ambiguous = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
 const LONG_AGO = 1;
-const pixel = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
-  "base64",
-);
 
 function withDatabase<T>(stateDir: string, run: (database: OpenClawStateDatabase) => T): T {
   const env = { ...process.env, OPENCLAW_STATE_DIR: stateDir };
@@ -200,7 +194,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
   }
 
   const owesAudit = async (id: string) =>
-    (await storage.loadHeldDeliveryIdsOwingAudit(tmpDir())).includes(id);
+    (await storage.loadHeldDeliveryIdsOwing("unresolvedAudit", tmpDir())).includes(id);
 
   /** The mark is cleared in the background, once the recorder has answered. */
   let recorderIdle = async () => {};
@@ -244,7 +238,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
   function captureFinished() {
     recorderIdle = () =>
       vi.waitFor(async () =>
-        expect(await storage.loadHeldDeliveryIdsOwingAudit(tmpDir())).toEqual([]),
+        expect(await storage.loadHeldDeliveryIdsOwing("unresolvedAudit", tmpDir())).toEqual([]),
       );
     const finished: TrustedMessageAuditEvent[] = [];
     const stop = onTrustedMessageAuditEventForTest((event, onSettled) => {
@@ -384,7 +378,9 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
       await recover();
       await next.stop();
       expect(next.record).toHaveBeenCalledTimes(2);
-      expect((await storedAudits()).toSorted()).toEqual(["sent", "unknown"]);
+      const stored = await storedAudits();
+      expect(stored).toHaveLength(2);
+      expect(new Set(stored)).toEqual(new Set(["sent", "unknown"]));
       expect(readRow(tmpDir(), id)?.status).toBe("held");
     }
 
@@ -831,7 +827,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
         assertDatabaseAccess: () => {},
       });
       try {
-        const result = await maintenance.run(() =>
+        const { held: _held, ...result } = await maintenance.run(() =>
           migrateLegacyPendingOutboundDeliveries({
             cfg: {},
             log,
@@ -884,6 +880,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
         completion,
         { platformSendStarted: true },
         tmpDir(),
+        expect.anything(),
       );
       expect(finished).toEqual(
         payloads.map((_, index) => auditOf(id, index, { outcome: "unknown" })),
@@ -937,7 +934,6 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
               lastError: expect.stringContaining("history unavailable"),
             },
           });
-          expect(owner.settle).not.toHaveBeenCalled();
           // An immediate second run waits for the backoff.
           expect((await migrate()).result).toEqual({ moved: 0, skipped: 1, remaining: 1 });
           expect(lookup).toHaveBeenCalledTimes(asked);
@@ -952,17 +948,6 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
         clock.mockRestore();
       }
       await expectHeldWithContent(id, payloads, /history unavailable/);
-    });
-
-    it("keeps the row pending when its owner cannot be told, then holds it", async () => {
-      const id = "legacy-owner-locked";
-      const payloads = seedLegacy(id, "unknown_after_send");
-      owner.settle.mockRejectedValueOnce(new Error("agent database locked"));
-      expect((await migrate()).result.remaining).toBe(1);
-      expect(readLegacy(id)).toMatchObject({ status: "pending", entry: { payloads } });
-      owner.settle.mockClear();
-      expect((await migrate()).result.remaining).toBe(0);
-      await expectHeldWithContent(id, payloads, /no conclusive channel receipt/);
     });
 
     it.each([
@@ -1028,121 +1013,15 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
           outcome === "unknown" ? "unknown_after_send" : undefined,
         );
         expect(await fs.readFile(source, "utf8")).toBe("legacy attachment");
-        expect(owner.settle).toHaveBeenCalledExactlyOnceWith(completion, settlement, tmpDir());
+        expect(owner.settle).toHaveBeenCalledExactlyOnceWith(
+          completion,
+          settlement,
+          tmpDir(),
+          expect.anything(),
+        );
         expect(finished).toEqual(payloads.map((_, index) => auditOf(id, index, { outcome })));
       },
     );
-
-    it.each([
-      { attachment: "passes", stop: "released its lease" },
-      { attachment: "fails", stop: "released its lease" },
-      { attachment: "passes", stop: "left its lease to run out" },
-    ])(
-      "holds the original when the owner was told unknown but no hold was written (attachment $attachment the media check, $stop)",
-      async ({ attachment: check, stop }) => {
-        const id = "legacy-owner-told-then-stopped";
-        const { finished } = captureFinished();
-        const content = check === "passes" ? pixel : Buffer.from("legacy attachment");
-        await fs.writeFile(source, content);
-        const payloads = seedLegacy(id, "send_attempt_started");
-        reconcileWith({ status: "unresolved", error: "history gone" }, { status: "not_sent" });
-        // The owner's record is written, then the process stops before the hold.
-        let leased: LegacyQueuedDelivery | undefined;
-        owner.settle.mockImplementationOnce(async () => {
-          owner.state = "unknown";
-          leased = readLegacy(id)?.entry;
-          throw new Error("process stopped");
-        });
-        expect((await migrate()).result.remaining).toBe(1);
-        setActivePluginRegistry(
-          createTestRegistry([
-            {
-              pluginId: route.channel,
-              source: "test",
-              plugin: createOutboundTestPlugin({
-                id: route.channel,
-                outbound: {
-                  deliveryMode: "direct",
-                  sendText: async () => ({ channel: route.channel, messageId: "unused" }),
-                },
-              }),
-            },
-          ]),
-        );
-        const rewrite = vi.fn(async () => ({ content: "rewritten by a modifier" }));
-        const hooks = createEmptyPluginRegistry();
-        addTestHook({
-          registry: hooks,
-          pluginId: "modifier",
-          hookName: "message_sending",
-          handler: rewrite,
-        });
-        const hookRunner = createHookRunner(hooks);
-        const deliver = vi.fn<DeliverFn>(async () => [
-          { channel: route.channel, messageId: "again" },
-        ]);
-        let now = Date.now();
-        const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
-        try {
-          if (stop === "left its lease to run out") {
-            assert(leased);
-            writeLegacy(OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME, leased);
-            expect((await migrate(hookRunner)).result).toEqual({
-              moved: 0,
-              skipped: 1,
-              remaining: 1,
-            });
-            expect(readLegacy(id)).toMatchObject({ status: "pending", entry: { payloads } });
-            now += 5 * 60_000 + 1;
-          }
-          const expectHeldOnce = async () => {
-            expect((await migrate(hookRunner)).result.remaining).toBe(0);
-            await recover(deliver);
-            expect(deliver).not.toHaveBeenCalled();
-            expect(rewrite).not.toHaveBeenCalled();
-            expect(owner.state).toBe("unknown");
-            expect(owner.settle).toHaveBeenCalledOnce();
-            expect(readLegacy(id)).toMatchObject({
-              queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
-              status: "held",
-              entry: {
-                payloads,
-                recoveryState: "unknown_after_send",
-                lastError: expect.stringContaining("delivery owner reports unknown"),
-                unresolvedAt: expect.any(Number),
-              },
-            });
-            expect(await fs.readFile(source)).toEqual(content);
-            expect(finished).toEqual(
-              payloads.map((_, index) => auditOf(id, index, { outcome: "unknown" })),
-            );
-          };
-          await expectHeldOnce();
-          await expectHeldOnce();
-        } finally {
-          clock.mockRestore();
-        }
-      },
-    );
-
-    it("keeps a row pending and unprepared while its owner cannot be read", async () => {
-      const id = "legacy-owner-unreadable";
-      const payloads = seedLegacy(id, "send_attempt_started");
-      const lookup = reconcileWith({ status: "not_sent" });
-      owner.read.mockRejectedValueOnce(new Error("agent database locked"));
-      expect((await migrate()).result).toEqual({ moved: 0, skipped: 1, remaining: 1 });
-      expect(lookup).not.toHaveBeenCalled();
-      expect(readLegacy(id)).toMatchObject({
-        queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
-        status: "pending",
-        entry: { payloads },
-      });
-      expect(readLegacy(id)?.entry).not.toHaveProperty("legacyPreparationOwnerId");
-      owner.state = "unknown";
-      expect((await migrate()).result.remaining).toBe(0);
-      expect(readLegacy(id)).toMatchObject({ status: "held", entry: { payloads } });
-      expect(owner.settle).not.toHaveBeenCalled();
-    });
 
     it("completes a row whose receipt is stored even if its owner already says unknown", async () => {
       const id = "legacy-sent-owner-unknown";

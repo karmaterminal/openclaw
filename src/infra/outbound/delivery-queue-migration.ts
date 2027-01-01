@@ -14,7 +14,6 @@ import {
   resolveOutboundMediaAccessForSend,
 } from "./deliver-payload.js";
 import { prepareOutboundPayloadBatch } from "./deliver-prepare.js";
-import { markDurableDeliveryQueued, settleDurableDelivery } from "./delivery-completion.js";
 import {
   collectEntrySpoolPaths,
   releaseSpoolArtifacts,
@@ -100,58 +99,35 @@ function releaseLegacyPreparationLease(
   };
 }
 
-/** Holds a claimed legacy row with its original payloads, which modifiers never replace. */
-async function holdLegacyPreparation(params: {
+/** What one run put on hold, for a report that names no message, recipient or row. */
+export type HeldLegacyDeliveries = {
+  uncertainSend: number;
+  interruptedPreparation: number;
+  oldestEnqueuedAt?: number;
+};
+
+/**
+ * Holds a claimed legacy row with its original payloads, which modifiers never replace. Offline
+ * Doctor cannot reach the session that owns the row, so the hold carries what the Gateway still
+ * owes that owner and the message audit.
+ */
+function holdLegacyPreparation(params: {
   entry: LegacyQueuedDeliveryPreparation;
   reason: string;
-  ownerAlreadyUnknown?: boolean;
   /** No send of this row was ever started, so nothing may say that one could have arrived. */
   neverStarted?: boolean;
   log: RecoveryLogger;
+  held: HeldLegacyDeliveries;
   stateDir?: string;
-}): Promise<void> {
-  const { entry, log, stateDir } = params;
-  const replace = (
-    expectedEntry: LegacyQueuedDeliveryPreparation,
-    replacementEntry: LegacyQueuedDeliveryPreparation,
-    status?: "held",
-  ) =>
-    replacePendingDeliveryQueueEntry({
-      queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
-      expectedEntry,
-      replacementEntry,
-      status,
-      stateDir,
-    });
-  // The lookup may have outlived the lease. Renewing it proves the row is still ours to settle.
-  const claimed = withLegacyPreparationLease(entry, entry.legacyPreparationOwnerId ?? randomUUID());
-  if (!replace(entry, claimed)) {
-    log.warn(`Legacy delivery ${entry.id} preparation ownership changed`);
-    return;
-  }
-  if (claimed.deliveryCompletion && !params.ownerAlreadyUnknown) {
-    try {
-      await settleDurableDelivery(
-        claimed.deliveryCompletion,
-        params.neverStarted ? { rejectionError: params.reason } : { platformSendStarted: true },
-        stateDir,
-      );
-    } catch (error) {
-      replace(claimed, releaseLegacyPreparationLease(claimed));
-      log.warn(
-        `Legacy delivery ${entry.id} stays pending: its owner could not be marked ${params.neverStarted ? "failed" : "unknown"}: ${String(error)}`,
-      );
-      return;
-    }
-  }
-  const held: LegacyQueuedDeliveryPreparation = {
-    ...releaseLegacyPreparationLease(claimed),
+}): void {
+  const { entry, held, log } = params;
+  const replacementEntry: LegacyQueuedDeliveryPreparation = {
+    ...releaseLegacyPreparationLease(entry),
     availableAt: undefined,
     producerClaimId: undefined,
     recoveryState: params.neverStarted ? undefined : "unknown_after_send",
     lastError: params.reason,
     unresolvedAt: Date.now(),
-    // Doctor records no message audit; the Gateway's next recovery emits it for this mark.
     unresolvedAudit: params.neverStarted
       ? {
           terminals: uniformOutboundAuditTerminals(entry.payloads.length, {
@@ -160,56 +136,36 @@ async function holdLegacyPreparation(params: {
           }),
         }
       : {},
+    ...(entry.deliveryCompletion
+      ? { unresolvedOwner: params.neverStarted ? ("failed" as const) : ("unknown" as const) }
+      : {}),
   };
-  if (replace(claimed, held, "held")) {
-    log.warn(
-      `Legacy delivery ${entry.id} held${params.neverStarted ? "" : " unresolved"}: ${params.reason}`,
-    );
+  const replaced = replacePendingDeliveryQueueEntry({
+    queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
+    expectedEntry: entry,
+    replacementEntry,
+    status: "held",
+    stateDir: params.stateDir,
+  });
+  if (!replaced) {
+    log.warn(`Legacy delivery ${entry.id} preparation ownership changed`);
+    return;
   }
+  held[params.neverStarted ? "interruptedPreparation" : "uncertainSend"] += 1;
+  held.oldestEnqueuedAt = Math.min(held.oldestEnqueuedAt ?? entry.enqueuedAt, entry.enqueuedAt);
+  log.info(`Legacy delivery ${entry.id} held: ${params.reason}`);
 }
 
 async function prepareLegacyEntryCheckpoint(params: {
   entry: LegacyQueuedDeliveryPreparation;
   cfg: OpenClawConfig;
   log: RecoveryLogger;
+  held: HeldLegacyDeliveries;
   stateDir?: string;
   hookRunner?: HookRunner;
 }): Promise<"checkpointed" | "skipped"> {
   const preparationParams = buildLegacyPreparationParams(params.entry, params.cfg);
   const reply = preparationParams.reply;
-  if (params.entry.deliveryCompletion) {
-    // An owner told unknown means an earlier pass stopped before its hold. Like recovery, ask it
-    // first: no later answer may send again or let modifiers replace the content to be held.
-    let ownerState: string;
-    try {
-      const owner = await markDurableDeliveryQueued(
-        params.entry.deliveryCompletion,
-        params.entry.id,
-        undefined,
-        params.stateDir,
-      );
-      ownerState = owner.state;
-    } catch (error) {
-      replacePendingDeliveryQueueEntry({
-        queueName: OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
-        expectedEntry: params.entry,
-        replacementEntry: releaseLegacyPreparationLease(params.entry),
-        stateDir: params.stateDir,
-      });
-      params.log.warn(
-        `Legacy delivery ${params.entry.id} stays pending: its owner could not be read: ${String(error)}`,
-      );
-      return "skipped";
-    }
-    if (ownerState === "unknown") {
-      await holdLegacyPreparation({
-        ...params,
-        ownerAlreadyUnknown: true,
-        reason: `uncertain platform send: delivery owner reports unknown${params.entry.lastError ? `; last error: ${params.entry.lastError}` : ""}`,
-      });
-      return "skipped";
-    }
-  }
   const needsUnknownReconciliation =
     params.entry.recoveryState === "send_attempt_started" ||
     params.entry.recoveryState === "unknown_after_send";
@@ -245,7 +201,7 @@ async function prepareLegacyEntryCheckpoint(params: {
     // Recovery needs the prepared batch to prove a cron receipt, which a reconciled row lacks.
     const unproven = decision.status === "sent" && params.entry.cronRunReceipt !== undefined;
     if (decision.status === "unresolved" || unproven) {
-      await holdLegacyPreparation({
+      holdLegacyPreparation({
         ...params,
         reason:
           decision.status === "unresolved"
@@ -286,9 +242,10 @@ async function prepareLegacyEntryCheckpoint(params: {
       });
     } catch (error) {
       if (sourceEntry.legacyPreparationState === "modifiers_started") {
-        await holdInterruptedLegacyPreparation({
+        holdInterruptedLegacyPreparation({
           entry: sourceEntry,
           log: params.log,
+          held: params.held,
           stateDir: params.stateDir,
         });
       } else {
@@ -340,15 +297,16 @@ async function prepareLegacyEntryCheckpoint(params: {
  * replayed. It normally had no send yet; only a row that an older build took back from a started
  * send still carries that state, and stays uncertain.
  */
-async function holdInterruptedLegacyPreparation(params: {
+function holdInterruptedLegacyPreparation(params: {
   entry: LegacyQueuedDeliveryPreparation;
   log: RecoveryLogger;
+  held: HeldLegacyDeliveries;
   stateDir?: string;
-}): Promise<void> {
+}): void {
   const sendStarted =
     params.entry.recoveryState === "send_attempt_started" ||
     params.entry.recoveryState === "unknown_after_send";
-  await holdLegacyPreparation({
+  holdLegacyPreparation({
     ...params,
     ...(sendStarted
       ? { reason: "uncertain platform send: preparation for a resend was interrupted" }
@@ -483,6 +441,7 @@ type LegacyOutboundDeliveryMigrationResult = {
   moved: number;
   skipped: number;
   remaining: number;
+  held: HeldLegacyDeliveries;
 };
 
 export async function migrateLegacyPendingOutboundDeliveries(params: {
@@ -493,6 +452,7 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
 }): Promise<LegacyOutboundDeliveryMigrationResult> {
   let moved = 0;
   let skipped = 0;
+  const held: HeldLegacyDeliveries = { uncertainSend: 0, interruptedPreparation: 0 };
   const ownerId = randomUUID();
   const claimedPreparations: LegacyQueuedDeliveryPreparation[] = [];
   for (const entry of loadPendingLegacyDeliveryPreparations(params.stateDir)) {
@@ -502,8 +462,9 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
       continue;
     }
     if (entry.legacyPreparationState !== "claimed") {
-      await holdInterruptedLegacyPreparation({
+      holdInterruptedLegacyPreparation({
         ...params,
+        held,
         entry,
       });
       skipped += 1;
@@ -547,7 +508,7 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
   }
   for (const entry of claimedPreparations) {
     try {
-      if ((await prepareLegacyEntryCheckpoint({ ...params, entry })) === "skipped") {
+      if ((await prepareLegacyEntryCheckpoint({ ...params, held, entry })) === "skipped") {
         skipped += 1;
       }
     } catch (error) {
@@ -578,5 +539,5 @@ export async function migrateLegacyPendingOutboundDeliveries(params: {
     ],
     params.stateDir,
   );
-  return { moved, skipped, remaining };
+  return { moved, skipped, remaining, held };
 }

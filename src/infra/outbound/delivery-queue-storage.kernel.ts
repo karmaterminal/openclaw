@@ -6,7 +6,8 @@ import {
   deliveryQueueEntriesQuery,
   inflateDeliveryQueueRow,
   loadDeliveryQueueEntryInDatabase,
-  readHeldDeliveriesOwingAudit,
+  readHeldDeliveriesOwing,
+  type HeldDeliveryMark,
   type DeliveryQueueDatabase,
   type DeliveryQueueReadMode,
 } from "../delivery-queue-sqlite-bound.js";
@@ -29,7 +30,7 @@ import type { OutboundDeliveryStorageEntry } from "./delivery-queue-storage.type
 import type { QueuedDelivery } from "./delivery-queue-types.js";
 
 /** Every queue whose rows can be held: a legacy row keeps its own namespace and payload shape. */
-export const HELD_AUDIT_QUEUE_NAMES: readonly string[] = [
+export const HELD_QUEUE_NAMES: readonly string[] = [
   ...OUTBOUND_EXECUTABLE_QUEUE_NAMES,
   OUTBOUND_LEGACY_PREPARATION_QUEUE_NAME,
 ];
@@ -101,7 +102,9 @@ type OutboundDeliveryBatchReadInput = {
   sessionGeneration: OutboundDeliverySessionGeneration;
   ids: readonly string[];
 };
-type OutboundDeliveryReadInput = { id?: string; mode: "pending" | "unfinished" | "held-audit" };
+type OutboundDeliveryReadInput =
+  | { id?: string; mode: "pending" | "unfinished" }
+  | { mode: "held"; owing: HeldDeliveryMark };
 
 function matchesSessionGeneration(
   database: Pick<OpenClawStateDatabase, "db">,
@@ -140,8 +143,8 @@ export function readOutboundDeliveriesInDatabase(
   database: Pick<OpenClawStateDatabase, "db">,
   input: OutboundDeliveryIdsReadInput | OutboundDeliveryBatchReadInput | OutboundDeliveryReadInput,
 ): OutboundDeliveryId[] | OutboundDeliveryStorageEntry[] {
-  if (input.mode === "held-audit") {
-    return readHeldDeliveriesOwingAudit(database, HELD_AUDIT_QUEUE_NAMES, input.id).map(
+  if (input.mode === "held") {
+    return readHeldDeliveriesOwing(database, HELD_QUEUE_NAMES, input.owing).map(
       ({ queueName, entryJson }) => ({ queueName, entry: JSON.parse(entryJson) }),
     );
   }

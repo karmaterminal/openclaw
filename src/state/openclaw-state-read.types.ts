@@ -107,7 +107,12 @@ export type OpenClawStateReadCommand =
   | ChannelIngressReadCommand
   | { type: "capture.readOnlyEvents"; sessionId: string; limit?: number }
   | { type: "capture.readOnlyBlob"; blobId: string }
-  | { type: "deliveryQueue.outbound"; id?: string; mode: "pending" | "unfinished" | "held-audit" }
+  | { type: "deliveryQueue.outbound"; id?: string; mode: "pending" | "unfinished" }
+  | {
+      type: "deliveryQueue.outbound";
+      mode: "held";
+      owing: "unresolvedAudit" | "unresolvedOwner";
+    }
   | {
       type: "deliveryQueue.pendingSessionIds";
       sessionGeneration: { agentId: string; sessionKey: string };

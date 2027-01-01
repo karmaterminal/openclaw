@@ -5,11 +5,19 @@ import type { DeliveryQueueStateContext } from "../delivery-queue-sqlite.js";
 import { executeDeliveryQueueOperation } from "../delivery-queue-worker-store.js";
 import { formatErrorMessage } from "../errors.js";
 import type { IndexedOutboundAuditTerminal } from "./deliver-types.js";
-import { loadHeldDeliveryIdsOwingAudit } from "./delivery-queue-storage.js";
-import type { LegacyQueuedDelivery, QueuedDelivery } from "./delivery-queue-types.js";
+import { markDurableDeliveryQueued, settleDurableDelivery } from "./delivery-completion.js";
+import { loadHeldDeliveryIdsOwing } from "./delivery-queue-storage.js";
+import type {
+  DurableDeliveryCompletion,
+  LegacyQueuedDelivery,
+  QueuedDelivery,
+} from "./delivery-queue-types.js";
 import { emitOutboundAuditTerminals, uniformOutboundAuditTerminals } from "./outbound-audit.js";
 
 type AuditedDelivery = QueuedDelivery | LegacyQueuedDelivery;
+
+const heldPayloadCount = (entry: AuditedDelivery) =>
+  "preparedBatch" in entry ? entry.preparedBatch.sourcePayloadCount : entry.payloads.length;
 
 /** One terminal per source payload: recorded ones first, and `sent` wherever a part is confirmed. */
 export function queuedFailureAuditTerminals(
@@ -17,10 +25,9 @@ export function queuedFailureAuditTerminals(
   outcome: "failed" | "unknown",
   recorded?: readonly IndexedOutboundAuditTerminal[],
 ): IndexedOutboundAuditTerminal[] {
-  const payloadCount =
-    "preparedBatch" in entry ? entry.preparedBatch.sourcePayloadCount : entry.payloads.length;
   const terminals =
-    recorded ?? uniformOutboundAuditTerminals(payloadCount, { outcome, failureStage: "queue" });
+    recorded ??
+    uniformOutboundAuditTerminals(heldPayloadCount(entry), { outcome, failureStage: "queue" });
   return terminals.map((terminal) => {
     const ids = entry.confirmedPayloadIds?.[terminal.payloadIndex];
     return ids?.length
@@ -63,14 +70,15 @@ export async function emitHeldDeliveryAudits(
     params.log.warn(`Held delivery audit stays pending: ${formatErrorMessage(error)}`);
   const finish = async (id: string) => {
     const owing = await executeDeliveryQueueOperation(context, params.stateDir, {
-      type: "deliveryQueue.heldOwingAudit",
-      input: { id },
+      type: "deliveryQueue.heldOwing",
+      input: { owing: "unresolvedAudit", id },
     });
     for (const { queueName, entryJson } of owing) {
       // SAFETY: The query reads only held rows of the outbound and legacy preparation queues.
       const entry = JSON.parse(entryJson) as AuditedDelivery;
       const { unresolvedAudit: owed, ...settled } = entry;
-      if (!owed) {
+      // An owner not told yet may still answer that the delivery arrived.
+      if (!owed || entry.unresolvedOwner) {
         continue;
       }
       const clearMark = async () => {
@@ -108,8 +116,115 @@ export async function emitHeldDeliveryAudits(
       await finish(params.id);
       return;
     }
-    for (const id of await loadHeldDeliveryIdsOwingAudit(params.stateDir, context)) {
+    for (const id of await loadHeldDeliveryIdsOwing("unresolvedAudit", params.stateDir, context)) {
       await (params.withClaim ? params.withClaim(id, () => finish(id)) : finish(id));
+    }
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/** A result that the owner already has stays; only an open one takes the row's. */
+async function tellOwner(
+  completion: DurableDeliveryCompletion,
+  entry: AuditedDelivery,
+  owed: "unknown" | "failed",
+  stateDir: string | undefined,
+  context: DeliveryQueueStateContext,
+) {
+  const settle = (evidence: Parameters<typeof settleDurableDelivery>[1]) =>
+    settleDurableDelivery(completion, evidence, stateDir, context);
+  const failed = { rejectionError: entry.lastError ?? "delivery failed before any send" };
+  if (owed === "failed") {
+    const open = await markDurableDeliveryQueued(
+      completion,
+      entry.id,
+      "prepared",
+      stateDir,
+      context,
+    );
+    if (open.state === "prepared" || open.state === "queued") {
+      return settle(failed);
+    }
+  }
+  const current = await settle({ platformSendStarted: true });
+  // The owner may have stored this failure just before a stop that lost the line for its session.
+  return owed === "failed" && current.state === "suppressed" ? settle(failed) : current;
+}
+
+/**
+ * Tells session owners about the rows that Doctor held while their databases were closed. Only the
+ * Gateway's startup recovery calls it. The mark is cleared after the owner's update is stored, so a
+ * stop in between tells the owner again; a result it already has is never replaced.
+ */
+export async function tellHeldDeliveryOwners(
+  params: {
+    log: { warn(message: string): void };
+    stateDir?: string;
+    shouldContinue?: () => boolean;
+    withClaim: (id: string, run: () => Promise<void>) => Promise<unknown>;
+  },
+  context: DeliveryQueueStateContext,
+): Promise<void> {
+  const { stateDir } = params;
+  const tell = async (id: string) => {
+    const owing = await executeDeliveryQueueOperation(context, stateDir, {
+      type: "deliveryQueue.heldOwing",
+      input: { owing: "unresolvedOwner", id },
+    });
+    for (const { queueName, entryJson } of owing) {
+      // SAFETY: The query reads only held rows of the outbound and legacy preparation queues.
+      const entry = JSON.parse(entryJson) as AuditedDelivery;
+      const { unresolvedOwner: owed, ...told } = entry;
+      const completion = entry.deliveryCompletion;
+      if (!owed) {
+        continue;
+      }
+      if (completion) {
+        const current = await tellOwner(completion, entry, owed, stateDir, context);
+        if (current.state === "delivered") {
+          const messageId = current.platformMessageId;
+          const completed = await executeDeliveryQueueOperation(context, stateDir, {
+            type: "deliveryQueue.completeHeld",
+            input: { queueName, id, expectedEntryJson: entryJson },
+          });
+          if (completed) {
+            emitOutboundAuditTerminals({
+              context: entry,
+              terminals: queuedFailureAuditTerminals(
+                entry,
+                "unknown",
+                uniformOutboundAuditTerminals(heldPayloadCount(entry), {
+                  outcome: "sent",
+                  results: messageId ? [{ channel: entry.channel, messageId }] : [],
+                }),
+              ),
+              startedAt: entry.enqueuedAt,
+              queueId: id,
+            });
+          }
+          continue;
+        }
+      }
+      await executeDeliveryQueueOperation(context, stateDir, {
+        type: "deliveryQueue.replaceHeldEntry",
+        input: {
+          queueName,
+          id,
+          expectedEntryJson: entryJson,
+          entryJson: JSON.stringify(told),
+        },
+      });
+    }
+  };
+  const warn = (error: unknown) =>
+    params.log.warn(`Held delivery owner stays to be told: ${formatErrorMessage(error)}`);
+  try {
+    for (const id of await loadHeldDeliveryIdsOwing("unresolvedOwner", stateDir, context)) {
+      if (params.shouldContinue?.() === false) {
+        return;
+      }
+      await params.withClaim(id, () => tell(id)).catch(warn);
     }
   } catch (error) {
     warn(error);

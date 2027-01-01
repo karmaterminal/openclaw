@@ -289,10 +289,13 @@ export function holdInterruptedDeliverySettlement(
   return changed;
 }
 
-/** Held rows whose hold committed but whose audit has not been handed over yet. */
-export function readHeldDeliveriesOwingAudit(
+export type HeldDeliveryMark = "unresolvedAudit" | "unresolvedOwner";
+
+/** Held rows whose hold committed but which still owe the audit or the owner its result. */
+export function readHeldDeliveriesOwing(
   database: Pick<OpenClawStateDatabase, "db">,
   queueNames: readonly string[],
+  mark: HeldDeliveryMark,
   id?: string,
 ): { queueName: string; entryJson: string }[] {
   let query = getNodeSqliteKysely<DeliveryQueueDatabase>(database.db)
@@ -300,7 +303,7 @@ export function readHeldDeliveriesOwingAudit(
     .select(["queue_name", "entry_json"])
     .where("queue_name", "in", queueNames)
     .where("status", "=", "held")
-    .where("entry_json", "like", '%"unresolvedAudit":%')
+    .where("entry_json", "like", `%"${mark}":%`)
     .orderBy("enqueued_at", "asc")
     .orderBy("id", "asc");
   if (id !== undefined) {
