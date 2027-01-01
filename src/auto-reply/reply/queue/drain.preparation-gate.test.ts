@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDeferred, awaitGateBeforeSettlement } from "../../../../test/helpers/promise.js";
+import { bindIngressLifecycleToReplyOptions } from "../../../channels/message/ingress-drain-lifecycle.js";
 import { createQueueCase } from "../queue.case.test-support.js";
 import {
   createQueueTestRun as createRun,
@@ -136,6 +137,62 @@ describe("queued preparation gate", () => {
       expect(q.calls).toEqual([]);
     },
   );
+
+  it("answers a returned source once after two transient handback failures", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const q = createQueueCase();
+    const started = createDeferred();
+    const replay = createRun({ prompt: "replayed" });
+    const handback = vi.fn(async () => {
+      if (handback.mock.calls.length === 1) {
+        started.resolve();
+      }
+      if (handback.mock.calls.length <= 2) {
+        throw new Error("transient write failure");
+      }
+      expect(q.add(replay)).toBe(true);
+      return true;
+    });
+    const { turnAdoptionLifecycle } = bindIngressLifecycleToReplyOptions({
+      abortSignal: new AbortController().signal,
+      queuedPreparation: {
+        claim: { id: "event", claim: { token: "first-claim" } },
+        needsIsolation: false,
+        markPreparing: async () => true,
+        yieldClaim: handback,
+      },
+      onAdopted: vi.fn(),
+      onAbandoned: vi.fn(),
+      onAdoptionFinalizing: vi.fn(),
+      onDeferred: vi.fn(),
+    });
+    const old = gatedRun(
+      "old",
+      turnAdoptionLifecycle.queuedPreparation!.markPreparing,
+      false,
+      vi.fn(turnAdoptionLifecycle.queuedPreparation!.yieldClaim),
+    ).run;
+    const refused = gatedRun("refused", async () => false).run;
+    try {
+      expect(q.add(old)).toBe(true);
+      expect(q.add(refused)).toBe(true);
+      const firstSettlement = drain(q.key, [old, refused], q.runFollowup);
+      await awaitGateBeforeSettlement(
+        started.promise,
+        firstSettlement,
+        "handback was not attempted",
+      );
+      await vi.runAllTimersAsync();
+      await firstSettlement;
+      await replay.controllerInput!.settlement.promise;
+      expect(handback).toHaveBeenCalledTimes(3);
+      expect(old.turnAdoptionLifecycle?.onAbandoned).not.toHaveBeenCalled();
+      expect(q.calls.map(({ prompt }) => prompt)).toEqual(["replayed"]);
+    } finally {
+      clearFollowupQueue(q.key, "reset");
+      vi.useRealTimers();
+    }
+  });
 
   it("does not dispatch an old claim when its preparation write completes after retirement", async () => {
     const q = createQueueCase();

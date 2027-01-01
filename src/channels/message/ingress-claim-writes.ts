@@ -15,7 +15,7 @@ const INGRESS_CLAIM_WRITE_RETRY_MAX_ATTEMPTS = 8;
 
 export async function retryIngressClaimWrite(params: {
   claim: ChannelIngressQueueClaimRef;
-  label: "tombstone" | "dead-letter" | "release" | "checkpoint";
+  label: "tombstone" | "dead-letter" | "release" | "checkpoint" | "handback";
   write: () => Promise<boolean>;
   falseMeansReclaimed: boolean;
   abortSignal?: AbortSignal;
