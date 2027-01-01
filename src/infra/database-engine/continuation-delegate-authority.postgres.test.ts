@@ -2348,6 +2348,12 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             [MANY],
           ],
         } satisfies Record<string, [string[], "verified" | "asserted", number[]]>;
+        const OWNERS = [
+          "an owner who wrote beside someone else",
+          "an asserted owner who wrote beside someone else",
+          "an asserted owner who wrote twice",
+          "an asserted owner who wrote many times",
+        ] as const;
         const HOW = ["the tool", "a bracket"] as const;
         const KIND = ["timed", "staged"] as const;
         /** The real queue decides who shares a turn; the turn of the first sender delegates. */
@@ -2409,15 +2415,9 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         it.for(
           (["keeps", "loses"] as const).flatMap((access) =>
             (["in the same process", "after a restart"] as const).flatMap((when) =>
-              (access === "keeps"
-                ? (Object.keys(WHO) as Array<keyof typeof WHO>)
-                : ([
-                    "an asserted owner who wrote beside someone else",
-                    "an asserted owner who wrote twice",
-                    "an asserted owner who wrote many times",
-                  ] as const)
-              ).flatMap((who) =>
-                HOW.flatMap((how) => KIND.map((kind) => [who, how, kind, access, when] as const)),
+              (access === "keeps" ? (Object.keys(WHO) as Array<keyof typeof WHO>) : OWNERS).flatMap(
+                (who) =>
+                  HOW.flatMap((how) => KIND.map((kind) => [who, how, kind, access, when] as const)),
               ),
             ),
           ),

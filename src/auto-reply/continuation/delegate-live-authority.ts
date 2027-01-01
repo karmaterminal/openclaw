@@ -4,9 +4,12 @@
  * delegate is refused instead of starting as ordinary work.
  */
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
+import type { QueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 
-type LiveDelegateAuthority = {
+export type LiveDelegateAuthority = {
   signal: AdmittedRunOperatorAuthority["signal"];
+  /** The command owner to look up again at the start: removing one from the config ends no signal. */
+  owner?: QueuedOperatorRecoverySource;
   release?: () => void;
 };
 
@@ -26,6 +29,12 @@ export function retainLiveDelegateAuthority(
 export function isLiveDelegateAuthorityHeld(recordId: string | undefined): boolean {
   const held = recordId === undefined ? undefined : live.get(recordId);
   return held !== undefined && held.signal?.aborted !== true;
+}
+
+export function readLiveDelegateOwner(
+  recordId: string | undefined,
+): QueuedOperatorRecoverySource | undefined {
+  return recordId === undefined ? undefined : live.get(recordId)?.owner;
 }
 
 /** Hand the authority to the record that replaces this one. */

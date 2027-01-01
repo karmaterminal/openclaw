@@ -623,15 +623,12 @@ export async function deliverQueuedPostCompactionDelegate(
         );
       };
       spawnResult =
-        basis === "operator"
-          ? await runUnderQueuedOperatorGrant(params, start)
-          : await runDelegateStart(
-              {
-                requesterSessionKey: params.entry.sessionKey,
-                electedForPerson: basis === "startable-for-person",
-              },
+        basis === "startable"
+          ? await runDelegateStart(
+              { requesterSessionKey: params.entry.sessionKey, electedForPerson: false },
               start,
-            );
+            )
+          : await runUnderQueuedOperatorGrant(params, start);
     } catch (error) {
       if (phase === "authority") {
         if (isRetryableDelegateGrantFailure(error)) {

@@ -13,8 +13,8 @@
  *   - `ordinary`: provably no person was behind it, so it dispatches under the agent's policy;
  *     in a sub-agent's session only its own run or a person's message can prove that;
  *   - `owner-bound`: accepted on a person's authority that only this process can vouch for (a
- *     channel command owner, for one). It dispatches while that authority is held here and is
- *     refused once it is gone; no part of it is saved. A person whose authority came back empty
+ *     channel command owner, for one). It dispatches while that authority is held here, a command
+ *     owner's only if they still are one, and is refused once it is gone; no part of it is saved. A person whose authority came back empty
  *     (revoked, closed, or never bound) is saved like this too, with nothing held.
  *   - `start-only`: accepted in the turn of a person who has access but gave the turn no authority:
  *     their channel only asserts who writes, or the turn answered so many messages that it dropped
@@ -60,7 +60,11 @@ import { isPersonTurnRunning } from "../../sessions/person-turn.js";
 import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
-import { isLiveDelegateAuthorityHeld } from "./delegate-live-authority.js";
+import {
+  isLiveDelegateAuthorityHeld,
+  readLiveDelegateOwner,
+  type LiveDelegateAuthority,
+} from "./delegate-live-authority.js";
 import { POST_COMPACTION_DELEGATE_TTL_MS } from "./post-compaction-staleness.js";
 import { readTurnStartCondition } from "./turn-start-condition.js";
 import type { ContinuationDelegateDispatchGrant, TurnStartCondition } from "./types.js";
@@ -127,7 +131,7 @@ function grantRefused(reason: string, cause?: unknown): Error {
 export type CapturedDelegateDispatchGrant = {
   grant: ContinuationDelegateDispatchGrant;
   /** An owner-bound election's authority, for this process alone; the record's creator holds it. */
-  live?: { signal: AdmittedRunOperatorAuthority["signal"]; release?: () => void };
+  live?: LiveDelegateAuthority;
 };
 
 /** The electing turn's sub-agent run, from memory or the store; none for any other session's. */
@@ -253,6 +257,7 @@ export async function captureContinuationDelegateDispatchGrant(params: {
         ? {
             live: {
               signal: authority.signal,
+              ...(source?.kind === "channel-owner" ? { owner: source } : {}),
               ...(ambient.release ? { release: ambient.release } : {}),
             },
           }
@@ -281,27 +286,30 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
 ): Promise<T> {
   const { grant } = params;
   const basis = readDelegateDispatchBasis(grant);
-  if (
-    basis === "ordinary" ||
-    (basis === "owner-bound" && isLiveDelegateAuthorityHeld(params.recordId))
-  ) {
-    return await runDelegateStart(
+  const isHeld = () => isLiveDelegateAuthorityHeld(params.recordId);
+  const held = basis === "owner-bound" && isHeld();
+  const heldOwner = held ? readLiveDelegateOwner(params.recordId) : undefined;
+  const startWithoutAuthority = () =>
+    runDelegateStart(
       {
         requesterSessionKey: params.ownerSessionKey,
         electedForPerson: basis !== "ordinary",
       },
       run,
     );
+  if (basis === "ordinary" || (held && !heldOwner)) {
+    return await startWithoutAuthority();
   }
   // Claims skip a record with no basis; one that got here anyway is refused like a lost owner.
-  if (!grant || basis === "owner-bound" || basis === "operator-staged") {
+  if (!grant || (basis === "owner-bound" && !held) || basis === "operator-staged") {
     throw new DelegateOwnerAuthorityUnavailableError();
   }
-  const startOnly = readStartOnlyRequester(grant.source);
-  const source = startOnly ?? grant.source;
+  // Whose access is checked, when it only decides the start.
+  const requester = heldOwner ?? readStartOnlyRequester(grant.source);
+  const source = requester ?? grant.source;
   // The notice for a person whose rights the delegate never had names no grant.
   const refusal = (reason: string, cause?: unknown) =>
-    startOnly ? new DelegateOwnerAuthorityUnavailableError() : grantRefused(reason, cause);
+    requester ? new DelegateOwnerAuthorityUnavailableError() : grantRefused(reason, cause);
   if (grant.ownerSessionKey !== params.ownerSessionKey) {
     throw refusal("belongs to another session");
   }
@@ -352,12 +360,12 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
     ) {
       throw refusal("was revoked", new Error("its operator scopes narrowed below the grant"));
     }
-    if (startOnly) {
+    if (requester) {
+      if (held && !isHeld()) {
+        throw refusal("was revoked");
+      }
       // Their access let it start, and gives it nothing.
-      return await runDelegateStart(
-        { requesterSessionKey: params.ownerSessionKey, electedForPerson: true },
-        run,
-      );
+      return await startWithoutAuthority();
     }
     return await runInRestoredOperatorScope({ authority, context, resolveGatewayContext }, run);
   } finally {
