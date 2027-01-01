@@ -60,12 +60,23 @@ import { isFollowupRunAborted, type FollowupRun } from "./types.js";
 
 type AdmissionSessionRebind = { from: string; to: string };
 
-const PREPARATION_WRITE_ATTEMPTS = 3;
-const preparationWriteHolds = new WeakMap<SessionControllerMailbox, AbortController>();
+const PREPARATION_RETRY_INITIAL_MS = 250;
+const PREPARATION_RETRY_MAX_MS = 30_000;
 
-function waitForPreparationRetry(): Promise<void> {
+function waitForPreparationRetry(delayMs: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, 250).unref?.();
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, delayMs);
+    timer.unref?.();
+    signal.addEventListener("abort", done, { once: true });
   });
 }
 
@@ -162,13 +173,6 @@ async function executeClaim(
     releaseSessionControllerClaim(claim);
     return;
   }
-  if (preparationWriteHolds.get(queue) === generation) {
-    deferSessionControllerClaimBeforeExecution(claim);
-    queue.stalled = true;
-    queue.dispatchEnabled = false;
-    releaseSessionControllerClaim(claim);
-    return;
-  }
   const cancellation = createAggregateCancellation(sources);
   const aggregateOwner = resolveAggregateOwner(sources);
   const adopt = async () => {
@@ -201,64 +205,67 @@ async function executeClaim(
   let stalePreparationSource: FollowupRun | undefined;
   try {
     if (sources.some((item) => item.turnAdoptionLifecycle?.queuedPreparation)) {
+      const retrySignal = AbortSignal.any([
+        generation.signal,
+        claim.abortController.signal,
+        getGatewayRestartDrainSignal(),
+      ]);
+      const isSourceCancelled = (item: FollowupRun) =>
+        item.controllerInput?.retirementRequested || isFollowupRunAborted(item);
       const isCurrent = (item: FollowupRun) =>
         queue.claim === claim &&
         queue.abortController === generation &&
-        !generation.signal.aborted &&
-        !claim.abortController.signal.aborted &&
+        !retrySignal.aborted &&
         !claim.releaseRequested &&
         item.controllerInput?.claim === claim &&
-        !item.controllerInput.retirementRequested &&
-        !isFollowupRunAborted(item);
+        !isSourceCancelled(item);
+      const deferPreparation = () => {
+        // A source cancellation can also abort the enclosing claim. Only the
+        // cancelled source is ineligible for retry, not its batch neighbours.
+        refusedPreparationSource = sources.find(isSourceCancelled);
+        deferSessionControllerClaimBeforeExecution(claim);
+      };
       for (const item of sources) {
         const preparation = item.turnAdoptionLifecycle?.queuedPreparation;
         if (!isCurrent(item)) {
-          refusedPreparationSource = item;
-          deferSessionControllerClaimBeforeExecution(claim);
+          deferPreparation();
           return;
         }
-        if (preparation) {
-          for (let attempt = 1; attempt <= PREPARATION_WRITE_ATTEMPTS; attempt += 1) {
-            refusedPreparationSource = item;
-            if (!isCurrent(item)) {
-              deferSessionControllerClaimBeforeExecution(claim);
+        if (!preparation) {
+          continue;
+        }
+        let delayMs = PREPARATION_RETRY_INITIAL_MS;
+        for (let attempt = 1; isCurrent(item); attempt += 1) {
+          try {
+            if (!(await preparation.markPreparing())) {
+              stalePreparationSource = item;
+              deferPreparation();
               return;
             }
-            try {
-              if (!(await preparation.markPreparing())) {
-                stalePreparationSource = item;
-                deferSessionControllerClaimBeforeExecution(claim);
-                return;
-              }
-              refusedPreparationSource = undefined;
+            break;
+          } catch (error) {
+            if (!isCurrent(item)) {
               break;
-            } catch (error) {
-              if (attempt < PREPARATION_WRITE_ATTEMPTS) {
-                await waitForPreparationRetry();
-                continue;
-              }
-              // The old claim's durable state is uncertain. A per-source handback
-              // cannot preserve FIFO against new arrivals or an early re-claim.
-              // Keep the mailbox fenced until an ordered ingress handoff exists.
-              refusedPreparationSource = undefined;
-              if (isCurrent(item)) {
-                preparationWriteHolds.set(queue, generation);
-                waitForFreshKick = true;
-                diagnosticLogger.warn("Queued source preparation failed; holding conversation", {
+            }
+            if (attempt === 3) {
+              diagnosticLogger.warn(
+                "Queued source preparation failed; retrying with conversation held",
+                {
                   eventId: preparation.eventId,
                   attempts: attempt,
                   error: String(error),
-                });
-              }
-              deferSessionControllerClaimBeforeExecution(claim);
-              return;
+                },
+              );
             }
+            // Keep the original claim: yielding individual rows here can let a
+            // follower run before the earlier sources are reclaimed.
+            await waitForPreparationRetry(delayMs, retrySignal);
+            delayMs = Math.min(delayMs * 2, PREPARATION_RETRY_MAX_MS);
           }
         }
       }
-      refusedPreparationSource = sources.find((item) => !isCurrent(item));
-      if (refusedPreparationSource) {
-        deferSessionControllerClaimBeforeExecution(claim);
+      if (sources.some((item) => !isCurrent(item))) {
+        deferPreparation();
         return;
       }
     }
@@ -355,6 +362,7 @@ async function executeClaim(
         ? sources.filter(
             (item) =>
               item !== refusedPreparationSource &&
+              item !== stalePreparationSource &&
               !isFollowupRunAborted(item) &&
               !item.controllerInput?.retirementRequested &&
               (adoptionFailure === undefined || !item.controllerInput?.custody.adopted) &&
