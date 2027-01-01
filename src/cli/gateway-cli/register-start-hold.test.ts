@@ -45,13 +45,20 @@ describe("gateway start-hold", () => {
   });
 
   it.each([
-    { name: "closed", record: closed, code: 0, state: "closed" },
+    {
+      name: "closed",
+      record: closed,
+      code: 0,
+      state: "closed",
+      says: `The record at $FILE is closed with id update-1.`,
+    },
     {
       name: "closed with the expected ID",
       record: closed,
       expectId: "update-1",
       code: 0,
       state: "closed",
+      says: `The record at $FILE is closed and matches update-1.`,
     },
     {
       name: "closed with another ID",
@@ -59,6 +66,7 @@ describe("gateway start-hold", () => {
       expectId: "update-2",
       code: 1,
       state: "closed",
+      says: `The record at $FILE is closed with id update-1, not "update-2".`,
     },
     {
       name: "closed with an empty expected ID",
@@ -66,22 +74,24 @@ describe("gateway start-hold", () => {
       expectId: "",
       code: 1,
       state: "closed",
+      says: `The record at $FILE is closed with id update-1, not "".`,
     },
-    { name: "open", record: open, code: 1, state: "open" },
+    { name: "open", record: open, code: 1, state: "open", says: `The record at $FILE is open.` },
     {
       name: "open with the expected ID",
       record: open,
       expectId: "update-1",
       code: 1,
       state: "open",
+      says: `The record at $FILE is open.`,
     },
-    { name: "missing", code: 1, state: "absent" },
+    { name: "missing", code: 1, state: "absent", says: `There is no record at $FILE.` },
     {
       name: "missing, but named by the variable",
       named: true,
       code: 1,
       state: "unusable",
-      reason: "is missing",
+      says: `The record at $FILE cannot be used: the record named by OPENCLAW_START_HOLD_FILE is missing.`,
     },
     {
       name: "closed and named by the variable",
@@ -89,6 +99,7 @@ describe("gateway start-hold", () => {
       named: true,
       code: 0,
       state: "closed",
+      says: `The record at $FILE is closed with id update-1.`,
     },
     {
       name: "a link",
@@ -96,25 +107,25 @@ describe("gateway start-hold", () => {
       link: true,
       code: 1,
       state: "unusable",
-      reason: "cannot be read",
+      says: `The record at $FILE cannot be used: the record cannot be read (ELOOP).`,
     },
     {
       name: "too large",
       record: closed + " ".repeat(5_000),
       code: 1,
       state: "unusable",
-      reason: "not a small regular file",
+      says: `The record at $FILE cannot be used: the record is not a small regular file.`,
     },
     {
       name: "broken JSON",
       record: '{"version":1,"state":"cl',
       code: 1,
       state: "unusable",
-      reason: "not valid",
+      says: `The record at $FILE cannot be used: the record is not valid.`,
     },
   ])(
-    "says what the real start does when the record is $name",
-    async ({ record, named, link, expectId, code, state, reason }) => {
+    "says what the record is, and a start obeys it, when it is $name",
+    async ({ record, named, link, expectId, code, state, says }) => {
       await withTempDir("openclaw-start-hold-cli-", async (dir) => {
         const file = path.join(dir, named ? "elsewhere.json" : "gateway-start-hold.json");
         if (record !== undefined) {
@@ -140,23 +151,29 @@ describe("gateway start-hold", () => {
         await run("--json");
         await run();
         expect(exit.mock.calls).toEqual(code === 0 ? [] : [[code], [code]]);
-        const result = json.mock.calls[0]?.[0] as { held: boolean; id?: string; summary: string };
+        const summary = says.replace("$FILE", file);
+        const result = json.mock.calls[0]?.[0];
         expect(result).toMatchObject({
           ok: code === 0,
           path: file,
           pathFromEnv: named === true,
           state,
-          ...(reason ? { reason: expect.stringContaining(reason) } : {}),
+          summary,
         });
-        expect(result.id).toBe(state === "closed" || state === "open" ? "update-1" : undefined);
-        const output = text.mock.calls.flat().join("\n");
-        expect(output).toContain(file);
-        expect(output).toContain(`State: ${state}`);
-        expect(output).toContain(result.summary);
+        expect(result).not.toHaveProperty("held");
+        expect((result as { id?: string }).id).toBe(
+          state === "closed" || state === "open" ? "update-1" : undefined,
+        );
+        expect(text.mock.calls.flat()).toEqual([
+          summary,
+          named
+            ? "OPENCLAW_START_HOLD_FILE names this path."
+            : "This is the default path: OPENCLAW_START_HOLD_FILE is not set.",
+        ]);
         expect(snapshot(dir)).toEqual(before);
 
         applyGatewayStartHold();
-        expect(Boolean(getGatewayStartHold())).toBe(result.held);
+        expect(Boolean(getGatewayStartHold())).toBe(state === "closed" || state === "unusable");
       });
     },
   );

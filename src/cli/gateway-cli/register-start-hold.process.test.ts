@@ -20,6 +20,8 @@ const tempDirs = useAutoCleanupTempDirTracker(afterAll);
 const entry = fileURLToPath(resolveRuntimeWorkerUrl(cliRecoveryEntrypoints.cli));
 const source = /\.[cm]?ts$/u.test(entry);
 const runtimeParent = fs.realpathSync(tempDirs.make("start-hold-runtime-"));
+// Modules run from source, without the built plugins beside them.
+const sourceRuntimeRoot = createSourceRuntime(fs.realpathSync(tempDirs.make("start-hold-source-")));
 const runtimeRoot = source
   ? createSourceRuntime(runtimeParent)
   : createBuiltRuntime(runtimeParent, path.dirname(entry));
@@ -134,7 +136,9 @@ describe("installed gateway start-hold", () => {
       const text = await startHold(env, ["--expect-id", "other"]);
       expect(snapshot(home)).toEqual(before);
       expect(text, text.stderr).toMatchObject({ code: 1, signal: null });
-      expect(text.stdout).toContain(`Record: ${record} (default place)`);
+      expect(text.stdout).toContain(
+        `The record at ${record} is closed with id default, not "other".\nThis is the default path`,
+      );
 
       const wrong = await startHold({ ...env, OPENCLAW_LOG_LEVEL: "wrong" }, ["--no-such-flag"]);
       expect(wrong.code).toBe(1);
@@ -198,16 +202,16 @@ describe("which record a real start reads, beside the command", () => {
       const { stdout } = await runIsolatedModuleScript(
         { ...env, ...inherited },
         `
-        const { applyGatewayStartHold, inspectNextGatewayStart } = await import("./src/infra/gateway-start-hold.ts");
+        const { applyGatewayStartHold, inspectGatewayStartRecord } = await import("./src/infra/gateway-start-hold.ts");
         const { getGatewayStartHold } = await import("./src/process/gateway-work-admission.ts");
         const { selectGatewayRunEnvironment } = await import("./src/cli/gateway-cli/pre-bootstrap.ts");
         const { defaultRuntime } = await import("./src/runtime.ts");
-        const command = inspectNextGatewayStart().id;
+        const command = inspectGatewayStartRecord().id;
         await selectGatewayRunEnvironment({ opts: {}, runtime: defaultRuntime });
         applyGatewayStartHold();
         process.stdout.write("__RESULT__" + JSON.stringify({ command, start: getGatewayStartHold()?.id }));
       `,
-        { runtimeRoot, timeoutMs: CHILD_TIMEOUT_MS },
+        { runtimeRoot: sourceRuntimeRoot, timeoutMs: CHILD_TIMEOUT_MS },
       );
       const result = JSON.parse(stdout.split("__RESULT__")[1]!);
       expect(result).toEqual({ command, start });

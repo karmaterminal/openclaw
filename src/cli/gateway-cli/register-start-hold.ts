@@ -6,49 +6,48 @@ import { gatewayAction } from "./gateway-action.js";
 export function addGatewayStartHoldCommand(gateway: Command): void {
   gateway
     .command("start-hold")
-    .description("Show whether a Gateway start with these environment values stays on hold")
-    .option("--expect-id <id>", "Fail unless this ID holds the start")
+    .description("Read the Gateway start record and check that it is closed")
+    .option("--expect-id <id>", "Fail unless the record has this ID")
     .option("--json", "Output JSON", false)
     .action(
       gatewayAction(async (opts: { expectId?: string; json?: boolean }) => {
-        const { inspectNextGatewayStart } = await import("../../infra/gateway-start-hold.js");
-        const next = inspectNextGatewayStart();
-        const closedId = next.state === "closed" ? next.id : undefined;
-        const ok =
-          closedId !== undefined && (opts.expectId === undefined || opts.expectId === closedId);
-        const wrongId = closedId !== undefined && !ok;
-        const summary = !next.held
-          ? "A start with exactly these environment values is not on hold: it lets work through."
-          : closedId === undefined
-            ? "A start with exactly these environment values stays on hold, but no ID can open it until the record is repaired."
-            : wrongId
-              ? "A start with exactly these environment values stays on hold, but for a different ID than expected."
-              : "A start with exactly these environment values stays on hold until it is opened with this ID.";
+        const { inspectGatewayStartRecord } = await import("../../infra/gateway-start-hold.js");
+        const record = inspectGatewayStartRecord();
+        const matches =
+          record.state === "closed" && (opts.expectId === undefined || opts.expectId === record.id);
+        const at = `The record at ${record.path}`;
+        let summary: string;
+        if (record.state === "absent") {
+          summary = `There is no record at ${record.path}.`;
+        } else if (record.state === "unusable") {
+          summary = `${at} cannot be used: ${record.reason}.`;
+        } else if (record.state === "open") {
+          summary = `${at} is open.`;
+        } else if (opts.expectId === undefined) {
+          summary = `${at} is closed with id ${record.id}.`;
+        } else {
+          summary = matches
+            ? `${at} is closed and matches ${record.id}.`
+            : `${at} is closed with id ${record.id}, not ${JSON.stringify(opts.expectId)}.`;
+        }
         if (opts.json) {
           defaultRuntime.writeJson({
-            ok,
-            ...next,
+            ok: matches,
+            ...record,
             ...(opts.expectId === undefined ? {} : { expectedId: opts.expectId }),
             summary,
           });
         } else {
+          defaultRuntime.writeStdout(terminalText`${summary}`);
           defaultRuntime.writeStdout(
-            terminalText`Record: ${next.path} (${next.pathFromEnv ? "named by OPENCLAW_START_HOLD_FILE" : "default place"})`,
+            record.pathFromEnv
+              ? "OPENCLAW_START_HOLD_FILE names this path."
+              : "This is the default path: OPENCLAW_START_HOLD_FILE is not set.",
           );
-          defaultRuntime.writeStdout(
-            `State: ${next.state}${next.state === "unusable" ? ` (${next.reason})` : ""}`,
-          );
-          if ("id" in next) {
-            defaultRuntime.writeStdout(`ID: ${next.id}`);
-          }
-          if (opts.expectId !== undefined) {
-            defaultRuntime.writeStdout(terminalText`Expected ID: ${opts.expectId}`);
-          }
-          defaultRuntime.writeStdout(summary);
         }
-        if (!ok) {
+        if (!matches) {
           defaultRuntime.exit(1);
         }
-      }, "Gateway start hold check failed"),
+      }, "Gateway start record check failed"),
     );
 }

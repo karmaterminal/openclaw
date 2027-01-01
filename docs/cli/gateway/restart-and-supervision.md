@@ -200,32 +200,37 @@ saved settings.
 
 ## `gateway start-hold`
 
-Check what a Gateway start would do with the [start record](/cli/gateway/query#start-a-gateway-on-hold):
+Read the [start record](/cli/gateway/query#start-a-gateway-on-hold) and check that it is closed:
 
 ```bash
 openclaw gateway start-hold --expect-id update-1
 ```
 
-| Flag               | Default | Description                            |
-| ------------------ | ------- | -------------------------------------- |
-| `--expect-id <id>` | none    | Fail unless this `id` holds the start. |
-| `--json`           | off     | Print JSON.                            |
+| Flag               | Default | Description                           |
+| ------------------ | ------- | ------------------------------------- |
+| `--expect-id <id>` | none    | Fail unless the record has this `id`. |
+| `--json`           | off     | Print JSON.                           |
 
-It prints the path, whether `OPENCLAW_START_HOLD_FILE` named it, the state (`closed`,
-`open`, `absent`, or `unusable` with the reason), the `id`, and what such a start does.
+It says what the record is, for example `The record at <path> is closed and matches update-1.`,
+and whether `OPENCLAW_START_HOLD_FILE` names the path. The exit code is `0` only if the record
+is valid and `closed` and, with `--expect-id`, has that `id`. Otherwise it is `1`.
 
-The exit code is `0` only if a valid `closed` record holds the start and, with
-`--expect-id`, its `id` matches. Every other result exits with `1`. That includes an
-unusable record: it holds the start too, but no `id` can open it.
+A start that uses this record does the following:
 
-The command reads the file, not the running process. It gives the same answer while the
-Gateway runs or is stopped, and it cannot tell whether a running Gateway is on hold now.
-It changes nothing, and needs no valid config.
+| `state`    | Start                                                                             |
+| ---------- | --------------------------------------------------------------------------------- |
+| `closed`   | Stays on hold until `gateway resume <id>`.                                        |
+| `open`     | Lets work through.                                                                |
+| `absent`   | Lets work through.                                                                |
+| `unusable` | Stays on hold, and no `id` can open it: a broken record, or none at a named path. |
 
-It answers only for the environment you run it with, and writes no log file. Run it as the
-Gateway's account, with the same `OPENCLAW_STATE_DIR` and `OPENCLAW_START_HOLD_FILE` as
-the Gateway service. It reads no `.env` file, config, or service definition, so a real start
-can still use another record if one of these changes those two variables:
+The command changes nothing, writes no log file, and needs no valid config. It does not ask
+the running Gateway, so it cannot tell whether that one is on hold now.
+
+It uses only the environment you run it with. Run it as the Gateway's account, with the same
+`OPENCLAW_STATE_DIR` and `OPENCLAW_START_HOLD_FILE` as the Gateway service. It reads no `.env`
+file, config, or service definition, so a real start can still use another record if one of
+these changes those two variables:
 
 - the `.env` file in the state directory, or `~/.config/openclaw/gateway.env`;
 - a variable that the systemd service manages from `.env`: the start replaces an inherited

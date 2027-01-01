@@ -95,29 +95,26 @@ export function applyGatewayStartHold(env: NodeJS.ProcessEnv = process.env): voi
   });
 }
 
-type NextGatewayStart = { path: string; pathFromEnv: boolean } & (
-  | { state: "closed"; held: true; id: string }
-  | { state: "open"; held: false; id: string }
-  | { state: "absent"; held: false }
-  | { state: "unusable"; held: true; reason: string }
+type GatewayStartRecord = { path: string; pathFromEnv: boolean } & (
+  | { state: "closed" | "open"; id: string }
+  | { state: "absent" }
+  | { state: "unusable"; reason: string }
 );
 
-/** Says what applyGatewayStartHold would do in a new process with this environment. Only reads. */
-export function inspectNextGatewayStart(env: NodeJS.ProcessEnv = process.env): NextGatewayStart {
+/** Reads the record that applyGatewayStartHold would use with this environment. Changes nothing. */
+export function inspectGatewayStartRecord(
+  env: NodeJS.ProcessEnv = process.env,
+): GatewayStartRecord {
   const pathFromEnv = Boolean(env[START_HOLD_FILE_ENV]?.trim());
   const file = resolveGatewayStartHoldPath(env);
   const source = { path: file, pathFromEnv };
   const read = readStartHold(file, pathFromEnv);
-  if (read.status === "absent") {
-    return { ...source, state: "absent", held: false };
+  if (read.status === "record") {
+    return { ...source, state: read.record.state, id: read.record.id };
   }
-  if (read.status === "unusable") {
-    return { ...source, state: "unusable", held: true, reason: read.reason };
-  }
-  const { state, id } = read.record;
-  return state === "open"
-    ? { ...source, state, held: false, id }
-    : { ...source, state, held: true, id };
+  return read.status === "absent"
+    ? { ...source, state: "absent" }
+    : { ...source, state: "unusable", reason: read.reason };
 }
 
 function syncDirectory(directory: string): void {
