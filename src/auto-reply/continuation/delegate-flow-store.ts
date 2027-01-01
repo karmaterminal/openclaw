@@ -484,6 +484,8 @@ type CreateDelegateRecordParams = {
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
   electingOperatorProfileId?: string;
+  /** Whether the electing turn is a person's own; asked of the running turn when absent. */
+  electedInPersonTurn?: boolean;
   recordId?: string;
   /** The record this one replaces: it keeps what that one was accepted under, known or not. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
@@ -504,6 +506,7 @@ export async function createDelegateRecord(
         controller: params.controller,
         electingOperatorAuthority: params.electingOperatorAuthority,
         electingOperatorProfileId: params.electingOperatorProfileId,
+        electedInPersonTurn: params.electedInPersonTurn,
         ...(params.delegate.originRunId ? { originRunId: params.delegate.originRunId } : {}),
       });
   const recordId = params.recordId ?? newContinuationRecordId();

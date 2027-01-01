@@ -33,6 +33,7 @@ import { runWithMainThreadTaskStep } from "../../infra/main-thread-stall.js";
 import { PluginRuntimeCloseCompletedError } from "../../plugins/runtime-close-error.js";
 import { bindGatewayContextResolver } from "../../plugins/runtime/gateway-request-scope.js";
 import { retainGatewayRootWorkAdmissionContinuation } from "../../process/gateway-work-admission.js";
+import { trackPersonTurn } from "../../sessions/person-turn.js";
 import { withSessionTurn } from "../../sessions/session-controller.admission.js";
 import { runWithSessionControllerCleanup } from "../../sessions/session-controller.cleanup-context.js";
 import { withSessionControllerSource } from "../../sessions/session-controller.context.js";
@@ -55,6 +56,7 @@ import { resolveSessionRuntimeCwd } from "../server-methods/agent-session-reset.
 import { resolveChatSendCallerContext } from "../server-methods/gateway-client-identity.js";
 import { emitSessionsChanged } from "../server-methods/session-change-event.js";
 import { prepareSessionWorkspaceForRun } from "../server-methods/session-create-project.js";
+import { resolveGatewayInputParticipant } from "../session-input-participant.js";
 import { reactivateCompletedSubagentSession } from "../session-subagent-reactivation.js";
 import { prepareGatewaySkillAuthoring } from "../skill-library-authoring.js";
 import { captureGatewayUiCommandTarget } from "../ui-command-target.js";
@@ -208,7 +210,9 @@ async function executeAgentRun(
     const turnStorage = diagnostics.incognito ? getSessionActorStorageBinding({}) : undefined;
     let mediaCleanup: Promise<void> | undefined;
     let executionFailure: unknown;
+    let endPersonTurn = () => {};
     const cleanupAdmittedRun = async (failure = executionFailure) => {
+      endPersonTurn();
       const refsToDiscard = unpersistedOffloadedRefs;
       unpersistedOffloadedRefs = [];
       try {
@@ -482,6 +486,9 @@ async function executeAgentRun(
         finalizePreparedAgentRunUserTurn(prepared.userTurn);
         const borrow = createPreparedModelRuntimeSnapshotBorrow(preparedModelRuntimeLease.snapshot);
         snapshotBorrow = borrow;
+        const signedInPerson =
+          resolveGatewayInputParticipant(params.client, params.inputProvenance)?.type === "profile";
+        endPersonTurn = trackPersonTurn(params.runId, signedInPerson ? {} : undefined);
         await dispatchAdmittedAgentRun(
           withAgentRunDispatchExecutionIdentity(
             {

@@ -11,6 +11,7 @@
  * Every new record says under what it was accepted, in the same stored value:
  *   - a Gateway operator's source: restored as above;
  *   - `ordinary`: provably no person was behind it, so it dispatches under the agent's policy;
+ *     in a sub-agent's session only its own run or a person's message can prove that;
  *   - `owner-bound`: accepted on a person's authority that only this process can vouch for (a
  *     channel command owner, for one). It dispatches while that authority is held here and is
  *     refused once it is gone; no part of it is saved. A person whose authority came back empty
@@ -26,9 +27,16 @@
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
+import { getSubagentRunsSnapshotForChildSession } from "../../agents/subagents/registry/subagent-registry-state.js";
+import type { SubagentRunRecord } from "../../agents/subagents/registry/subagent-registry.types.js";
+import {
+  isSubagentOwnRun,
+  isSubagentRunOrdinary,
+} from "../../agents/subagents/registry/subagent-run-person.js";
 import {
   captureAmbientGatewayOperatorAuthority,
   isGatewayOwnInvocation,
+  runDelegateStart,
 } from "../../gateway/operator-invocation-authority.js";
 import { decodeQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.codec.js";
 import { captureQueuedOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
@@ -38,6 +46,8 @@ import { GatewayDispatchUnavailableError } from "../../infra/restart-recovery-er
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { getPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
+import { isPersonTurnRunning } from "../../sessions/person-turn.js";
+import { isSubagentSessionKey } from "../../sessions/session-key-utils.js";
 import { roleScopesAllow } from "../../shared/operator-scope-compat.js";
 import { runInRestoredOperatorScope } from "./continuation-operator-scope.js";
 import { isLiveDelegateAuthorityHeld } from "./delegate-live-authority.js";
@@ -106,6 +116,21 @@ export type CapturedDelegateDispatchGrant = {
   live?: { signal: AdmittedRunOperatorAuthority["signal"]; release?: () => void };
 };
 
+/** The electing turn's sub-agent run, from memory or the store; none for any other session's. */
+async function readElectingSubagentRun(
+  ownerSessionKey: string,
+  originRunId: string | undefined,
+): Promise<SubagentRunRecord | undefined> {
+  const resident = originRunId ? subagentRuns.get(originRunId) : undefined;
+  if (resident || !originRunId || !isSubagentSessionKey(ownerSessionKey)) {
+    return resident;
+  }
+  const runs = await getSubagentRunsSnapshotForChildSession(subagentRuns, ownerSessionKey);
+  return (
+    runs.get(originRunId) ?? [...runs.values()].find((run) => isSubagentOwnRun(run, originRunId))
+  );
+}
+
 /**
  * What the electing run lets this delegate start under. A run's admitted authority outlives its
  * request's connection, so callers outside a tool pass it explicitly.
@@ -117,6 +142,8 @@ export async function captureContinuationDelegateDispatchGrant(params: {
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
   /** The person the electing run was admitted for, whether or not their authority is still there. */
   electingOperatorProfileId?: string;
+  /** Whether the electing turn is a person's own; asked of the running turn when absent. */
+  electedInPersonTurn?: boolean;
   /** The electing run; a finished child answers for its requester when no authority is live. */
   originRunId?: string;
 }): Promise<CapturedDelegateDispatchGrant> {
@@ -137,13 +164,31 @@ export async function captureContinuationDelegateDispatchGrant(params: {
       });
   let held = false;
   try {
-    const { authority } = ambient;
+    const personTurn = params.electedInPersonTurn ?? isPersonTurnRunning(params.originRunId);
+    // A person's message in a sub-agent's session is judged by its sender, as in any session, and
+    // not by whoever launched the sub-agent.
+    const run = personTurn
+      ? undefined
+      : await readElectingSubagentRun(params.ownerSessionKey, params.originRunId);
+    const own =
+      run?.childSessionKey === params.ownerSessionKey && isSubagentOwnRun(run, params.originRunId)
+        ? run
+        : undefined;
+    // Any other later turn there (a timer, a wake, a relayed message, an unknown trigger) has no
+    // grant to delegate with. What it runs on only says whose session it is.
+    const ungranted =
+      !personTurn && !own && (run !== undefined || isSubagentSessionKey(params.ownerSessionKey));
+    const authority = ungranted ? undefined : ambient.authority;
     const source = authority
       ? captureQueuedOperatorRecoverySource(authority)
-      : params.originRunId
-        ? subagentRuns.get(params.originRunId)?.requesterOperatorSource
-        : undefined;
-    if (!source && !params.electingOperatorProfileId && isGatewayOwnInvocation()) {
+      : own?.requesterOperatorSource;
+    if (
+      !source &&
+      !ungranted &&
+      !params.electingOperatorProfileId &&
+      isGatewayOwnInvocation() &&
+      (!own || isSubagentRunOrdinary(own))
+    ) {
       return { grant: mark("ordinary") };
     }
     if (source?.kind === "gateway") {
@@ -202,11 +247,18 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
 ): Promise<T> {
   const { grant } = params;
   const basis = readDelegateDispatchBasis(grant);
-  if (basis === "ordinary" || basis === "operator-staged") {
-    return await run();
-  }
-  if (basis === "owner-bound" && isLiveDelegateAuthorityHeld(params.recordId)) {
-    return await run();
+  if (
+    basis === "ordinary" ||
+    basis === "operator-staged" ||
+    (basis === "owner-bound" && isLiveDelegateAuthorityHeld(params.recordId))
+  ) {
+    return await runDelegateStart(
+      {
+        requesterSessionKey: params.ownerSessionKey,
+        electedForPerson: basis !== "ordinary",
+      },
+      run,
+    );
   }
   // Claims skip a record with no basis; one that got here anyway is refused like a lost owner.
   if (!grant || basis === "owner-bound") {

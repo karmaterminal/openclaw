@@ -185,6 +185,10 @@ export type SubagentRunRecord = Omit<
   retireAfterSettle?: true;
   requesterOrigin?: DeliveryContext;
   requesterOperatorSource?: QueuedOperatorRecoverySource;
+  /** A person may be behind this run, but no authority of theirs could be captured at launch. */
+  requesterAuthorityMissing?: true;
+  /** A later turn took over the finished run; its trigger decides, not whoever launched the run. */
+  isFollowUpTurn?: true;
   progressOrigin?: SubagentProgressOrigin;
   requesterDisplayKey: string;
   task: string;

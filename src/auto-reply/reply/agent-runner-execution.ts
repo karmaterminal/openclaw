@@ -45,6 +45,7 @@ import {
   internalTurnRunProjection,
   readHiddenWakeSource,
 } from "../../sessions/input-provenance.js";
+import { trackPersonTurn } from "../../sessions/person-turn.js";
 import { turnInputRecorders } from "../../sessions/reply-operation-steered-input.js";
 import { markReplyOperationExecutionStarted } from "../../sessions/session-controller.js";
 import {
@@ -98,6 +99,7 @@ import { prepareReplySubagentContinuation } from "./agent-runner-subagent.js";
 import { createAgentTurnTimingTracker } from "./agent-runner-turn-timing.js";
 import { shouldNotifyUserAboutCompaction } from "./compaction-notice.js";
 import { type CurrentTurnImages, resolveCurrentTurnImages } from "./current-turn-images.js";
+import { readFollowupPersonTurn } from "./followup-person-turn.js";
 import type { FollowupRun } from "./queue.js";
 import { resolveReplyFailureVisibility, type DirectBlockDelivery } from "./reply-delivery.js";
 import { createReplyMediaContext, type ReplyMediaContext } from "./reply-media-paths.js";
@@ -838,7 +840,12 @@ export async function executeAgentTurn(params: AgentTurnParams): Promise<AgentTu
   const runId = params.opts?.runId ?? crypto.randomUUID();
   const executionParams =
     params.opts?.runId === runId ? params : { ...params, opts: { ...params.opts, runId } };
-  return await runAgentTurnWithOutcome(executionParams, runId, () =>
-    executeAgentTurnOutcome(executionParams, runId),
-  );
+  const endPersonTurn = trackPersonTurn(runId, readFollowupPersonTurn(params.followupRun));
+  try {
+    return await runAgentTurnWithOutcome(executionParams, runId, () =>
+      executeAgentTurnOutcome(executionParams, runId),
+    );
+  } finally {
+    endPersonTurn();
+  }
 }

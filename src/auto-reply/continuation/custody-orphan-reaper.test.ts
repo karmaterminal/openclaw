@@ -105,11 +105,13 @@ import {
   readCustodyRecordForTest,
   useContinuationCustodyTestState,
 } from "./custody/custody.test-support.js";
+import { CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import {
   armDelegateDispatchHedge,
   hasDelegateDispatchHedge,
   resetDelegateDispatchHedgesForTests,
 } from "./delegate-dispatch-hedge.js";
+import { seedFinishedSubagentRun } from "./delegate-dispatch.test-support.js";
 import { createDelegateRecord } from "./delegate-flow-store.js";
 import { markPendingDelegateFailed } from "./delegate-store.js";
 import { captureContinuationQueueContext } from "./queue-context.js";
@@ -136,6 +138,12 @@ const THROWING_SUBAGENT = "agent:main:subagent:orphan-reaper-throwing";
 useContinuationCustodyTestState();
 
 const seededRunIds: string[] = [];
+
+/** What was accepted in a sub-agent's own run keeps its decision, with or without that run. */
+const OWN_RUN_AT_PICKUP = [
+  ["its run still saved", true],
+  ["its run removed since", false],
+] as const;
 
 beforeEach(() => {
   setRuntimeConfigSnapshot(CONFIG);
@@ -189,6 +197,7 @@ async function queueDelegate(params: {
   createdAt: number;
   delayMs?: number;
   task?: string;
+  originRunId?: string;
 }) {
   return await createDelegateRecord({
     ownerKey: params.owner,
@@ -196,6 +205,7 @@ async function queueDelegate(params: {
     delegate: {
       task: params.task ?? "summarize the overnight logs",
       ...(params.delayMs !== undefined ? { delayMs: params.delayMs } : {}),
+      ...(params.originRunId ? { originRunId: params.originRunId } : {}),
     },
     phase: "Queued for continuation dispatch",
     now: params.createdAt,
@@ -220,7 +230,7 @@ async function stagePostCompaction(params: { owner: string; createdAt: number })
  * Reaped notices a session has been given, by identity: a durable row and the
  * in-memory event that fast-paths it (carrying the row's ack id) are one notice.
  */
-async function noticesFor(sessionKey: string): Promise<string[]> {
+async function noticesFor(sessionKey: string, tag = REAPED_NOTICE): Promise<string[]> {
   const notices = new Map<string, string>();
   for (const entry of await loadPendingSessionDeliveries(captureContinuationQueueContext())) {
     if (entry.sessionKey === sessionKey && entry.kind === "systemEvent") {
@@ -230,7 +240,7 @@ async function noticesFor(sessionKey: string): Promise<string[]> {
   for (const event of peekSystemEventEntries(sessionKey)) {
     notices.set(event.sessionDeliveryAckId ?? event.id ?? event.text, event.text);
   }
-  return [...notices.values()].filter((text) => text.includes(REAPED_NOTICE));
+  return [...notices.values()].filter((text) => text.includes(tag));
 }
 
 async function announceNonChainChild(): Promise<void> {
@@ -368,7 +378,41 @@ describe("orphaned continuation custody is terminalized", () => {
     expect(tools.map((tool) => tool.name)).not.toContain("continue_delegate");
   });
 
-  it("6a: a live non-chain subagent's delayed delegate dispatches at its due time through the hedge", async () => {
+  it.each(OWN_RUN_AT_PICKUP)(
+    "6a: a live non-chain subagent's delayed delegate dispatches at its due time through the hedge (%s)",
+    async (_run, runSaved) => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      await seedSession(PARENT);
+      await seedSession(NON_CHAIN_CHILD, { spawnedBy: PARENT, status: "done" });
+      const originRunId = seedFinishedSubagentRun(NON_CHAIN_CHILD);
+      const record = await queueDelegate({
+        originRunId,
+        owner: NON_CHAIN_CHILD,
+        createdAt: Date.now(),
+        delayMs: 10 * 60 * 1000,
+      });
+      if (!runSaved) {
+        subagentRuns.delete(originRunId);
+      }
+
+      await announceNonChainChild();
+
+      expect((await readCustodyRecordForTest(record.recordId))?.status).toBe("queued");
+      expect(hasDelegateDispatchHedge(NON_CHAIN_CHILD)).toBe(true);
+      expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+
+      await advanceAndSettleHedges(10 * 60 * 1000);
+
+      expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+      expect(spawnSubagentDirectMock.mock.calls[0]?.[0]).toMatchObject({
+        task: expect.stringContaining("summarize the overnight logs"),
+      });
+      expect((await readCustodyRecordForTest(record.recordId))?.status).toBe("succeeded");
+      expect(await noticesFor(PARENT)).toHaveLength(0);
+    },
+  );
+
+  it("6a: a delayed delegate of a subagent whose run was not known is refused at its due time", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     await seedSession(PARENT);
     await seedSession(NON_CHAIN_CHILD, { spawnedBy: PARENT, status: "done" });
@@ -386,11 +430,16 @@ describe("orphaned continuation custody is terminalized", () => {
 
     await advanceAndSettleHedges(10 * 60 * 1000);
 
-    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
-    expect(spawnSubagentDirectMock.mock.calls[0]?.[0]).toMatchObject({
-      task: expect.stringContaining("summarize the overnight logs"),
-    });
-    expect((await readCustodyRecordForTest(record.recordId))?.status).toBe("succeeded");
+    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+    await vi.waitFor(async () =>
+      expect(await readCustodyRecordForTest(record.recordId)).toMatchObject({
+        status: "failed",
+        failureReason: "owner-authority-unavailable",
+      }),
+    );
+    expect(
+      await noticesFor(NON_CHAIN_CHILD, CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG),
+    ).toHaveLength(1);
     expect(await noticesFor(PARENT)).toHaveLength(0);
   });
 
@@ -447,7 +496,35 @@ describe("orphaned continuation custody is terminalized", () => {
     expect(await noticesFor(MAIN)).toHaveLength(0);
   });
 
-  it("7b: boot after an outage dispatches an ended subagent's backlog instead of reaping it", async () => {
+  it.each(OWN_RUN_AT_PICKUP)(
+    "7b: boot after an outage dispatches an ended subagent's backlog instead of reaping it (%s)",
+    async (_run, runSaved) => {
+      await seedSession(PARENT);
+      await seedSession(NON_CHAIN_CHILD, { spawnedBy: PARENT, status: "done" });
+      const originRunId = seedFinishedSubagentRun(NON_CHAIN_CHILD);
+      const record = await queueDelegate({
+        originRunId,
+        owner: NON_CHAIN_CHILD,
+        createdAt: Date.now() - 3 * HOUR_MS,
+        task: "finish the child's queued work",
+      });
+      if (!runSaved) {
+        subagentRuns.delete(originRunId);
+      }
+
+      const summary = await bootGateway();
+
+      expect(summary.orphansReaped).toBe(0);
+      expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
+      expect(spawnSubagentDirectMock.mock.calls[0]?.[0]).toMatchObject({
+        task: expect.stringContaining("finish the child's queued work"),
+      });
+      expect((await readCustodyRecordForTest(record.recordId))?.phase).not.toBe(REAPED_PHASE);
+      expect(await noticesFor(PARENT)).toHaveLength(0);
+    },
+  );
+
+  it("7b: boot after an outage refuses the backlog of a subagent whose run was not known", async () => {
     await seedSession(PARENT);
     await seedSession(NON_CHAIN_CHILD, { spawnedBy: PARENT, status: "done" });
     const record = await queueDelegate({
@@ -459,11 +536,14 @@ describe("orphaned continuation custody is terminalized", () => {
     const summary = await bootGateway();
 
     expect(summary.orphansReaped).toBe(0);
-    expect(spawnSubagentDirectMock).toHaveBeenCalledTimes(1);
-    expect(spawnSubagentDirectMock.mock.calls[0]?.[0]).toMatchObject({
-      task: expect.stringContaining("finish the child's queued work"),
+    expect(spawnSubagentDirectMock).not.toHaveBeenCalled();
+    expect(await readCustodyRecordForTest(record.recordId)).toMatchObject({
+      status: "failed",
+      failureReason: "owner-authority-unavailable",
     });
-    expect((await readCustodyRecordForTest(record.recordId))?.phase).not.toBe(REAPED_PHASE);
+    expect(
+      await noticesFor(NON_CHAIN_CHILD, CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG),
+    ).toHaveLength(1);
     expect(await noticesFor(PARENT)).toHaveLength(0);
   });
 

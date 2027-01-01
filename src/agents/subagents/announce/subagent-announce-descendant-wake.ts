@@ -3,6 +3,8 @@ import type { GatewayContextResolver } from "../../../gateway/server-methods/typ
 import { getAgentEventLifecycleGeneration } from "../../../infra/agent-events.js";
 import { INTERNAL_PROVENANCE_SOURCE_CHANNEL } from "../../../sessions/input-provenance.js";
 import { buildAnnounceIdempotencyKey } from "../../announce-idempotency.js";
+import { noteContinuingSubagentTurn } from "../registry/subagent-continuing-turn.js";
+import { subagentRuns } from "../registry/subagent-registry-memory.js";
 import { terminateAcceptedCollectorRun } from "../spawn/subagent-spawn-cleanup.js";
 import { SourceOwnerChangedError } from "./subagent-announce-delivery-retry.js";
 import {
@@ -70,6 +72,7 @@ export async function runDescendantWake(params: {
   const announceTimeoutMs = resolveSubagentAnnounceTimeoutMs(cfg);
   const wakeLifecycleGeneration = getAgentEventLifecycleGeneration();
   const wakeMessage = buildDescendantWakeMessage(params);
+  const wakeKey = buildAnnounceIdempotencyKey(`${params.announceId}:wake`);
 
   let wakeRunId;
   try {
@@ -79,6 +82,11 @@ export async function runDescendantWake(params: {
       !params.isChildSessionEffectsAllowed()
     ) {
       return false;
+    }
+    const run = subagentRuns.get(params.runId);
+    if (run?.childSessionKey === params.childSessionKey) {
+      // The record takes this turn over once it is accepted, and the turn may already be at work.
+      noteContinuingSubagentTurn(wakeKey, run);
     }
     const wakeResponse = await dispatchGatewayMethodInProcess<{ runId?: string }>(
       "agent",
@@ -93,7 +101,7 @@ export async function runDescendantWake(params: {
           sourceChannel: INTERNAL_PROVENANCE_SOURCE_CHANNEL,
           sourceTool: "subagent_announce",
         },
-        idempotencyKey: buildAnnounceIdempotencyKey(`${params.announceId}:wake`),
+        idempotencyKey: wakeKey,
       },
       {
         cancelOnDeadline: true,

@@ -215,7 +215,10 @@ import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-inter
 import { armDelegateDispatchHedge } from "./delegate-dispatch-hedge.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
-import { withMockedOwnerlessOccurrence } from "./delegate-dispatch.test-support.js";
+import {
+  seedFinishedSubagentRun,
+  withMockedOwnerlessOccurrence,
+} from "./delegate-dispatch.test-support.js";
 import {
   annotateQueuedDelegatesChainTokensFold,
   enqueuePendingDelegate,
@@ -432,8 +435,16 @@ describe("recoverPendingContinuationDelegates", () => {
         continuationChainTokens: 100_000,
       },
     });
-    await enqueuePendingDelegate(sessionKey, { task: "delayed hop one", delayMs: 30_000 });
-    await enqueuePendingDelegate(sessionKey, { task: "delayed hop two", delayMs: 60_000 });
+    await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
+      task: "delayed hop one",
+      delayMs: 30_000,
+    });
+    await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
+      task: "delayed hop two",
+      delayMs: 60_000,
+    });
     // One completion's cost, copied onto both delayed rows.
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
@@ -470,7 +481,11 @@ describe("recoverPendingContinuationDelegates", () => {
 
   it("recovers delayed default delegates with durable inherited silent/wake policy", async () => {
     const sessionKey = "agent:main:subagent:recover-inherited-silent";
-    await enqueuePendingDelegate(sessionKey, { task: "delayed inherited child", delayMs: 60_000 });
+    await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
+      task: "delayed inherited child",
+      delayMs: 60_000,
+    });
 
     await dispatchToolDelegates({
       sessionKey,

@@ -184,7 +184,7 @@ import {
 } from "./custody/custody.test-support.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { dispatchToolDelegates, resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
-import { continuationConfig } from "./delegate-dispatch.test-support.js";
+import { continuationConfig, enqueueFromSubagentRun } from "./delegate-dispatch.test-support.js";
 import {
   CONTINUATION_CHAIN_FOLD_RECEIPT_LIMIT,
   continuationFoldReceiptId,
@@ -192,7 +192,6 @@ import {
 } from "./delegate-fold-payment.js";
 import {
   annotateQueuedDelegatesChainTokensFold,
-  enqueuePendingDelegate,
   resetDelegateStoreForTests,
 } from "./delegate-store.js";
 import { resetContinuationStateForTests } from "./state.js";
@@ -294,7 +293,7 @@ function receipt(sessionKey: string, cohortId: string, amount: number) {
 }
 
 async function queuedWithCohort(sessionKey: string, task = "A", amount = 500) {
-  const row = await enqueuePendingDelegate(sessionKey, { task, originRunId: `run-${task}` });
+  const row = await enqueueFromSubagentRun(sessionKey, { task, originRunId: `run-${task}` });
   await annotateQueuedDelegatesChainTokensFold(
     sessionKey,
     amount,
@@ -464,8 +463,8 @@ describe("fold payment across the state and agent databases", () => {
   it("applies a cohort once when two dispatches claim different copies of it", async () => {
     const sessionKey = "agent:main:subagent:fold-competing";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-b" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-b" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
     // The first payer stalls between its intent and its charge; the other claimant runs whole.
     let open!: () => void;
@@ -612,7 +611,7 @@ describe("fold payment across the state and agent databases", () => {
     const sessionKey = "agent:main:subagent:fold-retention";
     await seedChild(sessionKey, { withLifecycleRevision: true });
     const row = await queuedWithCohort(sessionKey);
-    const later = await enqueuePendingDelegate(sessionKey, {
+    const later = await enqueueFromSubagentRun(sessionKey, {
       task: "B",
       delayMs: 60_000,
       originRunId: "run-B",
@@ -641,7 +640,7 @@ describe("fold payment across the state and agent databases", () => {
   it("keeps a fold no annotation named when a new annotation lands on its row", async () => {
     const sessionKey = "agent:main:subagent:fold-adopt";
     await seedChild(sessionKey, { withLifecycleRevision: true });
-    await enqueuePendingDelegate(sessionKey, {
+    await enqueueFromSubagentRun(sessionKey, {
       task: "A",
       originRunId: "run-A",
       chainTokensFold: 300,
@@ -794,7 +793,7 @@ describe("fold payment across the state and agent databases", () => {
 
     // Missing entry at reconciliation must also hold, never silently release as not-applied.
     const missingKey = "agent:main:subagent:fold-missing-entry";
-    const missingRow = await enqueuePendingDelegate(missingKey, {
+    const missingRow = await enqueueFromSubagentRun(missingKey, {
       task: "M",
       originRunId: "run-M",
     });
@@ -867,7 +866,7 @@ describe("fold payment across the state and agent databases", () => {
     expect(directReplay.freshCohortIds).toEqual([]);
     expect(entry(sessionKey)?.continuationChainTokens).toBe(tokensBeforeReplay);
 
-    await enqueuePendingDelegate(sessionKey, { task: "A-replay", originRunId: "run-A-replay" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A-replay", originRunId: "run-A-replay" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       500,
@@ -919,8 +918,8 @@ describe("fold payment across the state and agent databases", () => {
   it("counts a skipped paying or held cohort in a second claimant's budget check", async () => {
     const sessionKey = "agent:main:subagent:fold-budget-skipped";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-b" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-b" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
 
     let open!: () => void;
@@ -964,7 +963,7 @@ describe("fold payment across the state and agent databases", () => {
     // A held cohort skipped by a claimant must also count once in its budget check.
     const heldKey = "agent:main:subagent:fold-budget-held";
     await seedChild(heldKey);
-    const heldRow = await enqueuePendingDelegate(heldKey, {
+    const heldRow = await enqueueFromSubagentRun(heldKey, {
       task: "H",
       delayMs: 60_000,
       originRunId: "run-h",
@@ -1004,8 +1003,8 @@ describe("fold payment across the state and agent databases", () => {
   it("counts two members of one cohort once on the custody-exception dispatch fallback path", async () => {
     const sessionKey = "agent:main:subagent:fold-budget-exception";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-a" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
 
     sessionGates.failNextFoldClaimFor = sessionKey;
@@ -1043,7 +1042,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: BASE_TOKENS,
       },
     );
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       500,
@@ -1206,8 +1205,8 @@ describe("fold payment across the state and agent databases", () => {
   it("pays an unpaid cohort on restart even after custody-exception fallback terminalized its carriers", async () => {
     const sessionKey = "agent:main:subagent:fold-fallback-restart";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-a" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
 
     sessionGates.failNextFoldClaimFor = sessionKey;
@@ -1241,8 +1240,8 @@ describe("fold payment across the state and agent databases", () => {
   it("does not double-count a skipped paying cohort in budget when the agent entry already carries its receipt", async () => {
     const sessionKey = "agent:main:subagent:fold-budget-post-commit";
     await seedChild(sessionKey);
-    const rowA = await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-b" });
+    const rowA = await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-b" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
 
     // Payer 1 recorded intent AND committed +500 + receipt to the agent entry, but has not settled yet.
@@ -1274,7 +1273,7 @@ describe("fold payment across the state and agent databases", () => {
   it("does not re-add a paid running row's scalar fold on a custody exception", async () => {
     const sessionKey = "agent:main:subagent:fold-paid-running-exception";
     await seedChild(sessionKey);
-    const row = await enqueuePendingDelegate(sessionKey, { task: "R", originRunId: "run-r" });
+    const row = await enqueueFromSubagentRun(sessionKey, { task: "R", originRunId: "run-r" });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 500, {}, COHORT);
     // Claim the row (status=running), then pay & settle COHORT: running row keeps scalar 500 + paid membership.
     const { claimContinuationSpawnAttempt } = await import("./custody/custody-store.js");
@@ -1327,7 +1326,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: BASE_TOKENS,
       },
     );
-    await enqueuePendingDelegate(sessionKey, { task: "U", originRunId: "run-u" });
+    await enqueueFromSubagentRun(sessionKey, { task: "U", originRunId: "run-u" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       500,
@@ -1357,7 +1356,7 @@ describe("fold payment across the state and agent databases", () => {
 
     // Part B: event cohort with NULL target columns (e.g. B4 R1 row) must NOT rebind to replacement.
     const nullKey = "agent:main:subagent:fold-null-target-hold";
-    await enqueuePendingDelegate(nullKey, { task: "N", originRunId: "run-n" });
+    await enqueueFromSubagentRun(nullKey, { task: "N", originRunId: "run-n" });
     await annotateQueuedDelegatesChainTokensFold(
       nullKey,
       500,
@@ -1392,7 +1391,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: BASE_TOKENS,
       },
     );
-    await enqueuePendingDelegate(absentBothKey, { task: "AB", originRunId: "run-ab" });
+    await enqueueFromSubagentRun(absentBothKey, { task: "AB", originRunId: "run-ab" });
     await annotateQueuedDelegatesChainTokensFold(
       absentBothKey,
       500,
@@ -1561,7 +1560,7 @@ describe("fold payment across the state and agent databases", () => {
     // Part A: readEntry throws without explicit target -> must fall back to distinct foldCohorts, not 0.
     const errKey = "agent:main:subagent:fold-budget-read-throws";
     await seedChild(errKey);
-    await enqueuePendingDelegate(errKey, { task: "E", originRunId: "run-e" });
+    await enqueueFromSubagentRun(errKey, { task: "E", originRunId: "run-e" });
     await annotateQueuedDelegatesChainTokensFold(errKey, 500, {}, "continuation-fold-read-throws");
     sessionGates.failNextReadFor = errKey;
 
@@ -1584,7 +1583,7 @@ describe("fold payment across the state and agent databases", () => {
     // Part B: lost answer on an already-receipted retry must NOT double-count 500 (1500, not 2000).
     const lostKey = "agent:main:subagent:fold-budget-lost-receipted";
     await seedChild(lostKey);
-    await enqueuePendingDelegate(lostKey, { task: "L", originRunId: "run-l" });
+    await enqueueFromSubagentRun(lostKey, { task: "L", originRunId: "run-l" });
     await annotateQueuedDelegatesChainTokensFold(
       lostKey,
       500,
@@ -1625,7 +1624,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: BASE_TOKENS,
       },
     );
-    await enqueuePendingDelegate(sessionKey, { task: "S", originRunId: "run-s" });
+    await enqueueFromSubagentRun(sessionKey, { task: "S", originRunId: "run-s" });
     // Before recovery's persistChainState runs, another writer installs a named successor chain.
     sessionGates.onNextPersistFor = sessionKey;
     sessionGates.onNextPersist = async () => {
@@ -1776,7 +1775,7 @@ describe("fold payment across the state and agent databases", () => {
   it("recomputes skippedOwed from the post-charge snapshot so a concurrent payment does not double-count in budget", async () => {
     const sessionKey = "agent:main:subagent:fold-r4-snapshot-budget";
     await seedChild(sessionKey);
-    const rowA = await enqueuePendingDelegate(sessionKey, {
+    const rowA = await enqueueFromSubagentRun(sessionKey, {
       task: "A",
       delayMs: 60_000,
       originRunId: "run-a",
@@ -1785,7 +1784,7 @@ describe("fold payment across the state and agent databases", () => {
     // Another payer holds intent on C1 (500); its agent commit has NOT landed yet when dispatch reads entry.
     await deadPayerIntent(sessionKey, [rowA.recordId]);
     // This claimant's own delegate carries C1 (500, paying) AND C2 (50, unpaid).
-    const rowB = await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-b" });
+    const rowB = await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-b" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       50,
@@ -1850,7 +1849,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: 200,
       },
     );
-    const row = await enqueuePendingDelegate(sessionKey, { task: "StalePlan", originRunId: "r-s" });
+    const row = await enqueueFromSubagentRun(sessionKey, { task: "StalePlan", originRunId: "r-s" });
     const bound = expectDefined(await readCustodyRecordForTest(row.recordId), "row");
     const { updateContinuationRecords } = await import("./custody/custody-store.js");
     const stateObj = custodyStateForTest(bound);
@@ -2061,7 +2060,7 @@ describe("fold payment across the state and agent databases", () => {
   it("does not double-count an already-receipted cohort when both charge and reread throw", async () => {
     const sessionKey = "agent:main:subagent:fold-r5-unknown-both-throw";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "U2", originRunId: "run-u2" });
+    await enqueueFromSubagentRun(sessionKey, { task: "U2", originRunId: "run-u2" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       500,
@@ -2110,7 +2109,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: 200,
       },
     );
-    const row = await enqueuePendingDelegate(sessionKey, { task: "UnnamedPlan", originRunId: "r" });
+    const row = await enqueueFromSubagentRun(sessionKey, { task: "UnnamedPlan", originRunId: "r" });
     const bound = expectDefined(await readCustodyRecordForTest(row.recordId), "row");
     const { updateContinuationRecords } = await import("./custody/custody-store.js");
     const stateObj = custodyStateForTest(bound);
@@ -2167,7 +2166,7 @@ describe("fold payment across the state and agent databases", () => {
         continuationChainTokens: BASE_TOKENS,
       },
     );
-    const row = await enqueuePendingDelegate(sessionKey, { task: "U", originRunId: "run-u" });
+    const row = await enqueueFromSubagentRun(sessionKey, { task: "U", originRunId: "run-u" });
     await annotateQueuedDelegatesChainTokensFold(
       sessionKey,
       500,

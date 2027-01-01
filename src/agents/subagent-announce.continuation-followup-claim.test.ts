@@ -111,7 +111,10 @@ vi.mock("./runtime-plugins.js", () => ({
 }));
 
 import { resetContinuationCustodyProjection } from "../auto-reply/continuation/custody/custody-projection.js";
-import { hydrateContinuationCustody } from "../auto-reply/continuation/custody/custody-store.js";
+import {
+  hydrateContinuationCustody,
+  updateContinuationRecords,
+} from "../auto-reply/continuation/custody/custody-store.js";
 import {
   custodyStateForTest,
   listCustodyRecordsForTest,
@@ -134,6 +137,7 @@ import {
   getActiveGatewayRootWorkHolders,
 } from "../process/gateway-work-admission.js";
 import { defaultRuntime } from "../runtime.js";
+import { trackPersonTurn } from "../sessions/person-turn.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../state/openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "../state/openclaw-state-db.js";
 import { createOpenClawContinuationTools } from "./openclaw-tools.continuation.js";
@@ -213,14 +217,14 @@ function delegateRunsOf(task: string) {
 
 async function queueDelegate(
   childSessionKey: string,
-  runId: string | undefined,
+  runId: string,
   task: string,
   delaySeconds?: number,
 ) {
   const tool = createOpenClawContinuationTools({
     config: makeConfig(),
     runSessionKey: childSessionKey,
-    ...(runId ? { runId } : {}),
+    runId,
     drainsContinuationDelegateQueue: true,
   }).find((candidate) => candidate.name === "continue_delegate");
   if (!tool) {
@@ -231,6 +235,26 @@ async function queueDelegate(
     ...(delaySeconds ? { delaySeconds } : {}),
   });
   expect(result?.details).toMatchObject({ status: "scheduled" });
+  return (await delegateRow(childSessionKey, task)).record;
+}
+
+/** Elects in `runId`, then leaves the row as builds did that saved no electing run with it. */
+async function queueOwnerlessDelegate(childSessionKey: string, runId: string, task: string) {
+  const record = await queueDelegate(childSessionKey, runId, task);
+  const { originRunId: _run, ...state } = custodyStateForTest(record);
+  await expect(
+    updateContinuationRecords(
+      [
+        {
+          recordId: record.recordId,
+          ownerSessionKey: childSessionKey,
+          expectedRevision: record.revision,
+          patch: { stateJson: JSON.stringify(state) },
+        },
+      ],
+      { now: record.createdAt },
+    ),
+  ).resolves.toMatchObject({ outcome: "applied" });
   return (await delegateRow(childSessionKey, task)).record;
 }
 
@@ -397,15 +421,18 @@ describe("continuation coordination while a follow-up runs on the child", () => 
       const later = ownTasks.includes("FUC-A-LATER")
         ? await queueDelegate(childSessionKey, runA, "FUC-A-LATER", 3)
         : undefined;
-      const atEnd = await queueDelegate(childSessionKey, undefined, "FUC-AT-A-END");
+      const atEnd = await queueOwnerlessDelegate(childSessionKey, runA, "FUC-AT-A-END");
       const runAEndedAt = atEnd.createdAt;
       queueNow = runAEndedAt + 26;
 
       // Follow-up B runs on the child after A ended and queues its own work.
       await waitFor(() => Date.now() > runAEndedAt);
       const runB = "follow-up-run-b";
+      // B answers a person's message; the turn's owner lists it while it runs.
+      const endTurnB = trackPersonTurn(runB, {});
       const bTool = await queueDelegate(childSessionKey, runB, "FUC-B-TOOL");
-      const afterEnd = await queueDelegate(childSessionKey, undefined, "FUC-AFTER-A-END");
+      const afterEnd = await queueOwnerlessDelegate(childSessionKey, runB, "FUC-AFTER-A-END");
+      endTurnB();
       expect(bTool.createdAt).toBeGreaterThan(runAEndedAt);
       expect(afterEnd.createdAt).toBeGreaterThan(runAEndedAt);
       // B's completion folds the chain cost it could not persist into its queued rows.

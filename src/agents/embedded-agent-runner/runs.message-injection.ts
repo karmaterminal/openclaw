@@ -8,6 +8,7 @@ import {
   diagnosticLogger as diag,
   logMessageQueuedWithBacklogPolicy,
 } from "../../logging/diagnostic-runtime.js";
+import { noteOtherTurnInput } from "../../sessions/person-turn.js";
 import type {
   ReplyBackendMessageInjection,
   ReplyBackendQueueMessageOptions,
@@ -115,6 +116,7 @@ export function queueDetachedEmbeddedAgentMessage(
     return false;
   }
   logMessageQueuedWithBacklogPolicy({ sessionId, source: "embedded-agent-runner" }, false);
+  noteOtherTurnInput(handle.runId);
   void queueMessage(text, backendOptions).catch(reportFailure);
   return true;
 }

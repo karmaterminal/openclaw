@@ -50,6 +50,8 @@ type PostCompactionStageOptions = {
   /** The electing run's admitted operator, for elections made outside a tool call. */
   electingOperatorAuthority?: AdmittedRunOperatorAuthority;
   electingOperatorProfileId?: string;
+  /** Whether the electing turn is a person's own; asked of the running turn when absent. */
+  electedInPersonTurn?: boolean;
   /** Staging an earlier election again: it keeps what that record was accepted under. */
   replaces?: { recordId: string; dispatchGrant?: ContinuationDelegateDispatchGrant };
 };
@@ -85,6 +87,7 @@ export async function stagePostCompactionCustodyDelegate(
     ...(options.recordId ? { recordId: options.recordId } : {}),
     electingOperatorAuthority: options.electingOperatorAuthority,
     electingOperatorProfileId: options.electingOperatorProfileId,
+    electedInPersonTurn: options.electedInPersonTurn,
     ...(options.replaces ? { replaces: options.replaces } : {}),
   });
 }

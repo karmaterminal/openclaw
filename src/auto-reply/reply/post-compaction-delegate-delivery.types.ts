@@ -83,7 +83,7 @@ export type PostCompactionDelegateDeliveryDeps = {
   /** What the released record says it was accepted under, and whether that still stands here. */
   readDispatchBasis(
     entry: QueuedPostCompactionDelegateDelivery,
-  ): Promise<"startable" | "owner-gone" | "unmarked">;
+  ): Promise<"startable" | "startable-for-person" | "owner-gone" | "unmarked">;
   /** Hold an entry whose record cannot vouch for it, and tell its session once. */
   holdUnmarkedDelivery(params: {
     entry: QueuedPostCompactionDelegateDelivery;

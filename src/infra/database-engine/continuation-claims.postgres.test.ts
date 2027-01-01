@@ -23,6 +23,7 @@ import {
   dispatchToolDelegates,
   resetDelegateDispatchHedgesForTests,
 } from "../../auto-reply/continuation/delegate-dispatch.js";
+import { seedFinishedSubagentRun } from "../../auto-reply/continuation/delegate-dispatch.test-support.js";
 import { consumePendingDelegates } from "../../auto-reply/continuation/delegate-store.js";
 import { resetContinueDelegateTurnAdmissionForTests } from "../../auto-reply/continuation/delegate-turn-admission.js";
 import { getRuntimeConfig } from "../../config/config.js";
@@ -223,9 +224,10 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
       });
 
       const elect = () =>
-        createContinueDelegateTool({ agentSessionKey: sessionKey }).execute("saved", {
-          task: "publish the notes",
-        });
+        createContinueDelegateTool({
+          agentSessionKey: sessionKey,
+          runId: seedFinishedSubagentRun(sessionKey),
+        }).execute("saved", { task: "publish the notes" });
       const dispatch = (extra: Partial<Parameters<typeof dispatchToolDelegates>[0]> = {}) =>
         dispatchToolDelegates({
           sessionKey,
@@ -342,7 +344,7 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
       });
 
       it("runs a chain hop's delegate once when its completion fails before the spawn", async () => {
-        const childRunId = `child-${sequence}`;
+        const childRunId = seedFinishedSubagentRun(sessionKey, `child-${sequence}`);
         await createContinueDelegateTool({
           agentSessionKey: sessionKey,
           runId: childRunId,

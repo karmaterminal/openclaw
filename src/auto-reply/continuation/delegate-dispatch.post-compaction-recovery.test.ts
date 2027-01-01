@@ -200,6 +200,7 @@ import {
   requeueAwaitingNextCompactionDelegates,
 } from "./delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
+import { seedFinishedSubagentRun } from "./delegate-dispatch.test-support.js";
 import {
   claimStagedPostCompactionDelegates,
   listRecoverableStagedPostCompactionDelegates,
@@ -327,7 +328,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates", () => {
     // mid-release when the gateway crashed before the release committed.
     await stagePostCompactionCustodyDelegate(
       sessionKey,
-      { task, stagedAt: Date.now(), ...extra },
+      { task, stagedAt: Date.now(), originRunId: seedFinishedSubagentRun(sessionKey), ...extra },
       extra.attachments ? { attachmentConfig: ATTACHMENT_CONFIG as never } : {},
     );
     const claimed = await claimStagedPostCompactionDelegates(sessionKey);
@@ -627,6 +628,7 @@ describe("recoverAndReleaseStagedPostCompactionDelegates", () => {
     seedOwnerSession(sessionKey, { sessionId: "session-child", continuationChainCount: 0 });
     await stagePostCompactionCustodyDelegate(sessionKey, {
       task: "rehydrate via queued delivery",
+      originRunId: seedFinishedSubagentRun(sessionKey),
       stagedAt: Date.now(),
     });
     const [claimed] = await claimStagedPostCompactionDelegates(sessionKey);

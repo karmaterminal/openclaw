@@ -19,6 +19,7 @@ import {
 import { promptAnswerMediaKind, promptInputMedia } from "../media/prompt-image-input.js";
 import { recordRunInjectedInputDevice } from "../plugins/hook-requester-device.js";
 import { createDeferredCore } from "../shared/deferred.js";
+import { noteOtherTurnInput } from "./person-turn.js";
 import { markReplyOperationUserReplyAccepted } from "./reply-operation-accepted-reply.js";
 import { isReplyOperationOfferingReminders } from "./reply-operation-reminder-offer.js";
 import {
@@ -404,6 +405,7 @@ async function beginPreparedReplyMessageInjectionTarget(
     allowPendingUserInputAnswer: requestedPendingUserInputAnswer,
     inboundAudio,
     fromChatWindow,
+    fromPerson,
     ...backendOptions
   } = options ?? {};
   const incomingRequester = incomingOverlay
@@ -708,6 +710,11 @@ async function beginPreparedReplyMessageInjectionTarget(
   try {
     if (resolved.prepareQueueMessage) {
       await resolved.prepareQueueMessage();
+    }
+    // The model can read the text and act on it before a backend reports acceptance. An unknown
+    // writer, or an unknown owner of the turn, never counts as the same person.
+    if (!fromPerson || fromPerson !== owner.requesterPrincipalKey) {
+      noteOtherTurnInput(targetRunId ?? target.runId);
     }
     outcome = resolved.injection
       .queueMessage(preparedText, runtimeQueueOptions)

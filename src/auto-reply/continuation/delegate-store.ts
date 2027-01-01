@@ -288,6 +288,8 @@ export async function enqueuePendingDelegate(
     attachmentConfig?: OpenClawConfig;
     electingOperatorAuthority?: AdmittedRunOperatorAuthority;
     electingOperatorProfileId?: string;
+    /** Whether the electing turn is a person's own; asked of the running turn when absent. */
+    electedInPersonTurn?: boolean;
     recordId?: string;
   } = {},
 ): Promise<DelegateCustodyRecord> {
@@ -302,6 +304,7 @@ export async function enqueuePendingDelegate(
     ...(options.attachmentConfig ? { attachmentConfig: options.attachmentConfig } : {}),
     electingOperatorAuthority: options.electingOperatorAuthority,
     electingOperatorProfileId: options.electingOperatorProfileId,
+    electedInPersonTurn: options.electedInPersonTurn,
     ...(options.recordId ? { recordId: options.recordId } : {}),
   });
 }

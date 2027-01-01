@@ -6,7 +6,8 @@ import "../../test-utils/prepare-compiled-subprocesses.js";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { QueueMode } from "../../../packages/gateway-protocol/src/schema/logs-chat.js";
 import { GATEWAY_OWNER_PROFILE_ID } from "../../../packages/gateway-protocol/src/schema/users.js";
 import { readRunOperatorAuthority } from "../../agents/admitted-run-context.js";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";
@@ -16,14 +17,30 @@ import {
 } from "../../agents/bash-tools.lifecycle.test-support.js";
 import type { RunEmbeddedAgentParams } from "../../agents/embedded-agent-runner/run/params.js";
 import { runEmbeddedAgent } from "../../agents/embedded-agent.js";
+import { isSharedGatewayOwnerRunAuthority } from "../../agents/harness/host-private-capabilities.js";
+import {
+  createOperationalRunInstanceRef,
+  type OperationalRunInstanceRef,
+} from "../../agents/operational-run-instance.js";
 import { coordinateSubagentContinuation } from "../../agents/subagent-announce.continuation.runtime.js";
 import { subagentRuns } from "../../agents/subagents/registry/subagent-registry-memory.js";
+import { mutateSubagentRuns } from "../../agents/subagents/registry/subagent-registry-persistence.js";
+import { markSubagentRunPausedAfterYield } from "../../agents/subagents/registry/subagent-registry-run-pause.js";
+import {
+  adoptPausedSubagentRunForFollowUp,
+  adoptRestartRetainedSubagentRun,
+  registerSubagentRun,
+  replaceSubagentRunAfterSteerCore,
+  resetSubagentRegistryForTests,
+} from "../../agents/subagents/registry/subagent-registry.test-helpers.js";
+import type { SubagentRunRecord } from "../../agents/subagents/registry/subagent-registry.types.js";
 import { createContinueDelegateTool } from "../../agents/tools/continue-delegate-tool.js";
 import { withGatewayToolCallerIdentity } from "../../agents/tools/gateway-caller-context.js";
 import {
   listHeldBracketElections,
   reconcileBracketElection,
 } from "../../auto-reply/continuation/bracket-election-quarantine.js";
+import { readContinuationSession } from "../../auto-reply/continuation/continuation-session.js";
 import {
   resetContinuationWakesForTest,
   settleContinuationWakesForTest,
@@ -40,6 +57,7 @@ import { clearDelegateDispatchHedge } from "../../auto-reply/continuation/delega
 import { recoverPendingContinuationDelegates } from "../../auto-reply/continuation/delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "../../auto-reply/continuation/delegate-dispatch.js";
 import { getContinuationDelegateQueueDepths } from "../../auto-reply/continuation/delegate-flow-store.js";
+import { resolveCompletionRequesterContinuationChainId } from "../../auto-reply/continuation/delegate-fold-payment.js";
 import {
   isLiveDelegateAuthorityHeld,
   resetLiveDelegateAuthoritiesForTests,
@@ -51,6 +69,7 @@ import {
 } from "../../auto-reply/continuation/delegate-store-post-compaction.js";
 import {
   annotateQueuedDelegatesChainTokensFold,
+  cancelPendingDelegates,
   consumePendingDelegates,
   enqueuePendingDelegate,
 } from "../../auto-reply/continuation/delegate-store.js";
@@ -61,6 +80,7 @@ import {
 } from "../../auto-reply/continuation/delegate-unmarked-hold.js";
 import { rearmKeptContinuations } from "../../auto-reply/continuation/session-reset.js";
 import { getReplyFromConfig } from "../../auto-reply/reply/get-reply.js";
+import type { MsgContext, RuntimeMsgContext } from "../../auto-reply/templating.js";
 import {
   createHostIngressFixture,
   ingressInput,
@@ -72,9 +92,15 @@ import {
   setRuntimeConfigSnapshot,
 } from "../../config/runtime-snapshot.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
-import { loadSessionEntry, replaceSessionEntry } from "../../config/sessions/session-accessor.js";
+import {
+  appendTranscriptMessage,
+  loadSessionEntry,
+  replaceSessionEntry,
+} from "../../config/sessions/session-accessor.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
+import { bindScheduledExecutionContext } from "../../cron/execution-context-registry.js";
+import type { ScheduledExecutionContext } from "../../cron/scheduled-occurrence.js";
 import { captureAgentTurnPrincipal } from "../../gateway/agent-turn/principal.js";
 import { captureGatewayAuthPolicy } from "../../gateway/auth-policy.js";
 import { prepareGatewayOperatorRunAuthority } from "../../gateway/operator-run-authority.js";
@@ -83,6 +109,7 @@ import {
   persistDevices,
 } from "../../gateway/operator-run-recovery.test-support.js";
 import { runWithOperatorToolGatewayAuthority } from "../../gateway/operator-tool-gateway-authority.js";
+import { createChatSendMessageInjectionStarter } from "../../gateway/server-methods/chat-send-message-injection.js";
 import type { GatewayClient, GatewayRequestContext } from "../../gateway/server-methods/types.js";
 import {
   createContext,
@@ -103,6 +130,21 @@ import {
   withPluginRuntimeGatewayRequestScope,
 } from "../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../process/gateway-work-admission.js";
+import { trackPersonTurn } from "../../sessions/person-turn.js";
+import type {
+  ReplyMessageInjectionOptions,
+  ReplyOperation,
+} from "../../sessions/session-controller.contracts.js";
+import { retireSessionControllerInput } from "../../sessions/session-controller.mailbox-source.js";
+import { reserveSessionControllerSource } from "../../sessions/session-controller.mailbox.js";
+import {
+  beginReplyMessageInjectionTarget,
+  captureReplyMessageInjectionTarget,
+} from "../../sessions/session-controller.message-injection.js";
+import * as messageJoin from "../../sessions/session-controller.message-join.js";
+import { getSessionControllerOperation } from "../../sessions/session-controller.state.js";
+import { captureSessionTarget } from "../../sessions/session-controller.target.js";
+import { prepareSessionParticipantInput } from "../../sessions/session-participant-input.js";
 import { getActiveContinuationTurnContext } from "../../state/continuation-turn-context-store.js";
 import {
   promoteActiveContinuationTurn,
@@ -110,13 +152,17 @@ import {
   settleActiveContinuationTurn,
 } from "../../state/continuation-turn-context.js";
 import { captureOpenClawStateWorkerContext } from "../../state/openclaw-state-worker-context.js";
-import { ensureProfileForEmail } from "../../state/user-profiles.js";
+import { ensureGatewayOwnerProfile, ensureProfileForEmail } from "../../state/user-profiles.js";
 import { normalizeSessionDeliveryState } from "../../utils/delivery-context.shared.js";
+import { emitAgentEvent } from "../agent-events.js";
 import { resolveAuthenticatedDeviceTokenIdentity } from "../device-pairing-identity.js";
 import { loadPairedDevicePairingStoreRecordReadOnly } from "../device-pairing-store-readonly.js";
 import { removePairedDevice } from "../device-pairing.js";
 import { recoverPendingSessionDeliveries } from "../session-delivery-queue-recovery.js";
-import { loadPendingSessionDeliveries } from "../session-delivery-queue-storage.js";
+import {
+  ackSessionDelivery,
+  loadPendingSessionDeliveries,
+} from "../session-delivery-queue-storage.js";
 import { resetSystemEventsForTest } from "../system-events.js";
 import { installDatabaseProcessRole, withEngineStoreAdmission } from "./admission-scope.js";
 import {
@@ -125,7 +171,47 @@ import {
   useMixedAgentPair,
 } from "./mixed-agent.conformance.test-support.js";
 
-const world = vi.hoisted(() => ({ starts: [] as string[] }));
+const world = vi.hoisted(() => ({
+  starts: [] as string[],
+  /** Saves the started child's run, where the real spawn does. */
+  register: undefined as ((childSessionKey: string, runId: string) => Promise<void>) | undefined,
+  /** Whether a run that ends reports to its requester, which also drains its delegates. */
+  reports: true,
+  /** What the model does in a turn the Gateway starts to hand a session its helper's result. */
+  agentTurn: undefined as ((sessionKey: string, runId: string) => Promise<void>) | undefined,
+}));
+
+// mock-isolation: The turn that gets a helper's result is scripted; what starts it stays real.
+vi.mock("../../gateway/agent-turn/agent-turn-service.js", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("../../gateway/agent-turn/agent-turn-service.js")>();
+  return {
+    ...real,
+    createAgentTurnService: ((...args) => {
+      const model = world.agentTurn;
+      return model
+        ? {
+            ...real.createAgentTurnService(...args),
+            startTurn: async ({ preflight, controllerInput, io }) => {
+              const { sessionKey, idempotencyKey: runId } = preflight.request;
+              await controllerInput?.onTranscriptCommitted?.(runId);
+              await model(sessionKey!, runId);
+              io.emitAcceptance([
+                true,
+                {
+                  runId,
+                  status: "ok",
+                  inputProcessingCompleted: true,
+                  result: { payloads: [{ text: "The notes are ready." }] },
+                },
+                undefined,
+              ]);
+            },
+          }
+        : real.createAgentTurnService(...args);
+    }) satisfies typeof real.createAgentTurnService,
+  };
+});
 
 // mock-isolation: No child runs; the test counts what was asked for.
 vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal) => ({
@@ -133,12 +219,31 @@ vi.mock("../../agents/subagents/spawn/subagent-spawn.js", async (importOriginal)
   spawnSubagentDirect: async (params: { task: string; continuationChildRunId?: string }) => {
     world.starts.push(params.task.replace(/^.*: /u, ""));
     const runId = params.continuationChildRunId!;
-    return { status: "accepted", childSessionKey: `agent:main:subagent:${runId}`, runId };
+    const childSessionKey = `agent:main:subagent:${runId}`;
+    await world.register?.(childSessionKey, runId);
+    return { status: "accepted", childSessionKey, runId };
   },
 }));
 // mock-isolation: Synthetic model decisions; admission, queue, custody and the notice stay real.
 vi.mock("../../agents/embedded-agent-runner/run.js", () => ({ runEmbeddedAgent: vi.fn() }));
 const runEmbeddedAgentMock = vi.mocked(runEmbeddedAgent);
+
+// mock-isolation: A test that brings a due time forward can keep the ended turn's report out.
+vi.mock(
+  "../../agents/subagents/registry/subagent-registry-announce-flow.js",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../../agents/subagents/registry/subagent-registry-announce-flow.js")
+      >();
+    return {
+      runRegistrySubagentAnnounceFlow: (async (params) =>
+        world.reports
+          ? await real.runRegistrySubagentAnnounceFlow(params)
+          : "delivered") satisfies typeof real.runRegistrySubagentAnnounceFlow,
+    };
+  },
+);
 
 // mock-isolation: The real hedge asks again, on a test-sized interval.
 vi.mock("../../auto-reply/continuation/delegate-dispatch-hedge.js", async (importOriginal) => ({
@@ -172,9 +277,12 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       const authorities: Array<AdmittedRunOperatorAuthority | undefined> = [];
       /** The next turn calls continue_delegate with these. */
       let electInTurn: Record<string, unknown> | undefined;
+      /** What reaches the session while that turn is at work, before it delegates. */
+      let duringTurn: ((params: RunEmbeddedAgentParams) => unknown) | undefined;
       let config: OpenClawConfig;
       let gateway: GatewayRequestContext | undefined;
       let sessionKey = "";
+      const usedSessions = new Set<string>();
 
       beforeAll(() => {
         const configPath = process.env.OPENCLAW_CONFIG_PATH!;
@@ -198,6 +306,8 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       });
       beforeEach(async () => {
         vi.stubEnv("OPENCLAW_TEST_FAST", "0");
+        // Stored runs are read as a Gateway reads them; tests skip that by default.
+        vi.stubEnv("OPENCLAW_TEST_READ_SUBAGENT_RUNS_FROM_SQLITE", "1");
         setActivePluginRegistry(createEmptyPluginRegistry());
         const base = await captureRuntimeConfigAsyncReader()();
         config = { ...base, commands: { ownerAllowFrom: ["discord:900"] } };
@@ -215,7 +325,10 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           if (electInTurn) {
             const args = electInTurn;
             electInTurn = undefined;
-            await elect(args, authority, params.runId);
+            const meanwhile = duringTurn;
+            duringTurn = undefined;
+            await meanwhile?.(params);
+            await elect(args, authority, params.runId, { requesterOrigin: params.requesterOrigin });
           }
           return await runWithAdoptedContinuationTurnContext(
             { agentId: "main", sessionKey: params.sessionKey!, turnRunId: params.runId },
@@ -237,6 +350,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       });
       async function freshSession() {
         const key = `agent:main:delegate-authority-${++sequence}`;
+        usedSessions.add(key);
         await replaceSessionEntry(
           { agentId: "main", sessionKey: key },
           {
@@ -250,8 +364,11 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         );
         return key;
       }
-      afterEach(() => {
+      afterEach(async () => {
+        await endLeftovers();
         killGateway();
+        world.register = undefined;
+        await resetSubagentRegistryForTests({ persist: false });
         resetPluginRuntimeStateForTest();
         runEmbeddedAgentMock.mockReset();
         vi.restoreAllMocks();
@@ -259,8 +376,19 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         authorities.length = 0;
         world.starts.length = 0;
         electInTurn = undefined;
+        duringTurn = undefined;
+        world.reports = true;
+        world.agentTurn = undefined;
       });
 
+      /** What a test leaves waiting would come due, or be told, in a later one on this database. */
+      async function endLeftovers() {
+        const queue = captureOpenClawStateWorkerContext();
+        const entries = await loadPendingSessionDeliveries(queue);
+        await Promise.all(entries.map((entry) => ackSessionDelivery(entry.id, queue)));
+        await Promise.all([...usedSessions].map((key) => cancelPendingDelegates(key)));
+        usedSessions.clear();
+      }
       /** The process ends: every timer, claim and authority in memory is gone. */
       function killGateway() {
         resetDelegateDispatchHedgesForTests();
@@ -273,7 +401,11 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         gateway = undefined;
       }
       async function startGateway() {
-        const instance = createContext([], () => config);
+        const instance = createContext(
+          [["agent", "operator.write", "test", () => expect.unreachable()]],
+          () => config,
+        );
+        instance.localEmbedded = true;
         instance.resolveGatewayContext = () => (gateway === instance ? instance : undefined);
         gateway = instance;
         await runContinuationCustodyBoot({
@@ -303,9 +435,14 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         args: Record<string, unknown>,
         operatorAuthority?: AdmittedRunOperatorAuthority,
         runId?: string,
+        caller?: {
+          operationalRunInstance?: OperationalRunInstanceRef;
+          requesterOrigin?: RunEmbeddedAgentParams["requesterOrigin"];
+        },
       ) =>
         withGatewayToolCallerIdentity(
           {
+            ...caller,
             agentId: "main",
             sessionKey,
             operatorAuthority,
@@ -317,20 +454,27 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
               ...(runId ? { runId } : {}),
             }).execute(`call-${String(args.task)}`, args),
         );
-      /** A turn of the Discord command owner in which the model delegates. */
-      async function ownerTurn(args: Record<string, unknown>) {
+      /** A Discord message through the channel's real ingress; without a sender nobody is admitted. */
+      async function fromIngress(senderId: string | undefined) {
         const host = createHostIngressFixture("discord", config, {
           resolveGatewayContext: () => gateway,
         });
-        const message = ingressMessage("discord", sessionKey, "900", {
+        const message = ingressMessage("discord", sessionKey, senderId ?? "", {
           accountId: "team",
           message: { rawBody: "please publish the notes later" },
         });
+        if (senderId === undefined) {
+          return host.buildContext(message);
+        }
         const channelIngress = await host.ingress.resolveStable(
           ingressInput(message, { identity: { authentication: "verified" } }),
         );
+        return host.buildContext({ ...message, channelIngress });
+      }
+      /** A turn of the Discord command owner in which the model delegates. */
+      async function ownerTurn(args: Record<string, unknown>) {
         electInTurn = args;
-        await getReplyFromConfig(host.buildContext({ ...message, channelIngress }), {}, config);
+        await getReplyFromConfig(await fromIngress("900"), {}, config);
         expect(authorities.at(-1)?.channelOwner).toMatchObject({ senderId: "900" });
         expect(await record(String(args.task))).toBeDefined();
       }
@@ -464,8 +608,8 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         });
         return { ...client, internal: { authenticatedOperator: true }, ...change };
       };
-      /** The tool, in a turn whose request came in on `client`. */
-      const electOn = (client: GatewayClient, args: Record<string, unknown>) =>
+      /** In a turn whose request came in on `client`. */
+      const inScopeOf = <T>(client: GatewayClient, run: () => T) =>
         withPluginRuntimeGatewayRequestScope(
           {
             client,
@@ -473,8 +617,10 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
             resolveGatewayContext: gateway!.resolveGatewayContext,
             isWebchatConnect: () => false,
           },
-          () => elect(args),
+          run,
         );
+      const electOn = (client: GatewayClient, args: Record<string, unknown>) =>
+        inScopeOf(client, () => elect(args));
       const systemClient = () =>
         createSyntheticPluginRuntimeClient({ operatorRoleActor: { kind: "system" } });
 
@@ -524,7 +670,14 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       });
 
       /** A person signed in to this Gateway with a paired device; it can check them again later. */
-      async function pairedPerson() {
+      const people = new Map<number, ReturnType<typeof signInPerson>>();
+      /** One per session. Saved on this thread, so call it before anything else is at work. */
+      function pairedPerson() {
+        const person = people.get(sequence) ?? signInPerson();
+        people.set(sequence, person);
+        return person;
+      }
+      async function signInPerson() {
         const device = pairedOperator();
         const profile = withEngineStoreAdmission(() => {
           persistDevices(pair.root, [device], "both");
@@ -561,6 +714,31 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           sourceAuthority: null,
         });
         return { device, authority: captured!.authority };
+      }
+      /** Somebody else at a chat window of this Gateway, or whoever holds its shared token. */
+      async function signInOther(shared: boolean) {
+        const { id: profileId } = withEngineStoreAdmission(() =>
+          shared
+            ? ensureGatewayOwnerProfile("Gateway owner")
+            : ensureProfileForEmail(`other-${sequence}@example.test`),
+        );
+        const client = createOperatorClient({ profileId, scopes: ["operator.admin"] });
+        client.connect.client.id = "openclaw-control-ui";
+        client.connect.client.mode = "webchat";
+        client.internal = { authenticatedOperator: true };
+        client.authPolicy = captureGatewayAuthPolicy(config, {
+          role: "operator",
+          authMethod: "token",
+        });
+        client.usesSharedGatewayAuth = shared;
+        client.sharedGatewaySessionGeneration = shared ? "fixture-generation" : undefined;
+        const captured = await prepareGatewayOperatorRunAuthority({
+          client: captureAgentTurnPrincipal(client)!,
+          context: gateway!,
+          sourceAuthority: null,
+        });
+        expect(isSharedGatewayOwnerRunAuthority(captured!.authority)).toBe(shared);
+        return captured!.authority;
       }
       async function electAsPerson(delaySeconds = LATER) {
         const person = await pairedPerson();
@@ -749,6 +927,13 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         }
       });
 
+      it("refuses a delegate still waiting after a sub-agent's completion, and says so once", async () => {
+        await ownerTurn({ task: TASK, delaySeconds: 3 });
+        resetLiveDelegateAuthoritiesForTests();
+        await complete("prepare the notes");
+        await expectDecidedBy("owner-bound");
+      });
+
       it("keeps a chain hop's delegate until its Gateway answers", async () => {
         await dueDelegate("operator");
         const instance = gateway;
@@ -830,6 +1015,1018 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         await dispatchDue();
         expect(world.starts).toEqual([]);
         await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+      });
+
+      async function childSession(childSessionKey: string) {
+        const row = {
+          spawnedBy: "agent:main:main",
+          sessionId: childSessionKey.split(":").at(-1)!,
+          lifecycleRevision: "original",
+          updatedAt: Date.now(),
+        };
+        await replaceSessionEntry({ agentId: "main", sessionKey: childSessionKey }, row);
+        return row;
+      }
+      /** Saves the run of a sub-agent this scope starts, as the real launch does. */
+      const launch = async (
+        childSessionKey: string,
+        runId: string,
+        requester = sessionKey,
+        requesterTurnRunId?: string,
+        expectsCompletionMessage = false,
+      ) => {
+        // As the real spawn binds the answer to the session that asked (subagent-spawn-request.ts).
+        const asking = expectsCompletionMessage
+          ? await readContinuationSession({
+              sessionKey: requester,
+              storePath: resolveSessionStorePathCore(undefined, { agentId: "main" }),
+            })
+          : undefined;
+        await registerSubagentRun({
+          runId,
+          childSessionKey,
+          childAgentId: "main",
+          sessionEntry: await childSession(childSessionKey),
+          requesterSessionKey: requester,
+          requesterDisplayKey: requester,
+          requesterTurnRunId,
+          task: "prepare the notes",
+          cleanup: "keep",
+          expectsCompletionMessage,
+          completionRequesterSessionId: asking?.sessionId,
+          completionRequesterLifecycleRevision: asking?.lifecycleRevision,
+          completionRequesterContinuationChainId:
+            resolveCompletionRequesterContinuationChainId(asking),
+          gatewayContextResolver: () => gateway,
+        });
+      };
+      /** In a turn admitted for this person, as a tool call of it runs. */
+      const inTurnOf = <T>(operatorAuthority: AdmittedRunOperatorAuthority, run: () => T) =>
+        withGatewayToolCallerIdentity(
+          { agentId: "main", sessionKey, operatorAuthority, gatewayContextResolver: () => gateway },
+          run,
+        );
+      const childKey = (name: string) => {
+        const key = `agent:main:subagent:${name}-${sequence}`;
+        usedSessions.add(key);
+        return key;
+      };
+      /** The sub-agent delegates with no client in its scope; then the delegate comes due. */
+      async function childElects(childSessionKey: string, runId: string) {
+        await childSession(childSessionKey);
+        sessionKey = childSessionKey;
+        world.starts.length = 0;
+        await elect({ task: TASK, delaySeconds: LATER }, undefined, runId);
+        clearDelegateDispatchHedge(sessionKey);
+        await makeDue(TASK);
+        await dispatchDue();
+      }
+      const expectRefusedOnce = async () => {
+        expect(world.starts).toEqual([]);
+        expect(await record(TASK)).toMatchObject({ failureReason: "owner-authority-unavailable" });
+        expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toHaveLength(1);
+      };
+
+      it("reads an ordinary sub-agent's run from the store when memory has lost it", async () => {
+        const key = childKey("stored");
+        await inScopeOf(systemClient(), () => launch(key, key));
+        subagentRuns.clear();
+        await childElects(key, key);
+        expect(world.starts).toEqual([TASK]);
+      });
+
+      it("never takes a sub-agent's sub-agent for ordinary after its person was lost", async () => {
+        const parent = childKey("lost-parent");
+        const child = childKey("lost-child");
+        await inScopeOf(signedIn({ invalidated: true }), () => launch(parent, parent));
+        await inScopeOf(systemClient(), () => launch(child, child, parent));
+        await childElects(child, child);
+        await expectRefusedOnce();
+      });
+
+      /** Runs a delegate of this session to its start and leaves the turn in the child's session. */
+      async function enterChildOf(whose: "owner" | "operator" | "nobody", after: string) {
+        const started: string[] = [];
+        world.register = async (key, runId) => {
+          started.push(key, runId);
+          await launch(key, runId);
+        };
+        const args = {
+          task: ORDINARY,
+          ...(after === "delay" ? { delaySeconds: LATER } : { mode: "post-compaction" }),
+        };
+        if (whose === "owner") {
+          await ownerTurn(args);
+        } else {
+          await elect(args, whose === "operator" ? (await pairedPerson()).authority : undefined);
+        }
+        if (after === "delay") {
+          await makeDue(ORDINARY);
+          await dispatchDue();
+        } else {
+          await release();
+          await drainQueue();
+        }
+        expect(world.starts).toEqual([ORDINARY]);
+        world.register = undefined;
+        world.starts.length = 0;
+        sessionKey = started[0]!;
+        return started[1]!;
+      }
+      it.for(["delay", "compaction"])(
+        "starts the delegate of an ordinary delegate's child, started after a %s",
+        async (after) => {
+          const runId = await enterChildOf("nobody", after);
+          await childElects(sessionKey, runId);
+          expect(world.starts).toEqual([TASK]);
+        },
+      );
+
+      type Elect = (
+        args: Record<string, unknown>,
+        authority?: AdmittedRunOperatorAuthority,
+      ) => Promise<unknown>;
+      /** Each enters a turn that a person is behind, with no client in its scope. */
+      const enterRegistered = async (
+        launchedBy: GatewayClient | AdmittedRunOperatorAuthority,
+        stored: boolean,
+      ): Promise<Elect> => {
+        const key = childKey("registered");
+        await ("connect" in launchedBy
+          ? inScopeOf(launchedBy, () => launch(key, key))
+          : inTurnOf(launchedBy, () => launch(key, key)));
+        if (stored) {
+          subagentRuns.clear();
+        }
+        sessionKey = key;
+        return (args, authority) => elect(args, authority, key);
+      };
+      const enterChild = async (whose: "owner" | "operator", after: string): Promise<Elect> => {
+        const runId = await enterChildOf(whose, after);
+        return (args, authority) => elect(args, authority, runId);
+      };
+      const lost = () => signedIn({ invalidated: true });
+      const PATHS: Array<[string, () => Promise<Elect>]> = [
+        [
+          "a sub-agent whose run is not known",
+          async () => {
+            sessionKey = childKey("unknown");
+            await childSession(sessionKey);
+            return async (args, authority) => {
+              const end = trackPersonTurn("gone", authority ? {} : undefined);
+              await elect(args, authority, "gone");
+              end();
+            };
+          },
+        ],
+        ["a registered sub-agent run without a source", () => enterRegistered(lost(), false)],
+        ["a stored sub-agent run without a source", () => enterRegistered(lost(), true)],
+        [
+          "a job scheduled for a person",
+          async () => {
+            const run = createOperationalRunInstanceRef("scheduled-run");
+            onTestFinished(
+              bindScheduledExecutionContext(run, {
+                requesterCeiling: { profileId: "someone", scopes: ["operator.write"], role: {} },
+              } as unknown as ScheduledExecutionContext),
+            );
+            return (args, authority) =>
+              elect(args, authority, undefined, { operationalRunInstance: run });
+          },
+        ],
+        ["a child of an owner-bound delegate", () => enterChild("owner", "delay")],
+        [
+          "a child of an owner-bound delegate released after compaction",
+          () => enterChild("owner", "compaction"),
+        ],
+        [
+          "a child of an operator's delegate released after compaction",
+          () => enterChild("operator", "compaction"),
+        ],
+      ];
+
+      it.for(
+        PATHS.flatMap(([name, enter]) =>
+          (["at once", "after its delay", "after a restart"] as const).map(
+            (when) => [name, when, enter] as const,
+          ),
+        ),
+      )("starts no delegate without a person's authority: %s, %s", async ([, when, enter]) => {
+        const electHere = await enter();
+        await electHere({ task: TASK, delaySeconds: when === "at once" ? 0 : LATER });
+        if (when !== "at once") {
+          await dispatchDue();
+          expect(await record(TASK)).toMatchObject({ status: "queued" });
+          clearDelegateDispatchHedge(sessionKey);
+          if (when === "after a restart") {
+            killGateway();
+          }
+          await makeDue(TASK);
+        }
+        await (when === "after a restart" ? restartTwice() : dispatchDue());
+        await dispatchDue();
+        expect(world.starts).toEqual([]);
+        expect(await record(TASK)).toMatchObject({
+          status: "failed",
+          failureReason: "owner-authority-unavailable",
+        });
+        await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+      });
+
+      it.for(PATHS)("starts a present person's delegate exactly once: %s", async ([, enter]) => {
+        const { authority } = await pairedPerson();
+        const electHere = await enter();
+        await electHere({ task: TASK, delaySeconds: LATER }, authority);
+        clearDelegateDispatchHedge(sessionKey);
+        await makeDue(TASK);
+        await dispatchDue();
+        await dispatchDue();
+        await restartTwice();
+        expect(world.starts).toEqual([TASK]);
+        expect(await record(TASK)).toMatchObject({ status: "succeeded" });
+        expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toEqual([]);
+      });
+
+      it.for([false, true])(
+        "starts a registered run's delegate once on its person's saved source (stored: %s)",
+        async (stored) => {
+          const electHere = await enterRegistered((await pairedPerson()).authority, stored);
+          await electHere({ task: TASK, delaySeconds: LATER });
+          clearDelegateDispatchHedge(sessionKey);
+          await makeDue(TASK);
+          await dispatchDue();
+          await dispatchDue();
+          await restartTwice();
+          expect(world.starts).toEqual([TASK]);
+        },
+      );
+
+      /** A message to the sub-agent's session, as a channel or the Gateway hands it over. */
+      const message = (fields: Partial<MsgContext>): MsgContext => ({
+        Body: "please publish the notes",
+        BodyForAgent: "please publish the notes",
+        BodyForCommands: "please publish the notes",
+        Provider: "discord",
+        Surface: "discord",
+        OriginatingChannel: "discord",
+        OriginatingTo: "channel:100",
+        From: "channel:100",
+        To: "channel:100",
+        AccountId: "team",
+        SessionKey: sessionKey,
+        AgentId: "main",
+        ...fields,
+      });
+      const fromHuman = (id = "555") => message({ SenderId: id, SenderIsBot: false });
+      const fromTimer = () =>
+        message({
+          InternalTurnSource: "event",
+          InputProvenance: { kind: "internal_system", sourceTool: "cron_execution" },
+        });
+      type TurnOptions = NonNullable<Parameters<typeof getReplyFromConfig>[1]>;
+      type LaterTurn = () => Promise<{ ctx: MsgContext; options?: TurnOptions }>;
+      /** The signed-in person's own chat message. */
+      const signedInMessage = async () => {
+        const { authority, device } = await pairedPerson();
+        const ctx = message({ SenderId: undefined, SenderIsBot: false });
+        prepareSessionParticipantInput(ctx, { type: "profile", id: authority.profileId });
+        return { ctx, options: { operatorAuthority: authority } as TurnOptions, device };
+      };
+      /** In which the sub-agent's session delegates; then the delegate comes due. */
+      async function laterTurnElects(turn: LaterTurn, client?: GatewayClient) {
+        const { ctx, options } = await turn();
+        world.starts.length = 0;
+        electInTurn = { task: TASK, delaySeconds: LATER };
+        const run = () => getReplyFromConfig(ctx, options ?? {}, config);
+        await (client ? inScopeOf(client, run) : run());
+        expect(electInTurn).toBeUndefined();
+        await comesDue();
+      }
+      async function comesDue() {
+        clearDelegateDispatchHedge(sessionKey);
+        await makeDue(TASK);
+        await dispatchDue();
+        await dispatchDue();
+      }
+      /** The sub-agent this thread belonged to, and what is still saved of its run. */
+      const THREADS = [
+        ["its run removed", async () => {}],
+        [
+          "nobody's sub-agent, its run saved",
+          () => inScopeOf(systemClient(), () => launch(sessionKey, "first-run")),
+        ],
+        [
+          "somebody else's sub-agent, its run saved",
+          () => inScopeOf(lost(), () => launch(sessionKey, "first-run")),
+        ],
+      ] as const;
+      async function enterThread(thread: (typeof THREADS)[number]) {
+        sessionKey = childKey("thread");
+        world.reports = false;
+        await childSession(sessionKey);
+        await thread[1]();
+        await mutateSubagentRuns(["first-run"], (rows) => {
+          const run = rows.get("first-run");
+          const postimages = new Map<string, SubagentRunRecord>();
+          if (run) {
+            const execution = {
+              ...run.execution,
+              status: "terminal" as const,
+              endedAt: Date.now(),
+            };
+            postimages.set("first-run", { ...run, execution });
+          }
+          return { value: undefined, postimages };
+        });
+      }
+
+      describe.each(THREADS)("a later turn in a sub-agent's session (%s)", (...thread) => {
+        beforeEach(() => enterThread(thread));
+
+        it("starts a person's delegate exactly once", async () => {
+          await laterTurnElects(async () => ({ ctx: fromHuman() }));
+          await restartTwice();
+          expect(world.starts).toEqual([TASK]);
+          expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toEqual([]);
+        });
+
+        it("starts the delegate of a message from the channel's real ingress exactly once", async () => {
+          await laterTurnElects(async () => ({ ctx: await fromIngress("900") }));
+          // The sender the ingress admitted is who the turn delegates for.
+          expect(authorities.at(-1)?.channelOwner).toMatchObject({ senderId: "900" });
+          expect((await record(TASK))!.stateJson).toContain('"kind":"owner-bound"');
+          await dispatchDue();
+          expect(world.starts).toEqual([TASK]);
+          expect(await record(TASK)).toMatchObject({ status: "succeeded" });
+          expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toEqual([]);
+        });
+
+        it("starts nothing for the same message when no sender comes with it, and says so once", async () => {
+          await laterTurnElects(async () => ({ ctx: await fromIngress(undefined) }));
+          expect(authorities.at(-1)).toBeUndefined();
+          await expectRefusedOnce();
+        });
+
+        it("starts a signed-in person's delegate exactly once, on their own access", async () => {
+          await laterTurnElects(signedInMessage);
+          expect((await record(TASK))!.stateJson).toContain('"kind":"gateway"');
+          await restartTwice();
+          expect(world.starts).toEqual([TASK]);
+        });
+
+        it("starts nothing for a person without access, and says so once", async () => {
+          await laterTurnElects(async () => ({ ctx: fromHuman() }), lost());
+          await expectRefusedOnce();
+        });
+
+        it("starts nothing for a person whose access was removed meanwhile", async () => {
+          const { device, ...turn } = await signedInMessage();
+          electInTurn = { task: TASK, delaySeconds: LATER };
+          await getReplyFromConfig(turn.ctx, turn.options, config);
+          await removePairedDevice(device.deviceId);
+          await comesDue();
+          expect(world.starts).toEqual([]);
+          expect((await record(TASK))!.failureReason).toMatch(/grant was revoked/u);
+          await expectRefusalToldOnce("grant was revoked");
+        });
+
+        it("keeps a person's delegate waiting while their Gateway is not there", async () => {
+          const turn = await signedInMessage();
+          electInTurn = { task: TASK, delaySeconds: LATER };
+          await getReplyFromConfig(turn.ctx, turn.options, config);
+          const instance = gateway;
+          gateway = undefined;
+          await comesDue();
+          await expectWaiting();
+          gateway = instance;
+          await vi.waitFor(() => expect(world.starts).toEqual([TASK]), { timeout: 10_000 });
+        });
+
+        const wake = (): MsgContext =>
+          message({
+            Provider: "system",
+            Surface: "system",
+            OriginatingChannel: undefined,
+            OriginatingTo: undefined,
+            From: "system",
+            To: "agent",
+            AccountId: undefined,
+          });
+        const UNATTENDED: Array<[string, LaterTurn]> = [
+          ["a timer", async () => ({ ctx: fromTimer() })],
+          [
+            "a timer on the session owner's authority",
+            async () => ({
+              ctx: fromTimer(),
+              options: { operatorAuthority: (await pairedPerson()).authority } as TurnOptions,
+            }),
+          ],
+          [
+            "a continue_work wake",
+            async () => ({ ctx: wake(), options: { continuationTrigger: "work-wake" } }),
+          ],
+          [
+            "a continue_work wake on a person's authority",
+            async () => ({
+              ctx: wake(),
+              options: {
+                continuationTrigger: "work-wake",
+                operatorAuthority: (await pairedPerson()).authority,
+              } as TurnOptions,
+            }),
+          ],
+          [
+            "a message another session relayed",
+            async () => ({
+              ctx: message({
+                SenderId: "555",
+                InputProvenance: { kind: "inter_session", sourceSessionKey: "agent:main:main" },
+              }),
+            }),
+          ],
+          ["a bot", async () => ({ ctx: message({ SenderId: "556", SenderIsBot: true }) })],
+          ["an unknown sender", async () => ({ ctx: message({}) })],
+        ];
+        it.for(UNATTENDED)("starts nothing for %s, and says so once", async ([, turn]) => {
+          await laterTurnElects(turn);
+          await expectRefusedOnce();
+        });
+
+        it.for([
+          ["a timer's", fromTimer, false],
+          ["a person's", fromHuman, true],
+        ] as const)("decides a sub-agent's delegate by %s turn that started it", async (by) => {
+          const [, input, starts] = by;
+          const child = childKey("thread-child");
+          const parent = sessionKey;
+          electInTurn = { task: ORDINARY, delaySeconds: LATER };
+          duringTurn = ({ runId }) =>
+            inScopeOf(systemClient(), () => launch(child, child, parent, runId));
+          await getReplyFromConfig(input(), {}, config);
+          await childElects(child, child);
+          if (starts) {
+            expect(world.starts).toEqual([TASK]);
+          } else {
+            await expectRefusedOnce();
+          }
+        });
+
+        it("never lets a lost run pass for the person writing beside it", async () => {
+          const end = trackPersonTurn("persons-turn", {});
+          await childElects(sessionKey, "lost-run");
+          end();
+          await expectRefusedOnce();
+        });
+      });
+
+      describe.each([
+        ["nobody's sub-agent", systemClient, true],
+        ["a sub-agent that lost its person", lost, false],
+      ] as const)(
+        "a sub-agent's own run that goes on in a new turn (%s)",
+        (_whose, scope, starts) => {
+          const CONTINUED: Array<[string, (childSessionKey: string) => Promise<unknown>]> = [
+            [
+              "after a restart",
+              async (childSessionKey) => {
+                await changeRun((run) => ({
+                  ...run,
+                  execution: { ...run.execution, lifecycleGeneration: "previous-gateway" },
+                }));
+                return adoptRestartRetainedSubagentRun({ childSessionKey, runId: "second-run" });
+              },
+            ],
+            [
+              "once its own helpers are done",
+              () =>
+                replaceSubagentRunAfterSteerCore({
+                  previousRunId: "first-run",
+                  nextRunId: "second-run",
+                }),
+            ],
+            [
+              "once what it waited for has arrived",
+              async (childSessionKey) => {
+                await changeRun((run) => {
+                  const draft = structuredClone(run);
+                  markSubagentRunPausedAfterYield({ entry: draft, endedAt: Date.now() });
+                  return draft;
+                });
+                return adoptPausedSubagentRunForFollowUp({
+                  childSessionKey,
+                  runId: "second-run",
+                  task: "prepare the notes",
+                });
+              },
+            ],
+          ];
+          const changeRun = (change: (run: SubagentRunRecord) => SubagentRunRecord) =>
+            mutateSubagentRuns(["first-run"], (rows) => ({
+              value: undefined,
+              postimages: new Map([["first-run", change(rows.get("first-run")!)]]),
+            }));
+
+          it.for(CONTINUED)("decides its delegate as the run's own: %s", async ([, goOn]) => {
+            const key = childKey("goes-on");
+            await inScopeOf(scope(), () => launch(key, "first-run"));
+            expect(await goOn(key)).toBe(true);
+            expect([...subagentRuns.keys()]).toEqual(["second-run"]);
+            await childElects(key, "second-run");
+            if (starts) {
+              await restartTwice();
+              expect(world.starts).toEqual([TASK]);
+              expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toEqual([]);
+            } else {
+              await expectRefusedOnce();
+            }
+          });
+        },
+      );
+
+      describe.each([
+        ["nobody's sub-agent", systemClient, true],
+        ["a sub-agent that lost its person", lost, false],
+      ] as const)("a sub-agent that gets its helpers' results (%s)", (_whose, scope, starts) => {
+        const turns: string[] = [];
+        /** What the turn answered, where the announcement reads it back. */
+        const answer = (runId: string, childSessionKey: string) =>
+          appendTranscriptMessage(
+            {
+              agentId: "main",
+              sessionKey: childSessionKey,
+              sessionId: childSessionKey.split(":").at(-1)!,
+            },
+            {
+              message: {
+                role: "assistant",
+                content: "Done so far.",
+                stopReason: "stop",
+                __openclaw: { runId },
+              },
+            },
+          );
+        /** The run ends as its turn does, with an answer. */
+        const end = async (runId: string, childSessionKey: string) => {
+          await answer(runId, childSessionKey);
+          emitAgentEvent({
+            runId,
+            sessionKey: childSessionKey,
+            stream: "lifecycle",
+            data: {
+              phase: "end",
+              endedAt: Date.now(),
+              terminalReply: { disposition: "visible", text: "Done so far." },
+            },
+          });
+        };
+        /** Its run ends while it waits for `helpers`; `startedIn` names the turns that asked them. */
+        async function waitsFor(helpers: readonly string[], startedIn: readonly string[] = []) {
+          const key = childKey("reviewer");
+          turns.length = 0;
+          await inScopeOf(scope(), () => launch(key, "first-run", undefined, undefined, true));
+          for (const [index, helper] of helpers.entries()) {
+            await inScopeOf(systemClient(), () =>
+              launch(childKey(helper), helper, key, startedIn[index] ?? "first-run", true),
+            );
+          }
+          await end("first-run", key);
+          await vi.waitFor(
+            () => expect(subagentRuns.get("first-run")?.wakeOnDescendantSettle).toBe(true),
+            { timeout: 10_000 },
+          );
+          sessionKey = key;
+          return key;
+        }
+        /** The model delegates in the `nth` turn that the results start in this session. */
+        function delegatesInTurn(nth: number) {
+          world.agentTurn = async (key, runId) => {
+            if (key !== sessionKey) {
+              return;
+            }
+            turns.push(runId);
+            if (turns.length === nth) {
+              // The run's record does not name this turn yet, however long the turn takes.
+              expect(subagentRuns.has(runId)).toBe(false);
+              // The result is here; no later report may claim what the test makes due.
+              world.reports = false;
+              await elect({ task: TASK, delaySeconds: LATER }, undefined, runId);
+            }
+            await answer(runId, key);
+          };
+        }
+        async function expectDecidedAsItsOwn(restarted = false) {
+          clearDelegateDispatchHedge(sessionKey);
+          if (restarted) {
+            killGateway();
+          }
+          await makeDue(TASK);
+          await (restarted ? startGateway() : dispatchDue());
+          await restartTwice();
+          if (starts) {
+            expect(world.starts).toEqual([TASK]);
+            expect(await record(TASK)).toMatchObject({ status: "succeeded" });
+            expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toEqual([]);
+          } else {
+            await expectRefusedOnce();
+          }
+        }
+
+        it.for([false, true])(
+          "decides the delegate of the turn that gets its only helper's result as the run's own (after a restart: %s)",
+          async (restarted) => {
+            await waitsFor(["helper"]);
+            delegatesInTurn(1);
+            await end("helper", childKey("helper"));
+            await vi.waitFor(async () => expect(await record(TASK)).toBeDefined(), {
+              timeout: 10_000,
+            });
+            await expectDecidedAsItsOwn(restarted);
+          },
+        );
+
+        it("starts nothing when the run is no longer saved as its helper's result arrives", async () => {
+          await waitsFor(["helper"]);
+          await mutateSubagentRuns(["first-run"], () => ({
+            value: undefined,
+            postimages: new Map([["first-run", null]]),
+          }));
+          delegatesInTurn(1);
+          await end("helper", childKey("helper"));
+          await vi.waitFor(async () => expect(await record(TASK)).toBeDefined(), {
+            timeout: 10_000,
+          });
+          await comesDue();
+          await expectRefusedOnce();
+        });
+
+        const patchRun = (runId: string, patch: Partial<SubagentRunRecord>) =>
+          mutateSubagentRuns([runId], (rows) => ({
+            value: undefined,
+            postimages: new Map([[runId, { ...rows.get(runId)!, ...patch }]]),
+          }));
+        it("starts no turn for a helper's result once the run has given its own answer", async () => {
+          await waitsFor(["helper"]);
+          await patchRun("first-run", { cleanupCompletedAt: Date.now() });
+          delegatesInTurn(1);
+          await end("helper", childKey("helper"));
+          await vi.waitFor(
+            () => expect(subagentRuns.get("helper")?.cleanupCompletedAt).toBeTypeOf("number"),
+            { timeout: 10_000 },
+          );
+          expect(turns).toEqual([]);
+          expect(await record(TASK)).toBeUndefined();
+        });
+
+        // Two results still start a turn then; the run is over, so nobody answers for that turn.
+        it.for([
+          ["a helper that reports to it alone", { completionTarget: "parent" }, {}],
+          ["a helper, in a thread of its own", {}, { spawnMode: "session" }],
+        ] satisfies Array<[string, Partial<SubagentRunRecord>, Partial<SubagentRunRecord>]>)(
+          "starts nothing in the turn that a result starts after the run's own answer: %s",
+          async ([, helper, run]) => {
+            await waitsFor(["helper"]);
+            await patchRun("helper", helper);
+            await patchRun("first-run", { ...run, cleanupCompletedAt: Date.now() });
+            delegatesInTurn(1);
+            await end("helper", childKey("helper"));
+            await vi.waitFor(async () => expect(await record(TASK)).toBeDefined(), {
+              timeout: 10_000,
+            });
+            await comesDue();
+            await expectRefusedOnce();
+          },
+        );
+
+        it("starts nothing for another session that names the run", async () => {
+          await waitsFor(["helper"]);
+          world.reports = false;
+          sessionKey = childKey("other");
+          await inScopeOf(systemClient(), () => launch(sessionKey, "other-run"));
+          await elect({ task: TASK, delaySeconds: LATER }, undefined, "first-run");
+          await comesDue();
+          await expectRefusedOnce();
+        });
+
+        it("starts nothing for the result of a helper that another turn of its session asked for", async () => {
+          await waitsFor(["helper", "other-helper"], ["first-run", "a-later-turn"]);
+          delegatesInTurn(1);
+          await end("other-helper", childKey("other-helper"));
+          await vi.waitFor(async () => expect(await record(TASK)).toBeDefined(), {
+            timeout: 10_000,
+          });
+          await comesDue();
+          await expectRefusedOnce();
+        });
+
+        it("starts nothing for another session that names the turn that gets a helper's result", async () => {
+          const reviewer = await waitsFor(["helper"]);
+          const other = childKey("other");
+          await inScopeOf(systemClient(), () => launch(other, "other-run"));
+          world.agentTurn = async (key, runId) => {
+            if (key === reviewer) {
+              sessionKey = other;
+              world.reports = false;
+              await elect({ task: TASK, delaySeconds: LATER }, undefined, runId);
+              await answer(runId, key);
+            }
+          };
+          await end("helper", childKey("helper"));
+          await vi.waitFor(
+            async () => {
+              expect(sessionKey).toBe(other);
+              expect(await record(TASK)).toBeDefined();
+            },
+            { timeout: 10_000 },
+          );
+          await comesDue();
+          await expectRefusedOnce();
+        });
+
+        it.for([
+          ["the first of its two helpers' results", 1],
+          ["the second of its two helpers' results", 2],
+          ["both results once more, to go on with", 3],
+        ] as const)(
+          "decides the delegate of the turn that gets %s as the run's own",
+          async ([, nth]) => {
+            await waitsFor(["helper-a", "helper-b"]);
+            delegatesInTurn(nth);
+            await end("helper-a", childKey("helper-a"));
+            await vi.waitFor(() => expect(turns).toHaveLength(1), { timeout: 10_000 });
+            await end("helper-b", childKey("helper-b"));
+            await vi.waitFor(async () => expect(await record(TASK)).toBeDefined(), {
+              timeout: 10_000,
+            });
+            await expectDecidedAsItsOwn();
+          },
+        );
+      });
+
+      describe("two inputs in a sub-agent's session", () => {
+        beforeEach(() => enterThread(THREADS[1]));
+        const INPUTS = { person: fromHuman, timer: fromTimer };
+
+        const turns = () =>
+          runEmbeddedAgentMock.mock.calls.filter(([params]) => params.sessionKey === sessionKey)
+            .length;
+        /** What `arrive` does happens beside the turn of `first`, before that one delegates. */
+        async function besideTurn(
+          first: MsgContext,
+          turnOptions: TurnOptions,
+          arrive: (turn: RunEmbeddedAgentParams) => Promise<unknown>,
+        ) {
+          const atWork = Promise.withResolvers<RunEmbeddedAgentParams>();
+          const arrived = Promise.withResolvers<void>();
+          duringTurn = (params) => {
+            atWork.resolve(params);
+            return arrived.promise;
+          };
+          const turn = getReplyFromConfig(first, turnOptions, config);
+          try {
+            await arrive(await atWork.promise);
+            expect(turns()).toBe(1);
+          } finally {
+            arrived.resolve();
+            await turn;
+          }
+        }
+        /** The turn of `first` delegates ORDINARY, the next one TASK. */
+        async function queueBehind(first: MsgContext, behind: MsgContext[], mode: QueueMode) {
+          const later: Array<Promise<unknown>> = [];
+          electInTurn = { task: ORDINARY, delaySeconds: LATER };
+          await besideTurn(first, {}, async () => {
+            electInTurn = { task: TASK, delaySeconds: LATER };
+            for (const ctx of behind) {
+              later.push(getReplyFromConfig(ctx, { queueModeOverride: mode }, config));
+              await sleep(200);
+            }
+          });
+          await Promise.all(later);
+          await vi.waitFor(
+            async () => {
+              expect(await record(TASK)).toBeDefined();
+              // `dispatchDue` is a Gateway's start; it must not run beside a turn that is ending.
+              expect(getSessionControllerOperation(sessionKey)).toBeUndefined();
+            },
+            { timeout: 10_000 },
+          );
+          world.starts.length = 0;
+          clearDelegateDispatchHedge(sessionKey);
+          await makeDue(ORDINARY);
+          await makeDue(TASK);
+          await dispatchDue();
+          // The end of the later turn looks at due delegates too, and may have got there first.
+          await vi.waitFor(
+            async () => {
+              for (const task of [ORDINARY, TASK]) {
+                expect((await record(task))!.status).toMatch(/^(?:succeeded|failed)$/u);
+              }
+            },
+            { timeout: 10_000 },
+          );
+          await dispatchDue();
+        }
+        it.for([
+          ["timer", "person", "followup", TASK],
+          ["timer", "person", "steer", TASK],
+          ["person", "timer", "followup", ORDINARY],
+          ["person", "timer", "steer", ORDINARY],
+        ] as const)("judges a %s's turn and a %s's after it apart (%s)", async (inputs) => {
+          const [one, two, mode, started] = inputs;
+          await queueBehind(INPUTS[one](), [INPUTS[two]()], mode);
+          expect(world.starts).toEqual([started]);
+          expect(await notices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG)).toHaveLength(1);
+        });
+
+        it.for([
+          ["one person's messages in one turn", ["555", "555"], 2],
+          ["two people's messages in a turn each", ["555", "777"], 3],
+        ] as const)("answers %s, each on their own access", async ([, ids, expected]) => {
+          await queueBehind(
+            fromTimer(),
+            ids.map((id) => fromHuman(id)),
+            "collect",
+          );
+          await vi.waitFor(() => expect(turns()).toBe(expected), { timeout: 10_000 });
+          expect(world.starts).toEqual([TASK]);
+        });
+
+        /** `steer` adds to the turn of `first`, which then delegates. */
+        async function steerInto(
+          first: MsgContext,
+          steer: (operation: ReplyOperation, reached: Promise<void>) => Promise<unknown>,
+          {
+            turnOptions = {},
+            confirmed = Promise.resolve(),
+          }: { turnOptions?: TurnOptions; confirmed?: Promise<void> } = {},
+        ) {
+          const reached = vi.fn();
+          const read = Promise.withResolvers<void>();
+          electInTurn = { task: TASK, delaySeconds: LATER };
+          await besideTurn(first, turnOptions, async (turn) => {
+            const { replyOperation, runId, provider, model } = turn;
+            await replyOperation!.bindToolAuthorityRouteAsync({
+              provider: provider!,
+              model: model!,
+            });
+            replyOperation!.attachBackend({
+              kind: "embedded",
+              runId,
+              cancel() {},
+              terminalReplyExpectation: turn.terminalReplyExpectation,
+              supportsTranscriptCommitWait: true,
+              messageInjectionV2: {
+                version: 2,
+                isAvailable: () => true,
+                queueMessage: async (text, options) => {
+                  reached(text);
+                  read.resolve();
+                  await confirmed;
+                  options?.onQueueAccepted?.(true);
+                },
+              },
+            });
+            await steer(replyOperation!, read.promise);
+          });
+          expect(reached).toHaveBeenCalledOnce();
+          expect(turns()).toBe(1);
+          world.starts.length = 0;
+          await comesDue();
+        }
+        /** What another part of the Gateway puts into a running turn. */
+        const inject =
+          (text: string, options: ReplyMessageInjectionOptions) =>
+          async (operation: ReplyOperation) => {
+            const target = captureReplyMessageInjectionTarget(operation, options.childReport);
+            const attempt = await beginReplyMessageInjectionTarget(target!, text, options);
+            expect(await attempt.acceptance).toBe(true);
+          };
+
+        it("lets a person add to their own turn", async () => {
+          await steerInto(fromHuman(), () =>
+            getReplyFromConfig(
+              { ...fromHuman(), MessageSid: "second-message" },
+              { queueModeOverride: "steer" },
+              config,
+            ),
+          );
+          expect(world.starts).toEqual([TASK]);
+        });
+        it("starts nothing for a person's turn that a sub-agent's report joined", async () => {
+          await steerInto(fromHuman(), inject("the notes are ready", { childReport: true }));
+          await expectRefusedOnce();
+        });
+        it("starts nothing for a person's turn that a relayed message joined", async () => {
+          await steerInto(fromHuman(), inject("publish them now", {}));
+          await expectRefusedOnce();
+        });
+        it("starts nothing for a timer's turn that a person joined", async () => {
+          await steerInto(fromTimer(), inject("publish them now", { fromPerson: HUMAN }));
+          await expectRefusedOnce();
+        });
+
+        /** What `fromHuman` is to the turn. */
+        const HUMAN = JSON.stringify(["discord", "team", "555"]);
+        it("starts nothing for a person's turn that an unknown sender joined", async () => {
+          await steerInto(fromHuman(), inject("publish them now", { fromPerson: undefined }));
+          await expectRefusedOnce();
+        });
+        it.for([
+          ["a known one", HUMAN],
+          ["another unknown one", undefined],
+        ])("starts nothing for an unknown person's turn that %s joined", async ([, fromPerson]) => {
+          const ctx = message({ SenderId: undefined });
+          const { authority } = await pairedPerson();
+          prepareSessionParticipantInput(ctx, { type: "profile", id: authority.profileId });
+          await steerInto(ctx, inject("publish them now", { fromPerson }));
+          await expectRefusedOnce();
+        });
+        it("starts nothing when the model delegates before a joined message is confirmed", async () => {
+          const confirmed = Promise.withResolvers<void>();
+          let acceptance: Promise<boolean> | undefined;
+          await steerInto(
+            fromHuman(),
+            async (operation, reached) => {
+              const target = captureReplyMessageInjectionTarget(operation);
+              const attempt = await beginReplyMessageInjectionTarget(target!, "publish them", {});
+              acceptance = attempt.acceptance;
+              await reached;
+            },
+            { confirmed: confirmed.promise },
+          );
+          confirmed.resolve();
+          expect(await acceptance).toBe(true);
+          await expectRefusedOnce();
+        });
+
+        /** Typed in a chat window, as `chat.send` hands it to the running turn. */
+        const typed =
+          (operatorAuthority: AdmittedRunOperatorAuthority) =>
+          async (operation: ReplyOperation) => {
+            const storePath = resolveSessionStorePathCore(config.session?.store, {
+              agentId: "main",
+            });
+            const row = await readContinuationSession({ sessionKey, storePath });
+            const input = reserveSessionControllerSource(sessionKey, {
+              policy: { mode: "steer" },
+              target: captureSessionTarget({
+                storeScope: storePath,
+                agentId: "main",
+                sessionKey,
+                incarnation: row!.sessionId,
+              }),
+            });
+            const webchat = { Provider: "webchat", Surface: "webchat" } as const;
+            const ctx: RuntimeMsgContext = {
+              ...message({ ...webchat, OriginatingChannel: "webchat" }),
+              TypedInChatWindow: true,
+            };
+            const begin = vi.spyOn(messageJoin, "prepareReplyMessageContinuation");
+            const start = createChatSendMessageInjectionStarter({
+              target: captureReplyMessageInjectionTarget(operation),
+              sourceRef: { input, adapter: { scope: storePath } },
+              abortSignal: new AbortController().signal,
+              request: { p: {}, rawMessage: ctx.Body, supportsTaskSuggestions: false },
+              session: {
+                agentId: "main",
+                cfg: config,
+                clientRunId: "typed",
+                entry: row,
+                sessionKey,
+                storePath,
+              },
+              turn: {
+                ctx,
+                isInternalTextSlashCommandTurn: false,
+                replyOptionImages: [],
+                replyOptionMedia: [],
+              },
+              imageOrder: [],
+              userTurnTranscriptRecorder: {},
+              logGateway: { warn: vi.fn() },
+              operatorAuthority,
+            } as unknown as Parameters<typeof createChatSendMessageInjectionStarter>[0]);
+            const attempt = await start();
+            expect(await begin.mock.results[0]!.value).toMatchObject({ kind: "prepared" });
+            expect(await attempt?.acceptance).toBe(true);
+            retireSessionControllerInput(input);
+          };
+        it("lets a signed-in person add to their own turn from a chat window", async () => {
+          const turn = await signedInMessage();
+          await steerInto(turn.ctx, typed(turn.options.operatorAuthority!), {
+            turnOptions: turn.options,
+          });
+          expect(world.starts).toEqual([TASK]);
+        });
+        it.for(["another person", "the shared sign-in"] as const)(
+          "starts nothing for a signed-in person's turn that %s joined from a chat window",
+          async (who) => {
+            const turn = await signedInMessage();
+            const other = await signInOther(who === "the shared sign-in");
+            await steerInto(turn.ctx, typed(other), { turnOptions: turn.options });
+            await expectRefusedOnce();
+          },
+        );
       });
 
       it("starts a command owner's delegate in the process that accepted it", async () => {

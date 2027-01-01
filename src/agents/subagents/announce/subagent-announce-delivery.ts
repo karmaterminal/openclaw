@@ -82,7 +82,6 @@ function collectExpectedMediaFromInternalEvents(events: AgentInternalEvent[] | u
 
 export async function deliverSubagentAnnouncement(
   params: Omit<SubagentAnnounceDirectParams, "createUserTurnTranscriptRecorder"> & {
-    sourceRunId?: string;
     runTurn?: (
       run: () => Promise<SubagentAnnounceDeliveryResult>,
       filesSent: boolean,

@@ -38,6 +38,7 @@ import {
 } from "../../reply-completion.js";
 import { readRetainedRequesterToolCaller } from "../../tools/gateway-caller-context.js";
 import { readFollowupSuccessor } from "../completion/session-followup-completion.js";
+import { noteHelperResultTurn } from "../registry/subagent-continuing-turn.js";
 import {
   deliverCompletionDirect,
   runAnnounceAgentCall,
@@ -398,6 +399,9 @@ async function sendSubagentAnnounceDirectlyBound(
       : undefined;
     if (requesterRun) {
       directAgentParams = bindInProcessSessionRun(directAgentParams, requesterRun);
+      if (params.requesterIsSubagent && isSubagentCompletion && params.sourceRunId) {
+        noteHelperResultTurn({ ...requesterRun, helperRunId: params.sourceRunId });
+      }
     }
     const classifyResponse = createDirectAnnounceResponseClassifier({
       params,

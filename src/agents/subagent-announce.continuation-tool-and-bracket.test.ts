@@ -131,6 +131,7 @@ import {
   getActiveGatewayRootWorkHolders,
 } from "../process/gateway-work-admission.js";
 import { defaultRuntime } from "../runtime.js";
+import { trackPersonTurn } from "../sessions/person-turn.js";
 import { closeOpenClawAgentDatabasesForTestAsync } from "../state/openclaw-agent-db-lifecycle.js";
 import { closeOpenClawStateDatabaseAsync } from "../state/openclaw-state-db.js";
 import { createOpenClawContinuationTools } from "./openclaw-tools.continuation.js";
@@ -669,6 +670,8 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
       }
       // An earlier completion folded the chain cost it could not persist into this row.
       const childEntryForFold = await loadSessionEntryByKey(run.childSessionKey);
+      // That one was a person's message to this session, which the turn's owner lists while it runs.
+      const endEarlierTurn = trackPersonTurn("run-earlier", {});
       const earlier = await enqueuePendingDelegate(run.childSessionKey, {
         task: "TB-EARLIER-FOLD",
         delayMs: 4_000,
@@ -686,6 +689,7 @@ describe("a run that queues tool delegates and ends with a bracket delegate", ()
             }
           : {}),
       });
+      endEarlierTurn();
       await endRun({
         runId: run.runA,
         sessionKey: run.childSessionKey,

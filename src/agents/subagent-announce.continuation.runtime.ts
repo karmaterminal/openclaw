@@ -164,6 +164,7 @@ async function drainChildContinuationQueue(
       try {
         await params.fold?.charge();
         let targetMismatch = false;
+        let noChainStarted = false;
         const persisted = await updateSessionEntry(
           { agentId, sessionKey: params.childSessionKey, storePath },
           (entry) => {
@@ -178,6 +179,17 @@ async function drainChildContinuationQueue(
                   ));
             const occurrenceMismatch =
               !expectedOccurrence || !isSameSessionOccurrence(entry, expectedOccurrence);
+            // A delegate refused before any hop leaves no chain to write, and still has to end.
+            if (
+              !occurrenceMismatch &&
+              !advanced.chainId &&
+              advanced.currentChainCount === 0 &&
+              !expectedChainId &&
+              !entry.continuationChainId
+            ) {
+              noChainStarted = true;
+              return null;
+            }
             if (occurrenceMismatch || chainMismatch) {
               targetMismatch = true;
               return null;
@@ -191,6 +203,9 @@ async function drainChildContinuationQueue(
           },
           { requireWriteSuccess: true },
         );
+        if (noChainStarted) {
+          return true;
+        }
         if (targetMismatch) {
           defaultRuntime.error?.(
             `[continuation:drain-persist-target-mismatch] child=${params.childSessionKey} session or chain identity changed; refused advanced chain-state write`,

@@ -5,6 +5,7 @@ import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-con
 import { resolveAgentWorkspaceDir } from "../../agents/agent-scope.js";
 import { bindWorkerToolPreparation } from "../../agents/harness/host-private-capabilities.js";
 import { bindPreparedToolAuthority } from "../../agents/harness/tool-authority-preparation.js";
+import { resolveRequesterPrincipalKey } from "../../agents/requester-origin.js";
 import { resolveCommandAuthorizationAsync } from "../../auto-reply/command-auth.js";
 import { resolveEnvelopeFormatOptions } from "../../auto-reply/envelope.js";
 import type { GetReplyOptions } from "../../auto-reply/get-reply-options.types.js";
@@ -59,6 +60,7 @@ import {
   beginSessionControllerSteer,
 } from "../../sessions/session-controller.steer.js";
 import { recordAcceptedSessionParticipantInput } from "../../sessions/session-participant-input-recording.js";
+import { isPersonInput } from "../../sessions/session-participant-input.js";
 import type { UserTurnTranscriptPersistResult } from "../../sessions/user-turn-transcript.types.js";
 import { createLazyImportLoader } from "../../shared/lazy-promise.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../../utils/message-channel-constants.js";
@@ -418,6 +420,14 @@ export function createChatSendMessageInjectionStarter(params: {
           steeringMode: "all",
           steeringTiming: input.steer?.timing,
           isInboundUserMessage: true,
+          ...(isPersonInput(ctx) || ctx.TypedInChatWindow === true
+            ? {
+                fromPerson: resolveRequesterPrincipalKey({
+                  ...caller,
+                  messageChannel: caller.originatingChannel,
+                }),
+              }
+            : {}),
           waitForAutomation,
           ...(ctx.ApprovalReviewerDeviceId
             ? { inputRequesterDeviceId: ctx.ApprovalReviewerDeviceId }

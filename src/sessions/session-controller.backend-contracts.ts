@@ -84,6 +84,8 @@ export type ReplyMessageInjectionOptions = GuardedQueueMessageOptions & {
   };
   inboundAudio?: boolean;
   fromChatWindow?: true;
+  /** Principal key of the person who wrote this message now; absent when nobody is proven to. */
+  fromPerson?: string;
   toolAuthorityOverlay?: ReplyToolAuthorityOverlay;
   allowCollaborativeSteering?: boolean;
   personalToolParticipant?: ReplyTurnParticipantInput;

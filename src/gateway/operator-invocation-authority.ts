@@ -7,7 +7,9 @@ import {
   composePreparedOnlySessionSource,
   composeSessionSourceAssertion,
 } from "../config/sessions/session-source-authority.js";
+import { readScheduledRequesterCeiling } from "../cron/execution-context-registry.js";
 import { getPluginRuntimeGatewayRequestScope } from "../plugins/runtime/gateway-request-scope.js";
+import { AsyncContext } from "../shared/async-context.js";
 import { resolveGatewayOperatorRoleActor } from "./operator-role-policy.js";
 import { prepareGatewayOperatorRunAuthority } from "./operator-run-authority.js";
 import { readOperatorToolGatewayAuthority } from "./operator-tool-gateway-authority.js";
@@ -49,6 +51,8 @@ export function isGatewayOwnInvocation(): boolean {
   if (
     caller?.operatorAuthority ||
     caller?.requesterOrigin?.operatorProfileId ||
+    // A job scheduled for a person runs with no client; what they may do is known by its run.
+    readScheduledRequesterCeiling(caller) ||
     direct?.authenticatedUserProfile ||
     hasOperatorToolSource(direct)
   ) {
@@ -71,6 +75,27 @@ export function isGatewayOwnInvocation(): boolean {
     !client.authenticatedUserProfile &&
     !client.authenticatedUserId
   );
+}
+
+type DelegateStart = {
+  requesterSessionKey: string;
+  /** A person was behind the election, even though the start itself carries no authority. */
+  electedForPerson: boolean;
+};
+const delegateStart = new AsyncContext<DelegateStart>(Symbol.for("openclaw.delegateStart"));
+
+/**
+ * Start a saved delegate, telling its launch whether a person elected it. The scope cannot: it is
+ * whatever armed the timer, and holds no client for a person whose authority is not restored.
+ */
+export function runDelegateStart<T>(start: DelegateStart, run: () => T): T {
+  return delegateStart.run(start, run);
+}
+
+/** Named by session, so work this start leaves behind says nothing about another session's. */
+export function readDelegateStart(requesterSessionKey: string): DelegateStart | undefined {
+  const start = delegateStart.getStore();
+  return start?.requesterSessionKey === requesterSessionKey ? start : undefined;
 }
 
 export function readOperatorToolRunAuthority(): AdmittedRunOperatorAuthority | undefined {

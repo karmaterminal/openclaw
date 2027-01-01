@@ -18,6 +18,7 @@ import type { CronCreatorAuthorityRunScope as CronCreatorAuthorityCapability } f
 import type { GatewayLocalUserIngress } from "../../../gateway/local-user-ingress.js";
 import type { MediaFact } from "../../../media/media-facts.js";
 import type { PromptImageOrderEntry } from "../../../media/prompt-image-order.js";
+import type { PersonTurn } from "../../../sessions/person-turn.js";
 import type { UserTurnTranscriptRecorder } from "../../../sessions/user-turn-transcript.types.js";
 import type { ToolGrant } from "../../../shared/tool-grant.js";
 import type { ExplicitSkillSelection } from "../../../skills/types.js";
@@ -105,6 +106,8 @@ export type FollowupRunPayload = ReplyCallbackCustodyBinding & {
   toolsAllow?: ToolGrant;
   disableTools?: boolean;
   disableCollectBatching?: boolean;
+  /** A person's own message starts this run; absent for everything else. */
+  personTurn?: PersonTurn;
   goalContinuation?: GoalContinuation;
   planFollowup?: PlanFollowup;
   strandedReplyRetry?: boolean;

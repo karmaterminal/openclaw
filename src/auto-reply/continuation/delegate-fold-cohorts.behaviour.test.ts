@@ -129,9 +129,9 @@ import {
 } from "./custody/custody.test-support.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
+import { enqueueFromSubagentRun } from "./delegate-dispatch.test-support.js";
 import {
   annotateQueuedDelegatesChainTokensFold,
-  enqueuePendingDelegate,
   resetDelegateStoreForTests,
 } from "./delegate-store.js";
 import { resetContinuationStateForTests } from "./state.js";
@@ -248,8 +248,8 @@ describe("chain-cost folds charged by cohort", () => {
     async (laterCost) => {
       const sessionKey = "agent:main:subagent:fold-ab";
       await seedChild(sessionKey);
-      const due = await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-      const later = await enqueuePendingDelegate(sessionKey, {
+      const due = await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+      const later = await enqueueFromSubagentRun(sessionKey, {
         task: "B",
         delayMs: 60_000,
         originRunId: "run-b",
@@ -276,8 +276,8 @@ describe("chain-cost folds charged by cohort", () => {
   it("charges each distinct cohort once when one dispatch claims equal-valued cohorts", async () => {
     const sessionKey = "agent:main:subagent:fold-equal";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-b" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-b" });
     await foldInto(sessionKey, "run-a", 500, "continuation-fold-a");
     await foldInto(sessionKey, "run-b", 500, "continuation-fold-b");
 
@@ -290,14 +290,14 @@ describe("chain-cost folds charged by cohort", () => {
   it("charges one annotation copied to several rows once and clears every copy", async () => {
     const sessionKey = "agent:main:subagent:fold-shared";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
     const delayed = [
-      await enqueuePendingDelegate(sessionKey, {
+      await enqueueFromSubagentRun(sessionKey, {
         task: "B",
         delayMs: 30_000,
         originRunId: "run-a",
       }),
-      await enqueuePendingDelegate(sessionKey, {
+      await enqueueFromSubagentRun(sessionKey, {
         task: "C",
         delayMs: 60_000,
         originRunId: "run-a",
@@ -321,8 +321,8 @@ describe("chain-cost folds charged by cohort", () => {
   it("charges one annotation once when a dispatch claims two of its copies", async () => {
     const sessionKey = "agent:main:subagent:fold-two-copies";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    await enqueuePendingDelegate(sessionKey, { task: "B", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "B", originRunId: "run-a" });
     await foldInto(sessionKey, "run-a", 500, "continuation-fold-shared");
 
     await recoverNow();
@@ -334,7 +334,7 @@ describe("chain-cost folds charged by cohort", () => {
   it("keeps an unpaid cost when a later completion folds its own into the same row", async () => {
     const sessionKey = "agent:main:subagent:fold-no-overwrite";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
     await foldInto(sessionKey, "run-a", 500, "continuation-fold-first");
     await foldInto(sessionKey, "run-a", 77, "continuation-fold-second");
 
@@ -348,7 +348,7 @@ describe("chain-cost folds charged by cohort", () => {
     async (prunedBeforeReplay) => {
       const sessionKey = "agent:main:subagent:fold-replay";
       await seedChild(sessionKey);
-      await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
+      await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
       await foldInto(sessionKey, "run-a", 500, "continuation-fold-replayed");
       await recoverNow();
       expect(chainTokens(sessionKey)).toBe(BASE_TOKENS + 500);
@@ -357,7 +357,7 @@ describe("chain-cost folds charged by cohort", () => {
         await maintainContinuationCustody({ aliveSince: Date.now() + 1 });
       }
 
-      const fresh = await enqueuePendingDelegate(sessionKey, {
+      const fresh = await enqueueFromSubagentRun(sessionKey, {
         task: "D",
         originRunId: "run-a",
       });
@@ -375,8 +375,8 @@ describe("chain-cost folds charged by cohort", () => {
   it("charges nothing again after the cost commit lost its answer, across a restart", async () => {
     const sessionKey = "agent:main:subagent:fold-lost-answer";
     await seedChild(sessionKey);
-    await enqueuePendingDelegate(sessionKey, { task: "A", originRunId: "run-a" });
-    const later = await enqueuePendingDelegate(sessionKey, {
+    await enqueueFromSubagentRun(sessionKey, { task: "A", originRunId: "run-a" });
+    const later = await enqueueFromSubagentRun(sessionKey, {
       task: "B",
       delayMs: 60_000,
       originRunId: "run-b",
@@ -403,8 +403,8 @@ describe("chain-cost folds charged by cohort", () => {
     const sessionKey = "agent:main:subagent:fold-unidentified";
     await seedChild(sessionKey);
     // Written by a build that recorded no annotation identity: two copies of one cost.
-    await enqueuePendingDelegate(sessionKey, { task: "A", chainTokensFold: 500 });
-    const later = await enqueuePendingDelegate(sessionKey, {
+    await enqueueFromSubagentRun(sessionKey, { task: "A", chainTokensFold: 500 });
+    const later = await enqueueFromSubagentRun(sessionKey, {
       task: "B",
       delayMs: 60_000,
       chainTokensFold: 500,

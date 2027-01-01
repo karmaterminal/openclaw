@@ -9,6 +9,7 @@ import { generateChainId } from "../../infra/secure-random.js";
 // blind to the [continuation:delegate-staged-post-compaction] event it asserts.
 import { enqueueSystemEventRaw as enqueueSystemEvent } from "../../infra/system-events.js";
 import { defaultRuntime } from "../../runtime.js";
+import { isPersonTurn } from "../../sessions/person-turn.js";
 import { resolveLiveContinuationRuntimeConfig } from "../continuation/config.js";
 import { stagePostCompactionDelegate } from "../continuation/delegate-store-post-compaction.js";
 import {
@@ -25,6 +26,7 @@ import type {
   PersistContinuationChainStateParams,
   ReplyContinuationController,
 } from "./agent-runner-continuation.js";
+import { readFollowupPersonTurn } from "./followup-person-turn.js";
 import type { FollowupRun } from "./queue.js";
 
 function formatDelegateEchoForSystemEvent(value: string): string {
@@ -85,6 +87,7 @@ export async function handleContinuationSignal(context: {
     electingOperatorAuthority: followupRun.operatorAuthority,
     electingOperatorProfileId:
       followupRun.run.requesterOrigin?.operatorProfileId ?? followupRun.run.operatorProfileId,
+    electedInPersonTurn: isPersonTurn(readFollowupPersonTurn(followupRun)),
   };
   if (
     continuationRuntimeConfig.enabled &&

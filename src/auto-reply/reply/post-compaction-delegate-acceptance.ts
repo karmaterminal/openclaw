@@ -146,13 +146,16 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
  */
 export async function readQueuedDelegateDispatchBasis(
   entry: QueuedPostCompactionDelegateDelivery,
-): Promise<"startable" | "owner-gone" | "unmarked"> {
+): Promise<"startable" | "startable-for-person" | "owner-gone" | "unmarked"> {
   const record = entry.sourceFlowId ? await getDelegateRecord(entry.sourceFlowId) : undefined;
   const basis = readDelegateDispatchBasis(record && decodeDelegateState(record)?.dispatchGrant);
   if (basis === "owner-bound") {
-    return isLiveDelegateAuthorityHeld(entry.sourceFlowId) ? "startable" : "owner-gone";
+    return isLiveDelegateAuthorityHeld(entry.sourceFlowId) ? "startable-for-person" : "owner-gone";
   }
-  return basis === "unmarked" ? "unmarked" : "startable";
+  if (basis === "unmarked") {
+    return "unmarked";
+  }
+  return basis === "ordinary" ? "startable" : "startable-for-person";
 }
 
 /** The notice goes first and is keyed by the entry, so a crash before the hold repeats neither. */

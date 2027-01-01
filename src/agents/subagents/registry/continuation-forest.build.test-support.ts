@@ -282,6 +282,8 @@ async function electRunner(
   const record = await enqueuePendingDelegate(owner.sessionKey, {
     task: `${name}: fold one more crane on the stairs`,
     delayMs,
+    // The tool saves the run that elects; only his own run says who a relay delegates for.
+    ...(owner.runId ? { originRunId: owner.runId } : {}),
   });
   const election = {
     id: record.recordId,

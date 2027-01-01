@@ -63,6 +63,7 @@ import {
   isSubagentRunGenerationCandidate,
   nextSubagentRunGeneration,
 } from "./subagent-run-generation.js";
+import { isLaunchMissingRequesterAuthority } from "./subagent-run-person.js";
 import { isSubagentStartStopped } from "./subagent-stop-mark.js";
 
 export type { RegisterSubagentRunParams } from "./subagent-registry-run-launch-record.js";
@@ -295,6 +296,15 @@ export class SubagentLaunchManager extends SubagentRecoveryManager {
       const requesterOperatorSource = captureOrdinaryOperatorRecoverySource(
         authority?.operatorAuthority,
       );
+      const requesterAuthorityMissing =
+        !requesterOperatorSource &&
+        isLaunchMissingRequesterAuthority({
+          requesterSessionKey,
+          requesterTurnRunId: registerParams.requesterTurnRunId?.trim(),
+          childSessionKey,
+          requesterRuns: () =>
+            this.options.getRunsForChildSession(requesterSessionKey, requesterAgentId),
+        });
       const isGenerationCandidate = (row: SubagentRunRecord) =>
         isSubagentRunGenerationCandidate(row, childSessionKey, childAgentId);
       const runIds = new Set([
@@ -375,6 +385,9 @@ export class SubagentLaunchManager extends SubagentRecoveryManager {
             );
           if (requesterOperatorSource) {
             entry.requesterOperatorSource = requesterOperatorSource;
+          }
+          if (requesterAuthorityMissing) {
+            entry.requesterAuthorityMissing = true;
           }
           const postimages = this.planSupersededKillReconciliations(rows, entry);
           postimages.set(runId, entry);

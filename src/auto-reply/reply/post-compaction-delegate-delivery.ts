@@ -9,6 +9,7 @@ import {
   resolveSessionEntryFromStore,
 } from "../../config/sessions/session-accessor.js";
 import type { SessionEntry, SessionPostCompactionDelegate } from "../../config/sessions/types.js";
+import { runDelegateStart } from "../../gateway/operator-invocation-authority.js";
 import {
   emitContinuationDelegateFireSpan,
   startContinuationDelegateSpan,
@@ -565,50 +566,61 @@ export async function deliverQueuedPostCompactionDelegate(
     });
     let spawnResult: Awaited<ReturnType<PostCompactionDelegateSpawn>>;
     try {
-      spawnResult = await deps.spawnSubagentDirect(
+      spawnResult = await runDelegateStart(
         {
-          task:
-            `[continuation:post-compaction] ` +
-            `[continuation:chain-hop:${nextCompactionChainCount}] ` +
-            `Compaction finished. Here is the handoff the sender staged. Return the requested result: ${params.entry.task}`,
-          ...(delegateSilentAnnounce ? { silentAnnounce: true } : {}),
-          ...(delegateWakeOnReturn ? { silentAnnounce: true, wakeOnReturn: true } : {}),
-          ...(params.entry.targetSessionKey
-            ? { continuationTargetSessionKey: params.entry.targetSessionKey }
-            : {}),
-          ...(params.entry.targetSessionKeys && params.entry.targetSessionKeys.length > 0
-            ? { continuationTargetSessionKeys: params.entry.targetSessionKeys }
-            : {}),
-          ...(params.entry.fanoutMode ? { continuationFanoutMode: params.entry.fanoutMode } : {}),
-          ...(params.entry.recipientAuthorityBinding
-            ? { continuationRecipientAuthorityBinding: params.entry.recipientAuthorityBinding }
-            : {}),
-          drainsContinuationDelegateQueue: true,
-          continuationDelegateFlowId: resolveQueuedPostCompactionContinuationFlowId(params.entry),
-          continuationChildRunId: attemptRunIds.at(-1),
-          continuationChainState: {
-            count: nextCompactionChainCount,
-            startedAt: compactionChainStartedAt,
-            tokens: compactionChainTokens,
-            chainId: compactionChainId,
-          },
-          ...(params.entry.model ? { model: params.entry.model } : {}),
-          ...(params.entry.attachments ? { attachments: params.entry.attachments } : {}),
-          ...(params.entry.attachAs?.mountPath
-            ? { attachMountPath: params.entry.attachAs.mountPath }
-            : {}),
-          ...(spawnTraceparent ? { traceparent: spawnTraceparent } : {}),
+          requesterSessionKey: params.entry.sessionKey,
+          electedForPerson: basis === "startable-for-person",
         },
-        {
-          agentSessionKey: params.entry.sessionKey,
-          requesterAgentIdOverride: activeDispatch.ownerAgentId,
-          plannedRequesterChainId: compactionChainId,
-          agentChannel: params.entry.deliveryContext?.channel,
-          agentAccountId: params.entry.deliveryContext?.accountId,
-          agentTo: params.entry.deliveryContext?.to,
-          agentThreadId: params.entry.deliveryContext?.threadId,
-          continuationDelegateAdmission: activeDispatch.authority,
-        },
+        () =>
+          deps.spawnSubagentDirect(
+            {
+              task:
+                `[continuation:post-compaction] ` +
+                `[continuation:chain-hop:${nextCompactionChainCount}] ` +
+                `Compaction finished. Here is the handoff the sender staged. Return the requested result: ${params.entry.task}`,
+              ...(delegateSilentAnnounce ? { silentAnnounce: true } : {}),
+              ...(delegateWakeOnReturn ? { silentAnnounce: true, wakeOnReturn: true } : {}),
+              ...(params.entry.targetSessionKey
+                ? { continuationTargetSessionKey: params.entry.targetSessionKey }
+                : {}),
+              ...(params.entry.targetSessionKeys && params.entry.targetSessionKeys.length > 0
+                ? { continuationTargetSessionKeys: params.entry.targetSessionKeys }
+                : {}),
+              ...(params.entry.fanoutMode
+                ? { continuationFanoutMode: params.entry.fanoutMode }
+                : {}),
+              ...(params.entry.recipientAuthorityBinding
+                ? { continuationRecipientAuthorityBinding: params.entry.recipientAuthorityBinding }
+                : {}),
+              drainsContinuationDelegateQueue: true,
+              continuationDelegateFlowId: resolveQueuedPostCompactionContinuationFlowId(
+                params.entry,
+              ),
+              continuationChildRunId: attemptRunIds.at(-1),
+              continuationChainState: {
+                count: nextCompactionChainCount,
+                startedAt: compactionChainStartedAt,
+                tokens: compactionChainTokens,
+                chainId: compactionChainId,
+              },
+              ...(params.entry.model ? { model: params.entry.model } : {}),
+              ...(params.entry.attachments ? { attachments: params.entry.attachments } : {}),
+              ...(params.entry.attachAs?.mountPath
+                ? { attachMountPath: params.entry.attachAs.mountPath }
+                : {}),
+              ...(spawnTraceparent ? { traceparent: spawnTraceparent } : {}),
+            },
+            {
+              agentSessionKey: params.entry.sessionKey,
+              requesterAgentIdOverride: activeDispatch.ownerAgentId,
+              plannedRequesterChainId: compactionChainId,
+              agentChannel: params.entry.deliveryContext?.channel,
+              agentAccountId: params.entry.deliveryContext?.accountId,
+              agentTo: params.entry.deliveryContext?.to,
+              agentThreadId: params.entry.deliveryContext?.threadId,
+              continuationDelegateAdmission: activeDispatch.authority,
+            },
+          ),
       );
     } catch (error) {
       // A thrown spawn has no phase: the child may have been admitted.

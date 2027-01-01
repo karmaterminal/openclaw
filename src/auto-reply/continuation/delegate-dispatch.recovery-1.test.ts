@@ -234,7 +234,10 @@ import {
 import { CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG } from "./custody/spawn-interrupted-notice.js";
 import { recoverPendingContinuationDelegates } from "./delegate-dispatch-recovery.js";
 import { resetDelegateDispatchHedgesForTests } from "./delegate-dispatch.js";
-import { withMockedOwnerlessOccurrence } from "./delegate-dispatch.test-support.js";
+import {
+  seedFinishedSubagentRun,
+  withMockedOwnerlessOccurrence,
+} from "./delegate-dispatch.test-support.js";
 import {
   annotateQueuedDelegatesChainTokensFold,
   enqueuePendingDelegate,
@@ -858,6 +861,7 @@ describe("recoverPendingContinuationDelegates", () => {
       },
     });
     const record = await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
       task: "accepted before persist failure",
     });
     updateSessionStoreForRecoveryShouldThrow = true;
@@ -919,6 +923,7 @@ describe("recoverPendingContinuationDelegates", () => {
     const sessionKey = "agent:main:subagent:hedge-fold-persist";
     // A queued delayed delegate carrying a durable fold that survived a restart.
     await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
       task: "delayed hop after restart",
       delayMs: 60_000,
       chainTokensFold: 50_000,
@@ -959,6 +964,7 @@ describe("recoverPendingContinuationDelegates", () => {
   it("recovers a hedge-claimed row after recovered chain-state persist fails", async () => {
     const sessionKey = "agent:main:subagent:hedge-persist-fail-retry";
     const record = await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
       task: "delayed hop with transient persist failure",
       delayMs: 60_000,
       chainTokensFold: 50_000,
@@ -1021,8 +1027,14 @@ describe("recoverPendingContinuationDelegates", () => {
         continuationChainTokens: 100_000,
       },
     });
-    const first = await enqueuePendingDelegate(sessionKey, { task: "first shared fold" });
-    const second = await enqueuePendingDelegate(sessionKey, { task: "second shared fold" });
+    const first = await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
+      task: "first shared fold",
+    });
+    const second = await enqueuePendingDelegate(sessionKey, {
+      originRunId: seedFinishedSubagentRun(sessionKey),
+      task: "second shared fold",
+    });
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 50_000, {}, SHARED_FOLD);
     // Write 1 charges the shared fold with its receipt; write 3 is the second row's persist.
     updateSessionStoreForRecoveryThrowOnRequiredWriteCall = 3;
@@ -1072,8 +1084,14 @@ describe("recoverPendingContinuationDelegates", () => {
     });
     const bootCutoff = Date.now();
     const recovered = [
-      await enqueuePendingDelegate(sessionKey, { task: "recovered fold one" }),
-      await enqueuePendingDelegate(sessionKey, { task: "recovered fold two" }),
+      await enqueuePendingDelegate(sessionKey, {
+        originRunId: seedFinishedSubagentRun(sessionKey),
+        task: "recovered fold one",
+      }),
+      await enqueuePendingDelegate(sessionKey, {
+        originRunId: seedFinishedSubagentRun(sessionKey),
+        task: "recovered fold two",
+      }),
     ];
     await annotateQueuedDelegatesChainTokensFold(sessionKey, 50_000, {}, SHARED_FOLD);
     vi.setSystemTime(bootCutoff + 1);

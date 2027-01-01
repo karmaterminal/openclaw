@@ -28,6 +28,7 @@ import { resolveReportedTimeZone } from "../../infra/format-time/format-datetime
 import { isSubagentSessionKey } from "../../routing/session-key.js";
 import { readDirectChannelInputProvenance } from "../../sessions/channel-input-origin.js";
 import {
+  isPersonInput,
   isSessionPersonalBootstrapTurn,
   readSessionInputProfileId,
   resolveTurnPersonalProfiles,
@@ -208,6 +209,15 @@ export async function executePreparedReplyRun(
   const personalProfileId = opts?.scheduledAutomation
     ? undefined
     : resolveReplyPersonalCronProfileId(ctx, opts?.operatorAuthority);
+  const startedByPerson =
+    !isRoomEvent &&
+    !opts?.continuationTrigger &&
+    !opts?.scheduledAutomation &&
+    !opts?.internalEventExecution &&
+    !opts?.sessionPrincipalTurn &&
+    // A chat window signed in on the shared token has no profile, only its admitted authority.
+    (isPersonInput(ctx) ||
+      (sessionCtx.TypedInChatWindow === true && opts?.operatorAuthority !== undefined));
   const noticeChannel = opts?.providerNoticeDeliveryChannel;
   const sourceCanRecoverHere =
     noticeChannel !== undefined &&
@@ -580,6 +590,7 @@ export async function executePreparedReplyRun(
       normalizeOptionalString(sessionCtx.NativeChannelId) ??
       normalizeOptionalString(sessionCtx.ChatId),
     originatingChatType: replyRoute.chatType,
+    ...(startedByPerson ? { personTurn: {} } : {}),
     run: {
       scheduledAutomation: opts?.scheduledAutomation,
       scheduledToolPolicy: resolveReplyScheduledToolPolicy({

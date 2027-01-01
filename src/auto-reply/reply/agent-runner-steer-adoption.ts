@@ -44,6 +44,7 @@ import {
   scheduleFollowupDrainAfterReplyOperationClear,
   type RunReplyAgentParams,
 } from "./agent-runner-core.js";
+import { readFollowupPersonKey } from "./followup-person-turn.js";
 import type { MessageInjectionRuntimeReason } from "./message-injection-authority.js";
 import {
   admitFollowupRunLifecycle,
@@ -433,6 +434,7 @@ export async function runActiveReplySteer(
       steeringMode: "all",
       steeringTiming: followupRun.controllerInput?.steer?.timing,
       isInboundUserMessage,
+      fromPerson: readFollowupPersonKey(followupRun),
       allowPendingUserInputAnswer:
         followupRun.controllerInput?.steer?.allowPendingUserInputAnswer ??
         steeringAuthority.allowPendingUserInputAnswer,
