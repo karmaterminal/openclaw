@@ -238,8 +238,15 @@ export function asDeliverFn(deliver: ReturnType<typeof vi.fn>): DeliverFn {
 }
 
 export const RECOVERY_SUMMARY = {
-  empty: { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0 },
-  failed: { recovered: 0, failed: 1, skippedMaxRetries: 0, deferredBackoff: 0 },
-  recovered: { recovered: 1, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0 },
-  recoveredWithDeferred: { recovered: 1, failed: 0, skippedMaxRetries: 0, deferredBackoff: 1 },
+  empty: { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0, held: 0 },
+  held: { recovered: 0, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0, held: 1 },
+  failed: { recovered: 0, failed: 1, skippedMaxRetries: 0, deferredBackoff: 0, held: 0 },
+  recovered: { recovered: 1, failed: 0, skippedMaxRetries: 0, deferredBackoff: 0, held: 0 },
+  recoveredWithDeferred: {
+    recovered: 1,
+    failed: 0,
+    skippedMaxRetries: 0,
+    deferredBackoff: 1,
+    held: 0,
+  },
 } as const;

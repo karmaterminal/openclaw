@@ -56,6 +56,7 @@ import {
   createQueueMedia,
   createRecoveryLog,
   installDeliveryQueueTmpDirHooks,
+  RECOVERY_SUMMARY,
 } from "./delivery-queue.test-helpers.js";
 import { preparedOutboundPayloads } from "./prepared-batch.js";
 
@@ -437,7 +438,7 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
       .spyOn(storage, "holdUnresolvedOutboundDelivery")
       .mockRejectedValueOnce(new Error("process stopped"));
     try {
-      await expect(recover()).rejects.toThrow("process stopped");
+      await recover();
     } finally {
       stopped.mockRestore();
     }
@@ -472,6 +473,113 @@ describe("what a recorded hold owes its audit, its reason and its owner", () => 
     await recover(deliver);
     expect(readRow(tmpDir(), id)?.status).toBe("held");
     expect(deliver).toHaveBeenCalledOnce();
+  });
+
+  describe("later messages to the same recipient", () => {
+    /** An uncertain send, a later message to the same recipient, and one to somebody else. */
+    async function enqueueConversation(...args: Parameters<typeof enqueueStarted>) {
+      const { id, claim } = await enqueueStarted(...args);
+      patchRow(tmpDir(), id, { enqueuedAt: LONG_AGO, availableAt: LONG_AGO });
+      const later = await enqueueDelivery({ ...route, payloads: [{ text: "later" }] }, tmpDir());
+      const other = await enqueueDelivery(
+        { ...route, to: "another-recipient", payloads: [{ text: "innocent" }] },
+        tmpDir(),
+      );
+      const sent: { id: string | undefined; earlier: string | undefined }[] = [];
+      const deliver = vi.fn<DeliverFn>(async (params) => {
+        sent.push({ id: params.deliveryQueueId, earlier: readRow(tmpDir(), id)?.status });
+        return [{ channel: route.channel, messageId: `sent-${sent.length}` }];
+      });
+      return { id, claim, later, other, sent, deliver };
+    }
+
+    it("go out once the earlier send is on hold, and the hold is counted once", async () => {
+      const { id, later, other, sent, deliver } = await enqueueConversation();
+      const first = await recover(deliver);
+      expect(sent).toHaveLength(2);
+      expect(sent).toContainEqual({ id: later, earlier: "held" });
+      expect(sent).toContainEqual({ id: other, earlier: "held" });
+      expect(first.summary).toEqual({ ...RECOVERY_SUMMARY.held, recovered: 2 });
+      expect(first.log.info).toHaveBeenCalledWith(
+        expect.stringContaining("2 recovered, 0 failed, 1 held (uncertain)"),
+      );
+      expect((await recover(deliver)).summary).toEqual(RECOVERY_SUMMARY.empty);
+      expect(readRow(tmpDir(), id)?.status).toBe("held");
+      expect(sent).toHaveLength(2);
+    });
+
+    it("wait while the earlier send waits for another lookup", async () => {
+      const lookup = reconcileWith(
+        { status: "unresolved", retryable: true, error: "history unavailable" },
+        { status: "unresolved", error: "history gone" },
+      );
+      const { id, later, other, sent, deliver } = await enqueueConversation();
+      expect((await recover(deliver)).summary).toMatchObject({ held: 0, deferredBackoff: 1 });
+      expect(sent).toEqual([{ id: other, earlier: "pending" }]);
+      expect((await recover(deliver)).summary).toMatchObject({ held: 0, deferredBackoff: 2 });
+      expect(sent).toHaveLength(1);
+      expect(lookup).toHaveBeenCalledOnce();
+      patchRow(tmpDir(), id, { lastAttemptAt: LONG_AGO });
+      expect((await recover(deliver)).summary).toMatchObject({ held: 1, recovered: 1 });
+      expect(sent.at(-1)).toEqual({ id: later, earlier: "held" });
+    });
+
+    it.each(["started send", "interrupted settlement", "send refused by the channel"] as const)(
+      "wait when the hold of a %s could not be written",
+      async (kind) => {
+        const { id, claim, later, other, sent, deliver } = await enqueueConversation(undefined, {
+          deliveryCompletion: completion,
+        });
+        let write: "holdUnresolvedOutboundDelivery" | "holdInterruptedOutboundSettlement" =
+          "holdUnresolvedOutboundDelivery";
+        if (kind === "interrupted settlement") {
+          write = "holdInterruptedOutboundSettlement";
+          const entry = (await loadUnfinishedDeliveries(tmpDir())).find((row) => row.id === id);
+          assert(entry);
+          assert(
+            await stageDeliveryFailureSettlement(
+              entry,
+              { outcome: "unknown", error: "old transport failure" },
+              tmpDir(),
+              claim,
+              captureDeliveryQueueStateContext(tmpDir()),
+            ),
+          );
+        }
+        if (kind === "send refused by the channel") {
+          let refused = false;
+          resolveAdapter.mockReturnValue({
+            durableFinal: {
+              admitDeferredDelivery: ({ to }: { to: string }) => {
+                if (to !== route.to || refused) {
+                  return { status: "allowed" };
+                }
+                refused = true;
+                return { status: "permanent_rejection", reason: "account retired" };
+              },
+            },
+          });
+        }
+        const failed = vi.spyOn(storage, write).mockRejectedValueOnce(new Error("disk full"));
+        try {
+          const first = await recover(deliver);
+          expect(failed).toHaveBeenCalledOnce();
+          expect(first.summary.held).toBe(0);
+          expect(first.log.warn).toHaveBeenCalledWith(
+            expect.stringContaining("its hold could not be recorded: disk full"),
+          );
+        } finally {
+          failed.mockRestore();
+        }
+        expect(sent).toEqual([{ id: other, earlier: readRow(tmpDir(), id)?.status }]);
+        expect(readRow(tmpDir(), id)?.status).not.toBe("held");
+        expect(readRow(tmpDir(), later)?.status).toBe("pending");
+        await closeStateDatabaseForTest();
+        expect((await recover(deliver)).summary).toMatchObject({ held: 1, recovered: 1 });
+        expect(sent.at(-1)).toEqual({ id: later, earlier: "held" });
+        expect(sent).toHaveLength(2);
+      },
+    );
   });
 
   it("does not settle or audit a row that another sender took over during the lookup", async () => {

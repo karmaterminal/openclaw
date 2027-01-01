@@ -507,7 +507,7 @@ describe("delivery-queue recovery", () => {
           deliveries: [{ id: deliveryId, state: "unknown" }],
         },
       });
-      expect(result).toEqual(RECOVERY_SUMMARY.empty);
+      expect(result).toEqual(RECOVERY_SUMMARY.held);
       const finalText = acceptedText("recovered delivery identity may have been lost");
       await expectHeld(deliveryId, finalText, { attemptCount: 1 });
       expect(
@@ -637,7 +637,7 @@ describe("delivery-queue recovery", () => {
       },
     });
     deliver = vi.fn();
-    expect((await recover({ deliver })).result).toEqual(RECOVERY_SUMMARY.empty);
+    expect((await recover({ deliver })).result).toEqual(RECOVERY_SUMMARY.held);
     expect(reconcileUnknownSend).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
     const blockedRoute = { channel: "slack", to: "C123", accountId: "enterprise" };
@@ -701,7 +701,7 @@ describe("delivery-queue recovery", () => {
     const { result } = await recover({
       deliver: vi.fn().mockRejectedValue(partialFailure),
     });
-    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    expect(result).toEqual(RECOVERY_SUMMARY.held);
     await expectHeld(id, acceptedText("first", "second"), {
       channel: "demo-channel-c",
       to: "#ch",
@@ -789,7 +789,7 @@ describe("delivery-queue recovery", () => {
       return [];
     });
     const { result } = await recover({ deliver });
-    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    expect(result).toEqual(RECOVERY_SUMMARY.held);
     expect(deliver).toHaveBeenCalledOnce();
     await expectHeld(id, acceptedText("first", "second"), {
       channel: "demo-channel-c",
@@ -820,7 +820,7 @@ describe("delivery-queue recovery", () => {
           return [first];
         }),
       });
-      expect(result.result).toEqual(RECOVERY_SUMMARY.empty);
+      expect(result.result).toEqual(RECOVERY_SUMMARY.held);
       const confirmedFirst = {
         channel: "demo-channel-c",
         to: "#ch",
@@ -930,7 +930,7 @@ describe("delivery-queue recovery", () => {
       }
       const secondRun = await recover({ deliver });
       expect(secondRun.result).toEqual(
-        confirmed ? RECOVERY_SUMMARY.recovered : RECOVERY_SUMMARY.empty,
+        confirmed ? RECOVERY_SUMMARY.recovered : RECOVERY_SUMMARY.held,
       );
       expect(reconcileUnknownSend).toHaveBeenCalledOnce();
       expect(deliver).not.toHaveBeenCalled();
@@ -1076,7 +1076,7 @@ describe("delivery-queue recovery", () => {
     const log = createRecoveryLog();
     const { result } = await recover({ deliver, log });
     expect(deliver).not.toHaveBeenCalled();
-    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    expect(result).toEqual(RECOVERY_SUMMARY.held);
     await expectHeld(id, acceptedText("not sent"));
     expect(reconcileUnknownSend).toHaveBeenCalledOnce();
     expectMockMessageContaining(log.warn, `${id} held unresolved`);
@@ -1194,7 +1194,7 @@ describe("delivery-queue recovery", () => {
     installReconciler(reconcileUnknownSend, { afterUnknownSendTerminal });
     const { result } = await recover({ deliver });
     expect(deliver).not.toHaveBeenCalled();
-    expect(result).toEqual(RECOVERY_SUMMARY.empty);
+    expect(result).toEqual(RECOVERY_SUMMARY.held);
     await expectHeld(
       id,
       [{ status: "accepted", payload: { text: "unknown final attempt", mediaUrl: artifact } }],

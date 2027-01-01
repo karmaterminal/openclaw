@@ -149,6 +149,7 @@ type EntryRecoveryOptions = RecoveryOptions & {
   entry: QueuedDelivery;
   onRecovered?: (entry: QueuedDelivery) => void;
   onFailed?: (entry: QueuedDelivery, errMsg: string) => void;
+  onHeld?: () => void;
   onDelivered?: (
     results: OutboundDeliveryResult[],
     outcomes: OutboundPayloadDeliveryOutcome[],
@@ -313,15 +314,46 @@ async function recordRecoveryFailure(
   return "retry";
 }
 
+type UnresolvedSendCustody = {
+  owner?: QueuedDeliveryOwner;
+  confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
+  ownerAlreadyUnknown?: true;
+};
+
+type UnresolvedSendHoldOptions = Pick<
+  EntryRecoveryOptions,
+  "entry" | "cfg" | "log" | "stateDir" | "order" | "onHeld"
+>;
+
 async function holdUnresolvedSend(
-  opts: Pick<EntryRecoveryOptions, "entry" | "cfg" | "log" | "stateDir">,
+  opts: UnresolvedSendHoldOptions,
   stateContext: DeliveryQueueStateContext,
   reason: string,
-  custody: {
-    owner?: QueuedDeliveryOwner;
-    confirmedPayloadIds?: QueuedDelivery["confirmedPayloadIds"];
-    ownerAlreadyUnknown?: true;
-  } = {},
+  custody?: UnresolvedSendCustody,
+): Promise<"unresolved" | "already-gone" | "retry"> {
+  let result: "unresolved" | "already-gone" | "retry";
+  try {
+    result = await writeUnresolvedSendHold(opts, stateContext, reason, custody);
+  } catch (error) {
+    opts.log.warn(
+      `Delivery entry ${opts.entry.id} stays pending: its hold could not be recorded: ${formatErrorMessage(error)}`,
+    );
+    result = "retry";
+  }
+  if (result === "unresolved") {
+    opts.onHeld?.();
+  } else {
+    // Only a recorded hold lets later messages to this recipient pass.
+    opts.order?.defer(opts.entry);
+  }
+  return result;
+}
+
+async function writeUnresolvedSendHold(
+  opts: UnresolvedSendHoldOptions,
+  stateContext: DeliveryQueueStateContext,
+  reason: string,
+  custody: UnresolvedSendCustody = {},
 ): Promise<"unresolved" | "already-gone" | "retry"> {
   const { entry, log, stateDir } = opts;
   const { owner, confirmedPayloadIds } = custody;
@@ -1557,17 +1589,24 @@ export async function drainPendingDeliveriesCore(
   }
 }
 
+/** `held` counts the rows this run put on hold; they are neither failed nor recovered. */
+export type OutboundRecoverySummary = DeliveryRecoverySummary & { held: number };
+
 export async function recoverPendingDeliveries(
   params: RecoveryOptions & {
     maxRecoveryMs?: number;
   },
   internalDeliver?: InternalRecoveryDeliver,
   stateContext = captureDeliveryQueueStateContext(params.stateDir),
-): Promise<DeliveryRecoverySummary> {
+): Promise<OutboundRecoverySummary> {
+  const summary: OutboundRecoverySummary = { ...createEmptyDeliveryRecoverySummary(), held: 0 };
   const opts = {
     ...params,
     stateDir: stateContext.stateDir,
     order: createRecoveryOrder(params.cfg, stateContext.stateDir),
+    onHeld: () => {
+      summary.held += 1;
+    },
   };
   // Runs after the deliveries, so that a catch-up never delays them.
   const catchUpHeldAudits = () =>
@@ -1575,14 +1614,13 @@ export async function recoverPendingDeliveries(
   const pending = await loadUnfinishedDeliveries(opts.stateDir, stateContext);
   if (pending.length === 0) {
     await catchUpHeldAudits();
-    return createEmptyDeliveryRecoverySummary();
+    return summary;
   }
   opts.onPending?.();
 
   opts.log.info(`Found ${pending.length} pending delivery entries — starting recovery`);
 
   const deadline = resolveDeliveryRecoveryDeadlineMs(opts.maxRecoveryMs);
-  const summary = createEmptyDeliveryRecoverySummary();
   const onDeadlineExceeded = () => {
     opts.log.warn(`Recovery time budget exceeded — remaining entries deferred to next startup`);
   };
@@ -1615,7 +1653,7 @@ export async function recoverPendingDeliveries(
   await catchUpHeldAudits();
 
   opts.log.info(
-    `Delivery recovery complete: ${summary.recovered} recovered, ${summary.failed} failed, ${summary.skippedMaxRetries} skipped (max retries), ${summary.deferredBackoff} deferred (backoff)`,
+    `Delivery recovery complete: ${summary.recovered} recovered, ${summary.failed} failed, ${summary.held} held (uncertain), ${summary.skippedMaxRetries} skipped (max retries), ${summary.deferredBackoff} deferred (backoff)`,
   );
   return summary;
 }

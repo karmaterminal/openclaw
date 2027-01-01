@@ -218,10 +218,17 @@ describe("drainPendingDeliveriesCore for reconnect", () => {
 
       await recover();
       await drainAll();
-      expect(attempts()).toEqual([first, independent]);
-      await drain({ selectEntry: () => ({ match: true, bypassBackoff: true }) });
-      await drainAll();
-      expect(attempts()).toEqual([first, independent, first, correction]);
+      if (failure === "ambiguous final text") {
+        // The uncertain first message is on hold and never sent again, so nothing waits for it.
+        expect(attempts().toSorted()).toEqual([first, correction, independent].toSorted());
+        expect(attempts().indexOf(first)).toBeLessThan(attempts().indexOf(correction));
+        expect(readQueueStatus(tmpDir, first)).toBe("held");
+      } else {
+        expect(attempts()).toEqual([first, independent]);
+        await drain({ selectEntry: () => ({ match: true, bypassBackoff: true }) });
+        await drainAll();
+        expect(attempts()).toEqual([first, independent, first, correction]);
+      }
       expect(await pending()).toEqual([]);
     },
   );
