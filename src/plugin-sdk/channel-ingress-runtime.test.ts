@@ -138,6 +138,41 @@ describe("plugin-sdk/channel-ingress-runtime", () => {
     }
   });
 
+  it.each([
+    { claims: 1, gated: true },
+    { claims: 2, gated: false },
+  ])(
+    "keeps the start gate through fan-in and debounce for $claims claim(s): $gated",
+    async (row) => {
+      const sources = Array.from({ length: row.claims }, (_value, index) => ({
+        ...createLifecycle(),
+        queuedPreparation: {
+          claim: { id: `event-${index}`, claim: { token: "token", ownerId: "owner" } },
+          needsIsolation: true,
+          markPreparing: async () => true,
+          yieldClaim: async () => true,
+        },
+      }));
+      const received: unknown[] = [];
+      const debouncer = createInboundDebouncer({
+        debounceMs: 0,
+        buildKey: () => "room",
+        onFlush: (_items, createFlush) =>
+          createFlush({
+            lifecycle: fanInChannelIngressLifecycles(sources).lifecycle,
+            dispatch: async (lifecycle) => {
+              received.push(lifecycle.queuedPreparation);
+            },
+          }),
+      });
+
+      await debouncer.enqueue({ id: "message" });
+      await debouncer.drain();
+
+      expect(received).toEqual([row.gated ? sources[0]?.queuedPreparation : undefined]);
+    },
+  );
+
   it("cancellation-settles every source in mixed capable and legacy fan-in", async () => {
     const modern = { ...createCancellableLifecycle(), onDropped: vi.fn() };
     const legacy = { ...createLifecycle(), onFailed: vi.fn(async () => {}) };

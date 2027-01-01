@@ -275,6 +275,10 @@ export function fanInChannelIngressLifecycles(
         lifecycles.length === 1
           ? first.abortSignal
           : AbortSignal.any(lifecycles.map((lifecycle) => lifecycle.abortSignal)),
+      // A merged turn has no single start gate, so its claims stay counted as preparing.
+      ...(lifecycles.length === 1 && first.queuedPreparation
+        ? { queuedPreparation: first.queuedPreparation }
+        : {}),
       onAdopted: async () => {
         handedOff = true;
         await adoptAll();

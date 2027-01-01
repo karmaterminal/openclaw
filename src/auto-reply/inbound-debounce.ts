@@ -2,6 +2,7 @@ import {
   resolveNonNegativeIntegerOption,
   resolveOptionalIntegerOption,
 } from "@openclaw/normalization-core/number-coercion";
+import type { ChannelIngressDispatchLifecycle } from "../channels/message/ingress-drain-lifecycle.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { toErrorObject } from "../infra/errors.js";
 import { runWithGatewayIndependentRootWorkContinuation } from "../process/gateway-work-admission.js";
@@ -46,6 +47,7 @@ type InboundDebounceAdmissionLifecycleInput = {
   onFailed?: (error: unknown) => void | Promise<void>;
   onAbandoned?: () => void | Promise<void>;
   onDropped?: (reason: FollowupQueueDisposition) => void | Promise<void>;
+  queuedPreparation?: ChannelIngressDispatchLifecycle["queuedPreparation"];
 };
 
 type InboundDebounceAdmissionLifecycle = {
@@ -58,6 +60,7 @@ type InboundDebounceAdmissionLifecycle = {
   onFailed?: (error: unknown) => Promise<void>;
   onAbandoned: () => Promise<void>;
   onDropped?: (reason: FollowupQueueDisposition) => Promise<void>;
+  queuedPreparation?: ChannelIngressDispatchLifecycle["queuedPreparation"];
 };
 
 function createInboundDebounceFlush(params: {
@@ -102,6 +105,7 @@ function createInboundDebounceFlush(params: {
           await source.onDropped?.(reason);
         }
       : undefined,
+    ...(source?.queuedPreparation ? { queuedPreparation: source.queuedPreparation } : {}),
   };
   const completion = runWithGatewayIndependentRootWorkContinuation(
     async () => params.dispatch(lifecycle),
