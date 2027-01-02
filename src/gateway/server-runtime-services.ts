@@ -595,6 +595,8 @@ function startPendingContinuationRecovery(params: {
       }
       // Continuation: settle reset-retention marks a previous process left pending (a reset
       // that died between its kill and its resolution), then release or terminalize their results.
+      // Runs with continuation off too: a pending mark also holds the results of ordinary
+      // sub-agents from the same requester turn, and nothing else releases them.
       await runWithGatewayIndependentRootWorkAdmission(async () => {
         const { resolveContinuationResetRetentions } =
           await import("../auto-reply/continuation/session-reset-retention-resolve.js");

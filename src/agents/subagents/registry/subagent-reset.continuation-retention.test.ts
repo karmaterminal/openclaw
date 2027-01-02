@@ -30,6 +30,10 @@ import {
   restoreSubagentRunsFromDisk,
 } from "./subagent-registry-persistence.js";
 import {
+  markRequesterTurnYielded,
+  settleRequesterAfterSessionSpawns,
+} from "./subagent-registry.js";
+import {
   resetSubagentRegistryForTests,
   resumeSubagentRun,
 } from "./subagent-registry.test-helpers.js";
@@ -538,3 +542,63 @@ it.each(["adopted", "aborted", "orphaned"] as const)(
     }
   },
 );
+
+it("an unresolved reset holds an ordinary child of the same turn until boot settles the mark, with continuation off", async () => {
+  // A SQLite store with continuation off, as any seat that doesn't use PostgreSQL has it.
+  expect(getRuntimeConfig().agents?.defaults?.continuation?.enabled).not.toBe(true);
+  const turn = { requesterSessionKey: parentKey, requesterTurnRunId: "parent-turn" };
+  const storePath = await writeSession(parentKey, "parent", "before-reset");
+  await addChild("elected", true);
+  await addChild("ordinary", false);
+  // Both were started by one requester turn, which then yielded: one wake for the two.
+  await mutateSubagentRuns(["elected", "ordinary"], (rows) => ({
+    value: undefined,
+    postimages: new Map(
+      [...rows].map(([runId, row]) => {
+        const draft = structuredClone(row!);
+        draft.pauseReason = undefined;
+        draft.requesterTurnRunId = turn.requesterTurnRunId;
+        draft.execution = { status: "terminal", endedAt: Date.now(), outcome: { status: "ok" } };
+        draft.completion = { required: true, capturedAt: Date.now(), resultText: "child result" };
+        return [runId, draft];
+      }),
+    ),
+  }));
+  expect(await markRequesterTurnYielded(turn)).toBe(2);
+  await settleRequesterAfterSessionSpawns({
+    ...turn,
+    requesterYielded: true,
+    acceptedSessionSpawns: ["elected", "ordinary"].map((runId) => ({
+      runId,
+      childSessionKey: childKey(runId),
+      expectsCompletionMessage: true,
+    })),
+  });
+  // The Gateway ended after the reset marked its runs and before it stopped any.
+  await leavePendingRetention(storePath);
+  expect(retentionState("elected")).toBe("pending");
+  expect(subagentRuns.get("ordinary")?.continuationResetRetention).toBeUndefined();
+  expect(subagentRuns.get("ordinary")?.requesterSettleWake?.batchRunIds).toEqual([
+    "elected",
+    "ordinary",
+  ]);
+  const woken = vi.mocked(maybeWakeRequesterAfterAllChildrenSettled);
+
+  await resetSubagentRegistryForTests({ persist: false });
+  await restoreSubagentRunsFromDisk({ runs: subagentRuns });
+  woken.mockClear();
+  resumeSubagentRun("ordinary");
+  await fixture.settle();
+  expect(woken).not.toHaveBeenCalled();
+
+  await resolveContinuationResetRetentions({
+    cfg: getRuntimeConfig(),
+    markedBefore: Date.now() + 1,
+  });
+  expect(retentionState("elected")).toBe("aborted");
+  await vi.waitFor(() => expect(woken).toHaveBeenCalled());
+  expect(woken.mock.calls[0]![0].settledEntry.requesterSettleWake?.batchRunIds).toEqual([
+    "elected",
+    "ordinary",
+  ]);
+});

@@ -526,6 +526,25 @@ describe("server-runtime-services", () => {
     vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
   });
 
+  it("settles old reset marks where continuation is off, because they hold ordinary results too", async () => {
+    vi.useFakeTimers();
+    vi.doMock("../agents/subagents/registry/subagent-registry.js", () => ({
+      whenSubagentRegistryActivated: async () => {},
+    }));
+    const resolveContinuationResetRetentions = vi.fn(async () => {});
+    vi.doMock("../auto-reply/continuation/session-reset-retention-resolve.js", () => ({
+      resolveContinuationResetRetentions,
+    }));
+    const { services } = activateScheduledServicesForTest();
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(1_400);
+    await waitForFast(() => expect(resolveContinuationResetRetentions).toHaveBeenCalledOnce());
+    await services.stopScheduledServices();
+    expect(hoisted.recoverPendingContinuationWork).not.toHaveBeenCalled();
+    vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
+    vi.doUnmock("../auto-reply/continuation/session-reset-retention-resolve.js");
+  });
+
   it("stops trying the continuation recovery once the Gateway stops", async () => {
     vi.useFakeTimers();
     hoisted.whenContinuationCustodyReady.mockRejectedValue(new Error("database busy"));
