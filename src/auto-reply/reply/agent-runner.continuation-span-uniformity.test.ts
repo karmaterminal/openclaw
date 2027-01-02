@@ -59,6 +59,13 @@ const queueDrains = vi.hoisted(() => [] as Promise<void>[]);
 const attemptStartFaults = vi.hoisted(() => ({ remaining: 0 }));
 let testState: OpenClawTestState;
 
+// mock-isolation: These cases are about the spans of a release, not about which stores allow
+// continuation; the *.postgres.test.ts files cover that.
+vi.mock("../../config/continuation-engine.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../config/continuation-engine.js")>()),
+  supportsContinuation: () => true,
+}));
+
 // Fault injection: an attempt-ownership write that does not commit, thrown the
 // way the real writer reports one. Otherwise the real queue storage.
 vi.mock("../../infra/session-delivery-queue-storage.js", async (importOriginal) => {

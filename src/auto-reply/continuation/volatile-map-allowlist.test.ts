@@ -167,6 +167,17 @@ const ALLOWLIST = [
       "Lost on process restart; the next Gateway decides the wake afresh from its saved operatorGrant and current policy, retries while it cannot answer yet, and refuses it with one notice otherwise. A record marked operatorAuthorityRequired without a grant fails ('Retained operator authority unavailable; wake refused.'). Neither ever runs as system work.",
   },
   {
+    file: "src/auto-reply/continuation/custody-conjecture.test-support.ts",
+    symbol: "deliveredNoticeLedger",
+    owner: "continuation custody-conjecture test support",
+    purpose:
+      "Remembers the interruption notices a simulated Gateway had already put in memory when it crashed, so a case can count them together with the ones the next start gives.",
+    safeVolatileClassification:
+      "Test-support-only; it never runs in production and holds no delegate or work state, only notice texts.",
+    restartContract:
+      "Not applicable to production restarts; each test clears it before it starts a Gateway, and it must outlive the restarts simulated inside that test.",
+  },
+  {
     file: "src/auto-reply/continuation/work-dispatch-flow-mock.test-support.ts",
     symbol: "custodyCommandNamesInFlight",
     owner: "continuation work-dispatch test support",
