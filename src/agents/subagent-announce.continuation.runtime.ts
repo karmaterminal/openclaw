@@ -1058,7 +1058,10 @@ async function coordinateSubagentContinuationInOwnedWork(
         ) {
           grantRestorePending = true;
         } else if (error instanceof DelegateOwnerAuthorityUnavailableError) {
-          await refuseOwnerBoundDelegate(delegate, { ownerAgentId: activeDispatch.ownerAgentId });
+          await refuseOwnerBoundDelegate(delegate, {
+            ownerAgentId: activeDispatch.ownerAgentId,
+            grantReason: error.grantReason,
+          });
         } else {
           const summary = `Tool delegate spawn failed: ${String(error)}`;
           if (await markPendingDelegateFailed(delegate, summary)) {

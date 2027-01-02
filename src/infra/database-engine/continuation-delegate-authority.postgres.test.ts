@@ -167,7 +167,7 @@ import {
   ackSessionDelivery,
   loadPendingSessionDeliveries,
 } from "../session-delivery-queue-storage.js";
-import { resetSystemEventsForTest } from "../system-events.js";
+import { peekSystemEvents, resetSystemEventsForTest } from "../system-events.js";
 import { installDatabaseProcessRole, withEngineStoreAdmission } from "./admission-scope.js";
 import {
   mixedAgentConnection,
@@ -579,11 +579,37 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       /** One saved notice, read by exactly one turn, and none after that. */
       async function expectToldOnce(tag: string) {
         expect(await notices(tag)).toHaveLength(1);
+        if (tag === CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG) {
+          await expectRefusalToldOnce();
+          expect(await notices(tag)).toEqual([]);
+          return;
+        }
         const before = prompts.length;
         await say("are you there?");
         await say("and now?");
         expect(shown(tag).slice(before)).toEqual([1, 0]);
         expect(await notices(tag)).toEqual([]);
+      }
+      /**
+       * The session's next turn, and no later one, is told that the delegate won't start and that
+       * nobody does its work instead. What the work was is not said, nor to send it again.
+       */
+      async function expectRefusalToldOnce() {
+        const before = prompts.length;
+        await say("are you there?");
+        await say("and now?");
+        expect(shown(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG).slice(before)).toEqual([1, 0]);
+        const told = prompts[before];
+        expect(told).toMatch(
+          /Delegate \S+, requested at \d{4}-\d\d-\d\dT\S+Z, did not start and will not start: the access it was requested under could not be confirmed when it was due\./u,
+        );
+        expect(told).toContain(
+          "Do not redo that work on your own; ask for it to be requested again if it is still needed.",
+        );
+        expect(prompts.slice(before).join("\n")).not.toContain(TASK);
+        expect(prompts.slice(before).join("\n")).not.toMatch(
+          /send your message again|spawn failed|grant|revoked|expired|Task:/u,
+        );
       }
       const entry = () =>
         withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey }));
@@ -781,13 +807,6 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         expect((await record(TASK))!.stateJson).toContain('"kind":"gateway"');
         return person;
       }
-      /** The refusal is one line of the session's next turn, and of no later one. */
-      async function expectRefusalToldOnce(reason: string) {
-        const before = prompts.length;
-        await say("are you there?");
-        await say("and now?");
-        expect(shown(reason).slice(before)).toEqual([1, 0]);
-      }
 
       it("waits for a Gateway that is not there and starts the delegate once it answers", async () => {
         await electAsPerson();
@@ -848,21 +867,30 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         const ended = await record(TASK);
         expect(ended).toMatchObject({ status: "failed" });
         expect(ended!.failureReason).toMatch(/grant expired/u);
-        await expectRefusalToldOnce("grant expired");
+        await expectRefusalToldOnce();
       });
 
-      it("refuses the delegate of a person whose device was removed, and says so once", async () => {
-        const { device } = await electAsPerson();
-        await removePairedDevice(device.deviceId);
-        await makeDue(TASK);
-        await dispatchDue();
-        await askedAgain();
-        expect(world.starts).toEqual([]);
-        const ended = await record(TASK);
-        expect(ended).toMatchObject({ status: "failed" });
-        expect(ended!.failureReason).toMatch(/grant was revoked/u);
-        await expectRefusalToldOnce("grant was revoked");
-      });
+      it.for([
+        ["in the same process", dispatchDue],
+        ["after a restart", restartTwice],
+      ] as const)(
+        "refuses the delegate of a person whose device was removed, and says so once, %s",
+        async ([, lookAgain]) => {
+          const { device } = await electAsPerson();
+          await removePairedDevice(device.deviceId);
+          await makeDue(TASK);
+          await lookAgain();
+          await askedAgain();
+          expect(world.starts).toEqual([]);
+          const ended = await record(TASK);
+          expect(ended).toMatchObject({ status: "failed" });
+          expect(ended!.failureReason).toMatch(/grant was revoked/u);
+          await expectRefusalToldOnce();
+          await restartTwice();
+          expect(world.starts).toEqual([]);
+          expect(await notices("[continuation:")).toEqual([]);
+        },
+      );
 
       const BASES = ["owner-bound", "ordinary", "unmarked", "operator"] as const;
       /** A due delegate of this session, accepted under `basis`, with no authority left here. */
@@ -918,7 +946,12 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
       });
 
       /** This session was a sub-agent of `requester`; it is done, and its queue is looked at. */
-      const complete = (task: string, requester = "agent:main:main", bound = true) =>
+      const complete = (
+        task: string,
+        requester = "agent:main:main",
+        bound = true,
+        findings = "done",
+      ) =>
         coordinateSubagentContinuation({
           cfg: config,
           childSessionKey: sessionKey,
@@ -927,7 +960,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           targetRequesterSessionKey: requester,
           targetRequesterAgentId: "main",
           task,
-          findings: "done",
+          findings,
           skipAnnounceDelivery: true,
           loadEntry: (key) =>
             withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey: key })),
@@ -987,7 +1020,26 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
         await complete("[continuation:chain-hop:1] prepare the notes", sessionKey);
         expect(world.starts).toEqual([]);
         expect(await record(TASK)).toMatchObject({ status: "failed" });
-        await expectRefusalToldOnce("grant was revoked");
+        await expectRefusalToldOnce();
+      });
+
+      it("says the same once when the chain hop ends with a delegate of its own", async () => {
+        const { device } = await electAsPerson();
+        await removePairedDevice(device.deviceId);
+        await makeDue(TASK);
+        await complete(
+          "[continuation:chain-hop:1] prepare the notes",
+          "agent:main:main",
+          true,
+          `done [[CONTINUE_DELEGATE: ${ORDINARY}]]`,
+        );
+        await askedAgain();
+        expect(world.starts).not.toContain(TASK);
+        const ended = await record(TASK);
+        expect(ended).toMatchObject({ status: "failed" });
+        expect(ended!.failureReason).toMatch(/grant was revoked/u);
+        expect(peekSystemEvents("agent:main:main").join("\n")).not.toContain(TASK);
+        await expectToldOnce(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
       });
 
       it("keeps a held delegate's files until the hold is ended", async () => {
@@ -1418,7 +1470,7 @@ describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under
           await comesDue();
           expect(world.starts).toEqual([]);
           expect((await record(TASK))!.failureReason).toMatch(/grant was revoked/u);
-          await expectRefusalToldOnce("grant was revoked");
+          await expectRefusalToldOnce();
         });
 
         it("keeps a person's delegate waiting while their Gateway is not there", async () => {

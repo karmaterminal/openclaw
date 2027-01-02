@@ -70,16 +70,25 @@ export async function terminalizeInterruptedDelegateClaim(
   return true;
 }
 
-/** Why an owner-bound delegate ended unstarted; its notice is chosen by it. */
+/** Why a delegate ended unstarted for its requester's access; its notice is chosen by it. */
 export const DELEGATE_OWNER_REFUSED_REASON = "owner-authority-unavailable";
 
+/** Whether a record ended for that; what its grant was refused for may follow the reason. */
+export function isDelegateRefusal(record: Pick<DelegateCustodyRecord, "failureReason">): boolean {
+  const { failureReason } = record;
+  return (
+    failureReason === DELEGATE_OWNER_REFUSED_REASON ||
+    failureReason?.startsWith(`${DELEGATE_OWNER_REFUSED_REASON}: `) === true
+  );
+}
+
 /**
- * End a claimed delegate whose owner's authority is gone, before anything was spawned for it. It
+ * End a claimed delegate whose requester's access is gone, before anything was spawned for it. It
  * owes its one notice in the same commit; see {@link deliverOwedDelegateNotice}.
  */
 export async function refuseOwnerBoundDelegate(
   delegate: Pick<PendingContinuationDelegate, "flowId" | "expectedRevision">,
-  options: { ownerAgentId?: string } = {},
+  options: { ownerAgentId?: string; grantReason?: string } = {},
 ): Promise<boolean> {
   const current = delegate.flowId ? await getDelegateRecord(delegate.flowId) : undefined;
   if (!current || current.revision !== delegate.expectedRevision) {
@@ -90,7 +99,9 @@ export async function refuseOwnerBoundDelegate(
     patch: {
       status: "failed",
       phase: "Delegate refused before its spawn",
-      failureReason: DELEGATE_OWNER_REFUSED_REASON,
+      failureReason: options.grantReason
+        ? `${DELEGATE_OWNER_REFUSED_REASON}: ${options.grantReason}`
+        : DELEGATE_OWNER_REFUSED_REASON,
       terminalNoticePending: "delegate-spawn-interrupted",
     },
   });
@@ -126,7 +137,7 @@ export async function deliverOwedDelegateNotice(
   if (record.terminalNoticePending !== "delegate-spawn-interrupted") {
     return undefined;
   }
-  const refused = record.failureReason === DELEGATE_OWNER_REFUSED_REASON;
+  const refused = isDelegateRefusal(record);
   const state = decodeDelegateState(record);
   const capturedOccurrence = resolveClaimedRequesterOccurrence(state);
   const recipientAuthority = capturedOccurrence
@@ -164,6 +175,7 @@ export async function deliverOwedDelegateNotice(
     recipientAuthority,
     expectedRequesterOccurrence: ownerlessRequester === "current" ? ownerless : undefined,
     refused,
+    requestedAt: record.createdAt,
   });
   const now = Date.now();
   const { bound } = prepareSessionDeliveryEnqueue(

@@ -42,6 +42,20 @@ function describeSource(source: ContinuationSpawnInterruptedSource): string {
   return `Delegate record ${source.recordId} was claimed for a spawn before a restart. ${attempts}`;
 }
 
+/**
+ * What a session is told of a delegate refused for its requester's access: which one, and that
+ * nobody does its work instead. It names no person, scope or cause, and not the work.
+ */
+function formatDelegateRefusedNotice(id: string, requestedAt?: number): string {
+  const requested =
+    requestedAt === undefined ? "" : `, requested at ${new Date(requestedAt).toISOString()},`;
+  return [
+    CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG,
+    `Delegate ${id}${requested} did not start and will not start: the access it was requested under could not be confirmed when it was due.`,
+    "Do not redo that work on your own; ask for it to be requested again if it is still needed.",
+  ].join("\n");
+}
+
 /** Session-queue payload for the notice; the caller enqueues it in its own commit. */
 export function buildContinuationSpawnInterruptedNotice(params: {
   sessionKey: string;
@@ -49,8 +63,10 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   task: string;
   expectedRequesterOccurrence?: RequesterOccurrence;
   recipientAuthority?: SessionRecipientAuthority;
-  /** It was refused before its spawn; the notice names no person, scope or cause. */
+  /** It was refused before its spawn; see {@link formatDelegateRefusedNotice}. */
   refused?: boolean;
+  /** When it was asked for, said of a refused one. */
+  requestedAt?: number;
 }): Extract<QueuedSessionDeliveryPayload, { kind: "systemEvent" }> {
   const parsed = SessionRecipientAuthoritySchema.safeParse(params.recipientAuthority);
   const authority = parsed.success ? parsed.data : undefined;
@@ -58,21 +74,18 @@ export function buildContinuationSpawnInterruptedNotice(params: {
   return {
     kind: "systemEvent",
     sessionKey: params.sessionKey,
-    text: (params.refused
-      ? [
-          CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG,
-          `Delegate ${params.source.kind === "record" ? params.source.recordId : params.source.entryId} did not start and will not start: the access it was requested under could not be confirmed when it was due.`,
-          `Task: ${formatDelegateTaskForSystemEvent(params.task)}`,
-          "Do not redo that work on your own; ask for it to be requested again if it is still needed.",
-        ]
+    text: params.refused
+      ? formatDelegateRefusedNotice(
+          params.source.kind === "record" ? params.source.recordId : params.source.entryId,
+          params.requestedAt,
+        )
       : [
           CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG,
           describeSource(params.source),
           "Its admission could not be proven, so it was not started again.",
           `Task: ${formatDelegateTaskForSystemEvent(params.task)}`,
           "Issue a new continue_delegate if the work is still needed.",
-        ]
-    ).join("\n"),
+        ].join("\n"),
     // A wake of its own would run the model on the refused request without the requester's access.
     ...(params.refused ? { returnWake: false as const } : {}),
     idempotencyKey: sourceIdempotencyKey(params.source),

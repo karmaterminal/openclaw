@@ -96,6 +96,7 @@ export async function enqueueQueueEntryInterruptedNotice(params: {
     recipientAuthority,
     expectedRequesterOccurrence: ownerlessCurrent ? ownerless : undefined,
     refused: params.refused === true,
+    requestedAt: params.entry.firstArmedAt ?? params.entry.createdAt,
   });
   const enqueued = await enqueueSessionDeliveryWithStatus(notice, queueContext);
   if (notice.expectedRequesterOccurrence) {

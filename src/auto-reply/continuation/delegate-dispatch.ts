@@ -1090,7 +1090,10 @@ async function dispatchToolDelegatesOnce(
       }
       const failedDelegate = await persistTerminalFailure(delegate);
       if (err instanceof DelegateOwnerAuthorityUnavailableError) {
-        await refuseOwnerBoundDelegate(failedDelegate, { ownerAgentId: ownerSession.agentId });
+        await refuseOwnerBoundDelegate(failedDelegate, {
+          ownerAgentId: ownerSession.agentId,
+          grantReason: err.grantReason,
+        });
         rejected++;
         continue;
       }

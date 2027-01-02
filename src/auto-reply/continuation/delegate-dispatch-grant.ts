@@ -103,11 +103,23 @@ export function readDelegateDispatchBasis(
   return MARKED_BASES.has(kind) ? (kind as DelegateDispatchBasis) : "operator";
 }
 
-/** The delegate's owner authority is gone from this process; it carries no detail of it. */
+/**
+ * The access this delegate was requested under is gone or can't be confirmed, so it never starts.
+ * `grantReason` is for its record; the notice says none of it.
+ */
 export class DelegateOwnerAuthorityUnavailableError extends Error {
   override name = "DelegateOwnerAuthorityUnavailableError";
-  constructor() {
-    super("The authority this delegate was accepted under is no longer available.");
+  constructor(
+    readonly grantReason?: string,
+    cause?: unknown,
+  ) {
+    const detail = cause instanceof Error ? `: ${cause.message}` : "";
+    super(
+      grantReason
+        ? `Continuation delegate ${grantReason}${detail}.`
+        : "The authority this delegate was accepted under is no longer available.",
+      { cause },
+    );
   }
 }
 
@@ -119,13 +131,6 @@ export function isRetryableDelegateGrantFailure(error: unknown): boolean {
 /** No answer about the grant either way, so the delegate waits for one. */
 function gatewayNotReady(): Error {
   return new GatewayDispatchUnavailableError("a continuation delegate's grant", true);
-}
-
-function grantRefused(reason: string, cause?: unknown): Error {
-  const detail = cause instanceof Error ? `: ${cause.message}` : "";
-  return new Error(`Continuation delegate operator dispatch grant ${reason}${detail}.`, {
-    cause,
-  });
 }
 
 export type CapturedDelegateDispatchGrant = {
@@ -307,9 +312,11 @@ export async function runUnderContinuationDelegateDispatchGrant<T>(
   // Whose access is checked, when it only decides the start.
   const requester = heldOwner ?? readStartOnlyRequester(grant.source);
   const source = requester ?? grant.source;
-  // The notice for a person whose rights the delegate never had names no grant.
+  // A person whose rights the delegate never had gave it no grant to name.
   const refusal = (reason: string, cause?: unknown) =>
-    requester ? new DelegateOwnerAuthorityUnavailableError() : grantRefused(reason, cause);
+    requester
+      ? new DelegateOwnerAuthorityUnavailableError()
+      : new DelegateOwnerAuthorityUnavailableError(`operator dispatch grant ${reason}`, cause);
   if (grant.ownerSessionKey !== params.ownerSessionKey) {
     throw refusal("belongs to another session");
   }

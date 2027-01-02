@@ -10,6 +10,7 @@ import {
   listContinuationRecords,
   newContinuationRecordId,
 } from "../../../auto-reply/continuation/custody/custody-store.js";
+import { CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG } from "../../../auto-reply/continuation/custody/spawn-interrupted-notice.js";
 import {
   dispatchToolDelegates,
   resetDelegateDispatchHedgesForTests,
@@ -35,13 +36,13 @@ import {
   persistDevices,
 } from "../../../gateway/operator-run-recovery.test-support.js";
 import type { OperatorScope } from "../../../gateway/operator-scopes.js";
+import { installGatewayDatabaseEngine } from "../../../gateway/server-database-engine.js";
 import type { GatewayLifecycleRuntime } from "../../../gateway/server-instance-runtime.types.js";
 import type {
   GatewayClient,
   GatewayRequestContext,
 } from "../../../gateway/server-methods/shared-types.js";
 import { dispatchGatewayMethodInProcess } from "../../../gateway/server-plugin-in-process-dispatch.js";
-import { installGatewayDatabaseEngine } from "../../../gateway/server-database-engine.js";
 import { createContext } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
 import { withEngineStoreAdmission } from "../../../infra/database-engine/admission-scope.js";
 import { mixedAgentConnection } from "../../../infra/database-engine/mixed-agent.conformance.test-support.js";
@@ -340,11 +341,12 @@ async function expectReturnsToOwner(count: number) {
   );
 }
 
-async function interruptedNotices(): Promise<string[]> {
+async function savedNotices(tag: string): Promise<string[]> {
   return (await loadPendingSessionDeliveries(captureContinuationQueueContext())).flatMap((entry) =>
-    entry.kind === "systemEvent" && entry.text.includes(INTERRUPTED_NOTICE) ? [entry.text] : [],
+    entry.kind === "systemEvent" && entry.text.includes(tag) ? [entry.text] : [],
   );
 }
+const interruptedNotices = () => savedNotices(INTERRUPTED_NOTICE);
 
 async function delegateRecords(sessionKey: string) {
   return await listContinuationRecords({ ownerSessionKey: sessionKey, kinds: ["delegate"] });
@@ -361,6 +363,14 @@ async function expectRefused(
   expect(record.failureReason).toMatch(reason);
   expect(gateway.launches).toEqual([]);
   expect(await interruptedNotices()).toEqual([]);
+  // One notice, which hands nobody the work.
+  const refused = await savedNotices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
+  expect(refused).toHaveLength(1);
+  expect(refused[0]).toContain(`Delegate ${recordId}, requested at `);
+  expect(refused[0]).not.toContain("fold the next crane");
+  expect(refused[0]).toContain("Do not redo that work on your own");
+  expect(refused[0]).not.toMatch(/send your message again|grant|revoked|expired/u);
+  expect(peekSystemEvents(record.ownerSessionKey).join("\n")).not.toContain("DELEGATE spawn");
 }
 
 async function configure(cfg: OpenClawConfig) {
@@ -370,420 +380,424 @@ async function configure(cfg: OpenClawConfig) {
   await captureRuntimeConfigAsyncReader()();
 }
 
-describe.skipIf(!mixedAgentConnection)("continuation delegate dispatch under the elector's bounded grant", () => {
-  beforeEach(async () => {
-    resetGatewayWorkAdmission();
-    await resetSubagentRegistryForTests({ persist: false });
-    vi.mocked(loadAgentRuntimePluginRegistryHandle).mockReturnValue(createTestRegistry([]));
-    persistRegistryRows.mockReset();
-    await configureMockSubagentRegistryPersistence({ persistRegistryRows });
-    vi.mocked(restoreSubagentRunsFromDisk).mockResolvedValue(0);
-    stateDir = await mkdtemp(path.join(os.tmpdir(), "openclaw-delegate-grant-"));
-    setTestEnvValue("OPENCLAW_STATE_DIR", stateDir);
-    setTestEnvValue("OPENCLAW_CONFIG_PATH", path.join(stateDir, "openclaw.json"));
-    database = newDatabase();
-    // The engines are chosen before anything opens a store, as at a Gateway start.
-    await writeFile(path.join(stateDir, "openclaw.json"), JSON.stringify(runtimeConfig()));
-    await installGatewayDatabaseEngine();
-    await configure(runtimeConfig());
-    await hydrateContinuationCustody();
-    await upsertSessionEntryCore(
-      { agentId: "main", sessionKey: OWNER },
-      { sessionId: "owner-session", lifecycleRevision: "owner-rev", updatedAt: Date.now() },
-    );
-  });
-
-  afterEach(async () => {
-    vi.useRealTimers();
-    subagentSpawnTesting.setDepsForTest();
-    grantRestore.failures = [];
-    grantRestore.unavailable = undefined;
-    resetDelegateDispatchHedgesForTests();
-    resetContinueDelegateTurnAdmissionForTests();
-    resetContinuationStateForTests();
-    resetSystemEventsForTest();
-    resetGatewayWorkAdmission();
-    await resetSubagentRegistryForTests({ persist: false });
-    vi.mocked(loadAgentRuntimePluginRegistryHandle).mockReset();
-    vi.mocked(restoreSubagentRunsFromDisk).mockReset();
-    clearRuntimeConfigSnapshot();
-    clearConfigCache();
-    await cleanupSessionStateForTest({ stateDir });
-    await closeOpenClawStateDatabaseAsync();
-    envSnapshot.restore();
-    if (stateDir) {
-      await rm(stateDir, { recursive: true, force: true });
-      stateDir = "";
-    }
-  });
-
-  it("spawns a timed delegate after its operator's connection closes", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const recordId = await operator.elect(0.3);
-    expect(gateway.launches).toHaveLength(0);
-    operator.disconnect();
-
-    const record = await settledDelegate(recordId);
-
-    expect(record).toMatchObject({ status: "succeeded", handoff: { target: "subagent_runs" } });
-    expect(gateway.launches).toHaveLength(1);
-    expectChildUnderElector(gateway.launches[0], operator.profileId);
-    const childRunId = record.handoff?.target === "subagent_runs" ? record.handoff.childRunId : "";
-    expect(subagentRuns.get(childRunId)).toMatchObject({
-      requesterSessionKey: OWNER,
-      childSessionKey: gateway.launches[0]!.sessionKey,
-    });
-    await expectReturnsToOwner(1);
-    expect(await delegateRecords(OWNER)).toHaveLength(1);
-    expect(await interruptedNotices()).toEqual([]);
-    expect(peekSystemEvents(OWNER).filter((text) => text.includes("DELEGATE spawn"))).toEqual([]);
-  });
-
-  it("elects a bracket delegate under its run's authority after the connection closed", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const run = await operator.admitRun();
-    operator.disconnect();
-    try {
-      // The run's final reply carries [[CONTINUE_DELEGATE]]; its post-response step elects it.
-      await operator.inTurn(() =>
-        scheduleReplyContinuation({
-          cfg: runtimeConfig(),
-          sessionKey: OWNER,
-          followupRun: {
-            ...createTestFollowupRun({ sessionKey: OWNER }),
-            operatorAuthority: run.authority,
-          },
-          runId: "bracket-run",
-          usage: undefined,
-          effectiveContinuationSignal: {
-            kind: "delegate",
-            task: "fold the next crane",
-            delayMs: 50,
-          },
-          continuationExtractionFromBracket: true,
-          effectiveContinueWorkRequests: [],
-          continuationWorkReason: undefined,
-          internalBracketTraceparent: undefined,
-          continuation: {
-            persistContinuationChainState: async (state) => {
-              if (state?.chainId) {
-                const { patchSessionEntryCore } =
-                  await import("../../../config/sessions/session-accessor.js");
-                await patchSessionEntryCore({ agentId: "main", sessionKey: OWNER }, (entry) => ({
-                  ...entry,
-                  continuationChainId: state.chainId,
-                }));
-              }
-              return { chainId: state?.chainId, entry: undefined };
-            },
-            resetContinuationChainForFreshTurn: async () => {},
-            postCompactionDelegatesToPreserve: [],
-          },
-          getActiveSessionEntry: () => undefined,
-        }),
+describe.skipIf(!mixedAgentConnection)(
+  "continuation delegate dispatch under the elector's bounded grant",
+  () => {
+    beforeEach(async () => {
+      resetGatewayWorkAdmission();
+      await resetSubagentRegistryForTests({ persist: false });
+      vi.mocked(loadAgentRuntimePluginRegistryHandle).mockReturnValue(createTestRegistry([]));
+      persistRegistryRows.mockReset();
+      await configureMockSubagentRegistryPersistence({ persistRegistryRows });
+      vi.mocked(restoreSubagentRunsFromDisk).mockResolvedValue(0);
+      stateDir = await mkdtemp(path.join(os.tmpdir(), "openclaw-delegate-grant-"));
+      setTestEnvValue("OPENCLAW_STATE_DIR", stateDir);
+      setTestEnvValue("OPENCLAW_CONFIG_PATH", path.join(stateDir, "openclaw.json"));
+      database = newDatabase();
+      // The engines are chosen before anything opens a store, as at a Gateway start.
+      await writeFile(path.join(stateDir, "openclaw.json"), JSON.stringify(runtimeConfig()));
+      await installGatewayDatabaseEngine();
+      await configure(runtimeConfig());
+      await hydrateContinuationCustody();
+      await upsertSessionEntryCore(
+        { agentId: "main", sessionKey: OWNER },
+        { sessionId: "owner-session", lifecycleRevision: "owner-rev", updatedAt: Date.now() },
       );
-      const [elected] = await delegateRecords(OWNER);
-      const record = await settledDelegate(expectDefined(elected, "bracket delegate").recordId);
+    });
 
-      expect(record.status).toBe("succeeded");
-      expectChildUnderElector(gateway.launches[0], operator.profileId);
-      await expectReturnsToOwner(1);
-    } finally {
-      run.release();
-    }
-  });
-
-  it("refuses a timed delegate whose operator device was revoked before it fired", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const recordId = await operator.elect(0.5);
-    withEngineStoreAdmission(() => persistDevices(stateDir, [], "both"));
-    invalidateGatewayDeviceRevocation(gateway.context, operator.device.deviceId, "operator");
-    operator.disconnect();
-
-    await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
-  });
-
-  it("refuses when the operator's scopes narrow below the grant, connection still open", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const recordId = await operator.elect(0.5);
-    const narrowed = structuredClone(operator.device);
-    narrowed.tokens!.operator!.scopes = ["operator.read"];
-    withEngineStoreAdmission(() => persistDevices(stateDir, [narrowed], "both"));
-
-    await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
-  });
-
-  it.for([false, true])(
-    "refuses when the operator's role no longer admits the session's agent (restart=$0)",
-    async (restart) => {
-      const config: OpenClawConfig = {
-        ...runtimeConfig(),
-        gateway: {
-          roles: {
-            default: "member",
-            definitions: {
-              member: { scopes: MEMBER, agents: "*", sessions: { others: "view" } },
-              // Same scopes, so only the agent restriction can refuse the start.
-              ops: { scopes: MEMBER, agents: ["ops"], sessions: { others: "view" } },
-            },
-          },
-        },
-      };
-      await configure(config);
-      const gateway = gatewayInstance(config);
-      const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
-      await setCanonicalUserProfileRole(elector.id, "member");
-      const operator = await operatorConnection(gateway, [...MEMBER], { config });
-      const recordId = await operator.elect(0.5);
-      if (restart) {
-        config.gateway!.roles!.definitions.member!.agents = ["ops"];
-        await configure(config);
-        resetDelegateDispatchHedgesForTests();
-        operator.disconnect();
-        const after = gatewayInstance(config);
-        await runContinuationCustodyBoot({
-          armedAt: Date.now(),
-          resolveGatewayContext: after.context.resolveGatewayContext,
-          whenSubagentRegistryActivated: async () => {},
-        });
-        await dispatchQueued(OWNER);
-        await expectRefused(after, recordId, /operator dispatch grant was revoked/);
-        expect(gateway.launches).toEqual([]);
-      } else {
-        await setCanonicalUserProfileRole(operator.profileId, "ops");
-        await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
+    afterEach(async () => {
+      vi.useRealTimers();
+      subagentSpawnTesting.setDepsForTest();
+      grantRestore.failures = [];
+      grantRestore.unavailable = undefined;
+      resetDelegateDispatchHedgesForTests();
+      resetContinueDelegateTurnAdmissionForTests();
+      resetContinuationStateForTests();
+      resetSystemEventsForTest();
+      resetGatewayWorkAdmission();
+      await resetSubagentRegistryForTests({ persist: false });
+      vi.mocked(loadAgentRuntimePluginRegistryHandle).mockReset();
+      vi.mocked(restoreSubagentRunsFromDisk).mockReset();
+      clearRuntimeConfigSnapshot();
+      clearConfigCache();
+      await cleanupSessionStateForTest({ stateDir });
+      await closeOpenClawStateDatabaseAsync();
+      envSnapshot.restore();
+      if (stateDir) {
+        await rm(stateDir, { recursive: true, force: true });
+        stateDir = "";
       }
-    },
-  );
+    });
 
-  it.for([
-    // A widening is not a revocation: the delegate spawns, but never past the saved grant.
-    { grant: "member", change: "role widened to admin", expected: MEMBER },
-    { grant: "admin", change: "unchanged", expected: ADMIN },
-  ] as const)(
-    "spawns under the saved $grant grant, never the operator's current role ($change)",
-    async ({ grant, change, expected }) => {
-      const config: OpenClawConfig = {
-        ...runtimeConfig(),
-        gateway: {
-          roles: {
-            default: "member",
-            definitions: {
-              admin: { scopes: ADMIN, agents: "*", sessions: { others: "write" } },
-              member: { scopes: MEMBER, agents: "*", sessions: { others: "view" } },
-            },
-          },
-        },
-      };
-      await configure(config);
-      const gateway = gatewayInstance(config);
-      // The paired device's token holds admin; the role is what bounds the connection.
-      const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
-      await setCanonicalUserProfileRole(elector.id, grant);
-      const operator = await operatorConnection(gateway, [...expected], { config });
-      const recordId = await operator.elect(0.5);
-      if (change === "role widened to admin") {
-        await setCanonicalUserProfileRole(operator.profileId, "admin");
-      }
+    it("spawns a timed delegate after its operator's connection closes", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      // Longer than the file's first election takes to load what it needs.
+      const recordId = await operator.elect(3);
+      expect(gateway.launches).toHaveLength(0);
+      operator.disconnect();
 
       const record = await settledDelegate(recordId);
 
       expect(record).toMatchObject({ status: "succeeded", handoff: { target: "subagent_runs" } });
       expect(gateway.launches).toHaveLength(1);
-      const child = expectDefined(gateway.launches[0], "the delegate's child turn");
-      const authority = child.client.internal?.operatorRunAuthority;
-      expect(authority?.profileId).toBe(operator.profileId);
-      expect(authority?.scopes).toEqual(expected);
-      // The launch request carries the agent method's scope, plus admin only where the grant has it.
-      expect(child.client.connect.scopes?.includes("operator.admin")).toBe(grant === "admin");
-      expect(child.admin).toEqual(
-        grant === "admin" ? "allowed" : expect.stringContaining("missing scope: operator.admin"),
+      expectChildUnderElector(gateway.launches[0], operator.profileId);
+      const childRunId =
+        record.handoff?.target === "subagent_runs" ? record.handoff.childRunId : "";
+      expect(subagentRuns.get(childRunId)).toMatchObject({
+        requesterSessionKey: OWNER,
+        childSessionKey: gateway.launches[0]!.sessionKey,
+      });
+      await expectReturnsToOwner(1);
+      expect(await delegateRecords(OWNER)).toHaveLength(1);
+      expect(await interruptedNotices()).toEqual([]);
+      expect(peekSystemEvents(OWNER).filter((text) => text.includes("DELEGATE spawn"))).toEqual([]);
+    });
+
+    it("elects a bracket delegate under its run's authority after the connection closed", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const run = await operator.admitRun();
+      operator.disconnect();
+      try {
+        // The run's final reply carries [[CONTINUE_DELEGATE]]; its post-response step elects it.
+        await operator.inTurn(() =>
+          scheduleReplyContinuation({
+            cfg: runtimeConfig(),
+            sessionKey: OWNER,
+            followupRun: {
+              ...createTestFollowupRun({ sessionKey: OWNER }),
+              operatorAuthority: run.authority,
+            },
+            runId: "bracket-run",
+            usage: undefined,
+            effectiveContinuationSignal: {
+              kind: "delegate",
+              task: "fold the next crane",
+              delayMs: 50,
+            },
+            continuationExtractionFromBracket: true,
+            effectiveContinueWorkRequests: [],
+            continuationWorkReason: undefined,
+            internalBracketTraceparent: undefined,
+            continuation: {
+              persistContinuationChainState: async (state) => {
+                if (state?.chainId) {
+                  const { patchSessionEntryCore } =
+                    await import("../../../config/sessions/session-accessor.js");
+                  await patchSessionEntryCore({ agentId: "main", sessionKey: OWNER }, (entry) => ({
+                    ...entry,
+                    continuationChainId: state.chainId,
+                  }));
+                }
+                return { chainId: state?.chainId, entry: undefined };
+              },
+              resetContinuationChainForFreshTurn: async () => {},
+              postCompactionDelegatesToPreserve: [],
+            },
+            getActiveSessionEntry: () => undefined,
+          }),
+        );
+        const [elected] = await delegateRecords(OWNER);
+        const record = await settledDelegate(expectDefined(elected, "bracket delegate").recordId);
+
+        expect(record.status).toBe("succeeded");
+        expectChildUnderElector(gateway.launches[0], operator.profileId);
+        await expectReturnsToOwner(1);
+      } finally {
+        run.release();
+      }
+    });
+
+    it("refuses a timed delegate whose operator device was revoked before it fired", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const recordId = await operator.elect(0.5);
+      withEngineStoreAdmission(() => persistDevices(stateDir, [], "both"));
+      invalidateGatewayDeviceRevocation(gateway.context, operator.device.deviceId, "operator");
+      operator.disconnect();
+
+      await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
+    });
+
+    it("refuses when the operator's scopes narrow below the grant, connection still open", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const recordId = await operator.elect(0.5);
+      const narrowed = structuredClone(operator.device);
+      narrowed.tokens!.operator!.scopes = ["operator.read"];
+      withEngineStoreAdmission(() => persistDevices(stateDir, [narrowed], "both"));
+
+      await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
+    });
+
+    it.for([false, true])(
+      "refuses when the operator's role no longer admits the session's agent (restart=$0)",
+      async (restart) => {
+        const config: OpenClawConfig = {
+          ...runtimeConfig(),
+          gateway: {
+            roles: {
+              default: "member",
+              definitions: {
+                member: { scopes: MEMBER, agents: "*", sessions: { others: "view" } },
+                // Same scopes, so only the agent restriction can refuse the start.
+                ops: { scopes: MEMBER, agents: ["ops"], sessions: { others: "view" } },
+              },
+            },
+          },
+        };
+        await configure(config);
+        const gateway = gatewayInstance(config);
+        const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
+        await setCanonicalUserProfileRole(elector.id, "member");
+        const operator = await operatorConnection(gateway, [...MEMBER], { config });
+        const recordId = await operator.elect(0.5);
+        if (restart) {
+          config.gateway!.roles!.definitions.member!.agents = ["ops"];
+          await configure(config);
+          resetDelegateDispatchHedgesForTests();
+          operator.disconnect();
+          const after = gatewayInstance(config);
+          await runContinuationCustodyBoot({
+            armedAt: Date.now(),
+            resolveGatewayContext: after.context.resolveGatewayContext,
+            whenSubagentRegistryActivated: async () => {},
+          });
+          await dispatchQueued(OWNER);
+          await expectRefused(after, recordId, /operator dispatch grant was revoked/);
+          expect(gateway.launches).toEqual([]);
+        } else {
+          await setCanonicalUserProfileRole(operator.profileId, "ops");
+          await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
+        }
+      },
+    );
+
+    it.for([
+      // A widening is not a revocation: the delegate spawns, but never past the saved grant.
+      { grant: "member", change: "role widened to admin", expected: MEMBER },
+      { grant: "admin", change: "unchanged", expected: ADMIN },
+    ] as const)(
+      "spawns under the saved $grant grant, never the operator's current role ($change)",
+      async ({ grant, change, expected }) => {
+        const config: OpenClawConfig = {
+          ...runtimeConfig(),
+          gateway: {
+            roles: {
+              default: "member",
+              definitions: {
+                admin: { scopes: ADMIN, agents: "*", sessions: { others: "write" } },
+                member: { scopes: MEMBER, agents: "*", sessions: { others: "view" } },
+              },
+            },
+          },
+        };
+        await configure(config);
+        const gateway = gatewayInstance(config);
+        // The paired device's token holds admin; the role is what bounds the connection.
+        const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
+        await setCanonicalUserProfileRole(elector.id, grant);
+        const operator = await operatorConnection(gateway, [...expected], { config });
+        const recordId = await operator.elect(0.5);
+        if (change === "role widened to admin") {
+          await setCanonicalUserProfileRole(operator.profileId, "admin");
+        }
+
+        const record = await settledDelegate(recordId);
+
+        expect(record).toMatchObject({ status: "succeeded", handoff: { target: "subagent_runs" } });
+        expect(gateway.launches).toHaveLength(1);
+        const child = expectDefined(gateway.launches[0], "the delegate's child turn");
+        const authority = child.client.internal?.operatorRunAuthority;
+        expect(authority?.profileId).toBe(operator.profileId);
+        expect(authority?.scopes).toEqual(expected);
+        // The launch request carries the agent method's scope, plus admin only where the grant has it.
+        expect(child.client.connect.scopes?.includes("operator.admin")).toBe(grant === "admin");
+        expect(child.admin).toEqual(
+          grant === "admin" ? "allowed" : expect.stringContaining("missing scope: operator.admin"),
+        );
+        await expectReturnsToOwner(1);
+        expect(await interruptedNotices()).toEqual([]);
+      },
+    );
+
+    it("never lets a grant authorize a spawn under another session", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const elected = await operator.elect(60);
+      resetDelegateDispatchHedgesForTests();
+      const [source] = await listContinuationRecords({ recordIds: [elected] });
+      await upsertSessionEntryCore(
+        { agentId: "main", sessionKey: OTHER },
+        { sessionId: "other-session", lifecycleRevision: "other-rev", updatedAt: Date.now() },
       );
+      const copiedId = newContinuationRecordId();
+      const copied = await createContinuationRecord({
+        recordId: copiedId,
+        kind: "delegate",
+        ownerSessionKey: OTHER,
+        status: "queued",
+        createdAt: Date.now(),
+        dueAt: Date.now(),
+        stateJson: expectDefined(source, "elected record").stateJson.replace(/"delayMs":\d+,/, ""),
+      });
+      expect(copied.outcome).toBe("created");
+      await operator.dispatch(OTHER);
+
+      await expectRefused(gateway, copiedId, /belongs to another session/);
+    });
+
+    it("refuses an expired grant even while the electing connection is open", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const recordId = await operator.elect(0.05);
+      // Past the due time plus the grant's one-hour slack.
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+
+      await expectRefused(gateway, recordId, /operator dispatch grant expired/);
+    });
+
+    it("keeps the same delegate through a Gateway that cannot answer yet, then dispatches once", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      grantRestore.failures.push(new GatewayDispatchUnavailableError("operator recovery", true));
+      const recordId = await operator.elect(0.05);
+
+      const record = await settledDelegate(recordId);
+
+      expect(record).toMatchObject({ status: "succeeded", handoff: { target: "subagent_runs" } });
+      expect(record.spawnAttempts.map((attempt) => attempt.failurePhase)).toEqual([
+        "initialize",
+        undefined,
+      ]);
+      expect(gateway.launches).toHaveLength(1);
+      expectChildUnderElector(gateway.launches[0], operator.profileId);
+      expect(await delegateRecords(OWNER)).toHaveLength(1);
+      expect(await interruptedNotices()).toEqual([]);
+    });
+
+    it("charges nothing for a retry, so the hedge leaves the chain state alone", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      grantRestore.unavailable = new GatewayDispatchUnavailableError("operator recovery", true);
+      const recordId = await operator.elect(0.05);
+      const persistChainState = vi.fn(async () => {});
+
+      await vi.waitFor(
+        async () => {
+          const [record] = await listContinuationRecords({ recordIds: [recordId] });
+          expect(record?.status).toBe("queued");
+          expect(record?.spawnAttempts.length).toBeGreaterThan(0);
+        },
+        { timeout: 10_000, interval: 20 },
+      );
+      const result = await dispatchToolDelegates({
+        sessionKey: OWNER,
+        chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
+        ctx: { sessionKey: OWNER, resolveGatewayContext: () => gateway.context },
+        maxChainLength: 10,
+        persistChainState,
+      });
+
+      expect(result).toMatchObject({ dispatched: 0, rejected: 0 });
+      expect(persistChainState).not.toHaveBeenCalled();
+      expect(gateway.launches).toEqual([]);
+    });
+
+    it("refuses at once when the Gateway says the restore can never succeed", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      grantRestore.failures.push(new GatewayDispatchUnavailableError("operator recovery", false));
+      const recordId = await operator.elect(0.05);
+
+      await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
+      expect(grantRestore.failures).toEqual([]);
+    });
+
+    it("ends an unanswered retry at the grant's expiry with a named refusal", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      grantRestore.unavailable = new GatewayDispatchUnavailableError("operator recovery", true);
+      const recordId = await operator.elect(0.05);
+      await vi.waitFor(
+        async () => {
+          const [record] = await listContinuationRecords({ recordIds: [recordId] });
+          expect(record?.spawnAttempts.length).toBeGreaterThan(1);
+        },
+        { timeout: 10_000, interval: 20 },
+      );
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+
+      await expectRefused(gateway, recordId, /operator dispatch grant expired/);
+    });
+
+    it("keeps the grant across a Gateway restart and never spawns through an ambient route", async () => {
+      const ambient: unknown[] = [];
+      subagentSpawnTesting.setDepsForTest({
+        callGateway: async <T>(request: { method: string; params?: unknown }) => {
+          ambient.push(request.method);
+          return { status: "accepted", runId: "ambient-child" } as T;
+        },
+      });
+      const before = gatewayInstance(runtimeConfig());
+      const operator = await operatorConnection(before, ["operator.write"]);
+      const recordId = await operator.elect(1);
+      // The process dies: its timers, its connection and its Gateway instance go with it.
+      resetDelegateDispatchHedgesForTests();
+      operator.disconnect();
+      const after = gatewayInstance(runtimeConfig());
+
+      await runContinuationCustodyBoot({
+        armedAt: Date.now(),
+        resolveGatewayContext: after.context.resolveGatewayContext,
+        whenSubagentRegistryActivated: async () => {},
+      });
+      // A later turn on the session re-arms the hedge from a scope that names no Gateway.
+      await dispatchQueued(OWNER);
+      const record = await settledDelegate(recordId);
+
+      expect(ambient).toEqual([]);
+      expect(record.status).toBe("succeeded");
+      expect(before.launches).toEqual([]);
+      expect(after.launches).toHaveLength(1);
+      expectChildUnderElector(after.launches[0], operator.profileId);
       await expectReturnsToOwner(1);
       expect(await interruptedNotices()).toEqual([]);
-    },
-  );
-
-  it("never lets a grant authorize a spawn under another session", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const elected = await operator.elect(60);
-    resetDelegateDispatchHedgesForTests();
-    const [source] = await listContinuationRecords({ recordIds: [elected] });
-    await upsertSessionEntryCore(
-      { agentId: "main", sessionKey: OTHER },
-      { sessionId: "other-session", lifecycleRevision: "other-rev", updatedAt: Date.now() },
-    );
-    const copiedId = newContinuationRecordId();
-    const copied = await createContinuationRecord({
-      recordId: copiedId,
-      kind: "delegate",
-      ownerSessionKey: OTHER,
-      status: "queued",
-      createdAt: Date.now(),
-      dueAt: Date.now(),
-      stateJson: expectDefined(source, "elected record").stateJson.replace(/"delayMs":\d+,/, ""),
-    });
-    expect(copied.outcome).toBe("created");
-    await operator.dispatch(OTHER);
-
-    await expectRefused(gateway, copiedId, /belongs to another session/);
-  });
-
-  it("refuses an expired grant even while the electing connection is open", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const recordId = await operator.elect(0.05);
-    // Past the due time plus the grant's one-hour slack.
-    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
-
-    await expectRefused(gateway, recordId, /operator dispatch grant expired/);
-  });
-
-  it("keeps the same delegate through a Gateway that cannot answer yet, then dispatches once", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    grantRestore.failures.push(new GatewayDispatchUnavailableError("operator recovery", true));
-    const recordId = await operator.elect(0.05);
-
-    const record = await settledDelegate(recordId);
-
-    expect(record).toMatchObject({ status: "succeeded", handoff: { target: "subagent_runs" } });
-    expect(record.spawnAttempts.map((attempt) => attempt.failurePhase)).toEqual([
-      "initialize",
-      undefined,
-    ]);
-    expect(gateway.launches).toHaveLength(1);
-    expectChildUnderElector(gateway.launches[0], operator.profileId);
-    expect(await delegateRecords(OWNER)).toHaveLength(1);
-    expect(await interruptedNotices()).toEqual([]);
-  });
-
-  it("charges nothing for a retry, so the hedge leaves the chain state alone", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    grantRestore.unavailable = new GatewayDispatchUnavailableError("operator recovery", true);
-    const recordId = await operator.elect(0.05);
-    const persistChainState = vi.fn(async () => {});
-
-    await vi.waitFor(
-      async () => {
-        const [record] = await listContinuationRecords({ recordIds: [recordId] });
-        expect(record?.status).toBe("queued");
-        expect(record?.spawnAttempts.length).toBeGreaterThan(0);
-      },
-      { timeout: 10_000, interval: 20 },
-    );
-    const result = await dispatchToolDelegates({
-      sessionKey: OWNER,
-      chainState: { currentChainCount: 0, chainStartedAt: Date.now(), accumulatedChainTokens: 0 },
-      ctx: { sessionKey: OWNER, resolveGatewayContext: () => gateway.context },
-      maxChainLength: 10,
-      persistChainState,
     });
 
-    expect(result).toMatchObject({ dispatched: 0, rejected: 0 });
-    expect(persistChainState).not.toHaveBeenCalled();
-    expect(gateway.launches).toEqual([]);
-  });
+    it("leaves internal-caller, unretainable and immediate operator delegates as they were", async () => {
+      const gateway = gatewayInstance(runtimeConfig());
+      const internalTurn = turnScope(gateway);
+      const internal = await settledDelegate(await internalTurn.elect(0.05));
+      const unretained = await operatorConnection(gateway, ["operator.write"], {
+        retainable: false,
+        email: "unretained@example.test",
+      });
+      const live = await settledDelegate(await unretained.elect(0));
+      const operator = await operatorConnection(gateway, ["operator.write"]);
+      const immediate = await settledDelegate(await operator.elect(0));
 
-  it("refuses at once when the Gateway says the restore can never succeed", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    grantRestore.failures.push(new GatewayDispatchUnavailableError("operator recovery", false));
-    const recordId = await operator.elect(0.05);
-
-    await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
-    expect(grantRestore.failures).toEqual([]);
-  });
-
-  it("ends an unanswered retry at the grant's expiry with a named refusal", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    grantRestore.unavailable = new GatewayDispatchUnavailableError("operator recovery", true);
-    const recordId = await operator.elect(0.05);
-    await vi.waitFor(
-      async () => {
-        const [record] = await listContinuationRecords({ recordIds: [recordId] });
-        expect(record?.spawnAttempts.length).toBeGreaterThan(1);
-      },
-      { timeout: 10_000, interval: 20 },
-    );
-
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
-
-    await expectRefused(gateway, recordId, /operator dispatch grant expired/);
-    expect(peekSystemEvents(OWNER).join("\n")).toContain("DELEGATE spawn failed");
-  });
-
-  it("keeps the grant across a Gateway restart and never spawns through an ambient route", async () => {
-    const ambient: unknown[] = [];
-    subagentSpawnTesting.setDepsForTest({
-      callGateway: async <T>(request: { method: string; params?: unknown }) => {
-        ambient.push(request.method);
-        return { status: "accepted", runId: "ambient-child" } as T;
-      },
+      expect([internal, live, immediate].map((record) => record.status)).toEqual([
+        "succeeded",
+        "succeeded",
+        "succeeded",
+      ]);
+      // Neither is restorable; the record says which kind it is, and nothing of whose.
+      expect(
+        [internal, live].map((record) => JSON.parse(record.stateJson).dispatchGrant.source),
+      ).toEqual([{ kind: "ordinary" }, { kind: "owner-bound" }]);
+      expect(gateway.launches).toHaveLength(3);
+      expect(gateway.launches[0]!.client.internal?.operatorRunAuthority).toBeUndefined();
+      expect(gateway.launches[1]!.client.internal?.operatorRunAuthority?.profileId).toBe(
+        unretained.profileId,
+      );
+      expectChildUnderElector(gateway.launches[2], operator.profileId);
+      await expectReturnsToOwner(3);
+      expect(await interruptedNotices()).toEqual([]);
     });
-    const before = gatewayInstance(runtimeConfig());
-    const operator = await operatorConnection(before, ["operator.write"]);
-    const recordId = await operator.elect(1);
-    // The process dies: its timers, its connection and its Gateway instance go with it.
-    resetDelegateDispatchHedgesForTests();
-    operator.disconnect();
-    const after = gatewayInstance(runtimeConfig());
-
-    await runContinuationCustodyBoot({
-      armedAt: Date.now(),
-      resolveGatewayContext: after.context.resolveGatewayContext,
-      whenSubagentRegistryActivated: async () => {},
-    });
-    // A later turn on the session re-arms the hedge from a scope that names no Gateway.
-    await dispatchQueued(OWNER);
-    const record = await settledDelegate(recordId);
-
-    expect(ambient).toEqual([]);
-    expect(record.status).toBe("succeeded");
-    expect(before.launches).toEqual([]);
-    expect(after.launches).toHaveLength(1);
-    expectChildUnderElector(after.launches[0], operator.profileId);
-    await expectReturnsToOwner(1);
-    expect(await interruptedNotices()).toEqual([]);
-  });
-
-  it("leaves internal-caller, unretainable and immediate operator delegates as they were", async () => {
-    const gateway = gatewayInstance(runtimeConfig());
-    const internalTurn = turnScope(gateway);
-    const internal = await settledDelegate(await internalTurn.elect(0.05));
-    const unretained = await operatorConnection(gateway, ["operator.write"], {
-      retainable: false,
-      email: "unretained@example.test",
-    });
-    const live = await settledDelegate(await unretained.elect(0));
-    const operator = await operatorConnection(gateway, ["operator.write"]);
-    const immediate = await settledDelegate(await operator.elect(0));
-
-    expect([internal, live, immediate].map((record) => record.status)).toEqual([
-      "succeeded",
-      "succeeded",
-      "succeeded",
-    ]);
-    // Neither is restorable; the record says which kind it is, and nothing of whose.
-    expect(
-      [internal, live].map((record) => JSON.parse(record.stateJson).dispatchGrant.source),
-    ).toEqual([{ kind: "ordinary" }, { kind: "owner-bound" }]);
-    expect(gateway.launches).toHaveLength(3);
-    expect(gateway.launches[0]!.client.internal?.operatorRunAuthority).toBeUndefined();
-    expect(gateway.launches[1]!.client.internal?.operatorRunAuthority?.profileId).toBe(
-      unretained.profileId,
-    );
-    expectChildUnderElector(gateway.launches[2], operator.profileId);
-    await expectReturnsToOwner(3);
-    expect(await interruptedNotices()).toEqual([]);
-  });
-});
+  },
+);

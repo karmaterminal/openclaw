@@ -35,7 +35,7 @@ async function listLiveElections(
     { decodeDelegateState },
     { decodeWorkState },
     { listHeldBracketElections },
-    { DELEGATE_OWNER_REFUSED_REASON },
+    { isDelegateRefusal },
     { describeHeldRecordFiles, isUnmarkedDelegateHold },
     { RESET_RELEASED_CLAIM_PHASE },
     { subagentRuns },
@@ -108,8 +108,7 @@ async function listLiveElections(
   if (
     owedFailed.some(
       (record) =>
-        (record.failureReason === "spawn-interrupted" ||
-          record.failureReason === DELEGATE_OWNER_REFUSED_REASON) &&
+        (record.failureReason === "spawn-interrupted" || isDelegateRefusal(record)) &&
         !record.terminalNoticePending,
     )
   ) {
