@@ -1,5 +1,5 @@
-import { captureOrdinaryOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
 /** Who a wake asked for in a reply turn is for: decided at the turn's ingress, read at its end. */
+import { captureOrdinaryOperatorRecoverySource } from "../../gateway/operator-run-recovery-source.js";
 import { isInternalMessageChannel } from "../../utils/message-channel.js";
 import { getCommandOwnerAuthority } from "../command-owner-authority.js";
 import type { WorkElector } from "../continuation/types.js";

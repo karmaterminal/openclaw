@@ -160,7 +160,8 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
       /** The next turn calls continue_delegate with this task. */
       let delegateInTurn: string | undefined;
       /** Long enough to outlive the process; a test then brings the due time forward. */
-      const LONG_DELAY = 300;
+      /** Longer than this file runs: what a test leaves waiting never comes due in a later one. */
+      const LONG_DELAY = 7_200;
       let askedDelaySeconds = LONG_DELAY;
       /** Sees what the model was given before it decides what to do in that turn. */
       let whenAsked: ((prompt: string) => void) | undefined;
@@ -186,7 +187,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
               ...base.agents,
               defaults: {
                 ...base.agents?.defaults,
-                continuation: { enabled: true, minDelayMs: 1_000 },
+                continuation: { enabled: true, minDelayMs: 1_000, maxDelayMs: 7_200_000 },
               },
             },
           }),
@@ -1141,7 +1142,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
             asking,
             asserted,
             turns,
-            remove,
+            remove: isRemoved,
             ends,
           } = WAITED[who]!;
           await openSession("channel");
@@ -1151,7 +1152,7 @@ describe.skipIf(!mixedAgentConnection)("a person's wake over a restart", () => {
           if (when === "after a restart") {
             killGateway();
           }
-          if (remove) {
+          if (isRemoved) {
             setRuntimeConfigSnapshot(config);
           }
           await expectEnds(ends, when, before);
