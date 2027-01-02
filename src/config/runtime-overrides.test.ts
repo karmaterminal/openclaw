@@ -9,6 +9,7 @@ import {
   unsetConfigOverride,
 } from "./runtime-overrides.js";
 import { resolveMainSessionKey, resolveSessionRoutingContract } from "./sessions/main-session.js";
+import type { OpenClawConfig } from "./types.openclaw.js";
 import { validateConfigObject } from "./validation.js";
 
 beforeEach(resetConfigOverrides);
@@ -69,6 +70,21 @@ it("preserves the validated agent projection when an override copies agents", ()
     ]);
     expect(resolveMainSessionKey(runtimeConfig)).toBe("agent:jarvis:main");
   }
+});
+
+it("can't turn continuation on unless the state and agent stores are in PostgreSQL", () => {
+  const families = { state: { engine: "postgres" }, agent: { engine: "postgres" } } as const;
+  setConfigOverride("agents.defaults.continuation.enabled", true);
+  const enabled = (cfg: OpenClawConfig) =>
+    [applyConfigOverrides, captureConfigOverrideApplier()].map(
+      (apply) => apply(cfg).agents?.defaults?.continuation?.enabled,
+    );
+  expect(enabled({ database: { families } })).toEqual([true, true]);
+  expect(enabled({})).toEqual([false, false]);
+  expect(enabled({ database: { families: { state: families.state } } })).toEqual([false, false]);
+  // An override names another engine, but the stores stay the ones the Gateway opened.
+  setConfigOverride("database.families", families);
+  expect(enabled({})).toEqual([false, false]);
 });
 
 it("unsets overrides and prunes empty branches", () => {

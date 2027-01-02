@@ -3,6 +3,7 @@ import { isBlockedObjectKey } from "../infra/prototype-keys.js";
 import { isPlainObject } from "../utils.js";
 import { attachAgentListProjection } from "./agent-list-projection.js";
 import { parseConfigPath, setConfigValueAtPath, unsetConfigValueAtPath } from "./config-paths.js";
+import { applyContinuationEngineRequirement } from "./continuation-engine.js";
 import type { OpenClawConfig } from "./types.js";
 
 type OverrideTree = Record<string, unknown>;
@@ -50,7 +51,7 @@ function applyOverrideTree(cfg: OpenClawConfig, overrideTree: OverrideTree): Ope
   if (next.agents === cfg.agents) {
     return next;
   }
-  return attachAgentListProjection(next);
+  return attachAgentListProjection(applyContinuationEngineRequirement(next, cfg));
 }
 
 export function getConfigOverrides(): OverrideTree {
