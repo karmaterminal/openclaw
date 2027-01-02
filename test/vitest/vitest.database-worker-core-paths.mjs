@@ -890,6 +890,7 @@ export const databaseWorkerCoreTestFiles = [
   "src/auto-reply/continuation/work-operator-continuation.producers.test.ts",
   "src/auto-reply/reply/session-system-events.ack-formatted.test.ts",
   "src/auto-reply/reply/session-system-events.managed-delivery.proof.test.ts",
+  "src/auto-reply/continuation/custody-conjecture.postgres.test.ts",
   "src/auto-reply/continuation/custody-conjecture.scenario.test.ts",
   "src/auto-reply/continuation/custody-orphan-reaper.test.ts",
   "src/auto-reply/continuation/post-compaction-chain-charge.test.ts",
