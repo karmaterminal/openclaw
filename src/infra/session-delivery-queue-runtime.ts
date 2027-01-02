@@ -26,6 +26,8 @@ type SessionDeliveryRuntime = {
   deliver: DeliverSessionDeliveryFn;
   log: SessionDeliveryRecoveryLogger;
   onSettled?: SettleSessionDeliveryFn;
+  /** Continuation: rows this process can never deliver. They stay pending and are never scheduled. */
+  isParked?: (entry: QueuedSessionDelivery) => boolean;
   /** Jitter source for capacity backoff and the pending sweep, in [0, 1). Injected by tests. */
   random?: () => number;
   /**
@@ -158,7 +160,7 @@ function armPendingSweep(activeRuntime: ActiveSessionDeliveryRuntime): void {
   });
 }
 
-/** Returns whether the row was scheduled; inert legacy rows and running rows are not. */
+/** Returns whether the row was scheduled; inert legacy rows, parked rows and running rows are not. */
 function armSessionDelivery(
   entry: QueuedSessionDelivery,
   activeRuntime: ActiveSessionDeliveryRuntime,
@@ -166,6 +168,7 @@ function armSessionDelivery(
 ): boolean {
   if (
     (!isProducedSessionDelivery(entry) && !isContinuationSessionDelivery(entry)) ||
+    activeRuntime.isParked?.(entry) ||
     activeRuntime.runningEntries.has(entry.id)
   ) {
     return false;

@@ -336,6 +336,25 @@ describe("session delivery queue runtime", () => {
     await r.delivered(resumedDeliver);
   });
 
+  it("never schedules a parked row, and still delivers the others", async ({ runtime: r }) => {
+    const parkedId = await r.enqueue(agentTurn("parked"));
+    await r.enqueue(agentTurn("ordinary"));
+    const reads = vi.spyOn(storage, "loadPendingSessionDelivery");
+    const deliver = vi.fn(async (_entry: { id: string }) => {});
+    r.start({ deliver, isParked: (entry) => entry.id === parkedId });
+    await schedulePendingSessionDeliveries();
+    await r.schedule(parkedId);
+    // Ten minutes: hundreds of retries at the base cadence, and several pending sweeps.
+    for (let second = 0; second < 600; second += 1) {
+      await r.time.advanceBy(1_000);
+    }
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(deliver.mock.calls[0]?.[0].id).not.toBe(parkedId);
+    // Only the explicit schedule above looked the row up.
+    expect(reads.mock.calls.filter(([id]) => id === parkedId)).toHaveLength(1);
+    expect(await r.all()).toEqual([expect.objectContaining({ id: parkedId, retryCount: 0 })]);
+  });
+
   it("joins only retired drains after runtime replacement", async ({ runtime: r }) => {
     const { release: oldDelivery, entered: oldEntered, deliver: oldDeliver } = r.hold();
     const { entered: newEntered, deliver: newDeliver } = r.hold();

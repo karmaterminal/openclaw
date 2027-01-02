@@ -437,6 +437,7 @@ function startPendingOutboundDeliveryRecovery(params: {
 
 function startPendingSessionDeliveryRuntime(params: {
   scheduler: GatewayScheduler;
+  cfg: OpenClawConfig;
   deps: import("../cli/deps.types.js").CliDeps;
   log: GatewayRuntimeServiceLogger;
   maxEnqueuedAt: number;
@@ -445,6 +446,8 @@ function startPendingSessionDeliveryRuntime(params: {
   const queueContext = captureOpenClawStateWorkerContext();
   const scheduler = params.scheduler.scope();
   const { signal } = scheduler;
+  // A store's engine never changes while the Gateway runs, so trying these again can't help.
+  const parkDelegates = !supportsContinuation(params.cfg);
   const runDelivery = createScheduledGatewayRunner(
     fenceScheduledGatewayContextResolver(params.resolveGatewayContext),
   );
@@ -479,6 +482,7 @@ function startPendingSessionDeliveryRuntime(params: {
               ),
             log: logRecovery,
             onSettled: settleQueuedSessionDelivery,
+            isParked: (entry) => parkDelegates && entry.kind === "postCompactionDelegate",
           });
           try {
             const summary = await runDelivery(() =>
@@ -680,6 +684,7 @@ export function activateGatewayScheduledServices(params: {
   const sessionUpstreamMonitor = startSessionUpstreamMonitor({ scheduler });
   const stopSessionDeliveryRuntime = startPendingSessionDeliveryRuntime({
     scheduler,
+    cfg: params.cfgAtStart,
     deps: params.deps,
     log: params.log,
     maxEnqueuedAt: params.sessionDeliveryRecoveryMaxEnqueuedAt,

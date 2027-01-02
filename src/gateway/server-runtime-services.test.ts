@@ -7,6 +7,7 @@ import {
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { notifyOutboundDeliveryEnqueued } from "../infra/delivery-queue-cache.js";
 import { captureDeliveryQueueStateContext } from "../infra/delivery-queue-sqlite.js";
+import type { QueuedSessionDelivery } from "../infra/session-delivery-queue.records.js";
 import {
   bindGatewayContextResolver,
   getPluginRuntimeGatewayRequestScope,
@@ -524,6 +525,23 @@ describe("server-runtime-services", () => {
     expect(await recover(IN_POSTGRES)).toEqual(steps.map(() => true));
     expect(await recover()).toEqual(steps.map(() => false));
     vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
+  });
+
+  it("parks saved post-compaction delegates only where continuation is off", async () => {
+    vi.useFakeTimers();
+    const delegate = { kind: "postCompactionDelegate" } as QueuedSessionDelivery;
+    const event = { kind: "systemEvent" } as QueuedSessionDelivery;
+    const parked = async (cfgAtStart?: OpenClawConfig) => {
+      hoisted.startSessionDeliveryRuntime.mockClear();
+      const { services } = activateScheduledServicesForTest(cfgAtStart ? { cfgAtStart } : {});
+      await vi.advanceTimersByTimeAsync(1_250);
+      await vi.dynamicImportSettled();
+      const runtime = hoisted.startSessionDeliveryRuntime.mock.calls[0]?.[0];
+      await services.stopScheduledServices();
+      return [runtime?.isParked?.(delegate), runtime?.isParked?.(event)];
+    };
+    expect(await parked()).toEqual([true, false]);
+    expect(await parked(IN_POSTGRES)).toEqual([false, false]);
   });
 
   it("settles old reset marks where continuation is off, because they hold ordinary results too", async () => {
