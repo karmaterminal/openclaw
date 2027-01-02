@@ -363,6 +363,14 @@ async function expectRefused(
   expect(record.failureReason).toMatch(reason);
   expect(gateway.launches).toEqual([]);
   expect(await interruptedNotices()).toEqual([]);
+  // The record ends first and owes its notice; the notice is saved a moment later.
+  await vi.waitFor(
+    async () => {
+      const [current] = await listContinuationRecords({ recordIds: [recordId] });
+      expect(current?.terminalNoticePending).toBeUndefined();
+    },
+    { timeout: 10_000, interval: 20 },
+  );
   // One notice, which hands nobody the work.
   const refused = await savedNotices(CONTINUATION_DELEGATE_REFUSED_NOTICE_TAG);
   expect(refused).toHaveLength(1);
