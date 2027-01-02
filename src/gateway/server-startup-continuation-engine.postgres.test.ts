@@ -2,13 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveContinuationRuntimeConfig } from "../auto-reply/continuation/config.js";
 import {
   createContinuationRecord,
   listContinuationRecords,
   newContinuationRecordId,
 } from "../auto-reply/continuation/custody/custody-store.js";
 import { captureContinuationQueueContext } from "../auto-reply/continuation/queue-context.js";
-import { getRuntimeConfig } from "../config/config.js";
+import {
+  resetContinuationWorkDispatchForTests,
+  scheduleContinuationWork,
+} from "../auto-reply/continuation/work-dispatch.js";
+import { captureRuntimeConfigAsyncReader, getRuntimeConfig } from "../config/config.js";
+import { resetConfigRuntimeState } from "../config/runtime-snapshot.js";
+import { upsertSessionEntryCore } from "../config/sessions/session-accessor.js";
 import {
   mixedAgentConnection,
   mixedAgentPairs,
@@ -23,7 +30,10 @@ import { getFreePort } from "../test-utils/ports.js";
 import { gatewayStartupOptions } from "./server-startup.test-support.js";
 
 describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", () => {
-  afterEach(() => resetLogger());
+  afterEach(() => {
+    resetContinuationWorkDispatchForTests();
+    resetLogger();
+  });
 
   for (const { stateEngine, agentEngine } of mixedAgentPairs) {
     describe(`${stateEngine} state, ${agentEngine} agent`, () => {
@@ -72,6 +82,37 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
           },
           captureContinuationQueueContext(),
         );
+        // And a wake that is still waiting, whose timer went with the process that armed it.
+        await captureRuntimeConfigAsyncReader()();
+        const waitingSessionKey = "agent:main:waiting";
+        await upsertSessionEntryCore(
+          { agentId: "main", sessionKey: waitingSessionKey },
+          { sessionId: "waiting", lifecycleRevision: "first", updatedAt: Date.now() },
+        );
+        const scheduled = await scheduleContinuationWork({
+          sessionKey: waitingSessionKey,
+          chainState: {
+            currentChainCount: 0,
+            chainStartedAt: Date.now(),
+            accumulatedChainTokens: 0,
+          },
+          request: { reason: "look again", delaySeconds: 300, elector: { kind: "ordinary" } },
+          config: resolveContinuationRuntimeConfig(),
+        });
+        expect(scheduled.scheduled).toBe(true);
+        resetContinuationWorkDispatchForTests();
+        resetConfigRuntimeState();
+        const readWaiting = () => listContinuationRecords({ ownerSessionKey: waitingSessionKey });
+        const waiting = await readWaiting();
+        expect(waiting.map(({ kind, status }) => [kind, status])).toEqual([["work", "queued"]]);
+        /** When each timer for that wake was armed; the log is written a little later than that. */
+        const armedAfter = (from: number) =>
+          fs
+            .readFileSync(logPath, "utf8")
+            .split("\n")
+            .filter((line) => line.includes("work-hedge-armed") && line.includes(waitingSessionKey))
+            .map((line) => Date.parse((JSON.parse(line) as { time: string }).time))
+            .filter((armedAt) => armedAt >= from);
         const readOld = async () => ({
           records: await listContinuationRecords({ ownerSessionKey }),
           deliveries: await loadPendingSessionDeliveries(captureContinuationQueueContext()),
@@ -79,6 +120,7 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
         const before = await readOld();
         expect(before.records).toHaveLength(1);
         expect(before.deliveries).toHaveLength(1);
+        const startedAt = Date.now();
         const { startGatewayServer } = await import("./server.js");
         const server = await startGatewayServer(port, { ...options, sidecarStartup: "start" });
         try {
@@ -96,6 +138,7 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
                 const after = await readOld();
                 expect(after.records[0]?.status).toBe("failed");
                 expect(after.deliveries).not.toEqual(before.deliveries);
+                expect(armedAfter(startedAt)).toHaveLength(1);
               },
               { timeout: 20_000, interval: 200 },
             );
@@ -103,7 +146,9 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
             // Recovery runs 1.4 s after the start; give it well over the time it takes above.
             await sleep(6_000);
             expect(await readOld()).toEqual(before);
+            expect(armedAfter(startedAt)).toEqual([]);
           }
+          expect(await readWaiting()).toEqual(waiting);
           await vi.waitFor(() =>
             expect(fs.readFileSync(logPath, "utf8")).toContain("http server listening"),
           );

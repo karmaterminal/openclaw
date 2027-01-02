@@ -171,7 +171,7 @@ import { resetSystemEventsForTest } from "../system-events.js";
 import { installDatabaseProcessRole, withEngineStoreAdmission } from "./admission-scope.js";
 import {
   mixedAgentConnection,
-  mixedAgentPairs,
+  continuationPairs,
   useMixedAgentPair,
 } from "./mixed-agent.conformance.test-support.js";
 
@@ -277,7 +277,7 @@ const LATER = 300;
 let sequence = 0;
 
 describe.skipIf(!mixedAgentConnection)("what a saved delegate was accepted under", () => {
-  for (const { stateEngine, agentEngine } of mixedAgentPairs) {
+  for (const { stateEngine, agentEngine } of continuationPairs) {
     describe(`${stateEngine} state, ${agentEngine} agent`, () => {
       const pair = useMixedAgentPair(stateEngine, agentEngine);
       const prompts: string[] = [];

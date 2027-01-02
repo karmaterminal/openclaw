@@ -21,6 +21,13 @@ export const mixedAgentPairs = [
   { stateEngine: "postgres", agentEngine: "sqlite" },
   { stateEngine: "sqlite", agentEngine: "postgres" },
 ] as const;
+/**
+ * Where continuation runs. It is off on the other pairs: server-startup-continuation-engine and
+ * continuation-claims show that there, one case per pair.
+ */
+export const continuationPairs = mixedAgentPairs.filter(
+  ({ stateEngine, agentEngine }) => stateEngine === "postgres" && agentEngine === "postgres",
+);
 
 export function useMixedAgentPair(
   stateEngine: DatabaseEngineId,
