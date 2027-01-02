@@ -9,6 +9,8 @@ import { isCompletionCheckRequest } from "../../test/helpers/openai-responses-ss
 import { runQaGatewayFixture } from "../../test/helpers/qa-gateway-cleanup.js";
 import { listRunningSessions } from "../agents/bash-process-registry.js";
 import { subagentRuns } from "../agents/subagents/registry/subagent-registry-memory.js";
+import { mixedAgentConnection } from "../infra/database-engine/mixed-agent.conformance.test-support.js";
+import { usePostgresTestDatabases } from "../infra/database-engine/postgres-test-database.test-support.js";
 import { withOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { createChatFixture } from "./gateway-chat-fixture.test-support.js";
 import { writeToolCall } from "./gateway-provider-fixture.test-support.js";
@@ -44,7 +46,9 @@ const scenarios = (
   });
 });
 
-it.skipIf(process.platform === "win32")(
+const newDatabase = usePostgresTestDatabases();
+
+it.skipIf(process.platform === "win32" || !mixedAgentConnection)(
   "runs a paused child's elected continuation once after its background command ends",
   { timeout: 300_000 },
   async () => {
@@ -72,6 +76,7 @@ it.skipIf(process.platform === "win32")(
         const fixture = createChatFixture("continuation-stopped-command", {
           configure: (config) => ({
             ...config,
+            database: newDatabase(),
             agents: {
               ...config.agents,
               defaults: {

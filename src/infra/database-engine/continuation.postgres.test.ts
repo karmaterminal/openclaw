@@ -287,67 +287,70 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
         expect(refusedOpens).toEqual([]);
       });
 
-      describe("continue_work", () => {
-        it("runs the promised turn once", async () => {
-          expect(await elect(0)).toMatchObject({ scheduled: true });
-          await dispatchPendingContinuationWork({ sessionKey });
-          await vi.waitFor(async () =>
-            expect(await records()).toMatchObject([{ status: "succeeded" }]),
-          );
-          expect(world.turns).toEqual([expect.stringContaining("send the weekly report")]);
-          expect(refusedOpens).toEqual([]);
-        });
+      // Continuation runs only in PostgreSQL.
+      if (stateEngine === "postgres") {
+        describe("continue_work", () => {
+          it("runs the promised turn once", async () => {
+            expect(await elect(0)).toMatchObject({ scheduled: true });
+            await dispatchPendingContinuationWork({ sessionKey });
+            await vi.waitFor(async () =>
+              expect(await records()).toMatchObject([{ status: "succeeded" }]),
+            );
+            expect(world.turns).toEqual([expect.stringContaining("send the weekly report")]);
+            expect(refusedOpens).toEqual([]);
+          });
 
-        it("runs the promised turn once after a restart", async () => {
-          expect(await elect(1)).toMatchObject({ scheduled: true });
-          restart();
-          await boot();
-          await vi.waitFor(
-            async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
-            { timeout: 10_000 },
-          );
-          expect(world.turns).toHaveLength(1);
-          expect(refusedOpens).toEqual([]);
-        });
+          it("runs the promised turn once after a restart", async () => {
+            expect(await elect(1)).toMatchObject({ scheduled: true });
+            restart();
+            await boot();
+            await vi.waitFor(
+              async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
+              { timeout: 10_000 },
+            );
+            expect(world.turns).toHaveLength(1);
+            expect(refusedOpens).toEqual([]);
+          });
 
-        it("runs the turn once when the Gateway died between the claim and the turn", async () => {
-          workDispatchCustodyHooks.diesBefore = (updates) =>
-            updates.some((update) => update.patch.stateJson?.includes('"turnStart"'));
-          await elect(0);
-          void dispatchPendingContinuationWork({ sessionKey });
-          await vi.waitFor(async () =>
-            expect(await records()).toMatchObject([{ status: "running" }]),
-          );
-          expect(world.turns).toEqual([]);
-          await bootAfterCrash();
-          await vi.waitFor(
-            async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
-            { timeout: 10_000 },
-          );
-          expect(world.turns).toHaveLength(1);
-          expect(refusedOpens).toEqual([]);
-        });
+          it("runs the turn once when the Gateway died between the claim and the turn", async () => {
+            workDispatchCustodyHooks.diesBefore = (updates) =>
+              updates.some((update) => update.patch.stateJson?.includes('"turnStart"'));
+            await elect(0);
+            void dispatchPendingContinuationWork({ sessionKey });
+            await vi.waitFor(async () =>
+              expect(await records()).toMatchObject([{ status: "running" }]),
+            );
+            expect(world.turns).toEqual([]);
+            await bootAfterCrash();
+            await vi.waitFor(
+              async () => expect(await records()).toMatchObject([{ status: "succeeded" }]),
+              { timeout: 10_000 },
+            );
+            expect(world.turns).toHaveLength(1);
+            expect(refusedOpens).toEqual([]);
+          });
 
-        it("never runs the turn again when the Gateway died inside it, and says so", async () => {
-          world.duringTurn = () => new Promise(() => {});
-          await elect(0);
-          void dispatchPendingContinuationWork({ sessionKey });
-          await vi.waitFor(() => expect(world.turns).toHaveLength(1));
-          await bootAfterCrash();
-          await vi.waitFor(
-            async () =>
-              expect(await records()).toMatchObject([
-                { status: "failed", failureReason: "turn-started-delivery-unconfirmed" },
-              ]),
-            { timeout: 10_000 },
-          );
-          expect(world.turns).toHaveLength(1);
-          expect(await notices()).toMatchObject([
-            { text: expect.stringContaining("[continuation:work-turn-interrupted]") },
-          ]);
-          expect(refusedOpens).toEqual([]);
+          it("never runs the turn again when the Gateway died inside it, and says so", async () => {
+            world.duringTurn = () => new Promise(() => {});
+            await elect(0);
+            void dispatchPendingContinuationWork({ sessionKey });
+            await vi.waitFor(() => expect(world.turns).toHaveLength(1));
+            await bootAfterCrash();
+            await vi.waitFor(
+              async () =>
+                expect(await records()).toMatchObject([
+                  { status: "failed", failureReason: "turn-started-delivery-unconfirmed" },
+                ]),
+              { timeout: 10_000 },
+            );
+            expect(world.turns).toHaveLength(1);
+            expect(await notices()).toMatchObject([
+              { text: expect.stringContaining("[continuation:work-turn-interrupted]") },
+            ]);
+            expect(refusedOpens).toEqual([]);
+          });
         });
-      });
+      }
 
       describe("continue_delegate", () => {
         it("spawns the promised delegate once", async () => {
@@ -360,57 +363,60 @@ describe.skipIf(!mixedAgentConnection)("continuation tools on each engine", () =
           expect(refusedOpens).toEqual([]);
         });
 
-        it("spawns the promised delegate once after a restart", async () => {
-          await delegate();
-          restart();
-          await boot();
-          expect(await records()).toMatchObject([{ status: "succeeded" }]);
-          expect(world.spawns).toHaveLength(1);
-          expect(refusedOpens).toEqual([]);
-        });
-
-        it("says the spawn was interrupted when the Gateway died between claim and spawn", async () => {
-          await delegate();
-          const reachedSpawn = new Promise<void>((resolve) => {
-            world.beforeSpawn = () => {
-              resolve();
-              return new Promise(() => {});
-            };
+        // Continuation runs only in PostgreSQL.
+        if (stateEngine === "postgres") {
+          it("spawns the promised delegate once after a restart", async () => {
+            await delegate();
+            restart();
+            await boot();
+            expect(await records()).toMatchObject([{ status: "succeeded" }]);
+            expect(world.spawns).toHaveLength(1);
+            expect(refusedOpens).toEqual([]);
           });
-          void dispatchDelegates();
-          await reachedSpawn;
-          await bootAfterCrash();
-          expect(world.spawns).toEqual([]);
-          expect(await records()).toMatchObject([
-            { status: "failed", failureReason: "spawn-interrupted" },
-          ]);
-          expect(await notices()).toMatchObject([
-            { text: expect.stringContaining(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG) },
-          ]);
-          expect(refusedOpens).toEqual([]);
-        });
 
-        it("keeps the one child when the Gateway died after its admission", async () => {
-          world.afterSpawn = () => new Promise(() => {});
-          await delegate();
-          void dispatchDelegates();
-          await vi.waitFor(async () =>
-            expect(
-              (
-                await getSubagentRunByChildSessionKey(
-                  `agent:main:subagent:${(await records())[0]!.spawnAttempts[0]!.childRunId}`,
-                )
-              )?.runId,
-            ).toBeDefined(),
-          );
-          await bootAfterCrash();
-          expect(await records()).toMatchObject([
-            { status: "succeeded", handoff: { target: "subagent_runs" } },
-          ]);
-          expect(world.spawns).toHaveLength(1);
-          expect(await notices()).toEqual([]);
-          expect(refusedOpens).toEqual([]);
-        });
+          it("says the spawn was interrupted when the Gateway died between claim and spawn", async () => {
+            await delegate();
+            const reachedSpawn = new Promise<void>((resolve) => {
+              world.beforeSpawn = () => {
+                resolve();
+                return new Promise(() => {});
+              };
+            });
+            void dispatchDelegates();
+            await reachedSpawn;
+            await bootAfterCrash();
+            expect(world.spawns).toEqual([]);
+            expect(await records()).toMatchObject([
+              { status: "failed", failureReason: "spawn-interrupted" },
+            ]);
+            expect(await notices()).toMatchObject([
+              { text: expect.stringContaining(CONTINUATION_SPAWN_INTERRUPTED_NOTICE_TAG) },
+            ]);
+            expect(refusedOpens).toEqual([]);
+          });
+
+          it("keeps the one child when the Gateway died after its admission", async () => {
+            world.afterSpawn = () => new Promise(() => {});
+            await delegate();
+            void dispatchDelegates();
+            await vi.waitFor(async () =>
+              expect(
+                (
+                  await getSubagentRunByChildSessionKey(
+                    `agent:main:subagent:${(await records())[0]!.spawnAttempts[0]!.childRunId}`,
+                  )
+                )?.runId,
+              ).toBeDefined(),
+            );
+            await bootAfterCrash();
+            expect(await records()).toMatchObject([
+              { status: "succeeded", handoff: { target: "subagent_runs" } },
+            ]);
+            expect(world.spawns).toHaveLength(1);
+            expect(await notices()).toEqual([]);
+            expect(refusedOpens).toEqual([]);
+          });
+        }
 
         it("spawns nothing for a session whose head moved before the spawn", async () => {
           world.beforeSpawn = async () => {

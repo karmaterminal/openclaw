@@ -27,6 +27,7 @@ import { seedFinishedSubagentRun } from "../../auto-reply/continuation/delegate-
 import { consumePendingDelegates } from "../../auto-reply/continuation/delegate-store.js";
 import { resetContinueDelegateTurnAdmissionForTests } from "../../auto-reply/continuation/delegate-turn-admission.js";
 import { getRuntimeConfig } from "../../config/config.js";
+import { readConfigFileSnapshot } from "../../config/io.js";
 import { captureRuntimeConfigAsyncReader } from "../../config/io.runtime.js";
 import {
   resetConfigRuntimeState,
@@ -38,6 +39,7 @@ import {
   upsertSessionEntryCore,
 } from "../../config/sessions/session-accessor.js";
 import { publishSystemEventStoreConfig } from "../../config/sessions/session-store-path.js";
+import { logGatewayStartup } from "../../gateway/server-startup-log.js";
 import { createEmptyPluginRegistry } from "../../plugins/registry-empty.js";
 import { resetPluginRuntimeStateForTest, setActivePluginRegistry } from "../../plugins/runtime.js";
 import { drainSystemEventEntries } from "../system-events.js";
@@ -343,39 +345,74 @@ describe.skipIf(!mixedAgentConnection)("a claimed delegate whose dispatch stops"
         expect(armed).toBe(true);
       });
 
-      it("runs a chain hop's delegate once when its completion fails before the spawn", async () => {
-        const childRunId = seedFinishedSubagentRun(sessionKey, `child-${sequence}`);
-        await createContinueDelegateTool({
-          agentSessionKey: sessionKey,
-          runId: childRunId,
-        }).execute("saved", { task: "publish the notes" });
-        world.failBeforeSpawn = 1;
-        await expect(
-          coordinateSubagentContinuation({
-            cfg: getRuntimeConfig(),
-            childSessionKey: sessionKey,
-            childAgentId: "main",
-            childRunId,
-            targetRequesterSessionKey: "agent:main:main",
-            targetRequesterAgentId: "main",
-            task: "[continuation:chain-hop:1] prepare the notes",
-            // The bracket puts the queue's own drain after the delegates claimed here.
-            findings: "done\n[[CONTINUE_DELEGATE: send the summary]]",
-            skipAnnounceDelivery: true,
-            loadEntry: (key) =>
-              withEngineStoreAdmission(() =>
-                loadSessionEntry({ agentId: "main", sessionKey: key }),
-              ),
-            invalidateSessionEntry: () => {},
-          }),
-        ).rejects.toThrow(NO_ANSWER);
-        await vi.waitFor(
-          async () => expect(new Set(await statuses())).toEqual(new Set(["succeeded"])),
-          RETRIED,
-        );
-        await rested();
-        expect(world.spawns.filter((task) => task.includes("publish the notes"))).toHaveLength(1);
-      });
+      const completeHop = (childRunId: string) =>
+        coordinateSubagentContinuation({
+          cfg: getRuntimeConfig(),
+          childSessionKey: sessionKey,
+          childAgentId: "main",
+          childRunId,
+          targetRequesterSessionKey: "agent:main:main",
+          targetRequesterAgentId: "main",
+          task: "[continuation:chain-hop:1] prepare the notes",
+          // The bracket puts the queue's own drain after the delegates claimed here.
+          findings: "done\n[[CONTINUE_DELEGATE: send the summary]]",
+          skipAnnounceDelivery: true,
+          loadEntry: (key) =>
+            withEngineStoreAdmission(() => loadSessionEntry({ agentId: "main", sessionKey: key })),
+          invalidateSessionEntry: () => {},
+        });
+
+      if (stateEngine === "postgres" && agentEngine === "postgres") {
+        it("runs a chain hop's delegate once when its completion fails before the spawn", async () => {
+          const childRunId = seedFinishedSubagentRun(sessionKey, `child-${sequence}`);
+          await createContinueDelegateTool({
+            agentSessionKey: sessionKey,
+            runId: childRunId,
+          }).execute("saved", { task: "publish the notes" });
+          world.failBeforeSpawn = 1;
+          await expect(completeHop(childRunId)).rejects.toThrow(NO_ANSWER);
+          await vi.waitFor(
+            async () => expect(new Set(await statuses())).toEqual(new Set(["succeeded"])),
+            RETRIED,
+          );
+          await rested();
+          expect(world.spawns.filter((task) => task.includes("publish the notes"))).toHaveLength(1);
+        });
+      } else {
+        it("leaves a chain hop's waiting delegate as it is, because continuation is off here", async () => {
+          const childRunId = seedFinishedSubagentRun(sessionKey, `child-${sequence}`);
+          await createContinueDelegateTool({
+            agentSessionKey: sessionKey,
+            runId: childRunId,
+          }).execute("saved", { task: "publish the notes" });
+          const readRows = () => listContinuationRecords({ ownerSessionKey: sessionKey });
+          const before = await readRows();
+          expect(before.map((record) => record.status)).toEqual(["queued"]);
+
+          const config = getRuntimeConfig();
+          expect(config.agents?.defaults?.continuation?.enabled).toBe(false);
+          const log = { info: vi.fn(), warn: vi.fn() };
+          await logGatewayStartup({
+            cfg: config,
+            activationSourceConfig: (await readConfigFileSnapshot()).sourceConfig,
+            env: { PATH: "" },
+            manifestRecords: [],
+            loadedPluginIds: [],
+            log,
+            isNixMode: false,
+          });
+          expect(
+            log.warn.mock.calls.filter(([line]) => String(line).startsWith("continuation:")),
+          ).toEqual([
+            [expect.stringContaining("it needs the state and agent stores in PostgreSQL")],
+          ]);
+
+          await completeHop(childRunId);
+          await rested();
+          expect(world.spawns).toEqual([]);
+          expect(await readRows()).toEqual(before);
+        });
+      }
     });
   }
 });

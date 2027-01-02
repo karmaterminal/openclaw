@@ -5,6 +5,7 @@ import type { GatewayClientInfo } from "../../packages/gateway-protocol/src/clie
 import { replaceSessionEntry } from "../config/sessions/session-accessor.js";
 import type { InternalSessionEntry } from "../config/sessions/types.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { withEngineStoreAdmission } from "../infra/database-engine/admission-scope.js";
 import { resolveAuthenticatedDeviceTokenIdentity } from "../infra/device-pairing-identity.js";
 import { loadPairedDevicePairingStoreRecordReadOnly } from "../infra/device-pairing-store-readonly.js";
 import { persistDevicePairingStoreState } from "../infra/device-pairing-store.js";
@@ -133,11 +134,8 @@ export async function createOperatorRecoveryFixture(params: {
     client.sharedGatewaySessionGeneration = params.sharedGeneration;
   }
   if (params.device) {
-    persistDevicePairingStoreState(
-      { pendingById: {}, pairedByDeviceId: { [params.device.deviceId]: params.device } },
-      params.stateDir,
-      "both",
-    );
+    const { device } = params;
+    withEngineStoreAdmission(() => persistDevices(params.stateDir, [device], "both"));
     client.connect.device = {
       id: params.device.deviceId,
       publicKey: params.device.publicKey,

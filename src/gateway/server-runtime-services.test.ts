@@ -4,6 +4,7 @@ import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
 } from "../config/runtime-snapshot.js";
+import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { notifyOutboundDeliveryEnqueued } from "../infra/delivery-queue-cache.js";
 import { captureDeliveryQueueStateContext } from "../infra/delivery-queue-sqlite.js";
 import {
@@ -46,6 +47,7 @@ const {
 
 const cleanupReleases: Array<() => void> = [];
 const serviceLifetimes: Array<ReturnType<typeof activateGatewayScheduledServices>> = [];
+const IN_POSTGRES: OpenClawConfig = { database: { engine: "postgres" } };
 function hold() {
   const pending = createDeferredCore();
   cleanupReleases.push(() => pending.resolve());
@@ -483,7 +485,7 @@ describe("server-runtime-services", () => {
     }));
     hoisted.recoverPendingContinuationWork.mockClear();
     hoisted[step].mockClear().mockRejectedValueOnce(new Error("database busy"));
-    const { services } = activateScheduledServicesForTest();
+    const { services } = activateScheduledServicesForTest({ cfgAtStart: IN_POSTGRES });
     await vi.dynamicImportSettled();
     await vi.advanceTimersByTimeAsync(1_400);
     await waitForFast(() => expect(hoisted[step]).toHaveBeenCalled());
@@ -493,6 +495,35 @@ describe("server-runtime-services", () => {
     await waitForFast(() => expect(hoisted.recoverPendingContinuationWork).toHaveBeenCalledOnce());
     vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
     await services.stopScheduledServices();
+  });
+
+  it("touches no continuation record where continuation is off", async () => {
+    vi.useFakeTimers();
+    vi.doMock("../agents/subagents/registry/subagent-registry.js", () => ({
+      whenSubagentRegistryActivated: async () => {},
+    }));
+    const steps = [
+      hoisted.recoverPendingContinuationDelegates,
+      hoisted.requeueAwaitingNextCompactionDelegates,
+      hoisted.recoverAndReleaseStagedPostCompactionDelegates,
+      hoisted.recoverPendingContinuationWork,
+      hoisted.pruneContinuationRecords,
+    ];
+    const recover = async (cfgAtStart?: typeof IN_POSTGRES) => {
+      for (const step of steps) {
+        step.mockClear();
+      }
+      const { services } = activateScheduledServicesForTest(cfgAtStart ? { cfgAtStart } : {});
+      await vi.dynamicImportSettled();
+      // Past the recovery at the start and one round of its upkeep.
+      await vi.advanceTimersByTimeAsync(7 * 60 * 60 * 1000);
+      await vi.dynamicImportSettled();
+      await services.stopScheduledServices();
+      return steps.map((step) => step.mock.calls.length > 0);
+    };
+    expect(await recover(IN_POSTGRES)).toEqual(steps.map(() => true));
+    expect(await recover()).toEqual(steps.map(() => false));
+    vi.doUnmock("../agents/subagents/registry/subagent-registry.js");
   });
 
   it("stops trying the continuation recovery once the Gateway stops", async () => {
@@ -580,12 +611,12 @@ describe("server-runtime-services", () => {
   it("uses the current runtime config when retrying queued outbound deliveries", async () => {
     vi.useFakeTimers();
     const configModule = await import("../config/config.js");
-    const reloadedConfig = { channels: { discord: { enabled: false } } };
+    const reloadedConfig = { ...IN_POSTGRES, channels: { discord: { enabled: false } } };
     const runtimeConfig = vi
       .spyOn(configModule, "getRuntimeConfig")
       .mockReturnValue(reloadedConfig as never);
     const { services } = activateScheduledServicesForTest({
-      cfgAtStart: { channels: { discord: { enabled: true } } } as never,
+      cfgAtStart: { ...IN_POSTGRES, channels: { discord: { enabled: true } } } as never,
     });
 
     try {

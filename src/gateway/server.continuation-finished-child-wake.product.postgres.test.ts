@@ -23,12 +23,17 @@ import * as queuePolicy from "../auto-reply/reply/queue-policy.js";
 import { replaceSessionEntry } from "../config/sessions/session-accessor.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { onAgentEvent } from "../infra/agent-events.js";
+import { mixedAgentConnection } from "../infra/database-engine/mixed-agent.conformance.test-support.js";
+import { usePostgresTestDatabases } from "../infra/database-engine/postgres-test-database.test-support.js";
 import { loadOrCreateDeviceIdentity } from "../infra/device-identity.js";
 import { getPluginRuntimeGatewayRequestScope } from "../plugins/runtime/gateway-request-scope.js";
 import { isSessionRunActiveForKey } from "../sessions/session-controller.queries.js";
 import { sessionControllers } from "../sessions/session-controller.storage.js";
-import { linkEmail, setUserProfileRole } from "../state/user-profile-writes.worker.js";
-import { ensureProfileForEmail } from "../state/user-profiles.js";
+import {
+  ensureCanonicalUserProfileForEmail,
+  linkCanonicalUserProfileEmail,
+  setCanonicalUserProfileRole,
+} from "../state/user-profile-writes.js";
 import { createOpenClawTestState } from "../test-utils/openclaw-test-state.js";
 import { acquireTestPortBlock } from "../test-utils/port-claims.js";
 import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "../utils/message-channel.js";
@@ -36,6 +41,7 @@ import { sleep } from "../utils/sleep.js";
 import { writeToolCall } from "./gateway-provider-fixture.test-support.js";
 import { operatorRefusalText } from "./operator-refusal.js";
 import type { OperatorScope } from "./operator-scopes.js";
+import { installGatewayDatabaseEngine } from "./server-database-engine.js";
 import {
   createSubagentModelConfig,
   findSubagentSpawnReceipt,
@@ -54,6 +60,8 @@ const WAKE_TURN_BOUND_MS = 20_000;
 // The incident's wake trailed its child's run end by ~5 s (run end 17:55:39.640, return
 // delivered .730, hop-2 wake 44.701). At 0 s the wake can beat the child's return.
 const WAKE_DELAY_SECONDS = 5;
+
+const newDatabase = usePostgresTestDatabases();
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -210,6 +218,7 @@ function continuationConfig(workspace: string, baseUrl: string): OpenClawConfig 
   const cfg = createSubagentModelConfig(workspace, { baseUrl, modelId: MODEL_ID, runtime: true });
   return {
     ...cfg,
+    database: newDatabase(),
     agents: {
       ...cfg.agents,
       defaults: {
@@ -248,7 +257,7 @@ async function readWorkRows(sessionKey: string) {
   );
 }
 
-it("runs the next turn of a finished gateway-agent child that elected continue_work", async () => {
+it.skipIf(!mixedAgentConnection)("runs the next turn of a finished gateway-agent child that elected continue_work", async () => {
   const id = randomUUID().slice(0, 8);
   const parentPrompt = `Spawn the worker for ${id}.`;
   const prompts = {
@@ -405,7 +414,7 @@ it("runs the next turn of a finished gateway-agent child that elected continue_w
 // answer with a bare CONTINUE_WORK token instead of calling continue_work. Its own turn parks
 // that work. The fast parent takes the first answer, and its cleanup finishes before the wake;
 // the next turn's answer must still reach the parent, with the work run once.
-it("returns a bare CONTINUE_WORK child's next-turn answer to its parent, running the work once", async () => {
+it.skipIf(!mixedAgentConnection)("returns a bare CONTINUE_WORK child's next-turn answer to its parent, running the work once", async () => {
   const id = randomUUID().slice(0, 8);
   const parentPrompt = `Spawn the token worker for ${id}.`;
   const childTask = `Token task ${id}: answer, then continue.`;
@@ -505,7 +514,7 @@ it("returns a bare CONTINUE_WORK child's next-turn answer to its parent, running
 // frames. An operator's own agent RPC turn keeps its request-scope custody (#1489).
 // The chained gates arm hop 3 from hop 2's wake turn; "chained-revoked" revokes between them.
 // "narrowed" drops the role's write scope between the turn and its wake (🌊/🩸 wake admission).
-it("keeps a restricted operator's agent-RPC continue_work custody through its wake", async () => {
+it.skipIf(!mixedAgentConnection)("keeps a restricted operator's agent-RPC continue_work custody through its wake", async () => {
   const id = randomUUID().slice(0, 8);
   const scopes: OperatorScope[] = ["operator.read", "operator.write"];
   // Upstream #205337: refusal text comes from the operator-refusal owner.
@@ -608,10 +617,6 @@ it("keeps a restricted operator's agent-RPC continue_work custody through its wa
   const state = await createOpenClawTestState(
     kernelGatewayTestStateOptions("finished-child-wake-operator"),
   );
-  for (const scenario of scenarios) {
-    scenario.profileId = ensureProfileForEmail(scenario.email).id;
-    setUserProfileRole(scenario.profileId, "scoped");
-  }
   const base = continuationConfig(state.workspaceDir, `${model.baseUrl}/v1`);
   const origin = "https://control.example.com";
   const cfg = {
@@ -646,6 +651,13 @@ it("keeps a restricted operator's agent-RPC continue_work custody through its wa
       },
     },
   } satisfies OpenClawConfig;
+  // The engines are chosen before anything opens a store, as at a Gateway start.
+  await state.writeConfig(cfg);
+  await installGatewayDatabaseEngine();
+  for (const scenario of scenarios) {
+    scenario.profileId = (await ensureCanonicalUserProfileForEmail(scenario.email)).id;
+    await setCanonicalUserProfileRole(scenario.profileId, "scoped");
+  }
   const connection = {
     clientName: GATEWAY_CLIENT_NAMES.CONTROL_UI,
     mode: GATEWAY_CLIENT_MODES.WEBCHAT,
@@ -722,14 +734,16 @@ it("keeps a restricted operator's agent-RPC continue_work custody through its wa
         }, WAKE_TURN_BOUND_MS);
       }
       if (scenario.gate === "narrowed") {
-        setUserProfileRole(scenario.profileId, "reader");
+        await setCanonicalUserProfileRole(scenario.profileId, "reader");
       } else if (scenario.gate === "revoked" || scenario.gate === "chained-revoked") {
         scenario.requestsAtRevocation = scenario.requests;
-        setUserProfileRole(scenario.profileId, "revoked");
+        await setCanonicalUserProfileRole(scenario.profileId, "revoked");
       } else if (scenario.gate === "reassigned") {
-        const replacement = ensureProfileForEmail(`wake-operator-replacement-${id}@example.test`);
-        setUserProfileRole(replacement.id, "scoped");
-        linkEmail(scenario.email, replacement.id);
+        const replacement = await ensureCanonicalUserProfileForEmail(
+          `wake-operator-replacement-${id}@example.test`,
+        );
+        await setCanonicalUserProfileRole(replacement.id, "scoped");
+        await linkCanonicalUserProfileEmail(scenario.email, replacement.id);
       }
       const settled = async () => {
         const rows = await readWorkRows(scenario.sessionKey);

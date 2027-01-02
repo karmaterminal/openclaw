@@ -9,7 +9,7 @@
 // the in-process custody capture, the wake's start admission, and an in-process Gateway dispatch
 // under the scope the wake starts its turn in. Observed only: the turn the wake would start and the
 // failed row it would write. The real turn's tools under a narrowed wake are proven in
-// server.continuation-finished-child-wake.product.test.ts.
+// server.continuation-finished-child-wake.product.postgres.test.ts.
 import { expectDefined } from "@openclaw/normalization-core";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AdmittedRunOperatorAuthority } from "../../agents/admitted-run-context.js";

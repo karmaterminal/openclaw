@@ -37,6 +37,7 @@ const runtimeServiceMocks = vi.hoisted(() => {
     drainPendingDeliveries: vi.fn<DrainPendingDeliveries>(async () => undefined),
     waitForContinuationBootFenceReady: vi.fn(async () => {}),
     whenContinuationCustodyReady: vi.fn(async () => undefined),
+    pruneContinuationRecords: vi.fn(async () => ({ deletedRecordIds: [] })),
     recoverPendingProducedSessionDeliveries: vi.fn(async () => undefined),
     recoverPendingContinuationDelegates: vi.fn(async () => ({
       sessions: 0,
@@ -127,7 +128,7 @@ vi.mock("../auto-reply/continuation/work-dispatch.js", () => ({
 vi.mock("../auto-reply/continuation/custody/custody-store.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../auto-reply/continuation/custody/custody-store.js")>()),
   whenContinuationCustodyReady: runtimeServiceMocks.whenContinuationCustodyReady,
-  pruneContinuationRecords: async () => ({ deletedRecordIds: [] }),
+  pruneContinuationRecords: runtimeServiceMocks.pruneContinuationRecords,
 }));
 
 // mock-isolation: Outbound recovery starts at once here; the boot fence has its own cases.

@@ -41,15 +41,21 @@ import type {
   GatewayRequestContext,
 } from "../../../gateway/server-methods/shared-types.js";
 import { dispatchGatewayMethodInProcess } from "../../../gateway/server-plugin-in-process-dispatch.js";
+import { installGatewayDatabaseEngine } from "../../../gateway/server-database-engine.js";
 import { createContext } from "../../../gateway/server-plugin-in-process-dispatch.test-support.js";
+import { withEngineStoreAdmission } from "../../../infra/database-engine/admission-scope.js";
+import { mixedAgentConnection } from "../../../infra/database-engine/mixed-agent.conformance.test-support.js";
+import { usePostgresTestDatabases } from "../../../infra/database-engine/postgres-test-database.test-support.js";
 import { GatewayDispatchUnavailableError } from "../../../infra/restart-recovery-errors.js";
 import { loadPendingSessionDeliveries } from "../../../infra/session-delivery-queue-storage.js";
 import { peekSystemEvents, resetSystemEventsForTest } from "../../../infra/system-events.js";
 import { withPluginRuntimeGatewayRequestScope } from "../../../plugins/runtime/gateway-request-scope.js";
 import { resetGatewayWorkAdmission } from "../../../process/gateway-work-admission.js";
 import { closeOpenClawStateDatabaseAsync } from "../../../state/openclaw-state-db.js";
-import { setUserProfileRole } from "../../../state/user-profile-writes.worker.js";
-import { ensureProfileForEmail } from "../../../state/user-profiles.js";
+import {
+  ensureCanonicalUserProfileForEmail,
+  setCanonicalUserProfileRole,
+} from "../../../state/user-profile-writes.js";
 import { createTestRegistry } from "../../../test-utils/channel-plugins.js";
 import { captureEnv, setTestEnvValue } from "../../../test-utils/env.js";
 import { cleanupSessionStateForTest } from "../../../test-utils/session-state-cleanup.js";
@@ -118,12 +124,15 @@ const MEMBER: OperatorScope[] = ["operator.read", "operator.write"];
 const envSnapshot = captureEnv(["OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR"]);
 const persistRegistryRows = vi.fn<MockSubagentRegistryRows>();
 let stateDir = "";
+const newDatabase = usePostgresTestDatabases();
+let database: OpenClawConfig["database"];
 
 /** A child turn, and what an admin-only method answers under the client it is admitted with. */
 type ChildLaunch = { sessionKey: string; client: GatewayClient; admin: string };
 
 function runtimeConfig(): OpenClawConfig {
   return {
+    database,
     session: { mainKey: "main", scope: "per-sender" },
     agents: {
       defaults: {
@@ -162,15 +171,17 @@ function gatewayInstance(config: OpenClawConfig) {
       if (childRunId) {
         const { SessionManager } = await import("../../sessions/session-manager.js");
         const { resolveSessionStorePathCore } = await import("../../../config/sessions.js");
-        const { loadSessionEntry } = await import("../../../config/sessions/session-accessor.js");
+        const { readSessionEntryReadOnlyInWorker } =
+          await import("../../../config/sessions/session-entry-read-runtime.js");
         const storePath = resolveSessionStorePathCore(undefined, { agentId: "main" });
         const sessionId =
-          loadSessionEntry({
-            agentId: "main",
-            storePath,
-            sessionKey: childSessionKey,
-            readConsistency: "latest",
-          })?.sessionId ?? `session-${childRunId}`;
+          (
+            await readSessionEntryReadOnlyInWorker({
+              agentId: "main",
+              storePath,
+              sessionKey: childSessionKey,
+            })
+          )?.sessionId ?? `session-${childRunId}`;
         const manager = await SessionManager.openAsync({
           agentId: "main",
           sessionKey: childSessionKey,
@@ -242,7 +253,7 @@ async function operatorConnection(
   scopes: string[],
   options: { retainable?: false; email?: string; config?: OpenClawConfig } = {},
 ) {
-  const profile = ensureProfileForEmail(options.email ?? "elector@example.test");
+  const profile = await ensureCanonicalUserProfileForEmail(options.email ?? "elector@example.test");
   const device = pairedOperator();
   const fixture = await createOperatorRecoveryFixture({
     stateDir,
@@ -359,7 +370,7 @@ async function configure(cfg: OpenClawConfig) {
   await captureRuntimeConfigAsyncReader()();
 }
 
-describe("continuation delegate dispatch under the elector's bounded grant", () => {
+describe.skipIf(!mixedAgentConnection)("continuation delegate dispatch under the elector's bounded grant", () => {
   beforeEach(async () => {
     resetGatewayWorkAdmission();
     await resetSubagentRegistryForTests({ persist: false });
@@ -370,6 +381,10 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
     stateDir = await mkdtemp(path.join(os.tmpdir(), "openclaw-delegate-grant-"));
     setTestEnvValue("OPENCLAW_STATE_DIR", stateDir);
     setTestEnvValue("OPENCLAW_CONFIG_PATH", path.join(stateDir, "openclaw.json"));
+    database = newDatabase();
+    // The engines are chosen before anything opens a store, as at a Gateway start.
+    await writeFile(path.join(stateDir, "openclaw.json"), JSON.stringify(runtimeConfig()));
+    await installGatewayDatabaseEngine();
     await configure(runtimeConfig());
     await hydrateContinuationCustody();
     await upsertSessionEntryCore(
@@ -484,7 +499,7 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
     const gateway = gatewayInstance(runtimeConfig());
     const operator = await operatorConnection(gateway, ["operator.write"]);
     const recordId = await operator.elect(0.5);
-    persistDevices(stateDir, [], "both");
+    withEngineStoreAdmission(() => persistDevices(stateDir, [], "both"));
     invalidateGatewayDeviceRevocation(gateway.context, operator.device.deviceId, "operator");
     operator.disconnect();
 
@@ -497,7 +512,7 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
     const recordId = await operator.elect(0.5);
     const narrowed = structuredClone(operator.device);
     narrowed.tokens!.operator!.scopes = ["operator.read"];
-    persistDevices(stateDir, [narrowed], "both");
+    withEngineStoreAdmission(() => persistDevices(stateDir, [narrowed], "both"));
 
     await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
   });
@@ -520,7 +535,8 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
       };
       await configure(config);
       const gateway = gatewayInstance(config);
-      setUserProfileRole(ensureProfileForEmail("elector@example.test").id, "member");
+      const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
+      await setCanonicalUserProfileRole(elector.id, "member");
       const operator = await operatorConnection(gateway, [...MEMBER], { config });
       const recordId = await operator.elect(0.5);
       if (restart) {
@@ -538,7 +554,7 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
         await expectRefused(after, recordId, /operator dispatch grant was revoked/);
         expect(gateway.launches).toEqual([]);
       } else {
-        setUserProfileRole(operator.profileId, "ops");
+        await setCanonicalUserProfileRole(operator.profileId, "ops");
         await expectRefused(gateway, recordId, /operator dispatch grant was revoked/);
       }
     },
@@ -566,11 +582,12 @@ describe("continuation delegate dispatch under the elector's bounded grant", () 
       await configure(config);
       const gateway = gatewayInstance(config);
       // The paired device's token holds admin; the role is what bounds the connection.
-      setUserProfileRole(ensureProfileForEmail("elector@example.test").id, grant);
+      const elector = await ensureCanonicalUserProfileForEmail("elector@example.test");
+      await setCanonicalUserProfileRole(elector.id, grant);
       const operator = await operatorConnection(gateway, [...expected], { config });
       const recordId = await operator.elect(0.5);
       if (change === "role widened to admin") {
-        setUserProfileRole(operator.profileId, "admin");
+        await setCanonicalUserProfileRole(operator.profileId, "admin");
       }
 
       const record = await settledDelegate(recordId);
