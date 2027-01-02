@@ -134,6 +134,8 @@ export async function runContinuationCustodyBoot(params: {
    * would take the returns of turns that started since.
    */
   fence?: { committed: boolean };
+  /** False leaves every waiting record as it is: nothing is started, failed, requeued or pruned. */
+  recoverRecords?: boolean;
   /**
    * Runs one custody step under the caller's work admission. The registry
    * activation wait is deliberately outside it, so an activation that never
@@ -163,6 +165,16 @@ export async function runContinuationCustodyBoot(params: {
   }
   // 2. Registry activation settles delegates an earlier lifecycle left running first.
   await params.whenSubagentRegistryActivated();
+  if (params.recoverRecords === false) {
+    return {
+      pruned: 0,
+      orphansReaped: 0,
+      delegates: { sessions: 0, dispatched: 0, rejected: 0 },
+      awaitingNextCompactionRequeued: 0,
+      postCompaction: { sessions: 0, dispatched: 0, failed: 0 },
+      work: { sessions: 0, dispatched: 0, failed: 0, reaped: 0, terminalNotices: 0 },
+    };
+  }
   // 3. Phase B: custody recovery. It never re-hydrates: phase A's projection
   //    has been kept current by every commit since, and a late re-read would
   //    overwrite newer committed facts.

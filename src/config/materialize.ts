@@ -1,6 +1,7 @@
 import type { PluginManifestRegistry } from "../plugins/manifest-registry.js";
 import { isPlainObject, resolveUserPath } from "../utils.js";
 import { attachAgentListProjection } from "./agent-list-projection.js";
+import { applyContinuationEngineRequirement } from "./continuation-engine.js";
 import {
   applyContextPruningDefaults,
   applyAgentDefaults,
@@ -39,6 +40,7 @@ export function materializeRuntimeConfig(
   let next = applyMessageDefaults(config);
   next = applySessionDefaults(next);
   next = applyAgentDefaults(next);
+  next = applyContinuationEngineRequirement(next);
   next = applyContextPruningDefaults(next, options);
   next = applyModelDefaults(next, {
     manifestRegistry: options.manifestRegistry,

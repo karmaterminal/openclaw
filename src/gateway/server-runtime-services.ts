@@ -1,4 +1,5 @@
 import { getRuntimeConfig } from "../config/config.js";
+import { supportsContinuation } from "../config/continuation-engine.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { CronStoreSelectionRequiredError } from "../cron/store/selection-error.js";
 import { outboundDeliveryNotifications } from "../infra/delivery-queue-cache.js";
@@ -526,6 +527,7 @@ const CONTINUATION_RECOVERY_RETRY_MIN_MS = 5_000;
 const CONTINUATION_RECOVERY_RETRY_MAX_MS = 5 * 60_000;
 
 function startPendingContinuationRecovery(params: {
+  cfg: OpenClawConfig;
   log: GatewayRuntimeServiceLogger;
   resolveGatewayContext?: GatewayContextResolver;
 }): () => Promise<void> {
@@ -534,6 +536,8 @@ function startPendingContinuationRecovery(params: {
   // dispatch claiming a record during the startup window is never mistaken for
   // an abandoned claim.
   const recoveryArmedAt = Date.now();
+  // A store's engine never changes while the Gateway runs.
+  const recoverRecords = supportsContinuation(params.cfg);
   let stopped = false;
   let recovery: Promise<void> | undefined;
   let recovering = false;
@@ -560,6 +564,7 @@ function startPendingContinuationRecovery(params: {
       const summary = await runContinuationCustodyBoot({
         armedAt: recoveryArmedAt,
         fence,
+        recoverRecords,
         resolveGatewayContext: params.resolveGatewayContext,
         admit: (step) =>
           runWithGatewayIndependentRootWorkAdmission(step, "runtime:continuation-recovery"),
@@ -600,7 +605,7 @@ function startPendingContinuationRecovery(params: {
       }, "runtime:continuation-recovery").catch((err: unknown) =>
         bootLog.warn(`Continuation reset-retention recovery failed: ${String(err)}`),
       );
-      if (stopped) {
+      if (stopped || !recoverRecords) {
         return;
       }
       pruneTimer = setInterval(() => {
@@ -686,6 +691,7 @@ export function activateGatewayScheduledServices(params: {
     log: params.log,
   });
   const stopContinuationRecovery = startPendingContinuationRecovery({
+    cfg: params.cfgAtStart,
     log: params.log,
     resolveGatewayContext: params.resolveGatewayContext,
   });

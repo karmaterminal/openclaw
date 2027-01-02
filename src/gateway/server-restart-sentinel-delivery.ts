@@ -11,6 +11,7 @@ import {
 import { reportRefusedContinuationReturn } from "../auto-reply/continuation/return-refusal.js";
 import { deliverQueuedPostCompactionDelegate } from "../auto-reply/reply/post-compaction-delegate-delivery.js";
 import type { CliDeps } from "../cli/deps.types.js";
+import { supportsContinuation } from "../config/continuation-engine.js";
 import { getRuntimeConfig } from "../config/io.js";
 import {
   isSessionRecipientAuthorityCurrentInWorker,
@@ -189,6 +190,12 @@ export async function deliverQueuedSessionDeliveryCore(params: {
   params.queueContext.admission.assertCurrent();
   const stateDir = params.queueContext.environment.OPENCLAW_STATE_DIR;
   if (params.entry.kind === "postCompactionDelegate") {
+    // Before the delivery's own checks: they would fail an old entry instead of leaving it.
+    if (!supportsContinuation(getRuntimeConfig())) {
+      throw new SessionDeliveryDeferredError(
+        "post-compaction delegate left waiting while continuation is disabled: it needs PostgreSQL",
+      );
+    }
     await deliverQueuedPostCompactionDelegate({
       entry: params.entry,
       queueContext: params.queueContext,

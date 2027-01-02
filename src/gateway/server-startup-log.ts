@@ -129,6 +129,14 @@ export async function logGatewayStartup(params: {
   } else if (sqliteLibrary.ignoredOverride) {
     params.log.warn(`SQLite: ${sqliteLibrary.ignoredOverride}; override ignored`);
   }
+  if (
+    params.activationSourceConfig?.agents?.defaults?.continuation?.enabled === true &&
+    params.cfg.agents?.defaults?.continuation?.enabled !== true
+  ) {
+    params.log.warn(
+      "continuation: turned on in the config, but off: it needs the state and agent stores in PostgreSQL",
+    );
+  }
   if (params.isNixMode) {
     params.log.info("gateway: running in Nix mode (config managed externally)");
   }
