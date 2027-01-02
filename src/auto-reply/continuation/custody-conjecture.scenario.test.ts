@@ -27,6 +27,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// mock-isolation: These cases are about saved work and restarts, not about which stores allow
+// continuation; the *.postgres.test.ts files cover that.
+vi.mock("../../config/continuation-engine.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../config/continuation-engine.js")>()),
+  supportsContinuation: () => true,
+}));
 // The spawn owner is the boundary where "a child was started" is observable.
 // mock-isolation: Spawn requests are recorded without starting real subagent runs.
 vi.mock("../../agents/subagents/spawn/subagent-spawn.js", () => ({

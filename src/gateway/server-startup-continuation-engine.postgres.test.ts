@@ -23,6 +23,7 @@ import {
 } from "../infra/database-engine/mixed-agent.conformance.test-support.js";
 import {
   enqueueSessionDelivery,
+  failSessionDelivery,
   loadPendingSessionDeliveries,
 } from "../infra/session-delivery-queue-storage.js";
 import { resetLogger } from "../logging/logger.js";
@@ -82,6 +83,20 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
           },
           captureContinuationQueueContext(),
         );
+        // The same, but out of retries: replay would move it to failed before anything checks it.
+        const exhaustedId = await enqueueSessionDelivery(
+          {
+            kind: "postCompactionDelegate",
+            sessionKey: ownerSessionKey,
+            task: "old task out of retries",
+            createdAt: old,
+            firstArmedAt: old,
+            maxRetries: 1,
+            childRunId: "continuation:exhausted-record:1",
+          },
+          captureContinuationQueueContext(),
+        );
+        await failSessionDelivery(exhaustedId, "earlier", captureContinuationQueueContext());
         // And a wake that is still waiting, whose timer went with the process that armed it.
         await captureRuntimeConfigAsyncReader()();
         const waitingSessionKey = "agent:main:waiting";
@@ -119,7 +134,7 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
         });
         const before = await readOld();
         expect(before.records).toHaveLength(1);
-        expect(before.deliveries).toHaveLength(1);
+        expect(before.deliveries).toHaveLength(2);
         const startedAt = Date.now();
         const { startGatewayServer } = await import("./server.js");
         const server = await startGatewayServer(port, { ...options, sidecarStartup: "start" });
@@ -138,6 +153,7 @@ describe.skipIf(!mixedAgentConnection)("continuation turned on in the config", (
                 const after = await readOld();
                 expect(after.records[0]?.status).toBe("failed");
                 expect(after.deliveries).not.toEqual(before.deliveries);
+                expect(after.deliveries.map(({ id }) => id)).not.toContain(exhaustedId);
                 expect(armedAfter(startedAt)).toHaveLength(1);
               },
               { timeout: 20_000, interval: 200 },

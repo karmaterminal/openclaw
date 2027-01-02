@@ -326,6 +326,8 @@ export async function recoverPendingSessionDeliveries(opts: {
   queueContext: OpenClawStateWorkerContext;
   maxRecoveryMs?: number;
   maxEnqueuedAt?: number;
+  /** Rows this process can never deliver: replay leaves them pending, even at their retry limit. */
+  isParked?: (entry: QueuedSessionDelivery) => boolean;
 }): Promise<DeliveryRecoverySummary & { held: number }> {
   // Turns prepared before this recovery belong to an earlier gateway lifetime;
   // their adoption claims must not keep replay from re-queueing those rows.
@@ -333,6 +335,7 @@ export async function recoverPendingSessionDeliveries(opts: {
   const pending = (await loadPendingSessionDeliveries(opts.queueContext)).filter(
     (entry) =>
       (isProducedSessionDelivery(entry) || isContinuationSessionDelivery(entry)) &&
+      !opts.isParked?.(entry) &&
       (opts.maxEnqueuedAt == null || entry.enqueuedAt <= opts.maxEnqueuedAt),
   );
   if (pending.length === 0) {

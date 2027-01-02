@@ -616,6 +616,41 @@ describe("post-compaction delegate dispatch extraction", () => {
     expect(preserve).toEqual([]);
   });
 
+  it("leaves saved delegates as they are where continuation isn't supported", async () => {
+    const pendingPostCompactionDelegates = [{ task: "saved", createdAt: 1 }];
+    const sessionEntry = {
+      sessionId: "session",
+      updatedAt: 1,
+      pendingPostCompactionDelegates,
+    };
+    const test = createDispatchDeps({
+      // Long past the age at which a delegate is dropped.
+      now: DELIVERY_NOW_MS,
+    });
+    const consumeStagedPostCompactionDelegates = vi.fn(async () => [
+      { task: "staged", createdAt: 1 },
+    ]);
+    const result = await dispatchPostCompactionDelegates(
+      {
+        cfg,
+        compactionCount: 1,
+        followupRun: createFollowupRun(),
+        postCompactionDelegatesToPreserve: [],
+        sessionEntry,
+        sessionKey: "main",
+      },
+      {
+        ...test.deps,
+        consumeStagedPostCompactionDelegates,
+        supportsContinuation: () => false,
+      },
+    );
+    expect(result).toEqual({ queuedDelegates: 0, droppedDelegates: 0 });
+    expect(consumeStagedPostCompactionDelegates).not.toHaveBeenCalled();
+    expect(sessionEntry.pendingPostCompactionDelegates).toBe(pendingPostCompactionDelegates);
+    expect(test.enqueuePostCompactionDelegateDelivery).not.toHaveBeenCalled();
+  });
+
   it("persists request_compaction traceparent onto released queued delegates", async () => {
     const sessionEntry: SessionEntry = {
       sessionId: SOURCE_SESSION_ID,

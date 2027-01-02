@@ -399,6 +399,23 @@ describe("session-delivery queue recovery", () => {
     },
   );
 
+  it("leaves a parked row at its retry limit as it is, and still delivers the others", async () => {
+    await withQueue(async (q) => {
+      const parkedId = await q.turn("parked", { maxRetries: 1 });
+      await q.fail(parkedId, "earlier failure");
+      const before = await q.pending();
+      const ordinaryId = await q.turn("ordinary");
+      const deliver = vi.fn(async (_entry: { id: string }) => undefined);
+      const onSettled = vi.fn(async () => undefined);
+      expect(
+        await q.recover({ deliver, onSettled, isParked: (entry) => entry.id === parkedId }),
+      ).toMatchObject({ recovered: 1, failed: 0, skippedMaxRetries: 0 });
+      expect(deliver.mock.calls.map(([entry]) => entry.id)).toEqual([ordinaryId]);
+      expect(onSettled).toHaveBeenCalledOnce();
+      expect(await q.pending()).toEqual(before);
+    });
+  });
+
   it.each(["recovery", "exact"] as const)(
     "cleans exhausted acknowledged tombstones through %s without replay or backoff",
     async (mode) => {

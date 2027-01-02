@@ -16,6 +16,7 @@ import {
   schedulePendingSessionDeliveries,
   startSessionDeliveryRuntime,
 } from "../infra/session-delivery-queue-runtime.js";
+import type { QueuedSessionDelivery } from "../infra/session-delivery-queue.records.js";
 import { getQueueSize } from "../process/command-queue.js";
 import {
   getActiveGatewayRootWorkCount,
@@ -448,6 +449,8 @@ function startPendingSessionDeliveryRuntime(params: {
   const { signal } = scheduler;
   // A store's engine never changes while the Gateway runs, so trying these again can't help.
   const parkDelegates = !supportsContinuation(params.cfg);
+  const isParked = (entry: QueuedSessionDelivery) =>
+    parkDelegates && entry.kind === "postCompactionDelegate";
   const runDelivery = createScheduledGatewayRunner(
     fenceScheduledGatewayContextResolver(params.resolveGatewayContext),
   );
@@ -482,7 +485,7 @@ function startPendingSessionDeliveryRuntime(params: {
               ),
             log: logRecovery,
             onSettled: settleQueuedSessionDelivery,
-            isParked: (entry) => parkDelegates && entry.kind === "postCompactionDelegate",
+            isParked,
           });
           try {
             const summary = await runDelivery(() =>
@@ -491,6 +494,7 @@ function startPendingSessionDeliveryRuntime(params: {
                 queueContext,
                 log: logRecovery,
                 maxEnqueuedAt: params.maxEnqueuedAt,
+                isParked,
                 resolveGatewayContext: params.resolveGatewayContext,
               }),
             );

@@ -30,6 +30,13 @@ import {
   directSessionReq,
 } from "./test/server-sessions.test-helpers.js";
 
+// mock-isolation: These cases are about the release after a compaction, not about which stores allow
+// continuation; the *.postgres.test.ts files cover that.
+vi.mock("../config/continuation-engine.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/continuation-engine.js")>()),
+  supportsContinuation: () => true,
+}));
+
 // Post-compaction release seam: records which sessions the release ran for;
 // the decision itself reads real custody and releases for real.
 const postCompactionReleaseSeams = vi.hoisted(() => ({

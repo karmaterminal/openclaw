@@ -142,6 +142,7 @@ export async function recoverPendingProducedSessionDeliveries(params: {
   queueContext: OpenClawStateWorkerContext;
   log?: SessionDeliveryRecoveryLogger;
   maxEnqueuedAt?: number;
+  isParked?: Parameters<typeof recoverPendingSessionDeliveries>[0]["isParked"];
   resolveGatewayContext?: import("./server-methods/types.js").GatewayContextResolver;
 }) {
   return await recoverPendingSessionDeliveries({
@@ -150,6 +151,7 @@ export async function recoverPendingProducedSessionDeliveries(params: {
       deliverQueuedSessionDelivery({ ...params, entry, queueContext }),
     log: params.log ?? log,
     maxEnqueuedAt: params.maxEnqueuedAt,
+    isParked: params.isParked,
     onSettled: settleQueuedSessionDelivery,
   });
 }

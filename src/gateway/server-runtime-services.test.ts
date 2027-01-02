@@ -533,10 +533,14 @@ describe("server-runtime-services", () => {
     const event = { kind: "systemEvent" } as QueuedSessionDelivery;
     const parked = async (cfgAtStart?: OpenClawConfig) => {
       hoisted.startSessionDeliveryRuntime.mockClear();
+      hoisted.recoverPendingProducedSessionDeliveries.mockClear();
       const { services } = activateScheduledServicesForTest(cfgAtStart ? { cfgAtStart } : {});
       await vi.advanceTimersByTimeAsync(1_250);
       await vi.dynamicImportSettled();
       const runtime = hoisted.startSessionDeliveryRuntime.mock.calls[0]?.[0];
+      expect(hoisted.recoverPendingProducedSessionDeliveries).toHaveBeenCalledWith(
+        expect.objectContaining({ isParked: runtime?.isParked }),
+      );
       await services.stopScheduledServices();
       return [runtime?.isParked?.(delegate), runtime?.isParked?.(event)];
     };

@@ -1,4 +1,5 @@
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
+import { supportsContinuation } from "../../config/continuation-engine.js";
 import type { SessionEntry, SessionPostCompactionDelegate } from "../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { resolveContinuationTraceparent } from "../../infra/continuation-tracer.js";
@@ -93,6 +94,8 @@ export type PostCompactionDelegateDispatchDeps = {
   now(): number;
   resolveContinuationRuntimeConfig(cfg: OpenClawConfig): ContinuationRuntimeConfig;
   resolveSessionAgentId(params: { sessionKey?: string; config?: OpenClawConfig }): string;
+  /** Where this says no, saved delegates stay as they are. */
+  supportsContinuation?: (cfg: OpenClawConfig) => boolean;
 };
 
 export type DispatchPostCompactionDelegatesParams = {
@@ -133,6 +136,7 @@ const defaultPostCompactionDelegateDispatchDeps: PostCompactionDelegateDispatchD
   now: () => Date.now(),
   resolveContinuationRuntimeConfig,
   resolveSessionAgentId,
+  supportsContinuation,
 };
 
 function formatErrorMessage(err: unknown): string {
@@ -358,18 +362,21 @@ export async function dispatchPostCompactionDelegates(
   // Claims staged custody records `running`. Each claimed record ends below in
   // exactly one outcome: released to the queue with its handoff, requeued, or
   // failed; never another running record of the session.
-  const stagedCompactionDelegates = await deps.consumeStagedPostCompactionDelegates(
-    params.sessionKey,
-  );
+  const canRelease = deps.supportsContinuation?.(params.cfg) ?? true;
+  const stagedCompactionDelegates = canRelease
+    ? await deps.consumeStagedPostCompactionDelegates(params.sessionKey)
+    : [];
   let persistedCompactionDelegates: SessionPostCompactionDelegate[] = [];
   let persistedDelegateLoadError: unknown;
   try {
-    persistedCompactionDelegates = await takePendingPostCompactionDelegates({
-      sessionEntry: params.sessionEntry,
-      sessionStore: params.sessionStore,
-      sessionKey: params.sessionKey,
-      storePath: params.storePath,
-    });
+    if (canRelease) {
+      persistedCompactionDelegates = await takePendingPostCompactionDelegates({
+        sessionEntry: params.sessionEntry,
+        sessionStore: params.sessionStore,
+        sessionKey: params.sessionKey,
+        storePath: params.storePath,
+      });
+    }
   } catch (err) {
     persistedDelegateLoadError = err;
   }

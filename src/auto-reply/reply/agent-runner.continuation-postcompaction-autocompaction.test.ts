@@ -58,6 +58,13 @@ vi.mock("../continuation/delegate-flow-store.js", async (importOriginal) => {
   };
 });
 
+// mock-isolation: These cases are about the release after a compaction, not about which stores allow
+// continuation; the *.postgres.test.ts files cover that.
+vi.mock("../../config/continuation-engine.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../config/continuation-engine.js")>()),
+  supportsContinuation: () => true,
+}));
+
 // Release failures log through the continuation/compaction subsystem logger.
 vi.mock("../../logging/subsystem.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../logging/subsystem.js")>();
